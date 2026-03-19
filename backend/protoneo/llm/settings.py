@@ -502,6 +502,26 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
         },
     ),
     ModelPreset(
+        name="nemotron-local",
+        description="Nemotron 30B MoE on GPU for all reviewers, Qwen distilled on Edge for meta",
+        assignments={
+            # Graph pipeline: nemotron on gpu
+            "ontology": "lan-gpu/nemotron-3-nano-30b-a3b",
+            "extraction": "lan-gpu/nemotron-3-nano-30b-a3b",
+            "coref": "lan-gpu/nemotron-3-nano-30b-a3b",
+            "verification": "lan-gpu/nemotron-3-nano-30b-a3b",
+            # Reviews: nemotron on gpu (4 parallel via LM Studio)
+            "technical": "lan-gpu/nemotron-3-nano-30b-a3b",
+            "systems": "lan-gpu/nemotron-3-nano-30b-a3b",
+            "novelty": "lan-gpu/nemotron-3-nano-30b-a3b",
+            "clarity": "lan-gpu/nemotron-3-nano-30b-a3b",
+            "skeptic": "lan-gpu/nemotron-3-nano-30b-a3b",
+            # Meta + chair: qwen distilled on edge
+            "meta_reviewer": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
+            "meta": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
+        },
+    ),
+    ModelPreset(
         name="openai-only",
         description="All reviewers on GPT-5.4 Mini, meta and chair on GPT-5.4 (no Anthropic)",
         assignments={
