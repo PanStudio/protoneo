@@ -317,7 +317,7 @@
         <textarea
           v-model="userInstructions"
           class="instructions-input"
-          placeholder="Enter any specific instructions for the review panel. These will be injected as PC Chair directives into every reviewer's system prompt.
+          placeholder="Enter any specific instructions for the review panel. These will be injected as review-chair directives into every reviewer's system prompt.
 
 Examples:
 • Focus particularly on scalability claims beyond 1024 nodes
@@ -572,13 +572,13 @@ const activeModelIds = computed(() => {
 // Role-to-provider preference for smart defaults.
 // Maps agent role IDs to preferred providers, tried in order.
 const ROLE_PROVIDER_PREF = {
-  technical: ['gpu', 'laptop', 'edge'],
-  skeptic: ['gpu', 'openrouter', 'laptop'],
-  novelty: ['edge', 'openrouter', 'gpu'],
-  clarity: ['edge', 'laptop', 'gpu'],
-  meta_reviewer: ['openrouter', 'laptop', 'gpu'],
-  meta: ['openrouter', 'laptop', 'gpu'],
-  artifact: ['edge', 'laptop', 'gpu'],
+  technical: ['lan-gpu', 'gpu', 'laptop', 'lan-edge', 'edge'],
+  skeptic: ['lan-edge', 'edge', 'lan-gpu', 'gpu', 'laptop'],
+  novelty: ['lan-edge', 'edge', 'lan-gpu', 'gpu', 'laptop'],
+  clarity: ['lan-gpu', 'gpu', 'laptop', 'lan-edge', 'edge'],
+  meta_reviewer: ['lan-gpu', 'gpu', 'laptop', 'lan-edge', 'edge'],
+  meta: ['lan-gpu', 'gpu', 'laptop', 'lan-edge', 'edge'],
+  artifact: ['lan-edge', 'edge', 'laptop', 'lan-gpu', 'gpu'],
 }
 
 const graphSteps = [

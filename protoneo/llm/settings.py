@@ -583,6 +583,24 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
         },
     ),
     ModelPreset(
+        name="nemotron-omni-split",
+        description="Nemotron Omni split panel: GPU analytical/deterministic, Edge creative/adversarial",
+        assignments={
+            "ontology": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "extraction": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "coref": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "verification": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "technical": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "systems": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "clarity": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "meta_reviewer": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "meta": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "novelty": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "skeptic": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "artifact": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+        },
+    ),
+    ModelPreset(
         name="venuea26-openai",
         description="Venue A '26 reviews: Nemotron-Cascade-2 graph pipeline, GPT-5.4 for technical/novelty/skeptic/meta, GPT-5.4-mini for clarity",
         assignments={
