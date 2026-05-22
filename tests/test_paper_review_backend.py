@@ -24,7 +24,7 @@ from protoneo.deliberation.session import (
     StepState,
 )
 from protoneo.deliberation.types import DeliberationResult
-from protoneo.llm.settings import LocalEndpoint, ProtoNeoSettings
+from protoneo.llm.settings import LocalEndpoint, ModelPreset, ProtoNeoSettings
 
 
 class FakeSessionManager:
@@ -303,6 +303,179 @@ def test_active_preset_drives_local_graph_model_routing(monkeypatch):
 
     assert model.startswith("lan-gpu/")
     assert "omni" in model
+
+
+def test_graph_routing_skips_reasoning_preset_when_fast_model_available(monkeypatch):
+    settings = ProtoNeoSettings(
+        lan_endpoints=[
+            LocalEndpoint(
+                id="lan-edge",
+                display_name="Edge",
+                url="http://edge/v1",
+                location="lan",
+            ),
+            LocalEndpoint(
+                id="lan-gpu",
+                display_name="GPU",
+                url="http://gpu/v1",
+                location="lan",
+            ),
+        ],
+        active_models={
+            "lan-edge": "fast-json",
+            "lan-gpu": "reasoning-model",
+        },
+        presets=[
+            ModelPreset(
+                name="bad-graph",
+                assignments={"ontology": "lan-gpu/reasoning-model"},
+            )
+        ],
+        active_preset="bad-graph",
+        discovered_models={
+            "lan-edge": [
+                {
+                    "id": "fast-json",
+                    "source": "lan-edge",
+                    "provider_type": "local",
+                    "tags": ["structured"],
+                }
+            ],
+            "lan-gpu": [
+                {
+                    "id": "reasoning-model",
+                    "source": "lan-gpu",
+                    "provider_type": "local",
+                    "tags": ["structured", "reasoning"],
+                }
+            ],
+        },
+    )
+
+    monkeypatch.setattr("protoneo.llm.settings.load_settings", lambda: settings)
+
+    model = resolve_paper_review_model(
+        "ontology",
+        require_local=True,
+        phase_policy="fast_structured",
+    )
+
+    assert model == "lan-edge/fast-json"
+
+
+def test_edge_only_graph_routing_ignores_disabled_gpu(monkeypatch):
+    settings = ProtoNeoSettings(
+        lan_endpoints=[
+            LocalEndpoint(
+                id="lan-edge",
+                display_name="Edge",
+                url="http://edge/v1",
+                location="lan",
+                enabled=True,
+            ),
+            LocalEndpoint(
+                id="lan-gpu",
+                display_name="GPU",
+                url="http://gpu/v1",
+                location="lan",
+                enabled=False,
+            ),
+        ],
+        active_models={
+            "lan-edge": "edge-reasoning",
+            "lan-gpu": "gpu-reasoning",
+        },
+        presets=[
+            ModelPreset(
+                name="gpu-preset",
+                assignments={"ontology": "lan-gpu/gpu-reasoning"},
+            )
+        ],
+        active_preset="gpu-preset",
+        discovered_models={
+            "lan-edge": [
+                {
+                    "id": "edge-reasoning",
+                    "source": "lan-edge",
+                    "provider_type": "local",
+                    "tags": ["structured", "reasoning"],
+                }
+            ],
+            "lan-gpu": [
+                {
+                    "id": "gpu-reasoning",
+                    "source": "lan-gpu",
+                    "provider_type": "local",
+                    "tags": ["structured", "reasoning"],
+                }
+            ],
+        },
+    )
+
+    monkeypatch.setattr("protoneo.llm.settings.load_settings", lambda: settings)
+
+    model = resolve_paper_review_model(
+        "ontology",
+        require_local=True,
+        phase_policy="fast_structured",
+    )
+
+    assert model == "lan-edge/edge-reasoning"
+
+
+def test_graph_routing_prefers_non_reasoning_discovered_model_on_same_endpoint(monkeypatch):
+    settings = ProtoNeoSettings(
+        lan_endpoints=[
+            LocalEndpoint(
+                id="lan-edge",
+                display_name="Edge",
+                url="http://edge/v1",
+                location="lan",
+                enabled=True,
+            ),
+        ],
+        active_models={
+            "lan-edge": "edge-reasoning",
+        },
+        discovered_models={
+            "lan-edge": [
+                {
+                    "id": "edge-reasoning",
+                    "source": "lan-edge",
+                    "provider_type": "local",
+                    "tags": ["structured", "reasoning"],
+                },
+                {
+                    "id": "edge-fast-json",
+                    "source": "lan-edge",
+                    "provider_type": "local",
+                    "tags": ["structured"],
+                },
+                {
+                    "id": "edge-loaded-json",
+                    "source": "lan-edge",
+                    "provider_type": "local",
+                    "tags": ["structured"],
+                    "loaded": True,
+                },
+                {
+                    "id": "edge-mmproj-F16",
+                    "source": "lan-edge",
+                    "provider_type": "local",
+                },
+            ],
+        },
+    )
+
+    monkeypatch.setattr("protoneo.llm.settings.load_settings", lambda: settings)
+
+    model = resolve_paper_review_model(
+        "ontology",
+        require_local=True,
+        phase_policy="fast_structured",
+    )
+
+    assert model == "lan-edge/edge-loaded-json"
 
 
 def test_step_state_normalizes_legacy_completed_status():

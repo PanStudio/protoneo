@@ -66,17 +66,18 @@ class LocalEndpoint(BaseModel):
 class VlmEndpoint(BaseModel):
     """VLM endpoint for figure description during PDF parsing."""
 
+    enabled: bool = False
     url: str = ""
     model: str = ""
     prompt: str = (
-        "You are an expert scientific figure analyst. "
-        "Describe this figure in 500 words for a peer reviewer who cannot see it. "
-        "Cover: chart type, axes, data series with colors, trends, and key observations. "
-        "Write as continuous prose paragraphs. Do not use markdown headings."
+        "Describe the figure or table for a scientific reviewer in 6 concise sentences. "
+        "Include chart/table type, axes or columns, compared methods, key numeric trends, "
+        "and any result needed to verify the manuscript. "
+        "Output plain text only. Do not include reasoning, scratchpad, markdown, or speculation."
     )
     temperature: float = 0.1
     top_p: float = 0.9
-    timeout: float = 300.0
+    timeout: float = 120.0
     concurrency: int = 1
 
 
@@ -426,7 +427,7 @@ def update_settings(patch: dict[str, Any]) -> ProtoNeoSettings:
 def build_vlm_config(settings: ProtoNeoSettings | None = None) -> dict[str, Any] | None:
     """Build a vlm_config dict from settings, or None if no VLM endpoint is configured."""
     s = settings or load_settings()
-    if not s.vlm_endpoint.url:
+    if not s.vlm_endpoint.enabled or not s.vlm_endpoint.url:
         return None
     return s.vlm_endpoint.model_dump()
 
@@ -440,13 +441,13 @@ def build_vlm_config(settings: ProtoNeoSettings | None = None) -> dict[str, Any]
 _BUILTIN_PRESETS: list[ModelPreset] = [
     ModelPreset(
         name="gpu-heavy",
-        description="GPU runs graph pipeline (distilled reasoning model), cloud runs reviews",
+        description="GPU runs fast structured graph pipeline, cloud runs reviews",
         assignments={
             # Graph pipeline: local only
-            "ontology": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
-            "extraction": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
+            "ontology": "lan-gpu/qwen3.5-35b-a3b",
+            "extraction": "lan-gpu/qwen3.5-35b-a3b",
             "coref": "lan-gpu/qwen3.5-35b-a3b",
-            "verification": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
+            "verification": "lan-gpu/qwen3.5-35b-a3b",
             # Reviews: cloud models
             "technical": "openai/gpt-5.4",
             "systems": "openai/gpt-5.4-mini",
@@ -459,13 +460,13 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
     ),
     ModelPreset(
         name="split-local",
-        description="GPU handles reasoning-heavy steps, Edge handles fast extraction",
+        description="GPU handles fast graph steps, Edge handles review-side local fallback",
         assignments={
             # Graph pipeline: split across nodes
-            "ontology": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
-            "extraction": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
-            "coref": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
-            "verification": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
+            "ontology": "lan-gpu/qwen3.5-35b-a3b",
+            "extraction": "lan-gpu/qwen3.5-35b-a3b",
+            "coref": "lan-gpu/qwen3.5-35b-a3b",
+            "verification": "lan-gpu/qwen3.5-35b-a3b",
             # Reviews: cloud models
             "technical": "openai/gpt-5.4",
             "systems": "openai/gpt-5.4-mini",
@@ -514,10 +515,10 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
         name="gpu-ministral",
         description="Mistral Ministral 14B for graph pipeline, cloud for reviews",
         assignments={
-            "ontology": "lan-gpu/mistralai/ministral-3-14b-reasoning",
+            "ontology": "lan-gpu/mistralai/ministral-3-14b",
             "extraction": "lan-gpu/mistralai/ministral-3-14b",
             "coref": "lan-gpu/mistralai/ministral-3-8b",
-            "verification": "lan-gpu/mistralai/ministral-3-14b-reasoning",
+            "verification": "lan-gpu/mistralai/ministral-3-14b",
             "technical": "openai/gpt-5.4",
             "systems": "openai/gpt-5.4-mini",
             "novelty": "openai/gpt-5.4",
@@ -552,10 +553,10 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
         description="All reviewers on GPT-5.4 Mini, meta and chair on GPT-5.4 (no Anthropic)",
         assignments={
             # Graph pipeline: local
-            "ontology": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
-            "extraction": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
-            "coref": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
-            "verification": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
+            "ontology": "lan-gpu/qwen3.5-35b-a3b",
+            "extraction": "lan-gpu/qwen3.5-35b-a3b",
+            "coref": "lan-gpu/qwen3.5-35b-a3b",
+            "verification": "lan-gpu/qwen3.5-35b-a3b",
             # Reviews: OpenAI only
             "technical": "openai/gpt-5.4-mini",
             "systems": "openai/gpt-5.4-mini",
@@ -570,10 +571,10 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
         name="nemotron-all",
         description="All Nemotron-Cascade-2 on gpu for local dry-run reviews (no cloud tokens)",
         assignments={
-            "ontology": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "extraction": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "coref": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "verification": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
+            "ontology": "lan-gpu/nemotron-cascade-2-30b-a3b",
+            "extraction": "lan-gpu/nemotron-cascade-2-30b-a3b",
+            "coref": "lan-gpu/nemotron-cascade-2-30b-a3b",
+            "verification": "lan-gpu/nemotron-cascade-2-30b-a3b",
             "technical": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
             "novelty": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
             "skeptic": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
@@ -586,10 +587,10 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
         name="nemotron-omni-split",
         description="Nemotron Omni split panel: GPU analytical/deterministic, Edge creative/adversarial",
         assignments={
-            "ontology": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
-            "extraction": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
-            "coref": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
-            "verification": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "ontology": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b",
+            "extraction": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b",
+            "coref": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b",
+            "verification": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b",
             "technical": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
             "systems": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
             "clarity": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -602,13 +603,13 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
     ),
     ModelPreset(
         name="venuea26-openai",
-        description="Venue A '26 reviews: Nemotron-Cascade-2 graph pipeline, GPT-5.4 for technical/novelty/skeptic/meta, GPT-5.4-mini for clarity",
+        description="Venue A '26 reviews: fast local graph pipeline, GPT-5.4 for technical/novelty/skeptic/meta, GPT-5.4-mini for clarity",
         assignments={
-            # Graph pipeline: Nemotron-Cascade-2 on gpu (30B/3B MoE, strong reasoning)
-            "ontology": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "extraction": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "coref": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "verification": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
+            # Graph pipeline: local fast structured extraction
+            "ontology": "lan-gpu/nemotron-cascade-2-30b-a3b",
+            "extraction": "lan-gpu/nemotron-cascade-2-30b-a3b",
+            "coref": "lan-gpu/nemotron-cascade-2-30b-a3b",
+            "verification": "lan-gpu/nemotron-cascade-2-30b-a3b",
             # Reviews: GPT-5.4 for analytical/reasoning-heavy roles
             "technical": "openai/gpt-5.4",
             "novelty": "openai/gpt-5.4",
@@ -624,10 +625,10 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
         name="full-local",
         description="All local, no cloud tokens used (for testing pipeline)",
         assignments={
-            "ontology": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
-            "extraction": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
-            "coref": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
-            "verification": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
+            "ontology": "lan-gpu/qwen3.5-35b-a3b",
+            "extraction": "lan-gpu/qwen3.5-35b-a3b",
+            "coref": "lan-gpu/qwen3.5-35b-a3b",
+            "verification": "lan-gpu/qwen3.5-35b-a3b",
             "technical": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
             "systems": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
             "novelty": "lan-gpu/qwen3.5-35b-a3b",
@@ -722,6 +723,11 @@ def active_model_assignments(
             "litellm_model": registry_info.effective_model,
             "api_base": registry_info.api_base or "",
             "api_key_source": api_key_source,
+            "capabilities": sorted(c.value for c in registry_info.capabilities),
+            "quirks": sorted(q.value for q in registry_info.quirks),
+            "latency_class": registry_info.latency_class.value,
+            "structured_output": registry_info.structured_output.value,
+            "runtime_location": registry_info.runtime_location,
         }
 
     return assignments
