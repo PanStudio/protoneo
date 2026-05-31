@@ -568,6 +568,17 @@ def vlm_status(settings: ProtoNeoSettings | None = None) -> dict[str, Any]:
 
 _BUILTIN_PRESETS: list[ModelPreset] = [
     ModelPreset(
+        name="edge-nemotron-omni-graph",
+        description="Edge-only Nemotron Omni for graph building and visual evidence extraction",
+        assignments={
+            "ontology": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "extraction": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "coref": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "verification": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "artifact": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+        },
+    ),
+    ModelPreset(
         name="gpu-heavy",
         description="GPU runs fast structured graph pipeline, cloud runs reviews",
         assignments={
