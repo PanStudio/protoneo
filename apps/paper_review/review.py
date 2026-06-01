@@ -38,29 +38,26 @@ from .schemas import (
 
 logger = logging.getLogger("protoneo.paper_review.review")
 
-# Provider preferences for automatic model assignment.  Local review defaults
-# deliberately split the panel: GPU is the deterministic analytical endpoint;
-# Edge is the more exploratory adversarial endpoint.
+# Provider preferences for automatic model assignment.
 _ROLE_PROVIDER_PREFS: dict[str, list[str]] = {
-    "technical": ["lan-gpu", "openai"],
-    "systems": ["lan-gpu", "openai"],
-    "clarity": ["lan-gpu", "openai"],
-    "meta": ["lan-gpu", "openai"],
-    "novelty": ["lan-edge", "lan-gpu", "openai"],
-    "skeptic": ["lan-edge", "lan-gpu", "openai"],
-    "artifact": ["lan-edge", "lan-gpu", "openai"],
+    "technical": ["lan-gpu", "lan-edge", "openai"],
+    "systems": ["lan-gpu", "lan-edge", "openai"],
+    "clarity": ["lan-gpu", "lan-edge", "openai"],
+    "meta": ["lan-gpu", "lan-edge", "openai"],
+    "novelty": ["lan-gpu", "lan-edge", "openai"],
+    "skeptic": ["lan-gpu", "lan-edge", "openai"],
+    "artifact": ["lan-gpu", "lan-edge", "openai"],
 }
 
 _GRAPH_STEPS = {"ontology", "extraction", "coref", "verification"}
 _SUBSCRIPTION_PROVIDERS = {"openai"}
 _GRAPH_PROVIDER_PREFS = [
     "lan-gpu",
-    "localhost-gpu",
+    "lan-edge",
     "localhost-lmstudio",
     "local",
     "ollama",
     "lmstudio",
-    "lan-edge",
     "localhost-ollama",
 ]
 
@@ -77,20 +74,14 @@ _ROLE_INFERENCE_PREFS: dict[str, dict[str, float]] = {
 }
 
 _LOCAL_ENDPOINT_INFERENCE_PREFS: dict[str, dict[str, float | int | str]] = {
-    # Analytical, fast, deterministic: tight nucleus, smaller top-k, modest
-    # repeat penalty to keep review JSON stable and evidence-focused.
-    "lan-gpu": {
-        "temperature": 0.15,
-        "top_p": 0.82,
-        "top_k": 20,
-        "min_p": 0.05,
-        "repeat_penalty": 1.05,
-    },
-    # Creative/adversarial: wider sampler for novelty/skeptic exploration while
-    # still bounded enough for JSON review forms.
+    # Wider sampler for novelty/skeptic exploration while still bounded enough
+    # for JSON review forms.
     "lan-edge": {
-        "temperature": 0.45,
-        "top_p": 0.95,
+        "top_k": 80,
+        "min_p": 0.02,
+        "repeat_penalty": 1.08,
+    },
+    "lan-gpu": {
         "top_k": 80,
         "min_p": 0.02,
         "repeat_penalty": 1.08,
@@ -518,8 +509,9 @@ def _inference_for(role: str, model_id: str) -> dict[str, float | int | str]:
             merged["temperature"] = 0.25
             merged["top_p"] = 0.9
             merged["top_k"] = min(int(merged.get("top_k", 40)), 40)
-        elif role in {"technical", "systems", "clarity"} and provider == "lan-gpu":
-            merged["temperature"] = min(float(merged.get("temperature", 0.2)), 0.18)
+        elif role in {"technical", "systems", "clarity"} and provider == "lan-edge":
+            merged["top_k"] = min(int(merged.get("top_k", 40)), 40)
+            merged["repeat_penalty"] = min(float(merged.get("repeat_penalty", 1.08)), 1.05)
         elif role in {"skeptic", "novelty", "artifact"} and provider == "lan-edge":
             merged["temperature"] = max(float(merged.get("temperature", 0.4)), 0.45)
     return merged

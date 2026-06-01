@@ -59,8 +59,8 @@ _KNOWN_HOSTS = {
     "localhost": "localhost-lmstudio",
     "127.0.0.1": "localhost-lmstudio",
     "::1": "localhost-lmstudio",
+    "192.0.2.143": "lan-gpu",
 }
-
 
 class LocalEndpoint(BaseModel):
     """A configured LLM service endpoint."""
@@ -250,7 +250,6 @@ def _normalize_endpoint_payload(
     endpoint_id = raw_id
     if not endpoint_id or endpoint_id in _LEGACY_PROVIDER_IDS:
         endpoint_id = _canonical_endpoint_id(raw_name or raw_display_name or raw_id or endpoint_type, url, endpoint_type, location)
-
     defaults = _KNOWN_ENDPOINTS.get(endpoint_id, {})
     raw_label = raw_display_name or raw_name
     default_label = str(defaults.get("display_name") or "")
@@ -325,7 +324,6 @@ def _migrate_discovered_models(
                 source = mapped_bucket
             else:
                 continue
-
             item["source"] = source
             migrated.setdefault(source, []).append(item)
 
@@ -564,12 +562,12 @@ def vlm_status(settings: ProtoNeoSettings | None = None) -> dict[str, Any]:
 #
 # These ship with ProtoNeo and are always available. Users can
 # override them or add custom presets via settings.json.
-# Model IDs use the provider-prefixed format (e.g. "lan-gpu/model-name").
+# Model IDs use the provider-prefixed format (e.g. "lan-edge/model-name").
 
 _BUILTIN_PRESETS: list[ModelPreset] = [
     ModelPreset(
         name="edge-nemotron-omni-graph",
-        description="Edge-only Nemotron Omni for graph building and visual evidence extraction",
+        description="Edge-node Nemotron Omni for graph building and visual evidence extraction",
         assignments={
             "ontology": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
             "extraction": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
@@ -579,124 +577,35 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
         },
     ),
     ModelPreset(
-        name="gpu-heavy",
-        description="GPU runs fast structured graph pipeline, cloud runs reviews",
+        name="gpu-nemotron-omni-graph",
+        description="GPU-node Nemotron Omni for graph building and visual evidence extraction",
         assignments={
-            # Graph pipeline: local only
-            "ontology": "lan-gpu/qwen3.5-35b-a3b",
-            "extraction": "lan-gpu/qwen3.5-35b-a3b",
-            "coref": "lan-gpu/qwen3.5-35b-a3b",
-            "verification": "lan-gpu/qwen3.5-35b-a3b",
-            # Reviews: cloud models
-            "technical": "openai/gpt-5.5",
-            "systems": "openai/gpt-5.5-mini",
-            "novelty": "openai/gpt-5.5",
-            "clarity": "openai/gpt-5.5-mini",
-            "skeptic": "openai/gpt-5.5",
-            "meta_reviewer": "openai/gpt-5.5",
-            "meta": "openai/gpt-5.5",
+            "ontology": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "extraction": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "coref": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "verification": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "artifact": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
         },
     ),
     ModelPreset(
-        name="split-local",
-        description="GPU handles fast graph steps, Edge handles review-side local fallback",
+        name="gpu-gemma-graph",
+        description="GPU-node Gemma for structured semantic graph building; saved visual evidence remains separately attributed",
         assignments={
-            # Graph pipeline: split across nodes
-            "ontology": "lan-gpu/qwen3.5-35b-a3b",
-            "extraction": "lan-gpu/qwen3.5-35b-a3b",
-            "coref": "lan-gpu/qwen3.5-35b-a3b",
-            "verification": "lan-gpu/qwen3.5-35b-a3b",
-            # Reviews: cloud models
-            "technical": "openai/gpt-5.5",
-            "systems": "openai/gpt-5.5-mini",
-            "novelty": "openai/gpt-5.5",
-            "clarity": "openai/gpt-5.5-mini",
-            "skeptic": "openai/gpt-5.5",
-            "meta_reviewer": "openai/gpt-5.5",
-            "meta": "openai/gpt-5.5",
-        },
-    ),
-    ModelPreset(
-        name="gpu-nemotron",
-        description="Nemotron MoE for graph pipeline, cloud for reviews",
-        assignments={
-            "ontology": "lan-gpu/nemotron-3-nano-30b-a3b",
-            "extraction": "lan-gpu/nemotron-3-nano-30b-a3b",
-            "coref": "lan-gpu/qwen3.5-35b-a3b",
-            "verification": "lan-gpu/nemotron-3-nano-30b-a3b",
-            "technical": "openai/gpt-5.5",
-            "systems": "openai/gpt-5.5-mini",
-            "novelty": "openai/gpt-5.5",
-            "clarity": "openai/gpt-5.5-mini",
-            "skeptic": "openai/gpt-5.5",
-            "meta_reviewer": "openai/gpt-5.5",
-            "meta": "openai/gpt-5.5",
-        },
-    ),
-    ModelPreset(
-        name="gpu-granite",
-        description="IBM Granite for graph pipeline, cloud for reviews",
-        assignments={
-            "ontology": "lan-gpu/ibm/granite-4-h-small",
-            "extraction": "lan-gpu/ibm/granite-4-h-small",
-            "coref": "lan-gpu/ibm/granite-4-h-micro",
-            "verification": "lan-gpu/ibm/granite-4-h-small",
-            "technical": "openai/gpt-5.5",
-            "systems": "openai/gpt-5.5-mini",
-            "novelty": "openai/gpt-5.5",
-            "clarity": "openai/gpt-5.5-mini",
-            "skeptic": "openai/gpt-5.5",
-            "meta_reviewer": "openai/gpt-5.5",
-            "meta": "openai/gpt-5.5",
-        },
-    ),
-    ModelPreset(
-        name="gpu-ministral",
-        description="Mistral Ministral 14B for graph pipeline, cloud for reviews",
-        assignments={
-            "ontology": "lan-gpu/mistralai/ministral-3-14b",
-            "extraction": "lan-gpu/mistralai/ministral-3-14b",
-            "coref": "lan-gpu/mistralai/ministral-3-8b",
-            "verification": "lan-gpu/mistralai/ministral-3-14b",
-            "technical": "openai/gpt-5.5",
-            "systems": "openai/gpt-5.5-mini",
-            "novelty": "openai/gpt-5.5",
-            "clarity": "openai/gpt-5.5-mini",
-            "skeptic": "openai/gpt-5.5",
-            "meta_reviewer": "openai/gpt-5.5",
-            "meta": "openai/gpt-5.5",
-        },
-    ),
-    ModelPreset(
-        name="nemotron-local",
-        description="Nemotron 30B MoE on GPU for all reviewers, Qwen distilled on Edge for meta",
-        assignments={
-            # Graph pipeline: nemotron on gpu
-            "ontology": "lan-gpu/nemotron-3-nano-30b-a3b",
-            "extraction": "lan-gpu/nemotron-3-nano-30b-a3b",
-            "coref": "lan-gpu/nemotron-3-nano-30b-a3b",
-            "verification": "lan-gpu/nemotron-3-nano-30b-a3b",
-            # Reviews: nemotron on gpu (4 parallel via LM Studio)
-            "technical": "lan-gpu/nemotron-3-nano-30b-a3b",
-            "systems": "lan-gpu/nemotron-3-nano-30b-a3b",
-            "novelty": "lan-gpu/nemotron-3-nano-30b-a3b",
-            "clarity": "lan-gpu/nemotron-3-nano-30b-a3b",
-            "skeptic": "lan-gpu/nemotron-3-nano-30b-a3b",
-            # Meta + chair: qwen distilled on edge
-            "meta_reviewer": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
-            "meta": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
+            "ontology": "lan-gpu/gemma-4-31b-it-nvfp4-turbo",
+            "extraction": "lan-gpu/gemma-4-31b-it-nvfp4-turbo",
+            "coref": "lan-gpu/gemma-4-31b-it-nvfp4-turbo",
+            "verification": "lan-gpu/gemma-4-31b-it-nvfp4-turbo",
+            "artifact": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
         },
     ),
     ModelPreset(
         name="openai-only",
-        description="All reviewers on GPT-5.5 Mini, meta and chair on GPT-5.5 (no Anthropic)",
+        description="Edge-node graph pipeline, GPT-5.5 reviewers, GPT-5.5 meta",
         assignments={
-            # Graph pipeline: local
-            "ontology": "lan-gpu/qwen3.5-35b-a3b",
-            "extraction": "lan-gpu/qwen3.5-35b-a3b",
-            "coref": "lan-gpu/qwen3.5-35b-a3b",
-            "verification": "lan-gpu/qwen3.5-35b-a3b",
-            # Reviews: OpenAI only
+            "ontology": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "extraction": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "coref": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "verification": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
             "technical": "openai/gpt-5.5-mini",
             "systems": "openai/gpt-5.5-mini",
             "novelty": "openai/gpt-5.5-mini",
@@ -707,74 +616,55 @@ _BUILTIN_PRESETS: list[ModelPreset] = [
         },
     ),
     ModelPreset(
-        name="nemotron-all",
-        description="All Nemotron-Cascade-2 on gpu for local dry-run reviews (no cloud tokens)",
+        name="nemotron-omni-local",
+        description="Edge-node Nemotron Omni for graph and local review dry-runs",
         assignments={
-            "ontology": "lan-gpu/nemotron-cascade-2-30b-a3b",
-            "extraction": "lan-gpu/nemotron-cascade-2-30b-a3b",
-            "coref": "lan-gpu/nemotron-cascade-2-30b-a3b",
-            "verification": "lan-gpu/nemotron-cascade-2-30b-a3b",
-            "technical": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "novelty": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "skeptic": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "clarity": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "meta_reviewer": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-            "meta": "lan-gpu/nemotron-cascade-2-30b-a3b-i1",
-        },
-    ),
-    ModelPreset(
-        name="nemotron-omni-split",
-        description="Nemotron Omni split panel: GPU analytical/deterministic, Edge creative/adversarial",
-        assignments={
-            "ontology": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b",
-            "extraction": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b",
-            "coref": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b",
-            "verification": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b",
-            "technical": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
-            "systems": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
-            "clarity": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
-            "meta_reviewer": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
-            "meta": "lan-gpu/nvidia-nemotron-3-nano-omni-30b-a3b-reasoning",
+            "ontology": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "extraction": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "coref": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "verification": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "technical": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "systems": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "clarity": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
             "novelty": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
             "skeptic": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
             "artifact": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "meta_reviewer": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "meta": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
         },
     ),
     ModelPreset(
         name="venuea26-openai",
-        description="Venue A '26 reviews: fast local graph pipeline, GPT-5.5 for technical/novelty/skeptic/meta, GPT-5.5-mini for clarity",
+        description="Venue A '26 reviews: Edge-node graph pipeline, GPT-5.5 analytical roles, GPT-5.5-mini clarity",
         assignments={
-            # Graph pipeline: local fast structured extraction
-            "ontology": "lan-gpu/nemotron-cascade-2-30b-a3b",
-            "extraction": "lan-gpu/nemotron-cascade-2-30b-a3b",
-            "coref": "lan-gpu/nemotron-cascade-2-30b-a3b",
-            "verification": "lan-gpu/nemotron-cascade-2-30b-a3b",
-            # Reviews: GPT-5.5 for analytical/reasoning-heavy roles
+            "ontology": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "extraction": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "coref": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "verification": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
             "technical": "openai/gpt-5.5",
             "novelty": "openai/gpt-5.5",
             "skeptic": "openai/gpt-5.5",
-            # Reviews: GPT-5.5-mini for presentation/formatting roles
             "clarity": "openai/gpt-5.5-mini",
-            # Meta-reviewer and PC Chair: GPT-5.5 (xhigh reasoning, full packet synthesis)
             "meta_reviewer": "openai/gpt-5.5",
             "meta": "openai/gpt-5.5",
         },
     ),
     ModelPreset(
         name="full-local",
-        description="All local, no cloud tokens used (for testing pipeline)",
+        description="Local graph and review dry-run",
         assignments={
-            "ontology": "lan-gpu/qwen3.5-35b-a3b",
-            "extraction": "lan-gpu/qwen3.5-35b-a3b",
-            "coref": "lan-gpu/qwen3.5-35b-a3b",
-            "verification": "lan-gpu/qwen3.5-35b-a3b",
-            "technical": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
-            "systems": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
-            "novelty": "lan-gpu/qwen3.5-35b-a3b",
-            "clarity": "lan-edge/Qwen35-Distilled-i1-Q4_K_M",
-            "skeptic": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
-            "meta_reviewer": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
-            "meta": "lan-gpu/qwen3.5-35b-a3b-claude-4.6-opus-reasoning-distilled-i1",
+            "ontology": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "extraction": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "coref": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "verification": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "technical": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "systems": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "novelty": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "clarity": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "skeptic": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "artifact": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "meta_reviewer": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
+            "meta": "lan-edge/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-UD-Q4_K_M",
         },
     ),
 ]
@@ -784,7 +674,11 @@ def get_all_presets(settings: ProtoNeoSettings | None = None) -> list[ModelPrese
     """Return built-in presets plus any user-defined ones from settings."""
     s = settings or load_settings()
     builtin_names = {p.name for p in _BUILTIN_PRESETS}
-    user_presets = [p for p in s.presets if p.name not in builtin_names]
+    user_presets = [
+        p
+        for p in s.presets
+        if p.name not in builtin_names
+    ]
     return _BUILTIN_PRESETS + user_presets
 
 
