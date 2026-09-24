@@ -168,6 +168,8 @@ layers = [
 ignore_imports = [
     # Legacy llm client references the legacy config schema; removed when S1.07 evolves the gateway.
     "protoneo.llm.client -> protoneo.config.schema",
+    # The legacy parser reads llm.settings; sources never calls that path (S1.05, removed by S6.04).
+    "protoneo.sources.parsers -> protoneo.knowledge.parser",
 ]
 
 [[tool.importlinter.contracts]]
@@ -225,6 +227,9 @@ forbidden_modules = [
 ignore_imports = [
     # The inherited graph tool moves to apps/review/graph (D-08); removed by that slice or S6.04.
     "protoneo.tools.graph_query -> protoneo.knowledge.graph",
+    # sources wraps the Docling pipeline options, VLM figure description and text decoding of the
+    # legacy parser (S1.05); S6.04 moves those helpers into protoneo.sources and drops this entry.
+    "protoneo.sources.parsers -> protoneo.knowledge.parser",
 ]
 
 [tool.hatch.build.targets.wheel]

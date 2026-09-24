@@ -8,6 +8,7 @@ import pytest
 import yaml
 
 from protoneo.core.spec import Citation, Span
+from protoneo.sources.segment import assemble, segment_markdown
 from protoneo.sources.verify import (
     SpanLookup,
     event_verification,
@@ -171,25 +172,15 @@ def test_event_verification(kind: str, statuses: list[str], expected: str) -> No
     assert event_verification(kind, citations) == expected
 
 
-def _paragraph_spans(path: Path) -> list[Span]:
-    """Stand-in for S1.05 segmentation: one span per blank-line separated block."""
-    blocks = [b.strip() for b in path.read_text(encoding="utf-8").split("\n\n") if b.strip()]
-    return [
-        Span(
-            source_id=path.stem,
-            span_id=f"{path.stem}:{i}",
-            seq=i,
-            kind="heading" if block.startswith("#") else "para",
-            text=block,
-        )
-        for i, block in enumerate(blocks)
-    ]
+def _markdown_spans(path: Path) -> list[Span]:
+    spans, _ = assemble(path.stem, segment_markdown(path.read_text(encoding="utf-8")))
+    return spans
 
 
 @pytest.mark.parametrize("truth_path", sorted(FIXTURES.glob("*.truth.yaml")), ids=lambda p: p.name)
 def test_fixture_truth_quotes_verify(truth_path: Path) -> None:
     truth = yaml.safe_load(truth_path.read_text(encoding="utf-8"))
-    spans = _paragraph_spans(FIXTURES / truth["source"])
+    spans = _markdown_spans(FIXTURES / truth["source"])
     lookup = SpanLookup(spans)
     quotes = [q for item in truth["defects"] + truth["strengths"] for q in item["quotes"]]
     missing = [
