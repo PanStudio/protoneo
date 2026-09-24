@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main, v030]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      # The wheel force-includes ui/dist, so the UI builds before uv installs the project.
+      - name: Build UI
+        run: npm --prefix ui ci && npm --prefix ui run build
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Unit tests
+        run: uv run pytest -q
+
+      - name: Ruff
+        run: uv run ruff check protoneo apps tests
+
+      - name: Import contracts
+        run: uv run lint-imports
+
+      - name: Mypy (strict packages)
+        run: uv run mypy
+
+      - name: Size limits
+        run: uv run python scripts/check_sizes.py
