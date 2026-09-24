@@ -1,0 +1,220 @@
+"""Report builder: bindings from the record (I-10), protected edits, section events (§10.2)."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from protoneo.core.clock import now_iso
+from protoneo.core.scale import Scale
+from protoneo.core.spec import Criterion, ParticipantSpec, ProtocolSpec, RunSpec, Span
+from protoneo.llm.testing import Rule, ScriptedLLM
+from protoneo.probes.report import ReportBuilder
+from protoneo.probes.report_types import FieldBinding, ReportTemplate, SectionSpec
+from protoneo.probes.report_writer import NO_NUMBERS_RULE
+from protoneo.sources.parsers import parse
+from protoneo.sources.segment import row_to_span
+from protoneo.sources.service import SourceService
+from protoneo.store import EventRow, LedgerRow, RunRow, Store
+from protoneo.tools.registry import default_tool_registry
+
+RUN = "run_rep"
+DOC = "# Intro\n\nThe cache stores checkpoints every ten minutes.\n\n## Method\n\nWe run.\n"
+QUOTE = "stores checkpoints every ten minutes"
+FIVE = Scale(kind="ordinal", min=1, max=5, step=1, labels=["poor", "weak", "fair", "good", "top"])
+
+
+def ai(pid: str, role: str, caps: set[str]) -> ParticipantSpec:
+    return ParticipantSpec.model_validate(
+        {
+            "participant_id": pid,
+            "kind": "ai",
+            "role": role,
+            "model": f"m-{pid}",
+            "capabilities": caps,
+        }  # fmt: skip
+    )
+
+
+TEMPLATE = ReportTemplate(
+    template_id="summary_v1",
+    audience="owner",
+    title="Run summary",
+    sections=[
+        SectionSpec(
+            section_id="summary",
+            title="Summary",
+            instructions="Summarize.",
+            include=["decisions", "claims:tag=weakness", "cruxes"],
+        ),  # fmt: skip
+        SectionSpec(section_id="details", title="Details", instructions="Detail the method."),
+    ],
+    bindings=[
+        FieldBinding(field="decisions.overall", source="decision", ref="overall"),
+        FieldBinding(field="distributions.overall", source="distribution", ref="overall"),
+        FieldBinding(field="metrics.changes", source="metric", ref="total_changes"),
+        FieldBinding(field="weaknesses", source="event_list", ref="claims:tag=weakness"),
+    ],
+    writer=ai("writer", "Writer", {"write"}),
+)
+
+
+@dataclass
+class Env:
+    store: Store
+    spans: list[Span]
+    builder: ReportBuilder
+    llm: ScriptedLLM
+
+
+def writer_reply(spans: list[Span]) -> dict[str, Any]:
+    span = next(s for s in spans if QUOTE in s.text)
+    return {
+        "body_md": "Overall 5/5, a clear accept. The cache checkpoints often.",
+        "citations": [
+            {"span": f"s:{span.seq}", "event": None, "quote": QUOTE},
+            {"span": f"s:{span.seq}", "event": None, "quote": "the cache never fails at all"},
+            {"span": None, "event": "e1", "quote": ""},
+        ],
+    }
+
+
+async def seed_run(store: Store, source_id: str) -> None:
+    spec = RunSpec(
+        app="test_app", sources=[source_id],
+        criteria=[Criterion(criterion_id="overall", title="Overall", scale=FIVE)],
+        participants=[ai("a", "Technical", {"assess"}), ai("b", "Skeptic", {"assess"})],
+        protocol=ProtocolSpec(name="independent"), policy="generic",
+    )  # fmt: skip
+    cite = [{"span_id": "x", "event_id": None, "quote": "q", "status": "verified"}]
+    rows = [
+        LedgerRow(
+            speaker="a",
+            kind="claim",
+            text="Checkpoints are too rare.",
+            tags=["weakness"],
+            citations=cite,
+            verification="verified",
+        ),  # fmt: skip
+        LedgerRow(
+            speaker="a",
+            kind="stance",
+            criterion_id="overall",
+            value=2,
+            targets=["e1"],
+            verification="not_applicable",
+        ),  # fmt: skip
+        LedgerRow(
+            speaker="b",
+            kind="stance",
+            criterion_id="overall",
+            value=3,
+            verification="not_applicable",
+        ),  # fmt: skip
+        LedgerRow(
+            speaker="system",
+            kind="decision",
+            criterion_id="overall",
+            value=2,
+            targets=["e2", "e3"],
+            verification="not_applicable",
+            ext={"method": "median", "distribution": {"a": 2, "b": 3}},
+        ),  # fmt: skip
+    ]
+    run = RunRow(run_id=RUN, app="test_app", spec=spec.model_dump(mode="json"),
+                 spec_hash=spec.spec_hash(), status="completed", created_at=now_iso())  # fmt: skip
+    async with store.tx() as tx:
+        await store.runs.insert(tx, run)
+        await store.ledger.append(tx, RUN, rows)
+
+
+@pytest.fixture
+async def env(tmp_path: Path) -> AsyncIterator[Env]:
+    store = await Store.open(tmp_path / "data" / "protoneo.db")
+    try:
+        src = await SourceService(store, parse_fn=parse).ingest_text(DOC, title="doc")
+        spans = [row_to_span(r) for r in await store.spans.list(src.source_id)]
+        await seed_run(store, src.source_id)
+        llm = ScriptedLLM(default=lambda _req: writer_reply(spans))
+        yield Env(store, spans, ReportBuilder(store, llm, default_tool_registry()), llm)
+    finally:
+        await store.close()
+
+
+async def test_structured_fields_come_from_the_ledger_not_the_writer(env: Env) -> None:
+    report = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
+
+    decision = report.structured["decisions"]["overall"]
+    assert decision["value"] == 2 and decision["label"] == "weak"
+    assert decision["method"] == "median" and decision["event_id"] == "e4"
+    assert report.structured["distributions"]["overall"] == {"a": 2, "b": 3}
+    assert report.structured["metrics"]["changes"] == 0
+    assert [w["event_id"] for w in report.structured["weaknesses"]] == ["e1"]
+    assert set(report.structured) == {"decisions", "distributions", "metrics", "weaknesses"}
+
+    summary = report.section("summary")
+    assert summary is not None and "5/5" in summary.body_md
+    assert [c.status for c in summary.citations] == ["verified", "unverified", "verified"]
+    assert summary.verification == "partially_verified"
+    assert "| Overall | 2 (weak) | median | Technical: 2, Skeptic: 3 |" in report.body
+    assert "5/5" not in report.body.split("## Summary")[0]
+    assert "**Unverified citations**" in report.body and "the cache never fails" in report.body
+    assert "Machine-generated and advisory." in report.body
+
+    prompt = next(m.content for m in env.llm.calls[0].messages if m.role == "user")
+    assert NO_NUMBERS_RULE in prompt and "Checkpoints are too rare." in prompt
+    assert await env.store.ledger.max_seq(RUN) == 4
+    turns = await env.store.turns.list_for_run(RUN)
+    assert {(t.phase, t.kind, t.status, t.step_index) for t in turns} == {
+        ("report", "write", "accepted", None)
+    }
+
+
+async def test_edited_fields_survive_regeneration(env: Env) -> None:
+    await env.builder.build(RUN, TEMPLATE, spans=env.spans)
+    edited = await env.builder.edit(
+        RUN, "summary_v1", structured_updates={"decisions.overall.value": 3},
+        section_updates={"summary": "Written by the chair."}, edited_by="human:chair",
+    )  # fmt: skip
+    assert edited.protected_fields == ["decisions.overall.value", "sections.summary"]
+    calls_before = len(env.llm.calls)
+
+    rebuilt = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
+
+    assert edited.structured["decisions"]["overall"]["label"] == "fair"
+    assert rebuilt.structured["decisions"]["overall"]["value"] == 3
+    assert rebuilt.structured["decisions"]["overall"]["method"] == "median"
+    summary = rebuilt.section("summary")
+    assert summary is not None and summary.body_md == "Written by the chair."
+    assert summary.status == "edited"
+    assert len(env.llm.calls) - calls_before == 1  # only the unprotected section is rewritten
+    assert "| Overall | 3 (fair) (edited by a person) |" in rebuilt.body
+    assert rebuilt.protected_fields == edited.protected_fields
+    revisions = await env.store.reports.revisions(RUN, "summary_v1")
+    assert [r.status for r in revisions][-1] == "completed" and revisions[-1].revision > 4
+
+
+async def test_section_events_and_failed_sections(env: Env) -> None:
+    env.llm.add(Rule(contains='report section "Details"', content="not json"))
+    seen: list[EventRow] = []
+
+    report = await env.builder.build(RUN, TEMPLATE, spans=env.spans, on_event=seen.append)
+
+    events = await env.store.events.read_after(RUN)
+    assert [e.type for e in events] == [
+        "report_section_done", "report_section_done", "report_completed"
+    ]  # fmt: skip
+    assert [e.seq for e in seen] == [e.seq for e in events]
+    assert [e.data["section_id"] for e in events[:2]] == ["summary", "details"]
+    assert [e.data["status"] for e in events[:2]] == ["done", "failed"]
+    assert events[2].data["failed"] == ["details"] and report.status == "partial"
+    details = report.section("details")
+    assert details is not None and details.status == "failed"
+    assert "could not be written" in details.body_md and "could not be written" in report.body
+    assert [r.status for r in await env.store.reports.revisions(RUN, "summary_v1")] == [
+        "building", "building", "partial"
+    ]  # fmt: skip
