@@ -28,6 +28,13 @@ from protoneo.ledger.types import LedgerEvent, LedgerEventDraft
 from protoneo.ledger.views import LedgerView
 from protoneo.policy.base import OutputContract, Policy, RenderedPrompt
 from protoneo.policy.generic import GenericPolicy
+from protoneo.probes.report_types import (
+    FieldBinding,
+    Report,
+    ReportSection,
+    ReportTemplate,
+    SectionSpec,
+)
 
 __all__: list[str] = [
     "AgendaItem",
@@ -42,6 +49,7 @@ __all__: list[str] = [
     "Criterion",
     "Crux",
     "DecisionRule",
+    "FieldBinding",
     "GenericPolicy",
     "InferenceParams",
     "LedgerEvent",
@@ -54,9 +62,13 @@ __all__: list[str] = [
     "Policy",
     "ProtocolSpec",
     "RenderedPrompt",
+    "Report",
+    "ReportSection",
+    "ReportTemplate",
     "RunSpec",
     "Scale",
     "ScaleValue",
+    "SectionSpec",
     "TurnKind",
     "TurnRequest",
     "ValidationFailed",
