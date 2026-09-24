@@ -116,6 +116,10 @@ python_version = "3.12"
 # Later slices append to both lists (S0.03 adds protoneo.core). Imported modules
 # outside `files` are analyzed for types but their errors are not reported.
 files = [
+    "protoneo/tools/ledger_tools.py",
+    "protoneo/tools/source_tools.py",
+    "protoneo/tools/registry.py",
+    "protoneo/tools/base.py",
     "protoneo/llm/lineup.py",
     "protoneo/policy",
     "protoneo/probes",
@@ -136,6 +140,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = [
+    "protoneo.tools.ledger_tools",
+    "protoneo.tools.source_tools",
+    "protoneo.tools.registry",
+    "protoneo.tools.base",
     "protoneo.llm.lineup",
     "protoneo.policy",
     "protoneo.policy.*",
