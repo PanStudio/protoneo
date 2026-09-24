@@ -7,17 +7,21 @@ so ``apply`` costs the size of one bucket instead of the size of the ledger.
 The event log is an append-only list shared between a state and the states
 derived from it; each state reads only its own prefix of that list.
 
-Crux detection and views arrive with S1.04.
+Crux detection lives in ``protoneo.ledger.cruxes``; ``cruxes`` delegates to it.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from protoneo.core.errors import NotFound
 from protoneo.ledger.types import ITEM_KINDS, TRUSTED_VERIFICATIONS, LedgerEvent
+
+if TYPE_CHECKING:
+    from protoneo.core.spec import Criterion
+    from protoneo.ledger.cruxes import Crux
 
 __all__ = ["LedgerState", "StanceChange"]
 
@@ -296,6 +300,12 @@ class LedgerState:
 
     def _stance_keys(self) -> list[tuple[str, str]]:
         return sorted(k for k, _ in self._tables.stances.items())
+
+    def cruxes(self, criteria: Sequence[Criterion], threshold: float = 0.25) -> list[Crux]:
+        """Criterion and claim cruxes; see ``protoneo.ledger.cruxes.find_cruxes``."""
+        from protoneo.ledger.cruxes import find_cruxes  # cruxes imports this module
+
+        return find_cruxes(self, criteria, threshold)
 
     # Open items
 
