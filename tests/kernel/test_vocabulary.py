@@ -58,7 +58,6 @@ FROZEN_LEGACY_EXCLUDES: tuple[str, ...] = (
     "protoneo/llm/benchmark.py",
     "protoneo/llm/discovery.py",
     "protoneo/llm/model_catalog.py",
-    "protoneo/llm/policies.py",
     "protoneo/llm/settings.py",
     "protoneo/tools/__init__.py",
     "protoneo/tools/graph_query.py",

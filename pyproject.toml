@@ -120,6 +120,9 @@ files = [
     "protoneo/sources",
     "protoneo/llm/gateway.py",
     "protoneo/llm/testing.py",
+    "protoneo/llm/gateway_litellm.py",
+    "protoneo/llm/gateway_discovery.py",
+    "protoneo/llm/model_identity.py",
 ]
 follow_imports = "silent"
 ignore_missing_imports = true
@@ -140,6 +143,9 @@ module = [
     "protoneo.sources.*",
     "protoneo.llm.gateway",
     "protoneo.llm.testing",
+    "protoneo.llm.gateway_litellm",
+    "protoneo.llm.gateway_discovery",
+    "protoneo.llm.model_identity",
 ]
 strict = true
 
@@ -167,10 +173,6 @@ layers = [
     "ledger | sources | llm",
     "store",
     "core",
-]
-ignore_imports = [
-    # Legacy llm client references the legacy config schema; removed when S1.07 evolves the gateway.
-    "protoneo.llm.client -> protoneo.config.schema",
 ]
 
 [[tool.importlinter.contracts]]

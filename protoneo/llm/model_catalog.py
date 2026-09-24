@@ -178,6 +178,8 @@ def normalize_model_entry(
         "cost_completion": completion_price,
         "tier": tier,
         "runtime_location": info.runtime_location,
+        "family": info.family,
+        "locality": info.locality,
         "latency_class": info.latency_class.value,
         "structured_output": info.structured_output.value,
         "supports_reasoning": ModelCapability.EXTENDED_THINKING.value in capabilities,

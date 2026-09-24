@@ -13,9 +13,17 @@ from .types import ModelCapability, ModelInfo, ModelTier
 class PhasePolicyLabel(str, Enum):
     FAST_STRUCTURED = "fast_structured"
     VISION_EXTRACT = "vision_extract"
-    DEEP_REVIEW = "deep_review"
-    META_SYNTHESIS = "meta_synthesis"
+    DEEP_REASONING = "deep_reasoning"
+    SYNTHESIS = "synthesis"
     TOOL_USING = "tool_using"
+
+
+# v0.2 labels still accepted so legacy callers keep working (architecture section 13).
+# Every v0.2 label that began with ``deep_`` meant the deep-reasoning intent.
+_LEGACY_ALIASES: dict[str, PhasePolicyLabel] = {
+    "meta_synthesis": PhasePolicyLabel.SYNTHESIS,
+}
+_LEGACY_DEEP_PREFIX = "deep_"
 
 
 class PhasePolicy(BaseModel):
@@ -74,9 +82,9 @@ PHASE_POLICIES: dict[PhasePolicyLabel, PhasePolicy] = {
         top_k=1,
         enable_thinking=False,
     ),
-    PhasePolicyLabel.DEEP_REVIEW: PhasePolicy(
-        label=PhasePolicyLabel.DEEP_REVIEW,
-        description="Reviewer judgment where stronger reasoning can be useful.",
+    PhasePolicyLabel.DEEP_REASONING: PhasePolicy(
+        label=PhasePolicyLabel.DEEP_REASONING,
+        description="Participant judgment where stronger reasoning can be useful.",
         preferred_capabilities={ModelCapability.STRUCTURED_OUTPUT, ModelCapability.EXTENDED_THINKING},
         allow_reasoning=True,
         prefer_non_reasoning=False,
@@ -88,8 +96,8 @@ PHASE_POLICIES: dict[PhasePolicyLabel, PhasePolicy] = {
         thinking_token_budget=17408,
         min_reasoning_max_tokens=20480,
     ),
-    PhasePolicyLabel.META_SYNTHESIS: PhasePolicy(
-        label=PhasePolicyLabel.META_SYNTHESIS,
+    PhasePolicyLabel.SYNTHESIS: PhasePolicy(
+        label=PhasePolicyLabel.SYNTHESIS,
         description="Final synthesis with reasoning-capable models allowed and sanitized output.",
         preferred_capabilities={ModelCapability.STRUCTURED_OUTPUT, ModelCapability.EXTENDED_THINKING},
         allow_reasoning=True,
@@ -113,16 +121,32 @@ PHASE_POLICIES: dict[PhasePolicyLabel, PhasePolicy] = {
 
 
 _GRAPH_PHASES = {"ontology", "extraction", "coref", "verification", "graph"}
-_META_PHASES = {"meta", "meta_reviewer", "pc_chair", "final_synthesis"}
+
+
+def _is_synthesis_phase(key: str) -> bool:
+    # Legacy phase keys: the meta participant, the chair and the final synthesis.
+    return key.startswith("meta") or key.endswith("_chair") or key == "final_synthesis"
+
+
+def normalize_label(label: str | PhasePolicyLabel | None) -> PhasePolicyLabel | None:
+    """Resolve a current label or a legacy alias. Unknown labels return None."""
+    if not label:
+        return None
+    value = label.value if isinstance(label, PhasePolicyLabel) else str(label)
+    try:
+        return PhasePolicyLabel(value)
+    except ValueError:
+        pass
+    if value in _LEGACY_ALIASES:
+        return _LEGACY_ALIASES[value]
+    if value.startswith(_LEGACY_DEEP_PREFIX):
+        return PhasePolicyLabel.DEEP_REASONING
+    return None
 
 
 def policy_for_label(label: str | PhasePolicyLabel | None) -> PhasePolicy | None:
-    if not label:
-        return None
-    try:
-        return PHASE_POLICIES[PhasePolicyLabel(str(label))]
-    except ValueError:
-        return None
+    resolved = normalize_label(label)
+    return PHASE_POLICIES[resolved] if resolved is not None else None
 
 
 def policy_for_phase(phase_key: str, *, tool_using: bool = False) -> PhasePolicy:
@@ -131,9 +155,9 @@ def policy_for_phase(phase_key: str, *, tool_using: bool = False) -> PhasePolicy
     key = phase_key.lower()
     if key in _GRAPH_PHASES:
         return PHASE_POLICIES[PhasePolicyLabel.FAST_STRUCTURED]
-    if key in _META_PHASES:
-        return PHASE_POLICIES[PhasePolicyLabel.META_SYNTHESIS]
-    return PHASE_POLICIES[PhasePolicyLabel.DEEP_REVIEW]
+    if _is_synthesis_phase(key):
+        return PHASE_POLICIES[PhasePolicyLabel.SYNTHESIS]
+    return PHASE_POLICIES[PhasePolicyLabel.DEEP_REASONING]
 
 
 def evaluate_model_for_policy(
