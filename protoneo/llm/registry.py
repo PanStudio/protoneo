@@ -15,6 +15,7 @@ import re
 from collections import defaultdict
 from typing import Any
 
+from .model_identity import classify_locality, model_family
 from .settings import ProtoNeoSettings, endpoint_alias_map, endpoint_map, load_settings
 from .types import (
     LatencyClass,
@@ -194,6 +195,9 @@ class CapabilityRegistry:
             cost_per_output_token=float(entry.get("cost_completion") or entry.get("cost_output") or 0.0),
             tier=tier,
             display_name=str(entry.get("display_name") or entry.get("name") or raw_model_id),
+            # A discovered entry may carry a "family" override set in settings.
+            family=str(entry.get("family") or model_family(raw_model_id)),
+            locality=classify_locality(getattr(endpoint, "url", None)),
         )
 
     @staticmethod

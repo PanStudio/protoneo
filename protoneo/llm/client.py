@@ -16,7 +16,7 @@ import json
 import logging
 import inspect
 from collections import defaultdict
-from typing import Any, AsyncGenerator, Callable, TYPE_CHECKING
+from typing import Any, AsyncGenerator, Callable
 
 import httpx
 import litellm
@@ -36,8 +36,6 @@ from .structured import extract_json_value, strip_thinking_output
 from .types import LLMResponse, ModelCapability, ModelInfo, ModelQuirk, TokenUsage
 
 logger = logging.getLogger("protoneo.llm.client")
-if TYPE_CHECKING:
-    from ..config.schema import ProtoNeoConfig
 
 litellm.suppress_debug_info = True
 litellm.drop_params = True
@@ -726,9 +724,8 @@ class LLMClient:
         self._session_costs.pop(session_id, None)
 
     @classmethod
-    def from_config(cls, config: "ProtoNeoConfig") -> "LLMClient":
-        """Build a client from a ProtoNeoConfig instance."""
-        from ..config.schema import ProtoNeoConfig
+    def from_config(cls, config: Any) -> "LLMClient":
+        """Build a client from a legacy ProtoNeoConfig (anything with ``providers``)."""
         from .settings import load_settings
 
         registry = CapabilityRegistry.from_settings(load_settings())
