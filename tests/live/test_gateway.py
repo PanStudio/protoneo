@@ -123,12 +123,12 @@ async def _exercise(gw: LiteLLMGateway, route: str) -> Outcome:
     if not plain.content.strip():
         out.errors.append("empty content with thinking off")
     ask = "What is the weather in Paris right now? Use the get_weather tool."
-    called = await gw.generate(_req(route, ask, tools=[TOOL]))
+    called = await gw.generate(_req(route, ask, tools=[TOOL], tool_choice="required"))
     out.served.add(called.model_served)
     out.tools = [(c.name, c.arguments.get("city")) for c in called.tool_calls] == [
         ("get_weather", "Paris")
     ]
-    streamed = await gw.generate(_req(route, ask, tools=[TOOL]), on_token=lambda _: None)
+    streamed = await gw.generate(_req(route, ask, tools=[TOOL], tool_choice="required"), on_token=lambda _: None)
     out.served.add(streamed.model_served)
     out.tools_stream = [c.name for c in streamed.tool_calls] == ["get_weather"]
     shaped = await gw.generate(
