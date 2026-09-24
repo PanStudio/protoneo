@@ -19,8 +19,12 @@ from protoneo.store.db import Tx
 
 __all__ = [
     "ArtifactRow",
+    "CacheRow",
+    "EnsembleRow",
     "EventRow",
+    "JobRow",
     "LedgerRow",
+    "ReportRow",
     "Row",
     "RunRow",
     "SourceRow",
@@ -248,3 +252,59 @@ class SpanHit:
 
     span: SpanRow
     score: float
+
+
+@dataclass(kw_only=True)
+class ReportRow(Row):
+    """One report revision. ``body`` is text owned by the caller (for example JSON sections)."""
+
+    table: ClassVar[str] = "reports"
+    json_fields: ClassVar[frozenset[str]] = frozenset({"structured", "protected_fields"})
+    report_id: str
+    run_id: str
+    template_id: str
+    revision: int
+    status: str
+    body: str
+    structured: dict[str, Any]
+    protected_fields: list[str] = field(default_factory=list)
+    edited_by: str | None = None
+    created_at: str
+
+
+@dataclass(kw_only=True)
+class EnsembleRow(Row):
+    table: ClassVar[str] = "ensembles"
+    json_fields: ClassVar[frozenset[str]] = frozenset({"spec", "result"})
+    ensemble_id: str
+    spec: dict[str, Any]
+    status: str
+    result: Any = None
+    created_at: str
+    finished_at: str | None = None
+
+
+@dataclass(kw_only=True)
+class JobRow(Row):
+    table: ClassVar[str] = "jobs"
+    job_id: str
+    kind: str
+    ref_id: str
+    status: str
+    lease_owner: str | None = None
+    lease_until: str | None = None
+    attempts: int = 0
+    error: str | None = None
+    created_at: str
+    updated_at: str
+
+
+@dataclass(kw_only=True)
+class CacheRow(Row):
+    table: ClassVar[str] = "llm_cache"
+    json_fields: ClassVar[frozenset[str]] = frozenset({"request", "response"})
+    cache_key: str
+    model: str
+    request: Any
+    response: Any
+    created_at: str

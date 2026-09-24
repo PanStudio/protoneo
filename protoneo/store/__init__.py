@@ -14,11 +14,20 @@ from pathlib import Path
 from protoneo.store.artifacts import ArtifactStore
 from protoneo.store.db import Database, Tx
 from protoneo.store.gateways import (
+    AppTables,
     ArtifactRow,
+    CacheGateway,
+    CacheRow,
+    EnsembleGateway,
+    EnsembleRow,
     EventGateway,
     EventRow,
+    JobGateway,
+    JobRow,
     LedgerGateway,
     LedgerRow,
+    ReportGateway,
+    ReportRow,
     RunGateway,
     RunRow,
     SourceGateway,
@@ -43,10 +52,15 @@ from protoneo.store.paths import artifact_dir_for
 
 __all__ = [
     "AppSchemaViolation",
+    "AppTables",
     "ArtifactRow",
     "ArtifactStore",
+    "CacheRow",
+    "EnsembleRow",
     "EventRow",
+    "JobRow",
     "LedgerRow",
+    "ReportRow",
     "RunRow",
     "SourceRow",
     "SpanHit",
@@ -72,6 +86,10 @@ class Store:
         self.sources = SourceGateway(db)
         self.spans = SpanGateway(db)
         self.artifacts = ArtifactStore(db, artifact_root)
+        self.reports = ReportGateway(db)
+        self.ensembles = EnsembleGateway(db)
+        self.jobs = JobGateway(db)
+        self.llm_cache = CacheGateway(db)
 
     @classmethod
     async def open(
@@ -91,6 +109,10 @@ class Store:
     def tx(self) -> AbstractAsyncContextManager[Tx]:
         """A single-writer transaction: commits on exit, rolls back on error."""
         return self.db.tx()
+
+    def app(self, app_name: str) -> AppTables:
+        """Raw SQL confined to ``app_<app_name>_*`` tables."""
+        return AppTables(self.db, app_name)
 
     async def migrate(self) -> list[int]:
         """Apply pending kernel migrations. Returns the versions applied."""

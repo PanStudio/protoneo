@@ -1,10 +1,17 @@
 """Table gateways. Reads are async and run on pooled readers; writes take a ``Tx``."""
 
+from protoneo.store.gateways.apps import AppTables, check_app_statement
+from protoneo.store.gateways.jobs import JobGateway
 from protoneo.store.gateways.ledger import EventGateway, LedgerGateway
+from protoneo.store.gateways.reports import CacheGateway, EnsembleGateway, ReportGateway
 from protoneo.store.gateways.rows import (
     ArtifactRow,
+    CacheRow,
+    EnsembleRow,
     EventRow,
+    JobRow,
     LedgerRow,
+    ReportRow,
     RunRow,
     SourceRow,
     SpanHit,
@@ -17,11 +24,20 @@ from protoneo.store.gateways.sources import SourceGateway, SpanGateway, fts_quer
 from protoneo.store.gateways.turns import TurnGateway
 
 __all__ = [
+    "AppTables",
     "ArtifactRow",
+    "CacheGateway",
+    "CacheRow",
+    "EnsembleGateway",
+    "EnsembleRow",
     "EventGateway",
     "EventRow",
+    "JobGateway",
+    "JobRow",
     "LedgerGateway",
     "LedgerRow",
+    "ReportGateway",
+    "ReportRow",
     "RunGateway",
     "RunRow",
     "SourceGateway",
@@ -33,5 +49,6 @@ __all__ = [
     "StepRow",
     "TurnGateway",
     "TurnRow",
+    "check_app_statement",
     "fts_query",
 ]
