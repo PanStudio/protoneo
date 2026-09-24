@@ -10,7 +10,7 @@
         "evidence": [
           {
             "span": "s:4",
-            "quote": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"
+            "quote": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"
           }
         ]
       }
@@ -35,7 +35,7 @@
         "section": "Introduction",
         "evidence": [
           {
-            "span": "⟦s:2⟧",
+            "span": "\u27e6s:2\u27e7",
             "quote": "scales to any size"
           }
         ]
@@ -74,6 +74,6 @@
     ]
   },
   "violations": [
-    "strengths[0].evidence[0].quote has 31 words; quote at most 30"
+    "strengths[0].evidence[0].quote has 929 characters; quote at most 600"
   ]
 }

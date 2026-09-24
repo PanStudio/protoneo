@@ -34,10 +34,12 @@ from protoneo.sdk import (
     TurnRequest,
 )
 
-__all__ = ["MAX_QUOTE_WORDS", "PROMPTS_DIR", "ReviewPolicy", "load_prompt", "prompt_exists"]
+__all__ = ["MAX_QUOTE_CHARS", "PROMPTS_DIR", "ReviewPolicy", "load_prompt", "prompt_exists"]
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
-MAX_QUOTE_WORDS = 30
+# The prompt asks for short quotes; the hard bound is the kernel Citation limit, because a
+# long verbatim quote still verifies mechanically and rejecting it wastes whole attempts.
+MAX_QUOTE_CHARS = 600
 DEFAULT_CRUX_THRESHOLD = 0.25
 
 LEGACY_DELTA_KEYS = frozenset(
@@ -141,9 +143,9 @@ def _citations(items: list[dict[str, str]], where: str, problems: list[str]) -> 
             problems.append(f"{loc}.span is empty; use the marker before the quote, such as 's:12'")
         if not quote:
             problems.append(f"{loc}.quote is empty; copy the exact words from the span")
-        elif len(quote.split()) > MAX_QUOTE_WORDS:
+        elif len(quote) > MAX_QUOTE_CHARS:
             problems.append(
-                f"{loc}.quote has {len(quote.split())} words; quote at most {MAX_QUOTE_WORDS}"
+                f"{loc}.quote has {len(quote)} characters; quote at most {MAX_QUOTE_CHARS}"
             )
         else:
             out.append(Citation(span_id=span, quote=quote))
