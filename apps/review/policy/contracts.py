@@ -1,0 +1,287 @@
+"""Output contracts of the review policy: JSON Schemas and per-turn instructions.
+
+The schemas follow the strict ``response_format`` subset that GenericPolicy
+uses: every object lists its ``properties``, marks all of them ``required``
+and sets ``additionalProperties: false``. Optional values are nullable through
+a type list. Scores are integers constrained by an ``enum`` of the scale
+levels; the kernel still checks each value against its own criterion.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+from protoneo.sdk import Criterion, RunSpec, ScaleValue
+
+__all__ = [
+    "ACTION_TYPES",
+    "FIXABILITY",
+    "SEVERITY",
+    "assess_instructions",
+    "assess_schema",
+    "chair_criteria",
+    "criteria_block",
+    "respond_instructions",
+    "respond_schema",
+    "synthesize_instructions",
+    "synthesize_schema",
+    "value_schema",
+]
+
+SEVERITY = ("minor", "major", "critical")
+FIXABILITY = ("easy", "moderate", "hard")
+ACTION_TYPES = (
+    "challenge", "answer", "concession", "support", "correction", "evidence", "question",
+    "claim", "retract",
+)  # fmt: skip
+POLARITY = ("strength", "weakness")
+CRUX_STATUS = ("resolved", "unresolved")
+
+_STR: dict[str, Any] = {"type": "string"}
+_IDS: dict[str, Any] = {"type": "array", "items": {"type": "string"}}
+
+
+def _object(properties: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+def _array(items: dict[str, Any]) -> dict[str, Any]:
+    return {"type": "array", "items": items}
+
+
+_EVIDENCE = _array(_object({"span": _STR, "quote": _STR}))
+
+
+def _json_type(value: ScaleValue) -> str:
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int):
+        return "integer"
+    if isinstance(value, float):
+        return "integer" if value.is_integer() else "number"
+    return "string"
+
+
+def value_schema(criteria: Sequence[Criterion]) -> dict[str, Any]:
+    """A schema accepting every level of every criterion, as an enum when all are finite."""
+    levels: list[ScaleValue] = []
+    for c in criteria:
+        found = c.scale.levels()
+        if found is None:
+            return {"type": ["number", "string", "boolean"]}
+        levels += [v for v in found if not any(_same(v, x) for x in levels)]
+    if not levels:
+        return {"type": ["number", "string", "boolean"]}
+    types = sorted({_json_type(v) for v in levels})
+    return {"type": types[0] if len(types) == 1 else types, "enum": levels}
+
+
+def _same(a: ScaleValue, b: ScaleValue) -> bool:
+    return type(a) is type(b) and a == b
+
+
+def _criterion_id(criteria: Sequence[Criterion]) -> dict[str, Any]:
+    ids = [c.criterion_id for c in criteria]
+    return {"type": "string", "enum": ids} if ids else dict(_STR)
+
+
+def chair_criteria(spec: RunSpec) -> list[Criterion]:
+    return [c for c in spec.criteria if c.decision_rule == "chair"]
+
+
+# Schemas
+
+
+def assess_schema(spec: RunSpec) -> dict[str, Any]:
+    score = _object(
+        {
+            "criterion_id": _criterion_id(spec.criteria),
+            "value": value_schema(spec.criteria),
+            "confidence": {"type": "number"},
+            "reason": _STR,
+        }
+    )
+    weakness = _object(
+        {
+            "text": _STR,
+            "severity": {"type": "string", "enum": list(SEVERITY)},
+            "fixability": {"type": "string", "enum": list(FIXABILITY)},
+            "section": _STR,
+            "evidence": _EVIDENCE,
+        }
+    )
+    return _object(
+        {
+            "summary": _STR,
+            "strengths": _array(_object({"text": _STR, "evidence": _EVIDENCE})),
+            "weaknesses": _array(weakness),
+            "questions": _array(_object({"text": _STR})),
+            "scores": _array(score),
+        }
+    )
+
+
+def respond_schema(spec: RunSpec) -> dict[str, Any]:
+    action = _object(
+        {
+            "type": {"type": "string", "enum": list(ACTION_TYPES)},
+            "targets": _IDS,
+            "addressed_to": _IDS,
+            "text": _STR,
+            "evidence": _EVIDENCE,
+            "polarity": {"type": ["string", "null"], "enum": [*POLARITY, None]},
+        }
+    )
+    update = _object(
+        {
+            "criterion_id": _criterion_id(spec.criteria),
+            "value": value_schema(spec.criteria),
+            "confidence": {"type": "number"},
+            "reason": _STR,
+            "basis": _IDS,
+        }
+    )
+    return _object({"actions": _array(action), "score_updates": _array(update)})
+
+
+def synthesize_schema(spec: RunSpec) -> dict[str, Any]:
+    properties: dict[str, Any] = {
+        "summary": _STR,
+        "agreements": _array(_object({"text": _STR, "events": _IDS})),
+        "cruxes": _array(
+            _object(
+                {
+                    "text": _STR,
+                    "events": _IDS,
+                    "status": {"type": "string", "enum": list(CRUX_STATUS)},
+                    "resolution": _STR,
+                }
+            )
+        ),
+        "revision_plan": _array(
+            _object({"priority": {"type": "integer"}, "action": _STR, "events": _IDS})
+        ),
+    }
+    chair = chair_criteria(spec)
+    if chair:
+        properties["decisions"] = _array(
+            _object(
+                {
+                    "criterion_id": _criterion_id(chair),
+                    "value": value_schema(chair),
+                    "reason": _STR,
+                    "events": _IDS,
+                }
+            )
+        )
+    return _object(properties)
+
+
+# Instructions
+
+
+def criteria_block(criteria: Sequence[Criterion]) -> str:
+    """One line per criterion with its allowed values and their labels."""
+    lines = []
+    for c in criteria:
+        levels = c.scale.levels()
+        if levels is None:
+            allowed = f"a number from {c.scale.min} to {c.scale.max}"
+        else:
+            parts = []
+            for v in levels:
+                label = c.scale.label_for(v)
+                parts.append(f"{v} ({label})" if label and label != str(v) else str(v))
+            allowed = ", ".join(parts)
+        desc = f": {c.description}" if c.description else ""
+        lines.append(f'- "{c.criterion_id}" ({c.title}{desc}) Values: {allowed}.')
+    return "\n".join(lines) or "- (no criteria)"
+
+
+_ASSESS = """\
+Task: assess the source independently. You cannot see the other panelists yet.
+Answer with one JSON object with these fields:
+- summary: two to four sentences on what the work claims and contributes.
+- strengths: [{{"text", "evidence"}}]. Real strengths only; do not fill a quota.
+- weaknesses: at least one, as [{{"text", "severity", "fixability", "section", "evidence"}}]. \
+severity is "minor", "major" or "critical"; fixability is "easy", "moderate" or "hard"; \
+section names the part of the source to revise, such as "Evaluation".
+- questions: [{{"text"}}], questions the authors should answer.
+- scores: exactly one entry per criterion, as {{"criterion_id", "value", "confidence", \
+"reason"}}. confidence is a number from 0 to 1. reason cites the weaknesses and strengths \
+that drive the score.
+Every evidence list holds {{"span": "s:<n>", "quote": "<exact words copied from the source>"}}.
+
+Criteria:
+{criteria}
+"""
+
+_RESPOND = """\
+Task: respond to the agenda items addressed to you. Ledger event IDs such as "e12" and \
+panelist labels such as "Panelist B" are shown in the ledger.
+Answer with one JSON object {{"actions": [...], "score_updates": [...]}}.
+- actions: each is {{"type", "targets", "addressed_to", "text", "evidence", "polarity"}}.
+  - type: "answer" a question or challenge addressed to you; "challenge" or "correction" a \
+claim you dispute, with evidence; "concession" when a challenge against your own claim is \
+right; "support" or "evidence" for another panelist's claim; "question"; "claim" for a new \
+point; "retract" to withdraw your own event.
+  - targets: the event IDs the action responds to.
+  - addressed_to: labels of the panelists who must reply, or [].
+  - polarity: "strength" or "weakness" for a new claim, otherwise null.
+- score_updates: only for criteria where your score changes, as {{"criterion_id", "value", \
+"confidence", "reason", "basis"}}. basis lists event IDs of new claims, evidence, challenges \
+or corrections by other panelists that justify the change. Another panelist's score is never \
+a basis. With no new basis, keep your score and leave score_updates empty.
+Include at least one action or score update.
+
+Criteria:
+{criteria}
+"""
+
+_SYNTHESIZE = """\
+Task: synthesize the panel's deliberation from the ledger. Do not review the source again.
+Answer with one JSON object with these fields:
+- summary: the central contribution and the concerns that matter for the decision.
+- agreements: [{{"text", "events"}}], points the panel agrees on, each with the event IDs \
+that support it.
+- cruxes: [{{"text", "events", "status", "resolution"}}], every disagreement in the \
+ledger. status is "unresolved" while the ledger leaves it open, including every criterion \
+where current scores still differ widely and every claim with an open challenge or \
+correction. resolution explains how it was settled, or what would settle it.
+- revision_plan: [{{"priority", "action", "events"}}], concrete actions, priority 1 first.
+{decisions}
+The kernel computes {computed} from the panel's stances; do not score the source yourself.
+
+Criteria:
+{criteria}
+"""
+
+_DECISIONS = """\
+- decisions: exactly one per chair criterion ({ids}), as {{"criterion_id", "value", \
+"reason", "events"}}, citing the events behind the decision.
+"""
+
+
+def assess_instructions(spec: RunSpec) -> str:
+    return _ASSESS.format(criteria=criteria_block(spec.criteria))
+
+
+def respond_instructions(spec: RunSpec) -> str:
+    return _RESPOND.format(criteria=criteria_block(spec.criteria))
+
+
+def synthesize_instructions(spec: RunSpec) -> str:
+    chair = chair_criteria(spec)
+    decisions = (
+        _DECISIONS.format(ids=", ".join(f'"{c.criterion_id}"' for c in chair)) if chair else ""
+    )
+    computed = "the decisions on all other criteria" if chair else "every criterion decision"
+    return _SYNTHESIZE.format(
+        decisions=decisions, computed=computed, criteria=criteria_block(spec.criteria)
+    )

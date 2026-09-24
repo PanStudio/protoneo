@@ -1,0 +1,18 @@
+{
+  "turn": "respond",
+  "speaker": "p_technical",
+  "visibility": "anonymized",
+  "output": {
+    "new_strengths": [],
+    "new_weaknesses": [
+      "x"
+    ],
+    "resolved_weaknesses": [],
+    "score_changes": {},
+    "agreements": [],
+    "disagreements": []
+  },
+  "violations": [
+    "retired delta fields ['agreements', 'disagreements', 'new_strengths'"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "turn": "synthesize",
+  "speaker": "p_synthesizer",
+  "visibility": "open",
+  "output": {
+    "summary": "A batching layer with a real speedup, weakened by unmeasured scale claims.",
+    "agreements": [
+      {
+        "text": "Clear.",
+        "events": []
+      }
+    ],
+    "cruxes": [
+      {
+        "text": "Panelists disagree on overall merit.",
+        "events": [
+          "e2",
+          "e4"
+        ],
+        "status": "unresolved",
+        "resolution": "A variance analysis would settle it."
+      },
+      {
+        "text": "Whether variance is reported.",
+        "events": [
+          "e1",
+          "e5"
+        ],
+        "status": "unresolved",
+        "resolution": ""
+      }
+    ],
+    "revision_plan": [
+      {
+        "priority": 1,
+        "action": "Measure the scale claim or remove it.",
+        "events": [
+          "e3"
+        ]
+      },
+      {
+        "priority": 2,
+        "action": "Report variance for Table 2.",
+        "events": [
+          "e1",
+          "e5"
+        ]
+      }
+    ]
+  },
+  "violations": [
+    "output.agreements[0].events is empty"
+  ]
+}
