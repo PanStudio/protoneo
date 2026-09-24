@@ -1,0 +1,293 @@
+"""The step loop (architecture §12.2).
+
+``RunLoop.run`` drives one run until it stops, pauses or is cancelled. Every
+iteration rebuilds ``RunState`` from the store, so the loop holds no state a
+crash could lose. If the latest step still has pending or running turns,
+exactly those are executed again (I-7: accepted turns are never re-run);
+otherwise the protocol schedules the next step. Turns of a step run
+concurrently under ``budget.max_concurrency`` and each commits on its own
+(I-4). Pause is honored between steps. Cancel arrives as task cancellation
+and is recorded by ``RunService.cancel``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from functools import partial
+from typing import Protocol
+
+from pydantic import BaseModel
+
+from protoneo.core.clock import now_iso
+from protoneo.core.errors import NotFound
+from protoneo.core.events import (
+    RUN_CANCELLED,
+    RUN_COMPLETED,
+    RUN_FAILED,
+    RUN_STARTED,
+    RUN_STOPPED,
+    STEP_COMPLETED,
+)
+from protoneo.core.spec import RunSpec, Span, Usage
+from protoneo.core.turns import TurnKind, TurnRequest
+from protoneo.ledger.reducer import reduce
+from protoneo.participants.executor import TurnContext
+from protoneo.participants.outcome import TurnOutcome
+from protoneo.policy.base import Policy
+from protoneo.protocols.aggregate import aggregate_decisions, chair_decisions_from
+from protoneo.protocols.base import Protocol as SchedulingProtocol
+from protoneo.protocols.base import Stop
+from protoneo.protocols.registry import ProtocolRegistry
+from protoneo.protocols.state import RunState, StepSummary, TurnSummary
+from protoneo.runtime.budget import BudgetGate, budget_exceeded
+from protoneo.runtime.commit import (
+    commit_system_events,
+    commit_turn,
+    commit_turn_error,
+    event_from_row,
+    insert_step,
+    set_turn_status,
+)
+from protoneo.runtime.events import EventService
+from protoneo.runtime.tokens import TokenHub
+from protoneo.store import RunRow, Store
+from protoneo.tools.registry import ToolRegistry
+
+__all__ = [
+    "OPEN_TURN_STATUSES",
+    "LoopDeps",
+    "RunLoop",
+    "SpansFor",
+    "TurnRunner",
+    "load_run_state",
+    "require_run",
+]
+
+OPEN_TURN_STATUSES: frozenset[str] = frozenset({"pending", "running"})
+"""Turn statuses the loop executes (again) when it finds them in the latest step."""
+
+SpansFor = Callable[[list[str]], Awaitable[list[Span]]]
+
+
+class TurnRunner(Protocol):
+    """What the loop needs of ``TurnExecutor``."""
+
+    async def execute(self, req: TurnRequest, ctx: TurnContext) -> TurnOutcome: ...
+
+
+@dataclass(frozen=True)
+class LoopDeps:
+    store: Store
+    events: EventService
+    tokens: TokenHub
+    protocols: ProtocolRegistry
+    policies: Mapping[str, Policy]
+    tools: ToolRegistry
+    runner: TurnRunner
+    spans_for: SpansFor
+
+
+async def require_run(store: Store, run_id: str) -> RunRow:
+    run = await store.runs.get(run_id)
+    if run is None:
+        raise NotFound(f"run {run_id!r} not found")
+    return run
+
+
+async def load_run_state(store: Store, run_id: str) -> RunState:
+    """Rebuild the scheduling state of a run from its rows."""
+    run = await require_run(store, run_id)
+    spec = RunSpec.model_validate(run.spec)
+    judges = [p.participant_id for p in spec.participants if "adjudicate" in p.capabilities]
+    ledger = reduce(
+        (event_from_row(r) for r in await store.ledger.read(run_id)), adjudicators=judges
+    )
+    steps = [
+        StepSummary(
+            step_index=s.step_index,
+            protocol_path=s.protocol_path,
+            as_of_seq=s.as_of_seq,
+            status=s.status,
+            turn_ids=[p["turn_id"] for p in s.plan],
+        )
+        for s in await store.steps.list_for_run(run_id)
+    ]
+    turns = {
+        t.turn_id: TurnSummary(
+            turn_id=t.turn_id,
+            participant_id=t.participant_id,
+            kind=TurnKind(t.kind),
+            phase=t.phase,
+            round=t.round,
+            step_index=t.step_index or 0,
+            status=t.status,  # type: ignore[arg-type]
+        )
+        for t in await store.turns.list_for_run(run_id)
+    }
+    return RunState(
+        run_id=run_id,
+        spec=spec,
+        ledger=ledger,
+        turns=turns,
+        steps=steps,
+        usage=Usage.model_validate(run.usage or {}),
+        next_step_index=len(steps),
+    )
+
+
+class RunLoop:
+    """One pass of a run's life inside an executor task."""
+
+    def __init__(self, deps: LoopDeps, run_id: str) -> None:
+        self.deps = deps
+        self.run_id = run_id
+        self.store = deps.store
+
+    async def run(self) -> None:
+        run = await require_run(self.store, self.run_id)
+        if run.status in ("created", "queued"):
+            await self._mark_started()
+        elif run.status != "running":
+            return
+        run = await require_run(self.store, self.run_id)
+        self.spec = RunSpec.model_validate(run.spec)
+        self.protocol: SchedulingProtocol
+        self.params: BaseModel
+        self.protocol, self.params = self.deps.protocols.build(self.spec.protocol)
+        self.policy = self.deps.policies[self.spec.policy]
+        self.spans = await self.deps.spans_for(list(self.spec.sources))
+        self.started_at = datetime.fromisoformat(run.started_at) if run.started_at else None
+        while (await require_run(self.store, self.run_id)).status == "running":
+            if not await self._advance():
+                return
+
+    async def _mark_started(self) -> None:
+        async with self.deps.events.tx() as etx:
+            await self.store.runs.update_status(
+                etx.tx, self.run_id, "running", started_at=now_iso()
+            )
+            await etx.emit(self.run_id, RUN_STARTED, {})
+
+    async def _advance(self) -> bool:
+        """Run one step. False when the run has stopped."""
+        state = await load_run_state(self.store, self.run_id)
+        latest = state.latest_step()
+        requests = await self._open_requests(state, latest)
+        if latest is not None and requests:
+            step_index = latest.step_index
+        else:
+            if latest is not None and latest.status == "running":
+                await self._close_step(latest.step_index, None)
+            decision = self.protocol.next(state, self.params)
+            if isinstance(decision, Stop):
+                await self._finish(state, decision)
+                return False
+            spent = budget_exceeded(self.spec.budget, state.usage, self.started_at)
+            if spent is not None:
+                await self._finish(state, Stop(reason="budget", detail=spent))
+                return False
+            step_index, requests = state.next_step_index, decision.requests
+            await insert_step(
+                self.deps.events, self.store, self.run_id, step_index, requests,
+                protocol_path=decision.protocol_path, as_of_seq=state.ledger.seq,
+            )  # fmt: skip
+        gate = BudgetGate(self.spec.budget, state.usage, self.started_at)
+        await self._execute(state, step_index, requests, gate)
+        await self._close_step(step_index, gate.tripped)
+        if gate.tripped is not None:
+            state = await load_run_state(self.store, self.run_id)
+            await self._finish(state, Stop(reason="budget", detail=gate.tripped))
+            return False
+        return True
+
+    async def _open_requests(
+        self, state: RunState, latest: StepSummary | None
+    ) -> list[TurnRequest]:
+        if latest is None:
+            return []
+        open_ids = {t.turn_id for t in state.step_turns(latest) if t.status in OPEN_TURN_STATUSES}
+        if not open_ids:
+            return []
+        row = await self.store.steps.get(self.run_id, latest.step_index)
+        plan = row.plan if row is not None else []
+        return [TurnRequest.model_validate(p) for p in plan if p["turn_id"] in open_ids]
+
+    async def _execute(
+        self, state: RunState, step_index: int, requests: Sequence[TurnRequest], gate: BudgetGate
+    ) -> None:
+        sem = asyncio.Semaphore(self.spec.budget.max_concurrency)
+
+        async def one(req: TurnRequest) -> None:
+            async with sem:
+                if not gate.admit():
+                    await set_turn_status(self.store, self.run_id, step_index, req, "skipped")
+                    return
+                try:
+                    await self._turn(state, step_index, req, gate)
+                finally:
+                    gate.release()
+
+        try:
+            async with asyncio.TaskGroup() as group:
+                for req in requests:
+                    group.create_task(one(req))
+        except ExceptionGroup as group_error:
+            # Surface the first failure (a commit fault, say) rather than the wrapper.
+            raise group_error.exceptions[0] from group_error
+
+    async def _turn(
+        self, state: RunState, step_index: int, req: TurnRequest, gate: BudgetGate
+    ) -> None:
+        deps = self.deps
+        await set_turn_status(self.store, self.run_id, step_index, req, "running")
+        ctx = TurnContext(
+            run_id=self.run_id, spec=self.spec,
+            participant=self.spec.participant(req.participant_id),
+            ledger=state.ledger, spans=self.spans, store=self.store, policy=self.policy,
+            tools=deps.tools, on_token=partial(deps.tokens.publish, req.turn_id),
+        )  # fmt: skip
+        try:
+            outcome = await deps.runner.execute(req, ctx)
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            await commit_turn_error(
+                deps.events, self.store, self.run_id, step_index, req, error, gate
+            )
+            return
+        finally:
+            deps.tokens.close(req.turn_id)
+        await commit_turn(deps.events, self.store, self.run_id, step_index, req, outcome, gate)
+
+    async def _close_step(self, step_index: int, tripped: str | None) -> None:
+        status = "completed" if tripped is None else "stopped"
+        async with self.deps.events.tx() as etx:
+            await self.store.steps.update_status(
+                etx.tx, self.run_id, step_index, status, finished_at=now_iso()
+            )
+            data = {"step_index": step_index, "status": status}
+            await etx.emit(self.run_id, STEP_COMPLETED, data)
+
+    async def _finish(self, state: RunState, stop: Stop) -> None:
+        """Commit the kernel decisions and the run's final status in one transaction."""
+        spec = self.spec
+        chairs = chair_decisions_from(state.ledger, spec.participants)
+        drafts = aggregate_decisions(state.ledger, spec.criteria, chair_decisions=chairs)
+        status, closing = {
+            "quorum_failed": ("failed", RUN_FAILED),
+            "cancelled": ("cancelled", RUN_CANCELLED),
+        }.get(stop.reason, ("completed", RUN_COMPLETED))
+        async with self.deps.events.tx() as etx:
+            stored = await commit_system_events(etx, self.store, self.run_id, drafts)
+            await self.store.runs.update_status(
+                etx.tx, self.run_id, status,
+                stop_reason=f"{stop.reason}: {stop.detail}" if stop.detail else stop.reason,
+                error=(stop.detail or stop.reason) if status == "failed" else None,
+                finished_at=now_iso(),
+            )  # fmt: skip
+            data = {"reason": stop.reason, "detail": stop.detail}
+            await etx.emit(self.run_id, RUN_STOPPED, data)
+            decisions = [r.event_id for r in stored]
+            await etx.emit(self.run_id, closing, data | {"decisions": decisions})
