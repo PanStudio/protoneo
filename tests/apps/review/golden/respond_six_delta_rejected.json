@@ -1,0 +1,28 @@
+{
+  "turn": "respond",
+  "speaker": "p_technical",
+  "visibility": "anonymized",
+  "output": {
+    "stance_change": {
+      "changed": false,
+      "previous_score": 2,
+      "current_score": 2,
+      "reason": "No change."
+    },
+    "strongest_agreement": {
+      "with_reviewer": "B",
+      "issue": "x",
+      "evidence": "y",
+      "decision_impact": "z"
+    },
+    "strongest_disagreement": {},
+    "evidence_correction": {},
+    "include_in_final_review": {},
+    "exclude_from_final_review": {}
+  },
+  "violations": [
+    "retired delta fields",
+    "{\"actions\": [...], \"score_updates\": [...]}",
+    "score_updates with a basis"
+  ]
+}

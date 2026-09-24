@@ -1,0 +1,77 @@
+program_id: adaptive_venue
+name: Adaptive venue review
+kind: venue
+confidentiality: confidential
+min_model_families: 1
+reports: [author_report]
+
+criteria:
+  - criterion_id: overall_merit
+    title: Overall merit
+    description: The recommendation a program committee would reach on this work as submitted.
+    scale:
+      kind: ordinal
+      min: 1
+      max: 5
+      step: 1
+      labels: [Reject, Weak reject, Borderline, Accept, Strong accept]
+    decision_rule: median
+  - criterion_id: soundness
+    title: Technical soundness
+    description: Whether the methods and evidence support the claims.
+    scale: {kind: ordinal, min: 1, max: 5, step: 1}
+    decision_rule: median
+  - criterion_id: novelty
+    title: Novelty
+    description: Originality and significance relative to the prior work the source discusses.
+    scale: {kind: ordinal, min: 1, max: 5, step: 1}
+    decision_rule: median
+  - criterion_id: presentation
+    title: Presentation
+    description: How clearly the text communicates its problem, claims, evidence and limitations.
+    scale: {kind: ordinal, min: 1, max: 5, step: 1}
+    decision_rule: median
+
+panel:
+  - role_id: technical
+    display_role: Technical soundness reviewer
+    persona_file: technical.md
+    capabilities: [assess, respond]
+    lineup_role: panel.technical
+  - role_id: novelty
+    display_role: Novelty and positioning reviewer
+    persona_file: novelty.md
+    capabilities: [assess, respond]
+    lineup_role: panel.novelty
+  - role_id: clarity
+    display_role: Clarity and presentation reviewer
+    persona_file: clarity.md
+    capabilities: [assess, respond]
+    lineup_role: panel.clarity
+  - role_id: skeptic
+    display_role: Skeptic
+    persona_file: skeptic.md
+    capabilities: [assess, respond]
+    lineup_role: panel.skeptic
+  - role_id: synthesizer
+    display_role: Synthesizer
+    persona_file: synthesizer.md
+    capabilities: [synthesize]
+    lineup_role: synthesizer
+
+# D-20: sequence[independent, moderated_debate, synthesize].
+protocol:
+  name: sequence
+  params:
+    phases:
+      - name: independent
+        params: {}
+      - name: moderated_debate
+        params:
+          max_steps: 4
+          crux_threshold: 0.25
+          patience: 1
+          visibility: anonymized
+          require_basis_for_change: true
+      - name: synthesize
+        params: {}

@@ -1,0 +1,12 @@
+{
+  "turn": "respond",
+  "speaker": "p_technical",
+  "visibility": "anonymized",
+  "output": {
+    "actions": [],
+    "score_updates": []
+  },
+  "violations": [
+    "no actions and no score_updates"
+  ]
+}

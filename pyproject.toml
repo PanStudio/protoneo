@@ -126,6 +126,7 @@ files = [
     "protoneo/llm/gateway_litellm.py",
     "protoneo/llm/gateway_discovery.py",
     "protoneo/llm/model_identity.py",
+    "apps/review",
 ]
 follow_imports = "silent"
 ignore_missing_imports = true
@@ -154,6 +155,8 @@ module = [
     "protoneo.llm.gateway_litellm",
     "protoneo.llm.gateway_discovery",
     "protoneo.llm.model_identity",
+    "apps.review",
+    "apps.review.*",
 ]
 strict = true
 
@@ -167,6 +170,39 @@ name = "The kernel does not import apps"
 type = "forbidden"
 source_modules = ["protoneo"]
 forbidden_modules = ["apps"]
+
+[[tool.importlinter.contracts]]
+id = "apps-use-sdk"
+name = "v0.3 apps import the kernel only through protoneo.sdk (D-01)"
+type = "forbidden"
+# The legacy apps.paper_review stays outside this contract until S6.04 deletes it.
+source_modules = ["apps.review", "apps.decision"]
+forbidden_modules = [
+    "protoneo.core",
+    "protoneo.store",
+    "protoneo.sources",
+    "protoneo.ledger",
+    "protoneo.llm",
+    "protoneo.tools",
+    "protoneo.participants",
+    "protoneo.protocols",
+    "protoneo.policy",
+    "protoneo.casting",
+    "protoneo.probes",
+    "protoneo.ensemble",
+    "protoneo.runtime",
+    "protoneo.eval",
+    "protoneo.api",
+    "protoneo.cli",
+    "protoneo.deliberation",
+    "protoneo.knowledge",
+    "protoneo.agents",
+    "protoneo.config",
+    "protoneo.export",
+    "apps.paper_review",
+]
+# Chains through protoneo.sdk reach the kernel by design; only direct imports are forbidden.
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 id = "layers"

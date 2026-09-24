@@ -1,0 +1,26 @@
+{
+  "turn": "assess",
+  "speaker": "p_skeptic",
+  "visibility": "blind",
+  "output": {
+    "overall_merit": {
+      "score": 2,
+      "label": "Weak reject",
+      "rationale": "Gaps."
+    },
+    "summary": "A batching layer.",
+    "strengths": [],
+    "weaknesses": [],
+    "questions_for_authors": [
+      "Why?"
+    ],
+    "confidence": {
+      "score": 3,
+      "reason": "r"
+    }
+  },
+  "violations": [
+    "Additional properties are not allowed",
+    "'scores' is a required property"
+  ]
+}

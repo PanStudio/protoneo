@@ -1,0 +1,79 @@
+{
+  "turn": "assess",
+  "speaker": "p_skeptic",
+  "visibility": "blind",
+  "output": {
+    "summary": "  ",
+    "strengths": [
+      {
+        "text": "The design is explained step by step.",
+        "evidence": [
+          {
+            "span": "s:4",
+            "quote": "we describe the design in three steps"
+          }
+        ]
+      }
+    ],
+    "weaknesses": [
+      {
+        "text": "The headline speedup is reported without variance.",
+        "severity": "major",
+        "fixability": "easy",
+        "section": "Evaluation",
+        "evidence": [
+          {
+            "span": "s:9",
+            "quote": "a 2.1x gain"
+          }
+        ]
+      },
+      {
+        "text": "The scale claim is not measured.",
+        "severity": "critical",
+        "fixability": "hard",
+        "section": "Introduction",
+        "evidence": [
+          {
+            "span": "⟦s:2⟧",
+            "quote": "scales to any size"
+          }
+        ]
+      }
+    ],
+    "questions": [
+      {
+        "text": "How many runs does Table 2 average?"
+      }
+    ],
+    "scores": [
+      {
+        "criterion_id": "overall_merit",
+        "value": 2,
+        "confidence": 0.7,
+        "reason": "Evaluation gaps undermine the headline claim."
+      },
+      {
+        "criterion_id": "soundness",
+        "value": 2,
+        "confidence": 0.8,
+        "reason": "No variance."
+      },
+      {
+        "criterion_id": "novelty",
+        "value": 3,
+        "confidence": 0.5,
+        "reason": "Incremental."
+      },
+      {
+        "criterion_id": "presentation",
+        "value": 4,
+        "confidence": 0.6,
+        "reason": "Clear."
+      }
+    ]
+  },
+  "violations": [
+    "output.summary is empty"
+  ]
+}

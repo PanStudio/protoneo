@@ -1,0 +1,54 @@
+{
+  "turn": "assess",
+  "speaker": "p_skeptic",
+  "visibility": "blind",
+  "output": {
+    "summary": "The work proposes a batching layer for a storage service and reports a speedup.",
+    "strengths": [
+      {
+        "text": "The design is explained step by step.",
+        "evidence": [
+          {
+            "span": "s:4",
+            "quote": "we describe the design in three steps"
+          }
+        ]
+      }
+    ],
+    "weaknesses": [],
+    "questions": [
+      {
+        "text": "How many runs does Table 2 average?"
+      }
+    ],
+    "scores": [
+      {
+        "criterion_id": "overall_merit",
+        "value": 2,
+        "confidence": 0.7,
+        "reason": "Evaluation gaps undermine the headline claim."
+      },
+      {
+        "criterion_id": "soundness",
+        "value": 2,
+        "confidence": 0.8,
+        "reason": "No variance."
+      },
+      {
+        "criterion_id": "novelty",
+        "value": 3,
+        "confidence": 0.5,
+        "reason": "Incremental."
+      },
+      {
+        "criterion_id": "presentation",
+        "value": 4,
+        "confidence": 0.6,
+        "reason": "Clear."
+      }
+    ]
+  },
+  "violations": [
+    "output.weaknesses is empty"
+  ]
+}

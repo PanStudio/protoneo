@@ -1,0 +1,57 @@
+{
+  "turn": "synthesize",
+  "speaker": "p_synthesizer",
+  "visibility": "open",
+  "output": {
+    "summary": "A batching layer with a real speedup, weakened by unmeasured scale claims.",
+    "agreements": [
+      {
+        "text": "The design is clear.",
+        "events": [
+          "e6"
+        ]
+      }
+    ],
+    "cruxes": [
+      {
+        "text": "Panelists disagree on overall merit.",
+        "events": [
+          "e2",
+          "e4"
+        ],
+        "status": "resolved",
+        "resolution": "Averaged."
+      },
+      {
+        "text": "Whether variance is reported.",
+        "events": [
+          "e1",
+          "e5"
+        ],
+        "status": "resolved",
+        "resolution": "Averaged."
+      }
+    ],
+    "revision_plan": [
+      {
+        "priority": 1,
+        "action": "Measure the scale claim or remove it.",
+        "events": [
+          "e3"
+        ]
+      },
+      {
+        "priority": 2,
+        "action": "Report variance for Table 2.",
+        "events": [
+          "e1",
+          "e5"
+        ]
+      }
+    ]
+  },
+  "violations": [
+    "current scores on 'overall_merit' still differ",
+    "claim e1 has open challenges ['e5']"
+  ]
+}
