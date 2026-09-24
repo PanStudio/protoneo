@@ -114,6 +114,8 @@ python_version = "3.12"
 files = [
     "protoneo/sdk",
     "protoneo/core",
+    "protoneo/ledger",
+    "protoneo/sources",
     "protoneo/llm/gateway.py",
     "protoneo/llm/testing.py",
 ]
@@ -126,6 +128,10 @@ module = [
     "protoneo.sdk.*",
     "protoneo.core",
     "protoneo.core.*",
+    "protoneo.ledger",
+    "protoneo.ledger.*",
+    "protoneo.sources",
+    "protoneo.sources.*",
     "protoneo.llm.gateway",
     "protoneo.llm.testing",
 ]
