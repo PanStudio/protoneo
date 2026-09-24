@@ -87,7 +87,18 @@ extend-exclude = [
     "protoneo/api/routes.py",
     "protoneo/api/tasks.py",
     "protoneo/cli.py",
-    "protoneo/llm",
+    "protoneo/llm/__init__.py",
+    "protoneo/llm/benchmark.py",
+    "protoneo/llm/catalogs.py",
+    "protoneo/llm/client.py",
+    "protoneo/llm/discovery.py",
+    "protoneo/llm/model_catalog.py",
+    "protoneo/llm/policies.py",
+    "protoneo/llm/providers",
+    "protoneo/llm/registry.py",
+    "protoneo/llm/settings.py",
+    "protoneo/llm/structured.py",
+    "protoneo/llm/types.py",
     "protoneo/tools",
     "tests/legacy",
 ]
@@ -100,12 +111,24 @@ python_version = "3.12"
 # Strict packages are listed in `files` and in the strict override below.
 # Later slices append to both lists (S0.03 adds protoneo.core). Imported modules
 # outside `files` are analyzed for types but their errors are not reported.
-files = ["protoneo/sdk", "protoneo/core"]
+files = [
+    "protoneo/sdk",
+    "protoneo/core",
+    "protoneo/llm/gateway.py",
+    "protoneo/llm/testing.py",
+]
 follow_imports = "silent"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["protoneo.sdk", "protoneo.sdk.*", "protoneo.core", "protoneo.core.*"]
+module = [
+    "protoneo.sdk",
+    "protoneo.sdk.*",
+    "protoneo.core",
+    "protoneo.core.*",
+    "protoneo.llm.gateway",
+    "protoneo.llm.testing",
+]
 strict = true
 
 [tool.importlinter]
