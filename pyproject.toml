@@ -100,12 +100,12 @@ python_version = "3.12"
 # Strict packages are listed in `files` and in the strict override below.
 # Later slices append to both lists (S0.03 adds protoneo.core). Imported modules
 # outside `files` are analyzed for types but their errors are not reported.
-files = ["protoneo/sdk"]
+files = ["protoneo/sdk", "protoneo/core"]
 follow_imports = "silent"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["protoneo.sdk", "protoneo.sdk.*"]
+module = ["protoneo.sdk", "protoneo.sdk.*", "protoneo.core", "protoneo.core.*"]
 strict = true
 
 [tool.importlinter]
