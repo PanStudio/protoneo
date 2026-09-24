@@ -20,14 +20,18 @@ from protoneo.core.spec import (
     ParticipantSpec,
     ProtocolSpec,
     RunSpec,
+    SourceSummary,
+    Span,
 )
 from protoneo.core.turns import AgendaItem, TurnKind, TurnRequest
 from protoneo.ledger.cruxes import Crux
 from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import LedgerEvent, LedgerEventDraft
 from protoneo.ledger.views import LedgerView
+from protoneo.llm.lineup import Lineup, ModelBinding
 from protoneo.policy.base import OutputContract, Policy, RenderedPrompt
 from protoneo.policy.generic import GenericPolicy
+from protoneo.probes.metrics import RunMetrics, render_metrics_markdown
 from protoneo.probes.report_types import (
     FieldBinding,
     Report,
@@ -35,6 +39,10 @@ from protoneo.probes.report_types import (
     ReportTemplate,
     SectionSpec,
 )
+from protoneo.runtime.context import KernelContext, open_kernel
+from protoneo.runtime.record import RunRecord
+from protoneo.sources.parsers import IngestOptions
+from protoneo.store import EventRow
 
 __all__: list[str] = [
     "AgendaItem",
@@ -49,13 +57,18 @@ __all__: list[str] = [
     "Criterion",
     "Crux",
     "DecisionRule",
+    "EventRow",
     "FieldBinding",
     "GenericPolicy",
     "InferenceParams",
+    "IngestOptions",
+    "KernelContext",
     "LedgerEvent",
     "LedgerEventDraft",
     "LedgerState",
     "LedgerView",
+    "Lineup",
+    "ModelBinding",
     "NotFound",
     "OutputContract",
     "ParticipantSpec",
@@ -65,11 +78,17 @@ __all__: list[str] = [
     "Report",
     "ReportSection",
     "ReportTemplate",
+    "RunMetrics",
+    "RunRecord",
     "RunSpec",
     "Scale",
     "ScaleValue",
     "SectionSpec",
+    "SourceSummary",
+    "Span",
     "TurnKind",
     "TurnRequest",
     "ValidationFailed",
+    "open_kernel",
+    "render_metrics_markdown",
 ]

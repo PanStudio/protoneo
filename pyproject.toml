@@ -41,6 +41,9 @@ protoneo = "protoneo.cli:main"
 [project.entry-points."protoneo.apps"]
 paper_review = "apps.paper_review.manifest:manifest"
 
+[project.entry-points."protoneo.cli"]
+review = "apps.review.cli:command"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -86,7 +89,6 @@ extend-exclude = [
     "protoneo/api/pipeline_control.py",
     "protoneo/api/routes.py",
     "protoneo/api/tasks.py",
-    "protoneo/cli.py",
     "protoneo/llm/__init__.py",
     "protoneo/llm/benchmark.py",
     "protoneo/llm/catalogs.py",
