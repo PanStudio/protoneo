@@ -79,6 +79,9 @@ class SourceGateway:
         sets = {"meta": canonical_json(meta)}
         await update_row(tx, "sources", sets, "source_id = ?", [source_id])
 
+    async def update_title(self, tx: Tx, source_id: str, title: str) -> None:
+        await update_row(tx, "sources", {"title": title}, "source_id = ?", [source_id])
+
     async def set_markdown_artifact(self, tx: Tx, source_id: str, artifact_id: str) -> None:
         sets = {"markdown_artifact": artifact_id}
         await update_row(tx, "sources", sets, "source_id = ?", [source_id])

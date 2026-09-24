@@ -1,0 +1,291 @@
+"""SourceService: ingest files and text into immutable spans, and read them back.
+
+A source is identified by ``(workspace, content_hash, parse_options_hash)``.
+Ingesting content that already has a live source returns that source without
+parsing again. A failed source is parsed again under the same ``source_id``.
+
+Status moves ``pending`` (row and original artifact stored) to ``parsing`` to
+``ready`` or ``failed``. Spans, the Markdown artifact, meta and the final title
+commit in one transaction, so a ready source is always complete. Parsing runs
+off the event loop in a one-worker process pool that the service owns, or in a
+thread through an injected ``parse_fn``. ``on_event`` receives ``source_ready``
+and ``source_failed``; the runtime event service replaces it in S1.13.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import functools
+import inspect
+import multiprocessing
+import time
+from collections import Counter
+from collections.abc import Awaitable, Callable, Sequence
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from typing import Any, cast
+
+from protoneo.core.canonical import sha256_hex
+from protoneo.core.clock import now_iso
+from protoneo.core.errors import NotFound, ValidationFailed
+from protoneo.core.ids import new_id
+from protoneo.core.spec import OutlineEntry, SourceKind, SourceSummary, Span
+from protoneo.sources.parsers import (
+    IngestOptions,
+    ParseOutput,
+    ParseRequest,
+    detect_format,
+    mime_for,
+    parse,
+    parser_identity,
+)
+from protoneo.sources.search import SearchHit, search_spans
+from protoneo.sources.segment import (
+    assemble,
+    bbox_coverage,
+    heading_title,
+    row_to_span,
+    span_to_row,
+)
+from protoneo.store import SourceRow, Store
+
+__all__ = ["EmptySource", "EventCallback", "IngestOptions", "ParseFn", "SourceService"]
+
+EventCallback = Callable[[str, dict[str, Any]], Awaitable[None] | None]
+ParseFn = Callable[[ParseRequest], ParseOutput]
+
+
+class EmptySource(ValidationFailed):
+    type_uri = "urn:protoneo:error:empty-source"
+    title = "Source has no extractable text"
+
+
+class SourceService:
+    def __init__(
+        self,
+        store: Store,
+        *,
+        parse_fn: ParseFn | None = None,
+        on_event: EventCallback | None = None,
+        workspace_id: str = "ws_local",
+    ) -> None:
+        self._store = store
+        self._parse_fn = parse_fn
+        self._on_event = on_event
+        self._workspace_id = workspace_id
+        self._pool: ProcessPoolExecutor | None = None
+        self._locks: dict[tuple[str, str], asyncio.Lock] = {}
+
+    # Ingest
+
+    async def ingest_file(self, path: Path, options: IngestOptions | None = None) -> SourceRow:
+        """Ingest a file. Returns the source row, whose status is ``ready`` or ``failed``."""
+        path = Path(path)
+        if not path.is_file():
+            raise NotFound(f"file not found: {path}")
+        fmt = detect_format(path.name)
+        data = await asyncio.to_thread(path.read_bytes)
+        opts = options or IngestOptions()
+        request = ParseRequest(fmt=fmt, filename=path.name, options=opts, path=str(path))
+        return await self._ingest(data, request, kind="document", fallback_title=path.name)
+
+    async def ingest_text(
+        self,
+        text: str,
+        *,
+        title: str,
+        mime: str = "text/markdown",
+        options: IngestOptions | None = None,
+    ) -> SourceRow:
+        """Ingest Markdown or plain text given in memory."""
+        fmt = detect_format("", mime)
+        if fmt not in ("markdown", "text"):
+            raise ValidationFailed(f"ingest_text accepts Markdown or plain text, not {mime}")
+        opts = options or IngestOptions()
+        request = ParseRequest(fmt=fmt, filename=title, options=opts, text=text)
+        return await self._ingest(text.encode("utf-8"), request, kind="text", fallback_title=title)
+
+    async def _ingest(
+        self, data: bytes, request: ParseRequest, *, kind: str, fallback_title: str
+    ) -> SourceRow:
+        content_hash = sha256_hex(data)
+        options_hash = request.options.parse_options_hash()
+        lock = self._locks.setdefault((content_hash, options_hash), asyncio.Lock())
+        async with lock:
+            existing = await self._store.sources.get_by_hash(
+                self._workspace_id, content_hash, options_hash
+            )
+            if existing is not None and existing.status != "failed":
+                return existing
+            row = existing or await self._create(
+                data, request, kind=kind, content_hash=content_hash, title=fallback_title
+            )
+            return await self._parse_and_commit(row, request, fallback_title)
+
+    async def _create(
+        self, data: bytes, request: ParseRequest, *, kind: str, content_hash: str, title: str
+    ) -> SourceRow:
+        parser, parser_version = parser_identity(request.fmt)
+        mime = mime_for(request.fmt)
+        row = SourceRow(
+            source_id=new_id("src"),
+            workspace_id=self._workspace_id,
+            kind=kind,
+            title=request.options.title or title,
+            mime=mime,
+            content_hash=content_hash,
+            parser=parser,
+            parser_version=parser_version,
+            parse_options_hash=request.options.parse_options_hash(),
+            status="pending",
+            created_at=now_iso(),
+        )
+        async with self._store.tx() as tx:
+            row.original_artifact = await self._store.artifacts.put(tx, data, mime)
+            await self._store.sources.insert(tx, row)
+        return row
+
+    async def _parse_and_commit(
+        self, row: SourceRow, request: ParseRequest, fallback_title: str
+    ) -> SourceRow:
+        async with self._store.tx() as tx:
+            await self._store.sources.update_status(tx, row.source_id, "parsing")
+        started = time.monotonic()
+        try:
+            output = await self._run_parser(request)
+            if not any(seg.text.strip() for seg in output.segments):
+                raise EmptySource(f"no text was extracted from {request.filename}")
+        except Exception as exc:  # noqa: BLE001  (any parser failure marks the source failed)
+            return await self._fail(row.source_id, exc)
+        seconds = round(time.monotonic() - started, 3)
+        spans, markdown = assemble(row.source_id, output.segments)
+        title = request.options.title or _first_heading(spans) or fallback_title
+        meta = _source_meta(spans, markdown, output, seconds)
+        async with self._store.tx() as tx:
+            await self._store.spans.insert_many(tx, [span_to_row(s) for s in spans])
+            md_id = await self._store.artifacts.put(tx, markdown.encode("utf-8"), "text/markdown")
+            await self._store.sources.set_markdown_artifact(tx, row.source_id, md_id)
+            await self._store.sources.update_meta(tx, row.source_id, meta)
+            await self._store.sources.update_title(tx, row.source_id, title)
+            await self._store.sources.update_status(tx, row.source_id, "ready")
+        await self._emit(
+            "source_ready",
+            {
+                "source_id": row.source_id,
+                "span_count": len(spans),
+                "bbox_coverage": meta["bbox_coverage"],
+            },
+        )
+        return await self.get(row.source_id)
+
+    async def _fail(self, source_id: str, exc: BaseException) -> SourceRow:
+        error = f"{type(exc).__name__}: {exc}"
+        async with self._store.tx() as tx:
+            await self._store.sources.update_status(tx, source_id, "failed", error=error)
+        await self._emit("source_failed", {"source_id": source_id, "error": error})
+        return await self.get(source_id)
+
+    async def _run_parser(self, request: ParseRequest) -> ParseOutput:
+        if self._parse_fn is not None:
+            return await asyncio.to_thread(self._parse_fn, request)
+        loop = asyncio.get_running_loop()
+        pool = self._worker_pool()
+        try:
+            return await loop.run_in_executor(pool, functools.partial(parse, request))
+        except Exception:
+            if getattr(pool, "_broken", False):
+                await self._shutdown_pool()
+            raise
+
+    def _worker_pool(self) -> ProcessPoolExecutor:
+        if self._pool is None:
+            # spawn, not fork: the store runs reader threads and fork would copy their locks.
+            context = multiprocessing.get_context("spawn")
+            self._pool = ProcessPoolExecutor(max_workers=1, mp_context=context)
+        return self._pool
+
+    async def _shutdown_pool(self) -> None:
+        pool, self._pool = self._pool, None
+        if pool is not None:
+            await asyncio.to_thread(pool.shutdown, wait=True, cancel_futures=True)
+
+    async def _emit(self, event_type: str, data: dict[str, Any]) -> None:
+        if self._on_event is None:
+            return
+        result = self._on_event(event_type, data)
+        if inspect.isawaitable(result):
+            await result
+
+    # Read
+
+    async def get(self, source_id: str) -> SourceRow:
+        row = await self._store.sources.get(source_id)
+        if row is None:
+            raise NotFound(f"source {source_id} not found")
+        return row
+
+    async def spans(self, source_id: str) -> list[Span]:
+        return [row_to_span(r) for r in await self._store.spans.list(source_id)]
+
+    async def markdown(self, source_id: str) -> str:
+        """The source's Markdown: its span texts joined by blank lines."""
+        row = await self.get(source_id)
+        if row.markdown_artifact is None:
+            raise NotFound(f"source {source_id} has no Markdown (status {row.status})")
+        return await self._store.artifacts.get_text(row.markdown_artifact)
+
+    async def search(
+        self, source_ids: Sequence[str], query: str, k: int = 10
+    ) -> list[SearchHit]:
+        return await search_spans(self._store, source_ids, query, k)
+
+    async def summary(self, source_id: str) -> SourceSummary:
+        row = await self.get(source_id)
+        spans = await self.spans(source_id)
+        outline = [
+            OutlineEntry(
+                span_id=s.span_id,
+                title=heading_title(s.text),
+                depth=max(1, len(s.locator.section_path)),
+            )
+            for s in spans
+            if s.kind == "heading"
+        ]
+        return SourceSummary(
+            source_id=source_id,
+            title=row.title,
+            kind=cast(SourceKind, row.kind),
+            outline=outline,
+            span_count=len(spans),
+            char_count=sum(len(s.text) for s in spans),
+        )
+
+    async def close(self) -> None:
+        await self._shutdown_pool()
+
+
+def _first_heading(spans: Sequence[Span]) -> str | None:
+    for span in spans:
+        if span.kind == "heading":
+            return heading_title(span.text) or None
+    return None
+
+
+def _source_meta(
+    spans: Sequence[Span], markdown: str, output: ParseOutput, seconds: float
+) -> dict[str, Any]:
+    pages = sorted({s.locator.page for s in spans if s.locator.page is not None})
+    meta: dict[str, Any] = dict(output.meta)
+    meta.update(
+        {
+            "bbox_coverage": bbox_coverage(spans),
+            "page_coverage": round(sum(1 for s in spans if s.locator.page) / len(spans), 4),
+            "page_range": [pages[0], pages[-1]] if pages else None,
+            "span_count": len(spans),
+            "char_count": len(markdown),
+            "kinds": dict(sorted(Counter(s.kind for s in spans).items())),
+            "parse_seconds": seconds,
+        }
+    )
+    return meta
+
