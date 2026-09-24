@@ -99,7 +99,11 @@ extend-exclude = [
     "protoneo/llm/settings.py",
     "protoneo/llm/structured.py",
     "protoneo/llm/types.py",
-    "protoneo/tools",
+    "protoneo/tools/__init__.py",
+    "protoneo/tools/graph_query.py",
+    "protoneo/tools/semantic_scholar.py",
+    "protoneo/tools/types.py",
+    "protoneo/tools/web_search.py",
     "tests/legacy",
 ]
 
