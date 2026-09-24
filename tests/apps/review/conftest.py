@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -110,3 +111,60 @@ def make_req() -> Callable[..., TurnRequest]:
 @pytest.fixture
 def build_spec() -> Callable[[Program], RunSpec]:
     return spec_for
+
+
+# A synthetic lineup in the shape of a real one. Routes are fake; no gateway is contacted.
+LINEUP_YAML = """
+name: synthetic
+thinking_off:
+  reasoning_effort: none
+  chat_template_kwargs: {enable_thinking: false}
+nodes:
+  dyn: {resident_models: 1, swap_s: 11}
+  edge: {resident_models: 1}
+  zb: {resident_models: 3}
+models:
+  fast:
+    route: dyn/fast-model
+    node: dyn
+    family: fam_a
+    context_window: 131072
+    capabilities: {tools: true, json_schema: true}
+  mid:
+    route: edge/mid-model
+    node: edge
+    family: fam_b
+    context_window: 131072
+    capabilities: {tools: true, json_schema: true}
+  light:
+    route: zb/light-model
+    node: zb
+    family: fam_c
+    context_window: 131072
+    capabilities: {tools: true, json_schema: true}
+  big:
+    route: dyn/big-model
+    node: dyn
+    family: fam_b
+    context_window: 131072
+    capabilities: {tools: true, json_schema: true, reasoning: true}
+    thinking: {reasoning_effort: medium}
+    max_tokens: 16384
+roles:
+  panel:
+    technical: fast
+    skeptic: fast
+    novelty: mid
+    clarity: light
+  synthesizer: big
+  report_writer: big
+phase_order: [panel, "swap:dyn->big", synthesize, report]
+"""
+
+
+@pytest.fixture
+def lineup_home(tmp_path: Path) -> Path:
+    """A PROTONEO_HOME holding ``lineups/synthetic.yaml``."""
+    (tmp_path / "lineups").mkdir()
+    (tmp_path / "lineups" / "synthetic.yaml").write_text(LINEUP_YAML, encoding="utf-8")
+    return tmp_path

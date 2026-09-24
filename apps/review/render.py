@@ -17,6 +17,10 @@ def _num(x: float | None) -> str:
     return "n/a" if x is None else f"{x:+.2f}"
 
 
+def _secs(x: float | None) -> str:
+    return "n/a" if x is None else f"{x:.1f}s"
+
+
 def _usage_rows(title: str, table: Mapping[str, Mapping[str, float]]) -> list[str]:
     lines = [title]
     for key, u in table.items():
@@ -35,12 +39,12 @@ def _loads(loads: Mapping[str, list[str]]) -> list[str]:
     return lines if loads else [*lines, "  none"]
 
 
-def render_summary(result: ReviewResult) -> str:
+def render_summary(result: ReviewResult, elapsed_seconds: float | None = None) -> str:
     s = result.summary
     lines = [
         f"Run {s.run_id}: {s.status} ({s.stop_reason or 'no stop reason'})",
         f"Title: {s.title}",
-        f"Report: {result.report_path or 'not written'}",
+        f"Report: {result.report_path or 'not written'} ({result.report_status or 'n/a'})",
         f"Metrics: {result.metrics_path}",
         "",
         "Decisions (kernel, from ledger):",
@@ -62,10 +66,11 @@ def render_summary(result: ReviewResult) -> str:
         f"Evidence-backed change ratio: {_pct(s.evidence_backed_change_ratio)}",
         f"Stance changes: {s.stance_changes}; debate steps: {s.debate_steps}",
         "",
-        *_usage_rows("Usage by model (deliberation turns):", s.usage_by_model),
+        *_usage_rows("Usage by model (all turns, report writing included):", s.usage_by_model),
         *_usage_rows("Usage by role:", s.usage_by_role),
         *_usage_rows("Total:", {"all": s.usage_total}),
-        f"Run wall time: {s.wall_seconds if s.wall_seconds is not None else 'n/a'}s",
+        f"Run wall time (start to stop): {_secs(s.wall_seconds)}",
+        f"Command wall time (ingest, run, report): {_secs(elapsed_seconds)}",
         "",
         *_loads(s.model_loads),
     ]

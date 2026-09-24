@@ -15,6 +15,7 @@ import argparse
 import asyncio
 import signal
 import sys
+import time
 from pathlib import Path
 
 from apps.review.orchestrate import ReviewResult, finish_run, resume_run, review_file
@@ -50,6 +51,7 @@ command = ReviewCommand()
 
 
 async def _main(args: argparse.Namespace) -> int:
+    started = time.monotonic()
     ctx = await open_kernel(policies={"review": ReviewPolicy()}, lineup=args.lineup)
     progress = Progress(ctx)
     progress.start()
@@ -65,7 +67,7 @@ async def _main(args: argparse.Namespace) -> int:
     finally:
         await progress.close()
         await ctx.close()
-    print(render_summary(result))
+    print(render_summary(result, time.monotonic() - started))
     return 0 if result.status == "completed" else 1
 
 

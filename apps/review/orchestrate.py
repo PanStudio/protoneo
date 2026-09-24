@@ -17,15 +17,16 @@ from typing import Any
 
 from apps.review.casting import cast_from_lineup
 from apps.review.programs import load_program
+from apps.review.reports.author_report import author_report_template
 from apps.review.summary import ReviewSummary, summarize
 from protoneo.sdk import (
+    EventRow,
     IngestOptions,
     KernelContext,
     NotFound,
     RunRecord,
     RunSpec,
     ValidationFailed,
-    render_metrics_markdown,
 )
 
 __all__ = [
@@ -48,6 +49,7 @@ class ReviewResult:
     status: str
     out_dir: Path
     report_path: Path | None
+    report_status: str | None
     metrics_path: Path
     summary: ReviewSummary
 
@@ -103,24 +105,33 @@ async def finish_run(ctx: KernelContext, run_id: str) -> ReviewResult:
     out.mkdir(parents=True, exist_ok=True)
     metrics_path = out / "metrics.json"
     metrics_path.write_text(_dump(record.metrics.model_dump(mode="json")), encoding="utf-8")
-    report_path = None
+    report_path, report_status = None, None
     if record.run.status == "completed":
-        report_path = await write_report(ctx, record, out)
+        report_path, report_status = await write_report(ctx, record, out)
         record = await ctx.runs.record(run_id)
     summary = summarize(record, ctx.lineup)
     (out / "summary.json").write_text(_dump(summary.model_dump(mode="json")), encoding="utf-8")
     return ReviewResult(
         run_id=run_id, status=record.run.status, out_dir=out, report_path=report_path,
-        metrics_path=metrics_path, summary=summary,
+        report_status=report_status, metrics_path=metrics_path, summary=summary,
     )  # fmt: skip
 
 
-async def write_report(ctx: KernelContext, record: RunRecord, out: Path) -> Path:
-    """The author report. Until the report builder lands, the metrics section only."""
+async def write_report(ctx: KernelContext, record: RunRecord, out: Path) -> tuple[Path, str]:
+    """Build a new revision of the author report and write its Markdown."""
+    if ctx.lineup is None:
+        raise ValidationFailed("the author report needs a lineup for its writer")
+    program = load_program(str(record.spec.meta.get("program_id", "adaptive_venue")))
+    template = author_report_template(program, ctx.lineup)
+    spans = [s for sid in record.spec.sources for s in await ctx.sources.spans(sid)]
+
+    def publish(row: EventRow) -> None:
+        ctx.events.publish([row])
+
+    report = await ctx.reports.build(record.run.run_id, template, spans=spans, on_event=publish)
     path = out / "author_report.md"
-    body = render_metrics_markdown(record.metrics, record.spec)
-    path.write_text(body, encoding="utf-8")
-    return path
+    path.write_text(report.body, encoding="utf-8")
+    return path, report.status
 
 
 def _dump(data: Any) -> str:

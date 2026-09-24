@@ -12,7 +12,7 @@ import sys
 import time
 from typing import TextIO
 
-from protoneo.sdk import EventRow, KernelContext, RunSpec
+from protoneo.sdk import EventRow, KernelContext, RunSpec, TurnRow
 
 __all__ = ["Progress"]
 
@@ -82,8 +82,11 @@ class Progress:
             self.say(f"run stopped: {data.get('reason')}{detail}")
         elif kind in ("run_completed", "run_failed", "run_cancelled"):
             self.say(f"run {kind.removeprefix('run_')}")
-        elif kind in ("report_section_done", "report_completed"):
-            self.say(f"{kind.replace('_', ' ')}: {data.get('section_id', '')}".rstrip(": "))
+        elif kind == "report_section_done":
+            await self._section(row)
+        elif kind == "report_completed":
+            failed = ", ".join(data.get("failed") or []) or "none"
+            self.say(f"report {data.get('template_id')} {data.get('status')}; failed: {failed}")
 
     async def _step(self, row: EventRow) -> None:
         index = int(row.data["step_index"])
@@ -96,18 +99,22 @@ class Progress:
             + ", ".join(speakers)
         )
 
+    async def _section(self, row: EventRow) -> None:
+        data = row.data
+        line = (
+            f"report section {data.get('section_id')} {data.get('status')} "
+            f"({data.get('verification')})"
+        )
+        turn_id = data.get("turn_id")
+        turn = await self.ctx.store.turns.get(row.run_id, turn_id) if turn_id else None
+        self.say(line + (" " + _stats(turn) if turn is not None else ""))
+
     async def _turn(self, row: EventRow) -> None:
         turn = await self.ctx.store.turns.get(row.run_id, row.data["turn_id"])
         if turn is None:
             return
         role = await self._role(row.run_id, turn.participant_id)
-        usage = turn.usage or {}
-        seconds = (turn.latency_ms or 0) / 1000
-        line = (
-            f"turn {turn.status} {role} {turn.kind} on {turn.model_requested} "
-            f"{seconds:.1f}s tokens {usage.get('prompt_tokens', 0)}/"
-            f"{usage.get('completion_tokens', 0)} attempts {turn.attempts}"
-        )
+        line = f"turn {turn.status} {role} {turn.kind} {_stats(turn)}"
         if turn.status == "accepted":
             events = [r for r in await self.ctx.store.ledger.read(row.run_id)
                       if r.turn_id == turn.turn_id]  # fmt: skip
@@ -117,3 +124,12 @@ class Progress:
         else:
             line += f" error {turn.error or '; '.join(turn.violations or [])[:300]}"
         self.say(line)
+
+
+def _stats(turn: TurnRow) -> str:
+    usage = turn.usage or {}
+    seconds = (turn.latency_ms or 0) / 1000
+    return (
+        f"on {turn.model_requested} {seconds:.1f}s tokens {usage.get('prompt_tokens', 0)}/"
+        f"{usage.get('completion_tokens', 0)} attempts {turn.attempts}"
+    )

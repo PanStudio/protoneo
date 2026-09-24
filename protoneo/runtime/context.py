@@ -20,6 +20,7 @@ from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.gateway_litellm import LiteLLMGateway
 from protoneo.llm.lineup import Lineup
 from protoneo.policy.base import Policy
+from protoneo.probes.report import ReportBuilder
 from protoneo.protocols.registry import ProtocolRegistry, default_registry
 from protoneo.runtime.events import EventService
 from protoneo.runtime.service import RunService
@@ -45,6 +46,7 @@ class KernelContext:
     protocols: ProtocolRegistry
     events: EventService
     tokens: TokenHub
+    reports: ReportBuilder
 
     async def close(self) -> None:
         """Stop run tasks (their runs stay resumable), the parser pool and the store."""
@@ -119,4 +121,5 @@ def _wire(
     return KernelContext(
         home=home, store=store, sources=sources, runs=runs, llm=llm, lineup=lineup,
         tools=tools, protocols=protocols, events=events, tokens=tokens,
+        reports=ReportBuilder(store, llm, tools),
     )  # fmt: skip

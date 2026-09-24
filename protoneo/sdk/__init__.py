@@ -42,7 +42,7 @@ from protoneo.probes.report_types import (
 from protoneo.runtime.context import KernelContext, open_kernel
 from protoneo.runtime.record import RunRecord
 from protoneo.sources.parsers import IngestOptions
-from protoneo.store import EventRow
+from protoneo.store import EventRow, TurnRow
 
 __all__: list[str] = [
     "AgendaItem",
@@ -88,6 +88,7 @@ __all__: list[str] = [
     "Span",
     "TurnKind",
     "TurnRequest",
+    "TurnRow",
     "ValidationFailed",
     "open_kernel",
     "render_metrics_markdown",

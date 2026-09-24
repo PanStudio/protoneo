@@ -9,12 +9,14 @@ one swap per node (D-24).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from protoneo.sdk import Lineup, RunRecord
+from apps.review.reports.author_report import WRITER_ID
+from protoneo.sdk import Lineup, RunRecord, TurnRow
 
 __all__ = ["CriterionSummary", "ReviewSummary", "model_loads", "summarize"]
 
@@ -56,9 +58,9 @@ class ReviewSummary(_Model):
 
 
 def _role_of(record: RunRecord) -> dict[str, str]:
-    return {
-        p.participant_id: p.tags.get("role_id", p.participant_id) for p in record.spec.participants
-    }
+    roles = {p.participant_id: p.tags.get("role_id", p.participant_id)
+             for p in record.spec.participants}  # fmt: skip
+    return roles | {WRITER_ID: "report_writer"}
 
 
 def _decisions(record: RunRecord, role_of: dict[str, str]) -> list[CriterionSummary]:
@@ -100,12 +102,22 @@ def _open_cruxes(record: RunRecord, role_of: dict[str, str]) -> list[str]:
     return lines
 
 
-def _usage(u: Any) -> dict[str, float]:
-    return {
-        "turns": u.turns, "prompt_tokens": u.prompt_tokens,
-        "completion_tokens": u.completion_tokens, "reasoning_tokens": u.reasoning_tokens,
-        "total_tokens": u.total_tokens, "wall_seconds": round(u.wall_seconds, 1),
-    }  # fmt: skip
+_TOKENS = ("prompt_tokens", "completion_tokens", "reasoning_tokens", "total_tokens")
+
+
+def _usage(record: RunRecord, key: Callable[[TurnRow], str]) -> dict[str, dict[str, float]]:
+    """Tokens and summed model latency per key over every executed turn, writers included."""
+    out: dict[str, dict[str, float]] = {}
+    for t in record.turns:
+        if t.model_served is None and not t.usage:
+            continue
+        row = out.setdefault(key(t), dict.fromkeys(("turns", *_TOKENS, "wall_seconds"), 0.0))
+        row["turns"] += 1
+        for k in _TOKENS:
+            value = (t.usage or {}).get(k, 0)
+            row[k] += value if isinstance(value, (int, float)) else 0
+        row["wall_seconds"] = round(row["wall_seconds"] + (t.latency_ms or 0) / 1000, 1)
+    return dict(sorted(out.items()))
 
 
 def _wall(record: RunRecord) -> float | None:
@@ -147,8 +159,8 @@ def summarize(record: RunRecord, lineup: Lineup | None) -> ReviewSummary:
         herding_index=m.herding_index, evidence_backed_change_ratio=m.evidence_backed_change_ratio,
         stance_changes=m.total_changes,
         debate_steps=len({t.step_index for t in record.turns if t.phase == "debate"}),
-        usage_by_model={k: _usage(u) for k, u in m.usage.by_model.items()},
-        usage_by_role={role_of.get(p, p): _usage(u) for p, u in m.usage.by_participant.items()},
-        usage_total=_usage(m.usage.total), wall_seconds=_wall(record),
+        usage_by_model=_usage(record, lambda t: t.model_requested or "unknown"),
+        usage_by_role=_usage(record, lambda t: role_of.get(t.participant_id, t.participant_id)),
+        usage_total=_usage(record, lambda t: "all").get("all", {}), wall_seconds=_wall(record),
         model_loads=model_loads(record, lineup),
     )  # fmt: skip
