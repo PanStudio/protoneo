@@ -1,0 +1,59 @@
+# Synthetic fixture written for the ProtoNeo repository. The project, people,
+# university and places are invented. It is not a real proposal. Defects are
+# planted on purpose; this file is the ground truth that tests and evals
+# compare against.
+source: synthetic_proposal.md
+kind: research_proposal
+expected_outcome: revise_and_resubmit
+defects:
+  - id: D1
+    kind: feasibility_gap
+    summary: >-
+      Every node uplinks over cellular, but two of the three districts,
+      including the most important one, have no reliable cellular coverage. The
+      proposal names no alternative link, and the risks section omits it.
+    quotes:
+      - "Each node reports readings every 30 minutes over the cellular network through a low-cost modem."
+      - "Two of the three districts, Asheru and Kobbe Valley, have no reliable cellular coverage outside the market towns."
+      - "Kobbe Valley is also the district with the highest share of pump-irrigated plots, which makes it the most important site for measuring water savings."
+    severity: major
+    should_catch: true
+  - id: D2
+    kind: feasibility_gap
+    summary: >-
+      A single half-time technician is expected to install 400 nodes across
+      three districts in three months while probes are also being calibrated,
+      with no pilot deployment.
+    quotes:
+      - "All 400 nodes will be installed during the first three months of the project by the field technician."
+      - "| Field technician, 50% FTE, 24 months | 56,000 |"
+    severity: moderate
+    should_catch: true
+  - id: D3
+    kind: budget_inconsistency
+    summary: >-
+      The methods section prices 400 nodes at $85 each, or $34,000, but the
+      budget table lists $24,000 for the same nodes. The budget also has no line
+      for the spare nodes the risks section relies on.
+    quotes:
+      - "Each sensor node costs $85 in parts, for a hardware cost of $34,000 for the 400 nodes."
+      - "| Sensor nodes (400 units) | 24,000 |"
+      - "a stock of spare nodes"
+    severity: major
+    should_catch: true
+strengths:
+  - id: S1
+    kind: sound_study_design
+    summary: The evaluation has a comparison group, a primary outcome and a power estimate.
+    quotes:
+      - "With 100 plots per arm, the study has about 80% power to detect a 15% reduction in water applied, based on the variance in pumping hours reported by the extension offices."
+  - id: S2
+    kind: clear_need
+    summary: The need is concrete and tied to a gap left by earlier pilots.
+    quotes:
+      - "What is missing is a sensing system cheap enough to leave in the field and simple enough that the advice arrives without anyone visiting the plot."
+  - id: S3
+    kind: open_outputs
+    summary: Outputs are released openly and have a named adoption path.
+    quotes:
+      - "All hardware designs, firmware and analysis code will be released under open licenses, and the anonymized data set will be deposited in a public repository at the end of the project."

@@ -1,0 +1,66 @@
+# Synthetic fixture written for the ProtoNeo repository. The student, course
+# and cited works are invented. It is not real student work. Defects are
+# planted on purpose; this file is the ground truth that tests and evals
+# compare against.
+source: synthetic_student_essay.md
+kind: student_essay
+expected_outcome: needs_revision
+rubric_criteria: [thesis, evidence, citation, organization]
+defects:
+  - id: D1
+    kind: unclear_thesis
+    rubric_criterion: thesis
+    summary: >-
+      The essay never states a position. The introduction promises to look at
+      different sides, and the conclusion restates that both sides have points.
+    quotes:
+      - "This essay will look at some of the different sides of parking and what cities do about it."
+      - "There are good points on both sides, and every city is different."
+    severity: major
+    should_catch: true
+  - id: D2
+    kind: unsupported_claim
+    rubric_criterion: evidence
+    summary: >-
+      A sweeping causal claim with no evidence or citation, followed by an
+      equally unsupported prediction.
+    quotes:
+      - "Everyone agrees that parking minimums are the main reason rents are so high in American cities."
+      - "If cities removed these rules, housing would become affordable again for young people and families."
+    severity: major
+    should_catch: true
+  - id: D3
+    kind: missing_citation
+    rubric_criterion: citation
+    summary: >-
+      A specific statistic attributed to an unnamed study, with no in-text
+      citation and no matching entry in the works cited list.
+    quotes:
+      - "One study found that apartments built without required parking cost about 17 percent less per unit to build."
+    severity: moderate
+    should_catch: true
+  - id: D4
+    kind: weak_conclusion
+    rubric_criterion: organization
+    summary: >-
+      The conclusion adds no synthesis and ends on a filler sentence.
+    quotes:
+      - "In the end, parking is something that cities will have to keep thinking about for many years to come."
+    severity: minor
+    should_catch: false
+strengths:
+  - id: S1
+    kind: clear_explanation
+    summary: The essay explains what parking minimums are with concrete examples.
+    quotes:
+      - "A restaurant might need one space for every 100 square feet of dining room, and an apartment building might need one or two spaces for every unit."
+  - id: S2
+    kind: fair_counterargument
+    summary: The essay presents opposing concerns fairly and in context.
+    quotes:
+      - "These concerns are real, especially in places where the bus service is poor and most people still need a car to get to work."
+  - id: S3
+    kind: correct_citation
+    summary: Most sourced claims carry author-year citations that match the works cited list.
+    quotes:
+      - "Tamsin Rook argues that many of the ratios were copied from one city's code to the next without anyone checking whether the spaces were actually used (Rook, 2016)."
