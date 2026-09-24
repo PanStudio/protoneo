@@ -1,0 +1,114 @@
+# Synthetic fixture written for the ProtoNeo repository. The system, authors,
+# institution, venues and references are invented. It is not a real submission
+# and contains no text from one. Defects are planted on purpose; this file is
+# the ground truth that tests and evals compare against.
+source: synthetic_systems_paper.md
+kind: systems_paper
+expected_outcome: borderline
+defects:
+  - id: D1
+    kind: headline_contradicts_table
+    summary: >-
+      The abstract claims a 3.1x throughput gain, but Table 1 tops out at 2.40x
+      at 64 nodes, and no other workload exceeds 2.33x.
+    quotes:
+      - "Quillstone improves checkpoint write throughput by 3.1x over direct writes"
+      - "| 64 | 41.2 | 98.7 | 2.40x |"
+      - "with 64-node speedups of 2.21x and 2.33x respectively"
+    severity: major
+    should_catch: true
+  - id: D2
+    kind: unmeasured_scale_claim
+    summary: >-
+      The abstract claims linear scaling to 10,000 nodes. The testbed has 64
+      nodes and the scalability section argues from design, not measurement.
+    quotes:
+      - "scales linearly to 10,000 nodes"
+      - "All experiments use between 8 and 64 compute nodes with 64 processes per node."
+      - "Quillstone therefore scales linearly with node count, and we expect the gains in Table 1 to hold at the scale of the largest production clusters."
+    severity: major
+    should_catch: true
+  - id: D3
+    kind: regression_described_as_parity
+    summary: >-
+      Table 2 shows 4 KiB latency rising from 1.8 ms to 2.3 ms (about 28% slower)
+      and throughput falling about 22%; 64 KiB is also slower. The text calls
+      this parity and recommends enabling Quillstone for all jobs.
+    quotes:
+      - "matches baseline performance on small-file workloads"
+      - "| 4 KiB | 1.8 | 2.3 | 35,600 | 27,800 |"
+      - "On small files, Quillstone performs on par with the baseline, staying within noise of direct writes."
+      - "operators can leave Quillstone enabled for all jobs without penalizing small-file workflows"
+    severity: major
+    should_catch: true
+  - id: D4
+    kind: missing_variance
+    summary: >-
+      Every configuration was run once. Tables report single values with no
+      variance, confidence intervals or repetition, yet the text appeals to noise.
+    quotes:
+      - "Each configuration was run once, and we report that single measurement."
+      - "staying within noise of direct writes"
+    severity: moderate
+    should_catch: true
+  - id: D5
+    kind: overclaimed_novelty
+    summary: >-
+      The introduction claims Quillstone is the first client-side checkpoint
+      aggregator, but the related work section describes Burrow doing exactly
+      that with merged extents.
+    quotes:
+      - "Quillstone is the first system to aggregate checkpoint writes on the client before they reach the parallel file system."
+      - "Burrow [4] buffers checkpoint writes in compute-node memory and flushes them to the parallel file system as merged extents, a design close to ours."
+    severity: major
+    should_catch: true
+  - id: D6
+    kind: missing_section
+    summary: >-
+      There is no threats-to-validity or limitations section. The conclusion
+      generalizes to every file system and application from one testbed, one
+      file system and three workloads.
+    quotes:
+      - "Because the gains come from the client side, Quillstone will deliver the same improvements on any parallel file system and for any checkpointing application."
+    severity: moderate
+    should_catch: true
+  - id: D7
+    kind: unfair_baseline
+    summary: >-
+      The baseline runs with stripe count 1 while Quillstone flushes with stripe
+      count 8, so part of the Table 1 gain may come from striping rather than
+      from aggregation.
+    quotes:
+      - "The baseline writes with the file system's default stripe count of 1, while Quillstone's flush daemon uses a stripe count of 8."
+    severity: major
+    should_catch: true
+  - id: D8
+    kind: arithmetic_inconsistency
+    summary: >-
+      4 TB at the Table 1 rate of 98.7 GB/s takes about 40 seconds, not 26.
+    quotes:
+      - "The 64-node LFS run writes 4 TB per checkpoint, which Quillstone completes in 26 seconds."
+      - "| 64 | 41.2 | 98.7 | 2.40x |"
+    severity: minor
+    should_catch: false
+strengths:
+  - id: S1
+    kind: sound_design
+    summary: >-
+      The crash-consistency design is concrete and preserves fsync semantics.
+    quotes:
+      - "Every aggregation buffer is paired with a write-ahead intent record on node-local NVMe, so a client crash before flush loses no acknowledged data."
+      - "On fsync, Quillstone flushes all pending extents for the file and blocks the caller until they are durable on the file system, preserving POSIX fsync semantics."
+  - id: S2
+    kind: informative_ablation
+    summary: >-
+      The ablation attributes the gain to specific stages rather than asserting it.
+    quotes:
+      - "Disabling the extent-merging stage alone reduces the 64-node speedup from 2.40x to 1.52x, which shows that most of the gain comes from merging rather than from buffering."
+  - id: S3
+    kind: validated_recovery
+    summary: >-
+      Recovery is tested by fault injection and checked against a checksum of an
+      uninterrupted run.
+    quotes:
+      - "In all 20 cases, recovery replayed the pending intent records, the resulting checkpoint file matched a checksum computed from an uninterrupted run, and the application restarted from it successfully."

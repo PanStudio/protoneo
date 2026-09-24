@@ -1,0 +1,50 @@
+# Synthetic fixture written for the ProtoNeo repository. The team, service and
+# figures are invented. It is not a real architecture record. Defects are
+# planted on purpose; this file is the ground truth that tests and evals
+# compare against.
+source: synthetic_adr.md
+kind: architecture_decision_record
+expected_outcome: decision_not_supported
+options: [A, B, C]
+defects:
+  - id: D1
+    kind: hidden_cost
+    summary: >-
+      The chosen Option B is called the cheapest at $1,700 per month, but the
+      appendix states that cross-region replication, a required decision driver,
+      is excluded and adds about $4,300 per month. With it, Option B costs about
+      $6,000 per month and is the most expensive option.
+    quotes:
+      - "| Estimated monthly cost | $2,900 | $1,700 | $3,400 |"
+      - "It is the only option that meets every decision driver without adding operating burden, and it is also the cheapest at an estimated $1,700 per month."
+      - "Cross-region replication in the managed service is billed as inter-region data transfer at $0.05 per GB for each destination region, and it is not included in the $1,700 figure."
+      - "Replicating all events to the three other regions adds about 86 TB of transfer per month, or roughly $4,300 per month at the projected volume."
+      - "The figures for Options A and C include inter-region data transfer for replicas and mirroring."
+    severity: major
+    should_catch: true
+  - id: D2
+    kind: understated_operating_burden
+    summary: >-
+      Option B is rated low operating burden although the team has no
+      production experience with it and must build and run an archiver.
+    quotes:
+      - "Cons: the team has no production experience with the service, and replaying history beyond the retention window requires an archive to object storage that we must build."
+      - "| Operating burden | Low | Low | High |"
+    severity: minor
+    should_catch: false
+strengths:
+  - id: S1
+    kind: explicit_drivers
+    summary: The decision drivers are measurable and stated before the options.
+    quotes:
+      - "Consumer delivery latency under 5 seconds at the 99th percentile."
+  - id: S2
+    kind: honest_trade_offs
+    summary: Each option lists concrete cons, including measured replication lag for Option A.
+    quotes:
+      - "Consumer latency depends on replication lag, which the team measured at 2 to 40 seconds under load."
+  - id: S3
+    kind: grounded_context
+    summary: The context quantifies growth and names the concrete failures of the current design.
+    quotes:
+      - "Event volume has grown from about 2 million events per day a year ago to about 18 million per day now"
