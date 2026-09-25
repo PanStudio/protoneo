@@ -121,13 +121,60 @@ def test_unchanged_ledger_for_patience_steps_is_stalemate() -> None:
         reason="stalemate", detail="no stance change or new dispute for 1 step(s)"
     )
 
-    proto, params, state = _run(split, patience=2)
-    state = _execute(state, proto.next(state, params), [stance(3, "a", 2)])  # a moves
+    # An open challenge keeps "a" on the agenda, so only patience ends the debate.
+    disputed = [ev(1, "claim", "a", text="x"), ev(2, "challenge", "b", "e1", addressed_to=["a"])]
+    proto, params, state = _run(disputed, patience=2)
     state = _execute(state, proto.next(state, params), [])
     step = proto.next(state, params)
-    assert _speakers(step) == ["a", "b"] and step.requests[0].round == 3  # type: ignore[union-attr]
-    state = _execute(state, step, [ev(4, "note", "b", text="same")])
-    assert proto.next(state, params).reason == "stalemate"  # type: ignore[union-attr]
+    assert _speakers(step) == ["a"] and step.requests[0].round == 2  # type: ignore[union-attr]
+    again = ev(3, "challenge", "b", "e1", addressed_to=["a"], text="still wrong")
+    state = _execute(state, step, [again])
+    assert proto.next(state, params) == Stop(
+        reason="stalemate", detail="no stance change or new dispute for 2 step(s)"
+    )
+
+
+def test_only_new_disputes_resolutions_and_changes_are_progress() -> None:
+    base = [
+        ev(1, "claim", "a", text="x"),
+        ev(2, "claim", "a", text="y"),
+        stance(3, "a", 3),
+        ev(4, "challenge", "b", "e1", addressed_to=["a"]),
+    ]
+    moves = {
+        "repeat challenge": (ev(5, "challenge", "c", "e1", addressed_to=["a"]), False),
+        "counter-challenge": (ev(5, "challenge", "a", "e4", addressed_to=["b"]), False),
+        "restated stance": (stance(5, "a", 3), False),
+        "changed stance": (stance(5, "a", 2), True),
+        "new target": (ev(5, "challenge", "c", "e2", addressed_to=["a"]), True),
+        "concession": (ev(5, "concession", "a", "e4"), True),
+    }
+    for name, (new, progress) in moves.items():
+        proto, params, state = _run(base)
+        state = _execute(state, proto.next(state, params), [new])
+        result = proto.next(state, params)
+        assert (getattr(result, "reason", None) != "stalemate") == progress, name
+
+
+def test_argued_crux_leaves_the_agenda_until_a_stance_moves() -> None:
+    events = [stance(1, "a", 1), stance(2, "b", 5), ev(3, "claim", "b", text="z")]
+    proto, params, state = _run(events, require_basis_for_change=False)
+    step = proto.next(state, params)
+    assert _speakers(step) == ["a", "b"]
+    state = _execute(state, step, [ev(4, "challenge", "a", "e3", addressed_to=["b"])])
+    step = proto.next(state, params)  # "a" argued c1 and nothing moved; "b" must answer
+    assert _speakers(step) == ["b"]
+    assert [i.ref for i in step.requests[0].agenda] == ["e4", "e3"]  # type: ignore[union-attr]
+    state = _execute(state, step, [stance(5, "b", 4)])
+    step = proto.next(state, params)  # b moved, so c1 is back for both extremes
+    assert _speakers(step) == ["a", "b"]
+    assert all("c1" in [i.ref for i in r.agenda] for r in step.requests)  # type: ignore[union-attr]
+
+    proto, params, state = _run([*events[:2], ev(3, "claim", "a", text="w")])
+    state = _execute(state, proto.next(state, params), [ev(4, "retract", "a", "e3")])
+    assert proto.next(state, params) == Stop(
+        reason="stalemate", detail="every crux argued without a stance change"
+    )
 
 
 def test_max_steps_and_failed_steps_hand_over_to_later_phases() -> None:
