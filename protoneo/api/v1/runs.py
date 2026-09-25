@@ -11,10 +11,11 @@ import json
 from collections import Counter
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from protoneo.api.v1.schemas import (
     Accepted,
+    InterventionRequest,
     Page,
     RunDetail,
     RunId,
@@ -25,6 +26,8 @@ from protoneo.api.v1.schemas import (
 )
 from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.spec import RunSpec
+from protoneo.ledger.types import LedgerEvent
+from protoneo.protocols.state import TurnSummary
 from protoneo.runtime.context import KernelContext
 from protoneo.runtime.loop import require_run
 from protoneo.store import TurnRow
@@ -154,5 +157,21 @@ def runs_router(ctx: KernelContext) -> APIRouter:
             violations=row.violations, prompt=await _artifact(ctx, row.prompt_artifact),
             transcript=await _artifact(ctx, row.transcript_artifact),
         )  # fmt: skip
+
+    @router.post("/runs/{id}/turns/{turn_id}/response")
+    async def respond_to_turn(run_id: RunId, turn_id: str, body: dict[str, Any]) -> TurnSummary:
+        """Answer a human turn that awaits a response."""
+        try:
+            return await ctx.runs.respond_human(run_id, turn_id, body)
+        except NotImplementedError as exc:
+            raise HTTPException(501, "human turns are not available yet") from exc
+
+    @router.post("/runs/{id}/interventions")
+    async def intervene(run_id: RunId, body: InterventionRequest) -> LedgerEvent:
+        """Add a human intervention to the run's ledger."""
+        try:
+            return await ctx.runs.intervene(run_id, body)
+        except NotImplementedError as exc:
+            raise HTTPException(501, "interventions are not available yet") from exc
 
     return router

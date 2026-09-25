@@ -25,6 +25,7 @@ IMPLEMENTED = {
     ("post", "/runs/{id}/start"), ("post", "/runs/{id}/pause"),
     ("post", "/runs/{id}/resume"), ("post", "/runs/{id}/cancel"),
     ("get", "/runs/{id}/turns"), ("get", "/runs/{id}/turns/{turn_id}"),
+    ("post", "/runs/{id}/turns/{turn_id}/response"), ("post", "/runs/{id}/interventions"),
     ("get", "/runs/{id}/ledger"), ("get", "/runs/{id}/state"),
     ("get", "/runs/{id}/metrics"),
     ("post", "/runs/{id}/reports"), ("get", "/runs/{id}/reports"),

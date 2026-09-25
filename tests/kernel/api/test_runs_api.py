@@ -121,6 +121,8 @@ async def test_generic_run_over_http_with_no_app(bare: httpx.AsyncClient, kit: A
     unknown = await bare.get(f"/api/v1/runs/{run_id}/export", params={"format": "pdf"})
     assert unknown.status_code == 404 and unknown.json()["formats"] == ["json"]
     assert (await bare.get(f"/api/v1/runs/{run_id}/reports")).json()["items"] == []
+    remark = await bare.post(f"/api/v1/runs/{run_id}/interventions", json={"text": "Check 3.1x"})
+    assert remark.status_code == 501  # the route exists; the RunService lands it with S2.07
     no_template = await bare.post(f"/api/v1/runs/{run_id}/reports", json={"template_id": "x"})
     assert no_template.status_code == 404
 

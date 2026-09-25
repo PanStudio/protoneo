@@ -20,6 +20,7 @@ from protoneo.store import RunRow, SourceRow, TurnRow
 
 __all__ = [
     "Accepted",
+    "InterventionRequest",
     "RunId",
     "SourceId",
     "LatexFile",
@@ -165,6 +166,13 @@ class TurnDetail(TurnOut):
     violations: Any
     prompt: Any
     transcript: Any
+
+
+class InterventionRequest(BaseModel):
+    """A human remark added to a running deliberation."""
+
+    text: str = Field(min_length=1)
+    addressed_to: list[str] = []
 
 
 # Ledger and state

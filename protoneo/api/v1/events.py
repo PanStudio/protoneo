@@ -4,7 +4,8 @@ The socket replays the durable events after ``after`` from the store, then
 streams live durable events until the client closes it. It stays open after
 the run's terminal event, because report builds and interviews append durable
 events to a finished run. Token deltas of a turn that is still open when its
-``turn_started`` arrives are interleaved as they stream. Reconnecting with the
+``turn_started`` arrives, or that is still open when the socket connects (its
+recent tail first), are interleaved as they stream. Reconnecting with the
 last ``seq`` received is lossless for durable events; tokens are ephemeral.
 
 Messages:
@@ -59,6 +60,7 @@ class _Relay:
         self.run_id = run_id
         self.out: asyncio.Queue[Message] = asyncio.Queue()
         self.tokens: list[asyncio.Task[None]] = []
+        self.followed: dict[str, asyncio.Task[None]] = {}
 
     async def run(self, after: int) -> None:
         live: asyncio.Queue[EventRow] = asyncio.Queue()
@@ -89,6 +91,10 @@ class _Relay:
         last = after
         for row in await self.ctx.store.events.read_after(self.run_id, after):
             last = await self._deliver(row)
+        # Turns that started before ``after`` and still run: send their token tails too.
+        for turn in await self.ctx.store.turns.list_for_run(self.run_id):
+            if turn.status in _OPEN_TURNS:
+                await self._follow_tokens(turn.turn_id)
         while True:
             row = await live.get()
             if row.seq > last:
@@ -101,10 +107,13 @@ class _Relay:
         return row.seq
 
     async def _follow_tokens(self, turn_id: str) -> None:
+        if turn_id in self.followed and not self.followed[turn_id].done():
+            return
         turn = await self.ctx.store.turns.get(self.run_id, turn_id)
         if turn is None or turn.status not in _OPEN_TURNS:
             return
-        self.tokens.append(asyncio.create_task(self._tokens(turn_id)))
+        self.followed[turn_id] = task = asyncio.create_task(self._tokens(turn_id))
+        self.tokens.append(task)
 
     async def _tokens(self, turn_id: str) -> None:
         async for text in self.ctx.tokens.subscribe(turn_id):
