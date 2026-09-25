@@ -51,10 +51,10 @@ class Sequence(Protocol):
             result = child.next(state.for_path(f"{base}/{i}:{phase.name}"), child_params)
             if isinstance(result, Step):
                 return result
+            outcome = f"{phase.name}:{result.reason}"
+            if result.detail:
+                outcome += f" ({result.detail})"
             if result.reason not in CONTINUE_REASONS:
-                detail = f"{phase.name}:{result.reason}"
-                if result.detail:
-                    detail += f" ({result.detail})"
-                return Stop(reason=result.reason, detail="; ".join([*outcomes, detail]))
-            outcomes.append(f"{phase.name}:{result.reason}")
+                return Stop(reason=result.reason, detail="; ".join([*outcomes, outcome]))
+            outcomes.append(outcome)
         return Stop(reason="completed", detail="; ".join(outcomes))

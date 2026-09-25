@@ -231,6 +231,9 @@ Answer with one JSON object {{"actions": [...], "score_updates": [...]}}.
 claim you dispute, with evidence; "concession" when a challenge against your own claim is \
 right; "support" or "evidence" for another panelist's claim; "question"; "claim" for a new \
 point; "retract" to withdraw your own event.
+  - "concession" and "retract" may only target your own work: a concession targets a \
+challenge or correction that another panelist aimed at one of YOUR events (see the items \
+addressed to you). To agree with another panelist's claim, use "support", never "concession".
   - targets: the event IDs the action responds to.
   - addressed_to: labels of the panelists who must reply, or [].
   - polarity: "strength" or "weakness" for a new claim, otherwise null.
