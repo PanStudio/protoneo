@@ -36,4 +36,24 @@ export const apps: AppRegistry = [
       },
     ],
   },
+  {
+    name: 'write',
+    navLabel: 'Write',
+    icon: 'edit',
+    links: [
+      { label: 'Sessions', to: '/write', icon: 'edit' },
+      { label: 'New session', to: '/write/new', icon: 'plus' },
+    ],
+    home: () => import('./write/WriteHomePanel.vue'),
+    routes: [
+      { path: '/write', name: 'write-list', component: () => import('./write/WriteList.vue') },
+      { path: '/write/new', name: 'write-new', component: () => import('./write/WriteNew.vue') },
+      {
+        path: '/write/sessions/:sessionId',
+        name: 'write-session',
+        component: () => import('./write/SessionPage.vue'),
+        props: (route) => ({ sessionId: String(route.params.sessionId) }),
+      },
+    ],
+  },
 ]
