@@ -115,6 +115,72 @@
         "title": "AuthStatus",
         "type": "object"
       },
+      "BrowseEntry": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path"
+        ],
+        "title": "BrowseEntry",
+        "type": "object"
+      },
+      "BrowseResult": {
+        "properties": {
+          "directories": {
+            "items": {
+              "$ref": "#/components/schemas/BrowseEntry"
+            },
+            "title": "Directories",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/BrowseEntry"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          }
+        },
+        "required": [
+          "path",
+          "parent",
+          "directories",
+          "files"
+        ],
+        "title": "BrowseResult",
+        "type": "object"
+      },
       "Budget": {
         "additionalProperties": false,
         "description": "Run limits (\u00a712.2). ``None`` means unlimited.",
@@ -361,6 +427,57 @@
         "title": "CloneRequest",
         "type": "object"
       },
+      "CreateSession": {
+        "properties": {
+          "active_file": {
+            "minLength": 1,
+            "title": "Active File",
+            "type": "string"
+          },
+          "origin_review_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Review Run Id"
+          },
+          "workspace_path": {
+            "minLength": 1,
+            "title": "Workspace Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_path",
+          "active_file"
+        ],
+        "title": "CreateSession",
+        "type": "object"
+      },
+      "CreateTurn": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "task": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "task"
+        ],
+        "title": "CreateTurn",
+        "type": "object"
+      },
       "Criterion": {
         "additionalProperties": false,
         "description": "A question the panel must decide, on a scale, resolved by ``decision_rule``.",
@@ -548,6 +665,32 @@
         "title": "DecisionBrief",
         "type": "object"
       },
+      "DiffView": {
+        "properties": {
+          "changed_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Files",
+            "type": "array"
+          },
+          "diff_text": {
+            "title": "Diff Text",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "changed_files",
+          "diff_text"
+        ],
+        "title": "DiffView",
+        "type": "object"
+      },
       "Dispersion": {
         "additionalProperties": false,
         "description": "Normalized spread (max - min) of first stances and of current stances.",
@@ -576,6 +719,40 @@
           }
         },
         "title": "Dispersion",
+        "type": "object"
+      },
+      "FromReview": {
+        "properties": {
+          "expected_file_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected File Sha256",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "weakness_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Weakness Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session_id",
+          "run_id",
+          "weakness_ids",
+          "expected_file_sha256"
+        ],
+        "title": "FromReview",
         "type": "object"
       },
       "GatewayHealth": {
@@ -2259,6 +2436,34 @@
         "title": "PolicyWarning",
         "type": "object"
       },
+      "PreviewRequest": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "weakness_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Weakness Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session_id",
+          "run_id",
+          "weakness_ids"
+        ],
+        "title": "PreviewRequest",
+        "type": "object"
+      },
       "Program-Input": {
         "additionalProperties": false,
         "properties": {
@@ -2739,6 +2944,70 @@
           "status"
         ],
         "title": "ReportSection",
+        "type": "object"
+      },
+      "ReviewPreview": {
+        "properties": {
+          "active_file": {
+            "title": "Active File",
+            "type": "string"
+          },
+          "active_file_sha256": {
+            "title": "Active File Sha256",
+            "type": "string"
+          },
+          "review_source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Source Ids",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "selected_weakness_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Weakness Ids",
+            "type": "array"
+          },
+          "source_match": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Match"
+          },
+          "task_prompt": {
+            "title": "Task Prompt",
+            "type": "string"
+          },
+          "weaknesses": {
+            "items": {
+              "$ref": "#/components/schemas/Weakness"
+            },
+            "title": "Weaknesses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "active_file",
+          "selected_weakness_ids",
+          "task_prompt",
+          "weaknesses",
+          "source_match",
+          "review_source_ids",
+          "active_file_sha256"
+        ],
+        "title": "ReviewPreview",
         "type": "object"
       },
       "RoleTemplate": {
@@ -3642,6 +3911,61 @@
         "title": "SeatPreview",
         "type": "object"
       },
+      "Session": {
+        "properties": {
+          "active_file": {
+            "title": "Active File",
+            "type": "string"
+          },
+          "agent_session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Session Id"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "origin_review_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Review Run Id"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "workspace_path": {
+            "title": "Workspace Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "workspace_path",
+          "active_file",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Session",
+        "type": "object"
+      },
       "SourceOut": {
         "properties": {
           "content_hash": {
@@ -3856,6 +4180,148 @@
           "open_items"
         ],
         "title": "StateOut",
+        "type": "object"
+      },
+      "Turn": {
+        "properties": {
+          "changed_files": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Files",
+            "type": "array"
+          },
+          "agent_model_id": {
+            "default": "",
+            "title": "Agent Model Id",
+            "type": "string"
+          },
+          "agent_session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Session Id"
+          },
+          "agent_target_id": {
+            "default": "",
+            "title": "Agent Target Id",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "diff_text": {
+            "default": "",
+            "title": "Diff Text",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "expected_file_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected File Sha256"
+          },
+          "model_locality": {
+            "default": "",
+            "title": "Model Locality",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_prompt": {
+            "title": "Task Prompt",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "weakness_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Weakness Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "turn_id",
+          "session_id",
+          "task_prompt",
+          "status",
+          "created_at"
+        ],
+        "title": "Turn",
         "type": "object"
       },
       "TurnDetail": {
@@ -4358,6 +4824,64 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "Verification": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "review_job_id": {
+            "title": "Review Job Id",
+            "type": "string"
+          },
+          "review_run_id": {
+            "title": "Review Run Id",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "verification_id": {
+            "title": "Verification Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verification_id",
+          "session_id",
+          "turn_id",
+          "source_id",
+          "review_job_id",
+          "review_run_id",
+          "created_at"
+        ],
+        "title": "Verification",
+        "type": "object"
+      },
+      "VerifyRequest": {
+        "properties": {
+          "program_id": {
+            "default": "self_check",
+            "enum": [
+              "self_check",
+              "advisor_feedback"
+            ],
+            "title": "Program Id",
+            "type": "string"
+          }
+        },
+        "title": "VerifyRequest",
+        "type": "object"
+      },
       "VlmTest": {
         "description": "Overrides for the stored ``vlm_endpoint``, so the UI can test before saving.",
         "properties": {
@@ -4429,6 +4953,107 @@
           "seconds"
         ],
         "title": "VlmTestResult",
+        "type": "object"
+      },
+      "Weakness": {
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "fixability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixability"
+          },
+          "quotes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "suggested_actions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Actions",
+            "type": "array"
+          },
+          "target_section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Section"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "verification": {
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "text",
+          "verification"
+        ],
+        "title": "Weakness",
+        "type": "object"
+      },
+      "WriteEvent": {
+        "properties": {
+          "body": {
+            "additionalProperties": true,
+            "title": "Body",
+            "type": "object"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "turn_id",
+          "body",
+          "created_at"
+        ],
+        "title": "WriteEvent",
         "type": "object"
       }
     }
@@ -4900,6 +5525,763 @@
         "summary": "Clone Program",
         "tags": [
           "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/write/browse": {
+      "get": {
+        "operationId": "list_workspace_api_v1_apps_write_browse_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowseResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Workspace",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/from-review": {
+      "post": {
+        "operationId": "from_review_api_v1_apps_write_from_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FromReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "From Review",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/from-review/preview": {
+      "post": {
+        "operationId": "preview_api_v1_apps_write_from_review_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/reviews/{run_id}/weaknesses": {
+      "get": {
+        "operationId": "get_weaknesses_api_v1_apps_write_reviews__run_id__weaknesses_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Weakness"
+                  },
+                  "title": "Response Get Weaknesses Api V1 Apps Write Reviews  Run Id  Weaknesses Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Weaknesses",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/sessions": {
+      "get": {
+        "operationId": "list_sessions_api_v1_apps_write_sessions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Session"
+                  },
+                  "title": "Response List Sessions Api V1 Apps Write Sessions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Sessions",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      },
+      "post": {
+        "operationId": "create_session_api_v1_apps_write_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Session",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/sessions/{session_id}": {
+      "get": {
+        "operationId": "get_session_api_v1_apps_write_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Session",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/sessions/{session_id}/turns": {
+      "get": {
+        "operationId": "list_turns_api_v1_apps_write_sessions__session_id__turns_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Turn"
+                  },
+                  "title": "Response List Turns Api V1 Apps Write Sessions  Session Id  Turns Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Turns",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/sessions/{session_id}/verifications": {
+      "get": {
+        "operationId": "list_verifications_api_v1_apps_write_sessions__session_id__verifications_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Verification"
+                  },
+                  "title": "Response List Verifications Api V1 Apps Write Sessions  Session Id  Verifications Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Verifications",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/turns": {
+      "post": {
+        "operationId": "create_turn_api_v1_apps_write_turns_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Turn",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/turns/{turn_id}": {
+      "get": {
+        "operationId": "get_turn_api_v1_apps_write_turns__turn_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Turn",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/turns/{turn_id}/cancel": {
+      "post": {
+        "operationId": "cancel_api_v1_apps_write_turns__turn_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/turns/{turn_id}/diff": {
+      "get": {
+        "operationId": "get_diff_api_v1_apps_write_turns__turn_id__diff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Diff",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/turns/{turn_id}/events": {
+      "get": {
+        "operationId": "get_events_api_v1_apps_write_turns__turn_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WriteEvent"
+                  },
+                  "title": "Response Get Events Api V1 Apps Write Turns  Turn Id  Events Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Events",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/turns/{turn_id}/stream": {
+      "get": {
+        "operationId": "stream_api_v1_apps_write_turns__turn_id__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {
+                "schema": {
+                  "properties": {
+                    "body": {
+                      "additionalProperties": true,
+                      "title": "Body",
+                      "type": "object"
+                    },
+                    "created_at": {
+                      "title": "Created At",
+                      "type": "string"
+                    },
+                    "event_id": {
+                      "title": "Event Id",
+                      "type": "integer"
+                    },
+                    "turn_id": {
+                      "title": "Turn Id",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "event_id",
+                    "turn_id",
+                    "body",
+                    "created_at"
+                  ],
+                  "title": "WriteEvent",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/turns/{turn_id}/verify": {
+      "post": {
+        "operationId": "verify_turn_api_v1_apps_write_turns__turn_id__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Verification"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Turn",
+        "tags": [
+          "ProtoNeo Write"
         ]
       }
     },

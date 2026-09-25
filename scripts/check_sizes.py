@@ -32,6 +32,7 @@ PY_TARGETS = (
     "protoneo/cli.py",
     "apps/review",
     "apps/decision",
+    "apps/write",
 )
 SFC_TARGETS = ("ui/src/kernel", "ui/src/apps")
 

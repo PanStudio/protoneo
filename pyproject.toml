@@ -42,6 +42,7 @@ protoneo = "protoneo.cli:main"
 [project.entry-points."protoneo.apps"]
 paper_review = "apps.paper_review.manifest:manifest"
 review = "apps.review.manifest:manifest"
+write = "apps.write.manifest:manifest"
 
 [project.entry-points."protoneo.cli"]
 review = "apps.review.cli:command"
@@ -141,6 +142,7 @@ files = [
     "protoneo/llm/gateway_discovery.py",
     "protoneo/llm/model_identity.py",
     "apps/review",
+    "apps/write",
     "protoneo/api/v1",
     "protoneo/api/auth.py",
     "protoneo/api/cors.py",
@@ -186,6 +188,8 @@ module = [
     "protoneo.llm.model_identity",
     "apps.review",
     "apps.review.*",
+    "apps.write",
+    "apps.write.*",
     "protoneo.api.v1",
     "protoneo.api.v1.*",
     "protoneo.api.auth",
@@ -213,7 +217,7 @@ id = "apps-use-sdk"
 name = "v0.3 apps import the kernel only through protoneo.sdk (D-01)"
 type = "forbidden"
 # The legacy apps.paper_review stays outside this contract until S6.04 deletes it.
-source_modules = ["apps.review", "apps.decision"]
+source_modules = ["apps.review", "apps.write", "apps.decision"]
 forbidden_modules = [
     "protoneo.core",
     "protoneo.store",
