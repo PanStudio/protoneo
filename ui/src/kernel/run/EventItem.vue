@@ -1,0 +1,125 @@
+<script setup lang="ts">
+// One ledger event: kind, text, stance value and citations. Flagged
+// verification is always visible (rule 6).
+import { computed } from 'vue'
+import { formatValue, type CitationSelection, type LedgerEntry } from './adapters'
+import { isFlagged, verificationLabel, verificationTone, type Roster } from './display'
+
+const props = withDefaults(defineProps<{ event: LedgerEntry; roster: Roster; showSpeaker?: boolean }>(), {
+  showSpeaker: false,
+})
+const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
+
+const flagged = computed(() => isFlagged(props.event.verification))
+const invalid = computed(() => props.event.valid === false)
+const addressed = computed(() => props.event.addressedTo.map((id) => props.roster.label(id)).join(', '))
+</script>
+
+<template>
+  <div class="event" :class="{ flagged, invalid }">
+    <div class="head">
+      <span class="kind">{{ event.kind }}</span>
+      <span v-if="showSpeaker" class="speaker">
+        <span class="pn-dot" :style="{ background: roster.color(event.speaker) }" />
+        {{ roster.label(event.speaker) }}
+      </span>
+      <span v-if="event.criterionId" class="criterion">
+        {{ event.criterionId }}<template v-if="event.value !== null">: <strong>{{ formatValue(event.value) }}</strong></template>
+        <template v-if="event.confidence !== null"> ({{ Math.round(event.confidence * 100) }}%)</template>
+      </span>
+      <span v-if="addressed" class="to">to {{ addressed }}</span>
+      <span v-for="tag in event.tags" :key="tag" class="pn-badge">{{ tag }}</span>
+      <span v-if="verificationLabel(event.verification)" class="pn-badge" :data-tone="verificationTone(event.verification)">
+        {{ verificationLabel(event.verification) }}
+      </span>
+      <span v-if="invalid" class="pn-badge" data-tone="danger">Withdrawn</span>
+      <span class="seq">{{ event.eventId }}</span>
+    </div>
+    <p v-if="event.text" class="text">{{ event.text }}</p>
+    <ul v-if="event.citations.length > 0" class="cites">
+      <li v-for="(citation, i) in event.citations" :key="i">
+        <button
+          type="button"
+          class="pn-cite"
+          :data-tone="citation.status === 'verified' ? 'ok' : citation.status === 'not_checked' ? '' : 'danger'"
+          :title="`${citation.spanId ?? citation.eventId ?? ''} (${citation.status.replace(/_/g, ' ')})`"
+          @click="emit('citation', { eventId: event.eventId, citation })"
+        >
+          <span v-if="citation.quote">"{{ citation.quote }}"</span>
+          <span v-else>{{ citation.spanId ?? citation.eventId }}</span>
+          <span v-if="citation.status !== 'verified' && citation.status !== 'not_checked'" class="cite-status">
+            {{ citation.status.replace(/_/g, ' ') }}
+          </span>
+        </button>
+      </li>
+    </ul>
+  </div>
+</template>
+
+<style scoped>
+.event {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-1);
+  padding: var(--pn-space-2) var(--pn-space-3);
+  border-left: 3px solid var(--pn-border);
+  background: var(--pn-bg);
+  border-radius: 0 var(--pn-radius) var(--pn-radius) 0;
+}
+
+.event.flagged {
+  border-left-color: var(--pn-warn);
+}
+
+.event.invalid .text {
+  text-decoration: line-through;
+  color: var(--pn-text-faint);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-2);
+  font-size: 12px;
+  color: var(--pn-text-muted);
+}
+
+.kind {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--pn-text);
+}
+
+.speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.seq {
+  margin-left: auto;
+  font-family: var(--pn-font-mono);
+  color: var(--pn-text-faint);
+}
+
+.text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.cites {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cite-status {
+  margin-left: var(--pn-space-2);
+  color: var(--pn-danger);
+}
+</style>

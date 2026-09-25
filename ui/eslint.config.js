@@ -47,6 +47,8 @@ export default tseslint.config(
     rules: {
       'vue/multi-word-component-names': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      // vue-tsc resolves globals, including DOM types in SFCs; no-undef cannot.
+      'no-undef': 'off',
     },
   },
   {

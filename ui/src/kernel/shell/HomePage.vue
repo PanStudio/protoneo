@@ -38,8 +38,8 @@ const appsStore = useAppsStore()
     </section>
 
     <section class="section" aria-labelledby="runs-heading">
-      <h2 id="runs-heading">Recent runs</h2>
-      <p class="muted">Runs will be listed here.</p>
+      <h2 id="runs-heading">Runs</h2>
+      <p class="muted"><RouterLink to="/runs">Browse all runs</RouterLink> and open one to follow it live.</p>
     </section>
   </div>
 </template>

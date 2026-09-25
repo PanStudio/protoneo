@@ -18,6 +18,13 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
       component: () => import('./shell/ShellLayout.vue'),
       children: [
         { path: '', name: 'home', component: () => import('./shell/HomePage.vue') },
+        { path: 'runs', name: 'runs', component: () => import('./run/RunsPage.vue') },
+        {
+          path: 'runs/:runId',
+          name: 'run',
+          component: () => import('./run/RunConsole.vue'),
+          props: (route) => ({ runId: String(route.params.runId) }),
+        },
         ...apps.flatMap((app) => app.routes),
         { path: ':unmatched(.*)*', name: 'not-found', component: () => import('./shell/NotFoundPage.vue') },
       ],

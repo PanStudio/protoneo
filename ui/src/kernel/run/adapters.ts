@@ -1,0 +1,344 @@
+// Narrow local shapes for the run resources the console reads, and the one
+// place that maps server bodies onto them. The generated OpenAPI types are
+// approximate until the server publishes its own schema, so every body passes
+// through these adapters as `unknown` and missing fields fall back to empty
+// values instead of breaking the console.
+
+export type RunStatus =
+  | 'created'
+  | 'queued'
+  | 'running'
+  | 'paused'
+  | 'awaiting_human'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | (string & {})
+
+export const TERMINAL_RUN_STATUSES: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled'])
+
+export type ScaleKind = 'numeric' | 'ordinal' | 'categorical' | 'boolean' | 'text'
+
+export interface Scale {
+  kind: ScaleKind
+  min: number | null
+  max: number | null
+  step: number | null
+  labels: string[]
+  options: string[]
+}
+
+export interface Criterion {
+  criterionId: string
+  title: string
+  scale: Scale
+}
+
+export interface Participant {
+  participantId: string
+  role: string
+  kind: string
+}
+
+export interface RunInfo {
+  runId: string
+  app: string
+  status: RunStatus
+  stopReason: string | null
+  error: string | null
+  createdAt: string | null
+  startedAt: string | null
+  finishedAt: string | null
+  criteria: Criterion[]
+  participants: Participant[]
+  usage: Record<string, unknown>
+  summary: Record<string, unknown>
+}
+
+export interface TurnRow {
+  turnId: string
+  stepIndex: number
+  participantId: string
+  kind: string
+  phase: string
+  round: number
+  status: string
+  attempts: number
+  modelRequested: string | null
+  modelServed: string | null
+  latencyMs: number | null
+  usage: Record<string, unknown>
+  error: string | null
+  violations: string[]
+}
+
+export interface TurnDetail extends TurnRow {
+  output: unknown
+  prompt: unknown
+  transcript: unknown
+  /** JSON Schema of the response contract, present for human turns. */
+  responseSchema: Record<string, unknown> | null
+}
+
+export type Verification = 'verified' | 'partially_verified' | 'unverified' | 'uncited' | 'not_applicable' | (string & {})
+
+export interface LedgerCitation {
+  spanId: string | null
+  eventId: string | null
+  quote: string
+  status: string
+}
+
+export interface LedgerEntry {
+  eventId: string
+  seq: number
+  turnId: string | null
+  speaker: string
+  kind: string
+  criterionId: string | null
+  targets: string[]
+  addressedTo: string[]
+  text: string
+  value: unknown
+  confidence: number | null
+  citations: LedgerCitation[]
+  verification: Verification
+  tags: string[]
+  valid: boolean | null
+  createdAt: string | null
+}
+
+export interface CurrentStance {
+  value: unknown
+  confidence: number | null
+  eventId: string | null
+}
+
+export interface Crux {
+  kind: 'criterion' | 'claim' | (string & {})
+  criterionId: string | null
+  eventId: string | null
+  spread: number | null
+  extremes: string[]
+  openItems: string[]
+}
+
+export interface LedgerSnapshot {
+  seq: number
+  /** participant id to criterion id to current stance */
+  stances: Record<string, Record<string, CurrentStance>>
+  cruxes: Crux[]
+  /** participant id to open event ids addressed to them */
+  openItems: Record<string, string[]>
+}
+
+export interface Page<T> {
+  items: T[]
+  nextCursor: string | null
+}
+
+type Json = Record<string, unknown>
+
+function obj(value: unknown): Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {}
+}
+
+function str(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback
+}
+
+function strOrNull(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+function num(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function numOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function list(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
+function strings(value: unknown): string[] {
+  return list(value).map((v) => (typeof v === 'string' ? v : JSON.stringify(v)))
+}
+
+/** Violations may be plain strings or objects with a message. */
+function messages(value: unknown): string[] {
+  return list(value).map((v) => {
+    if (typeof v === 'string') return v
+    const o = obj(v)
+    return str(o.message) || str(o.detail) || JSON.stringify(v)
+  })
+}
+
+export function toPage<T>(body: unknown, item: (raw: unknown) => T): Page<T> {
+  const o = obj(body)
+  return { items: list(o.items).map(item), nextCursor: strOrNull(o.next_cursor) }
+}
+
+export function toScale(raw: unknown): Scale {
+  const o = obj(raw)
+  const kind = str(o.kind, 'text') as ScaleKind
+  return {
+    kind,
+    min: numOrNull(o.min),
+    max: numOrNull(o.max),
+    step: numOrNull(o.step),
+    labels: strings(o.labels),
+    options: strings(o.options),
+  }
+}
+
+export function criteriaFromSpec(spec: unknown): Criterion[] {
+  return list(obj(spec).criteria).map((raw) => {
+    const o = obj(raw)
+    const criterionId = str(o.criterion_id)
+    return { criterionId, title: str(o.title, criterionId), scale: toScale(o.scale) }
+  })
+}
+
+export function participantsFromSpec(spec: unknown): Participant[] {
+  return list(obj(spec).participants).map((raw) => {
+    const o = obj(raw)
+    const participantId = str(o.participant_id)
+    return { participantId, role: str(o.role, participantId), kind: str(o.kind, 'ai') }
+  })
+}
+
+export function toRunInfo(body: unknown): RunInfo {
+  const o = obj(body)
+  return {
+    runId: str(o.run_id) || str(o.id),
+    app: str(o.app) || str(obj(o.spec).app),
+    status: str(o.status, 'created'),
+    stopReason: strOrNull(o.stop_reason),
+    error: typeof o.error === 'string' ? o.error : o.error ? JSON.stringify(o.error) : null,
+    createdAt: strOrNull(o.created_at),
+    startedAt: strOrNull(o.started_at),
+    finishedAt: strOrNull(o.finished_at),
+    criteria: criteriaFromSpec(o.spec),
+    participants: participantsFromSpec(o.spec),
+    usage: obj(o.usage),
+    summary: obj(o.summary),
+  }
+}
+
+export function toTurnRow(raw: unknown): TurnRow {
+  const o = obj(raw)
+  return {
+    turnId: str(o.turn_id) || str(o.id),
+    stepIndex: num(o.step_index, num(o.step)),
+    participantId: str(o.participant_id),
+    kind: str(o.kind),
+    phase: str(o.phase),
+    round: num(o.round),
+    status: str(o.status, 'pending'),
+    attempts: num(o.attempts),
+    modelRequested: strOrNull(o.model_requested),
+    modelServed: strOrNull(o.model_served),
+    latencyMs: numOrNull(o.latency_ms),
+    usage: obj(o.usage),
+    error: strOrNull(o.error),
+    violations: messages(o.violations),
+  }
+}
+
+function responseSchema(o: Json): Record<string, unknown> | null {
+  // The contract location is not pinned yet; accept the likely spellings.
+  const contract = obj(o.contract)
+  for (const candidate of [o.response_schema, contract.schema, contract.json_schema, o.schema]) {
+    const schema = obj(candidate)
+    if (Object.keys(schema).length > 0) return schema
+  }
+  return null
+}
+
+export function toTurnDetail(body: unknown): TurnDetail {
+  const o = obj(body)
+  return {
+    ...toTurnRow(o),
+    output: o.output ?? null,
+    prompt: o.prompt ?? null,
+    transcript: o.transcript ?? null,
+    responseSchema: responseSchema(o),
+  }
+}
+
+function toCitation(raw: unknown): LedgerCitation {
+  const o = obj(raw)
+  return {
+    spanId: strOrNull(o.span_id),
+    eventId: strOrNull(o.event_id),
+    quote: str(o.quote),
+    status: str(o.status, 'not_checked'),
+  }
+}
+
+export function toLedgerEntry(raw: unknown): LedgerEntry {
+  const o = obj(raw)
+  const seq = num(o.seq)
+  return {
+    eventId: str(o.event_id) || `e${seq}`,
+    seq,
+    turnId: strOrNull(o.turn_id),
+    speaker: str(o.speaker, 'system'),
+    kind: str(o.kind, 'note'),
+    criterionId: strOrNull(o.criterion_id),
+    targets: strings(o.targets),
+    addressedTo: strings(o.addressed_to),
+    text: str(o.text),
+    value: o.value ?? null,
+    confidence: numOrNull(o.confidence),
+    citations: list(o.citations).map(toCitation),
+    verification: str(o.verification, 'not_applicable'),
+    tags: strings(o.tags),
+    valid: typeof o.valid === 'boolean' ? o.valid : null,
+    createdAt: strOrNull(o.created_at),
+  }
+}
+
+function toCrux(raw: unknown): Crux {
+  const o = obj(raw)
+  return {
+    kind: str(o.kind, 'claim'),
+    criterionId: strOrNull(o.criterion_id),
+    eventId: strOrNull(o.event_id),
+    spread: numOrNull(o.spread),
+    extremes: strings(o.extremes),
+    openItems: strings(o.open_items),
+  }
+}
+
+export function toSnapshot(body: unknown): LedgerSnapshot {
+  const o = obj(body)
+  const stances: LedgerSnapshot['stances'] = {}
+  for (const [participantId, byCriterion] of Object.entries(obj(o.stances))) {
+    const row: Record<string, CurrentStance> = {}
+    for (const [criterionId, raw] of Object.entries(obj(byCriterion))) {
+      const s = obj(raw)
+      row[criterionId] = { value: s.value ?? null, confidence: numOrNull(s.confidence), eventId: strOrNull(s.event_id) }
+    }
+    stances[participantId] = row
+  }
+  const openItems: Record<string, string[]> = {}
+  for (const [participantId, ids] of Object.entries(obj(o.open_items))) openItems[participantId] = strings(ids)
+  return { seq: num(o.seq, num(o.as_of)), stances, cruxes: list(o.cruxes).map(toCrux), openItems }
+}
+
+export function formatValue(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'string') return value
+  if (typeof value === 'number') return Number.isInteger(value) ? String(value) : value.toFixed(2)
+  return JSON.stringify(value)
+}
+
+/** What a console emits when a citation is clicked: the citing event and its citation. */
+export interface CitationSelection {
+  eventId: string
+  citation: LedgerCitation
+}
