@@ -1,8 +1,8 @@
 """The ``/api/v1`` router (architecture §16).
 
 ``v1_router`` is the one mounting point for kernel routes: system, sources,
-runs, ledger, reports and export, the run event WebSocket, settings, models
-and providers, then every registered v2 app's router under
+runs, ledger, reports and export, the run event WebSocket, settings, models,
+providers with subscription login, lineups, then every registered v2 app's router under
 ``/api/v1/apps/{name}``. Every route below it carries ``require_token``.
 """
 
@@ -14,8 +14,10 @@ from protoneo.api.auth import require_token
 from protoneo.api.v1.events import events_router
 from protoneo.api.v1.jobs import Jobs
 from protoneo.api.v1.ledger import ledger_router
+from protoneo.api.v1.lineups import lineups_router
 from protoneo.api.v1.models import models_router
 from protoneo.api.v1.probes import probes_router
+from protoneo.api.v1.providers import providers_router
 from protoneo.api.v1.reports import reports_router
 from protoneo.api.v1.runs import runs_router
 from protoneo.api.v1.settings import settings_router
@@ -41,8 +43,10 @@ def v1_router(ctx: KernelContext, jobs: Jobs | None = None) -> APIRouter:
     router.include_router(reports_router(ctx, jobs or Jobs()))
     router.include_router(probes_router(ctx))
     router.include_router(events_router(ctx))
-    router.include_router(settings_router())
+    router.include_router(settings_router(ctx.http_transport))
     router.include_router(models_router(ctx))
+    router.include_router(providers_router(ctx))
+    router.include_router(lineups_router(ctx))
     for name, manifest in sorted(ctx.apps.items()):
         if manifest.router is not None:
             router.include_router(

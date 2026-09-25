@@ -8,7 +8,8 @@
 
 ``status`` is the run status until the run completes; then ``reporting``
 while the author report is being built, ``completed`` once it exists, or
-``report_failed`` with ``report_error``.
+``report_failed`` with ``report_error``. A build cut off by a server stop is
+``report_failed`` with ``report_error`` ``interrupted``.
 """
 
 from __future__ import annotations
@@ -103,7 +104,9 @@ async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> 
         error = worker.error(job.run_id)
         if worker.building(job.run_id):
             status, error = "reporting", None
-        elif report is not None and report.status != "building":
+        elif latest is not None and latest.status == "failed":
+            status, error = "report_failed", error or latest.error or "failed"
+        elif latest is not None and latest.status != "building":
             status = "completed"
         else:
             status = "report_failed" if error else "reporting"

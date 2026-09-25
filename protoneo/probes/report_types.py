@@ -36,7 +36,7 @@ __all__ = [
 
 BindingSource = Literal["decision", "distribution", "metric", "event_list"]
 SectionStatus = Literal["done", "failed", "edited"]
-ReportStatus = Literal["building", "completed", "partial", "edited"]
+ReportStatus = Literal["building", "completed", "partial", "edited", "failed"]
 
 _SELECTOR_NAMES = frozenset({"decisions", "cruxes", "stance_history", "claims"})
 _PATH = r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$"
@@ -149,6 +149,8 @@ class Report(_Model):
     body: str = ""
     edited_by: str | None = None
     created_at: str = ""
+    error: str | None = None
+    """Why a ``failed`` revision stopped, for example ``interrupted`` by a server stop."""
 
     def section(self, section_id: str) -> ReportSection | None:
         return next((s for s in self.sections if s.section_id == section_id), None)

@@ -5,7 +5,8 @@
 router with every v2 app router under ``/api/v1/apps/{name}``, the legacy
 v0.2 app mounted unchanged at ``/`` (it serves ``/api/*`` and the UI), the
 token guard and same-origin CORS. The caller owns the context and closes it;
-the app lifespan runs app migrations, app startup hooks and run recovery.
+the app lifespan runs app migrations, marks report builds a stop cut off as
+failed (``interrupted``), then runs app startup hooks and run recovery.
 """
 
 from __future__ import annotations
@@ -92,6 +93,9 @@ def _lifespan(
         apps = list(ctx.apps.values())
         for manifest in apps:
             await migrate_app(ctx, manifest)
+        interrupted = await ctx.reports.fail_interrupted(lambda row: ctx.events.publish([row]))
+        if interrupted:
+            log.warning("marked %d report build(s) interrupted by the last stop", len(interrupted))
         async with AsyncExitStack() as stack:
             stack.push_async_callback(jobs.close)
             for manifest in apps:

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -11,10 +13,14 @@ import pytest
 from fastapi import FastAPI
 
 from protoneo.api.factory import create_app
+from protoneo.llm.testing import ScriptedLLM
+from protoneo.llm.types import LLMRequest
+from protoneo.policy.generic import GenericPolicy
 from protoneo.probes.report_types import ReportTemplate, SectionSpec
-from protoneo.runtime.context import KernelContext
+from protoneo.runtime.context import KernelContext, build_context
 from protoneo.runtime.export import ExportResult
 from protoneo.runtime.manifest import AppManifest
+from protoneo.sources.parsers import parse
 
 BASE = "http://127.0.0.1:5002"
 
@@ -176,3 +182,54 @@ async def test_reports_build_edit_and_app_exporters(ctx: KernelContext, kit: Any
             f"/api/v1/runs/{run_id}/export", params={"report_id": edited["report_id"]}
         )
         assert json.loads(with_report.content)["report"]["revision"] == edited["revision"]
+
+
+def _two_sections(ctx: KernelContext, spec: Any) -> list[ReportTemplate]:
+    [template] = _templates(ctx, spec)
+    second = SectionSpec(section_id="detail", title="Detail", instructions="Write the DETAIL.")
+    return [template.model_copy(update={"sections": [*template.sections, second]})]
+
+
+@asynccontextmanager
+async def _served(ctx: KernelContext, manifest: AppManifest) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(ctx, [manifest], legacy=False, cors_origins=[])
+    headers = {"Authorization": f"Bearer {app.state.token}"}
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url=BASE, headers=headers
+        ) as api,
+    ):
+        yield api
+
+
+async def test_a_build_cut_off_by_a_stop_is_marked_interrupted_on_start(
+    isolated_env: Path, kit: Any
+) -> None:
+    def detail(req: LLMRequest) -> bool:
+        return req.tags.get("kind") == "write" and "DETAIL" in req.messages[-1].content
+
+    gated = kit.Gated(ScriptedLLM(default=kit.respond), detail)
+    ctx = await build_context(
+        isolated_env, gated, policies={"generic": GenericPolicy()}, parse_fn=parse
+    )
+    manifest = AppManifest(
+        name="reporting", display_name="Reporting", version="0.1.0", description="Test app",
+        report_templates=_two_sections,
+    )  # fmt: skip
+    try:
+        async with _served(ctx, manifest) as api:
+            sid = await ready_source(api, kit)
+            spec = kit.generic_spec(sid) | {"app": "reporting", "title": "t1"}
+            run_id = await finished_run(api, kit, spec)
+            await api.post(f"/api/v1/runs/{run_id}/reports", json={"template_id": "brief:t1"})
+            await kit.until(lambda: gated.waiting == 1)
+            [report] = (await api.get(f"/api/v1/runs/{run_id}/reports")).json()["items"]
+            assert report["status"] == "building"
+        # The lifespan closed (a server stop) with the second section unwritten.
+        async with _served(ctx, manifest) as api:
+            [report] = (await api.get(f"/api/v1/runs/{run_id}/reports")).json()["items"]
+            assert report["status"] == "failed" and report["error"] == "interrupted"
+            assert [s["section_id"] for s in report["sections"]] == ["summary"]
+    finally:
+        await ctx.close()
