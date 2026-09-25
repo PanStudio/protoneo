@@ -7,8 +7,9 @@ entry-point group. An entry point is either an object with ``name``,
 parser default. The kernel discovers commands through package metadata only,
 so it never imports an app by name.
 
-``protoneo serve`` is a kernel built-in and starts the local server. The bare
-``protoneo`` (no command) is a deprecated alias for it.
+``protoneo serve`` (the local server), ``protoneo run`` (one spec, events printed)
+and ``protoneo openapi`` (the API document) are kernel built-ins. The bare
+``protoneo`` (no command) is a deprecated alias for ``protoneo serve``.
 """
 
 from __future__ import annotations
@@ -64,10 +65,62 @@ def serve_main(argv: Sequence[str]) -> int:
     return serve(parser.parse_args(list(argv)))
 
 
+def run_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="protoneo run", description="Ingest sources, run a spec and print its events"
+    )
+    parser.add_argument("spec", help="RunSpec YAML or JSON file")
+    parser.add_argument(
+        "--source", action="append", default=[], metavar="FILE",
+        help="Source file to ingest (repeatable); replaces the spec's source_files",
+    )  # fmt: skip
+    parser.add_argument("--follow", action="store_true", help="Also stream model tokens")
+    parser.add_argument("--lineup", default=None, help="Lineup name (default PROTONEO_LINEUP)")
+    parser.add_argument("--model", default=None, help="Route for every AI participant")
+    parser.add_argument("--replay", default=None, metavar="CASSETTE", help=argparse.SUPPRESS)
+    return parser
+
+
+def run_main(argv: Sequence[str]) -> int:
+    """``protoneo run <spec> [--source FILE ...] [--follow] [--lineup] [--model]``."""
+    _load_env()
+    args = run_parser().parse_args(list(argv))
+    if args.replay is not None:
+        print(
+            "protoneo run: --replay needs LLM cassettes, which this build does not have yet",
+            file=sys.stderr,
+        )
+        return 2
+    import asyncio
+
+    from protoneo.api.v1.runner import run_spec
+
+    try:
+        return asyncio.run(run_spec(args))
+    except KeyboardInterrupt:
+        return 130
+
+
+def openapi_main(argv: Sequence[str]) -> int:
+    """``protoneo openapi``: print the server's OpenAPI document (no network, no token)."""
+    argparse.ArgumentParser(prog="protoneo openapi").parse_args(list(argv))
+    import asyncio
+    import json
+
+    from protoneo.api.v1.runner import openapi_document
+
+    schema = asyncio.run(openapi_document())
+    sys.stdout.write(json.dumps(schema, indent=2, sort_keys=True) + "\n")
+    return 0
+
+
+_BUILTINS = {"serve": serve_main, "run": run_main, "openapi": openapi_main}
+
+
 def main() -> None:
     argv = sys.argv[1:]
-    if argv and argv[0] == "serve":
-        sys.exit(serve_main(argv[1:]))
+    if argv and argv[0] in _BUILTINS:
+        sys.exit(_BUILTINS[argv[0]](argv[1:]))
     code = run_command(argv)
     if code is not None:
         sys.exit(code)
