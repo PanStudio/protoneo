@@ -41,6 +41,7 @@ __all__ = [
     "finish_run",
     "output_dir",
     "program_for_run",
+    "provenance_notes",
     "resume_run",
     "review_file",
     "write_report",
@@ -86,12 +87,28 @@ async def build_spec(
         "role": "author", **(meta or {}), "program_id": program.program_id,
         "program": program.model_dump(mode="json"),
     }  # fmt: skip
+    full_meta["provenance_notes"] = provenance_notes(program, full_meta)
     return RunSpec(
         app=APP, title=title, sources=list(source_ids), criteria=program.criteria,
         participants=cast_from_lineup(program, ctx.lineup), protocol=program.protocol,
         policy=POLICY, seed=seed, confidentiality=program.confidentiality,
         lineup=ctx.lineup.name, meta=full_meta,
     )  # fmt: skip
+
+
+def provenance_notes(program: Program, meta: dict[str, Any]) -> list[str]:
+    """Footer lines the kernel prints in every report provenance, including the P-04
+    venue-policy acknowledgment when the job carries one."""
+    notes = [f"Program: {program.name} (`{program.program_id}`, {program.kind})"]
+    notes.append(f"Requested for the {meta.get('role', 'author')} role")
+    ack = meta.get("policy_ack")
+    if isinstance(ack, dict):
+        cloud = "; the cloud-model warning was also acknowledged" if ack.get("cloud_ack") else ""
+        notes.append(
+            f"Venue-policy warning {ack.get('text_version')} acknowledged at "
+            f"{ack.get('acknowledged_at')}{cloud}"
+        )
+    return notes
 
 
 async def program_for_run(ctx: KernelContext, spec: RunSpec) -> Program:
@@ -160,20 +177,8 @@ async def write_report(
 
     report = await ctx.reports.build(record.run.run_id, template, spans=spans, on_event=publish)
     path = out / "author_report.md"
-    path.write_text(report.body + _ack_note(record.spec), encoding="utf-8")
+    path.write_text(report.body, encoding="utf-8")
     return path, report.status
-
-
-def _ack_note(spec: RunSpec) -> str:
-    """P-04: the venue-policy acknowledgment, printed with the report provenance."""
-    ack = spec.meta.get("policy_ack")
-    if not isinstance(ack, dict):
-        return ""
-    cloud = "; cloud models acknowledged" if ack.get("cloud_ack") else ""
-    return (
-        f"\n- Venue-policy warning {ack.get('text_version')} acknowledged at "
-        f"{ack.get('acknowledged_at')} for the {spec.meta.get('role', 'author')} role{cloud}\n"
-    )
 
 
 def _dump(data: Any) -> str:

@@ -117,6 +117,13 @@ class ReportBuilder:
         self._tools = tools
         self._executor = TurnExecutor(llm)
 
+    async def get(self, report_id: str) -> Report:
+        """One stored revision by id."""
+        row = await self._store.reports.get(report_id)
+        if row is None:
+            raise NotFound(f"report {report_id!r} not found")
+        return (await self._from_row(row))[0]
+
     async def latest(self, run_id: str, template_id: str) -> Report | None:
         loaded = await self._load(run_id, template_id)
         return None if loaded is None else loaded[0]
@@ -222,8 +229,9 @@ class ReportBuilder:
 
     async def _load(self, run_id: str, template_id: str) -> tuple[Report, ReportTemplate] | None:
         row = await self._store.reports.latest(run_id, template_id)
-        if row is None:
-            return None
+        return None if row is None else await self._from_row(row)
+
+    async def _from_row(self, row: ReportRow) -> tuple[Report, ReportTemplate]:
         match = _STATE_RE.search(row.body)
         if match is None:
             raise ValidationFailed(f"report {row.report_id} has no stored section state")

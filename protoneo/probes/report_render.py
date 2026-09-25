@@ -129,6 +129,9 @@ def _provenance(report: Report, template: ReportTemplate, spec: RunSpec) -> list
     ]  # fmt: skip
     if report.edited_by:
         lines.append(f"- Edited by: {report.edited_by}")
+    notes = spec.meta.get("provenance_notes")
+    if isinstance(notes, list):
+        lines += [f"- {note}" for note in notes if isinstance(note, str) and note.strip()]
     return [*lines, "", ADVISORY_NOTE]
 
 
