@@ -1,0 +1,173 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createTokenBootstrap, stripUrlToken } from './auth'
+import { createApiClient } from './client'
+import { ApiError, NETWORK_ERROR_TYPE, parseProblem } from './problem'
+
+type Call = { url: string; init: RequestInit }
+
+function fakeFetch(responses: Response[]) {
+  const calls: Call[] = []
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(input), init: init ?? {} })
+    const next = responses.shift()
+    if (!next) throw new Error('no scripted response')
+    return next
+  })
+  return { fetch: fn as unknown as typeof fetch, calls }
+}
+
+const json = (body: unknown, status = 200, type = 'application/json') =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': type } })
+
+const problem = (status: number, body: Record<string, unknown>) => json(body, status, 'application/problem+json')
+
+function fakeWindow(href: string) {
+  const location = new URL(href) as unknown as Location
+  const history = {
+    state: null,
+    replaceState: vi.fn((_state: unknown, _title: string, url: string) => {
+      ;(location as unknown as URL).href = new URL(url, href).href
+    }),
+  } as unknown as History
+  return { location, history }
+}
+
+describe('parseProblem', () => {
+  it('reads RFC 9457 fields and keeps extensions', async () => {
+    const res = problem(409, {
+      type: 'https://protoneo.dev/problems/run-state',
+      title: 'Run is not paused',
+      status: 409,
+      detail: 'Run r1 is running',
+      run_id: 'r1',
+    })
+    expect(await parseProblem(res)).toEqual({
+      type: 'https://protoneo.dev/problems/run-state',
+      title: 'Run is not paused',
+      status: 409,
+      detail: 'Run r1 is running',
+      run_id: 'r1',
+    })
+  })
+
+  it('normalizes a FastAPI detail body', async () => {
+    const res = new Response(JSON.stringify({ detail: [{ loc: ['body', 'x'], msg: 'required' }] }), {
+      status: 422,
+      statusText: 'Unprocessable Entity',
+      headers: { 'content-type': 'application/json' },
+    })
+    const parsed = await parseProblem(res)
+    expect(parsed.type).toBe('about:blank')
+    expect(parsed.title).toBe('Unprocessable Entity')
+    expect(parsed.status).toBe(422)
+    expect(parsed.detail).toContain('required')
+  })
+
+  it('falls back to plain text and to the status code', async () => {
+    const text = await parseProblem(new Response('Bad Gateway from proxy', { status: 502 }))
+    expect(text).toMatchObject({ type: 'about:blank', title: 'HTTP 502', status: 502, detail: 'Bad Gateway from proxy' })
+    const broken = await parseProblem(new Response('{not json', { status: 500, headers: { 'content-type': 'application/json' } }))
+    expect(broken).toMatchObject({ status: 500, detail: '{not json' })
+  })
+})
+
+describe('createApiClient', () => {
+  it('substitutes path parameters, encodes the query and sends same-origin credentials', async () => {
+    const { fetch, calls } = fakeFetch([json({ items: [], next_cursor: null }), json({ id: 'a/b', status: 'running' })])
+    const api = createApiClient({ fetch })
+
+    await api.get('/api/v1/runs', { query: { app: 'decision', limit: 5, status: undefined } })
+    const run = await api.get('/api/v1/runs/{id}', { path: { id: 'a/b' } })
+
+    expect(calls[0]?.url).toBe('/api/v1/runs?app=decision&limit=5')
+    expect(calls[1]?.url).toBe('/api/v1/runs/a%2Fb')
+    expect(calls[0]?.init.credentials).toBe('same-origin')
+    expect(run.status).toBe('running')
+  })
+
+  it('sends JSON bodies and lets the browser set the multipart boundary', async () => {
+    const { fetch, calls } = fakeFetch([json({ id: 'rep1', status: 'building' }, 202), json({ id: 's1', status: 'pending' }, 201)])
+    const api = createApiClient({ fetch })
+
+    await api.post('/api/v1/runs/{id}/reports', { path: { id: 'r1' }, body: { template_id: 't' } })
+    const source = await api.upload('/api/v1/sources', { file: new Blob(['x'], { type: 'text/plain' }) })
+
+    const jsonHeaders = calls[0]?.init.headers as Headers
+    expect(jsonHeaders.get('content-type')).toBe('application/json')
+    expect(calls[0]?.init.body).toBe('{"template_id":"t"}')
+    const uploadHeaders = calls[1]?.init.headers as Headers
+    expect(uploadHeaders.get('content-type')).toBeNull()
+    expect(calls[1]?.init.body).toBeInstanceOf(FormData)
+    expect(source.status).toBe('pending')
+  })
+
+  it('throws a typed ApiError carrying the problem', async () => {
+    const { fetch } = fakeFetch([problem(404, { type: 'urn:x:not-found', title: 'Run not found', status: 404 })])
+    const onUnauthorized = vi.fn()
+    const api = createApiClient({ fetch, onUnauthorized })
+
+    const error = await api.get('/api/v1/runs/{id}', { path: { id: 'nope' } }).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(404)
+    expect((error as ApiError).type).toBe('urn:x:not-found')
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('reports 401 through onUnauthorized before throwing', async () => {
+    const { fetch } = fakeFetch([problem(401, { type: 'urn:x:auth', title: 'Unauthorized', status: 401 })])
+    const onUnauthorized = vi.fn()
+    const api = createApiClient({ fetch, onUnauthorized })
+
+    await expect(api.get('/api/v1/apps')).rejects.toMatchObject({ status: 401, isUnauthorized: true })
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
+    expect(onUnauthorized.mock.calls[0]?.[0]).toBeInstanceOf(ApiError)
+  })
+
+  it('wraps network failures as ApiError with status 0', async () => {
+    const fetch = vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    }) as unknown as typeof globalThis.fetch
+    const api = createApiClient({ fetch })
+    await expect(api.get('/api/v1/health')).rejects.toMatchObject({ status: 0, type: NETWORK_ERROR_TYPE })
+  })
+
+  it('builds URLs for elements that fetch by themselves', () => {
+    const api = createApiClient({ fetch: vi.fn() as unknown as typeof fetch })
+    expect(api.url('/api/v1/sources/{id}/file', { path: { id: 's 1' } })).toBe('/api/v1/sources/s%201/file')
+  })
+})
+
+describe('token bootstrap', () => {
+  it('sends the URL token as bearer and strips it after the first success', async () => {
+    const win = fakeWindow('http://127.0.0.1:3000/review?token=secret&tab=2#top')
+    const auth = createTokenBootstrap(win)
+    const { fetch, calls } = fakeFetch([json({ status: 'ok' }), json({ status: 'ok' })])
+    const api = createApiClient({ fetch, auth })
+
+    await api.get('/api/v1/health')
+    expect((calls[0]?.init.headers as Headers).get('authorization')).toBe('Bearer secret')
+    expect(win.history.replaceState).toHaveBeenCalledTimes(1)
+    expect(win.location.href).toBe('http://127.0.0.1:3000/review?tab=2#top')
+
+    await api.get('/api/v1/health')
+    expect(win.history.replaceState).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not strip the token when the call fails', async () => {
+    const win = fakeWindow('http://127.0.0.1:5002/?token=bad')
+    const { fetch } = fakeFetch([problem(401, { type: 'urn:x:auth', title: 'Unauthorized', status: 401 })])
+    const api = createApiClient({ fetch, auth: createTokenBootstrap(win) })
+    await expect(api.get('/api/v1/health')).rejects.toBeInstanceOf(ApiError)
+    expect(win.history.replaceState).not.toHaveBeenCalled()
+  })
+
+  it('relies on the cookie when the URL has no token', async () => {
+    const win = fakeWindow('http://127.0.0.1:5002/')
+    const { fetch, calls } = fakeFetch([json({ status: 'ok' })])
+    await createApiClient({ fetch, auth: createTokenBootstrap(win) }).get('/api/v1/health')
+    expect((calls[0]?.init.headers as Headers).has('authorization')).toBe(false)
+    stripUrlToken(win)
+    expect(win.history.replaceState).not.toHaveBeenCalled()
+  })
+})

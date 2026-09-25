@@ -1,0 +1,35 @@
+import { defineStore } from 'pinia'
+import { computed, ref, shallowRef } from 'vue'
+import { ApiError } from '../api/problem'
+import type { AppManifest } from '../api/types'
+import { useKernelServices } from '../services'
+import { mergeApps } from '../shell/registry'
+
+export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
+
+export const useAppsStore = defineStore('apps', () => {
+  const { api, apps: registry } = useKernelServices()
+
+  const manifests = shallowRef<AppManifest[]>([])
+  const status = ref<LoadStatus>('idle')
+  const error = shallowRef<ApiError | null>(null)
+
+  const all = computed(() => mergeApps(manifests.value, registry))
+  const nav = computed(() => all.value.filter((app) => app.served && app.to !== null))
+
+  async function load(): Promise<void> {
+    status.value = 'loading'
+    error.value = null
+    try {
+      const body = await api.get('/api/v1/apps')
+      manifests.value = body.items
+      status.value = 'ready'
+    } catch (cause) {
+      if (!(cause instanceof ApiError)) throw cause
+      error.value = cause
+      status.value = 'error'
+    }
+  }
+
+  return { manifests, status, error, all, nav, load }
+})
