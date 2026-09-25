@@ -104,6 +104,20 @@ def test_truth_quotes_verify_against_latex_spans(tmp_path: Path) -> None:
     assert not missing
 
 
+def test_bibliography_hyperlink_is_parsed(tmp_path: Path) -> None:
+    files = {
+        "main.tex": "\\documentclass{article}\n\\begin{document}\n"
+        "Text.\n\\bibliography{refs}\n\\end{document}\n",
+        "main.bbl": "\\begin{thebibliography}{1}\n\\bibitem{one}\n"
+        "An author. \\href{https://example.org/one}{doi:one}.\n"
+        "\\end{thebibliography}\n",
+    }
+    spans, _ = _parse_spans(zip_project(tmp_path / "links.zip", files))
+    references = [s.text for s in spans if s.kind == "reference"]
+    assert len(references) == 1
+    assert "doi:one <https://example.org/one>" in references[0]
+
+
 def test_parsing_never_shells_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def refuse(*_args: Any, **_kwargs: Any) -> Any:
         raise AssertionError("LaTeX parsing started a process")

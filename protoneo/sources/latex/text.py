@@ -142,6 +142,8 @@ class Converter:
         user = macros or {}
         self._walker_db = latexwalker.get_default_latex_context_db()
         walker_specs = [macrospec.MacroSpec(n, a) for n, a in (_DISCARD | _PASS).items()]
+        # The text renderer expects both arguments of bibliography hyperlinks.
+        walker_specs.append(macrospec.MacroSpec("href", "{{"))
         walker_specs += [macrospec.MacroSpec(n, "{" * k) for n, (k, _) in user.items()]
         self._walker_db.add_context_category("protoneo", macros=walker_specs, prepend=True)
         text_db = latex2text.get_default_latex_context_db()
