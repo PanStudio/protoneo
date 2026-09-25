@@ -1,1260 +1,53 @@
 {
-  "openapi": "3.1.0",
-  "info": {
-    "title": "ProtoNeo API",
-    "version": "0.3.0-dev",
-    "description": "Hand-written subset of the v1 API (architecture section 16). Replaced by the output of `protoneo openapi` once that command exists."
-  },
-  "servers": [
-    {
-      "url": "/"
-    }
-  ],
-  "security": [
-    {
-      "bearer": []
-    },
-    {
-      "session": []
-    }
-  ],
-  "paths": {
-    "/api/v1/health": {
-      "get": {
-        "operationId": "getHealth",
-        "tags": [
-          "system"
-        ],
-        "summary": "Server health",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Health"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/apps": {
-      "get": {
-        "operationId": "listApps",
-        "tags": [
-          "system"
-        ],
-        "summary": "Installed application manifests",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppList"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/sources": {
-      "post": {
-        "operationId": "createSource",
-        "tags": [
-          "sources"
-        ],
-        "summary": "Upload a source file",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "file": {
-                    "type": "string",
-                    "format": "binary"
-                  }
-                },
-                "required": [
-                  "file"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Source"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/sources/{id}": {
-      "get": {
-        "operationId": "getSource",
-        "tags": [
-          "sources"
-        ],
-        "summary": "Source with status",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Source id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Source"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/sources/{id}/spans": {
-      "get": {
-        "operationId": "listSpans",
-        "tags": [
-          "sources"
-        ],
-        "summary": "Spans of a source",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Source id"
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpanList"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/sources/{id}/file": {
-      "get": {
-        "operationId": "getSourceFile",
-        "tags": [
-          "sources"
-        ],
-        "summary": "Original source bytes",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Source id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Original bytes",
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs": {
-      "get": {
-        "operationId": "listRuns",
-        "tags": [
-          "runs"
-        ],
-        "summary": "List runs",
-        "parameters": [
-          {
-            "name": "app",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/RunStatus"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunList"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      },
-      "post": {
-        "operationId": "createRun",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Create a run from a RunSpec",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RunSpec"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Run"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}": {
-      "get": {
-        "operationId": "getRun",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Run plus summary",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Run"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/start": {
-      "post": {
-        "operationId": "startRun",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Start a run",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Run"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/pause": {
-      "post": {
-        "operationId": "pauseRun",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Pause a run",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Run"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/resume": {
-      "post": {
-        "operationId": "resumeRun",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Resume a run",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Run"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/cancel": {
-      "post": {
-        "operationId": "cancelRun",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Cancel a run",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Run"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/turns": {
-      "get": {
-        "operationId": "listTurns",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Turn summaries",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TurnList"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/turns/{turn_id}": {
-      "get": {
-        "operationId": "getTurn",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Full turn, including prompt and transcript",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          },
-          {
-            "name": "turn_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Turn id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TurnDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/turns/{turn_id}/response": {
-      "post": {
-        "operationId": "respondToTurn",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Submit a human turn response",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          },
-          {
-            "name": "turn_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Turn id"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/HumanTurnResponse"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TurnSummary"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/interventions": {
-      "post": {
-        "operationId": "createIntervention",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Add a human intervention to a run",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InterventionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Intervention"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/ledger": {
-      "get": {
-        "operationId": "getLedger",
-        "tags": [
-          "ledger"
-        ],
-        "summary": "Ledger events",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          },
-          {
-            "name": "as_of",
-            "in": "query",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "kind",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "speaker",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "criterion",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "valid",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LedgerList"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/state": {
-      "get": {
-        "operationId": "getLedgerState",
-        "tags": [
-          "ledger"
-        ],
-        "summary": "Ledger state projection",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          },
-          {
-            "name": "as_of",
-            "in": "query",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LedgerState"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/metrics": {
-      "get": {
-        "operationId": "getRunMetrics",
-        "tags": [
-          "runs"
-        ],
-        "summary": "Run metrics",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunMetrics"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/interviews": {
-      "post": {
-        "operationId": "createInterview",
-        "tags": [
-          "probes"
-        ],
-        "summary": "Ask a participant a question",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InterviewRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InterviewAnswer"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/reports": {
-      "post": {
-        "operationId": "createReport",
-        "tags": [
-          "reports"
-        ],
-        "summary": "Start building a report",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReportRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Accepted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Report"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    },
-    "/api/v1/runs/{id}/reports/{report_id}": {
-      "get": {
-        "operationId": "getReport",
-        "tags": [
-          "reports"
-        ],
-        "summary": "Report",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          },
-          {
-            "name": "report_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Report id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Report"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      },
-      "put": {
-        "operationId": "updateReport",
-        "tags": [
-          "reports"
-        ],
-        "summary": "Human edit that creates a new revision",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Run id"
-          },
-          {
-            "name": "report_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Report id"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReportUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Report"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Invalid"
-          }
-        }
-      }
-    }
-  },
   "components": {
-    "securitySchemes": {
-      "bearer": {
-        "type": "http",
-        "scheme": "bearer"
-      },
-      "session": {
-        "type": "apiKey",
-        "in": "cookie",
-        "name": "protoneo_session"
-      }
-    },
-    "responses": {
-      "Unauthorized": {
-        "description": "Missing or invalid token",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
-      "NotFound": {
-        "description": "Not found",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
-      "Invalid": {
-        "description": "Invalid request",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      }
-    },
     "schemas": {
-      "Problem": {
-        "type": "object",
-        "additionalProperties": true,
+      "Accepted": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
         "required": [
-          "type",
-          "title",
+          "run_id",
           "status"
         ],
-        "properties": {
-          "type": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "status": {
-            "type": "integer"
-          },
-          "detail": {
-            "type": "string"
-          },
-          "instance": {
-            "type": "string"
-          }
-        }
+        "title": "Accepted",
+        "type": "object"
       },
-      "Health": {
-        "type": "object",
-        "additionalProperties": true,
+      "AppInfo": {
         "properties": {
-          "status": {
+          "description": {
+            "title": "Description",
             "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ui": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UIPluginInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "version": {
+            "title": "Version",
             "type": "string"
           }
         },
-        "required": [
-          "status"
-        ]
-      },
-      "UIPlugin": {
-        "type": "object",
-        "required": [
-          "route_prefix",
-          "nav_label",
-          "icon"
-        ],
-        "properties": {
-          "route_prefix": {
-            "type": "string"
-          },
-          "nav_label": {
-            "type": "string"
-          },
-          "icon": {
-            "type": "string"
-          }
-        }
-      },
-      "AppManifest": {
-        "type": "object",
         "required": [
           "name",
           "display_name",
@@ -1262,438 +55,5936 @@
           "description",
           "ui"
         ],
+        "title": "AppInfo",
+        "type": "object"
+      },
+      "Budget": {
+        "additionalProperties": false,
+        "description": "Run limits (\u00a712.2). ``None`` means unlimited.",
+        "properties": {
+          "max_attempts": {
+            "default": 3,
+            "minimum": 1.0,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "max_concurrency": {
+            "default": 4,
+            "minimum": 1.0,
+            "title": "Max Concurrency",
+            "type": "integer"
+          },
+          "max_cost_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Cost Usd"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          },
+          "max_tool_calls_per_turn": {
+            "default": 6,
+            "minimum": 0.0,
+            "title": "Max Tool Calls Per Turn",
+            "type": "integer"
+          },
+          "max_turns": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turns"
+          },
+          "max_wall_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Wall Seconds"
+          }
+        },
+        "title": "Budget",
+        "type": "object"
+      },
+      "CastingPreview": {
+        "properties": {
+          "confidentiality": {
+            "title": "Confidentiality",
+            "type": "string"
+          },
+          "lineup": {
+            "title": "Lineup",
+            "type": "string"
+          },
+          "min_model_families": {
+            "title": "Min Model Families",
+            "type": "integer"
+          },
+          "panel_families": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Panel Families",
+            "type": "array"
+          },
+          "program_id": {
+            "title": "Program Id",
+            "type": "string"
+          },
+          "seats": {
+            "items": {
+              "$ref": "#/components/schemas/SeatPreview"
+            },
+            "title": "Seats",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "program_id",
+          "lineup",
+          "confidentiality",
+          "seats",
+          "panel_families",
+          "min_model_families",
+          "warnings"
+        ],
+        "title": "CastingPreview",
+        "type": "object"
+      },
+      "Citation": {
+        "additionalProperties": false,
+        "description": "Evidence reference: a source span, or a ledger event (for synthesis and reports).",
+        "properties": {
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "quote": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Quote",
+            "type": "string"
+          },
+          "span_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Span Id"
+          },
+          "status": {
+            "default": "not_checked",
+            "enum": [
+              "verified",
+              "unverified",
+              "missing_span",
+              "not_checked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "Citation",
+        "type": "object"
+      },
+      "CitationStats": {
+        "additionalProperties": false,
+        "properties": {
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "verified": {
+            "default": 0,
+            "title": "Verified",
+            "type": "integer"
+          }
+        },
+        "title": "CitationStats",
+        "type": "object"
+      },
+      "CloneRequest": {
         "properties": {
           "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "program_id": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Program Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "program_id"
+        ],
+        "title": "CloneRequest",
+        "type": "object"
+      },
+      "Criterion": {
+        "additionalProperties": false,
+        "description": "A question the panel must decide, on a scale, resolved by ``decision_rule``.",
+        "properties": {
+          "criterion_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Criterion Id",
             "type": "string"
           },
-          "display_name": {
-            "type": "string"
-          },
-          "version": {
+          "decision_rule": {
+            "default": "median",
+            "enum": [
+              "median",
+              "mean",
+              "majority",
+              "chair",
+              "none"
+            ],
+            "title": "Decision Rule",
             "type": "string"
           },
           "description": {
+            "default": "",
+            "title": "Description",
             "type": "string"
           },
-          "ui": {
-            "oneOf": [
+          "scale": {
+            "$ref": "#/components/schemas/Scale"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "weight": {
+            "anyOf": [
               {
-                "$ref": "#/components/schemas/UIPlugin"
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "criterion_id",
+          "title",
+          "scale"
+        ],
+        "title": "Criterion",
+        "type": "object"
+      },
+      "Crux": {
+        "additionalProperties": false,
+        "description": "One disputed criterion or claim.\n\n``values`` maps participant IDs to current stance values (criterion cruxes).\n``extremes`` holds two participants who disagree most: the lowest and\nhighest holders on ordered scales, or a holder of the most common value and\na holder of the runner-up on unordered ones. Ties go to the smaller\nparticipant ID. ``open_items`` lists the open challenges and corrections\nagainst a claim crux, oldest first.",
+        "properties": {
+          "criterion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "extremes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Extremes",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "criterion",
+              "claim"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "open_items": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Open Items",
+            "type": "array"
+          },
+          "spread": {
+            "default": 0.0,
+            "title": "Spread",
+            "type": "number"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "Crux",
+        "type": "object"
+      },
+      "Dispersion": {
+        "additionalProperties": false,
+        "description": "Normalized spread (max - min) of first stances and of current stances.",
+        "properties": {
+          "final": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final"
+          },
+          "initial": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial"
+          }
+        },
+        "title": "Dispersion",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "HerdingStats": {
+        "additionalProperties": false,
+        "description": "Scored stance changes. ``index`` is the mean score, or ``None`` with no changes.",
+        "properties": {
+          "away": {
+            "default": 0,
+            "title": "Away",
+            "type": "integer"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "neutral": {
+            "default": 0,
+            "title": "Neutral",
+            "type": "integer"
+          },
+          "toward": {
+            "default": 0,
+            "title": "Toward",
+            "type": "integer"
+          }
+        },
+        "title": "HerdingStats",
+        "type": "object"
+      },
+      "InferenceParams": {
+        "additionalProperties": false,
+        "properties": {
+          "extra_body": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Extra Body",
+            "type": "object"
+          },
+          "max_tokens": {
+            "default": 4096,
+            "minimum": 1.0,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Effort"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "top_p": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top P"
+          }
+        },
+        "title": "InferenceParams",
+        "type": "object"
+      },
+      "InterventionRequest": {
+        "description": "A human remark added to a running deliberation.",
+        "properties": {
+          "addressed_to": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Addressed To",
+            "type": "array"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "InterventionRequest",
+        "type": "object"
+      },
+      "JobView": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "policy_ack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyAck"
               },
               {
                 "type": "null"
               }
             ]
-          }
-        }
-      },
-      "AppList": {
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AppManifest"
-            }
-          }
-        }
-      },
-      "SourceStatus": {
-        "type": "string",
-        "enum": [
-          "pending",
-          "ready",
-          "failed"
-        ]
-      },
-      "Source": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "id": {
+          },
+          "program_id": {
+            "title": "Program Id",
             "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Error"
+          },
+          "role": {
+            "enum": [
+              "author",
+              "advisor",
+              "reviewer",
+              "organizer",
+              "instructor"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "run_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Error"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "run_status": {
+            "title": "Run Status",
+            "type": "string"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Ids",
+            "type": "array"
           },
           "status": {
-            "$ref": "#/components/schemas/SourceStatus"
-          },
-          "filename": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "media_type": {
+            "title": "Status",
             "type": "string"
           },
-          "sha256": {
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "submission_id": {
+            "title": "Submission Id",
             "type": "string"
           },
-          "created_at": {
+          "title": {
+            "title": "Title",
             "type": "string"
-          },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ]
           }
         },
         "required": [
-          "id",
-          "status"
-        ]
+          "job_id",
+          "submission_id",
+          "program_id",
+          "role",
+          "run_id",
+          "title",
+          "source_ids",
+          "policy_ack",
+          "created_at",
+          "status",
+          "run_status",
+          "stop_reason",
+          "run_error",
+          "report",
+          "report_error"
+        ],
+        "title": "JobView",
+        "type": "object"
       },
-      "Span": {
-        "type": "object",
-        "additionalProperties": true,
+      "LatexFile": {
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "source_id": {
-            "type": "string"
-          },
-          "seq": {
-            "type": "integer"
-          },
-          "kind": {
+          "path": {
+            "title": "Path",
             "type": "string"
           },
           "text": {
+            "title": "Text",
             "type": "string"
-          },
-          "locator": {
-            "type": "object",
-            "additionalProperties": true
           }
         },
         "required": [
-          "id",
-          "seq",
+          "path",
           "text"
-        ]
-      },
-      "SpanList": {
-        "type": "object",
-        "required": [
-          "items"
         ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Span"
-            }
-          }
-        }
+        "title": "LatexFile",
+        "type": "object"
       },
-      "RunSpec": {
-        "type": "object",
-        "additionalProperties": true,
+      "LaunchRequest": {
         "properties": {
-          "app": {
+          "policy_ack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyAck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "program_id": {
+            "title": "Program Id",
             "type": "string"
           },
-          "protocol": {
+          "role": {
+            "default": "author",
+            "enum": [
+              "author",
+              "advisor",
+              "reviewer",
+              "organizer",
+              "instructor"
+            ],
+            "title": "Role",
             "type": "string"
           },
           "seed": {
+            "default": 0,
+            "title": "Seed",
             "type": "integer"
           },
           "source_ids": {
-            "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "minItems": 1,
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
-        "required": []
+        "required": [
+          "source_ids",
+          "program_id"
+        ],
+        "title": "LaunchRequest",
+        "type": "object"
       },
-      "RunStatus": {
-        "type": "string",
-        "enum": [
-          "created",
-          "running",
-          "paused",
-          "completed",
-          "failed",
-          "cancelled"
-        ]
-      },
-      "Run": {
-        "type": "object",
-        "additionalProperties": true,
+      "LedgerEntry": {
+        "additionalProperties": false,
+        "description": "A ledger event with its standing as of the query's ``as_of``.",
         "properties": {
-          "id": {
-            "type": "string"
+          "addressed_to": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Addressed To",
+            "type": "array"
           },
-          "app": {
-            "type": "string"
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
           },
-          "status": {
-            "$ref": "#/components/schemas/RunStatus"
+          "confidence": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
           },
           "created_at": {
+            "format": "date-time",
+            "title": "Created At",
             "type": "string"
           },
-          "parent_run_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "criterion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Id"
           },
-          "spec": {
-            "$ref": "#/components/schemas/RunSpec"
-          },
-          "summary": {
-            "type": "object",
-            "additionalProperties": true
-          }
-        },
-        "required": [
-          "id",
-          "status"
-        ]
-      },
-      "RunList": {
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Run"
-            }
-          },
-          "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "TurnSummary": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "id": {
+          "event_id": {
+            "title": "Event Id",
             "type": "string"
           },
-          "run_id": {
-            "type": "string"
-          },
-          "step": {
-            "type": "integer"
-          },
-          "participant_id": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "started_at": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "finished_at": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "status"
-        ]
-      },
-      "TurnList": {
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TurnSummary"
-            }
-          }
-        }
-      },
-      "LedgerEvent": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "seq": {
-            "type": "integer"
+          "ext": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Ext",
+            "type": "object"
           },
           "kind": {
+            "enum": [
+              "claim",
+              "evidence",
+              "support",
+              "challenge",
+              "question",
+              "answer",
+              "concession",
+              "retract",
+              "correction",
+              "stance",
+              "ruling",
+              "decision",
+              "note"
+            ],
+            "title": "Kind",
             "type": "string"
           },
-          "speaker": {
+          "local_id": {
+            "minLength": 1,
+            "title": "Local Id",
             "type": "string"
           },
-          "valid": {
+          "open": {
+            "title": "Open",
             "type": "boolean"
           },
-          "payload": {
-            "type": "object",
-            "additionalProperties": true
-          }
-        },
-        "required": [
-          "seq",
-          "kind"
-        ]
-      },
-      "LedgerList": {
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "minimum": 1.0,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "speaker": {
+            "minLength": 1,
+            "title": "Speaker",
+            "type": "string"
+          },
+          "tags": {
+            "default": [],
             "items": {
-              "$ref": "#/components/schemas/LedgerEvent"
-            }
-          }
-        }
-      },
-      "LedgerState": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "as_of": {
-            "type": "integer"
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "targets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "trusted": {
+            "title": "Trusted",
+            "type": "boolean"
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "verification": {
+            "enum": [
+              "verified",
+              "partially_verified",
+              "unverified",
+              "uncited",
+              "not_applicable"
+            ],
+            "title": "Verification",
+            "type": "string"
           }
         },
-        "required": []
-      },
-      "RunMetrics": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {},
-        "required": []
-      },
-      "InterviewRequest": {
-        "type": "object",
         "required": [
-          "participant_id",
-          "question"
+          "local_id",
+          "kind",
+          "run_id",
+          "seq",
+          "event_id",
+          "speaker",
+          "verification",
+          "created_at",
+          "valid",
+          "trusted",
+          "open"
         ],
+        "title": "LedgerEntry",
+        "type": "object"
+      },
+      "LedgerEvent": {
+        "additionalProperties": false,
+        "description": "A committed event. ``event_id`` is always ``f\"e{seq}\"``; targets are event IDs.",
         "properties": {
-          "participant_id": {
+          "addressed_to": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Addressed To",
+            "type": "array"
+          },
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
             "type": "string"
           },
-          "question": {
+          "criterion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Id"
+          },
+          "event_id": {
+            "title": "Event Id",
             "type": "string"
           },
-          "as_of": {
-            "type": "integer"
-          }
-        }
-      },
-      "InterviewAnswer": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "participant_id": {
+          "ext": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Ext",
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "claim",
+              "evidence",
+              "support",
+              "challenge",
+              "question",
+              "answer",
+              "concession",
+              "retract",
+              "correction",
+              "stance",
+              "ruling",
+              "decision",
+              "note"
+            ],
+            "title": "Kind",
             "type": "string"
           },
-          "answer": {
-            "type": "string"
-          }
-        },
-        "required": []
-      },
-      "ReportRequest": {
-        "type": "object",
-        "required": [
-          "template_id"
-        ],
-        "properties": {
-          "template_id": {
-            "type": "string"
-          }
-        }
-      },
-      "Report": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "id": {
+          "local_id": {
+            "minLength": 1,
+            "title": "Local Id",
             "type": "string"
           },
           "run_id": {
+            "title": "Run Id",
             "type": "string"
           },
-          "template_id": {
+          "seq": {
+            "minimum": 1.0,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "speaker": {
+            "minLength": 1,
+            "title": "Speaker",
             "type": "string"
           },
-          "status": {
+          "tags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "targets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "verification": {
+            "enum": [
+              "verified",
+              "partially_verified",
+              "unverified",
+              "uncited",
+              "not_applicable"
+            ],
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "local_id",
+          "kind",
+          "run_id",
+          "seq",
+          "event_id",
+          "speaker",
+          "verification",
+          "created_at"
+        ],
+        "title": "LedgerEvent",
+        "type": "object"
+      },
+      "Locator": {
+        "additionalProperties": false,
+        "description": "Where a span sits in its source.\n\nPDF spans use ``page`` and ``bbox``. Markdown and text spans use character\nranges. LaTeX spans use ``file`` with a line range. ``section_path`` is the\nheading trail for every format.",
+        "properties": {
+          "bbox": {
+            "anyOf": [
+              {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bbox"
+          },
+          "char_end": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Char End"
+          },
+          "char_start": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Char Start"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "line_end": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line End"
+          },
+          "line_start": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Start"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "section_path": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Section Path",
+            "type": "array"
+          }
+        },
+        "title": "Locator",
+        "type": "object"
+      },
+      "ModelDiversity": {
+        "additionalProperties": false,
+        "description": "Model family per AI participant and the Herfindahl index over those families.",
+        "properties": {
+          "by_participant": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "By Participant",
+            "type": "object"
+          },
+          "families": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "herfindahl": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Herfindahl"
+          }
+        },
+        "title": "ModelDiversity",
+        "type": "object"
+      },
+      "Page_AppInfo_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AppInfo"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[AppInfo]",
+        "type": "object"
+      },
+      "Page_LatexFile_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LatexFile"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[LatexFile]",
+        "type": "object"
+      },
+      "Page_LedgerEntry_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[LedgerEntry]",
+        "type": "object"
+      },
+      "Page_Report_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Report"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[Report]",
+        "type": "object"
+      },
+      "Page_RunOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[RunOut]",
+        "type": "object"
+      },
+      "Page_SearchHitOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHitOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[SearchHitOut]",
+        "type": "object"
+      },
+      "Page_SourceOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[SourceOut]",
+        "type": "object"
+      },
+      "Page_Span_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Span"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[Span]",
+        "type": "object"
+      },
+      "Page_TurnOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TurnOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[TurnOut]",
+        "type": "object"
+      },
+      "ParticipantSpec": {
+        "additionalProperties": false,
+        "description": "An AI or human panel member. ``model`` is required for AI participants.",
+        "properties": {
+          "capabilities": {
+            "items": {
+              "enum": [
+                "assess",
+                "respond",
+                "synthesize",
+                "adjudicate",
+                "moderate",
+                "write",
+                "clerk"
+              ],
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "inference": {
+            "$ref": "#/components/schemas/InferenceParams"
+          },
+          "kind": {
+            "enum": [
+              "ai",
+              "human"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "participant_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Participant Id",
+            "type": "string"
+          },
+          "persona": {
+            "default": "",
+            "title": "Persona",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "tags": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Tags",
+            "type": "object"
+          },
+          "tools": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "participant_id",
+          "kind",
+          "role",
+          "capabilities"
+        ],
+        "title": "ParticipantSpec",
+        "type": "object"
+      },
+      "PolicyAck": {
+        "additionalProperties": false,
+        "description": "P-04: the user acknowledged the venue-policy warning before launch.\n\n``cloud_ack`` is the second acknowledgment a venue program needs before\nit may run on cloud models.",
+        "properties": {
+          "acknowledged_at": {
+            "minLength": 1,
+            "title": "Acknowledged At",
+            "type": "string"
+          },
+          "cloud_ack": {
+            "default": false,
+            "title": "Cloud Ack",
+            "type": "boolean"
+          },
+          "text_version": {
+            "minLength": 1,
+            "title": "Text Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "acknowledged_at",
+          "text_version"
+        ],
+        "title": "PolicyAck",
+        "type": "object"
+      },
+      "PolicyWarning": {
+        "description": "The venue-policy warning a reviewer acknowledges before launch (P-04).",
+        "properties": {
+          "cloud_text": {
+            "title": "Cloud Text",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "text_version": {
+            "title": "Text Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text_version",
+          "text",
+          "cloud_text"
+        ],
+        "title": "PolicyWarning",
+        "type": "object"
+      },
+      "Program-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "confidentiality": {
+            "default": "confidential",
+            "enum": [
+              "standard",
+              "confidential"
+            ],
+            "title": "Confidentiality",
+            "type": "string"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "minItems": 1,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "venue",
+              "self_check",
+              "advisor",
+              "course",
+              "proposal",
+              "internal"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "min_model_families": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Min Model Families",
+            "type": "integer"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "panel": {
+            "items": {
+              "$ref": "#/components/schemas/RoleTemplate"
+            },
+            "minItems": 1,
+            "title": "Panel",
+            "type": "array"
+          },
+          "program_id": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Program Id",
+            "type": "string"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/ProtocolSpec"
+          },
+          "reports": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "source": {
+            "default": "custom",
+            "enum": [
+              "built_in",
+              "custom"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "program_id",
+          "name",
+          "kind",
+          "criteria",
+          "panel",
+          "protocol"
+        ],
+        "title": "Program",
+        "type": "object"
+      },
+      "Program-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "confidentiality": {
+            "default": "confidential",
+            "enum": [
+              "standard",
+              "confidential"
+            ],
+            "title": "Confidentiality",
+            "type": "string"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "minItems": 1,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "venue",
+              "self_check",
+              "advisor",
+              "course",
+              "proposal",
+              "internal"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "min_model_families": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Min Model Families",
+            "type": "integer"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "panel": {
+            "items": {
+              "$ref": "#/components/schemas/RoleTemplate"
+            },
+            "minItems": 1,
+            "title": "Panel",
+            "type": "array"
+          },
+          "program_id": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Program Id",
+            "type": "string"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/ProtocolSpec"
+          },
+          "reports": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "source": {
+            "default": "custom",
+            "enum": [
+              "built_in",
+              "custom"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "program_id",
+          "name",
+          "kind",
+          "criteria",
+          "panel",
+          "protocol"
+        ],
+        "title": "Program",
+        "type": "object"
+      },
+      "ProtocolSpec": {
+        "additionalProperties": false,
+        "description": "A protocol by registry name plus its parameters.\n\n``params`` is validated later by the named protocol's ``Params`` model.\nComposite protocols nest child specs inside ``params``. For example a\nsequence is ``{\"name\": \"sequence\", \"params\": {\"phases\": [{\"name\":\n\"independent\", \"params\": {}}, {\"name\": \"synthesize\", \"params\": {...}}]}}``.\nNested ``ProtocolSpec`` objects are accepted and stored as plain dicts, so\nboth spellings hash the same.",
+        "properties": {
+          "name": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProtocolSpec",
+        "type": "object"
+      },
+      "Report": {
+        "additionalProperties": false,
+        "description": "One stored revision. ``body`` is the rendered Markdown.",
+        "properties": {
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "default": "",
+            "title": "Created At",
+            "type": "string"
+          },
+          "edited_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited By"
+          },
+          "protected_fields": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Protected Fields",
+            "type": "array"
+          },
+          "report_id": {
+            "title": "Report Id",
             "type": "string"
           },
           "revision": {
+            "title": "Revision",
             "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "building",
+              "completed",
+              "partial",
+              "edited"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "structured": {
+            "additionalProperties": true,
+            "title": "Structured",
+            "type": "object"
+          },
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
           }
         },
         "required": [
-          "id",
-          "status"
-        ]
-      },
-      "ReportUpdate": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {},
-        "required": []
-      },
-      "TurnDetail": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/TurnSummary"
-          },
-          {
-            "type": "object",
-            "additionalProperties": true
-          }
-        ]
-      },
-      "HumanTurnResponse": {
-        "type": "object",
-        "additionalProperties": true
-      },
-      "InterventionRequest": {
-        "type": "object",
-        "required": [
-          "text"
+          "report_id",
+          "run_id",
+          "template_id",
+          "revision",
+          "status",
+          "sections",
+          "structured"
         ],
+        "title": "Report",
+        "type": "object"
+      },
+      "ReportBuild": {
+        "description": "A report build started in the background. Follow ``report_section_done`` events.",
         "properties": {
-          "text": {
+          "previous_report_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Report Id"
+          },
+          "run_id": {
+            "title": "Run Id",
             "type": "string"
           },
-          "addressed_to": {
+          "status": {
+            "const": "building",
+            "default": "building",
+            "title": "Status",
+            "type": "string"
+          },
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "template_id",
+          "previous_report_id"
+        ],
+        "title": "ReportBuild",
+        "type": "object"
+      },
+      "ReportEdit": {
+        "description": "A human revision: bound structured fields by dotted path, and section bodies.",
+        "properties": {
+          "edited_by": {
+            "default": "user",
+            "minLength": 1,
+            "title": "Edited By",
+            "type": "string"
+          },
+          "sections": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Sections",
+            "type": "object"
+          },
+          "structured": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Structured",
+            "type": "object"
+          }
+        },
+        "title": "ReportEdit",
+        "type": "object"
+      },
+      "ReportRef": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "report_id": {
+            "title": "Report Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "report_id",
+          "template_id",
+          "revision",
+          "status",
+          "created_at"
+        ],
+        "title": "ReportRef",
+        "type": "object"
+      },
+      "ReportRequest": {
+        "properties": {
+          "template_id": {
+            "minLength": 1,
+            "title": "Template Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id"
+        ],
+        "title": "ReportRequest",
+        "type": "object"
+      },
+      "ReportSection": {
+        "additionalProperties": false,
+        "description": "One written section. ``citations`` carry kernel verification statuses (\u00a78.7).",
+        "properties": {
+          "body_md": {
+            "default": "",
+            "title": "Body Md",
+            "type": "string"
+          },
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "section_id": {
+            "title": "Section Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "failed",
+              "edited"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id"
+          },
+          "verification": {
+            "default": "not_applicable",
+            "enum": [
+              "verified",
+              "partially_verified",
+              "unverified",
+              "uncited",
+              "not_applicable"
+            ],
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section_id",
+          "title",
+          "status"
+        ],
+        "title": "ReportSection",
+        "type": "object"
+      },
+      "RoleTemplate": {
+        "additionalProperties": false,
+        "description": "One panel seat. Casting turns it into a ``ParticipantSpec``.\n\n``persona_file`` names a template under ``apps/review/policy/prompts``.\n``lineup_role`` is the lineup key that picks the model, such as\n``panel.technical`` or ``synthesizer``.",
+        "properties": {
+          "capabilities": {
+            "items": {
+              "enum": [
+                "assess",
+                "respond",
+                "synthesize",
+                "adjudicate",
+                "moderate",
+                "write",
+                "clerk"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Capabilities",
             "type": "array",
+            "uniqueItems": true
+          },
+          "display_role": {
+            "minLength": 1,
+            "title": "Display Role",
+            "type": "string"
+          },
+          "lineup_role": {
+            "minLength": 1,
+            "title": "Lineup Role",
+            "type": "string"
+          },
+          "persona_file": {
+            "pattern": "^[a-z][a-z0-9_]*\\.md$",
+            "title": "Persona File",
+            "type": "string"
+          },
+          "role_id": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Role Id",
+            "type": "string"
+          },
+          "tools": {
+            "default": [],
             "items": {
               "type": "string"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role_id",
+          "display_role",
+          "persona_file",
+          "capabilities",
+          "lineup_role"
+        ],
+        "title": "RoleTemplate",
+        "type": "object"
+      },
+      "RunDetail": {
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "ensemble_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ensemble Id"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "parent_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Run Id"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/RunSpec-Output"
+          },
+          "spec_hash": {
+            "title": "Spec Hash",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RunSummary"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "title": "Usage",
+            "type": "object"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "workspace_id",
+          "app",
+          "title",
+          "spec_hash",
+          "status",
+          "stop_reason",
+          "error",
+          "parent_run_id",
+          "ensemble_id",
+          "usage",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "spec",
+          "summary"
+        ],
+        "title": "RunDetail",
+        "type": "object"
+      },
+      "RunMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Changes",
+            "type": "object"
+          },
+          "citation_verification_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citation Verification Rate"
+          },
+          "citations": {
+            "$ref": "#/components/schemas/CitationStats"
+          },
+          "citations_by_participant": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CitationStats"
+            },
+            "title": "Citations By Participant",
+            "type": "object"
+          },
+          "dispersion": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Dispersion"
+            },
+            "title": "Dispersion",
+            "type": "object"
+          },
+          "evidence_backed_change_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Backed Change Ratio"
+          },
+          "herding": {
+            "$ref": "#/components/schemas/HerdingStats"
+          },
+          "herding_by_criterion": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HerdingStats"
+            },
+            "title": "Herding By Criterion",
+            "type": "object"
+          },
+          "herding_index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Herding Index"
+          },
+          "model_diversity": {
+            "$ref": "#/components/schemas/ModelDiversity"
+          },
+          "open_cruxes": {
+            "items": {
+              "$ref": "#/components/schemas/Crux"
+            },
+            "title": "Open Cruxes",
+            "type": "array"
+          },
+          "stance_trajectories": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            "title": "Stance Trajectories",
+            "type": "object"
+          },
+          "total_changes": {
+            "title": "Total Changes",
+            "type": "integer"
+          },
+          "uncited_claim_count": {
+            "title": "Uncited Claim Count",
+            "type": "integer"
+          },
+          "unverified_claim_count": {
+            "title": "Unverified Claim Count",
+            "type": "integer"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageBreakdown"
+          }
+        },
+        "required": [
+          "stance_trajectories",
+          "changes",
+          "total_changes",
+          "evidence_backed_change_ratio",
+          "herding_index",
+          "herding",
+          "herding_by_criterion",
+          "dispersion",
+          "citation_verification_rate",
+          "citations",
+          "citations_by_participant",
+          "uncited_claim_count",
+          "unverified_claim_count",
+          "open_cruxes",
+          "model_diversity",
+          "usage"
+        ],
+        "title": "RunMetrics",
+        "type": "object"
+      },
+      "RunOut": {
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "ensemble_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ensemble Id"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "parent_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Run Id"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "spec_hash": {
+            "title": "Spec Hash",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "title": "Usage",
+            "type": "object"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "workspace_id",
+          "app",
+          "title",
+          "spec_hash",
+          "status",
+          "stop_reason",
+          "error",
+          "parent_run_id",
+          "ensemble_id",
+          "usage",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "RunOut",
+        "type": "object"
+      },
+      "RunSpec-Input": {
+        "additionalProperties": false,
+        "description": "The immutable definition of one deliberation.\n\n``llm_cache`` of ``None`` defers to ``PROTONEO_LLM_CACHE``. ``lineup`` of\n``None`` defers to ``PROTONEO_LINEUP``. ``sources`` holds source IDs.",
+        "properties": {
+          "app": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "App",
+            "type": "string"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/Budget"
+          },
+          "confidentiality": {
+            "default": "confidential",
+            "enum": [
+              "standard",
+              "confidential"
+            ],
+            "title": "Confidentiality",
+            "type": "string"
+          },
+          "criteria": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "lineup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lineup"
+          },
+          "llm_cache": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "record",
+                  "replay",
+                  "replay_strict"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Cache"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Meta",
+            "type": "object"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/ParticipantSpec"
+            },
+            "minItems": 1,
+            "title": "Participants",
+            "type": "array"
+          },
+          "policy": {
+            "minLength": 1,
+            "title": "Policy",
+            "type": "string"
+          },
+          "policy_params": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Policy Params",
+            "type": "object"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/ProtocolSpec"
+          },
+          "seed": {
+            "default": 0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "workspace_id": {
+            "default": "ws_local",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "participants",
+          "protocol",
+          "policy"
+        ],
+        "title": "RunSpec",
+        "type": "object"
+      },
+      "RunSpec-Output": {
+        "additionalProperties": false,
+        "description": "The immutable definition of one deliberation.\n\n``llm_cache`` of ``None`` defers to ``PROTONEO_LLM_CACHE``. ``lineup`` of\n``None`` defers to ``PROTONEO_LINEUP``. ``sources`` holds source IDs.",
+        "properties": {
+          "app": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "App",
+            "type": "string"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/Budget"
+          },
+          "confidentiality": {
+            "default": "confidential",
+            "enum": [
+              "standard",
+              "confidential"
+            ],
+            "title": "Confidentiality",
+            "type": "string"
+          },
+          "criteria": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "lineup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lineup"
+          },
+          "llm_cache": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "record",
+                  "replay",
+                  "replay_strict"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Cache"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Meta",
+            "type": "object"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/ParticipantSpec"
+            },
+            "minItems": 1,
+            "title": "Participants",
+            "type": "array"
+          },
+          "policy": {
+            "minLength": 1,
+            "title": "Policy",
+            "type": "string"
+          },
+          "policy_params": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Policy Params",
+            "type": "object"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/ProtocolSpec"
+          },
+          "seed": {
+            "default": 0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "workspace_id": {
+            "default": "ws_local",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "participants",
+          "protocol",
+          "policy"
+        ],
+        "title": "RunSpec",
+        "type": "object"
+      },
+      "RunSummary": {
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerEvent"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "step_count": {
+            "title": "Step Count",
+            "type": "integer"
+          },
+          "turn_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Turn Counts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "step_count",
+          "turn_counts",
+          "decisions"
+        ],
+        "title": "RunSummary",
+        "type": "object"
+      },
+      "Scale": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "numeric",
+              "ordinal",
+              "categorical",
+              "boolean",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "labels": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "Scale",
+        "type": "object"
+      },
+      "SearchHitOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "span_id",
+          "source_id",
+          "seq",
+          "kind",
+          "score",
+          "text"
+        ],
+        "title": "SearchHitOut",
+        "type": "object"
+      },
+      "SeatPreview": {
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "display_role": {
+            "title": "Display Role",
+            "type": "string"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "lineup_role": {
+            "title": "Lineup Role",
+            "type": "string"
+          },
+          "locality": {
+            "title": "Locality",
+            "type": "string"
+          },
+          "model_key": {
+            "title": "Model Key",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "role_id": {
+            "title": "Role Id",
+            "type": "string"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          },
+          "thinking": {
+            "title": "Thinking",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role_id",
+          "display_role",
+          "capabilities",
+          "lineup_role",
+          "model_key",
+          "route",
+          "family",
+          "node",
+          "thinking",
+          "locality"
+        ],
+        "title": "SeatPreview",
+        "type": "object"
+      },
+      "SourceOut": {
+        "properties": {
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          },
+          "mime": {
+            "title": "Mime",
+            "type": "string"
+          },
+          "parser": {
+            "title": "Parser",
+            "type": "string"
+          },
+          "parser_version": {
+            "title": "Parser Version",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "parsing",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "workspace_id",
+          "kind",
+          "title",
+          "mime",
+          "content_hash",
+          "parser",
+          "parser_version",
+          "status",
+          "error",
+          "meta",
+          "created_at"
+        ],
+        "title": "SourceOut",
+        "type": "object"
+      },
+      "Span": {
+        "additionalProperties": false,
+        "description": "An addressable segment of a source, the unit of citation.",
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "locator": {
+            "$ref": "#/components/schemas/Locator"
+          },
+          "seq": {
+            "minimum": 0.0,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "span_id",
+          "seq",
+          "kind",
+          "text"
+        ],
+        "title": "Span",
+        "type": "object"
+      },
+      "StanceOut": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "event_id",
+          "seq",
+          "value",
+          "confidence"
+        ],
+        "title": "StanceOut",
+        "type": "object"
+      },
+      "StateOut": {
+        "description": "The LedgerState projection: current stances, cruxes and open items.",
+        "properties": {
+          "as_of_seq": {
+            "title": "As Of Seq",
+            "type": "integer"
+          },
+          "cruxes": {
+            "items": {
+              "$ref": "#/components/schemas/Crux"
+            },
+            "title": "Cruxes",
+            "type": "array"
+          },
+          "open_items": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Open Items",
+            "type": "object"
+          },
+          "stances": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/StanceOut"
+              },
+              "type": "object"
+            },
+            "title": "Stances",
+            "type": "object"
+          }
+        },
+        "required": [
+          "as_of_seq",
+          "stances",
+          "cruxes",
+          "open_items"
+        ],
+        "title": "StateOut",
+        "type": "object"
+      },
+      "TurnDetail": {
+        "description": "A turn with its output and its prompt and transcript artifacts (JSON when stored so).",
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "model_requested": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Requested"
+          },
+          "model_served": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Served"
+          },
+          "output": {
+            "title": "Output"
+          },
+          "participant_id": {
+            "title": "Participant Id",
+            "type": "string"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt"
+          },
+          "request_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Hash"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Index"
+          },
+          "transcript": {
+            "title": "Transcript"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "title": "Usage",
+            "type": "object"
+          },
+          "violations": {
+            "title": "Violations"
+          }
+        },
+        "required": [
+          "turn_id",
+          "step_index",
+          "participant_id",
+          "kind",
+          "phase",
+          "round",
+          "status",
+          "attempts",
+          "model_requested",
+          "model_served",
+          "usage",
+          "latency_ms",
+          "error",
+          "created_at",
+          "finished_at",
+          "request_hash",
+          "output",
+          "violations",
+          "prompt",
+          "transcript"
+        ],
+        "title": "TurnDetail",
+        "type": "object"
+      },
+      "TurnKind": {
+        "enum": [
+          "assess",
+          "respond",
+          "cross_examine",
+          "synthesize",
+          "adjudicate",
+          "vote",
+          "moderate",
+          "interview",
+          "write",
+          "clerk"
+        ],
+        "title": "TurnKind",
+        "type": "string"
+      },
+      "TurnOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "model_requested": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Requested"
+          },
+          "model_served": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Served"
+          },
+          "participant_id": {
+            "title": "Participant Id",
+            "type": "string"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Index"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "title": "Usage",
+            "type": "object"
+          }
+        },
+        "required": [
+          "turn_id",
+          "step_index",
+          "participant_id",
+          "kind",
+          "phase",
+          "round",
+          "status",
+          "attempts",
+          "model_requested",
+          "model_served",
+          "usage",
+          "latency_ms",
+          "error",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "TurnOut",
+        "type": "object"
+      },
+      "TurnSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TurnKind"
+          },
+          "participant_id": {
+            "title": "Participant Id",
+            "type": "string"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "round": {
+            "minimum": 0.0,
+            "title": "Round",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "awaiting_human",
+              "accepted",
+              "failed",
+              "cancelled",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step_index": {
+            "minimum": 0.0,
+            "title": "Step Index",
+            "type": "integer"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "participant_id",
+          "kind",
+          "phase",
+          "round",
+          "step_index",
+          "status"
+        ],
+        "title": "TurnSummary",
+        "type": "object"
+      },
+      "UIPluginInfo": {
+        "properties": {
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "nav_label": {
+            "title": "Nav Label",
+            "type": "string"
+          },
+          "route_prefix": {
+            "title": "Route Prefix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "route_prefix",
+          "nav_label",
+          "icon"
+        ],
+        "title": "UIPluginInfo",
+        "type": "object"
+      },
+      "Usage": {
+        "additionalProperties": false,
+        "description": "Accumulated resource use of a run, a participant or a phase.",
+        "properties": {
+          "completion_tokens": {
+            "default": 0,
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "default": 0.0,
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "prompt_tokens": {
+            "default": 0,
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "reasoning_tokens": {
+            "default": 0,
+            "title": "Reasoning Tokens",
+            "type": "integer"
+          },
+          "total_tokens": {
+            "default": 0,
+            "title": "Total Tokens",
+            "type": "integer"
+          },
+          "turns": {
+            "default": 0,
+            "title": "Turns",
+            "type": "integer"
+          },
+          "wall_seconds": {
+            "default": 0.0,
+            "title": "Wall Seconds",
+            "type": "number"
+          }
+        },
+        "title": "Usage",
+        "type": "object"
+      },
+      "UsageBreakdown": {
+        "additionalProperties": false,
+        "properties": {
+          "by_model": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Usage"
+            },
+            "default": {},
+            "title": "By Model",
+            "type": "object"
+          },
+          "by_participant": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Usage"
+            },
+            "default": {},
+            "title": "By Participant",
+            "type": "object"
+          },
+          "by_phase": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Usage"
+            },
+            "default": {},
+            "title": "By Phase",
+            "type": "object"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Usage",
+            "default": {
+              "completion_tokens": 0,
+              "cost_usd": 0.0,
+              "prompt_tokens": 0,
+              "reasoning_tokens": 0,
+              "total_tokens": 0,
+              "turns": 0,
+              "wall_seconds": 0.0
             }
           }
         },
-        "additionalProperties": true
+        "title": "UsageBreakdown",
+        "type": "object"
       },
-      "Intervention": {
-        "type": "object",
-        "additionalProperties": true
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "ProtoNeo",
+    "version": "0.2.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/apps": {
+      "get": {
+        "operationId": "apps_api_v1_apps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AppInfo_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Apps",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs": {
+      "get": {
+        "operationId": "list_jobs_api_v1_apps_review_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobView"
+                  },
+                  "title": "Response List Jobs Api V1 Apps Review Jobs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Jobs",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      },
+      "post": {
+        "operationId": "create_job_api_v1_apps_review_jobs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Job",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_job_api_v1_apps_review_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/report": {
+      "post": {
+        "operationId": "rebuild_report_api_v1_apps_review_jobs__job_id__report_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rebuild Report",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/policy-warning": {
+      "get": {
+        "operationId": "policy_warning_api_v1_apps_review_policy_warning_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyWarning"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Policy Warning",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/programs": {
+      "get": {
+        "operationId": "list_programs_api_v1_apps_review_programs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Program-Output"
+                  },
+                  "title": "Response List Programs Api V1 Apps Review Programs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Programs",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      },
+      "post": {
+        "operationId": "create_program_api_v1_apps_review_programs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Program-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Program",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/programs/{program_id}": {
+      "get": {
+        "operationId": "get_program_api_v1_apps_review_programs__program_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Program",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      },
+      "put": {
+        "operationId": "update_program_api_v1_apps_review_programs__program_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Program-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Program",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/programs/{program_id}/casting": {
+      "get": {
+        "operationId": "program_casting_api_v1_apps_review_programs__program_id__casting_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CastingPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Program Casting",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/programs/{program_id}/clone": {
+      "post": {
+        "operationId": "clone_program_api_v1_apps_review_programs__program_id__clone_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clone Program",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/models": {
+      "get": {
+        "description": "The settings model catalog and the kernel lineup's role bindings.",
+        "operationId": "list_models_api_v1_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Models Api V1 Models Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Models",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/models/discover": {
+      "post": {
+        "description": "Probe the configured endpoints and providers, and refresh the discovery cache.",
+        "operationId": "discover_models_api_v1_models_discover_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Discover Models Api V1 Models Discover Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Discover Models",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/providers": {
+      "get": {
+        "description": "Configured endpoints and subscription providers with their login status.",
+        "operationId": "list_providers_api_v1_providers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Providers Api V1 Providers Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Providers",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/providers/{name}/logout": {
+      "post": {
+        "operationId": "logout_api_v1_providers__name__logout_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Logout Api V1 Providers  Name  Logout Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/runs": {
+      "get": {
+        "description": "Runs newest first. ``next_cursor`` continues the listing.",
+        "operationId": "list_runs_api_v1_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "App"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RunOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Runs",
+        "tags": [
+          "runs"
+        ]
+      },
+      "post": {
+        "description": "Validate and store a run in status ``created``. Start it with ``/start``.",
+        "operationId": "create_run_api_v1_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunSpec-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}": {
+      "get": {
+        "operationId": "get_run_api_v1_runs__id__get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/cancel": {
+      "post": {
+        "operationId": "cancel_run_api_v1_runs__id__cancel_post",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/events": {
+      "get": {
+        "description": "WebSocket upgrade. Replays durable events after `after`, then streams live durable events and token deltas until the client closes, also after the run ends. Durable: {\"type\": \"event\", \"seq\", \"event_type\", \"data\", \"created_at\"}. Token: {\"type\": \"token\", \"turn_id\", \"text\"}. An unknown run closes with 4404.",
+        "operationId": "run_events_ws",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Switching Protocols"
+          }
+        },
+        "summary": "Run event stream (WebSocket)",
+        "tags": [
+          "events"
+        ],
+        "x-websocket": true
+      }
+    },
+    "/api/v1/runs/{id}/export": {
+      "get": {
+        "description": "The run in the named format: ``json`` (the record) or one the run's app adds.",
+        "operationId": "export_run_api_v1_runs__id__export_get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "minLength": 1,
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "report_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Report Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Run",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/interventions": {
+      "post": {
+        "description": "Add a human intervention to the run's ledger.",
+        "operationId": "intervene_api_v1_runs__id__interventions_post",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterventionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerEvent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Intervene",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/ledger": {
+      "get": {
+        "description": "Ledger events in sequence order, filtered, each with its standing at ``as_of``.",
+        "operationId": "ledger_api_v1_runs__id__ledger_get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Ledger sequence number to read at",
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ledger sequence number to read at",
+              "title": "As Of"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "speaker",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Speaker"
+            }
+          },
+          {
+            "in": "query",
+            "name": "criterion",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Criterion"
+            }
+          },
+          {
+            "in": "query",
+            "name": "valid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Valid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LedgerEntry_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ledger",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/metrics": {
+      "get": {
+        "description": "The \u00a710.3 metrics over the run's deliberation turns.",
+        "operationId": "metrics_api_v1_runs__id__metrics_get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunMetrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Metrics",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/pause": {
+      "post": {
+        "operationId": "pause_run_api_v1_runs__id__pause_post",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/reports": {
+      "get": {
+        "description": "The latest revision of every report built for the run.",
+        "operationId": "list_reports_api_v1_runs__id__reports_get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Report_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Reports",
+        "tags": [
+          "reports"
+        ]
+      },
+      "post": {
+        "description": "Start building a new revision of the template's report in the background.",
+        "operationId": "build_report_api_v1_runs__id__reports_post",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportBuild"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Build Report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/reports/{report_id}": {
+      "get": {
+        "operationId": "get_report_api_v1_runs__id__reports__report_id__get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Report",
+        "tags": [
+          "reports"
+        ]
+      },
+      "put": {
+        "description": "A human edit. Edited fields and sections are protected from regeneration.",
+        "operationId": "edit_report_api_v1_runs__id__reports__report_id__put",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/resume": {
+      "post": {
+        "operationId": "resume_run_api_v1_runs__id__resume_post",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/start": {
+      "post": {
+        "operationId": "start_run_api_v1_runs__id__start_post",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/state": {
+      "get": {
+        "description": "Current stances per criterion and participant, cruxes and open items.",
+        "operationId": "ledger_state_api_v1_runs__id__state_get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Ledger sequence number to read at",
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ledger sequence number to read at",
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ledger State",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/turns": {
+      "get": {
+        "operationId": "list_turns_api_v1_runs__id__turns_get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_TurnOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Turns",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/turns/{turn_id}": {
+      "get": {
+        "description": "The full turn, with its prompt and transcript artifacts.",
+        "operationId": "get_turn_api_v1_runs__id__turns__turn_id__get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Turn",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/turns/{turn_id}/response": {
+      "post": {
+        "description": "Answer a human turn that awaits a response.",
+        "operationId": "respond_to_turn_api_v1_runs__id__turns__turn_id__response_post",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Respond To Turn",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "description": "Provider endpoints, model selections and parsing options, secrets masked.",
+        "operationId": "get_settings_api_v1_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Settings Api V1 Settings Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Merge a partial update, save it and return the result, secrets masked.",
+        "operationId": "put_settings_api_v1_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Settings Api V1 Settings Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Settings",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "operationId": "list_sources_api_v1_sources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_SourceOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sources",
+        "tags": [
+          "sources"
+        ]
+      },
+      "post": {
+        "description": "Upload a file (multipart ``file``) or send text (JSON). Parsing runs afterwards.",
+        "operationId": "create_source_api_v1_sources_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "``POST /sources`` with a JSON body: Markdown or plain text given inline.",
+                "properties": {
+                  "mime": {
+                    "default": "text/markdown",
+                    "enum": [
+                      "text/markdown",
+                      "text/plain"
+                    ],
+                    "title": "Mime",
+                    "type": "string"
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "title": "Text",
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 300,
+                    "minLength": 1,
+                    "title": "Title",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text",
+                  "title"
+                ],
+                "title": "TextSource",
+                "type": "object"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "fast": {
+                    "description": "Skip figure description",
+                    "type": "boolean"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Source",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}": {
+      "get": {
+        "operationId": "get_source_api_v1_sources__id__get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Source",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/file": {
+      "get": {
+        "description": "The original bytes with the stored MIME type, for the document viewer.",
+        "operationId": "original_file_api_v1_sources__id__file_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Original File",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/files": {
+      "get": {
+        "description": "The files of a LaTeX source in inclusion order, for the viewer's file tabs.",
+        "operationId": "tex_files_api_v1_sources__id__files_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LatexFile_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tex Files",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/markdown": {
+      "get": {
+        "description": "The rendered Markdown of a ready source.",
+        "operationId": "markdown_api_v1_sources__id__markdown_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Markdown",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/search": {
+      "get": {
+        "operationId": "search_api_v1_sources__id__search_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "k",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "K",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_SearchHitOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/spans": {
+      "get": {
+        "operationId": "list_spans_api_v1_sources__id__spans_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Span_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Spans",
+        "tags": [
+          "sources"
+        ]
       }
     }
   }
