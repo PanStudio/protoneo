@@ -30,7 +30,7 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
         {
           path: 'sources/:sourceId',
           name: 'source',
-          component: () => import('./source/SourceViewer.vue'),
+          component: () => import('./source/SourcePage.vue'),
           props: (route) => ({
             sourceId: String(route.params.sourceId),
             focusSpanId: typeof route.query.span === 'string' ? route.query.span : null,

@@ -2,12 +2,13 @@
 // lists, headings, bold, italic, code, and ledger event references. It
 // produces a token tree that components render as text nodes, so model
 // output never reaches innerHTML.
-import { EVENT_REF, expandRange } from './context'
+import { EVENT_REF, expandRange, SPAN_REF } from './context'
 
 export type Inline =
   | { t: 'text'; text: string }
   | { t: 'b' | 'i' | 'code'; text: string }
   | { t: 'ref'; ids: string[]; label: string }
+  | { t: 'span'; seq: number; label: string }
 
 export type Block =
   | { type: 'p'; inline: Inline[] }
@@ -16,7 +17,20 @@ export type Block =
 
 const STYLED = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`)/g
 
-function refs(text: string): Inline[] {
+function spans(text: string): Inline[] {
+  const out: Inline[] = []
+  let last = 0
+  for (const m of text.matchAll(SPAN_REF)) {
+    const at = m.index ?? 0
+    if (at > last) out.push(...events(text.slice(last, at)))
+    out.push({ t: 'span', seq: Number(m[1]), label: m[0] })
+    last = at + m[0].length
+  }
+  if (last < text.length) out.push(...events(text.slice(last)))
+  return out
+}
+
+function events(text: string): Inline[] {
   const out: Inline[] = []
   let last = 0
   for (const m of text.matchAll(EVENT_REF)) {
@@ -36,7 +50,7 @@ export function inline(text: string): Inline[] {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) out.push({ t: 'b', text: part.slice(2, -2) })
     else if (part.startsWith('`') && part.endsWith('`') && part.length > 2) out.push({ t: 'code', text: part.slice(1, -1) })
     else if (part.startsWith('*') && part.endsWith('*') && part.length > 2) out.push({ t: 'i', text: part.slice(1, -1) })
-    else out.push(...refs(part))
+    else out.push(...spans(part))
   }
   return out
 }

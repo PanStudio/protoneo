@@ -14,6 +14,16 @@ describe('parseProse', () => {
     ])
   })
 
+  it('reads span labels as span references', () => {
+    expect(inline('(abstract, s:003) and s:127-s:128.')).toEqual([
+      { t: 'text', text: '(abstract, ' },
+      { t: 'span', seq: 3, label: 's:003' },
+      { t: 'text', text: ') and ' },
+      { t: 'span', seq: 127, label: 's:127-s:128' },
+      { t: 'text', text: '.' },
+    ])
+  })
+
   it('leaves words that merely start with e alone', () => {
     expect(inline('the e-mail and e2e tests')).toEqual([{ t: 'text', text: 'the e-mail and e2e tests' }])
   })

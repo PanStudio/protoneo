@@ -12,6 +12,8 @@ export interface RecordContext {
   openCitation(citation: LedgerCitation, origin?: HTMLElement | null): void
   /** Opens the event in the record explorer. */
   openEvent?(eventId: string): void
+  /** Resolves a prompt span label's sequence number (s:003) to a span id. */
+  spanId?(seq: number): string | null
 }
 
 const key: InjectionKey<RecordContext> = Symbol('record-context')
@@ -32,3 +34,6 @@ export function expandRange(from: number, to: number | null): string[] {
   if (to === null || to < from || to - from > 50) return [`e${from}`]
   return Array.from({ length: to - from + 1 }, (_, i) => `e${from + i}`)
 }
+
+/** Span labels as models write them in prose: "s:003", "s:127-s:128", "s:127–128". */
+export const SPAN_REF = /\bs:(\d{1,6})(?:\s*[–-]\s*(?:s:)?(\d{1,6}))?\b/g

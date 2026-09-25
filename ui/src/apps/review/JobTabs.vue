@@ -37,6 +37,7 @@ provideRecord({
   },
   openCitation: openSpan,
   openEvent: (id) => void router.replace({ query: { tab: 'record', event: id } }),
+  spanId: (seq) => (props.job.sourceIds[0] ? `${props.job.sourceIds[0]}:${String(seq).padStart(5, '0')}` : null),
 })
 </script>
 
