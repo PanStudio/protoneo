@@ -1,0 +1,123 @@
+"""``protoneo serve``: the local server (architecture §17, D-11).
+
+Binds loopback by default. A non-loopback address needs ``--allow-remote``.
+One ``KernelContext`` is built on the server's event loop, apps are
+discovered from ``--app``, ``PROTONEO_APPS`` or the ``protoneo.apps``
+entry points (v2 and legacy manifests alike), and the access URL with the
+token is printed once.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import importlib
+import ipaddress
+import os
+import sys
+from collections.abc import Sequence
+from importlib.metadata import entry_points
+from typing import Any
+
+from protoneo.core.errors import ProtoNeoError
+
+__all__ = ["add_serve_arguments", "discover_manifests", "is_loopback", "serve"]
+
+APPS_GROUP = "protoneo.apps"
+
+
+def add_serve_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--host", default=os.getenv("PROTONEO_HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.getenv("PROTONEO_PORT", "5002")))
+    parser.add_argument(
+        "--allow-remote", action="store_true", help="Allow binding a non-loopback address"
+    )
+    parser.add_argument(
+        "--app", action="append", default=[], metavar="MODULE:ATTR",
+        help="App manifest to mount (repeatable); also PROTONEO_APPS",
+    )  # fmt: skip
+    parser.add_argument("--lineup", default=None, help="Lineup name (default PROTONEO_LINEUP)")
+
+
+def is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _load_manifest(spec: str) -> Any:
+    module_name, sep, attr = spec.partition(":")
+    if not sep or not module_name or not attr:
+        raise SystemExit(f"invalid app spec {spec!r}; expected module:attribute")
+    manifest = getattr(importlib.import_module(module_name), attr)
+    if not all(hasattr(manifest, a) for a in ("name", "display_name", "version")):
+        raise SystemExit(f"{spec!r} did not resolve to an app manifest")
+    return manifest
+
+
+def discover_manifests(specs: Sequence[str]) -> list[Any]:
+    """Manifests named by ``specs`` and ``PROTONEO_APPS``, else every ``protoneo.apps`` entry."""
+    env = [s.strip() for s in os.getenv("PROTONEO_APPS", "").split(",") if s.strip()]
+    chosen = list(dict.fromkeys([*env, *specs]))
+    if chosen:
+        return [_load_manifest(spec) for spec in chosen]
+    found = sorted(entry_points(group=APPS_GROUP), key=lambda e: e.name)
+    return [entry.load() for entry in found]
+
+
+def serve(args: argparse.Namespace) -> int:
+    if not 1 <= args.port <= 65535:
+        print("protoneo serve: --port must be between 1 and 65535", file=sys.stderr)
+        return 2
+    if not is_loopback(args.host):
+        if not args.allow_remote:
+            print(
+                f"protoneo serve: refusing to bind non-loopback address {args.host!r}. "
+                "Anyone on the network could reach the server. "
+                "Pass --allow-remote to bind it anyway.",
+                file=sys.stderr,
+            )
+            return 2
+        print(
+            f"warning: binding {args.host}; the API is reachable from the network "
+            "by anyone holding the token",
+            file=sys.stderr,
+        )
+    try:
+        asyncio.run(_serve(args))
+    except KeyboardInterrupt:
+        # Uvicorn re-raises the captured Ctrl+C after a graceful shutdown.
+        return 0
+    except ProtoNeoError as exc:
+        print(f"protoneo serve: {exc.detail}", file=sys.stderr)
+        for problem in getattr(exc, "errors", []):
+            print(f"  - {problem}", file=sys.stderr)
+        return 1
+    return 0
+
+
+async def _serve(args: argparse.Namespace) -> None:
+    import uvicorn
+
+    from protoneo.api.auth import load_or_create_token
+    from protoneo.api.factory import create_app, split_manifests
+    from protoneo.runtime.context import build_context
+    from protoneo.store.paths import protoneo_home
+
+    home = protoneo_home()
+    manifests = discover_manifests(args.app)
+    v2, _ = split_manifests(manifests)
+    ctx = await build_context(home, None, manifests=v2, lineup=args.lineup)
+    try:
+        token = load_or_create_token(home)
+        app = create_app(ctx, manifests, token=token)
+        shown = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+        shown = f"[{shown}]" if ":" in shown else shown
+        print(f"ProtoNeo: http://{shown}:{args.port}/?token={token}", flush=True)
+        config = uvicorn.Config(app, host=args.host, port=args.port, lifespan="on")
+        await uvicorn.Server(config).serve()
+    finally:
+        await ctx.close()
