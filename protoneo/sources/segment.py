@@ -40,8 +40,11 @@ __all__ = [
 ]
 
 SPAN_KINDS = frozenset(
-    {"heading", "paragraph", "list", "table", "code", "equation", "caption", "footnote", "figure", "reference"}
-)
+    {
+        "heading", "paragraph", "list", "table", "code", "equation", "caption", "footnote",
+        "figure", "reference",
+    }
+)  # fmt: skip
 SPAN_SEPARATOR = "\n\n"
 
 _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
