@@ -76,6 +76,7 @@ export function roster(participants: readonly Participant[]): Roster {
   // Service participants outside the spec (report writer, interviewer) read
   // as words: "p_report_writer" becomes "Report writer".
   const plain = (id: string) => {
+    if (id.startsWith('probe:')) return 'Your questions'
     const words = id.replace(/^p_/, '').replace(/_/g, ' ')
     return words.charAt(0).toUpperCase() + words.slice(1)
   }
