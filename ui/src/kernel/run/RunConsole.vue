@@ -9,13 +9,19 @@ import { ApiError } from '../api/problem'
 import { useRunStore, type RunAction, type RunStore } from '../stores/run'
 import type { CitationSelection, LedgerEntry } from './adapters'
 import CruxList from './CruxList.vue'
-import { formatTime, roster as makeRoster, statusLabel, statusTone } from './display'
+import { roster as makeRoster, stopReasonText } from './display'
 import HumanTurnForm from './HumanTurnForm.vue'
 import InterventionBox from './InterventionBox.vue'
 import LedgerTable from './LedgerTable.vue'
 import RunControls from './RunControls.vue'
 import StanceChart from './StanceChart.vue'
 import Timeline from './Timeline.vue'
+import EventCard from '../record/EventCard.vue'
+import { provideRecord } from '../record/context'
+import PStatus from '../ui/PStatus.vue'
+import { formatDuration, formatTokens } from '../ui/status'
+import { phaseRanges, speakingNow } from './speaking'
+import StepRail from './StepRail.vue'
 import TurnDetailPanel from './TurnDetailPanel.vue'
 
 const props = withDefaults(
@@ -27,8 +33,10 @@ const props = withDefaults(
     controls?: boolean
     /** Enable the intervention box. */
     interventions?: boolean
+    /** Show the full ledger table under the console. */
+    ledger?: boolean
   }>(),
-  { live: true, controls: true, interventions: false },
+  { live: true, controls: true, interventions: false, ledger: false },
 )
 const emit = defineEmits<{
   status: [status: string]
@@ -58,6 +66,25 @@ const eventsByTurn = computed(() => {
 })
 const maxLedgerSeq = computed(() => s.value.ledger[s.value.ledger.length - 1]?.seq ?? 0)
 const highlight = ref<string | null>(null)
+const now = computed(() => speakingNow(s.value.steps, s.value.ledger))
+const phases = computed(() => phaseRanges(s.value.steps, eventsByTurn.value, maxLedgerSeq.value))
+const phaseNow = computed(() => {
+  const step = [...s.value.steps].reverse().find((x) => x.status === 'running') ?? null
+  if (!step) return null
+  const i = s.value.steps.indexOf(step)
+  return { index: i + 1, total: s.value.steps.length, name: phases.value[i]?.label ?? '' }
+})
+const usage = computed(() => s.value.run?.usage ?? {})
+const tokens = computed(() => Number(usage.value.total_tokens))
+const wall = computed(() => Number(usage.value.wall_seconds))
+
+provideRecord({
+  event: (id) => eventsById.value[id] ?? null,
+  get roster() {
+    return people.value
+  },
+  openCitation: (citation) => emit('citation', { eventId: citation.eventId ?? '', citation }),
+})
 
 watch(
   () => s.value.runStatus,
@@ -125,22 +152,16 @@ function selectEvent(eventId: string): void {
   <div class="console">
     <p v-if="s.status === 'error' && !s.run" class="pn-error">Could not load run {{ runId }}: {{ s.error?.message }}</p>
 
-    <header class="head">
-      <div class="title">
-        <h1>Run <code>{{ runId }}</code></h1>
-        <span v-if="s.runStatus" class="pn-badge" :data-tone="statusTone(s.runStatus)">{{ statusLabel(s.runStatus) }}</span>
-        <span v-if="live && !s.isTerminal" class="conn" :data-state="s.connection">{{ s.connection === 'open' ? 'live' : s.connection }}</span>
-      </div>
+    <header class="strip">
+      <PStatus :status="s.runStatus" />
+      <span v-if="phaseNow" class="phase">{{ phaseNow.name }} · step {{ phaseNow.index }} of {{ phaseNow.total }}</span>
+      <span v-if="Number.isFinite(wall) && wall > 0" class="pn-mono pn-faint">{{ formatDuration(wall) }}</span>
+      <span v-if="Number.isFinite(tokens) && tokens > 0" class="pn-mono pn-faint">{{ formatTokens(tokens) }} tokens</span>
+      <span v-if="live && !s.isTerminal" class="conn" :data-state="s.connection">{{ s.connection === 'open' ? 'Live' : s.connection }}</span>
+      <span v-if="s.isTerminal && (s.feed.stopReason ?? s.run?.stopReason)" class="pn-faint">{{ stopReasonText(s.feed.stopReason ?? s.run?.stopReason) }}</span>
+      <span class="grow" />
       <RunControls v-if="controls" :status="s.runStatus" :pending="s.pendingAction" @action="act" />
     </header>
-    <p v-if="s.run" class="facts pn-muted">
-      <span v-if="s.run.app">{{ s.run.app }}</span>
-      <span>{{ s.participants.length }} participants</span>
-      <span>{{ s.criteria.length }} criteria</span>
-      <span v-if="s.run.startedAt">started {{ formatTime(s.run.startedAt) }}</span>
-      <span v-if="s.feed.stopReason ?? s.run.stopReason">stopped: {{ s.feed.stopReason ?? s.run.stopReason }}</span>
-      <span v-if="s.feed.stopDetail">{{ s.feed.stopDetail }}</span>
-    </p>
     <p v-if="s.run?.error" class="pn-error">{{ s.run.error }}</p>
     <p v-if="s.actionError" class="pn-error" role="alert">{{ s.actionError.message }}</p>
 
@@ -159,16 +180,20 @@ function selectEvent(eventId: string): void {
     </section>
 
     <div class="grid">
-      <Timeline
-        class="main"
-        :steps="s.steps"
-        :roster="people"
-        :events-by-turn="eventsByTurn"
-        :tokens="s.feed.tokens"
-        @citation="emit('citation', $event)"
-        @open-turn="openTurn"
-      />
-      <aside class="side">
+      <StepRail class="rail" :steps="s.steps" :roster="people" :ledger="s.ledger" :selected="detail.turnId" @open="openTurn" />
+      <div class="main">
+        <section v-if="now" class="now" aria-label="Speaking now">
+          <div class="who">
+            <span class="dot" :style="{ background: people.color(now.participantId) }" />
+            <b :style="{ color: people.color(now.participantId) }">{{ people.label(now.participantId) }}</b>
+            <span class="pn-faint">{{ now.kind }} · {{ now.phase }}</span>
+          </div>
+          <p v-if="!now.addressed.length" class="pn-muted why">No open challenge is addressed to this panelist; this is their scheduled turn.</p>
+          <template v-else>
+            <p class="pn-muted why">Answering {{ now.addressed.length }} open {{ now.addressed.length === 1 ? 'item' : 'items' }} addressed to them:</p>
+            <EventCard v-for="e in now.addressed.slice(0, 2)" :key="e.eventId" :entry="e" compact class="asked" />
+          </template>
+        </section>
         <TurnDetailPanel
           v-if="detail.turnId"
           :detail="s.turnDetails[detail.turnId] ?? null"
@@ -177,7 +202,17 @@ function selectEvent(eventId: string): void {
           :error="detail.error"
           @close="detail.turnId = null"
         />
-        <StanceChart :trajectories="s.trajectories" :roster="people" :max-seq="maxLedgerSeq" />
+        <Timeline
+          :steps="s.steps"
+          :roster="people"
+          :events-by-turn="eventsByTurn"
+          :tokens="s.feed.tokens"
+          @citation="emit('citation', $event)"
+          @open-turn="openTurn"
+        />
+      </div>
+      <aside class="side">
+        <StanceChart :trajectories="s.trajectories" :roster="people" :max-seq="maxLedgerSeq" :phases="phases" />
         <CruxList
           :snapshot="s.snapshot"
           :criteria="s.criteria"
@@ -187,7 +222,7 @@ function selectEvent(eventId: string): void {
           @select-event="selectEvent"
         />
         <InterventionBox
-          v-if="interventions && !s.isTerminal"
+          v-if="!s.isTerminal"
           :participants="s.participants"
           :send="s.intervene"
           :enabled="interventions"
@@ -195,7 +230,7 @@ function selectEvent(eventId: string): void {
       </aside>
     </div>
 
-    <LedgerTable :entries="s.ledger" :roster="people" :criteria="s.criteria" :highlight="highlight" @citation="emit('citation', $event)" />
+    <LedgerTable v-if="ledger" :entries="s.ledger" :roster="people" :criteria="s.criteria" :highlight="highlight" @citation="emit('citation', $event)" />
   </div>
 </template>
 
@@ -203,26 +238,26 @@ function selectEvent(eventId: string): void {
 .console {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-4);
+  gap: 14px;
 }
 
-.head {
+.strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--pn-space-3);
+  gap: 8px 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--pn-border);
+  font-size: var(--pn-text-sm);
 }
 
-.title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-2);
+.phase {
+  font-weight: 600;
+  text-transform: capitalize;
 }
 
-h1 {
-  font-size: 18px;
+.grow {
+  flex: 1;
 }
 
 .conn {
@@ -239,40 +274,88 @@ h1 {
   color: var(--pn-warn);
 }
 
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pn-space-3);
-  font-size: 13px;
-}
-
 .human {
-  border-color: color-mix(in srgb, var(--pn-warn) 45%, var(--pn-border));
+  border-color: var(--pn-warn);
 }
 
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
-  gap: var(--pn-space-4);
+  grid-template-columns: 230px minmax(0, 1fr) 330px;
+  gap: 24px;
   align-items: start;
+}
+
+.rail,
+.side {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
 .side {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-4);
-  position: sticky;
-  top: calc(var(--pn-topbar-height) + var(--pn-space-3));
-  max-height: calc(100vh - var(--pn-topbar-height) - var(--pn-space-5));
-  overflow: auto;
+  gap: 14px;
 }
 
-@media (max-width: 900px) {
+.now {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--pn-accent);
+  background: var(--pn-surface);
+}
+
+.now .who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.why {
+  font-size: var(--pn-text-sm);
+}
+
+.asked {
+  padding-left: 12px;
+  border-left: 2px solid var(--pn-border);
+}
+
+@media (max-width: 1200px) {
+  .grid {
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+
+  .side {
+    grid-column: 1 / -1;
+    position: static;
+    max-height: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .side {
+  .rail {
     position: static;
     max-height: none;
   }

@@ -40,7 +40,15 @@ function show(value: unknown): string {
         <dt>Attempts</dt>
         <dd>{{ detail.attempts }}</dd>
       </dl>
-      <details v-if="show(detail.output)" open>
+      <section v-if="detail.violations.length || detail.error" class="why" role="alert">
+        <b>Why this turn was rejected</b>
+        <ul>
+          <li v-for="(v, i) in detail.violations" :key="i">{{ v }}</li>
+          <li v-if="detail.error">{{ detail.error }}</li>
+        </ul>
+        <p v-if="detail.attempts > 1" class="pn-faint">The kernel retried it {{ detail.attempts - 1 }} {{ detail.attempts === 2 ? 'time' : 'times' }}; nothing from a rejected attempt entered the ledger.</p>
+      </section>
+      <details v-if="show(detail.output)" :open="!detail.violations.length">
         <summary>Output</summary>
         <pre>{{ show(detail.output) }}</pre>
       </details>
@@ -106,5 +114,24 @@ pre {
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.why {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--pn-danger);
+  background: var(--pn-danger-soft);
+  color: var(--pn-danger);
+  font-size: var(--pn-text-sm);
+}
+
+.why ul {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--pn-text);
+  font-family: var(--pn-font-mono);
+  font-size: 12px;
 }
 </style>

@@ -73,7 +73,13 @@ export function roster(participants: readonly Participant[]): Roster {
   const index = new Map(participants.map((p, i) => [p.participantId, i]))
   const roles = new Map(participants.map((p) => [p.participantId, p.role]))
   const byRole = new Map(participants.map((p) => [p.role, p.participantId]))
-  const label = (id: string) => (id === 'system' ? 'System' : (roles.get(id) ?? id))
+  // Service participants outside the spec (report writer, interviewer) read
+  // as words: "p_report_writer" becomes "Report writer".
+  const plain = (id: string) => {
+    const words = id.replace(/^p_/, '').replace(/_/g, ' ')
+    return words.charAt(0).toUpperCase() + words.slice(1)
+  }
+  const label = (id: string) => (id === 'system' ? 'System' : (roles.get(id) ?? plain(id)))
   return {
     label,
     short: (id) => (roles.has(id) ? shortRole(roles.get(id)!) : label(id)),

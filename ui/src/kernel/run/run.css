@@ -13,7 +13,12 @@
 
 .pn-panel > h2,
 .pn-panel > header h2 {
-  font-size: 14px;
+  font-family: var(--pn-font);
+  font-size: var(--pn-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pn-text-faint);
 }
 
 .pn-muted {
@@ -31,8 +36,9 @@
   align-items: center;
   gap: 4px;
   padding: 0 6px;
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--pn-radius-pill);
+  font-size: 11.5px;
+  font-weight: 500;
   line-height: 20px;
   white-space: nowrap;
   border: 1px solid transparent;
@@ -43,13 +49,13 @@
 .pn-badge[data-tone='ok'] {
   color: var(--pn-ok);
   border-color: color-mix(in srgb, var(--pn-ok) 35%, transparent);
-  background: color-mix(in srgb, var(--pn-ok) 8%, white);
+  background: var(--pn-ok-soft);
 }
 
 .pn-badge[data-tone='warn'] {
   color: var(--pn-warn);
   border-color: color-mix(in srgb, var(--pn-warn) 35%, transparent);
-  background: color-mix(in srgb, var(--pn-warn) 8%, white);
+  background: var(--pn-warn-soft);
 }
 
 .pn-badge[data-tone='danger'] {
@@ -84,28 +90,14 @@
 }
 
 .pn-btn[data-variant='primary'] {
-  background: var(--pn-accent);
-  border-color: var(--pn-accent);
-  color: white;
+  background: var(--pn-text);
+  border-color: var(--pn-text);
+  color: var(--pn-on-strong);
 }
 
 .pn-btn[data-variant='danger'] {
   color: var(--pn-danger);
   border-color: color-mix(in srgb, var(--pn-danger) 45%, transparent);
-}
-
-.pn-input {
-  font: inherit;
-  padding: 4px var(--pn-space-2);
-  border: 1px solid var(--pn-border-strong);
-  border-radius: var(--pn-radius);
-  background: var(--pn-surface);
-  color: var(--pn-text);
-  min-width: 0;
-}
-
-.pn-input[aria-invalid='true'] {
-  border-color: var(--pn-danger);
 }
 
 .pn-dot {
@@ -117,8 +109,7 @@
 }
 
 .pn-cite {
-  font: inherit;
-  font-size: 12px;
+  font: italic 400 14px/1.45 var(--pn-font-read);
   text-align: left;
   border: 0;
   border-left: 2px solid var(--pn-border-strong);
