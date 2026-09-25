@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
 import { stopReasonText } from '../../kernel/run/display'
+import { useAppsStore } from '../../kernel/stores/apps'
 import { useRunStore, type RunStore } from '../../kernel/stores/run'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
@@ -21,6 +22,9 @@ import { useReviewStore } from './store'
 
 const props = defineProps<{ jobId: string }>()
 const review = useReviewStore()
+const apps = useAppsStore()
+// The handoff to Write is a link by path; review never imports another app.
+const writeServed = computed(() => apps.nav.some((a) => a.name === 'write'))
 const route = useRoute()
 const router = useRouter()
 
@@ -88,6 +92,9 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
     </template>
     <template v-if="job" #actions>
       <PButton v-if="canRebuild" icon="refresh" :loading="rebuilding" @click="rebuild">Rebuild report</PButton>
+      <PButton v-if="writeServed && job.report?.status === 'completed'" icon="edit" :to="{ path: '/write/new', query: { reviewRunId: job.runId } }">
+        Revise with Write
+      </PButton>
       <PButton icon="chat" @click="tab = 'ask'">Ask the panel</PButton>
     </template>
     <template v-if="job" #tabs>
