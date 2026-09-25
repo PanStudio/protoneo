@@ -22,6 +22,8 @@ from protoneo.api.auth import AuthMiddleware, load_or_create_token
 from protoneo.api.cors import CorsGuard, cors_origins_from_env
 from protoneo.api.problems import install_problem_handlers
 from protoneo.api.v1 import V1_PREFIX, v1_router
+from protoneo.api.v1.events import document_websockets
+from protoneo.api.v1.jobs import Jobs
 from protoneo.core.errors import ValidationFailed
 from protoneo.runtime.context import KernelContext
 from protoneo.runtime.manifest import AppManifest, migrate_app, register_app
@@ -57,14 +59,16 @@ def create_app(
     for manifest in v2:
         register_app(ctx, manifest)
     legacy_app = _legacy_app(old) if legacy else None
+    jobs = Jobs()
     app = FastAPI(
-        title="ProtoNeo", version=__version__, lifespan=_lifespan(ctx, legacy_app),
+        title="ProtoNeo", version=__version__, lifespan=_lifespan(ctx, legacy_app, jobs),
         openapi_url=f"{V1_PREFIX}/openapi.json", docs_url=f"{V1_PREFIX}/docs", redoc_url=None,
     )  # fmt: skip
     app.state.token = token or load_or_create_token(ctx.home)
     app.state.ctx = ctx
     install_problem_handlers(app)
-    app.include_router(v1_router(ctx))
+    app.include_router(v1_router(ctx, jobs))
+    document_websockets(app)
     if legacy_app is not None:
         app.mount("/", legacy_app)
     app.add_middleware(AuthMiddleware, token=app.state.token)
@@ -81,7 +85,7 @@ def _legacy_app(manifests: list[Any]) -> FastAPI:
 
 
 def _lifespan(
-    ctx: KernelContext, legacy_app: FastAPI | None
+    ctx: KernelContext, legacy_app: FastAPI | None, jobs: Jobs
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -89,6 +93,7 @@ def _lifespan(
         for manifest in apps:
             await migrate_app(ctx, manifest)
         async with AsyncExitStack() as stack:
+            stack.push_async_callback(jobs.close)
             for manifest in apps:
                 if manifest.on_startup is not None:
                     await manifest.on_startup(ctx)

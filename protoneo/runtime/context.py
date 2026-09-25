@@ -20,6 +20,7 @@ from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.gateway_litellm import LiteLLMGateway
 from protoneo.llm.lineup import Lineup
 from protoneo.policy.base import Policy
+from protoneo.policy.generic import GenericPolicy
 from protoneo.probes.report import ReportBuilder
 from protoneo.protocols.registry import ProtocolRegistry, default_registry
 from protoneo.runtime.events import EventService
@@ -94,7 +95,9 @@ async def build_context(
     """Open the store with kernel migrations, then each app's, and wire the services.
 
     The database defaults to ``PROTONEO_DB`` or ``<home>/data/protoneo.db``.
-    ``policies`` are registered before the manifests' own policies.
+    ``policies`` are registered before the manifests' own policies. The kernel
+    ``GenericPolicy`` is always registered as ``generic`` unless ``policies``
+    names another one, so a run works with no app installed.
     """
     chosen = lineup or os.environ.get("PROTONEO_LINEUP") or None
     loaded = Lineup.load(chosen, home=home) if chosen else None
@@ -102,7 +105,8 @@ async def build_context(
     path = db_path or default_db_path({**os.environ, "PROTONEO_HOME": str(home)})
     store = await Store.open(path)
     try:
-        ctx = _wire(home, store, gateway, loaded, dict(policies or {}), parse_fn)
+        registered = {GenericPolicy.name: GenericPolicy(), **(policies or {})}
+        ctx = _wire(home, store, gateway, loaded, registered, parse_fn)
         for manifest in manifests:
             await migrate_app(ctx, manifest)
         for manifest in manifests:

@@ -10,6 +10,8 @@ commit in one transaction, so a ready source is always complete. Parsing runs
 off the event loop in a one-worker process pool that the service owns, or in a
 thread through an injected ``parse_fn``. ``on_event`` receives ``source_ready``
 and ``source_failed``; the runtime event service replaces it in S1.13.
+``submit_file`` and ``submit_text`` return at ``parsing`` and parse in a task
+the service owns; ``close`` cancels those and marks their sources failed.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ import inspect
 import multiprocessing
 import time
 from collections import Counter
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, cast
@@ -75,19 +77,46 @@ class SourceService:
         self._workspace_id = workspace_id
         self._pool: ProcessPoolExecutor | None = None
         self._locks: dict[tuple[str, str], asyncio.Lock] = {}
+        self._tasks: dict[str, asyncio.Task[SourceRow]] = {}
 
     # Ingest
 
     async def ingest_file(self, path: Path, options: IngestOptions | None = None) -> SourceRow:
         """Ingest a file. Returns the source row, whose status is ``ready`` or ``failed``."""
-        path = Path(path)
+        data, request = await self._file_request(Path(path), options)
+        return await self._ingest(data, request, kind="document", fallback_title=Path(path).name)
+
+    async def submit_file(
+        self,
+        path: Path,
+        options: IngestOptions | None = None,
+        *,
+        title: str | None = None,
+        on_done: Callable[[], None] | None = None,
+    ) -> SourceRow:
+        """Store the source now and parse it in a task the service owns.
+
+        Returns the row in status ``parsing``, or the live source already holding
+        this content. ``title`` is the fallback title (the file name by default).
+        ``on_done`` runs once the file is no longer needed, for example to delete
+        a temporary upload. The parse outcome arrives through ``on_event``.
+        """
+        data, request = await self._file_request(Path(path), options)
+        fallback = title or Path(path).name
+        return await self._ingest(
+            data, request, kind="document", fallback_title=fallback, background=True,
+            on_done=on_done,
+        )  # fmt: skip
+
+    async def _file_request(
+        self, path: Path, options: IngestOptions | None
+    ) -> tuple[bytes, ParseRequest]:
         if not path.is_file():
             raise NotFound(f"file not found: {path}")
         fmt = detect_format(path.name, path=path)
         data = await asyncio.to_thread(path.read_bytes)
         opts = options or IngestOptions()
-        request = ParseRequest(fmt=fmt, filename=path.name, options=opts, path=str(path))
-        return await self._ingest(data, request, kind="document", fallback_title=path.name)
+        return data, ParseRequest(fmt=fmt, filename=path.name, options=opts, path=str(path))
 
     async def ingest_text(
         self,
@@ -98,15 +127,32 @@ class SourceService:
         options: IngestOptions | None = None,
     ) -> SourceRow:
         """Ingest Markdown or plain text given in memory."""
-        fmt = detect_format("", mime)
-        if fmt not in ("markdown", "text"):
-            raise ValidationFailed(f"ingest_text accepts Markdown or plain text, not {mime}")
-        opts = options or IngestOptions()
-        request = ParseRequest(fmt=fmt, filename=title, options=opts, text=text)
+        request = _text_request(text, title, mime, options)
         return await self._ingest(text.encode("utf-8"), request, kind="text", fallback_title=title)
 
+    async def submit_text(
+        self,
+        text: str,
+        *,
+        title: str,
+        mime: str = "text/markdown",
+        options: IngestOptions | None = None,
+    ) -> SourceRow:
+        """Like ``submit_file`` for Markdown or plain text given in memory."""
+        request = _text_request(text, title, mime, options)
+        return await self._ingest(
+            text.encode("utf-8"), request, kind="text", fallback_title=title, background=True
+        )
+
     async def _ingest(
-        self, data: bytes, request: ParseRequest, *, kind: str, fallback_title: str
+        self,
+        data: bytes,
+        request: ParseRequest,
+        *,
+        kind: str,
+        fallback_title: str,
+        background: bool = False,
+        on_done: Callable[[], None] | None = None,
     ) -> SourceRow:
         content_hash = sha256_hex(data)
         options_hash = request.options.parse_options_hash()
@@ -116,11 +162,38 @@ class SourceService:
                 self._workspace_id, content_hash, options_hash
             )
             if existing is not None and existing.status != "failed":
+                if on_done is not None:
+                    on_done()
                 return existing
             row = existing or await self._create(
                 data, request, kind=kind, content_hash=content_hash, title=fallback_title
             )
-            return await self._parse_and_commit(row, request, fallback_title)
+            if not background:
+                return await self._parse_and_commit(row, request, fallback_title)
+            # Status ``parsing`` under the lock: a concurrent ingest of the same
+            # content returns this source instead of parsing it twice.
+            async with self._store.tx() as tx:
+                await self._store.sources.update_status(tx, row.source_id, "parsing")
+            self._spawn(
+                row.source_id, self._parse_and_commit(row, request, fallback_title), on_done
+            )
+            return await self.get(row.source_id)
+
+    def _spawn(
+        self,
+        source_id: str,
+        work: Coroutine[Any, Any, SourceRow],
+        on_done: Callable[[], None] | None,
+    ) -> None:
+        task = asyncio.create_task(work, name=f"source:{source_id}")
+        self._tasks[source_id] = task
+
+        def finished(_: asyncio.Task[SourceRow]) -> None:
+            self._tasks.pop(source_id, None)
+            if on_done is not None:
+                on_done()
+
+        task.add_done_callback(finished)
 
     async def _create(
         self, data: bytes, request: ParseRequest, *, kind: str, content_hash: str, title: str
@@ -234,9 +307,7 @@ class SourceService:
             raise NotFound(f"source {source_id} has no Markdown (status {row.status})")
         return await self._store.artifacts.get_text(row.markdown_artifact)
 
-    async def search(
-        self, source_ids: Sequence[str], query: str, k: int = 10
-    ) -> list[SearchHit]:
+    async def search(self, source_ids: Sequence[str], query: str, k: int = 10) -> list[SearchHit]:
         return await search_spans(self._store, source_ids, query, k)
 
     async def summary(self, source_id: str) -> SourceSummary:
@@ -261,7 +332,27 @@ class SourceService:
         )
 
     async def close(self) -> None:
+        """Stop background parses (their sources become ``failed``) and the parser pool."""
+        tasks = dict(self._tasks)
+        for task in tasks.values():
+            task.cancel()
+        await asyncio.gather(*tasks.values(), return_exceptions=True)
+        for source_id in tasks:
+            row = await self._store.sources.get(source_id)
+            if row is not None and row.status in ("pending", "parsing"):
+                await self._fail(source_id, _Interrupted("the server stopped during parsing"))
         await self._shutdown_pool()
+
+
+class _Interrupted(Exception):
+    """A background parse cancelled by ``close``. Ingesting again parses anew."""
+
+
+def _text_request(text: str, title: str, mime: str, options: IngestOptions | None) -> ParseRequest:
+    fmt = detect_format("", mime)
+    if fmt not in ("markdown", "text"):
+        raise ValidationFailed(f"ingest_text accepts Markdown or plain text, not {mime}")
+    return ParseRequest(fmt=fmt, filename=title, options=options or IngestOptions(), text=text)
 
 
 def _first_heading(spans: Sequence[Span]) -> str | None:
@@ -288,4 +379,3 @@ def _source_meta(
         }
     )
     return meta
-

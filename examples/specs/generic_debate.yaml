@@ -1,0 +1,55 @@
+# A kernel-only run: GenericPolicy, three assessors and one synthesizer, no app installed.
+#
+#   protoneo run examples/specs/generic_debate.yaml --follow
+#
+# Two keys are read by `protoneo run` and removed before the RunSpec is validated:
+# - source_files: paths relative to this file, ingested unless --source is given.
+# - participants[].lineup_role: a role of the active lineup (PROTONEO_LINEUP or --lineup),
+#   resolved to the role's route and inference settings. --model ROUTE overrides it.
+app: generic
+policy: generic
+title: Generic panel over the synthetic systems document
+source_files:
+  - ../../tests/fixtures/sources/synthetic_systems_paper.md
+criteria:
+  - criterion_id: soundness
+    title: Soundness of the claims
+    description: >-
+      Do the evaluation and the design support the document's main claims? 1 means the
+      main claims are unsupported, 4 means every main claim is supported by the evidence given.
+    scale: {kind: ordinal, min: 1, max: 4, step: 1}
+    decision_rule: median
+participants:
+  - participant_id: p_methods
+    kind: ai
+    role: methods assessor
+    persona: You check whether the design and the experimental method can support the claims.
+    lineup_role: dev
+    capabilities: [assess]
+  - participant_id: p_evidence
+    kind: ai
+    role: evidence assessor
+    persona: You compare every number and claim in the text against the evidence it cites.
+    lineup_role: dev
+    capabilities: [assess]
+  - participant_id: p_clarity
+    kind: ai
+    role: clarity assessor
+    persona: You judge whether the claims are stated precisely enough to be checked.
+    lineup_role: dev
+    capabilities: [assess]
+  - participant_id: p_synth
+    kind: ai
+    role: synthesizer
+    persona: You summarize where the panel agrees, where it disagrees, and why.
+    lineup_role: dev
+    capabilities: [synthesize]
+protocol:
+  name: sequence
+  params:
+    phases:
+      - {name: independent}
+      - {name: synthesize, params: {participant_id: p_synth}}
+budget:
+  max_concurrency: 3
+seed: 7

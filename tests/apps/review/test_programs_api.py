@@ -53,7 +53,7 @@ def test_five_builtin_programs() -> None:
 
 async def test_apps_lists_review(client: httpx.AsyncClient) -> None:
     apps = (await client.get("/api/v1/apps")).json()
-    review = next(a for a in apps if a["name"] == "review")
+    review = next(a for a in apps["items"] if a["name"] == "review")
     assert review["ui"] == {"route_prefix": "/review", "nav_label": "Review", "icon": "document"}
 
 

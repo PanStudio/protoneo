@@ -29,7 +29,6 @@ NOT_YET = frozenset(
     """
     Source SourceInput
     CastingPolicy CastingContext CastingPlan DiversityReport expertise_areas assign_models
-    Exporter ExportResult
     EnsembleSpec EnsembleResult
     EvalDataset EvalCase EvalScorer EvalConfig
     """.split()
