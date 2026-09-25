@@ -43,6 +43,7 @@ from protoneo.runtime.loop import (
     load_run_state,
     require_run,
 )
+from protoneo.runtime.record import RunRecord, load_record
 from protoneo.runtime.tokens import TokenHub
 from protoneo.store import RunRow, Store
 from protoneo.tools.registry import ToolRegistry
@@ -224,6 +225,10 @@ class RunService:
 
     async def state(self, run_id: str) -> RunState:
         return await load_run_state(self.store, run_id)
+
+    async def record(self, run_id: str) -> RunRecord:
+        """The run's durable record with metrics, for summaries and reports."""
+        return await load_record(self.store, run_id, llm=self.llm)
 
     async def respond_human(self, run_id: str, turn_id: str, payload: Any) -> TurnSummary:
         raise NotImplementedError("human turns arrive with S2.07")
