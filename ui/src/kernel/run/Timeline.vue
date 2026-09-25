@@ -128,13 +128,13 @@ function tally(step: TimelineStep): string {
 
 .tally {
   color: var(--pn-text-muted);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 
 .path {
   margin-left: auto;
   font-family: var(--pn-font-mono);
-  font-size: 11px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-faint);
 }
 

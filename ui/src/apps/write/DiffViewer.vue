@@ -41,7 +41,7 @@ const visible = (length: number) => showAll.value ? length : Math.min(limit, len
 .file header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; border-bottom: 1px solid var(--pn-border); background: var(--pn-surface-muted); font-size: var(--pn-text-sm); }
 .file header strong { font-family: var(--pn-font-mono); overflow-wrap: anywhere; }
 .file header span { color: var(--pn-text-faint); white-space: nowrap; }
-.code { max-height: 620px; overflow: auto; font: 12px / 1.5 var(--pn-font-mono); }
+.code { max-height: 620px; overflow: auto; font: var(--pn-text-xs) / 1.5 var(--pn-font-mono); }
 .line { display: grid; grid-template-columns: 48px max-content; min-height: 18px; white-space: pre; }
 .line code { display: block; font: inherit; padding: 0 12px 0 0; }
 .num { padding: 0 10px; text-align: right; user-select: none; color: var(--pn-text-faint); border-right: 1px solid var(--pn-border); margin-right: 12px; }
@@ -50,5 +50,5 @@ const visible = (length: number) => showAll.value ? length : Math.min(limit, len
 .line.add { color: var(--pn-ok); background: var(--pn-ok-soft); }
 .line.remove { color: var(--pn-danger); background: var(--pn-danger-soft); }
 .more { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-top: 1px solid var(--pn-border); color: var(--pn-text-muted); font-size: var(--pn-text-sm); }
-@media (max-width: 600px) { .code { font-size: 11px; } .line { grid-template-columns: 36px max-content; } .num { padding: 0 5px; margin-right: 8px; } }
+@media (max-width: 600px) { .code { font-size: var(--pn-text-xs); } .line { grid-template-columns: 36px max-content; } .num { padding: 0 5px; margin-right: 8px; } }
 </style>

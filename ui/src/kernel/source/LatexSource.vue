@@ -84,7 +84,7 @@ function firstLineOf(spanId: string, n: number): boolean {
 
 .tab {
   font: inherit;
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   font-family: var(--pn-font-mono);
   padding: var(--pn-space-2) var(--pn-space-3);
   border: 0;
@@ -104,7 +104,7 @@ function firstLineOf(spanId: string, n: number): boolean {
   margin: 0;
   padding: var(--pn-space-2) 0;
   font-family: var(--pn-font-mono);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   overflow-x: auto;
 }
 

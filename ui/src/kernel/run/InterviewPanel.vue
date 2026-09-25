@@ -214,7 +214,7 @@ async function ask(): Promise<void> {
 }
 
 .m {
-  font-size: 11px;
+  font-size: var(--pn-text-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -275,7 +275,7 @@ async function ask(): Promise<void> {
   padding: 0;
   text-align: left;
   color: var(--pn-text-muted);
-  font: italic 400 14.5px/1.45 var(--pn-font-read);
+  font: italic 400 var(--pn-read-size)/1.5 var(--pn-font-read);
   cursor: pointer;
 }
 

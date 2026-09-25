@@ -167,7 +167,7 @@ svg {
 
 .axis text,
 .phases text {
-  font-size: 9.5px;
+  font-size: var(--pn-text-xs);
   fill: var(--pn-text-faint);
   font-family: var(--pn-font);
 }
@@ -194,7 +194,7 @@ svg {
 }
 
 .note {
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 
 .current {
@@ -211,7 +211,7 @@ svg {
   display: flex;
   flex-wrap: wrap;
   gap: var(--pn-space-3);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 

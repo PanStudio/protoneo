@@ -119,13 +119,13 @@ watch(
 <style scoped>
 .ws {
   position: relative;
-  height: calc(100vh - 150px);
+  height: calc(100vh - 190px);
   min-height: 480px;
   border-top: 1px solid var(--pn-border);
 }
 
 .source {
-  padding: 12px 16px 32px;
+  padding: 20px 24px 40px;
   background: var(--pn-surface);
   min-height: 100%;
 }
@@ -139,7 +139,8 @@ watch(
 .stabs button {
   border: 1px solid var(--pn-border);
   background: none;
-  padding: 3px 8px;
+  min-height: 34px;
+  padding: 6px 10px;
   font: 400 var(--pn-text-xs) var(--pn-font-mono);
   cursor: pointer;
 }

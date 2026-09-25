@@ -85,13 +85,13 @@ onMounted(reload)
 <style scoped>
 .body {
   padding-top: 16px;
-  max-width: 1000px;
+  max-width: var(--pn-page-max);
 }
 
 .sec {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
 }
 
 h2 {
@@ -107,7 +107,7 @@ h2 {
 }
 
 .facts p {
-  max-width: 75ch;
+  max-width: var(--pn-reading-measure);
   line-height: 1.6;
 }
 </style>

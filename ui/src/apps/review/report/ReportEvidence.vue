@@ -99,7 +99,7 @@ const items = computed(() => (tab.value === 'weak' ? props.weaknesses : props.st
   padding: 1px 0 1px 10px;
   background: none;
   color: var(--pn-text-muted);
-  font: italic 400 14.5px/1.45 var(--pn-font-read);
+  font: italic 400 var(--pn-read-size)/1.5 var(--pn-font-read);
   text-align: left;
   cursor: pointer;
 }
@@ -110,7 +110,7 @@ const items = computed(() => (tab.value === 'weak' ? props.weaknesses : props.st
 }
 
 .q.active {
-  border-left-color: var(--pn-signal);
+  border-left-color: var(--pn-accent);
   background: var(--pn-hl-on);
   color: var(--pn-text);
 }

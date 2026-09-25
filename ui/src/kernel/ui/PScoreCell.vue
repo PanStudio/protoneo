@@ -32,10 +32,11 @@ const text = computed(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 26px;
+  min-width: 40px;
+  min-height: 32px;
+  padding: 0 5px;
   font-family: var(--pn-font-mono);
-  font-size: 12.5px;
+  font-size: var(--pn-text-xs);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   background: var(--pn-surface-muted);
@@ -44,9 +45,10 @@ const text = computed(() => {
 }
 
 .sm {
-  width: 22px;
-  height: 18px;
-  font-size: 10.5px;
+  min-width: 28px;
+  min-height: 26px;
+  padding: 0 4px;
+  font-size: var(--pn-text-xs);
 }
 
 .s-1 {

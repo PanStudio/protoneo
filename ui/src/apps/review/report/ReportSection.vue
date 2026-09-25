@@ -51,11 +51,11 @@ const record = useRecord()
 .sec {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
 }
 
 h2 {
-  font-size: 21px;
+  font-size: var(--pn-text-lg);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -64,8 +64,9 @@ h2 {
 
 .edit {
   font-family: var(--pn-font-read);
-  font-size: 15.5px;
+  font-size: var(--pn-read-size);
   line-height: 1.55;
+  max-width: var(--pn-reading-measure);
 }
 
 .err {
@@ -85,7 +86,7 @@ h2 {
 
 .note::marker {
   font-family: var(--pn-font-mono);
-  font-size: 11px;
+  font-size: var(--pn-text-xs);
 }
 
 .note {
@@ -102,7 +103,7 @@ h2 {
   margin-right: 6px;
   background: none;
   color: var(--pn-text-muted);
-  font: italic 400 14px/1.45 var(--pn-font-read);
+  font: italic 400 var(--pn-read-size)/1.5 var(--pn-font-read);
   text-align: left;
   cursor: pointer;
 }

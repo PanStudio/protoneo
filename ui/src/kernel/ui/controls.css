@@ -3,7 +3,7 @@
 .pn-input {
   width: 100%;
   min-height: var(--pn-control-height);
-  padding: 5px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--pn-border);
   border-radius: var(--pn-radius);
   background: var(--pn-surface);
@@ -48,19 +48,21 @@ select.pn-input {
 
 textarea.pn-input {
   resize: vertical;
-  min-height: 80px;
+  min-height: 112px;
   line-height: 1.5;
 }
 
 .pn-check {
   display: inline-flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   cursor: pointer;
 }
 
 .pn-check input {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
+  width: 18px;
+  height: 18px;
   accent-color: var(--pn-text);
 }
 
@@ -68,7 +70,7 @@ textarea.pn-input {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  padding: 10px 12px;
+  padding: 15px 16px;
   border: 1px solid var(--pn-border);
   cursor: pointer;
   background: var(--pn-surface);
@@ -84,6 +86,8 @@ textarea.pn-input {
 }
 
 .pn-choice input {
-  margin-top: 3px;
+  margin-top: 4px;
+  width: 18px;
+  height: 18px;
   accent-color: var(--pn-text);
 }

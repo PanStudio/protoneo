@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { nextTick, ref, watch } from 'vue'
+
 export interface TabItem {
   id: string
   label: string
@@ -8,6 +10,18 @@ export interface TabItem {
 
 defineProps<{ tabs: readonly TabItem[]; label?: string }>()
 const model = defineModel<string>({ required: true })
+const list = ref<HTMLElement | null>(null)
+
+watch(model, async () => {
+  await nextTick()
+  await document.fonts.ready
+  const container = list.value
+  const active = container?.querySelector<HTMLElement>('[aria-selected="true"]')
+  if (!container || !active) return
+  const bounds = container.getBoundingClientRect()
+  const tab = active.getBoundingClientRect()
+  container.scrollLeft += (tab.left + tab.right - bounds.left - bounds.right) / 2
+}, { immediate: true, flush: 'post' })
 
 function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
   if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
@@ -19,7 +33,7 @@ function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
 </script>
 
 <template>
-  <div class="pn-tabs" role="tablist" :aria-label="label" @keydown="onKey($event, tabs)">
+  <div ref="list" class="pn-tabs" role="tablist" :aria-label="label" @keydown="onKey($event, tabs)">
     <button
       v-for="tab in tabs"
       :key="tab.id"
@@ -40,7 +54,7 @@ function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
 <style scoped>
 .pn-tabs {
   display: flex;
-  gap: 22px;
+  gap: 30px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -50,7 +64,8 @@ function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 0;
+  min-height: 48px;
+  padding: 12px 0;
   border: 0;
   background: none;
   color: var(--pn-text-muted);

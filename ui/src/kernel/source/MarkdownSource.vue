@@ -31,7 +31,10 @@ const segments = computed(() => textSegments(props.text, props.spans, props.mark
 .md {
   white-space: pre-wrap;
   word-break: break-word;
-  line-height: 1.6;
+  font-family: var(--pn-font-read);
+  font-size: var(--pn-read-size);
+  line-height: var(--pn-read-lead);
+  max-width: calc(var(--pn-reading-measure) + 2 * var(--pn-space-4));
   padding: var(--pn-space-4);
   background: var(--pn-surface);
   border: 1px solid var(--pn-border);
@@ -59,6 +62,6 @@ const segments = computed(() => textSegments(props.text, props.spans, props.mark
 }
 
 .span.focused {
-  background: color-mix(in srgb, #f2c200 35%, white);
+  background: var(--pn-hl-on);
 }
 </style>

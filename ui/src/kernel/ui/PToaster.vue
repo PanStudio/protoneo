@@ -36,7 +36,7 @@ const icons = { info: 'info', ok: 'check', bad: 'alert' } as const
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 16px 18px;
   background: var(--pn-text);
   color: var(--pn-on-strong);
   box-shadow: var(--pn-shadow);
@@ -49,7 +49,7 @@ const icons = { info: 'info', ok: 'check', bad: 'alert' } as const
 
 .tone-bad {
   background: var(--pn-danger);
-  color: #fff;
+  color: var(--pn-on-strong);
 }
 
 .text {
@@ -62,7 +62,9 @@ const icons = { info: 'info', ok: 'check', bad: 'alert' } as const
   color: inherit;
   opacity: 0.7;
   cursor: pointer;
-  padding: 0;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px;
 }
 
 .toast-enter-active,

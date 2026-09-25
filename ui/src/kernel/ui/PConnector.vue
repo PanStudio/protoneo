@@ -84,20 +84,18 @@ onBeforeUnmount(() => {
 
 .line {
   fill: none;
-  stroke: var(--pn-signal);
+  stroke: var(--pn-accent);
   stroke-width: 1.5;
-  stroke-dasharray: 400;
-  stroke-dashoffset: 400;
-  animation: draw 160ms var(--pn-ease) forwards;
 }
 
 circle {
-  fill: var(--pn-signal);
+  fill: var(--pn-accent);
 }
 
-@keyframes draw {
-  to {
-    stroke-dashoffset: 0;
+@media (max-width: 960px) {
+  .pn-connector {
+    display: none;
   }
 }
+
 </style>

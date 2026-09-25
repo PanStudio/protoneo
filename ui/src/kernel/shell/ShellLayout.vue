@@ -109,7 +109,7 @@ watch(() => route.fullPath, () => (drawer.value = false))
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 48px;
+    height: 56px;
     padding: 0 12px;
     padding-top: env(safe-area-inset-top, 0px);
     border-bottom: 1px solid var(--pn-border);
@@ -119,8 +119,8 @@ watch(() => route.fullPath, () => (drawer.value = false))
   .burger {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 42px;
+    height: 42px;
     border: 0;
     background: none;
     color: var(--pn-text);

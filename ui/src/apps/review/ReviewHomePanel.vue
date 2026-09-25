@@ -81,7 +81,7 @@ onMounted(() => {
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 36px;
 }
 
 .top {
@@ -96,7 +96,7 @@ onMounted(() => {
   min-width: min(100%, 360px);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
 }
 
 h1 {
@@ -132,7 +132,7 @@ h1 {
   grid-template-columns: minmax(0, 1fr) auto 130px 160px 90px;
   gap: 16px;
   align-items: center;
-  padding: 12px 0;
+  padding: 18px 0;
   border-bottom: 1px solid var(--pn-border);
   cursor: pointer;
 }
@@ -159,7 +159,7 @@ h1 {
 
 .cells {
   display: flex;
-  gap: 2px;
+  gap: 5px;
 }
 
 .label {
@@ -173,15 +173,15 @@ h1 {
 
 .programs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   border-left: 1px solid var(--pn-border);
 }
 
 .prog {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
+  gap: 6px;
+  padding: 20px;
   border-right: 1px solid var(--pn-border);
   border-bottom: 1px solid var(--pn-border);
   color: var(--pn-text);
@@ -201,13 +201,13 @@ h1 {
 .tags {
   display: flex;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .tag {
   font-size: var(--pn-text-xs);
   border: 1px solid var(--pn-border);
-  padding: 1px 6px;
+  padding: 3px 7px;
   color: var(--pn-text-muted);
 }
 

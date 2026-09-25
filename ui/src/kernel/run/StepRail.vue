@@ -90,13 +90,13 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
 
 .n {
   color: var(--pn-text-faint);
-  font-size: 11px;
+  font-size: var(--pn-text-xs);
 }
 
 .st {
   margin-left: auto;
   text-transform: none;
-  font-size: 11.5px;
+  font-size: var(--pn-text-xs);
 }
 
 .turn {
@@ -180,7 +180,7 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  font-size: 11.5px;
+  font-size: var(--pn-text-xs);
 }
 
 .okc {

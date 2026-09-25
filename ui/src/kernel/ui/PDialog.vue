@@ -39,7 +39,7 @@ onMounted(() => sync(open.value))
 
 <style scoped>
 .pn-dialog {
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw - 24px);
   max-height: calc(100vh - 48px);
   padding: 0;
   border: 1px solid var(--pn-border-strong);
@@ -56,7 +56,7 @@ onMounted(() => sync(open.value))
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 20px 0;
+  padding: 24px 28px 0;
 }
 
 .title {
@@ -65,7 +65,7 @@ onMounted(() => sync(open.value))
 }
 
 .body {
-  padding: 12px 20px 20px;
+  padding: 20px 28px 28px;
   overflow: auto;
 }
 
@@ -73,7 +73,7 @@ onMounted(() => sync(open.value))
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: 12px 20px;
+  padding: 16px 28px;
   border-top: 1px solid var(--pn-border);
   background: var(--pn-surface-muted);
 }

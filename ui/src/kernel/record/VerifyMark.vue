@@ -25,7 +25,7 @@ const mark = computed(() => LABELS[props.status ?? ''] ?? null)
   align-items: center;
   height: 17px;
   padding: 0 5px;
-  font: 500 10px/1 var(--pn-font-mono);
+  font: 500 var(--pn-label-size)/1 var(--pn-font-mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;

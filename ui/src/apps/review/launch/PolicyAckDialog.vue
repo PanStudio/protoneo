@@ -48,7 +48,7 @@ function confirm(): void {
 
 .text {
   font-family: var(--pn-font-read);
-  font-size: 15.5px;
+  font-size: var(--pn-read-size);
   line-height: 1.55;
 }
 

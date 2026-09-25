@@ -61,7 +61,7 @@ async function create(): Promise<void> {
 .step { display: flex; gap: 14px; align-items: flex-start; }
 .step h2 { font-size: var(--pn-text-lg); }
 .step p { margin-top: 6px; color: var(--pn-text-muted); font-size: var(--pn-text-sm); }
-.number { color: var(--pn-signal); font: 500 var(--pn-text-sm) var(--pn-font-mono); padding-top: 3px; }
+.number { color: var(--pn-accent); font: 500 var(--pn-text-sm) var(--pn-font-mono); padding-top: 3px; }
 .selection, .mode { display: flex; align-items: flex-start; gap: 10px; color: var(--pn-text-muted); font-size: var(--pn-text-sm); overflow-wrap: anywhere; }
 .mode { flex-direction: column; }
 .error { color: var(--pn-danger); font-size: var(--pn-text-sm); }

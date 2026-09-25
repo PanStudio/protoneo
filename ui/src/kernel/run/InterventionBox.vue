@@ -105,7 +105,7 @@ textarea {
 }
 
 .to legend {
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 

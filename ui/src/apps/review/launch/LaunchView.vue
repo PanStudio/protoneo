@@ -203,15 +203,15 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
 <style scoped>
 .launch {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 32px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 40px;
   align-items: start;
 }
 
 .steps {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 36px;
   min-width: 0;
 }
 
@@ -233,11 +233,11 @@ h2 {
 .n {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   background: var(--pn-text);
   color: var(--pn-on-strong);
-  font: 600 12px var(--pn-font-mono);
+  font: 600 var(--pn-text-xs) var(--pn-font-mono);
 }
 
 .library {
@@ -260,7 +260,7 @@ h2 {
 
 .src {
   align-items: center;
-  padding: 8px 12px;
+  padding: 12px 16px;
   font-size: var(--pn-text-sm);
 }
 
@@ -280,7 +280,7 @@ h2 {
 .roles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 6px;
+  gap: 12px;
 }
 
 .col {
@@ -303,7 +303,7 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px;
+  padding: 24px;
   border: 1px solid var(--pn-border-strong);
   background: var(--pn-surface);
 }

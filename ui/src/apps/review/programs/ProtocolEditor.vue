@@ -113,7 +113,7 @@ function num(v: unknown, d: number): number {
   height: 20px;
   background: var(--pn-text);
   color: var(--pn-on-strong);
-  font-size: 11px;
+  font-size: var(--pn-text-xs);
 }
 
 .col {
@@ -153,7 +153,7 @@ function num(v: unknown, d: number): number {
 
 .raw {
   font-family: var(--pn-font-mono);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   padding: 12px;
   background: var(--pn-surface-muted);
   overflow: auto;

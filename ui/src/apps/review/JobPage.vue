@@ -134,13 +134,23 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
 
 <style scoped>
 .pad {
-  margin: 24px 32px;
+  margin: 32px 40px;
 }
 
 .banner {
-  margin: 12px 32px 0;
-  padding: 8px 12px;
+  margin: 16px 40px 0;
+  padding: 12px 16px;
   font-size: var(--pn-text-sm);
+}
+
+@media (max-width: 700px) {
+  .pad {
+    margin: 24px 20px;
+  }
+
+  .banner {
+    margin: 12px 20px 0;
+  }
 }
 
 .banner.bad {

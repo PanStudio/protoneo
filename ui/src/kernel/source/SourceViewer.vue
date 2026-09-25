@@ -194,7 +194,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: var(--pn-space-2);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 
@@ -205,8 +205,8 @@ onBeforeUnmount(() => {
 
 .z {
   font: inherit;
-  width: 24px;
-  height: 24px;
+  width: 36px;
+  height: 36px;
   border: 1px solid var(--pn-border-strong);
   border-radius: var(--pn-radius);
   background: var(--pn-surface);

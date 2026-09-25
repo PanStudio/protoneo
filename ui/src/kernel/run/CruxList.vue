@@ -132,7 +132,7 @@ h3 {
 }
 
 .spread {
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 

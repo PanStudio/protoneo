@@ -47,10 +47,10 @@ onBeforeUnmount(() => {
 
 .list {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   z-index: 30;
-  min-width: 200px;
-  padding: 4px;
+  min-width: 232px;
+  padding: 6px;
   background: var(--pn-surface-raised);
   border: 1px solid var(--pn-border-strong);
   box-shadow: var(--pn-shadow);
@@ -72,7 +72,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 8px 10px;
+  min-height: 42px;
+  padding: 10px 12px;
   border: 0;
   background: none;
   color: var(--pn-text);
