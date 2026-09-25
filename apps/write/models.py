@@ -1,0 +1,101 @@
+"""Public, durable models for Write sessions and turns."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+WriteStatus = Literal["pending", "running", "completed", "failed", "cancelled"]
+
+
+class Session(BaseModel):
+    session_id: str
+    workspace_path: str
+    active_file: str
+    origin_review_run_id: str | None = None
+    agent_session_id: str | None = None
+    created_at: str
+    updated_at: str
+
+
+class Turn(BaseModel):
+    turn_id: str
+    session_id: str
+    task_prompt: str
+    weakness_ids: list[str] = []
+    agent_target_id: str = ""
+    agent_model_id: str = ""
+    model_locality: str = ""
+    expected_file_sha256: str | None = None
+    status: WriteStatus
+    agent_session_id: str | None = None
+    exit_code: int | None = None
+    outcome: str | None = None
+    diff_text: str = ""
+    changed_files: list[str] = []
+    error: str | None = None
+    created_at: str
+    completed_at: str | None = None
+
+
+class WriteEvent(BaseModel):
+    event_id: int
+    turn_id: str
+    body: dict[str, Any]
+    created_at: str
+
+
+class Verification(BaseModel):
+    verification_id: str
+    session_id: str
+    turn_id: str
+    source_id: str
+    review_job_id: str
+    review_run_id: str
+    created_at: str
+
+
+class CreateSession(BaseModel):
+    workspace_path: str = Field(min_length=1)
+    active_file: str = Field(min_length=1)
+    origin_review_run_id: str | None = None
+
+
+class CreateTurn(BaseModel):
+    session_id: str
+    task: str = Field(min_length=1, max_length=16000)
+
+
+class FromReview(BaseModel):
+    session_id: str
+    run_id: str
+    weakness_ids: list[str] = Field(min_length=1, max_length=20)
+    expected_file_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class DiffView(BaseModel):
+    turn_id: str
+    changed_files: list[str]
+    diff_text: str
+
+
+class StreamEnd(BaseModel):
+    turn_id: str
+    status: WriteStatus
+
+
+class BrowseEntry(BaseModel):
+    name: str
+    path: str
+
+
+class BrowseResult(BaseModel):
+    path: str | None
+    parent: str | None
+    directories: list[BrowseEntry]
+    files: list[BrowseEntry]
+
+
+class VerifyRequest(BaseModel):
+    program_id: Literal["self_check", "advisor_feedback"] = "self_check"
