@@ -6,7 +6,6 @@ import {
   type RouterHistory,
 } from 'vue-router'
 import { TOKEN_PARAM } from './api/auth'
-import { LEGACY_PREFIX } from './paths'
 import type { AppRegistry } from './shell/registry'
 
 export const UNAUTHORIZED_ROUTE = 'unauthorized'
@@ -22,14 +21,15 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
         {
           path: 'runs/:runId',
           name: 'run',
-          component: () => import('./run/RunConsole.vue'),
+          component: () => import('./run/RunPage.vue'),
           props: (route) => ({ runId: String(route.params.runId) }),
         },
+        { path: 'settings', name: 'settings', component: () => import('./settings/SettingsPage.vue') },
         { path: 'sources', name: 'sources', component: () => import('./source/SourcesPage.vue') },
         {
           path: 'sources/:sourceId',
           name: 'source',
-          component: () => import('./source/SourceViewer.vue'),
+          component: () => import('./source/SourcePage.vue'),
           props: (route) => ({
             sourceId: String(route.params.sourceId),
             focusSpanId: typeof route.query.span === 'string' ? route.query.span : null,
@@ -43,16 +43,6 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
       path: '/unauthorized',
       name: UNAUTHORIZED_ROUTE,
       component: () => import('./shell/UnauthorizedPage.vue'),
-    },
-    {
-      // The legacy UI is a separate Vue app; reaching it needs a full page load.
-      path: `${LEGACY_PREFIX}/:rest(.*)*`,
-      name: 'legacy',
-      component: () => import('./shell/NotFoundPage.vue'),
-      beforeEnter: (to) => {
-        window.location.assign(to.fullPath)
-        return false
-      },
     },
   ]
   return createRouter({ history, routes })

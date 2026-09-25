@@ -15,6 +15,9 @@ __all__ = [
     "Conflict",
     "ContextBudgetExceeded",
     "ContractViolation",
+    "GatewayUnavailable",
+    "LoginFailed",
+    "LoginRequired",
     "NotFound",
     "ProtoNeoError",
     "ValidationFailed",
@@ -101,3 +104,27 @@ class ContractViolation(ProtoNeoError):
     def __init__(self, messages: list[str], **extra: Any) -> None:
         self.messages = list(messages)
         super().__init__("; ".join(self.messages), messages=self.messages, **extra)
+
+
+class LoginRequired(ProtoNeoError):
+    """A model route needs a subscription login that is missing or no longer valid."""
+
+    type_uri = _URI + "login-required"
+    title = "Login required"
+    status = 409
+
+
+class LoginFailed(ProtoNeoError):
+    """A subscription login flow could not be completed."""
+
+    type_uri = _URI + "login-failed"
+    title = "Login failed"
+    status = 400
+
+
+class GatewayUnavailable(ProtoNeoError):
+    """The server started without a usable model gateway."""
+
+    type_uri = _URI + "gateway-unavailable"
+    title = "Gateway unavailable"
+    status = 503

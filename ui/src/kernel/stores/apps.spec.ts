@@ -36,13 +36,13 @@ describe('mergeApps', () => {
 
     expect(merged).toEqual([
       // Server label and icon win; the route comes from the build.
-      { name: 'review', label: 'Reviews', icon: 'history', description: 'review app', version: '0.3.0', to: '/review', served: true },
+      { name: 'review', label: 'Reviews', icon: 'history', description: 'review app', version: '0.3.0', to: '/review', served: true, links: [], home: null },
       // No UI plugin: listed, not navigable.
-      { name: 'headless', label: 'HEADLESS', icon: 'app', description: 'headless app', version: '0.3.0', to: null, served: false },
+      { name: 'headless', label: 'HEADLESS', icon: 'app', description: 'headless app', version: '0.3.0', to: null, served: false, links: [], home: null },
       // Served with a UI plugin, but this build ships no routes for it.
-      { name: 'server_only', label: 'Server only', icon: 'nope', description: 'server_only app', version: '0.3.0', to: null, served: true },
+      { name: 'server_only', label: 'Server only', icon: 'nope', description: 'server_only app', version: '0.3.0', to: null, served: true, links: [], home: null },
       // In the build but not on the server.
-      { name: 'decision', label: 'Decision', icon: 'scale', description: '', version: null, to: null, served: false },
+      { name: 'decision', label: 'Decision', icon: 'scale', description: '', version: null, to: null, served: false, links: [], home: null },
     ])
   })
 })

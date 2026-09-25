@@ -1,0 +1,66 @@
+// Why a participant is speaking now, read from the ledger: the open items
+// addressed to them (challenges, questions, corrections) that their turn is
+// expected to answer. Pure, so the console can show it without guessing.
+import type { LedgerEntry } from './adapters'
+import type { TimelineStep } from './feed'
+
+export interface SpeakingNow {
+  turnId: string
+  participantId: string
+  kind: string
+  phase: string
+  /** Open items addressed to the speaker, newest first. */
+  addressed: LedgerEntry[]
+}
+
+const ASKING = new Set(['challenge', 'question', 'correction'])
+
+export function phaseName(step: TimelineStep): string {
+  const last = step.protocolPath.split('/').pop() ?? ''
+  return (last.includes(':') ? last.slice(last.indexOf(':') + 1) : last).replace(/_/g, ' ')
+}
+
+export function speakingNow(steps: readonly TimelineStep[], ledger: readonly LedgerEntry[]): SpeakingNow | null {
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const step = steps[i]!
+    const turn = [...step.turns].reverse().find((t) => t.status === 'running' || t.status === 'awaiting_human')
+    if (!turn) continue
+    const answered = new Set(ledger.filter((e) => e.speaker === turn.participantId).flatMap((e) => e.targets))
+    const addressed = ledger
+      .filter((e) => ASKING.has(e.kind) && e.addressedTo.includes(turn.participantId) && !answered.has(e.eventId) && e.valid !== false)
+      .sort((a, b) => b.seq - a.seq)
+    return { turnId: turn.turnId, participantId: turn.participantId, kind: turn.kind, phase: phaseName(step), addressed }
+  }
+  return null
+}
+
+/** Ledger seq ranges per step, for phase bands on the stance chart. */
+export function phaseRanges(
+  steps: readonly TimelineStep[],
+  eventsByTurn: Readonly<Record<string, LedgerEntry[]>>,
+  maxSeq: number,
+): { label: string; from: number; to: number }[] {
+  // Each band starts at its step's first event and runs to the next step's
+  // first event; late turns filed under an early step (report writing) do
+  // not stretch its band.
+  const starts = steps
+    .map((step) => {
+      const seqs = step.turns.flatMap((t) => (eventsByTurn[t.turnId] ?? []).map((e) => e.seq))
+      return seqs.length ? { label: phaseName(step), at: Math.min(...seqs) } : null
+    })
+    .filter((x): x is { label: string; at: number } => x !== null)
+    .sort((a, b) => a.at - b.at)
+  return starts.map((s, i) => ({ label: s.label, from: i === 0 ? 0 : s.at, to: starts[i + 1]?.at ?? maxSeq }))
+}
+
+/** Citation checks across the ledger, for the verification meter. */
+export function citationTally(ledger: readonly LedgerEntry[]): { verified: number; unverified: number; other: number } {
+  const t = { verified: 0, unverified: 0, other: 0 }
+  for (const e of ledger)
+    for (const c of e.citations) {
+      if (c.status === 'verified') t.verified++
+      else if (c.status === 'unverified' || c.status === 'contradicted') t.unverified++
+      else t.other++
+    }
+  return t
+}

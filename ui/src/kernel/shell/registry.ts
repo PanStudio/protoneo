@@ -1,8 +1,19 @@
 // Contract between the kernel shell and app UIs. Apps export a static registry
 // (src/apps/apps.ts) of these entries; main.ts hands it to the kernel, which
 // never imports app code itself.
+import type { Component } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
 import type { AppManifest } from '../api/types'
+
+/** A page an app lists under its entry in the sidebar. */
+export interface AppNavLink {
+  label: string
+  to: string
+  icon: string
+}
+
+/** Lazily loaded panel an app contributes to the kernel home page. */
+export type AppHomePanel = () => Promise<Component | { default: Component }>
 
 export interface AppUiEntry {
   /** Matches the server manifest `name`. */
@@ -12,6 +23,10 @@ export interface AppUiEntry {
   icon: string
   /** Route records with absolute paths. Components should be lazy imports. */
   routes: RouteRecordRaw[]
+  /** Sidebar links under the app entry. Defaults to the first route only. */
+  links?: readonly AppNavLink[]
+  /** Panel shown on the kernel home page while the app is served. */
+  home?: AppHomePanel
 }
 
 export type AppRegistry = readonly AppUiEntry[]
@@ -26,6 +41,8 @@ export interface NavApp {
   to: string | null
   /** The server lists the app and exposes a UI plugin for it. */
   served: boolean
+  links: readonly AppNavLink[]
+  home: AppHomePanel | null
 }
 
 function entryPath(entry: AppUiEntry | undefined): string | null {
@@ -51,6 +68,8 @@ export function mergeApps(manifests: readonly AppManifest[], registry: AppRegist
       version: manifest.version,
       to: served ? entryPath(entry) : null,
       served,
+      links: served && entry ? (entry.links ?? []) : [],
+      home: served && entry?.home ? entry.home : null,
     }
   })
   for (const entry of byName.values()) {
@@ -62,6 +81,8 @@ export function mergeApps(manifests: readonly AppManifest[], registry: AppRegist
       version: null,
       to: null,
       served: false,
+      links: [],
+      home: null,
     })
   }
   return merged

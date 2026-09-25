@@ -1,138 +1,125 @@
 <script setup lang="ts">
+// Kernel home: each served app contributes its own panel (primary action,
+// recent work), the kernel adds readiness and runs that need attention.
+import { computed, defineAsyncComponent, onMounted } from 'vue'
+import ReadinessPanel from '../settings/ReadinessPanel.vue'
 import { useAppsStore } from '../stores/apps'
-import AppIcon from './AppIcon.vue'
+import { useRunsStore } from '../stores/runs'
+import PEmpty from '../ui/PEmpty.vue'
+import PPage from '../ui/PPage.vue'
+import PSkeleton from '../ui/PSkeleton.vue'
+import PStatus from '../ui/PStatus.vue'
+import { formatWhen } from '../ui/status'
 
 const appsStore = useAppsStore()
+const runs = useRunsStore()
+
+const panels = computed(() =>
+  appsStore.nav.filter((a) => a.home).map((a) => ({ name: a.name, component: defineAsyncComponent(a.home!) })),
+)
+const attention = computed(() =>
+  runs.items.filter((r) => ['paused', 'failed', 'awaiting_human', 'interrupted'].includes(r.status)).slice(0, 5),
+)
+
+onMounted(() => {
+  if (runs.status === 'idle') void runs.load({})
+})
 </script>
 
 <template>
-  <div class="home">
-    <section class="section">
-      <h1>ProtoNeo</h1>
-      <p class="lead">Structured deliberation runs with auditable records.</p>
-    </section>
-
-    <section class="section" aria-labelledby="apps-heading">
-      <h2 id="apps-heading">Applications</h2>
-      <p v-if="appsStore.status === 'loading'" class="muted">Loading applications.</p>
-      <p v-else-if="appsStore.status === 'error'" class="error">
-        Could not load applications: {{ appsStore.error?.message }}
-        <button type="button" class="retry" @click="appsStore.load()">Retry</button>
-      </p>
-      <p v-else-if="appsStore.status === 'ready' && appsStore.all.length === 0" class="muted">
-        No applications are installed on this server.
-      </p>
-      <ul v-if="appsStore.all.length > 0" class="app-list">
-        <li v-for="app in appsStore.all" :key="app.name" class="app-card">
-          <div class="app-head">
-            <AppIcon :name="app.icon" :size="18" />
-            <RouterLink v-if="app.to" :to="app.to" class="app-name">{{ app.label }}</RouterLink>
-            <span v-else class="app-name">{{ app.label }}</span>
-            <span v-if="app.version" class="version">{{ app.version }}</span>
-          </div>
-          <p v-if="app.description" class="muted">{{ app.description }}</p>
-          <p v-if="!app.served" class="note">Not enabled on this server.</p>
-          <p v-else-if="!app.to" class="note">This build has no interface for this application.</p>
-        </li>
-      </ul>
-    </section>
-
-    <section class="section" aria-labelledby="runs-heading">
-      <h2 id="runs-heading">Runs</h2>
-      <p class="muted"><RouterLink to="/runs">Browse all runs</RouterLink> and open one to follow it live.</p>
-    </section>
-  </div>
+  <PPage wide>
+    <div class="home">
+      <div class="main">
+        <PSkeleton v-if="appsStore.status === 'loading' || appsStore.status === 'idle'" :lines="6" />
+        <PEmpty v-else-if="appsStore.status === 'error'" title="Could not load applications" tone="bad" icon="alert">
+          {{ appsStore.error?.message }}
+          <template #actions><button type="button" class="retry" @click="appsStore.load()">Retry</button></template>
+        </PEmpty>
+        <PEmpty v-else-if="panels.length === 0" title="No application is enabled on this server" icon="app">
+          Runs and sources are still available from the sidebar.
+        </PEmpty>
+        <component :is="p.component" v-for="p in panels" :key="p.name" />
+      </div>
+      <aside class="side">
+        <ReadinessPanel />
+        <section v-if="attention.length" class="attention" aria-labelledby="att-h">
+          <h2 id="att-h">Needs you</h2>
+          <RouterLink v-for="r in attention" :key="r.runId" :to="`/runs/${r.runId}`" class="att">
+            <span class="t">{{ r.title || r.runId }}</span>
+            <span class="m"><PStatus :status="r.status" /><span class="pn-faint">{{ formatWhen(r.createdAt) }}</span></span>
+          </RouterLink>
+        </section>
+      </aside>
+    </div>
+  </PPage>
 </template>
 
 <style scoped>
 .home {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-6);
-}
-
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-3);
-}
-
-h1 {
-  font-size: 22px;
-}
-
-h2 {
-  font-size: 16px;
-}
-
-.lead,
-.muted {
-  margin: 0;
-  color: var(--pn-text-muted);
-}
-
-.error {
-  margin: 0;
-  color: var(--pn-danger);
-}
-
-.retry {
-  margin-left: var(--pn-space-2);
-  font: inherit;
-  padding: 2px var(--pn-space-3);
-  border: 1px solid var(--pn-border-strong);
-  border-radius: var(--pn-radius);
-  background: var(--pn-surface);
-  cursor: pointer;
-}
-
-.app-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--pn-space-4);
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 32px;
+  padding-top: 18px;
 }
 
-.app-card {
+.main {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-4);
-  background: var(--pn-surface);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius);
+  gap: 28px;
+  min-width: 0;
 }
 
-.app-card p {
-  margin: 0;
-}
-
-.app-head {
+.side {
   display: flex;
-  align-items: center;
-  gap: var(--pn-space-2);
+  flex-direction: column;
+  gap: 24px;
 }
 
-.app-name {
-  font-weight: 600;
+.attention {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--pn-border);
+  padding-top: 12px;
+}
+
+.attention h2 {
+  font-size: var(--pn-text-lg);
+  margin-bottom: 6px;
+}
+
+.att {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--pn-border);
   color: var(--pn-text);
 }
 
-a.app-name {
-  color: var(--pn-accent);
-  text-decoration: none;
+.att .t {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.version {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--pn-text-faint);
+.att .m {
+  display: flex;
+  gap: 10px;
+  font-size: var(--pn-text-sm);
 }
 
-.note {
-  font-size: 13px;
-  color: var(--pn-text-faint);
+.retry {
+  font: inherit;
+  border: 1px solid var(--pn-border-strong);
+  background: var(--pn-surface);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

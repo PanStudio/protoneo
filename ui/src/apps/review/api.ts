@@ -62,6 +62,13 @@ export interface ReportRef {
   status: string
 }
 
+export interface DecisionBrief {
+  criterionId: string
+  title: string
+  value: number | string | null
+  label: string | null
+}
+
 export interface Job {
   jobId: string
   programId: string
@@ -76,6 +83,7 @@ export interface Job {
   runError: string | null
   report: ReportRef | null
   reportError: string | null
+  decisions: DecisionBrief[]
 }
 
 type Json = Record<string, unknown>
@@ -164,6 +172,15 @@ export function toJob(raw: unknown): Job {
       ? { reportId: str(r.report_id), templateId: str(r.template_id), revision: typeof r.revision === 'number' ? r.revision : 0, status: str(r.status) }
       : null,
     reportError: strOrNull(o.report_error),
+    decisions: list(o.decisions).map((raw) => {
+      const d = obj(raw)
+      return {
+        criterionId: str(d.criterion_id),
+        title: str(d.title, str(d.criterion_id)),
+        value: typeof d.value === 'number' || typeof d.value === 'string' ? d.value : null,
+        label: strOrNull(d.label),
+      }
+    }),
   }
 }
 

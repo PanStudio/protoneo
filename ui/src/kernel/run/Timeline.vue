@@ -52,7 +52,6 @@ function tally(step: TimelineStep): string {
           <span v-if="phaseOf(step)" class="phase">{{ phaseOf(step) }}</span>
           <span class="pn-badge" :data-tone="statusTone(step.status)">{{ statusLabel(step.status) }}</span>
           <span class="tally">{{ tally(step) }}</span>
-          <span v-if="step.protocolPath" class="path">{{ step.protocolPath }}</span>
         </button>
         <div v-if="isOpen(step)" class="turns">
           <TurnCard
@@ -129,13 +128,13 @@ function tally(step: TimelineStep): string {
 
 .tally {
   color: var(--pn-text-muted);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 
 .path {
   margin-left: auto;
   font-family: var(--pn-font-mono);
-  font-size: 11px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-faint);
 }
 

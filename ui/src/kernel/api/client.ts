@@ -22,6 +22,11 @@ export interface ClientOptions {
 }
 
 export type UploadForm = FormData | Record<string, string | Blob>
+export interface StreamMessage {
+  event: string
+  id: string | null
+  data: string
+}
 
 type Op<M extends HttpMethod, P extends PathsWith<M>> = Operation<M, P>
 
@@ -46,6 +51,8 @@ export interface ApiClient {
   ): Promise<SuccessBody<Op<'post', P>>>
   /** Resolved URL for a GET path, for elements that fetch by themselves (PDF viewer, downloads). */
   url<P extends PathsWith<'get'>>(path: P, ...args: OptionsArg<Op<'get', P>, RequestOptions<Op<'get', P>>>): string
+  /** Authenticated fetch stream for server sent events. Stores consume and decode messages. */
+  stream<P extends PathsWith<'get'>>(path: P, options: RequestOptions<Op<'get', P>>): AsyncIterable<StreamMessage>
 }
 
 interface LooseOptions {
@@ -129,6 +136,56 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
       request(method, path, opts, opts.body === undefined ? undefined : JSON.stringify(opts.body))
   }
 
+  async function* stream(template: string, opts: LooseOptions = {}): AsyncGenerator<StreamMessage> {
+    const headers = new Headers({ Accept: 'text/event-stream' })
+    const token = options.auth?.bearer()
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+    let res: Response
+    try {
+      res = await doFetch(buildUrl(baseUrl, template, opts), {
+        method: 'GET', headers, credentials: 'same-origin', signal: opts.signal,
+      })
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
+      throw networkError(cause)
+    }
+    if (!res.ok) {
+      const error = new ApiError(await parseProblem(res))
+      if (error.isUnauthorized) options.onUnauthorized?.(error)
+      throw error
+    }
+    options.auth?.confirmed()
+    if (!res.body) throw networkError(new Error('The event stream has no body'))
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        buffer += decoder.decode(value, { stream: !done })
+        buffer = buffer.replace(/\r\n/g, '\n')
+        let boundary = buffer.indexOf('\n\n')
+        while (boundary >= 0) {
+          const frame = buffer.slice(0, boundary)
+          buffer = buffer.slice(boundary + 2)
+          const lines = frame.split('\n')
+          const data = lines.filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart())
+          if (data.length) {
+            yield {
+              event: lines.find((line) => line.startsWith('event:'))?.slice(6).trim() ?? 'message',
+              id: lines.find((line) => line.startsWith('id:'))?.slice(3).trim() ?? null,
+              data: data.join('\n'),
+            }
+          }
+          boundary = buffer.indexOf('\n\n')
+        }
+        if (done) break
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined)
+    }
+  }
+
   const loose = {
     get: (path: string, opts: LooseOptions = {}) => request('GET', path, opts),
     post: json('POST'),
@@ -136,6 +193,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     upload: (path: string, form: UploadForm, opts: LooseOptions = {}) =>
       request('POST', path, opts, toFormData(form)),
     url: (path: string, opts: LooseOptions = {}) => buildUrl(baseUrl, path, opts),
+    stream,
   }
   // The typed surface is enforced by the ApiClient signatures; the runtime
   // implementation is shared and untyped by design.

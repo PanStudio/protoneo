@@ -12,7 +12,6 @@
     "src/kernel/**/*.ts",
     "src/kernel/**/*.vue",
     "src/apps/**/*.ts",
-    "src/apps/**/*.vue",
-    "src/legacy/*.d.ts"
+    "src/apps/**/*.vue"
   ]
 }

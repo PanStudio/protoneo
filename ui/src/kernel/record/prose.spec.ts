@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import { inline, parseProse } from './prose'
+
+describe('parseProse', () => {
+  it('turns event ids and ranges into references', () => {
+    expect(inline('medians of 3 (e75–e78), see e6, e37.')).toEqual([
+      { t: 'text', text: 'medians of 3 (' },
+      { t: 'ref', ids: ['e75', 'e76', 'e77', 'e78'], label: 'e75–e78' },
+      { t: 'text', text: '), see ' },
+      { t: 'ref', ids: ['e6'], label: 'e6' },
+      { t: 'text', text: ', ' },
+      { t: 'ref', ids: ['e37'], label: 'e37' },
+      { t: 'text', text: '.' },
+    ])
+  })
+
+  it('reads span labels as span references', () => {
+    expect(inline('(abstract, s:003) and s:127-s:128.')).toEqual([
+      { t: 'text', text: '(abstract, ' },
+      { t: 'span', seq: 3, label: 's:003' },
+      { t: 'text', text: ') and ' },
+      { t: 'span', seq: 127, label: 's:127-s:128' },
+      { t: 'text', text: '.' },
+    ])
+  })
+
+  it('leaves words that merely start with e alone', () => {
+    expect(inline('the e-mail and e2e tests')).toEqual([{ t: 'text', text: 'the e-mail and e2e tests' }])
+  })
+
+  it('reads paragraphs, lists and headings, and never emits markup', () => {
+    const blocks = parseProse('## Plan\n\nFirst **fix** the claim.\nStill first.\n\n1. Report 2.40x (e41)\n2. Scope scaling\n\n- <script>x</script>')
+    expect(blocks.map((b) => b.type)).toEqual(['h', 'p', 'ol', 'ul'])
+    expect(blocks[1]).toEqual({
+      type: 'p',
+      inline: [
+        { t: 'text', text: 'First ' },
+        { t: 'b', text: 'fix' },
+        { t: 'text', text: ' the claim. Still first.' },
+      ],
+    })
+    const ol = blocks[2]
+    expect(ol?.type === 'ol' && ol.start).toBe(1)
+    expect(ol?.type === 'ol' && ol.items.length).toBe(2)
+    const ul = blocks[3]
+    expect(ul?.type === 'ul' && ul.items[0]).toEqual([{ t: 'text', text: '<script>x</script>' }])
+  })
+
+  it('keeps numbered items together across blank lines and preserves their starting number', () => {
+    expect(parseProse('4. First\n\n5) Second\n\n\n6. Third\n\nAfter')).toEqual([
+      {
+        type: 'ol',
+        start: 4,
+        items: [
+          [{ t: 'text', text: 'First' }],
+          [{ t: 'text', text: 'Second' }],
+          [{ t: 'text', text: 'Third' }],
+        ],
+      },
+      { type: 'p', inline: [{ t: 'text', text: 'After' }] },
+    ])
+  })
+
+  it('keeps bullet items together across blank lines without joining a different list', () => {
+    expect(parseProse('- First\n\n* Second\n\n\n• Third\n\n7. Numbered')).toEqual([
+      {
+        type: 'ul',
+        items: [
+          [{ t: 'text', text: 'First' }],
+          [{ t: 'text', text: 'Second' }],
+          [{ t: 'text', text: 'Third' }],
+        ],
+      },
+      { type: 'ol', start: 7, items: [[{ t: 'text', text: 'Numbered' }]] },
+    ])
+  })
+})

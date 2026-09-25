@@ -14,11 +14,18 @@ const props = defineProps<{
   roster: Roster
   /** Last ledger seq, so every line extends to "now". */
   maxSeq: number
+  /** Protocol phases as ledger seq ranges; drawn as labelled bands instead of seq ticks. */
+  phases?: readonly { label: string; from: number; to: number }[]
 }>()
 
-const W = 360
-const H = 150
-const M = { top: 10, right: 12, bottom: 22, left: 64 }
+const W = 320
+const H = 118
+const M = { top: 8, right: 8, bottom: 20, left: 72 }
+
+const PHASE_SHORT: Record<string, string> = { 'moderated debate': 'debate', independent: 'independent', synthesize: 'synthesis' }
+function shortPhase(label: string): string {
+  return PHASE_SHORT[label] ?? label
+}
 
 const charted = computed(() => props.trajectories.filter((t) => t.axis !== null))
 const uncharted = computed(() => props.trajectories.filter((t) => t.axis === null))
@@ -84,7 +91,7 @@ function current(t: CriterionTrajectory): { label: string; value: string; color:
 
 <template>
   <section class="pn-panel" aria-labelledby="stances-heading">
-    <h2 id="stances-heading">Stances</h2>
+    <h2 id="stances-heading">Positions over the deliberation</h2>
     <p v-if="trajectories.length === 0" class="pn-muted">This run has no criteria.</p>
     <p v-else-if="!hasStances" class="pn-muted">No stances recorded yet.</p>
     <div v-for="t in charted" :key="t.criterion.criterionId" class="chart">
@@ -97,7 +104,17 @@ function current(t: CriterionTrajectory): { label: string; value: string; color:
           <text v-for="tick in yTicks(t)" :key="`yl${tick.label}`" :x="M.left - 6" :y="tick.y" text-anchor="end" dominant-baseline="middle">
             {{ tick.label }}
           </text>
-          <text v-for="tick in xTicks" :key="`x${tick}`" :x="x(tick)" :y="H - 6" text-anchor="middle">{{ tick }}</text>
+          <template v-if="!phases?.length">
+            <text v-for="tick in xTicks" :key="`x${tick}`" :x="x(tick)" :y="H - 6" text-anchor="middle">{{ tick }}</text>
+          </template>
+        </g>
+        <g v-if="phases?.length" class="phases">
+          <template v-for="(ph, i) in phases" :key="ph.label + i">
+            <rect :x="x(ph.from)" :y="M.top" :width="Math.max(0, x(ph.to) - x(ph.from))" :height="H - M.top - M.bottom" :class="{ odd: i % 2 === 1 }" />
+            <text v-if="x(ph.to) - x(ph.from) >= 36" :x="(x(ph.from) + x(ph.to)) / 2" :y="H - 6" text-anchor="middle">
+              {{ shortPhase(ph.label) }}
+            </text>
+          </template>
         </g>
         <g v-for="s in t.series" :key="s.participantId" :style="{ color: roster.color(s.participantId) }">
           <path :d="path(t, s.points)" class="line" />
@@ -119,7 +136,7 @@ function current(t: CriterionTrajectory): { label: string; value: string; color:
     </div>
     <ul v-if="hasStances" class="legend" aria-label="Participants">
       <li v-for="s in legend" :key="s.participantId">
-        <span class="pn-dot" :style="{ background: roster.color(s.participantId) }" /> {{ s.label }}
+        <span class="pn-dot" :style="{ background: roster.color(s.participantId) }" /> {{ roster.short(s.participantId) }}
       </li>
     </ul>
   </section>
@@ -148,9 +165,19 @@ svg {
   stroke-width: 1;
 }
 
-.axis text {
-  font-size: 10px;
+.axis text,
+.phases text {
+  font-size: var(--pn-text-xs);
   fill: var(--pn-text-faint);
+  font-family: var(--pn-font);
+}
+
+.phases rect {
+  fill: transparent;
+}
+
+.phases rect.odd {
+  fill: var(--pn-surface-muted);
 }
 
 .line {
@@ -167,7 +194,7 @@ svg {
 }
 
 .note {
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 
 .current {
@@ -184,7 +211,7 @@ svg {
   display: flex;
   flex-wrap: wrap;
   gap: var(--pn-space-3);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 

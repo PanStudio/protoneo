@@ -1,0 +1,163 @@
+<script setup lang="ts">
+// Explore a run's record: the argument map over the ledger with kind
+// filters, the selected event with its quotes, and the full ledger table.
+import { computed, ref, watch } from 'vue'
+import type { CitationSelection } from '../run/adapters'
+import LedgerTable from '../run/LedgerTable.vue'
+import type { RunStore } from '../stores/run'
+import PEmpty from '../ui/PEmpty.vue'
+import PTabs from '../ui/PTabs.vue'
+import ArgumentMap from './ArgumentMap.vue'
+import { useRecord } from './context'
+import EventCard from './EventCard.vue'
+
+const props = defineProps<{ run: RunStore; focus?: string | null }>()
+const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
+const record = useRecord()
+
+const KINDS = [
+  { id: 'claim', label: 'Claims' },
+  { id: 'question', label: 'Questions' },
+  { id: 'challenge', label: 'Challenges' },
+  { id: 'answer', label: 'Answers' },
+  { id: 'support', label: 'Support' },
+  { id: 'concession', label: 'Concessions' },
+  { id: 'correction', label: 'Corrections' },
+  { id: 'stance', label: 'Scores' },
+  { id: 'decision', label: 'Decisions' },
+  { id: 'note', label: 'Notes' },
+]
+const kinds = ref(new Set(['claim', 'question', 'challenge', 'answer', 'support', 'concession', 'correction', 'decision', 'note']))
+const view = ref('map')
+const selected = ref<string | null>(props.focus ?? null)
+const entry = computed(() => (selected.value ? (props.run.ledger.find((e) => e.eventId === selected.value) ?? null) : null))
+const counts = computed(() => {
+  const m = new Map<string, number>()
+  for (const e of props.run.ledger) m.set(e.kind, (m.get(e.kind) ?? 0) + 1)
+  return m
+})
+const related = computed(() => {
+  const id = selected.value
+  if (!id) return []
+  return props.run.ledger.filter((e) => e.targets.includes(id) || (entry.value?.targets ?? []).includes(e.eventId))
+})
+
+function toggle(kind: string): void {
+  const next = new Set(kinds.value)
+  if (next.has(kind)) next.delete(kind)
+  else next.add(kind)
+  kinds.value = next
+}
+
+watch(() => props.focus, (f) => f && (selected.value = f))
+</script>
+
+<template>
+  <div class="explorer">
+    <PTabs v-model="view" label="Record views" :tabs="[{ id: 'map', label: 'Argument map' }, { id: 'ledger', label: 'Ledger', count: run.ledger.length }]" />
+    <PEmpty v-if="!run.ledger.length" title="The ledger is empty" icon="graph">Events appear here as the panel speaks.</PEmpty>
+    <template v-else-if="view === 'map'">
+      <div class="filters">
+        <button v-for="k in KINDS" :key="k.id" type="button" :class="['chip', { on: kinds.has(k.id) }]" :disabled="!counts.get(k.id)" @click="toggle(k.id)">
+          {{ k.label }} <span class="pn-mono">{{ counts.get(k.id) ?? 0 }}</span>
+        </button>
+        <span class="legend pn-faint">● claim ▼ question ▲ challenge ■ answer ◆ concession ▮ decision · hollow: quote failed the check</span>
+      </div>
+      <ArgumentMap v-if="record" :entries="run.ledger" :roster="record.roster" :kinds="kinds" :selected="selected" @select="selected = $event" />
+      <div class="detail">
+        <p v-if="!entry" class="pn-faint">Select an event to read it, its quotes, and what it answers or what answers it.</p>
+        <template v-else>
+          <EventCard :entry="entry" />
+          <div v-if="related.length" class="related">
+            <span class="pn-label">Connected events</span>
+            <button v-for="r in related" :key="r.eventId" type="button" class="rel" @click="selected = r.eventId">
+              <span class="pn-mono">{{ r.eventId }}</span>
+              <span :style="{ color: record?.roster.color(r.speaker) }">{{ record?.roster.short(r.speaker) }}</span>
+              <span class="pn-faint">{{ r.kind }}</span>
+              <span class="t">{{ r.text }}</span>
+            </button>
+          </div>
+        </template>
+      </div>
+    </template>
+    <LedgerTable v-else-if="record" :entries="run.ledger" :roster="record.roster" :criteria="run.criteria" :highlight="selected" @citation="emit('citation', $event)" />
+  </div>
+</template>
+
+<style scoped>
+.explorer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.chip {
+  border: 1px solid var(--pn-border);
+  background: var(--pn-surface);
+  color: var(--pn-text-muted);
+  padding: 3px 8px;
+  font: 400 var(--pn-text-sm) var(--pn-font);
+  cursor: pointer;
+}
+
+.chip.on {
+  border-color: var(--pn-text);
+  color: var(--pn-text);
+}
+
+.chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.legend {
+  margin-left: auto;
+  font-size: var(--pn-text-xs);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 820px;
+  padding: 14px 16px;
+  border: 1px solid var(--pn-border);
+  background: var(--pn-surface);
+}
+
+.related {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rel {
+  display: grid;
+  grid-template-columns: 44px 90px 90px minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: 400 var(--pn-text-sm) var(--pn-font);
+  color: var(--pn-text);
+  cursor: pointer;
+}
+
+.rel:hover {
+  background: var(--pn-surface-muted);
+}
+
+.t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

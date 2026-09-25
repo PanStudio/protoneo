@@ -193,7 +193,7 @@ legend {
 
 .hint {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 
@@ -203,7 +203,7 @@ legend {
 }
 
 .msg {
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 
 .item {
@@ -215,7 +215,7 @@ legend {
 .remove,
 .add {
   align-self: flex-start;
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 
 textarea {
@@ -224,6 +224,6 @@ textarea {
 
 .mono {
   font-family: var(--pn-font-mono);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 </style>

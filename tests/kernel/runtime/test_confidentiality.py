@@ -5,10 +5,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 
 from protoneo.core.errors import ConfidentialityViolation
 from protoneo.core.spec import RunSpec
+from protoneo.llm.auth_store import AuthStore
+from protoneo.llm.codex_oauth import CodexAuth
+from protoneo.llm.gateway_codex import CodexGateway
+from protoneo.llm.gateway_composite import CompositeGateway
 from protoneo.llm.testing import ScriptedLLM, default_model_info
 from protoneo.tools.base import ToolContext, ToolResult, ToolSpec
 from protoneo.tools.registry import default_tool_registry
@@ -56,4 +61,23 @@ async def test_network_tool_in_confidential_spec_is_rejected(kit: Any, tmp_path:
     with pytest.raises(ConfidentialityViolation):
         await h.svc.create(spec, app="generic")
     assert await h.store.runs.list() == []
+    await h.close()
+
+
+async def test_subscription_route_in_confidential_spec_is_rejected(
+    kit: Any, tmp_path: Path
+) -> None:
+    """``codex/`` routes run on OpenAI's cloud, so the composite gateway reports them cloud."""
+    offline = httpx.MockTransport(lambda request: httpx.Response(500))
+    codex = CodexGateway(CodexAuth(AuthStore(tmp_path), transport=offline), catalog=list)
+    llm = CompositeGateway(kit.scripted(), {"codex/": codex})
+    assert llm.capabilities("codex/gpt-5.4").locality == "cloud"
+    h = await kit.open(tmp_path / "protoneo.db", llm, ingest=False)
+    spec = _with_participant(kit.spec(kit.INDEPENDENT), model="codex/gpt-5.4")
+
+    with pytest.raises(ConfidentialityViolation, match="codex/gpt-5.4"):
+        await h.svc.create(spec, app="generic")
+    assert await h.store.runs.list() == []
+    standard = spec.model_copy(update={"confidentiality": "standard"})
+    assert (await h.svc.create(standard, app="generic")).status == "created"
     await h.close()

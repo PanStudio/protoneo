@@ -9,6 +9,8 @@ such as ``panel.technical``.
 ``resolve(role)`` returns a ``ModelBinding`` whose ``inference`` feeds
 ``gateway_litellm.thinking_controls`` directly. ``model_infos()`` gives the
 gateway the declared capabilities so they override discovery.
+Roles may bind ``codex/<model>`` routes, which the ChatGPT subscription
+adapter serves: they count as ``cloud`` and are not expected in discovery.
 ``order_conflicts`` is the pure check the runtime calls at run creation so a
 single-resident node never reloads a model it already swapped out.
 """
@@ -30,6 +32,7 @@ from protoneo.llm.types import ModelCapability, ModelInfo, ModelTier
 __all__ = ["Lineup", "LineupModel", "LineupNode", "ModelBinding"]
 
 DEFAULT_MAX_TOKENS = 8192
+SUBSCRIPTION_PREFIXES = ("codex/",)
 _OFF_EFFORTS = frozenset({"", "none", "off"})
 _CAPABILITY_FLAGS: dict[str, ModelCapability] = {
     "tools": ModelCapability.FUNCTION_CALLING,
@@ -95,6 +98,11 @@ class ModelBinding(_Strict):
     capabilities: frozenset[ModelCapability]
     inference: InferenceParams
     thinking: bool
+
+
+def _subscription(route: str) -> bool:
+    """Routes a subscription adapter serves, not the LiteLLM gateway."""
+    return route.startswith(SUBSCRIPTION_PREFIXES)
 
 
 def _deep_merge(base: Mapping[str, Any], top: Mapping[str, Any]) -> dict[str, Any]:
@@ -246,6 +254,7 @@ class Lineup(BaseModel):
 
         Lineup nodes are LAN hosts by declaration, so locality is
         ``lan`` and it overrides what discovery infers from the api_base.
+        Subscription routes are ``cloud``.
         """
         return {
             model.route: ModelInfo(
@@ -254,9 +263,9 @@ class Lineup(BaseModel):
                 family=model.family,
                 max_context=model.context_window,
                 capabilities=set(model.capabilities.as_set()),
-                locality="lan",
-                tier=ModelTier.LOCAL,
-                runtime_location="lan",
+                locality="cloud" if _subscription(model.route) else "lan",
+                tier=ModelTier.SUBSCRIPTION if _subscription(model.route) else ModelTier.LOCAL,
+                runtime_location="cloud" if _subscription(model.route) else "lan",
                 display_name=key,
             )
             for key, model in self.models.items()
@@ -269,7 +278,7 @@ class Lineup(BaseModel):
         problems += [
             f"model {key!r} route {model.route!r} is not served by the gateway"
             for key, model in self.models.items()
-            if model.route not in available
+            if model.route not in available and not _subscription(model.route)
         ]
         return problems
 

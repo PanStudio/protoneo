@@ -1,0 +1,218 @@
+<script setup lang="ts">
+// One program: its rubric, panel, deliberation and privacy. Custom programs
+// are edited in place and validated by the server; built-ins are cloned.
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ApiError } from '../../../kernel/api/problem'
+import { useSystemStore } from '../../../kernel/stores/system'
+import { useToastsStore } from '../../../kernel/stores/toasts'
+import PBadge from '../../../kernel/ui/PBadge.vue'
+import PButton from '../../../kernel/ui/PButton.vue'
+import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import PPage from '../../../kernel/ui/PPage.vue'
+import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
+import type { Casting } from '../api'
+import { kindLabel } from '../format'
+import CloneDialog from './CloneDialog.vue'
+import CriteriaEditor from './CriteriaEditor.vue'
+import PanelEditor from './PanelEditor.vue'
+import ProtocolEditor from './ProtocolEditor.vue'
+import { useProgramsStore, type Program, type ProgramInput } from './store'
+
+const props = defineProps<{ programId: string }>()
+const programs = useProgramsStore()
+const system = useSystemStore()
+const toasts = useToastsStore()
+const route = useRoute()
+const router = useRouter()
+
+const program = shallowRef<Program | null>(null)
+const casting = shallowRef<Casting | null>(null)
+const draft = ref<ProgramInput | null>(null)
+const error = ref<string | null>(null)
+const saveError = ref<string | null>(null)
+const saving = ref(false)
+const cloning = ref(false)
+const builtIn = computed(() => program.value?.source === 'built_in')
+const view = computed(() => draft.value ?? program.value)
+const lineupRoles = computed(() => (system.lineup?.roles ?? []).map((r) => r.role))
+
+async function load(): Promise<void> {
+  error.value = null
+  try {
+    program.value = await programs.get(props.programId)
+    casting.value = await programs.casting(props.programId).catch(() => null)
+    if (route.query.edit === '1' && !builtIn.value) startEdit()
+  } catch (cause) {
+    error.value = cause instanceof ApiError ? cause.message : String(cause)
+  }
+}
+
+function startEdit(): void {
+  if (program.value) draft.value = JSON.parse(JSON.stringify(program.value)) as ProgramInput
+  saveError.value = null
+}
+
+function cancel(): void {
+  draft.value = null
+  void router.replace({ query: {} })
+}
+
+async function save(): Promise<void> {
+  if (!draft.value) return
+  saving.value = true
+  saveError.value = null
+  try {
+    program.value = await programs.update(draft.value)
+    casting.value = await programs.casting(props.programId).catch(() => null)
+    draft.value = null
+    toasts.push('Program saved', 'ok')
+    void router.replace({ query: {} })
+  } catch (cause) {
+    saveError.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(() => {
+  if (system.status === 'idle') void system.load()
+  if (!programs.all.length) void programs.list()
+})
+watch(() => props.programId, load, { immediate: true })
+</script>
+
+<template>
+  <PPage :crumbs="[{ label: 'Programs', to: '/review/programs' }]" :title="view?.name ?? 'Program'">
+    <template v-if="view" #title>
+      <input v-if="draft" v-model="draft.name" class="pn-input name-input" aria-label="Program name" />
+      <h1 v-else class="title">{{ view.name }}</h1>
+    </template>
+    <template v-if="view" #meta>
+      <span>{{ kindLabel(view.kind) }}</span>
+      <PBadge :tone="view.confidentiality === 'confidential' ? 'strong' : 'warn'">
+        {{ view.confidentiality === 'confidential' ? 'Local models only' : 'Cloud models allowed' }}
+      </PBadge>
+      <PBadge v-if="builtIn">Built in</PBadge>
+      <span class="pn-mono pn-faint">{{ view.program_id }}</span>
+    </template>
+    <template v-if="program" #actions>
+      <template v-if="draft">
+        <PButton @click="cancel">Cancel</PButton>
+        <PButton variant="primary" icon="check" :loading="saving" @click="save">Save program</PButton>
+      </template>
+      <template v-else>
+        <PButton icon="copy" @click="cloning = true">Clone</PButton>
+        <PButton v-if="!builtIn" icon="edit" @click="startEdit">Edit</PButton>
+        <PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: program.program_id } }">Review with this program</PButton>
+      </template>
+    </template>
+
+    <PEmpty v-if="error" title="Could not load this program" tone="bad" icon="alert">{{ error }}</PEmpty>
+    <PSkeleton v-else-if="!view" :lines="8" />
+    <div v-else class="sections">
+      <p v-if="builtIn && !draft" class="note pn-muted">Built-in programs are read-only. Clone this one to change its rubric, panel or deliberation.</p>
+      <PEmpty v-if="saveError" title="The server did not accept these changes" tone="bad" icon="alert">{{ saveError }}</PEmpty>
+
+      <section>
+        <h2>Criteria <span class="pn-faint">{{ view.criteria.length }}</span></h2>
+        <CriteriaEditor v-if="draft" v-model="draft.criteria" editing />
+        <CriteriaEditor v-else :model-value="view.criteria" :editing="false" />
+      </section>
+
+      <section>
+        <h2>Panel <span class="pn-faint">{{ view.panel.length }} seats</span></h2>
+        <PanelEditor v-if="draft" v-model="draft.panel" editing :casting="casting" :lineup-roles="lineupRoles" :personas="programs.personas()" />
+        <PanelEditor v-else :model-value="view.panel" :editing="false" :casting="casting" :lineup-roles="lineupRoles" :personas="[]" />
+      </section>
+
+      <section>
+        <h2>Deliberation</h2>
+        <ProtocolEditor v-if="draft" v-model="draft.protocol" editing />
+        <ProtocolEditor v-else :model-value="view.protocol" :editing="false" />
+      </section>
+
+      <section>
+        <h2>Privacy</h2>
+        <div v-if="draft" class="privacy">
+          <label class="pn-choice" :class="{ 'is-selected': draft.confidentiality === 'confidential' }">
+            <input v-model="draft.confidentiality" type="radio" value="confidential" />
+            <span><b>Local models only</b><br /><span class="pn-muted">The engine refuses cloud models and external search at launch.</span></span>
+          </label>
+          <label class="pn-choice" :class="{ 'is-selected': draft.confidentiality === 'standard' }">
+            <input v-model="draft.confidentiality" type="radio" value="standard" />
+            <span><b>Cloud models allowed</b><br /><span class="pn-muted">Submissions may be sent to the cloud providers the lineup names.</span></span>
+          </label>
+          <label class="f"><span>Different model families required on the panel</span>
+            <input v-model.number="draft.min_model_families" class="pn-input" type="number" min="1" max="6" />
+          </label>
+        </div>
+        <p v-else class="pn-muted">
+          {{ view.confidentiality === 'confidential' ? 'Confidential. Only local and LAN models may take part, and external search is off.' : 'Standard. Cloud models may take part.' }}
+          The panel must span at least {{ view.min_model_families }} model {{ view.min_model_families === 1 ? 'family' : 'families' }}.
+        </p>
+      </section>
+    </div>
+    <CloneDialog v-if="cloning && program" :from="program" @close="cloning = false" />
+  </PPage>
+</template>
+
+<style scoped>
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  max-width: 1200px;
+}
+
+section h2 {
+  font-size: var(--pn-text-lg);
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--pn-text);
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+section h2 .pn-faint {
+  font-size: var(--pn-text-sm);
+  font-weight: 400;
+}
+
+.title {
+  font-size: var(--pn-text-xl);
+  letter-spacing: -0.02em;
+}
+
+.name-input {
+  font-size: var(--pn-text-xl);
+  font-weight: 600;
+  max-width: 640px;
+}
+
+.note {
+  font-size: var(--pn-text-sm);
+}
+
+.privacy {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 12px;
+}
+
+.f {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--pn-text-sm);
+  font-weight: 500;
+  max-width: 260px;
+}
+
+@media (max-width: 700px) {
+  .privacy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

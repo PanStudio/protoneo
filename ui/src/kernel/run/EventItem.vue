@@ -4,11 +4,16 @@
 import { computed } from 'vue'
 import { formatValue, type CitationSelection, type LedgerEntry } from './adapters'
 import { isFlagged, verificationLabel, verificationTone, type Roster } from './display'
+import EventRef from '../record/EventRef.vue'
 
 const props = withDefaults(defineProps<{ event: LedgerEntry; roster: Roster; showSpeaker?: boolean }>(), {
   showSpeaker: false,
 })
 const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
+// Citations that point at other ledger events render as event links; quotes
+// of the source stay as buttons that open the span.
+const refIds = computed(() => props.event.citations.filter((c) => !c.quote && !c.spanId && c.eventId).map((c) => c.eventId!))
+const quoted = computed(() => props.event.citations.filter((c) => c.quote || c.spanId))
 
 const flagged = computed(() => isFlagged(props.event.verification))
 const invalid = computed(() => props.event.valid === false)
@@ -36,8 +41,12 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
       <span class="seq">{{ event.eventId }}</span>
     </div>
     <p v-if="event.text" class="text">{{ event.text }}</p>
-    <ul v-if="event.citations.length > 0" class="cites">
-      <li v-for="(citation, i) in event.citations" :key="i">
+    <p v-if="refIds.length" class="refs">
+      <span class="pn-faint">Draws on</span>
+      <EventRef v-for="id in refIds" :key="id" :ids="[id]" :label="id" />
+    </p>
+    <ul v-if="quoted.length > 0" class="cites">
+      <li v-for="(citation, i) in quoted" :key="i">
         <button
           type="button"
           class="pn-cite"
@@ -81,7 +90,7 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
   flex-wrap: wrap;
   align-items: center;
   gap: var(--pn-space-2);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 
@@ -107,6 +116,14 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
 .text {
   margin: 0;
   white-space: pre-wrap;
+}
+
+.refs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--pn-text-xs);
 }
 
 .cites {

@@ -160,7 +160,7 @@ watch(
 }
 
 .count {
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 
 .filters {
@@ -234,7 +234,7 @@ td {
 
 .cites {
   margin-left: var(--pn-space-1);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 
