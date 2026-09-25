@@ -1,0 +1,18 @@
+{
+  "extends": "@vue/tsconfig/tsconfig.dom.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "types": ["vite/client", "node"]
+  },
+  "include": [
+    "env.d.ts",
+    "vite.config.ts",
+    "src/kernel/**/*.ts",
+    "src/kernel/**/*.vue",
+    "src/apps/**/*.ts",
+    "src/apps/**/*.vue",
+    "src/legacy/*.d.ts"
+  ]
+}
