@@ -1,0 +1,263 @@
+// Per-run store for the run console. It owns the run's event feed (WebSocket
+// with `after=seq` resume), the REST reads (run, turns, ledger, ledger state)
+// and the run actions. One store instance exists per run id, so several
+// consoles on the same run share one socket and one feed.
+import { defineStore } from 'pinia'
+import { computed, reactive, ref, shallowRef } from 'vue'
+import { connectRunEvents, type ConnectionState, type RunEventsConnection, type RunEventsOptions } from '../api/events'
+import { ApiError } from '../api/problem'
+import {
+  TERMINAL_RUN_STATUSES,
+  toLedgerEntry,
+  toPage,
+  toRunInfo,
+  toSnapshot,
+  toTurnDetail,
+  toTurnRow,
+  type LedgerEntry,
+  type LedgerSnapshot,
+  type RunInfo,
+  type TurnDetail,
+} from '../run/adapters'
+import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, resetTokens, timeline } from '../run/feed'
+import { stanceTrajectories } from '../run/stances'
+import { useKernelServices } from '../services'
+import type { LoadStatus } from './apps'
+
+export type RunAction = 'start' | 'pause' | 'resume' | 'cancel'
+
+export interface RunStoreOptions {
+  /** Replaces the WebSocket helper; tests pass a fake. */
+  connect?: (runId: string, options: RunEventsOptions) => RunEventsConnection
+}
+
+function asApiError(cause: unknown): ApiError {
+  if (cause instanceof ApiError) return cause
+  throw cause
+}
+
+/** Runs `task` once, and once more if it was requested again while running. */
+function coalesced(task: () => Promise<void>): () => Promise<void> {
+  let running: Promise<void> | null = null
+  let again = false
+  const loop = async () => {
+    do {
+      again = false
+      await task()
+    } while (again)
+    running = null
+  }
+  return () => {
+    if (running) {
+      again = true
+      return running
+    }
+    running = loop()
+    return running
+  }
+}
+
+function runStoreSetup(runId: string, options: RunStoreOptions) {
+  const { api } = useKernelServices()
+  const connectFn = options.connect ?? connectRunEvents
+
+  const run = shallowRef<RunInfo | null>(null)
+  const status = ref<LoadStatus>('idle')
+  const error = shallowRef<ApiError | null>(null)
+  const feed = reactive(createFeed())
+  const connection = ref<ConnectionState>('closed')
+  const ledger = shallowRef<LedgerEntry[]>([])
+  const snapshot = shallowRef<LedgerSnapshot | null>(null)
+  const snapshotError = shallowRef<ApiError | null>(null)
+  const turnDetails = reactive<Record<string, TurnDetail>>({})
+  const pendingAction = ref<RunAction | null>(null)
+  const actionError = shallowRef<ApiError | null>(null)
+  let socket: RunEventsConnection | null = null
+
+  const runStatus = computed(() => feed.status ?? run.value?.status ?? null)
+  const isTerminal = computed(() => runStatus.value !== null && TERMINAL_RUN_STATUSES.has(runStatus.value))
+  const criteria = computed(() => run.value?.criteria ?? [])
+  const participants = computed(() => run.value?.participants ?? [])
+  const steps = computed(() => timeline(feed))
+  const trajectories = computed(() => stanceTrajectories(criteria.value, participants.value, ledger.value))
+  const awaitingHuman = computed(() => Object.values(feed.turns).filter((t) => t.status === 'awaiting_human'))
+
+  async function loadRun(): Promise<void> {
+    run.value = toRunInfo(await api.get('/api/v1/runs/{id}', { path: { id: runId } }))
+  }
+
+  const refreshTurns = coalesced(async () => {
+    try {
+      const body = await api.get('/api/v1/runs/{id}/turns', { path: { id: runId } })
+      mergeTurnRows(feed, toPage(body, toTurnRow).items)
+    } catch (cause) {
+      error.value = asApiError(cause)
+    }
+  })
+
+  const refreshLedger = coalesced(async () => {
+    try {
+      const body = await api.get('/api/v1/runs/{id}/ledger', { path: { id: runId } })
+      ledger.value = toPage(body, toLedgerEntry).items.sort((a, b) => a.seq - b.seq)
+    } catch (cause) {
+      error.value = asApiError(cause)
+    }
+    try {
+      snapshot.value = toSnapshot(await api.get('/api/v1/runs/{id}/state', { path: { id: runId } }))
+      snapshotError.value = null
+    } catch (cause) {
+      snapshotError.value = asApiError(cause)
+    }
+  })
+
+  async function load(): Promise<void> {
+    status.value = 'loading'
+    error.value = null
+    try {
+      await loadRun()
+    } catch (cause) {
+      error.value = asApiError(cause)
+      status.value = 'error'
+      return
+    }
+    status.value = 'ready'
+    await Promise.all([refreshTurns(), refreshLedger()])
+  }
+
+  function onFrame(raw: Parameters<RunEventsOptions['onEvent']>[0]): void {
+    const frame = normalizeFrame(raw)
+    if (!frame) return
+    const ledgerBefore = feed.ledgerVersion
+    const result = applyFrame(feed, frame)
+    if (result === 'gap') {
+      // A skipped seq means the stream lost events. Resume from what we hold.
+      reconnect()
+      return
+    }
+    if (result !== 'applied' || !('seq' in frame)) return
+    if (feed.ledgerVersion !== ledgerBefore) void refreshLedger()
+    if (frame.type === 'turn_accepted' || frame.type === 'turn_failed') void refreshTurns()
+    if (TERMINAL_RUN_STATUSES.has(feed.status ?? '') && frame.type.startsWith('run_')) void loadRun().catch(() => {})
+  }
+
+  function connect(): void {
+    if (socket) return
+    let conn: RunEventsConnection | null = null
+    let ended = false
+    conn = connectFn(runId, {
+      after: feed.lastSeq,
+      onEvent: onFrame,
+      onState: (state) => {
+        connection.value = state
+        // The server resends each open turn's token tail on subscribe.
+        if (state === 'open') resetTokens(feed)
+        if (state === 'closed' || state === 'unauthorized') {
+          ended = true
+          if (conn && socket === conn) socket = null
+        }
+      },
+    })
+    if (!ended) socket = conn
+  }
+
+  function disconnect(): void {
+    const conn = socket
+    socket = null
+    conn?.close()
+  }
+
+  function reconnect(): void {
+    disconnect()
+    connect()
+  }
+
+  // Views attach while mounted; the socket lives while any view is attached.
+  let viewers = 0
+
+  function attach(live = true): void {
+    viewers += 1
+    if (status.value === 'idle' || status.value === 'error') void load()
+    if (live) connect()
+  }
+
+  function detach(): void {
+    viewers = Math.max(0, viewers - 1)
+    if (viewers === 0) disconnect()
+  }
+
+  async function control(action: RunAction): Promise<void> {
+    pendingAction.value = action
+    actionError.value = null
+    try {
+      const path = { path: { id: runId } }
+      const body =
+        action === 'start'
+          ? await api.post('/api/v1/runs/{id}/start', path)
+          : action === 'pause'
+            ? await api.post('/api/v1/runs/{id}/pause', path)
+            : action === 'resume'
+              ? await api.post('/api/v1/runs/{id}/resume', path)
+              : await api.post('/api/v1/runs/{id}/cancel', path)
+      if (body) run.value = { ...(run.value ?? toRunInfo(body)), status: toRunInfo(body).status }
+      if (!socket && !isTerminal.value) connect()
+    } catch (cause) {
+      actionError.value = asApiError(cause)
+    } finally {
+      pendingAction.value = null
+    }
+  }
+
+  async function loadTurn(turnId: string): Promise<TurnDetail> {
+    const detail = toTurnDetail(await api.get('/api/v1/runs/{id}/turns/{turn_id}', { path: { id: runId, turn_id: turnId } }))
+    turnDetails[turnId] = detail
+    return detail
+  }
+
+  async function respond(turnId: string, payload: Record<string, unknown>): Promise<void> {
+    await api.post('/api/v1/runs/{id}/turns/{turn_id}/response', { path: { id: runId, turn_id: turnId }, body: payload })
+  }
+
+  async function intervene(text: string, addressedTo: string[] = []): Promise<void> {
+    await api.post('/api/v1/runs/{id}/interventions', { path: { id: runId }, body: { text, addressed_to: addressedTo } })
+  }
+
+  return {
+    runId,
+    run,
+    status,
+    error,
+    feed,
+    connection,
+    ledger,
+    snapshot,
+    snapshotError,
+    turnDetails,
+    pendingAction,
+    actionError,
+    runStatus,
+    isTerminal,
+    criteria,
+    participants,
+    steps,
+    trajectories,
+    awaitingHuman,
+    load,
+    connect,
+    disconnect,
+    attach,
+    detach,
+    refreshLedger,
+    refreshTurns,
+    control,
+    loadTurn,
+    respond,
+    intervene,
+  }
+}
+
+/** The store for one run. Options apply only when the store is first created. */
+export function useRunStore(runId: string, options: RunStoreOptions = {}) {
+  return defineStore(`run:${runId}`, () => runStoreSetup(runId, options))()
+}
+
+export type RunStore = ReturnType<typeof useRunStore>

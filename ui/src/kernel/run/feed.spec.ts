@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { toTurnRow } from './adapters'
+import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, timeline, type FeedEvent } from './feed'
+
+describe('normalizeFrame', () => {
+  it('reads the server envelope, flat events and token frames', () => {
+    expect(normalizeFrame({ type: 'event', seq: 3, event_type: 'run_started', data: { a: 1 }, created_at: 'x' })).toEqual({
+      seq: 3,
+      type: 'run_started',
+      data: { a: 1 },
+      createdAt: 'x',
+    })
+    expect(normalizeFrame({ seq: 4, type: 'step_completed', status: 'ok', step_index: 0 })).toEqual({
+      seq: 4,
+      type: 'step_completed',
+      data: { status: 'ok', step_index: 0 },
+      createdAt: null,
+    })
+    expect(normalizeFrame({ type: 'token', turn_id: 't1', text: 'hi' })).toEqual({ type: 'token', turnId: 't1', text: 'hi' })
+    expect(normalizeFrame({ type: 'token', text: 'orphan' })).toBeNull()
+    expect(normalizeFrame({ type: 'event' })).toBeNull()
+  })
+})
+
+describe('timeline', () => {
+  const ev = (seq: number, type: string, data: Record<string, unknown>): FeedEvent => ({ seq, type, data, createdAt: null })
+
+  it('orders steps and keeps scheduled turn order, with REST fields merged in', () => {
+    const feed = createFeed()
+    applyFrame(feed, ev(1, 'step_started', { step_index: 0, protocol_path: 'sequence/0:independent', turn_ids: ['tb', 'ta'] }))
+    applyFrame(feed, ev(2, 'turn_started', { turn_id: 'ta', participant_id: 'p_a', kind: 'assess', step_index: 0 }))
+    applyFrame(feed, ev(3, 'turn_accepted', { turn_id: 'ta', status: 'accepted', attempts: 1, violations: [] }))
+    applyFrame(feed, ev(4, 'step_completed', { step_index: 0, status: 'completed' }))
+    applyFrame(feed, ev(5, 'step_started', { step_index: 1, protocol_path: 'sequence/1:debate', turn_ids: ['tc'] }))
+    mergeTurnRows(feed, [
+      toTurnRow({ turn_id: 'ta', step_index: 0, status: 'running', model_requested: 'm', model_served: 'm', latency_ms: 900 }),
+      toTurnRow({ turn_id: 'tz', step_index: 2, status: 'pending', participant_id: 'p_z' }),
+    ])
+
+    const steps = timeline(feed)
+    expect(steps.map((s) => [s.stepIndex, s.status, s.turns.map((t) => t.turnId)])).toEqual([
+      [0, 'completed', ['tb', 'ta']],
+      [1, 'running', ['tc']],
+      [2, 'unknown', ['tz']],
+    ])
+    // A REST row read before the turn finished must not roll back the event status.
+    expect(feed.turns.ta).toMatchObject({ status: 'accepted', modelServed: 'm', latencyMs: 900 })
+  })
+})
