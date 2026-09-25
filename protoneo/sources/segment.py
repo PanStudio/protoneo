@@ -40,7 +40,7 @@ __all__ = [
 ]
 
 SPAN_KINDS = frozenset(
-    {"heading", "paragraph", "list", "table", "code", "equation", "caption", "footnote", "figure"}
+    {"heading", "paragraph", "list", "table", "code", "equation", "caption", "footnote", "figure", "reference"}
 )
 SPAN_SEPARATOR = "\n\n"
 
