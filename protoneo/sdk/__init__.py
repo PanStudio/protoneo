@@ -43,6 +43,7 @@ from protoneo.probes.report_types import (
 from protoneo.protocols.base import Protocol, Step, Stop
 from protoneo.protocols.state import RunState
 from protoneo.runtime.context import KernelContext, build_context, open_kernel
+from protoneo.runtime.export import Exporter, ExportResult
 from protoneo.runtime.manifest import AppManifest, UIPlugin
 from protoneo.runtime.record import RunRecord
 from protoneo.sources.parsers import IngestOptions
@@ -64,6 +65,8 @@ __all__: list[str] = [
     "Crux",
     "DecisionRule",
     "EventRow",
+    "ExportResult",
+    "Exporter",
     "FieldBinding",
     "GenericPolicy",
     "InferenceParams",

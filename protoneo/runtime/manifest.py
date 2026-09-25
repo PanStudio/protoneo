@@ -4,8 +4,10 @@ An app hands the kernel a manifest. The kernel applies the app's migrations,
 builds its policies and tools from the manifest factories with the one
 ``KernelContext``, registers its protocols, and mounts its router under
 ``/api/v1/apps/{name}``. Only fields the kernel reads are declared here
-(rule 15); casting, exporters and report templates join when their
-registries exist.
+(rule 15); casting joins when its registry exists. ``report_templates`` is a
+hook rather than a list because an app's templates can depend on the run (its
+program, the lineup's writer); the report routes call it per run.
+``exporters`` build the export formats the app adds beside the kernel JSON.
 """
 
 from __future__ import annotations
@@ -17,8 +19,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from protoneo.core.errors import Conflict, ValidationFailed
+from protoneo.core.spec import RunSpec
 from protoneo.policy.base import Policy
+from protoneo.probes.report_types import ReportTemplate
 from protoneo.protocols.base import Protocol
+from protoneo.runtime.export import Exporter
 from protoneo.tools.base import Tool
 
 if TYPE_CHECKING:
@@ -47,6 +52,8 @@ class AppManifest:
     policies: dict[str, Callable[[KernelContext], Policy]] = field(default_factory=dict)
     protocols: dict[str, type[Protocol]] = field(default_factory=dict)
     tools: list[Callable[[KernelContext], Tool]] = field(default_factory=list)
+    exporters: list[Callable[[KernelContext], Exporter]] = field(default_factory=list)
+    report_templates: Callable[[KernelContext, RunSpec], list[ReportTemplate]] | None = None
     migrations_dir: Path | None = None
     router: Callable[[KernelContext], APIRouter] | None = None
     ui: UIPlugin | None = None

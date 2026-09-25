@@ -128,6 +128,12 @@ class ReportBuilder:
         loaded = await self._load(run_id, template_id)
         return None if loaded is None else loaded[0]
 
+    async def latest_for_run(self, run_id: str) -> list[Report]:
+        """The latest revision of every template reported on the run."""
+        return [
+            (await self._from_row(r))[0] for r in await self._store.reports.latest_for_run(run_id)
+        ]
+
     async def build(
         self,
         run_id: str,
