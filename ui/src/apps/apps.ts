@@ -14,6 +14,13 @@ export const apps: AppRegistry = [
         name: 'review-home',
         component: () => import('./review/ReviewHome.vue'),
       },
+      { path: '/review/new', name: 'review-new', component: () => import('./review/LaunchView.vue') },
+      {
+        path: '/review/jobs/:jobId',
+        name: 'review-job',
+        component: () => import('./review/JobPage.vue'),
+        props: (route) => ({ jobId: String(route.params.jobId) }),
+      },
     ],
   },
 ]

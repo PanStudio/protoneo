@@ -14,6 +14,8 @@ import {
   toSnapshot,
   toTurnDetail,
   toTurnRow,
+  toInterviewAnswer,
+  type InterviewAnswer,
   type LedgerEntry,
   type LedgerSnapshot,
   type RunInfo,
@@ -221,6 +223,19 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     await api.post('/api/v1/runs/{id}/interventions', { path: { id: runId }, body: { text, addressed_to: addressedTo } })
   }
 
+  async function interview(req: { participantId: string; question: string; asOf?: number; about?: string }): Promise<InterviewAnswer> {
+    const body = await api.post('/api/v1/runs/{id}/interviews', {
+      path: { id: runId },
+      body: {
+        participant_id: req.participantId,
+        question: req.question,
+        ...(req.asOf !== undefined ? { as_of: req.asOf } : {}),
+        ...(req.about ? { about: req.about } : {}),
+      },
+    })
+    return toInterviewAnswer(body)
+  }
+
   return {
     runId,
     run,
@@ -252,6 +267,7 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     loadTurn,
     respond,
     intervene,
+    interview,
   }
 }
 
