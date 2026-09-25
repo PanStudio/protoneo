@@ -1,0 +1,142 @@
+<script setup lang="ts">
+// Criteria by panelists: each current score as a diverging cell, the decision
+// the ledger recorded, and the spread. A contested row is marked so the split
+// is visible before anyone reads prose (rule 8).
+import PScoreCell from '../ui/PScoreCell.vue'
+import { useRecord } from './context'
+import EventRef from './EventRef.vue'
+import type { GridRow } from './grid'
+
+
+defineProps<{ rows: readonly GridRow[]; participants: readonly string[] }>()
+const record = useRecord()
+
+function spread(values: Readonly<Record<string, number | null>>): number | null {
+  const v = Object.values(values).filter((x): x is number => typeof x === 'number')
+  return v.length > 1 ? Math.max(...v) - Math.min(...v) : null
+}
+
+function label(row: GridRow): string | null {
+  const d = row.decision
+  if (!d || d.value === null) return null
+  if (d.label) return d.label
+  if (typeof d.value === 'number' && row.labels.length) return row.labels[Math.round(d.value - row.min)] ?? null
+  return null
+}
+</script>
+
+<template>
+  <div class="pn-scroll-x">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th class="crit">Criterion</th>
+          <th v-for="p in participants" :key="p" class="who" :title="record?.roster.label(p)">
+            <span class="sw" :style="{ background: record?.roster.color(p) }" />{{ record?.roster.short(p) ?? p }}
+          </th>
+          <th class="dec">Decision</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="r in rows" :key="r.criterionId" :class="{ contested: r.contested }">
+          <th scope="row" class="crit">
+            {{ r.title }}
+            <span v-if="r.contested" class="flag" :title="`Unresolved: panel scores span ${spread(r.values) ?? 0} points`">open · {{ spread(r.values) ?? 0 }} pt</span>
+            <span v-if="r.edited" class="flag edited">edited</span>
+          </th>
+          <td v-for="p in participants" :key="p" class="cell">
+            <PScoreCell :value="r.values[p] ?? null" :min="r.min" :max="r.max" :title="`${record?.roster.label(p) ?? p} on ${r.title}`" />
+          </td>
+          <td class="dec">
+            <slot name="decision" :row="r">
+              <span class="d">
+                <PScoreCell :value="r.decision?.value ?? null" :min="r.min" :max="r.max" :title="`Decision on ${r.title}`" />
+                <span class="lbl">{{ label(r) ?? (r.decision?.value === null || !r.decision ? 'Undecided' : '') }}</span>
+                <EventRef v-if="r.decision?.eventId" :ids="[r.decision.eventId]" :label="r.decision.eventId" />
+              </span>
+            </slot>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</template>
+
+<style scoped>
+.grid {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--pn-text-sm);
+}
+
+th,
+td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--pn-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+thead th {
+  font-size: var(--pn-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pn-text-faint);
+  border-bottom: 1px solid var(--pn-border-strong);
+}
+
+.who {
+  text-align: center;
+}
+
+.sw {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+
+.crit {
+  font-weight: 500;
+  font-size: var(--pn-text-sm);
+  white-space: normal;
+  min-width: 130px;
+}
+
+thead .crit {
+  font-size: var(--pn-text-xs);
+}
+
+.cell {
+  text-align: center;
+  padding: 3px 1px;
+}
+
+.d {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lbl {
+  font-weight: 600;
+}
+
+.flag {
+  display: table;
+  margin-top: 3px;
+  padding: 0 5px;
+  border: 1px solid var(--pn-signal);
+  color: var(--pn-signal);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.flag.edited {
+  border-color: var(--pn-warn);
+  color: var(--pn-warn);
+}
+
+</style>

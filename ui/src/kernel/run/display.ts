@@ -49,25 +49,70 @@ export function verificationTone(verification: string): Tone {
   return 'muted'
 }
 
-// Categorical colors for participants, chosen to stay distinct on white.
-const SERIES_COLORS = ['#2f5d8a', '#b5562a', '#2e7d4f', '#7a4ea3', '#9a6a00', '#1f7f86', '#a33b62', '#5f5f5a']
-
+/** Categorical participant colors come from theme tokens, so both themes work. */
 export function seriesColor(index: number): string {
-  return SERIES_COLORS[index % SERIES_COLORS.length]!
+  return `var(--pn-series-${(index % 6) + 1})`
+}
+
+/** "Technical soundness reviewer" → "Technical"; one-word roles stay whole. */
+export function shortRole(role: string): string {
+  const first = role.trim().split(/\s+/)[0] ?? role
+  return first.length > 2 ? first : role
 }
 
 export interface Roster {
   label(participantId: string): string
+  short(participantId: string): string
   color(participantId: string): string
+  /** Participant id for an id or a role name, since some payloads key by role. */
+  resolve(idOrRole: string): string | null
+  ids: readonly string[]
 }
 
 export function roster(participants: readonly Participant[]): Roster {
   const index = new Map(participants.map((p, i) => [p.participantId, i]))
   const roles = new Map(participants.map((p) => [p.participantId, p.role]))
+  const byRole = new Map(participants.map((p) => [p.role, p.participantId]))
+  const label = (id: string) => (id === 'system' ? 'System' : (roles.get(id) ?? id))
   return {
-    label: (id) => (id === 'system' ? 'system' : (roles.get(id) ?? id)),
+    label,
+    short: (id) => (roles.has(id) ? shortRole(roles.get(id)!) : label(id)),
     color: (id) => (index.has(id) ? seriesColor(index.get(id)!) : 'var(--pn-text-faint)'),
+    resolve: (key) => (index.has(key) ? key : (byRole.get(key) ?? null)),
+    ids: participants.map((p) => p.participantId),
   }
+}
+
+const OUTCOMES: Record<string, string> = {
+  completed: 'finished',
+  stalemate: 'ended when positions stopped changing',
+  converged: 'ended when the panel agreed',
+  stable: 'ended when positions stopped changing',
+  max_steps: 'reached its round limit',
+  budget: 'hit its budget',
+  skipped: 'was skipped',
+}
+
+/**
+ * Plain words for a kernel stop reason such as
+ * "completed: independent:completed; moderated_debate:stalemate (...); synthesize:completed".
+ * Only phases that did something other than finish are mentioned.
+ */
+export function stopReasonText(reason: string | null | undefined): string {
+  if (!reason) return ''
+  const [head, rest] = reason.includes(': ') ? [reason.slice(0, reason.indexOf(': ')), reason.slice(reason.indexOf(': ') + 2)] : [reason, '']
+  const notes = rest
+    .split(';')
+    .map((part) => part.trim().replace(/\s*\(.*\)$/, ''))
+    .filter((part) => part.includes(':'))
+    .map((part) => {
+      const [phase, outcome] = part.split(':') as [string, string]
+      return { phase: phase.replace(/_/g, ' '), outcome: outcome.trim() }
+    })
+    .filter((n) => n.outcome !== 'completed')
+    .map((n) => `The ${n.phase} ${OUTCOMES[n.outcome] ?? n.outcome.replace(/_/g, ' ')}.`)
+  const lead = head.charAt(0).toUpperCase() + head.slice(1).replace(/_/g, ' ')
+  return [`${lead}.`, ...notes].join(' ')
 }
 
 export function formatMs(ms: number | null): string {

@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { inline, parseProse } from './prose'
+
+describe('parseProse', () => {
+  it('turns event ids and ranges into references', () => {
+    expect(inline('medians of 3 (e75–e78), see e6, e37.')).toEqual([
+      { t: 'text', text: 'medians of 3 (' },
+      { t: 'ref', ids: ['e75', 'e76', 'e77', 'e78'], label: 'e75–e78' },
+      { t: 'text', text: '), see ' },
+      { t: 'ref', ids: ['e6'], label: 'e6' },
+      { t: 'text', text: ', ' },
+      { t: 'ref', ids: ['e37'], label: 'e37' },
+      { t: 'text', text: '.' },
+    ])
+  })
+
+  it('leaves words that merely start with e alone', () => {
+    expect(inline('the e-mail and e2e tests')).toEqual([{ t: 'text', text: 'the e-mail and e2e tests' }])
+  })
+
+  it('reads paragraphs, lists and headings, and never emits markup', () => {
+    const blocks = parseProse('## Plan\n\nFirst **fix** the claim.\nStill first.\n\n1. Report 2.40x (e41)\n2. Scope scaling\n\n- <script>x</script>')
+    expect(blocks.map((b) => b.type)).toEqual(['h', 'p', 'ol', 'ul'])
+    expect(blocks[1]).toEqual({
+      type: 'p',
+      inline: [
+        { t: 'text', text: 'First ' },
+        { t: 'b', text: 'fix' },
+        { t: 'text', text: ' the claim. Still first.' },
+      ],
+    })
+    const ol = blocks[2]
+    expect(ol?.type === 'ol' && ol.items.length).toBe(2)
+    const ul = blocks[3]
+    expect(ul?.type === 'ul' && ul.items[0]).toEqual([{ t: 'text', text: '<script>x</script>' }])
+  })
+})

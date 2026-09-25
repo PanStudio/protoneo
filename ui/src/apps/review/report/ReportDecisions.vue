@@ -1,0 +1,119 @@
+<script setup lang="ts">
+// The decision forecast: the headline decision, then every criterion by
+// panelist. In edit mode a person can override a decided value; the override
+// becomes a protected field (rule 9).
+import { computed } from 'vue'
+import DecisionGrid from '../../../kernel/record/DecisionGrid.vue'
+import type { GridRow } from '../../../kernel/record/grid'
+import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
+
+const props = defineProps<{ rows: readonly GridRow[]; participants: readonly string[]; editing: boolean; drafts: Readonly<Record<string, unknown>> }>()
+const emit = defineEmits<{ draft: [path: string, value: unknown] }>()
+
+const head = computed(() => props.rows[0] ?? null)
+const headLabel = computed(() => {
+  const r = head.value
+  const v = r?.decision?.value
+  if (!r || v === null || v === undefined) return 'Undecided'
+  if (r.decision?.label) return r.decision.label
+  if (typeof v === 'number' && r.labels.length) return r.labels[Math.round(v - r.min)] ?? String(v)
+  return String(v)
+})
+function range(r: GridRow): [number, number] | null {
+  const v = Object.values(r.values).filter((x): x is number => typeof x === 'number')
+  return v.length ? [Math.min(...v), Math.max(...v)] : null
+}
+const agreement = computed(() => {
+  const open = props.rows.filter((r) => r.contested)
+  if (!open.length) return 'The panel left no dispute open.'
+  const widest = [...open].sort((a, b) => (range(b)![1] - range(b)![0]) - (range(a)![1] - range(a)![0]))[0]!
+  const [lo, hi] = range(widest)!
+  const n = open.length
+  return `${n} ${n === 1 ? 'dispute stays' : 'disputes stay'} open; the widest is ${widest.title.toLowerCase()}, scored ${lo} to ${hi}.`
+})
+
+function draftOf(row: GridRow): string {
+  const path = `decisions.${row.criterionId}.value`
+  const v = path in props.drafts ? props.drafts[path] : row.decision?.value
+  return v === null || v === undefined ? '' : String(v)
+}
+
+function onInput(row: GridRow, e: Event): void {
+  const text = (e.target as HTMLInputElement).value.trim()
+  const n = Number(text)
+  emit('draft', `decisions.${row.criterionId}.value`, text === '' ? null : Number.isFinite(n) ? n : text)
+}
+</script>
+
+<template>
+  <section class="decisions" aria-labelledby="dec-h">
+    <div v-if="head" class="headline">
+      <span class="pn-label" id="dec-h">Decision forecast</span>
+      <div class="big">
+        <PScoreCell :value="head.decision?.value ?? null" :min="head.min" :max="head.max" />
+        <h2>{{ headLabel }}</h2>
+      </div>
+      <p class="pn-muted">
+        {{ head.title }}<template v-if="typeof head.decision?.value === 'number'">, {{ head.decision.value }} of {{ head.max }}</template>,
+        {{ head.decision?.method || 'no method recorded' }} of {{ participants.length }} panelists. {{ agreement }}
+      </p>
+    </div>
+    <DecisionGrid :rows="rows" :participants="participants">
+      <template v-if="editing" #decision="{ row }">
+        <input
+          class="pn-input edit"
+          :value="draftOf(row)"
+          inputmode="decimal"
+          :aria-label="`Decision on ${row.title}`"
+          @input="onInput(row, $event)"
+        />
+      </template>
+    </DecisionGrid>
+    <p class="pn-faint note">Scores and decisions are copied from the ledger. The report writer does not produce numbers.</p>
+  </section>
+</template>
+
+<style scoped>
+.decisions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 2px solid var(--pn-text);
+}
+
+.headline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.big {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0;
+}
+
+.big :deep(.pn-score) {
+  width: 44px;
+  height: 36px;
+  font-size: 16px;
+}
+
+.big h2 {
+  font-size: 34px;
+  line-height: 1.05;
+  font-style: italic;
+}
+
+.edit {
+  width: 80px;
+  min-height: 26px;
+  padding: 2px 6px;
+}
+
+.note {
+  font-size: var(--pn-text-xs);
+}
+</style>

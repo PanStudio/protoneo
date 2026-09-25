@@ -38,6 +38,7 @@ export interface Participant {
   participantId: string
   role: string
   kind: string
+  model: string | null
 }
 
 export interface RunInfo {
@@ -54,6 +55,10 @@ export interface RunInfo {
   participants: Participant[]
   usage: Record<string, unknown>
   summary: Record<string, unknown>
+  confidentiality: string
+  lineup: string | null
+  /** App-owned spec metadata, passed through unread by the kernel (rule 4). */
+  meta: Record<string, unknown>
 }
 
 export interface TurnRow {
@@ -207,7 +212,7 @@ export function participantsFromSpec(spec: unknown): Participant[] {
   return list(obj(spec).participants).map((raw) => {
     const o = obj(raw)
     const participantId = str(o.participant_id)
-    return { participantId, role: str(o.role, participantId), kind: str(o.kind, 'ai') }
+    return { participantId, role: str(o.role, participantId), kind: str(o.kind, 'ai'), model: strOrNull(o.model) }
   })
 }
 
@@ -227,6 +232,9 @@ export function toRunInfo(body: unknown): RunInfo {
     participants: participantsFromSpec(o.spec),
     usage: obj(o.usage),
     summary: obj(o.summary),
+    confidentiality: str(obj(o.spec).confidentiality, 'confidential'),
+    lineup: strOrNull(obj(o.spec).lineup),
+    meta: obj(obj(o.spec).meta),
   }
 }
 

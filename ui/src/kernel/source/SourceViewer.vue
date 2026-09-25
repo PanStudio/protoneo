@@ -23,6 +23,22 @@ const store = shallowRef<SourceStore>(useSourceStore(props.sourceId))
 const focus = ref<string | null>(props.focusSpanId)
 const root = ref<HTMLElement | null>(null)
 const scale = ref(1.25)
+// PDF pages fit the pane width until the user zooms by hand.
+const fitted = ref(true)
+let observer: ResizeObserver | null = null
+
+function fit(): void {
+  const first = pages.value[0]
+  if (!fitted.value || !first || !root.value) return
+  const width = root.value.clientWidth - 8
+  const natural = first.getViewport({ scale: 1 }).width
+  if (width > 0 && natural > 0) scale.value = Math.max(0.4, Math.min(2.5, width / natural))
+}
+
+function zoom(delta: number): void {
+  fitted.value = false
+  scale.value = Math.min(3, Math.max(0.4, scale.value + delta))
+}
 const pages = shallowRef<PDFPageProxy[]>([])
 const pdfError = ref<string | null>(null)
 let doc: PDFDocumentProxy | null = null
@@ -38,6 +54,11 @@ async function loadPdf(): Promise<void> {
     const loaded: PDFPageProxy[] = []
     for (let n = 1; n <= doc.numPages; n++) loaded.push(await doc.getPage(n))
     pages.value = loaded
+    fit()
+    if (!observer && root.value && 'ResizeObserver' in window) {
+      observer = new ResizeObserver(() => fit())
+      observer.observe(root.value)
+    }
   } catch (cause) {
     pdfError.value = cause instanceof Error ? cause.message : String(cause)
   }
@@ -80,7 +101,10 @@ watch(
     void reveal(id)
   },
 )
-onBeforeUnmount(() => void doc?.destroy())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  void doc?.destroy()
+})
 </script>
 
 <template>
@@ -90,9 +114,10 @@ onBeforeUnmount(() => void doc?.destroy())
         <strong class="title">{{ store.source?.title ?? sourceId }}</strong>
         <span v-if="store.source" class="muted">{{ store.spans.length }} spans</span>
         <span v-if="store.mode === 'pdf' && pages.length" class="zoom">
-          <button type="button" class="z" aria-label="Zoom out" @click="scale = Math.max(0.5, scale - 0.25)">−</button>
+          <button type="button" class="z" aria-label="Zoom out" @click="zoom(-0.25)">−</button>
           {{ Math.round(scale * 100) }}%
-          <button type="button" class="z" aria-label="Zoom in" @click="scale = Math.min(3, scale + 0.25)">+</button>
+          <button type="button" class="z" aria-label="Zoom in" @click="zoom(0.25)">+</button>
+          <button v-if="!fitted" type="button" class="z fitb" @click="fitted = true; fit()">Fit</button>
         </span>
       </header>
       <p v-if="store.status === 'loading'" class="muted">Loading source.</p>
@@ -171,6 +196,11 @@ onBeforeUnmount(() => void doc?.destroy())
   gap: var(--pn-space-2);
   font-size: 12px;
   color: var(--pn-text-muted);
+}
+
+.fitb {
+  width: auto !important;
+  padding: 0 6px;
 }
 
 .z {
