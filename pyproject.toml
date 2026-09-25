@@ -139,6 +139,13 @@ files = [
     "protoneo/llm/gateway_discovery.py",
     "protoneo/llm/model_identity.py",
     "apps/review",
+    "protoneo/api/v1",
+    "protoneo/api/auth.py",
+    "protoneo/api/cors.py",
+    "protoneo/api/factory.py",
+    "protoneo/api/problems.py",
+    "protoneo/api/serve.py",
+    "protoneo/cli.py",
 ]
 follow_imports = "silent"
 ignore_missing_imports = true
@@ -177,6 +184,14 @@ module = [
     "protoneo.llm.model_identity",
     "apps.review",
     "apps.review.*",
+    "protoneo.api.v1",
+    "protoneo.api.v1.*",
+    "protoneo.api.auth",
+    "protoneo.api.cors",
+    "protoneo.api.factory",
+    "protoneo.api.problems",
+    "protoneo.api.serve",
+    "protoneo.cli",
 ]
 strict = true
 
