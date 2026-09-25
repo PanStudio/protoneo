@@ -1,0 +1,75 @@
+// Per-source store for the source viewer: the source row, its spans, and the
+// Markdown body or LaTeX files when the viewer needs them.
+import { defineStore } from 'pinia'
+import { computed, ref, shallowRef } from 'vue'
+import { ApiError } from '../api/problem'
+import {
+  bboxOrigin,
+  toItems,
+  toMarkdown,
+  toSourceFile,
+  toSourceInfo,
+  toSpan,
+  viewMode,
+  type SourceFile,
+  type SourceInfo,
+  type Span,
+} from '../source/adapters'
+import { useKernelServices } from '../services'
+import type { LoadStatus } from './apps'
+
+function sourceStoreSetup(sourceId: string) {
+  const { api } = useKernelServices()
+  const path = { path: { id: sourceId } }
+
+  const source = shallowRef<SourceInfo | null>(null)
+  const spans = shallowRef<Span[]>([])
+  const markdown = ref<string | null>(null)
+  const files = shallowRef<SourceFile[] | null>(null)
+  const status = ref<LoadStatus>('idle')
+  const error = shallowRef<ApiError | null>(null)
+
+  const mode = computed(() => viewMode(source.value, spans.value))
+  const origin = computed(() => bboxOrigin(source.value))
+  const fileUrl = computed(() => api.url('/api/v1/sources/{id}/file', path))
+  const bboxCoverage = computed(() =>
+    spans.value.length === 0 ? 0 : spans.value.filter((s) => s.locator.bbox !== null).length / spans.value.length,
+  )
+
+  async function loadBody(): Promise<void> {
+    if (mode.value === 'markdown' && markdown.value === null) {
+      markdown.value = await toMarkdown(await api.get('/api/v1/sources/{id}/markdown', path))
+    }
+    if (mode.value === 'latex' && files.value === null) {
+      files.value = toItems(await api.get('/api/v1/sources/{id}/files', path), toSourceFile).items
+    }
+  }
+
+  async function load(): Promise<void> {
+    if (status.value === 'loading' || status.value === 'ready') return
+    status.value = 'loading'
+    error.value = null
+    try {
+      const [info, spanBody] = await Promise.all([
+        api.get('/api/v1/sources/{id}', path),
+        api.get('/api/v1/sources/{id}/spans', path),
+      ])
+      source.value = toSourceInfo(info)
+      spans.value = toItems(spanBody, toSpan).items.sort((a, b) => a.seq - b.seq)
+      await loadBody()
+      status.value = 'ready'
+    } catch (cause) {
+      if (!(cause instanceof ApiError)) throw cause
+      error.value = cause
+      status.value = 'error'
+    }
+  }
+
+  return { sourceId, source, spans, markdown, files, status, error, mode, origin, fileUrl, bboxCoverage, load }
+}
+
+export function useSourceStore(sourceId: string) {
+  return defineStore(`source:${sourceId}`, () => sourceStoreSetup(sourceId))()
+}
+
+export type SourceStore = ReturnType<typeof useSourceStore>

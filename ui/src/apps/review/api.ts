@@ -1,0 +1,175 @@
+// Shapes of the review app API (/api/v1/apps/review) and the one place that
+// maps server bodies onto them.
+
+export type JobRole = 'author' | 'advisor' | 'reviewer' | 'organizer' | 'instructor'
+
+export const ROLES: { id: JobRole; label: string; hint: string }[] = [
+  { id: 'author', label: 'Author', hint: 'Check your own work before you submit it.' },
+  { id: 'advisor', label: 'Advisor', hint: 'Give feedback on a student or colleague draft.' },
+  { id: 'reviewer', label: 'Reviewer', hint: 'Prepare a review of a submission assigned to you.' },
+  { id: 'organizer', label: 'Organizer', hint: 'Screen submissions for a program you run.' },
+  { id: 'instructor', label: 'Instructor', hint: 'Assess coursework.' },
+]
+
+export interface ProgramSummary {
+  programId: string
+  name: string
+  kind: string
+  confidentiality: string
+  criteria: number
+  panel: number
+  source: string
+}
+
+export interface Seat {
+  roleId: string
+  displayRole: string
+  capabilities: string[]
+  modelKey: string
+  route: string
+  family: string
+  node: string
+  thinking: boolean
+  locality: string
+}
+
+export interface Casting {
+  programId: string
+  lineup: string
+  confidentiality: string
+  seats: Seat[]
+  panelFamilies: string[]
+  minModelFamilies: number
+  warnings: string[]
+}
+
+export interface PolicyWarning {
+  textVersion: string
+  text: string
+  cloudText: string
+}
+
+export interface PolicyAck {
+  acknowledged_at: string
+  text_version: string
+  cloud_ack: boolean
+}
+
+export interface ReportRef {
+  reportId: string
+  templateId: string
+  revision: number
+  status: string
+}
+
+export interface Job {
+  jobId: string
+  programId: string
+  role: string
+  runId: string
+  title: string
+  sourceIds: string[]
+  createdAt: string | null
+  status: string
+  runStatus: string
+  stopReason: string | null
+  runError: string | null
+  report: ReportRef | null
+  reportError: string | null
+}
+
+type Json = Record<string, unknown>
+
+function obj(value: unknown): Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {}
+}
+
+function str(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback
+}
+
+function strOrNull(value: unknown): string | null {
+  return typeof value === 'string' && value ? value : null
+}
+
+function list(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
+/** Lists come back bare today and as {items} later; accept both. */
+export function items<T>(body: unknown, item: (raw: unknown) => T): T[] {
+  return (Array.isArray(body) ? body : list(obj(body).items)).map(item)
+}
+
+export function toProgram(raw: unknown): ProgramSummary {
+  const o = obj(raw)
+  return {
+    programId: str(o.program_id),
+    name: str(o.name, str(o.program_id)),
+    kind: str(o.kind),
+    confidentiality: str(o.confidentiality),
+    criteria: list(o.criteria).length,
+    panel: list(o.panel).length,
+    source: str(o.source),
+  }
+}
+
+export function toCasting(body: unknown): Casting {
+  const o = obj(body)
+  return {
+    programId: str(o.program_id),
+    lineup: str(o.lineup),
+    confidentiality: str(o.confidentiality),
+    seats: list(o.seats).map((raw) => {
+      const s = obj(raw)
+      return {
+        roleId: str(s.role_id),
+        displayRole: str(s.display_role, str(s.role_id)),
+        capabilities: list(s.capabilities).map(String),
+        modelKey: str(s.model_key),
+        route: str(s.route),
+        family: str(s.family),
+        node: str(s.node),
+        thinking: s.thinking === true,
+        locality: str(s.locality),
+      }
+    }),
+    panelFamilies: list(o.panel_families).map(String),
+    minModelFamilies: typeof o.min_model_families === 'number' ? o.min_model_families : 1,
+    warnings: list(o.warnings).map(String),
+  }
+}
+
+export function toPolicyWarning(body: unknown): PolicyWarning {
+  const o = obj(body)
+  return { textVersion: str(o.text_version), text: str(o.text), cloudText: str(o.cloud_text) }
+}
+
+export function toJob(raw: unknown): Job {
+  const o = obj(raw)
+  const r = o.report ? obj(o.report) : null
+  return {
+    jobId: str(o.job_id),
+    programId: str(o.program_id),
+    role: str(o.role),
+    runId: str(o.run_id),
+    title: str(o.title, str(o.job_id)),
+    sourceIds: list(o.source_ids).map(String),
+    createdAt: strOrNull(o.created_at),
+    status: str(o.status),
+    runStatus: str(o.run_status),
+    stopReason: strOrNull(o.stop_reason),
+    runError: strOrNull(o.run_error),
+    report: r
+      ? { reportId: str(r.report_id), templateId: str(r.template_id), revision: typeof r.revision === 'number' ? r.revision : 0, status: str(r.status) }
+      : null,
+    reportError: strOrNull(o.report_error),
+  }
+}
+
+/** P-04: a venue program needs the acknowledgment for the reviewer role or on cloud models. */
+export function needsPolicyAck(program: ProgramSummary | null, role: JobRole, casting: Casting | null): { needed: boolean; cloud: boolean } {
+  if (!program || program.kind !== 'venue') return { needed: false, cloud: false }
+  const cloud = (casting?.seats ?? []).some((s) => s.locality === 'cloud')
+  return { needed: role === 'reviewer' || cloud, cloud }
+}

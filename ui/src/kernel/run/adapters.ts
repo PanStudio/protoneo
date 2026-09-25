@@ -342,3 +342,32 @@ export interface CitationSelection {
   eventId: string
   citation: LedgerCitation
 }
+
+export interface InterviewAnswer {
+  turnId: string
+  participantId: string
+  question: string
+  status: string
+  text: string
+  citations: LedgerCitation[]
+  verification: string | null
+  modelServed: string | null
+  error: string | null
+  violations: string[]
+}
+
+export function toInterviewAnswer(body: unknown): InterviewAnswer {
+  const o = obj(body)
+  return {
+    turnId: str(o.turn_id),
+    participantId: str(o.participant_id),
+    question: str(o.question),
+    status: str(o.status, 'accepted'),
+    text: str(o.text) || str(o.answer),
+    citations: list(o.citations).map(toCitation),
+    verification: strOrNull(o.verification),
+    modelServed: strOrNull(o.model_served),
+    error: strOrNull(o.error),
+    violations: messages(o.violations),
+  }
+}

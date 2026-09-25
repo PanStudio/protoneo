@@ -1,0 +1,209 @@
+<script setup lang="ts">
+// A source with its evidence highlighted. PDFs render page by page with span
+// boxes over the page; LaTeX shows files with line numbers; everything else
+// shows the parsed Markdown. The anchor rail lists citations into the source.
+// Embeddable: props in, anchor-click and span-click out.
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { useSourceStore, type SourceStore } from '../stores/source'
+import type { Anchor } from './adapters'
+import AnchorRail from './AnchorRail.vue'
+import { marks, pageRects } from './highlight'
+import LatexSource from './LatexSource.vue'
+import MarkdownSource from './MarkdownSource.vue'
+import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
+import PdfPage from './PdfPage.vue'
+
+const props = withDefaults(
+  defineProps<{ sourceId: string; anchors?: readonly Anchor[]; focusSpanId?: string | null; rail?: boolean }>(),
+  { anchors: () => [], focusSpanId: null, rail: true },
+)
+const emit = defineEmits<{ 'anchor-click': [anchor: Anchor]; 'span-click': [spanId: string] }>()
+
+const store = shallowRef<SourceStore>(useSourceStore(props.sourceId))
+const focus = ref<string | null>(props.focusSpanId)
+const root = ref<HTMLElement | null>(null)
+const scale = ref(1.25)
+const pages = shallowRef<PDFPageProxy[]>([])
+const pdfError = ref<string | null>(null)
+let doc: PDFDocumentProxy | null = null
+
+const markMap = computed(() => marks(store.value.spans, props.anchors, focus.value))
+const heights = computed(() => new Map(pages.value.map((p) => [p.pageNumber, p.getViewport({ scale: 1 }).height])))
+const rects = computed(() => pageRects(store.value.spans, markMap.value, heights.value, store.value.origin))
+
+async function loadPdf(): Promise<void> {
+  pdfError.value = null
+  try {
+    doc = await openPdf(store.value.fileUrl)
+    const loaded: PDFPageProxy[] = []
+    for (let n = 1; n <= doc.numPages; n++) loaded.push(await doc.getPage(n))
+    pages.value = loaded
+  } catch (cause) {
+    pdfError.value = cause instanceof Error ? cause.message : String(cause)
+  }
+}
+
+async function open(sourceId: string): Promise<void> {
+  void doc?.destroy()
+  doc = null
+  pages.value = []
+  store.value = useSourceStore(sourceId)
+  await store.value.load()
+  if (store.value.mode === 'pdf') await loadPdf()
+  await reveal(focus.value)
+}
+
+async function reveal(spanId: string | null): Promise<void> {
+  if (!spanId) return
+  await nextTick()
+  const el = root.value?.querySelector(`[data-span-id="${CSS.escape(spanId)}"]`)
+  el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+}
+
+function select(spanId: string): void {
+  focus.value = spanId
+  emit('span-click', spanId)
+}
+
+function selectAnchor(anchor: Anchor): void {
+  focus.value = anchor.span_id
+  emit('anchor-click', anchor)
+  void reveal(anchor.span_id)
+}
+
+void open(props.sourceId)
+watch(() => props.sourceId, (id) => void open(id))
+watch(
+  () => props.focusSpanId,
+  (id) => {
+    focus.value = id
+    void reveal(id)
+  },
+)
+onBeforeUnmount(() => void doc?.destroy())
+</script>
+
+<template>
+  <div class="viewer" :class="{ 'with-rail': rail }">
+    <div ref="root" class="doc">
+      <header class="bar">
+        <strong class="title">{{ store.source?.title ?? sourceId }}</strong>
+        <span v-if="store.source" class="muted">{{ store.spans.length }} spans</span>
+        <span v-if="store.mode === 'pdf' && pages.length" class="zoom">
+          <button type="button" class="z" aria-label="Zoom out" @click="scale = Math.max(0.5, scale - 0.25)">−</button>
+          {{ Math.round(scale * 100) }}%
+          <button type="button" class="z" aria-label="Zoom in" @click="scale = Math.min(3, scale + 0.25)">+</button>
+        </span>
+      </header>
+      <p v-if="store.status === 'loading'" class="muted">Loading source.</p>
+      <p v-else-if="store.status === 'error'" class="error">Could not load the source: {{ store.error?.message }}</p>
+      <p v-else-if="store.source && store.source.status !== 'ready'" class="muted">
+        This source is {{ store.source.status }}.<template v-if="store.source.error"> {{ store.source.error }}</template>
+      </p>
+      <template v-else-if="store.status === 'ready'">
+        <template v-if="store.mode === 'pdf'">
+          <p v-if="pdfError" class="error">Could not render the PDF: {{ pdfError }}</p>
+          <p v-else-if="pages.length === 0" class="muted">Rendering pages.</p>
+          <div class="pages">
+            <PdfPage
+              v-for="page in pages"
+              :key="page.pageNumber"
+              :page="page"
+              :scale="scale"
+              :rects="rects.get(page.pageNumber) ?? []"
+              @span-click="select"
+            />
+          </div>
+        </template>
+        <LatexSource v-else-if="store.mode === 'latex'" :files="store.files ?? []" :spans="store.spans" :marks="markMap" @span-click="select" />
+        <MarkdownSource v-else :text="store.markdown ?? ''" :spans="store.spans" :marks="markMap" @span-click="select" />
+      </template>
+    </div>
+    <AnchorRail v-if="rail" class="rail" :anchors="anchors" :spans="store.spans" :focus-span-id="focus" @anchor-click="selectAnchor" />
+  </div>
+</template>
+
+<style scoped>
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pn-space-4);
+  align-items: start;
+}
+
+.viewer.with-rail {
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+}
+
+.doc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-3);
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-3);
+}
+
+.title {
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  margin: 0;
+  color: var(--pn-text-muted);
+  font-size: 13px;
+}
+
+.error {
+  margin: 0;
+  color: var(--pn-danger);
+}
+
+.zoom {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  font-size: 12px;
+  color: var(--pn-text-muted);
+}
+
+.z {
+  font: inherit;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--pn-border-strong);
+  border-radius: var(--pn-radius);
+  background: var(--pn-surface);
+  cursor: pointer;
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+}
+
+.rail {
+  position: sticky;
+  top: calc(var(--pn-topbar-height) + var(--pn-space-3));
+  max-height: calc(100vh - var(--pn-topbar-height) - var(--pn-space-5));
+  overflow: auto;
+}
+
+@media (max-width: 900px) {
+  .viewer.with-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail {
+    position: static;
+    max-height: none;
+  }
+}
+</style>

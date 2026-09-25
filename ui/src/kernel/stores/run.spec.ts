@@ -206,6 +206,27 @@ describe('run event store', () => {
     expect(store.feed.decisions).toEqual(['e9'])
   })
 
+  it('keeps applying events that arrive after the run completes', () => {
+    const { store, sockets, last } = setup()
+    store.connect()
+    last().open()
+    last().send(durable(1, 'run_started'))
+    last().send(durable(2, 'run_completed', { reason: 'converged', decisions: [] }))
+    // Report writer and interview turns keep streaming on the same socket.
+    last().send(durable(3, 'turn_started', { turn_id: 'tw', participant_id: 'p_writer', kind: 'write', step_index: 5 }))
+    last().send(token('tw', 'Section text'))
+    expect(store.feed.tokens.tw).toBe('Section text')
+    last().send(durable(4, 'report_section_done', { report_id: 'rep1', template_id: 'x', total: 2, turn_id: 'tw' }))
+    last().send(durable(5, 'turn_accepted', { turn_id: 'tw', status: 'accepted', attempts: 1, violations: [] }))
+
+    expect(seqs(store)).toEqual([1, 2, 3, 4, 5])
+    expect(store.runStatus).toBe('completed')
+    expect(store.feed.reports.rep1).toMatchObject({ done: 1, total: 2 })
+    expect(store.feed.tokens).toEqual({})
+    expect(store.connection).toBe('open')
+    expect(sockets).toHaveLength(1)
+  })
+
   it('posts run actions through the API client', async () => {
     const { store, api } = setup()
     await store.control('pause')

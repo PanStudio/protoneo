@@ -25,6 +25,16 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
           component: () => import('./run/RunConsole.vue'),
           props: (route) => ({ runId: String(route.params.runId) }),
         },
+        { path: 'sources', name: 'sources', component: () => import('./source/SourcesPage.vue') },
+        {
+          path: 'sources/:sourceId',
+          name: 'source',
+          component: () => import('./source/SourceViewer.vue'),
+          props: (route) => ({
+            sourceId: String(route.params.sourceId),
+            focusSpanId: typeof route.query.span === 'string' ? route.query.span : null,
+          }),
+        },
         ...apps.flatMap((app) => app.routes),
         { path: ':unmatched(.*)*', name: 'not-found', component: () => import('./shell/NotFoundPage.vue') },
       ],
