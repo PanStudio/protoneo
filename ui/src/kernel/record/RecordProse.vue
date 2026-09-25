@@ -30,7 +30,9 @@ function Render(): VNode[] {
   return blocks.value.map((b) => {
     if (b.type === 'p') return h('p', spans(b.inline))
     if (b.type === 'h') return h(`h${Math.min(6, b.level + 2)}`, spans(b.inline))
-    return h(b.type, b.items.map((item) => h('li', spans(item))))
+    const items = b.items.map((item) => h('li', spans(item)))
+    if (b.type === 'ol') return h('ol', { start: b.start }, items)
+    return h('ul', items)
   })
 }
 </script>

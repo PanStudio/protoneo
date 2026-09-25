@@ -13,7 +13,8 @@ export type Inline =
 export type Block =
   | { type: 'p'; inline: Inline[] }
   | { type: 'h'; level: number; inline: Inline[] }
-  | { type: 'ul' | 'ol'; items: Inline[][] }
+  | { type: 'ul'; items: Inline[][] }
+  | { type: 'ol'; start: number; items: Inline[][] }
 
 const STYLED = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`)/g
 
@@ -56,7 +57,7 @@ export function inline(text: string): Inline[] {
 }
 
 const BULLET = /^\s*[-*•]\s+/
-const NUMBERED = /^\s*\d+[.)]\s+/
+const NUMBERED = /^\s*(\d+)[.)]\s+/
 
 export function parseProse(md: string): Block[] {
   const blocks: Block[] = []
@@ -81,13 +82,17 @@ export function parseProse(md: string): Block[] {
     const kind = BULLET.test(line) ? 'ul' : NUMBERED.test(line) ? 'ol' : null
     if (kind) {
       flush()
+      const marker = kind === 'ul' ? BULLET : NUMBERED
       const items: Inline[][] = []
-      while (i < lines.length && (kind === 'ul' ? BULLET : NUMBERED).test(lines[i]!)) {
-        items.push(inline(lines[i]!.replace(kind === 'ul' ? BULLET : NUMBERED, '')))
-        i++
+      while (i < lines.length && marker.test(lines[i]!)) {
+        items.push(inline(lines[i]!.replace(marker, '')))
+        let next = i + 1
+        while (next < lines.length && !lines[next]!.trim()) next++
+        if (next >= lines.length || !marker.test(lines[next]!)) break
+        i = next
       }
-      i--
-      blocks.push({ type: kind, items })
+      if (kind === 'ol') blocks.push({ type: 'ol', start: Number(NUMBERED.exec(line)![1]), items })
+      else blocks.push({ type: 'ul', items })
       continue
     }
     para.push(line.trim())
