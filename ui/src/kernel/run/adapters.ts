@@ -43,6 +43,7 @@ export interface Participant {
 export interface RunInfo {
   runId: string
   app: string
+  title: string
   status: RunStatus
   stopReason: string | null
   error: string | null
@@ -215,6 +216,7 @@ export function toRunInfo(body: unknown): RunInfo {
   return {
     runId: str(o.run_id) || str(o.id),
     app: str(o.app) || str(obj(o.spec).app),
+    title: str(o.title) || str(obj(o.spec).title),
     status: str(o.status, 'created'),
     stopReason: strOrNull(o.stop_reason),
     error: typeof o.error === 'string' ? o.error : o.error ? JSON.stringify(o.error) : null,

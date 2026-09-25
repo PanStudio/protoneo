@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { iconPath } from './icons'
+import { iconPath } from '../shell/icons'
 
 const props = withDefaults(defineProps<{ name: string; size?: number }>(), { size: 16 })
 const d = computed(() => iconPath(props.name))
@@ -8,7 +8,7 @@ const d = computed(() => iconPath(props.name))
 
 <template>
   <svg
-    class="app-icon"
+    class="pn-icon"
     :width="size"
     :height="size"
     viewBox="0 0 24 24"
@@ -24,7 +24,7 @@ const d = computed(() => iconPath(props.name))
 </template>
 
 <style scoped>
-.app-icon {
+.pn-icon {
   flex: none;
 }
 </style>

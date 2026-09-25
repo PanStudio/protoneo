@@ -1,33 +1,195 @@
-/* Kernel design tokens. Later slices and app UIs use these variables rather
-   than literal colors so the shell stays visually consistent. Light theme only. */
+/* Kernel design tokens (D-26). App UIs use these variables, never literal
+   colors. Light is the base palette; dark applies under prefers-color-scheme
+   unless the user picked light, or whenever the user picked dark. The manual
+   choice is stamped as data-theme on <html> by the theme store. */
+@font-face {
+  font-family: 'Geist';
+  src: url('./fonts/geist.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('./fonts/geist-mono.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Newsreader';
+  src: url('./fonts/newsreader.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Newsreader';
+  src: url('./fonts/newsreader-italic.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
-  --pn-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --pn-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  color-scheme: light;
+  --pn-font: 'Geist', 'Helvetica Neue', Arial, sans-serif;
+  --pn-font-read: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --pn-font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --pn-text-xs: 11px;
+  --pn-text-sm: 12.5px;
+  --pn-text-md: 14px;
+  --pn-text-lg: 16px;
+  --pn-text-xl: 22px;
+  --pn-text-2xl: 30px;
+  --pn-read-size: 16.5px;
+  --pn-read-lead: 1.62;
 
-  --pn-bg: #f7f7f5;
+  --pn-bg: #ffffff;
   --pn-surface: #ffffff;
-  --pn-surface-muted: #f0f0ed;
-  --pn-border: #e2e2de;
-  --pn-border-strong: #c9c9c4;
-  --pn-text: #1c1c1a;
-  --pn-text-muted: #5f5f5a;
-  --pn-text-faint: #8e8e88;
-  --pn-accent: #2f5d8a;
-  --pn-accent-soft: #e6eef6;
+  --pn-surface-muted: #f4f4f5;
+  --pn-surface-raised: #ffffff;
+  --pn-border: #e4e4e7;
+  --pn-border-strong: #18181b;
+  --pn-text: #0a0a0b;
+  --pn-text-muted: #52525b;
+  --pn-text-faint: #71717a;
+  --pn-accent: #1f4fe0;
+  --pn-accent-soft: #e8eeff;
+  --pn-signal: #d93f14;
+  --pn-signal-soft: #fdebe4;
+  --pn-ok: #16803c;
+  --pn-ok-soft: #e3f4e8;
+  --pn-warn: #b45309;
+  --pn-warn-soft: #fcf0dc;
+  --pn-danger: #c81e1e;
+  --pn-danger-soft: #fdecec;
+  --pn-hl: #fff1c2;
+  --pn-hl-on: #ffd966;
+  --pn-shadow: 0 10px 30px rgba(10, 10, 11, 0.12), 0 1px 3px rgba(10, 10, 11, 0.08);
+  --pn-on-strong: #ffffff;
 
-  --pn-ok: #2e7d4f;
-  --pn-warn: #9a6a00;
-  --pn-danger: #b3261e;
-  --pn-danger-soft: #fbeceb;
+  /* Diverging stance scale, 1 (low) to 5 (high), with text colors for cells. */
+  --pn-stance-1: #b4401a;
+  --pn-stance-2: #ef9a6b;
+  --pn-stance-3: #ececee;
+  --pn-stance-4: #8fb0ff;
+  --pn-stance-5: #1f4fe0;
+  --pn-stance-ink-1: #ffffff;
+  --pn-stance-ink-2: #2a1206;
+  --pn-stance-ink-3: #18181b;
+  --pn-stance-ink-4: #0b1a4a;
+  --pn-stance-ink-5: #ffffff;
 
-  --pn-radius: 6px;
+  /* Participant series, assigned by panel position. */
+  --pn-series-1: #1f4fe0;
+  --pn-series-2: #7c3aed;
+  --pn-series-3: #0f766e;
+  --pn-series-4: #c2410c;
+  --pn-series-5: #be185d;
+  --pn-series-6: #4d7c0f;
+  --pn-series-0: #52525b;
+
+  --pn-radius: 0px;
+  --pn-radius-pill: 0px;
   --pn-space-1: 4px;
   --pn-space-2: 8px;
   --pn-space-3: 12px;
   --pn-space-4: 16px;
   --pn-space-5: 24px;
   --pn-space-6: 32px;
-  --pn-topbar-height: 48px;
+  --pn-topbar-height: 52px;
+  --pn-sidebar-width: 216px;
+  --pn-control-height: 32px;
+  --pn-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --pn-bg: #0a0a0b;
+    --pn-surface: #111113;
+    --pn-surface-muted: #18181b;
+    --pn-surface-raised: #1c1c20;
+    --pn-border: #27272a;
+    --pn-border-strong: #e4e4e7;
+    --pn-text: #fafafa;
+    --pn-text-muted: #a1a1aa;
+    --pn-text-faint: #7c7c85;
+    --pn-accent: #7b98ff;
+    --pn-accent-soft: #1a2240;
+    --pn-signal: #ff6a3d;
+    --pn-signal-soft: #3a1a10;
+    --pn-ok: #4ade80;
+    --pn-ok-soft: #0f2a1a;
+    --pn-warn: #f5a524;
+    --pn-warn-soft: #33250c;
+    --pn-danger: #f87171;
+    --pn-danger-soft: #3a1414;
+    --pn-hl: #2b2a18;
+    --pn-hl-on: #5c4d12;
+    --pn-shadow: 0 12px 34px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.5);
+    --pn-on-strong: #0a0a0b;
+    --pn-stance-1: #c2410c;
+    --pn-stance-2: #9a4b2a;
+    --pn-stance-3: #2a2a2e;
+    --pn-stance-4: #34509e;
+    --pn-stance-5: #5b7cff;
+    --pn-stance-ink-1: #ffffff;
+    --pn-stance-ink-2: #ffffff;
+    --pn-stance-ink-3: #e4e4e7;
+    --pn-stance-ink-4: #ffffff;
+    --pn-stance-ink-5: #ffffff;
+    --pn-series-1: #7b98ff;
+    --pn-series-2: #a78bfa;
+    --pn-series-3: #2dd4bf;
+    --pn-series-4: #fb923c;
+    --pn-series-5: #f472b6;
+    --pn-series-6: #a3e635;
+    --pn-series-0: #a1a1aa;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --pn-bg: #0a0a0b;
+  --pn-surface: #111113;
+  --pn-surface-muted: #18181b;
+  --pn-surface-raised: #1c1c20;
+  --pn-border: #27272a;
+  --pn-border-strong: #e4e4e7;
+  --pn-text: #fafafa;
+  --pn-text-muted: #a1a1aa;
+  --pn-text-faint: #7c7c85;
+  --pn-accent: #7b98ff;
+  --pn-accent-soft: #1a2240;
+  --pn-signal: #ff6a3d;
+  --pn-signal-soft: #3a1a10;
+  --pn-ok: #4ade80;
+  --pn-ok-soft: #0f2a1a;
+  --pn-warn: #f5a524;
+  --pn-warn-soft: #33250c;
+  --pn-danger: #f87171;
+  --pn-danger-soft: #3a1414;
+  --pn-hl: #2b2a18;
+  --pn-hl-on: #5c4d12;
+  --pn-shadow: 0 12px 34px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.5);
+  --pn-on-strong: #0a0a0b;
+  --pn-stance-1: #c2410c;
+  --pn-stance-2: #9a4b2a;
+  --pn-stance-3: #2a2a2e;
+  --pn-stance-4: #34509e;
+  --pn-stance-5: #5b7cff;
+  --pn-stance-ink-1: #ffffff;
+  --pn-stance-ink-2: #ffffff;
+  --pn-stance-ink-3: #e4e4e7;
+  --pn-stance-ink-4: #ffffff;
+  --pn-stance-ink-5: #ffffff;
+  --pn-series-1: #7b98ff;
+  --pn-series-2: #a78bfa;
+  --pn-series-3: #2dd4bf;
+  --pn-series-4: #fb923c;
+  --pn-series-5: #f472b6;
+  --pn-series-6: #a3e635;
+  --pn-series-0: #a1a1aa;
 }
 
 *,
@@ -44,29 +206,137 @@ body {
 
 body {
   font-family: var(--pn-font);
-  font-size: 14px;
+  font-size: var(--pn-text-md);
   line-height: 1.5;
   color: var(--pn-text);
   background: var(--pn-bg);
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'ss01', 'tnum' 0;
 }
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   margin: 0;
   font-weight: 600;
   line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
 }
 
 a {
   color: var(--pn-accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pn-accent);
+  outline-offset: 1px;
+}
+
+code,
+kbd,
+.pn-mono {
+  font-family: var(--pn-font-mono);
+  font-size: 0.9em;
 }
 
 code {
-  font-family: var(--pn-font-mono);
-  font-size: 0.92em;
   background: var(--pn-surface-muted);
   padding: 1px 4px;
-  border-radius: 3px;
+}
+
+.pn-read {
+  font-family: var(--pn-font-read);
+  font-size: var(--pn-read-size);
+  line-height: var(--pn-read-lead);
+  font-optical-sizing: auto;
+}
+
+.pn-label {
+  font-size: var(--pn-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pn-text-faint);
+}
+
+.pn-muted {
+  color: var(--pn-text-muted);
+}
+
+.pn-faint {
+  color: var(--pn-text-faint);
+}
+
+.pn-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.pn-dense {
+  font-size: 13px;
+  --pn-control-height: 28px;
+}
+
+.pn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--pn-text-sm);
+}
+
+.pn-table th {
+  text-align: left;
+  font-size: var(--pn-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pn-text-faint);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--pn-border-strong);
+  white-space: nowrap;
+}
+
+.pn-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--pn-border);
+  vertical-align: top;
+}
+
+.pn-table tr.is-link {
+  cursor: pointer;
+}
+
+.pn-table tr.is-link:hover td {
+  background: var(--pn-surface-muted);
+}
+
+.pn-scroll-x {
+  overflow-x: auto;
+}
+
+.pn-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

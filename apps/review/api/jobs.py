@@ -13,6 +13,8 @@ while the author report is being built, ``completed`` once it exists, or
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
@@ -29,7 +31,7 @@ from apps.review.report_worker import ReportWorker
 from apps.review.reports.author_report import AUTHOR_REPORT
 from protoneo.sdk import Conflict, KernelContext, NotFound, RunSpec
 
-__all__ = ["JobView", "ReportRef", "jobs_router"]
+__all__ = ["DecisionBrief", "JobView", "ReportRef", "jobs_router"]
 
 
 class ReportRef(BaseModel):
@@ -38,6 +40,15 @@ class ReportRef(BaseModel):
     revision: int
     status: str
     created_at: str
+
+
+class DecisionBrief(BaseModel):
+    """One criterion decision copied from the latest report (rule 7)."""
+
+    criterion_id: str
+    title: str
+    value: float | int | str | None
+    label: str | None
 
 
 class JobView(BaseModel):
@@ -56,6 +67,25 @@ class JobView(BaseModel):
     run_error: str | None
     report: ReportRef | None
     report_error: str | None
+    decisions: list[DecisionBrief] = []
+
+
+def _decisions(structured: dict[str, Any], order: list[str]) -> list[DecisionBrief]:
+    raw = structured.get("decisions")
+    if not isinstance(raw, dict):
+        return []
+    out = []
+    rank = {cid: i for i, cid in enumerate(order)}
+    for cid, d in sorted(raw.items(), key=lambda kv: rank.get(kv[0], len(order))):
+        if not isinstance(d, dict) or d.get("status") != "decided":
+            continue
+        value = d.get("value")
+        out.append(DecisionBrief(
+            criterion_id=str(cid), title=str(d.get("title") or cid),
+            value=value if isinstance(value, int | float | str) else None,
+            label=d.get("label") if isinstance(d.get("label"), str) else None,
+        ))  # fmt: skip
+    return out
 
 
 async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> JobView:
@@ -81,6 +111,9 @@ async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> 
         **job.model_dump(), title=submission.title, source_ids=submission.source_ids,
         status=status, run_status=run.status, stop_reason=run.stop_reason, run_error=run.error,
         report=report, report_error=error,
+        decisions=[] if latest is None else _decisions(
+            latest.structured, [str(c.get("criterion_id")) for c in run.spec.get("criteria", [])]
+        ),
     )  # fmt: skip
 
 

@@ -942,6 +942,20 @@ export interface components {
             };
         };
         /**
+         * DecisionBrief
+         * @description One criterion decision copied from the latest report (rule 7).
+         */
+        DecisionBrief: {
+            /** Criterion Id */
+            criterion_id: string;
+            /** Label */
+            label: string | null;
+            /** Title */
+            title: string;
+            /** Value */
+            value: number | string | null;
+        };
+        /**
          * Dispersion
          * @description Normalized spread (max - min) of first stances and of current stances.
          */
@@ -1103,6 +1117,11 @@ export interface components {
         JobView: {
             /** Created At */
             created_at: string;
+            /**
+             * Decisions
+             * @default []
+             */
+            decisions: components["schemas"]["DecisionBrief"][];
             /** Job Id */
             job_id: string;
             policy_ack: components["schemas"]["PolicyAck"] | null;

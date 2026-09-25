@@ -422,6 +422,55 @@
         "title": "Crux",
         "type": "object"
       },
+      "DecisionBrief": {
+        "description": "One criterion decision copied from the latest report (rule 7).",
+        "properties": {
+          "criterion_id": {
+            "title": "Criterion Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "criterion_id",
+          "title",
+          "value",
+          "label"
+        ],
+        "title": "DecisionBrief",
+        "type": "object"
+      },
       "Dispersion": {
         "additionalProperties": false,
         "description": "Normalized spread (max - min) of first stances and of current stances.",
@@ -793,6 +842,14 @@
           "created_at": {
             "title": "Created At",
             "type": "string"
+          },
+          "decisions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DecisionBrief"
+            },
+            "title": "Decisions",
+            "type": "array"
           },
           "job_id": {
             "title": "Job Id",
