@@ -1,9 +1,10 @@
-"""Load built-in programs from ``builtins/<program_id>.yaml``."""
+"""Load built-in programs from ``builtins/<program_id>.yaml`` and validate any program."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import ValidationError
@@ -12,7 +13,13 @@ from apps.review.policy.policy import prompt_exists
 from apps.review.programs.models import Program
 from protoneo.sdk import NotFound, ValidationFailed
 
-__all__ = ["BUILTINS_DIR", "builtin_program_ids", "load_program", "parse_program"]
+__all__ = [
+    "BUILTINS_DIR",
+    "builtin_program_ids",
+    "load_program",
+    "parse_program",
+    "validate_program",
+]
 
 BUILTINS_DIR = Path(__file__).resolve().parent / "builtins"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -32,14 +39,18 @@ def load_program(program_id: str) -> Program:
         raise ValidationFailed(
             f"{path.name} declares program_id {program.program_id!r}, not {program_id!r}"
         )
-    return program
+    return program.model_copy(update={"source": "built_in"})
 
 
 def parse_program(text: str, *, origin: str = "<program>") -> Program:
     """Validate a program from YAML text, including that every persona file exists."""
-    data = yaml.safe_load(text)
+    return validate_program(yaml.safe_load(text), origin=origin)
+
+
+def validate_program(data: Any, *, origin: str = "<program>") -> Program:
+    """Validate a program mapping, including that every persona file exists."""
     if not isinstance(data, dict):
-        raise ValidationFailed(f"{origin}: a program must be a YAML mapping")
+        raise ValidationFailed(f"{origin}: a program must be a mapping")
     try:
         program = Program.model_validate(data)
     except ValidationError as exc:

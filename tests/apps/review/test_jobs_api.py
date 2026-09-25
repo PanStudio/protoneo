@@ -1,0 +1,149 @@
+"""Launching a review through the API: the P-04 gate, the run, and the author report.
+
+The report is built by the app's listener when the run completes, and a
+completed run whose report never got built (a server killed in between)
+gets one when the worker starts.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+
+from apps.review.jobs import VENUE_POLICY, LaunchRequest, launch
+from apps.review.manifest import ReviewApp
+from apps.review.programs import builtin_program_ids
+from apps.review.report_worker import ReportWorker
+from apps.review.reports.author_report import AUTHOR_REPORT
+from protoneo.api.factory import create_app
+from protoneo.llm.testing import ScriptedLLM
+from protoneo.llm.types import LLMRequest
+from protoneo.runtime.context import KernelContext, build_context
+from protoneo.sources.parsers import IngestOptions, parse
+
+FIXTURE = Path(__file__).parents[2] / "fixtures" / "sources" / "synthetic_systems_paper.md"
+PREFIX = "/api/v1/apps/review"
+Responder = Callable[[LLMRequest], dict[str, Any]]
+
+
+async def _context(home: Path, responder: Responder, review: ReviewApp) -> KernelContext:
+    return await build_context(
+        home, ScriptedLLM(default=responder), manifests=[review.manifest()],
+        lineup="synthetic", parse_fn=parse,
+    )  # fmt: skip
+
+
+async def _finish(ctx: KernelContext, run_id: str) -> str:
+    for _ in range(10):
+        await ctx.runs.executor.wait(run_id)
+        run = await ctx.store.runs.get(run_id)
+        assert run is not None
+        if run.status in ("completed", "failed", "cancelled"):
+            return run.status
+    raise AssertionError(f"run {run_id} did not stop")
+
+
+@pytest.mark.asyncio
+async def test_launch_gate_run_and_report(
+    lineup_home: Path, monkeypatch: pytest.MonkeyPatch, review_responder: Responder
+) -> None:
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    review = ReviewApp()
+    ctx = await _context(lineup_home, review_responder, review)
+    app = create_app(ctx, [], token="t", legacy=False, cors_origins=[])
+    try:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://127.0.0.1",
+                headers={"Authorization": "Bearer t"},
+            ) as client:  # fmt: skip
+                source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
+                body = {"source_ids": [source.source_id], "program_id": "adaptive_venue",
+                        "role": "reviewer", "seed": 3}  # fmt: skip
+                refused = await client.post(f"{PREFIX}/jobs", json=body)
+                assert refused.status_code == 422
+                assert "policy_ack" in refused.json()["detail"]
+                assert await ctx.store.runs.list(app="review") == []
+
+                ack = {"acknowledged_at": "2026-09-25T10:00:00Z",
+                       "text_version": VENUE_POLICY.text_version, "cloud_ack": False}  # fmt: skip
+                made = await client.post(f"{PREFIX}/jobs", json={**body, "policy_ack": ack})
+                assert made.status_code == 201, made.text
+                job = made.json()
+                assert job["policy_ack"] == ack
+
+                assert await _finish(ctx, job["run_id"]) == "completed"
+                await review.worker(ctx).idle()
+                got = (await client.get(f"{PREFIX}/jobs/{job['job_id']}")).json()
+                listed = (await client.get(f"{PREFIX}/jobs")).json()
+    finally:
+        await ctx.close()
+
+    assert got["status"] == "completed", got
+    assert got["report"]["status"] == "completed"
+    assert [j["job_id"] for j in listed] == [job["job_id"]]
+    report = lineup_home / "reports" / job["run_id"] / "author_report.md"
+    assert f"Venue-policy warning {VENUE_POLICY.text_version} acknowledged" in report.read_text()
+    events = [e.type for e in await _events(lineup_home, review_responder, job["run_id"])]
+    assert events.index("run_completed") < events.index("report_completed")
+
+
+async def _events(home: Path, responder: Responder, run_id: str) -> list[Any]:
+    ctx = await _context(home, responder, ReviewApp())
+    try:
+        return await ctx.store.events.read_after(run_id)
+    finally:
+        await ctx.close()
+
+
+@pytest.mark.asyncio
+async def test_startup_builds_missing_reports(
+    lineup_home: Path, monkeypatch: pytest.MonkeyPatch, review_responder: Responder
+) -> None:
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    ctx = await _context(lineup_home, review_responder, ReviewApp())
+    try:
+        source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
+        request = LaunchRequest(source_ids=[source.source_id], program_id="adaptive_venue", seed=1)
+        job = await launch(ctx, request)
+        assert await _finish(ctx, job.run_id) == "completed"
+        assert await ctx.reports.latest(job.run_id, AUTHOR_REPORT) is None
+
+        worker = ReportWorker(ctx)
+        assert await worker.start() == [job.run_id]
+        await worker.idle()
+        await worker.close()
+        report = await ctx.reports.latest(job.run_id, AUTHOR_REPORT)
+        assert report is not None and report.status == "completed"
+        assert await ReportWorker(ctx).start() == []
+    finally:
+        await ctx.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("program_id", builtin_program_ids())
+async def test_every_builtin_program_runs(
+    program_id: str,
+    lineup_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    review_responder: Responder,
+) -> None:
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    ctx = await _context(lineup_home, review_responder, ReviewApp())
+    try:
+        source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
+        job = await launch(ctx, LaunchRequest(source_ids=[source.source_id], program_id=program_id))
+        status = await _finish(ctx, job.run_id)
+        record = await ctx.runs.record(job.run_id)
+    finally:
+        await ctx.close()
+    assert status == "completed", record.run.error or record.run.stop_reason
+    assert list(record.decisions) == [c.criterion_id for c in record.spec.criteria]
+    assert all(ev.value is not None for ev in record.decisions.values())
+    chair = [c.criterion_id for c in record.spec.criteria if c.decision_rule == "chair"]
+    assert all(record.decisions[c].ext.get("method") == "chair" for c in chair)

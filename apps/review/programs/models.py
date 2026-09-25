@@ -1,8 +1,10 @@
 """Programs: reusable review configurations (architecture §23.1).
 
 A ``Program`` holds the rubric, the panel roles, the protocol and the reports
-for one kind of review. This is the M1 subset of §23.1; submissions, jobs,
-compliance checks and program sources arrive with their slices.
+for one kind of review. A ``Submission`` is the work under review and a
+``ReviewJob`` links it to the run that reviews it. Compliance checks,
+imported programs and revision links arrive with the slices that read them
+(S3.05, S3.02, S3.12), so no field here lacks a consumer (rule 15).
 """
 
 from __future__ import annotations
@@ -14,9 +16,25 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from protoneo.sdk import Capability, Confidentiality, Criterion, ProtocolSpec
 
-__all__ = ["Program", "ProgramKind", "RoleTemplate", "protocol_names"]
+__all__ = [
+    "REPORT_TEMPLATES",
+    "JobRole",
+    "PolicyAck",
+    "Program",
+    "ProgramKind",
+    "ProgramSource",
+    "ReviewJob",
+    "RoleTemplate",
+    "Submission",
+    "protocol_names",
+]
 
 ProgramKind = Literal["venue", "self_check", "advisor", "course", "proposal", "internal"]
+ProgramSource = Literal["built_in", "custom"]
+JobRole = Literal["author", "advisor", "reviewer", "organizer", "instructor"]
+
+REPORT_TEMPLATES: frozenset[str] = frozenset({"author_report"})
+"""Report templates the app can build. ``Program.reports`` names a subset."""
 
 _ID = r"^[a-z][a-z0-9_]*$"
 
@@ -51,10 +69,15 @@ class Program(_Model):
     confidentiality: Confidentiality = "confidential"
     min_model_families: int = Field(default=1, ge=1)
     reports: list[str] = []
+    source: ProgramSource = "custom"
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         problems = _unique("criterion_id", [c.criterion_id for c in self.criteria])
+        unknown = sorted(set(self.reports) - REPORT_TEMPLATES)
+        if unknown:
+            known = sorted(REPORT_TEMPLATES)
+            problems.append(f"unknown report templates {unknown}; known: {known}")
         problems += _unique("role_id", [r.role_id for r in self.panel])
         synthesizers = [r.role_id for r in self.panel if "synthesize" in r.capabilities]
         judges = [r.role_id for r in self.panel if r.capabilities & {"synthesize", "adjudicate"}]
@@ -82,6 +105,40 @@ class Program(_Model):
             if r.role_id == role_id:
                 return r
         raise KeyError(role_id)
+
+
+class Submission(_Model):
+    """The work under review. ``source_ids[0]`` is the main document."""
+
+    submission_id: str
+    program_id: str
+    title: str
+    source_ids: list[str] = Field(min_length=1)
+    created_at: str
+
+
+class PolicyAck(_Model):
+    """P-04: the user acknowledged the venue-policy warning before launch.
+
+    ``cloud_ack`` is the second acknowledgment a venue program needs before
+    it may run on cloud models.
+    """
+
+    acknowledged_at: str = Field(min_length=1)
+    text_version: str = Field(min_length=1)
+    cloud_ack: bool = False
+
+
+class ReviewJob(_Model):
+    """Links a submission to the run that reviews it, for one user role."""
+
+    job_id: str
+    submission_id: str
+    program_id: str
+    role: JobRole
+    run_id: str
+    policy_ack: PolicyAck | None = None
+    created_at: str
 
 
 def protocol_names(spec: ProtocolSpec | dict[str, Any]) -> set[str]:

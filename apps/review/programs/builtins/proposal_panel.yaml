@@ -1,0 +1,76 @@
+program_id: proposal_panel
+name: Proposal panel
+kind: proposal
+confidentiality: confidential
+min_model_families: 2
+reports: [author_report]
+
+criteria:
+  - criterion_id: overall_impact
+    title: Overall impact
+    description: The likelihood that the proposed work has a sustained influence on its field.
+    scale: &rating
+      kind: ordinal
+      min: 1
+      max: 5
+      step: 1
+      labels: [Poor, Fair, Good, Very good, Excellent]
+    decision_rule: median
+  - criterion_id: significance
+    title: Significance
+    description: Whether the proposal addresses an important problem or a critical barrier.
+    scale: *rating
+    decision_rule: median
+  - criterion_id: innovation
+    title: Innovation
+    description: Whether the concepts, approaches or methods are new relative to current practice.
+    scale: *rating
+    decision_rule: median
+  - criterion_id: approach
+    title: Approach
+    description: Whether the strategy, methods and analyses are sound and fit the aims.
+    scale: *rating
+    decision_rule: median
+  - criterion_id: feasibility
+    title: Feasibility
+    description: Whether the plan, timeline and resources can deliver the aims, with risks addressed.
+    scale: *rating
+    decision_rule: median
+
+panel:
+  - role_id: technical
+    display_role: Approach reviewer
+    persona_file: technical.md
+    capabilities: [assess, respond]
+    lineup_role: panel.technical
+  - role_id: novelty
+    display_role: Significance and innovation reviewer
+    persona_file: novelty.md
+    capabilities: [assess, respond]
+    lineup_role: panel.novelty
+  - role_id: skeptic
+    display_role: Feasibility skeptic
+    persona_file: skeptic.md
+    capabilities: [assess, respond]
+    lineup_role: panel.skeptic
+  - role_id: synthesizer
+    display_role: Panel chair
+    persona_file: synthesizer.md
+    capabilities: [synthesize]
+    lineup_role: synthesizer
+
+protocol:
+  name: sequence
+  params:
+    phases:
+      - name: independent
+        params: {}
+      - name: moderated_debate
+        params:
+          max_steps: 3
+          crux_threshold: 0.25
+          patience: 1
+          visibility: anonymized
+          require_basis_for_change: true
+      - name: synthesize
+        params: {}

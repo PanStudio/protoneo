@@ -39,7 +39,7 @@ NOT_YET = frozenset(
 EXTRAS = frozenset(
     """
     Capability DecisionRule EventRow GenericPolicy IngestOptions Lineup ModelBinding
-    ReportSection RunMetrics RunRecord ScaleValue TurnRow build_context open_kernel
+    ReportSection RunMetrics RunRecord ScaleValue TurnRow build_context now_iso open_kernel
     render_metrics_markdown
     """.split()
 )
