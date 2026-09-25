@@ -27,6 +27,7 @@ dependencies = [
     "weasyprint>=62.0",
     "curl-cffi>=0.15.0",
     "jsonschema>=4.26.0",
+    "pylatexenc>=2.10",
 ]
 
 [project.optional-dependencies]

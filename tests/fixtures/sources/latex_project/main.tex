@@ -1,0 +1,34 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+% Project macros. The segmenter expands the simple ones.
+\newcommand{\sys}{Tidewell}
+\newcommand{\speedup}[1]{#1x}
+
+\title{\sys: A Log-Structured Cache for Sensor Streams}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present \sys, a write-optimized cache that batches sensor readings
+into append-only segments before they reach object storage.
+On a 64-node testbed \sys{} reduces ingest latency by a factor of four
+compared with a per-reading upload baseline.
+\end{abstract}
+
+\input{sections/intro}
+% \input{sections/old-draft}
+\input{sections/design}
+
+\section{Conclusion}
+Batching readings into segments trades a bounded delay for far fewer
+object-storage requests. % the bound is set by the flush interval
+We leave adaptive flush intervals to future work.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

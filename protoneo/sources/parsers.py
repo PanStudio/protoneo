@@ -4,7 +4,9 @@ PDF, DOCX, PPTX and HTML go through Docling with the pipeline options the
 legacy parser builds (``protoneo.knowledge.parser``), so VLM figure
 description via ``PictureDescriptionApiOptions`` keeps working inline. The
 converted DoclingDocument is segmented item by item so spans keep page and
-bbox provenance. Markdown and plain text are segmented directly.
+bbox provenance. Markdown and plain text are segmented directly. LaTeX
+sources (a ``.tex`` file, or a ``.zip`` that holds a LaTeX main file) go
+through ``protoneo.sources.latex`` and get ``(file, line)`` locators.
 
 ``parse`` is a plain top-level function over picklable values so it can run
 in a worker process. The import of the legacy parser module is allowed by an
@@ -23,6 +25,7 @@ from pydantic import BaseModel, ConfigDict
 
 from protoneo.core.canonical import canonical_json, sha256_hex
 from protoneo.core.errors import ValidationFailed
+from protoneo.sources.latex import ZIP_MIME, is_latex_zip, parse_latex, pylatexenc_version
 from protoneo.sources.segment import Segment, segment_docling, segment_markdown, segment_text
 
 __all__ = [
@@ -41,7 +44,7 @@ __all__ = [
 
 SEGMENTER_VERSION = "1"
 
-SourceFormat = Literal["pdf", "docx", "pptx", "html", "markdown", "text"]
+SourceFormat = Literal["pdf", "docx", "pptx", "html", "markdown", "text", "latex"]
 DOCLING_FORMATS: frozenset[str] = frozenset({"pdf", "docx", "pptx", "html"})
 
 _BY_SUFFIX: dict[str, SourceFormat] = {
@@ -53,6 +56,8 @@ _BY_SUFFIX: dict[str, SourceFormat] = {
     ".md": "markdown",
     ".markdown": "markdown",
     ".txt": "text",
+    ".tex": "latex",
+    ".ltx": "latex",
 }
 _MIME: dict[str, str] = {
     "pdf": "application/pdf",
@@ -61,6 +66,7 @@ _MIME: dict[str, str] = {
     "html": "text/html",
     "markdown": "text/markdown",
     "text": "text/plain",
+    "latex": "application/x-tex",
 }
 
 
@@ -108,8 +114,18 @@ class ParseOutput:
     meta: dict[str, Any] = field(default_factory=dict)
 
 
-def detect_format(filename: str, mime: str | None = None) -> SourceFormat:
-    """The format for a filename, or for a MIME type when the suffix is unknown."""
+def detect_format(
+    filename: str, mime: str | None = None, *, path: str | Path | None = None
+) -> SourceFormat:
+    """The format for a filename, or for a MIME type when the suffix is unknown.
+
+    A ``.zip`` at ``path`` is claimed as LaTeX only when it holds a LaTeX main
+    file. Reading it applies the archive guards, so an unsafe archive raises.
+    """
+    if Path(filename).suffix.lower() == ".zip":
+        if path is not None and is_latex_zip(path):
+            return "latex"
+        raise UnsupportedFormat(f"{filename!r} is not a zip archive of a LaTeX project")
     by_suffix = _BY_SUFFIX.get(Path(filename).suffix.lower())
     if by_suffix is not None:
         return by_suffix
@@ -119,7 +135,10 @@ def detect_format(filename: str, mime: str | None = None) -> SourceFormat:
     raise UnsupportedFormat(f"unsupported source format: {filename!r} ({mime or 'no mime'})")
 
 
-def mime_for(fmt: SourceFormat) -> str:
+def mime_for(fmt: SourceFormat, filename: str | None = None) -> str:
+    """The MIME type of the original artifact. A zipped LaTeX project stays a zip."""
+    if fmt == "latex" and filename and filename.lower().endswith(".zip"):
+        return ZIP_MIME
     return _MIME[fmt]
 
 
@@ -134,6 +153,8 @@ def parser_identity(fmt: SourceFormat) -> tuple[str, str]:
     """``(parser, parser_version)`` recorded on the source row."""
     if fmt in DOCLING_FORMATS:
         return "docling", f"{_docling_version()}+seg{SEGMENTER_VERSION}"
+    if fmt == "latex":
+        return "latex", f"pylatexenc{pylatexenc_version()}+seg{SEGMENTER_VERSION}"
     return fmt, SEGMENTER_VERSION
 
 
@@ -195,6 +216,9 @@ def parse(request: ParseRequest) -> ParseOutput:
         segments = segment_docling(doc, picture_text=describe)
         meta = _docling_meta(doc, request.options)
         return ParseOutput(segments, parser, parser_version, meta)
+    if request.fmt == "latex":
+        segments, latex = parse_latex(request.filename, path=request.path, text=request.text)
+        return ParseOutput(segments, parser, parser_version, {"latex": latex})
     text = request.text if request.text is not None else _read_text(str(request.path))
     if request.fmt == "markdown":
         segments = segment_markdown(text)

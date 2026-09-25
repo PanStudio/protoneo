@@ -1,0 +1,17 @@
+\section{Introduction}
+\label{sec:intro}
+
+Field deployments of environmental sensors produce millions of small
+readings per hour. Uploading each reading as its own object is simple
+but costly, because object stores charge per request \cite{okafor2022}.
+
+Prior caches either buffer in volatile memory and lose data on power
+failure, or write through to storage and gain little
+\cite{lindqvist2021,okafor2022}. \sys{} keeps a durable local log instead.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/architecture.pdf}
+  \caption{The \sys{} write path. Readings enter a local log and leave as sealed segments.}
+  \label{fig:arch}
+\end{figure}

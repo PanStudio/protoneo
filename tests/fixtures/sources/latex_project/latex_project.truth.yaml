@@ -1,0 +1,53 @@
+# Synthetic fixture written for the ProtoNeo repository. The system, testbed,
+# numbers and bibliography are invented. Defects are planted on purpose; this
+# file is the ground truth that tests and evals compare against. Quotes are
+# written against the plain-text spans the LaTeX parser produces (macros
+# expanded, citations as [cite:key] markers), not against the raw LaTeX.
+source: main.tex
+kind: technical_report
+expected_outcome: revise
+defects:
+  - id: D1
+    kind: overstated_result
+    summary: >-
+      The abstract claims latency drops by a factor of four, but the table
+      reports 41.2 ms against 13.3 ms at the default flush interval, a factor
+      of about 3.1, which the evaluation text itself states.
+    quotes:
+      - "On a 64-node testbed Tidewell reduces ingest latency by a factor of four compared with a per-reading upload baseline."
+      - "| Default flush (5 s) | 41.2 | 13.3 |"
+      - "Tidewell lowers median latency by 3.1x at the default flush interval."
+    severity: major
+    should_catch: true
+  - id: D2
+    kind: missing_variance
+    summary: >-
+      Latency comes from three runs but no spread or confidence interval is
+      reported for the medians.
+    quotes:
+      - "We measured ingest latency on 64 nodes over three runs of one hour each."
+    severity: minor
+    should_catch: false
+strengths:
+  - id: S1
+    kind: clear_mechanism
+    summary: The sealing rule is stated precisely and gives a closed-form request rate.
+    quotes:
+      - "A segment is sealed when it reaches the size limit $S$ or when the flush interval $T$ expires, whichever comes first."
+      - "R = \\frac{3600}{\\min\\left(T, S / (\\lambda b)\\right)}"
+  - id: S2
+    kind: grounded_motivation
+    summary: The motivation ties the design to per-request pricing and cites prior caches.
+    quotes:
+      - "object stores charge per request [cite:okafor2022]"
+      - "Prior caches either buffer in volatile memory and lose data on power failure"
+  - id: S3
+    kind: honest_tradeoff
+    summary: The conclusion states the cost of batching instead of hiding it.
+    quotes:
+      - "Batching readings into segments trades a bounded delay for far fewer object-storage requests."
+  - id: S4
+    kind: figure_support
+    summary: The figure caption explains the write path in one sentence.
+    quotes:
+      - "Readings enter a local log and leave as sealed segments."

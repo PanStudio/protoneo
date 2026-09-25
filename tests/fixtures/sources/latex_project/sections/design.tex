@@ -1,0 +1,30 @@
+\section{Design}
+
+\subsection{Segment sealing}
+A segment is sealed when it reaches the size limit $S$ or when the flush
+interval $T$ expires, whichever comes first. The expected number of
+requests per hour for a stream with arrival rate $\lambda$ is therefore
+\begin{equation}
+  R = \frac{3600}{\min\left(T, S / (\lambda b)\right)}
+  \label{eq:requests}
+\end{equation}
+where $b$ is the mean reading size in bytes.
+
+\subsection{Evaluation}
+We measured ingest latency on 64 nodes over three runs of one hour each.
+Table~\ref{tab:latency} shows that \sys{} lowers median latency by
+\speedup{3.1} at the default flush interval.
+
+\begin{table}[h]
+  \centering
+  \caption{Median ingest latency per reading, in milliseconds.}
+  \label{tab:latency}
+  \begin{tabular}{lrr}
+    \toprule
+    Configuration & Baseline & Tidewell \\
+    \midrule
+    Default flush (5 s) & 41.2 & 13.3 \\
+    Short flush (1 s) & 41.2 & 22.8 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

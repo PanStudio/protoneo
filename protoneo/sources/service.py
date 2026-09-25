@@ -83,7 +83,7 @@ class SourceService:
         path = Path(path)
         if not path.is_file():
             raise NotFound(f"file not found: {path}")
-        fmt = detect_format(path.name)
+        fmt = detect_format(path.name, path=path)
         data = await asyncio.to_thread(path.read_bytes)
         opts = options or IngestOptions()
         request = ParseRequest(fmt=fmt, filename=path.name, options=opts, path=str(path))
@@ -126,7 +126,7 @@ class SourceService:
         self, data: bytes, request: ParseRequest, *, kind: str, content_hash: str, title: str
     ) -> SourceRow:
         parser, parser_version = parser_identity(request.fmt)
-        mime = mime_for(request.fmt)
+        mime = mime_for(request.fmt, request.filename)
         row = SourceRow(
             source_id=new_id("src"),
             workspace_id=self._workspace_id,
