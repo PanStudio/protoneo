@@ -15,8 +15,8 @@ withDefaults(defineProps<{ tone?: BadgeTone; solid?: boolean; mono?: boolean }>(
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 20px;
-  padding: 0 6px;
+  min-height: 26px;
+  padding: 3px 8px;
   border: 1px solid var(--pn-border);
   border-radius: var(--pn-radius-pill);
   font-size: var(--pn-text-xs);
@@ -30,7 +30,7 @@ withDefaults(defineProps<{ tone?: BadgeTone; solid?: boolean; mono?: boolean }>(
   font-family: var(--pn-font-mono);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  font-size: 10.5px;
+  font-size: var(--pn-label-size);
 }
 
 .tone-link {

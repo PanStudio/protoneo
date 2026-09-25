@@ -39,14 +39,14 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 }
 
 .head {
-  padding: 22px 32px 0;
+  padding: 32px var(--pn-space-6) 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
 }
 
 .head:not(:has(.tabs)) {
-  padding-bottom: 18px;
+  padding-bottom: 28px;
 }
 
 .crumbs {
@@ -67,7 +67,7 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 .row {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
+  gap: 24px;
   flex-wrap: wrap;
 }
 
@@ -76,7 +76,7 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
   min-width: min(100%, 320px);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .title {
@@ -89,27 +89,27 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 14px;
-  row-gap: 4px;
+  column-gap: 18px;
+  row-gap: 8px;
   font-size: var(--pn-text-sm);
   color: var(--pn-text-muted);
 }
 
 .actions {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .tabs {
-  margin-top: 6px;
+  margin-top: 14px;
   border-bottom: 1px solid var(--pn-border);
 }
 
 .body {
   flex: 1;
   min-height: 0;
-  padding: 8px 32px 40px;
+  padding: 16px var(--pn-space-6) 56px;
 }
 
 .wide .body,
@@ -120,7 +120,7 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 .pn-page:not(.wide) .body,
 .pn-page:not(.wide) .head {
   width: 100%;
-  max-width: 1280px;
+  max-width: var(--pn-page-max);
 }
 
 .flush .body {
@@ -129,11 +129,11 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 
 @media (max-width: 700px) {
   .head {
-    padding: 16px 16px 0;
+    padding: 20px 20px 0;
   }
 
   .body {
-    padding: 8px 16px 32px;
+    padding: 12px 20px 36px;
   }
 
   .flush .body {

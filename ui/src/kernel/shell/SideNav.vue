@@ -74,9 +74,9 @@ const kernelLinks = [
 .side {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 28px;
   height: 100%;
-  padding: 18px 12px 14px;
+  padding: 24px 16px 18px;
   overflow-y: auto;
 }
 
@@ -86,7 +86,7 @@ const kernelLinks = [
   gap: 10px;
   padding: 0 8px;
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--pn-text-lg);
   letter-spacing: -0.01em;
   color: var(--pn-text);
   text-decoration: none;
@@ -105,13 +105,13 @@ const kernelLinks = [
   bottom: -4px;
   width: 8px;
   height: 8px;
-  background: var(--pn-signal);
+  background: var(--pn-accent);
 }
 
 .group {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 3px;
 }
 
 .heading {
@@ -122,8 +122,8 @@ const kernelLinks = [
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 32px;
-  padding: 0 8px;
+  min-height: 42px;
+  padding: 0 12px;
   border: 0;
   background: none;
   color: var(--pn-text-muted);

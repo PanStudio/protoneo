@@ -49,9 +49,9 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   height: var(--pn-control-height);
-  padding: 0 12px;
+  padding: 0 16px;
   border: 1px solid var(--pn-border-strong);
   border-radius: var(--pn-radius);
   background: var(--pn-surface);
@@ -106,14 +106,14 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
 }
 
 .pn-btn--sm {
-  height: 26px;
-  padding: 0 8px;
+  height: calc(34px * var(--pn-scale));
+  padding: 0 12px;
   font-size: var(--pn-text-sm);
 }
 
 .pn-btn--lg {
-  height: 40px;
-  padding: 0 18px;
+  height: calc(48px * var(--pn-scale));
+  padding: 0 22px;
   font-size: var(--pn-text-lg);
 }
 

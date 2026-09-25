@@ -40,7 +40,7 @@ function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
 <style scoped>
 .pn-tabs {
   display: flex;
-  gap: 22px;
+  gap: 30px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -50,7 +50,8 @@ function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 0;
+  min-height: 48px;
+  padding: 12px 0;
   border: 0;
   background: none;
   color: var(--pn-text-muted);
