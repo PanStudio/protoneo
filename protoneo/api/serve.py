@@ -88,6 +88,9 @@ def serve(args: argparse.Namespace) -> int:
         )
     try:
         asyncio.run(_serve(args))
+    except KeyboardInterrupt:
+        # Uvicorn re-raises the captured Ctrl+C after a graceful shutdown.
+        return 0
     except ProtoNeoError as exc:
         print(f"protoneo serve: {exc.detail}", file=sys.stderr)
         for problem in getattr(exc, "errors", []):
