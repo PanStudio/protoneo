@@ -13,7 +13,7 @@ onMounted(() => {
 
 const nodes = computed(() => nodesOf(system.lineup))
 const gateway = computed(() => system.health?.gateway ?? { state: 'unknown' as const, detail: null })
-const signedIn = computed(() => system.subscriptions.filter((s) => s.loggedIn))
+const signedIn = computed(() => system.subscriptions.filter((s) => s.loggedIn && !s.legacy))
 const ready = computed(() => system.status === 'ready' && gateway.value.state !== 'unreachable' && !!system.lineup)
 const gatewayText = computed(() => {
   const g = gateway.value

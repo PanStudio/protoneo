@@ -45,6 +45,11 @@ export interface Subscription {
   provider: string
   name: string
   loggedIn: boolean
+  account: string | null
+  plan: string | null
+  expiresAt: string | null
+  /** A v0.2 provider entry; its login route no longer exists. */
+  legacy: boolean
   enabled: boolean
   experimental: boolean
   hint: string | null
@@ -143,6 +148,10 @@ export function toProviders(body: unknown): { endpoints: Endpoint[]; subscriptio
         provider: str(s.provider),
         name: str(s.display_name, str(s.provider)),
         loggedIn: s.logged_in === true,
+        account: typeof s.account_email === 'string' ? s.account_email : null,
+        plan: typeof s.plan === 'string' ? s.plan : null,
+        expiresAt: typeof s.expires_at === 'string' ? s.expires_at : null,
+        legacy: 'oauth_experimental' in s || 'connection_hint' in s,
         enabled: s.oauth_enabled !== false,
         experimental: s.oauth_experimental === true,
         hint: typeof s.connection_hint === 'string' ? s.connection_hint : null,
