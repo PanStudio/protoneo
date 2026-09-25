@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from protoneo.sdk import Criterion, RunSpec, ScaleValue
+from protoneo.sdk import AgendaItem, Criterion, RunSpec, ScaleValue
 
 __all__ = [
     "ACTION_TYPES",
@@ -21,6 +21,7 @@ __all__ = [
     "assess_instructions",
     "assess_schema",
     "chair_criteria",
+    "concedable",
     "criteria_block",
     "respond_instructions",
     "respond_schema",
@@ -35,7 +36,12 @@ ACTION_TYPES = (
     "challenge", "answer", "concession", "support", "correction", "evidence", "question",
     "claim", "retract",
 )  # fmt: skip
+OPEN_ACTION_TYPES = tuple(t for t in ACTION_TYPES if t != "concession")
 POLARITY = ("strength", "weakness")
+DISPUTED_BY = "disputed by "
+"""Prefix of the moderated_debate agenda note on the speaker's own disputed claim. The note
+lists the open challenges and corrections against that claim, which are exactly the events
+the speaker may concede (§6.2 rule 2, §8.6 own-event rule)."""
 CRUX_STATUS = ("resolved", "unresolved")
 
 _STR: dict[str, Any] = {"type": "string"}
@@ -127,17 +133,52 @@ def assess_schema(spec: RunSpec) -> dict[str, Any]:
     )
 
 
-def respond_schema(spec: RunSpec) -> dict[str, Any]:
-    action = _object(
+def concedable(agenda: Sequence[AgendaItem]) -> list[str]:
+    """Event IDs the speaker may concede: open challenges or corrections of their own claims.
+
+    They come from the debate agenda's notes on the speaker's disputed claims, in agenda
+    order without repeats. Without such notes nothing is concedable.
+    """
+    found: list[str] = []
+    for item in agenda:
+        if item.kind != "event" or not item.note.startswith(DISPUTED_BY):
+            continue
+        for ref in item.note.removeprefix(DISPUTED_BY).split(","):
+            if ref.strip() and ref.strip() not in found:
+                found.append(ref.strip())
+    return found
+
+
+def _action(types: Sequence[str], targets: dict[str, Any]) -> dict[str, Any]:
+    return _object(
         {
-            "type": {"type": "string", "enum": list(ACTION_TYPES)},
-            "targets": _IDS,
+            "type": {"type": "string", "enum": list(types)},
+            "targets": targets,
             "addressed_to": _IDS,
             "text": _STR,
             "evidence": _EVIDENCE,
             "polarity": {"type": ["string", "null"], "enum": [*POLARITY, None]},
         }
     )
+
+
+def respond_schema(spec: RunSpec, concede: Sequence[str] | None = None) -> dict[str, Any]:
+    """The respond contract. With ``concede``, a concession may target only those IDs.
+
+    Constrained decoding then cannot produce a concession of another panelist's claim or
+    stance, which the kernel's own-event rule would reject and retry. ``None`` gives the
+    unconstrained schema that ``interpret`` validates against for clearer messages.
+    """
+    if concede is None:
+        return _respond_object(_action(ACTION_TYPES, _IDS), spec)
+    action = _action(OPEN_ACTION_TYPES, _IDS)
+    if concede:
+        targets = {"type": "array", "items": {"type": "string", "enum": list(concede)}}
+        action = {"anyOf": [action, _action(["concession"], targets | {"minItems": 1})]}
+    return _respond_object(action, spec)
+
+
+def _respond_object(action: dict[str, Any], spec: RunSpec) -> dict[str, Any]:
     update = _object(
         {
             "criterion_id": _criterion_id(spec.criteria),
@@ -228,19 +269,17 @@ panelist labels such as "Panelist B" are shown in the ledger.
 Answer with one JSON object {{"actions": [...], "score_updates": [...]}}.
 - actions: each is {{"type", "targets", "addressed_to", "text", "evidence", "polarity"}}.
   - type: "answer" a question or challenge addressed to you; "challenge" or "correction" a \
-claim you dispute, with evidence; "concession" when a challenge against your own claim is \
-right; "support" or "evidence" for another panelist's claim; "question"; "claim" for a new \
-point; "retract" to withdraw your own event.
-  - "concession" and "retract" may only target your own work: a concession targets a \
-challenge or correction that another panelist aimed at one of YOUR events (see the items \
-addressed to you). To agree with another panelist's claim, use "support", never "concession".
+claim you dispute, with evidence; "support" or "evidence" for another panelist's claim; \
+"question"; "claim" for a new point; "retract" to withdraw one of your own events.
+{concession}
   - targets: the event IDs the action responds to.
   - addressed_to: labels of the panelists who must reply, or [].
   - polarity: "strength" or "weakness" for a new claim, otherwise null.
 - score_updates: only for criteria where your score changes, as {{"criterion_id", "value", \
-"confidence", "reason", "basis"}}. basis lists event IDs of new claims, evidence, challenges \
-or corrections by other panelists that justify the change. Another panelist's score is never \
-a basis. With no new basis, keep your score and leave score_updates empty.
+"confidence", "reason", "basis"}}. basis lists event IDs of claims, evidence, challenges or \
+corrections by other panelists that justify the change and are newer than your previous score \
+on that criterion, which means a higher event number than that score's ID. Another panelist's \
+score is never a basis. With no such basis, keep your score and leave score_updates empty.
 Include at least one action or score update.
 
 Criteria:
@@ -275,8 +314,17 @@ def assess_instructions(spec: RunSpec) -> str:
     return _ASSESS.format(criteria=criteria_block(spec.criteria))
 
 
-def respond_instructions(spec: RunSpec) -> str:
-    return _RESPOND.format(criteria=criteria_block(spec.criteria))
+_CONCEDE = """\
+  - "concession" accepts a challenge or correction against one of your own claims. This turn \
+it may target only {ids}. To agree with another panelist's claim, use "support"."""
+_NO_CONCEDE = """\
+  - "concession" is not available this turn, because no open challenge or correction targets \
+your claims. To agree with another panelist's claim, use "support"."""
+
+
+def respond_instructions(spec: RunSpec, concede: Sequence[str] = ()) -> str:
+    concession = _CONCEDE.format(ids=", ".join(concede)) if concede else _NO_CONCEDE
+    return _RESPOND.format(concession=concession, criteria=criteria_block(spec.criteria))
 
 
 def synthesize_instructions(spec: RunSpec) -> str:

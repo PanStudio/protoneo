@@ -6,10 +6,20 @@ Each step builds an agenda per participant from the ledger:
 - every criterion crux where they hold one of the two extreme stances,
 - every claim they spoke that has an open challenge or correction against it.
 
+A criterion crux leaves a participant's agenda once they have argued it: when
+they had an accepted turn in a debate step that started after the last stance
+movement on that criterion, the values they argued against still stand, and
+asking again only yields a restated stance. Any stance change on the criterion
+puts it back on the agenda of its extremes.
+
 Participants with the ``respond`` capability and a non-empty agenda each get a
 ``respond`` turn. The debate stops on consensus (no cruxes and no open items),
-on stalemate (``patience`` consecutive debate steps with no stance change and
-no new challenge or correction), or after ``max_steps`` debate steps.
+on stalemate (``patience`` consecutive debate steps without progress, or no
+agenda left), or after ``max_steps`` debate steps. A step makes progress when
+it changes a stance value, concedes or retracts, or disputes an event nobody
+had disputed before. Restated stances, further challenges of an already
+disputed event and challenges of a challenge or correction do not count, because
+they continue a dispute rather than move it.
 
 Two stops are softened so a ``sequence`` still reaches its later phases. When
 the debate reaches ``max_steps`` it returns ``Stop("completed", "max_steps")``,
@@ -21,6 +31,8 @@ stops belong to the runtime, which checks usage between steps.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -38,7 +50,8 @@ DEBATE_INSTRUCTIONS = (
     "and target that basis in the stance."
 )
 
-_PROGRESS_KINDS = frozenset({"challenge", "correction"})
+_DISPUTE_KINDS = frozenset({"challenge", "correction"})
+_RESOLVE_KINDS = frozenset({"concession", "retract"})
 
 
 class ModeratedDebateParams(BaseModel):
@@ -54,14 +67,23 @@ class ModeratedDebateParams(BaseModel):
 
 
 def debate_agendas(
-    ledger: LedgerState, cruxes: list[Crux], participant_ids: list[str]
+    ledger: LedgerState,
+    cruxes: list[Crux],
+    participant_ids: list[str],
+    argued: Callable[[str, str], bool] | None = None,
 ) -> dict[str, list[AgendaItem]]:
-    """The non-empty agenda of each participant in ``participant_ids``, keyed in their order."""
+    """The non-empty agenda of each participant in ``participant_ids``, keyed in their order.
+
+    ``argued(pid, criterion_id)`` says whether ``pid`` already argued that criterion crux
+    since its last stance movement; such cruxes stay off ``pid``'s agenda.
+    """
     out: dict[str, list[AgendaItem]] = {}
     for pid in participant_ids:
         agenda = [AgendaItem(kind="event", ref=ev.event_id) for ev in ledger.open_items(pid)]
         for crux in cruxes:
             if crux.kind == "criterion" and crux.criterion_id and pid in crux.extremes:
+                if argued is not None and argued(pid, crux.criterion_id):
+                    continue
                 agenda.append(
                     AgendaItem(
                         kind="criterion",
@@ -83,25 +105,54 @@ def debate_agendas(
     return out
 
 
+def _last_moves(ledger: LedgerState) -> dict[str, int]:
+    """Per criterion, the seq of the latest stance that was a speaker's first or a new value."""
+    moves: dict[str, int] = {}
+    last: dict[tuple[str, str], object] = {}
+    for ev in ledger.events:
+        if ev.kind != "stance" or ev.criterion_id is None:
+            continue
+        key = (ev.speaker, ev.criterion_id)
+        if key not in last or last[key] != ev.value:
+            moves[ev.criterion_id] = ev.seq
+        last[key] = ev.value
+    return moves
+
+
+def _argued(state: RunState) -> Callable[[str, str], bool]:
+    """Whether a participant had an accepted debate turn after the criterion last moved."""
+    moves = _last_moves(state.ledger)
+    spoke: dict[str, int] = {}
+    for step in state.steps:
+        for turn in state.step_turns(step):
+            if turn.status == "accepted":
+                spoke[turn.participant_id] = step.as_of_seq
+    return lambda pid, cid: spoke.get(pid, -1) >= moves.get(cid, 0)
+
+
 def _has_open_items(state: RunState) -> bool:
     return any(state.ledger.open_items(p.participant_id) for p in state.spec.participants)
 
 
 def _step_made_progress(ledger: LedgerState, after: int, upto: int) -> bool:
-    """Whether events with ``after < seq <= upto`` changed a stance or added a dispute."""
+    """Whether events with ``after < seq <= upto`` moved the debate (see the module doc)."""
+    disputed: set[str] = set()
     for ev in ledger.events:
-        if ev.seq <= after:
-            continue
         if ev.seq > upto:
             break
-        if ev.kind in _PROGRESS_KINDS:
-            return True
-        if ev.kind == "stance" and ev.criterion_id is not None:
-            earlier = [
-                s for s in ledger.stance_history(ev.speaker, ev.criterion_id) if s.seq < ev.seq
-            ]
-            if not earlier or earlier[-1].value != ev.value:
+        if ev.seq > after:
+            if ev.kind in _RESOLVE_KINDS:
                 return True
+            if ev.kind in _DISPUTE_KINDS and not set(ev.targets) <= disputed:
+                return True
+            if ev.kind == "stance" and ev.criterion_id is not None:
+                earlier = [
+                    s for s in ledger.stance_history(ev.speaker, ev.criterion_id) if s.seq < ev.seq
+                ]
+                if not earlier or earlier[-1].value != ev.value:
+                    return True
+        if ev.kind in _DISPUTE_KINDS:
+            disputed.update([*ev.targets, ev.event_id])  # a counter-challenge continues its dispute
     return False
 
 
@@ -158,9 +209,11 @@ class ModeratedDebate(Protocol):
         responders = [
             x.participant_id for x in state.spec.participants if "respond" in x.capabilities
         ]
-        agendas = debate_agendas(state.ledger, cruxes, responders)
+        agendas = debate_agendas(state.ledger, cruxes, responders, _argued(state))
         speakers = _select_speakers(state, agendas, p.max_speakers)
         if not speakers:
+            if debate_agendas(state.ledger, cruxes, responders):
+                return Stop(reason="stalemate", detail="every crux argued without a stance change")
             return Stop(reason="stalemate", detail="no respond-capable participant has an agenda")
         requests = [
             state.request(

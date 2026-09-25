@@ -80,7 +80,9 @@ class ReviewPolicy(Policy):
         if req.kind is TurnKind.ASSESS:
             schema, text = c.assess_schema(spec), c.assess_instructions(spec)
         elif req.kind is TurnKind.RESPOND:
-            schema, text = c.respond_schema(spec), c.respond_instructions(spec)
+            concede = c.concedable(req.agenda)
+            schema = c.respond_schema(spec, concede)
+            text = c.respond_instructions(spec, concede)
         elif req.kind is TurnKind.SYNTHESIZE:
             schema, text = c.synthesize_schema(spec), c.synthesize_instructions(spec)
         else:
@@ -95,7 +97,10 @@ class ReviewPolicy(Policy):
             return _interpret_assess(output, spec)
         if req.kind is TurnKind.RESPOND:
             _reject_legacy_delta(output)
+            # The flat schema gives clear messages; the concession check adds what the
+            # turn's response_format enforces with an enum of concedable events.
             _check_schema(c.respond_schema(spec), output)
+            _check_concessions(output["actions"], c.concedable(req.agenda))
             return _interpret_respond(output, view, spec)
         if req.kind is TurnKind.SYNTHESIZE:
             _check_schema(c.synthesize_schema(spec), output)
@@ -169,6 +174,26 @@ def _nonempty(text: str, where: str, problems: list[str]) -> str:
 def _raise(problems: list[str]) -> None:
     if problems:
         raise ContractViolation(problems)
+
+
+def _check_concessions(actions: list[dict[str, Any]], concede: list[str]) -> None:
+    problems = []
+    for i, a in enumerate(actions):
+        if a["type"] != "concession":
+            continue
+        wrong = [t for t in a["targets"] if t not in concede]
+        if not concede:
+            problems.append(
+                f"actions[{i}] is a concession, but no open challenge or correction targets "
+                "your claims this turn. Use support to agree with another panelist's claim"
+            )
+        elif wrong or not a["targets"]:
+            problems.append(
+                f"actions[{i}] concedes {wrong or 'nothing'}; a concession may target only "
+                f"{concede}, the open challenges and corrections of your own claims. Use "
+                "support to agree with another panelist's claim"
+            )
+    _raise(problems)
 
 
 # assess
