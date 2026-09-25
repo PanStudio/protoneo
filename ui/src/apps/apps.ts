@@ -8,13 +8,26 @@ export const apps: AppRegistry = [
     name: 'review',
     navLabel: 'Review',
     icon: 'document',
+    links: [
+      { label: 'Reviews', to: '/review', icon: 'document' },
+      { label: 'New review', to: '/review/new', icon: 'plus' },
+      { label: 'Programs', to: '/review/programs', icon: 'program' },
+    ],
+    home: () => import('./review/ReviewHomePanel.vue'),
     routes: [
+      { path: '/review', name: 'review-list', component: () => import('./review/ReviewList.vue') },
+      { path: '/review/new', name: 'review-new', component: () => import('./review/launch/LaunchView.vue') },
       {
-        path: '/review',
-        name: 'review-home',
-        component: () => import('./review/ReviewHome.vue'),
+        path: '/review/programs',
+        name: 'review-programs',
+        component: () => import('./review/programs/ProgramList.vue'),
       },
-      { path: '/review/new', name: 'review-new', component: () => import('./review/LaunchView.vue') },
+      {
+        path: '/review/programs/:programId',
+        name: 'review-program',
+        component: () => import('./review/programs/ProgramPage.vue'),
+        props: (route) => ({ programId: String(route.params.programId) }),
+      },
       {
         path: '/review/jobs/:jobId',
         name: 'review-job',

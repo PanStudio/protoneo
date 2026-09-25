@@ -208,6 +208,8 @@ class LiteLLMGateway:
         self._api_key = api_key or "none"
         self._explicit: dict[str, ModelInfo] = dict(model_info or {})
         self._models: dict[str, ModelInfo] = dict(self._explicit)
+        self.served: frozenset[str] = frozenset()
+        """Routes the endpoint listed at the last ``discover``, without caller-supplied ones."""
         self._families = dict(family_overrides or {})
         self.timeout_s = timeout_s
         self.attempts = attempts
@@ -231,6 +233,7 @@ class LiteLLMGateway:
         found = await gateway_discovery.fetch_model_info(
             self.api_base, self._api_key, family_overrides=self._families
         )
+        self.served = frozenset(found)
         for model_id, discovered in found.items():
             explicit = self._explicit.get(model_id)
             self._models[model_id] = (

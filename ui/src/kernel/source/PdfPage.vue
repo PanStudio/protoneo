@@ -15,19 +15,32 @@ const size = ref({ width: viewport.width, height: viewport.height })
 let rendered = -1
 let observer: IntersectionObserver | null = null
 
+// One render at a time per canvas: a newer scale cancels the one in flight.
+let task: ReturnType<PDFPageProxy['render']> | null = null
+
 async function render(): Promise<void> {
   if (!canvas.value || rendered === props.scale) return
+  task?.cancel()
   rendered = props.scale
   const vp = props.page.getViewport({ scale: props.scale })
   const ratio = window.devicePixelRatio || 1
   size.value = { width: vp.width, height: vp.height }
   canvas.value.width = Math.floor(vp.width * ratio)
   canvas.value.height = Math.floor(vp.height * ratio)
-  await props.page.render({
+  const current = props.page.render({
     canvas: canvas.value,
     viewport: vp,
     transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
-  }).promise
+  })
+  task = current
+  try {
+    await current.promise
+  } catch (cause) {
+    // A cancelled render is expected when the scale changes mid-render.
+    if ((cause as { name?: string }).name !== 'RenderingCancelledException') throw cause
+  } finally {
+    if (task === current) task = null
+  }
 }
 
 onMounted(() => {
@@ -36,7 +49,10 @@ onMounted(() => {
   }, { rootMargin: '400px' })
   if (root.value) observer.observe(root.value)
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  task?.cancel()
+})
 watch(
   () => props.scale,
   () => {

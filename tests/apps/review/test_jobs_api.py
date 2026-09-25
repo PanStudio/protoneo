@@ -86,6 +86,10 @@ async def test_launch_gate_run_and_report(
 
     assert got["status"] == "completed", got
     assert got["report"]["status"] == "completed"
+    # Decisions are copied from the report in the program's criterion order.
+    decided = [d["criterion_id"] for d in got["decisions"]]
+    assert decided == ["overall_merit", "soundness", "novelty", "presentation"]
+    assert all(d["value"] is not None for d in got["decisions"])
     assert [j["job_id"] for j in listed] == [job["job_id"]]
     report = lineup_home / "reports" / job["run_id"] / "author_report.md"
     assert f"Venue-policy warning {VENUE_POLICY.text_version} acknowledged" in report.read_text()

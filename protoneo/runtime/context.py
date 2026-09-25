@@ -1,23 +1,36 @@
 """KernelContext: the one construction point for kernel services (architecture §15.2).
 
 ``open_kernel`` opens the store, loads the lineup, builds and checks the LLM
-gateway, and wires the services. The CLI and the API server each build one
-context and pass it down; nothing reads a module global (rule 3). Tests
-inject ``llm`` (a ``ScriptedLLM``) and ``parse_fn`` so no network or worker
-process is involved.
+gateway, and wires the services. The gateway dispatches ``codex/`` routes to
+the ChatGPT subscription adapter and the rest to the LiteLLM gateway. With
+``degraded_ok`` (the server) an unreachable or mismatched gateway does not
+abort startup: ``gateway_health`` records why and the server keeps serving.
+The CLI and the API server each build one context and pass it down; nothing
+reads a module global (rule 3). Tests inject ``llm`` (a ``ScriptedLLM``) and
+``parse_fn`` so no network or worker process is involved.
 """
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from protoneo.core.errors import ValidationFailed
+import httpx
+from pydantic import BaseModel
+
+from protoneo.core.errors import ProtoNeoError, ValidationFailed
 from protoneo.core.spec import Span
+from protoneo.llm.auth_store import AuthStore
+from protoneo.llm.codex_login import LoginFlows
+from protoneo.llm.codex_oauth import CodexAuth
+from protoneo.llm.errors import sanitize_error_message
 from protoneo.llm.gateway import LLMGateway
+from protoneo.llm.gateway_codex import CODEX_PREFIX, CodexGateway
+from protoneo.llm.gateway_composite import CompositeGateway, UnavailableGateway
 from protoneo.llm.gateway_litellm import LiteLLMGateway
 from protoneo.llm.lineup import Lineup
 from protoneo.policy.base import Policy
@@ -35,7 +48,17 @@ from protoneo.store.paths import db_path as default_db_path
 from protoneo.store.paths import protoneo_home
 from protoneo.tools.registry import ToolRegistry, default_tool_registry
 
-__all__ = ["KernelContext", "build_context", "open_kernel"]
+__all__ = ["GatewayHealth", "KernelContext", "build_context", "open_kernel"]
+
+log = logging.getLogger(__name__)
+
+
+class GatewayHealth(BaseModel):
+    """How the model gateway came up. ``ok`` unless startup had to degrade."""
+
+    state: Literal["ok", "degraded", "unavailable"] = "ok"
+    detail: str | None = None
+    errors: list[str] = []
 
 
 @dataclass(frozen=True)
@@ -52,6 +75,11 @@ class KernelContext:
     tokens: TokenHub
     reports: ReportBuilder
     interviews: InterviewProbe
+    gateway_health: GatewayHealth
+    subscriptions: CodexAuth
+    logins: LoginFlows
+    codex: CodexGateway
+    http_transport: httpx.AsyncBaseTransport | None
     # Kernel-owned registries filled while apps register. ``policies`` is the
     # same dict the RunService reads, so policies built from manifest
     # factories (which need this context) reach runs without a module global.
@@ -63,6 +91,7 @@ class KernelContext:
     async def close(self) -> None:
         """Stop run tasks (their runs stay resumable), the parser pool and the store."""
         try:
+            await self.logins.close()
             await self.runs.close()
             await self.sources.close()
         finally:
@@ -96,22 +125,33 @@ async def build_context(
     lineup: str | None = None,
     db_path: Path | None = None,
     parse_fn: ParseFn | None = None,
+    degraded_ok: bool = False,
+    http_transport: httpx.AsyncBaseTransport | None = None,
 ) -> KernelContext:
     """Open the store with kernel migrations, then each app's, and wire the services.
 
     The database defaults to ``PROTONEO_DB`` or ``<home>/data/protoneo.db``.
     ``policies`` are registered before the manifests' own policies. The kernel
     ``GenericPolicy`` is always registered as ``generic`` unless ``policies``
-    names another one, so a run works with no app installed.
+    names another one, so a run works with no app installed. ``degraded_ok``
+    turns gateway startup failures into ``gateway_health`` instead of errors.
+    ``http_transport`` replaces the network for subscription login and calls.
     """
-    chosen = lineup or os.environ.get("PROTONEO_LINEUP") or None
-    loaded = Lineup.load(chosen, home=home) if chosen else None
-    gateway = llm if llm is not None else await _gateway(loaded)
+    auth = CodexAuth(AuthStore(home), transport=http_transport)
+    codex = CodexGateway(auth, transport=http_transport)
+    loaded, health = _load_lineup(home, lineup, degraded_ok)
+    gateway = llm
+    if gateway is None:
+        health, default = await _default_gateway(loaded, health, degraded_ok)
+        gateway = CompositeGateway(default, {CODEX_PREFIX: codex})
     path = db_path or default_db_path({**os.environ, "PROTONEO_HOME": str(home)})
     store = await Store.open(path)
     try:
         registered = {GenericPolicy.name: GenericPolicy(), **(policies or {})}
-        ctx = _wire(home, store, gateway, loaded, registered, parse_fn)
+        ctx = _wire(
+            home, store, gateway, loaded, registered, parse_fn,
+            _Extras(health, auth, codex, http_transport),
+        )  # fmt: skip
         for manifest in manifests:
             await migrate_app(ctx, manifest)
         for manifest in manifests:
@@ -122,23 +162,85 @@ async def build_context(
         raise
 
 
-async def _gateway(lineup: Lineup | None) -> LLMGateway:
+def _load_lineup(
+    home: Path, lineup: str | None, degraded_ok: bool
+) -> tuple[Lineup | None, GatewayHealth]:
+    chosen = lineup or os.environ.get("PROTONEO_LINEUP") or None
+    try:
+        return (Lineup.load(chosen, home=home) if chosen else None), GatewayHealth()
+    except ProtoNeoError as exc:
+        if not degraded_ok:
+            raise
+        return None, _unhealthy("unavailable", exc)
+
+
+async def _default_gateway(
+    loaded: Lineup | None, health: GatewayHealth, degraded_ok: bool
+) -> tuple[GatewayHealth, LLMGateway]:
+    if health.state != "ok":
+        return health, UnavailableGateway(health.detail or "no lineup")
+    try:
+        gateway, problems = await _gateway(loaded)
+    except Exception as exc:
+        if not degraded_ok:
+            raise
+        infos = loaded.model_infos() if loaded is not None else {}
+        return _unhealthy("unavailable", exc), UnavailableGateway(str(exc), infos)
+    if not problems:
+        return GatewayHealth(), gateway
+    assert loaded is not None
+    error = ValidationFailed(
+        f"lineup {loaded.name!r} does not match the gateway at {gateway.api_base}",
+        errors=problems,
+    )
+    if not degraded_ok:
+        raise error
+    return _unhealthy("degraded", error), gateway
+
+
+def _unhealthy(state: Literal["degraded", "unavailable"], exc: Exception) -> GatewayHealth:
+    detail = exc.detail if isinstance(exc, ProtoNeoError) else sanitize_error_message(exc)
+    errors = list(getattr(exc, "errors", []) or [])
+    log.warning("model gateway %s: %s%s", state, detail, "".join(f"\n  - {e}" for e in errors))
+    return GatewayHealth(state=state, detail=detail, errors=errors)
+
+
+async def _gateway(lineup: Lineup | None) -> tuple[LiteLLMGateway, list[str]]:
+    """The LiteLLM gateway and the lineup problems discovery found.
+
+    A missing URL raises. An unreachable gateway raises from discovery; the
+    caller decides whether that stops startup.
+    """
     if lineup is None:
         base = os.environ.get("LLM_BASE_URL")
         if not base:
             raise ValidationFailed("no gateway: set LLM_BASE_URL or name a lineup")
         gateway = LiteLLMGateway.for_openai_compatible(base, os.environ.get("LLM_API_KEY"))
-        await gateway.discover()
-        return gateway
+        await _discover(gateway)
+        return gateway, []
     base, key = lineup.endpoint()
     gateway = LiteLLMGateway.for_openai_compatible(base, key, model_info=lineup.model_infos())
-    found = await gateway.discover()
-    problems = lineup.validate_against(found)
-    if problems:
-        raise ValidationFailed(
-            f"lineup {lineup.name!r} does not match the gateway at {base}", errors=problems
-        )
-    return gateway
+    found = await _discover(gateway)
+    return gateway, lineup.validate_against(found)
+
+
+async def _discover(gateway: LiteLLMGateway) -> frozenset[str]:
+    """The routes the endpoint serves. Lineup-declared routes it does not list are missing."""
+    try:
+        await gateway.discover()
+        return gateway.served
+    except Exception as exc:
+        raise ConnectionError(
+            f"the gateway at {gateway.api_base} is unreachable: {sanitize_error_message(exc)}"
+        ) from exc
+
+
+@dataclass(frozen=True)
+class _Extras:
+    health: GatewayHealth
+    auth: CodexAuth
+    codex: CodexGateway
+    transport: httpx.AsyncBaseTransport | None
 
 
 def _wire(
@@ -148,6 +250,7 @@ def _wire(
     lineup: Lineup | None,
     policies: dict[str, Policy],
     parse_fn: ParseFn | None,
+    extras: _Extras,
 ) -> KernelContext:
     sources = SourceService(store, parse_fn=parse_fn)
 
@@ -165,4 +268,6 @@ def _wire(
         tools=tools, protocols=protocols, events=events, tokens=tokens,
         reports=ReportBuilder(store, llm, tools), policies=policies,
         interviews=InterviewProbe(store, llm, tools, policies, spans_for, events=events),
+        gateway_health=extras.health, subscriptions=extras.auth,
+        logins=LoginFlows(extras.auth), codex=extras.codex, http_transport=extras.transport,
     )  # fmt: skip

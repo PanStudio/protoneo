@@ -1,4 +1,8 @@
-"""``GET /api/v1/health`` and ``GET /api/v1/apps``."""
+"""``GET /api/v1/health`` and ``GET /api/v1/apps``.
+
+Health reports ``degraded`` when the server started without a working model
+gateway; ``gateway`` says why, so the UI can point at the settings to fix.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +11,7 @@ from pydantic import BaseModel
 
 from protoneo import __version__
 from protoneo.api.v1.schemas import Page
-from protoneo.runtime.context import KernelContext
+from protoneo.runtime.context import GatewayHealth, KernelContext
 from protoneo.runtime.manifest import AppManifest
 
 __all__ = ["AppInfo", "Health", "UIPluginInfo", "system_router"]
@@ -16,6 +20,7 @@ __all__ = ["AppInfo", "Health", "UIPluginInfo", "system_router"]
 class Health(BaseModel):
     status: str
     version: str
+    gateway: GatewayHealth
 
 
 class UIPluginInfo(BaseModel):
@@ -46,7 +51,9 @@ def system_router(ctx: KernelContext) -> APIRouter:
 
     @router.get("/health")
     async def health() -> Health:
-        return Health(status="ok", version=__version__)
+        gateway = ctx.gateway_health
+        status = "ok" if gateway.state == "ok" else "degraded"
+        return Health(status=status, version=__version__, gateway=gateway)
 
     @router.get("/apps")
     async def apps() -> Page[AppInfo]:

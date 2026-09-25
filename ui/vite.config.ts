@@ -17,7 +17,7 @@ export default defineConfig({
       // request (Origin matches Host) for both HTTP and the events WebSocket.
       // Cookies pass through unchanged in both directions.
       '/api': {
-        target: 'http://127.0.0.1:5002',
+        target: process.env.PROTONEO_API ?? 'http://127.0.0.1:5002',
         changeOrigin: false,
         ws: true,
         secure: false,

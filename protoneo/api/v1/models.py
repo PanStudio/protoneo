@@ -1,9 +1,9 @@
 """Model and provider routes over the ``protoneo.llm`` services (architecture §13, §16).
 
 ``GET /models`` joins the settings model catalog with the kernel lineup's
-roles. ``POST /models/discover`` probes the configured endpoints and updates
-the discovery cache. Provider status and logout use one ``ProviderRegistry``
-built with the router. Credentials are never returned.
+roles and lists the ChatGPT subscription models as ``codex/<model>`` routes.
+``POST /models/discover`` probes the configured endpoints and updates the
+discovery cache. Credentials are never returned.
 """
 
 from __future__ import annotations
@@ -12,16 +12,46 @@ import os
 from typing import Any
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 
 from protoneo.api.v1.settings import mask_secrets
-from protoneo.core.errors import NotFound
 from protoneo.llm import settings as llm_settings
+from protoneo.llm.codex_oauth import CODEX_PROVIDER
 from protoneo.llm.discovery import discover_all
+from protoneo.llm.gateway_codex import CODEX_PREFIX
 from protoneo.llm.model_catalog import build_model_catalog, cache_from_discovery_results
 from protoneo.llm.providers.registry import ProviderRegistry
 from protoneo.runtime.context import KernelContext
 
-__all__ = ["models_router"]
+__all__ = ["SubscriptionModel", "models_router", "subscription_models"]
+
+
+class SubscriptionModel(BaseModel):
+    """A model route served through a subscription login. Always ``cloud``."""
+
+    route: str
+    display_name: str
+    provider: str
+    context_window: int
+    locality: str = "cloud"
+    reasoning_efforts: list[str] = []
+    requires_login: bool = True
+    logged_in: bool
+
+
+def subscription_models(ctx: KernelContext) -> list[SubscriptionModel]:
+    logged_in = ctx.subscriptions.logged_in()
+    out: list[SubscriptionModel] = []
+    for entry in ctx.codex.models():
+        route = CODEX_PREFIX + str(entry["id"])
+        info = ctx.codex.capabilities(route)
+        out.append(SubscriptionModel(
+            route=route, display_name=info.display_name, provider=CODEX_PROVIDER,
+            context_window=info.context_window, locality=info.locality,
+            reasoning_efforts=list(entry.get("supported_reasoning_efforts") or []),
+            logged_in=logged_in,
+        ))  # fmt: skip
+    return out
 
 
 def _lineup(ctx: KernelContext) -> dict[str, Any] | None:
@@ -78,12 +108,13 @@ def models_router(ctx: KernelContext) -> APIRouter:
 
     @router.get("/models")
     async def list_models() -> dict[str, Any]:
-        """The settings model catalog and the kernel lineup's role bindings."""
+        """The settings catalog, the lineup's role bindings and the subscription models."""
         settings = llm_settings.load_settings()
         body = {
             "catalog": build_model_catalog(settings),
             "active_models": settings.active_models,
             "lineup": _lineup(ctx),
+            "subscription_models": [m.model_dump() for m in subscription_models(ctx)],
         }
         masked: dict[str, Any] = mask_secrets(body)
         return masked
@@ -95,21 +126,5 @@ def models_router(ctx: KernelContext) -> APIRouter:
         body = {"results": results, "catalog": build_model_catalog(llm_settings.load_settings())}
         masked: dict[str, Any] = mask_secrets(body)
         return masked
-
-    @router.get("/providers")
-    async def list_providers() -> dict[str, Any]:
-        """Configured endpoints and subscription providers with their login status."""
-        settings = llm_settings.load_settings()
-        endpoints = [e.model_dump() for e in llm_settings.all_configured_endpoints(settings)]
-        body = {"endpoints": endpoints, "subscriptions": registry.all_status()}
-        masked: dict[str, Any] = mask_secrets(body)
-        return masked
-
-    @router.post("/providers/{name}/logout")
-    async def logout(name: str) -> dict[str, Any]:
-        if name not in registry.list_providers():
-            raise NotFound(f"unknown provider {name!r}", providers=registry.list_providers())
-        registry.logout(name)
-        return {"provider": name, "logged_in": False}
 
     return router

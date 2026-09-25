@@ -58,6 +58,63 @@
         "title": "AppInfo",
         "type": "object"
       },
+      "AuthStatus": {
+        "description": "What the UI may know about a login. No token, no account id.",
+        "properties": {
+          "account_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Email"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "logged_in": {
+            "title": "Logged In",
+            "type": "boolean"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "display_name",
+          "logged_in"
+        ],
+        "title": "AuthStatus",
+        "type": "object"
+      },
       "BrowseEntry": {
         "properties": {
           "name": {
@@ -196,6 +253,26 @@
           }
         },
         "title": "Budget",
+        "type": "object"
+      },
+      "CallbackRequest": {
+        "properties": {
+          "code_or_url": {
+            "minLength": 1,
+            "title": "Code Or Url",
+            "type": "string"
+          },
+          "flow_id": {
+            "minLength": 1,
+            "title": "Flow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flow_id",
+          "code_or_url"
+        ],
+        "title": "CallbackRequest",
         "type": "object"
       },
       "CastingPreview": {
@@ -539,6 +616,55 @@
         "title": "Crux",
         "type": "object"
       },
+      "DecisionBrief": {
+        "description": "One criterion decision copied from the latest report (rule 7).",
+        "properties": {
+          "criterion_id": {
+            "title": "Criterion Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "criterion_id",
+          "title",
+          "value",
+          "label"
+        ],
+        "title": "DecisionBrief",
+        "type": "object"
+      },
       "DiffView": {
         "properties": {
           "changed_files": {
@@ -629,6 +755,42 @@
         "title": "FromReview",
         "type": "object"
       },
+      "GatewayHealth": {
+        "description": "How the model gateway came up. ``ok`` unless startup had to degrade.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "errors": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "state": {
+            "default": "ok",
+            "enum": [
+              "ok",
+              "degraded",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "title": "GatewayHealth",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -644,6 +806,9 @@
       },
       "Health": {
         "properties": {
+          "gateway": {
+            "$ref": "#/components/schemas/GatewayHealth"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -655,7 +820,8 @@
         },
         "required": [
           "status",
-          "version"
+          "version",
+          "gateway"
         ],
         "title": "Health",
         "type": "object"
@@ -970,6 +1136,14 @@
           "created_at": {
             "title": "Created At",
             "type": "string"
+          },
+          "decisions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DecisionBrief"
+            },
+            "title": "Decisions",
+            "type": "array"
           },
           "job_id": {
             "title": "Job Id",
@@ -1532,6 +1706,76 @@
         "title": "LedgerEvent",
         "type": "object"
       },
+      "LineupRole": {
+        "properties": {
+          "model_key": {
+            "title": "Model Key",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          },
+          "thinking": {
+            "title": "Thinking",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "model_key",
+          "route",
+          "thinking"
+        ],
+        "title": "LineupRole",
+        "type": "object"
+      },
+      "LineupSummary": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "roles": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LineupRole"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "active",
+          "valid"
+        ],
+        "title": "LineupSummary",
+        "type": "object"
+      },
       "Locator": {
         "additionalProperties": false,
         "description": "Where a span sits in its source.\n\nPDF spans use ``page`` and ``bbox``. Markdown and text spans use character\nranges. LaTeX spans use ``file`` with a line range. ``section_path`` is the\nheading trail for every format.",
@@ -1644,6 +1888,113 @@
           }
         },
         "title": "Locator",
+        "type": "object"
+      },
+      "LoginRequest": {
+        "properties": {
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginStart": {
+        "properties": {
+          "authorize_url": {
+            "title": "Authorize Url",
+            "type": "string"
+          },
+          "flow_id": {
+            "title": "Flow Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "callback",
+              "paste"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flow_id",
+          "provider",
+          "authorize_url",
+          "mode"
+        ],
+        "title": "LoginStart",
+        "type": "object"
+      },
+      "LoginStatus": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "flow_id": {
+            "title": "Flow Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "complete",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AuthStatus"
+          }
+        },
+        "required": [
+          "flow_id",
+          "provider",
+          "state",
+          "status"
+        ],
+        "title": "LoginStatus",
+        "type": "object"
+      },
+      "LogoutResult": {
+        "properties": {
+          "logged_in": {
+            "title": "Logged In",
+            "type": "boolean"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "logged_in"
+        ],
+        "title": "LogoutResult",
         "type": "object"
       },
       "ModelDiversity": {
@@ -1760,6 +2111,33 @@
           "items"
         ],
         "title": "Page[LedgerEntry]",
+        "type": "object"
+      },
+      "Page_LineupSummary_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LineupSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[LineupSummary]",
         "type": "object"
       },
       "Page_Report_": {
@@ -2309,6 +2687,17 @@
             ],
             "title": "Edited By"
           },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
           "protected_fields": {
             "default": [],
             "items": {
@@ -2341,7 +2730,8 @@
               "building",
               "completed",
               "partial",
-              "edited"
+              "edited",
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -4492,6 +4882,79 @@
         "title": "VerifyRequest",
         "type": "object"
       },
+      "VlmTest": {
+        "description": "Overrides for the stored ``vlm_endpoint``, so the UI can test before saving.",
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "VlmTest",
+        "type": "object"
+      },
+      "VlmTestResult": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ok",
+          "model",
+          "description",
+          "error",
+          "seconds"
+        ],
+        "title": "VlmTestResult",
+        "type": "object"
+      },
       "Weakness": {
         "properties": {
           "event_id": {
@@ -5843,9 +6306,30 @@
         ]
       }
     },
+    "/api/v1/lineups": {
+      "get": {
+        "operationId": "list_lineups_api_v1_lineups_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LineupSummary_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Lineups",
+        "tags": [
+          "models"
+        ]
+      }
+    },
     "/api/v1/models": {
       "get": {
-        "description": "The settings model catalog and the kernel lineup's role bindings.",
+        "description": "The settings catalog, the lineup's role bindings and the subscription models.",
         "operationId": "list_models_api_v1_models_get",
         "responses": {
           "200": {
@@ -5911,12 +6395,160 @@
         },
         "summary": "List Providers",
         "tags": [
-          "models"
+          "providers"
+        ]
+      }
+    },
+    "/api/v1/providers/login": {
+      "post": {
+        "description": "Start a subscription login; open ``authorize_url`` in a browser.",
+        "operationId": "start_login_api_v1_providers_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Login",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/v1/providers/{name}/callback": {
+      "post": {
+        "description": "Finish a login with the pasted redirect URL or authorization code.",
+        "operationId": "complete_login_api_v1_providers__name__callback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Login",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/v1/providers/{name}/login-status": {
+      "get": {
+        "operationId": "login_status_api_v1_providers__name__login_status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flow_id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Flow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login Status",
+        "tags": [
+          "providers"
         ]
       }
     },
     "/api/v1/providers/{name}/logout": {
       "post": {
+        "description": "Delete the stored credentials of a subscription provider.",
         "operationId": "logout_api_v1_providers__name__logout_post",
         "parameters": [
           {
@@ -5934,9 +6566,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Logout Api V1 Providers  Name  Logout Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/LogoutResult"
                 }
               }
             },
@@ -5955,7 +6585,7 @@
         },
         "summary": "Logout",
         "tags": [
-          "models"
+          "providers"
         ]
       }
     },
@@ -7204,6 +7834,48 @@
           }
         },
         "summary": "Put Settings",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/vlm/test": {
+      "post": {
+        "description": "Describe a synthetic chart with the vision endpoint. Failures come back as ``error``.",
+        "operationId": "test_vlm_api_v1_settings_vlm_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VlmTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VlmTestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Vlm",
         "tags": [
           "settings"
         ]
