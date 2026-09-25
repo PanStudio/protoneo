@@ -18,8 +18,8 @@ import sys
 import time
 from pathlib import Path
 
+from apps.review.manifest import manifest
 from apps.review.orchestrate import ReviewResult, finish_run, resume_run, review_file
-from apps.review.policy import ReviewPolicy
 from apps.review.progress import Progress
 from apps.review.render import render_summary
 from protoneo.sdk import KernelContext, open_kernel
@@ -33,7 +33,7 @@ class ReviewCommand:
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("file", nargs="?", type=Path, help="document to review")
-        parser.add_argument("--program", default="adaptive_venue", help="built-in program id")
+        parser.add_argument("--program", default="adaptive_venue", help="program id")
         parser.add_argument("--lineup", default=None, help="lineup name (or PROTONEO_LINEUP)")
         parser.add_argument("--seed", type=int, default=0, help="run seed")
         group = parser.add_mutually_exclusive_group()
@@ -52,7 +52,7 @@ command = ReviewCommand()
 
 async def _main(args: argparse.Namespace) -> int:
     started = time.monotonic()
-    ctx = await open_kernel(policies={"review": ReviewPolicy()}, lineup=args.lineup)
+    ctx = await open_kernel(policies={}, manifests=[manifest], lineup=args.lineup)
     progress = Progress(ctx)
     progress.start()
     _stop_on_signals()

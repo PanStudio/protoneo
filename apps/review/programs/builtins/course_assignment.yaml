@@ -1,0 +1,66 @@
+program_id: course_assignment
+name: Course assignment rubric
+kind: course
+confidentiality: confidential
+min_model_families: 1
+reports: [author_report]
+
+# Rubric scoring on a 0-4 band per criterion. The overall mark is a chair decision:
+# the synthesizer sets it from the rubric stances and cites the events it relies on.
+criteria:
+  - criterion_id: problem_statement
+    title: Problem statement
+    description: The question is stated precisely and its scope is justified.
+    scale: &band
+      kind: ordinal
+      min: 0
+      max: 4
+      step: 1
+      labels: [Missing, Beginning, Developing, Proficient, Exemplary]
+    decision_rule: mean
+  - criterion_id: method
+    title: Method
+    description: The approach fits the question and is described well enough to repeat.
+    scale: *band
+    decision_rule: mean
+  - criterion_id: analysis
+    title: Analysis
+    description: Results are interpreted correctly and the conclusions follow from the evidence.
+    scale: *band
+    decision_rule: mean
+  - criterion_id: communication
+    title: Communication
+    description: Structure, clarity, figures and references meet the course standard.
+    scale: *band
+    decision_rule: mean
+  - criterion_id: overall_mark
+    title: Overall mark
+    description: The overall rubric band for the submission, set by the rubric chair.
+    scale: *band
+    decision_rule: chair
+
+panel:
+  - role_id: technical
+    display_role: Method and analysis assessor
+    persona_file: technical.md
+    capabilities: [assess]
+    lineup_role: panel.technical
+  - role_id: clarity
+    display_role: Communication assessor
+    persona_file: clarity.md
+    capabilities: [assess]
+    lineup_role: panel.clarity
+  - role_id: synthesizer
+    display_role: Rubric chair
+    persona_file: synthesizer.md
+    capabilities: [synthesize]
+    lineup_role: synthesizer
+
+protocol:
+  name: sequence
+  params:
+    phases:
+      - name: independent
+        params: {}
+      - name: synthesize
+        params: {}

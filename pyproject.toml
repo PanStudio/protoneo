@@ -40,6 +40,7 @@ protoneo = "protoneo.cli:main"
 
 [project.entry-points."protoneo.apps"]
 paper_review = "apps.paper_review.manifest:manifest"
+review = "apps.review.manifest:manifest"
 
 [project.entry-points."protoneo.cli"]
 review = "apps.review.cli:command"

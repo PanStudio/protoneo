@@ -6,6 +6,10 @@
 ``$PROTONEO_HOME/reports/<run_id>/``. ``resume_run`` continues a run that a
 killed process left behind; the runtime re-executes only turns that never
 committed (I-7). ``finish_run`` rebuilds the outputs of a stopped run.
+
+The spec carries a snapshot of the program in ``meta.program``, so a report
+built later follows the program as launched even if a custom program has
+changed since.
 """
 
 from __future__ import annotations
@@ -16,8 +20,9 @@ from pathlib import Path
 from typing import Any
 
 from apps.review.casting import cast_from_lineup
-from apps.review.programs import load_program
-from apps.review.reports.author_report import author_report_template
+from apps.review.programs import Program, validate_program
+from apps.review.programs.store import ProgramStore
+from apps.review.reports.author_report import AUTHOR_REPORT, author_report_template
 from apps.review.summary import ReviewSummary, summarize
 from protoneo.sdk import (
     EventRow,
@@ -35,8 +40,10 @@ __all__ = [
     "build_spec",
     "finish_run",
     "output_dir",
+    "program_for_run",
     "resume_run",
     "review_file",
+    "write_report",
 ]
 
 APP = "review"
@@ -59,31 +66,52 @@ def output_dir(ctx: KernelContext, run_id: str) -> Path:
 
 
 async def build_spec(
-    ctx: KernelContext, source_id: str, *, program_id: str, seed: int, filename: str
+    ctx: KernelContext,
+    source_ids: list[str],
+    *,
+    program: Program,
+    seed: int,
+    title: str | None = None,
+    meta: dict[str, Any] | None = None,
 ) -> RunSpec:
-    """The run spec for one source under ``program_id``, cast from the context's lineup."""
+    """The run spec for ``source_ids`` (the first is the main document) under ``program``,
+    cast from the context's lineup. ``meta`` adds to the program id and snapshot."""
     if ctx.lineup is None:
         raise ValidationFailed("a review needs a lineup: pass --lineup or set PROTONEO_LINEUP")
-    program = load_program(program_id)
-    summary = await ctx.sources.summary(source_id)
+    if not source_ids:
+        raise ValidationFailed("a review needs at least one source")
+    if title is None:
+        title = (await ctx.sources.summary(source_ids[0])).title
+    full_meta = {
+        "role": "author", **(meta or {}), "program_id": program.program_id,
+        "program": program.model_dump(mode="json"),
+    }  # fmt: skip
     return RunSpec(
-        app=APP, title=summary.title, sources=[source_id], criteria=program.criteria,
+        app=APP, title=title, sources=list(source_ids), criteria=program.criteria,
         participants=cast_from_lineup(program, ctx.lineup), protocol=program.protocol,
         policy=POLICY, seed=seed, confidentiality=program.confidentiality,
-        lineup=ctx.lineup.name,
-        meta={"program_id": program_id, "input": filename, "role": "author"},
+        lineup=ctx.lineup.name, meta=full_meta,
     )  # fmt: skip
+
+
+async def program_for_run(ctx: KernelContext, spec: RunSpec) -> Program:
+    """The program a run was launched with: its snapshot, else the stored program."""
+    snapshot = spec.meta.get("program")
+    if isinstance(snapshot, dict):
+        return validate_program(snapshot, origin=f"program snapshot of {spec.title!r}")
+    return await ProgramStore(ctx).get(str(spec.meta.get("program_id", "adaptive_venue")))
 
 
 async def review_file(
     ctx: KernelContext, path: Path, *, program_id: str, seed: int = 0
 ) -> ReviewResult:
     """Ingest ``path``, run the review to its end, and write its outputs."""
+    program = await ProgramStore(ctx).get(program_id)
     source = await ctx.sources.ingest_file(path, IngestOptions())
     if source.status != "ready":
         raise ValidationFailed(f"ingest of {path.name} failed: {source.error}")
     spec = await build_spec(
-        ctx, source.source_id, program_id=program_id, seed=seed, filename=path.name
+        ctx, [source.source_id], program=program, seed=seed, meta={"input": path.name}
     )
     run = await ctx.runs.create(spec, app=APP)
     return await resume_run(ctx, run.run_id)
@@ -99,15 +127,16 @@ async def resume_run(ctx: KernelContext, run_id: str) -> ReviewResult:
 
 
 async def finish_run(ctx: KernelContext, run_id: str) -> ReviewResult:
-    """Write the metrics and, for a completed run, the author report."""
+    """Write the metrics and, for a completed run whose program lists it, the author report."""
     record = await ctx.runs.record(run_id)
     out = output_dir(ctx, run_id)
     out.mkdir(parents=True, exist_ok=True)
     metrics_path = out / "metrics.json"
     metrics_path.write_text(_dump(record.metrics.model_dump(mode="json")), encoding="utf-8")
     report_path, report_status = None, None
-    if record.run.status == "completed":
-        report_path, report_status = await write_report(ctx, record, out)
+    program = await program_for_run(ctx, record.spec)
+    if record.run.status == "completed" and AUTHOR_REPORT in program.reports:
+        report_path, report_status = await write_report(ctx, record, out, program)
         record = await ctx.runs.record(run_id)
     summary = summarize(record, ctx.lineup)
     (out / "summary.json").write_text(_dump(summary.model_dump(mode="json")), encoding="utf-8")
@@ -117,11 +146,12 @@ async def finish_run(ctx: KernelContext, run_id: str) -> ReviewResult:
     )  # fmt: skip
 
 
-async def write_report(ctx: KernelContext, record: RunRecord, out: Path) -> tuple[Path, str]:
+async def write_report(
+    ctx: KernelContext, record: RunRecord, out: Path, program: Program
+) -> tuple[Path, str]:
     """Build a new revision of the author report and write its Markdown."""
     if ctx.lineup is None:
         raise ValidationFailed("the author report needs a lineup for its writer")
-    program = load_program(str(record.spec.meta.get("program_id", "adaptive_venue")))
     template = author_report_template(program, ctx.lineup)
     spans = [s for sid in record.spec.sources for s in await ctx.sources.spans(sid)]
 
@@ -130,8 +160,20 @@ async def write_report(ctx: KernelContext, record: RunRecord, out: Path) -> tupl
 
     report = await ctx.reports.build(record.run.run_id, template, spans=spans, on_event=publish)
     path = out / "author_report.md"
-    path.write_text(report.body, encoding="utf-8")
+    path.write_text(report.body + _ack_note(record.spec), encoding="utf-8")
     return path, report.status
+
+
+def _ack_note(spec: RunSpec) -> str:
+    """P-04: the venue-policy acknowledgment, printed with the report provenance."""
+    ack = spec.meta.get("policy_ack")
+    if not isinstance(ack, dict):
+        return ""
+    cloud = "; cloud models acknowledged" if ack.get("cloud_ack") else ""
+    return (
+        f"\n- Venue-policy warning {ack.get('text_version')} acknowledged at "
+        f"{ack.get('acknowledged_at')} for the {spec.meta.get('role', 'author')} role{cloud}\n"
+    )
 
 
 def _dump(data: Any) -> str:

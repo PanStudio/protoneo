@@ -1,0 +1,72 @@
+program_id: advisor_feedback
+name: Advisor feedback
+kind: advisor
+confidentiality: confidential
+min_model_families: 1
+reports: [author_report]
+
+# A mentoring review of a student draft: no skeptic seat and a short debate.
+criteria:
+  - criterion_id: readiness
+    title: Draft readiness
+    description: How much work the draft needs before it can go out.
+    scale:
+      kind: ordinal
+      min: 1
+      max: 4
+      step: 1
+      labels: [Major rework, Substantial revision, Minor revision, Ready]
+    decision_rule: median
+  - criterion_id: contribution
+    title: Contribution
+    description: Whether the draft states a clear contribution and positions it against prior work.
+    scale: {kind: ordinal, min: 1, max: 5, step: 1}
+    decision_rule: median
+  - criterion_id: soundness
+    title: Technical soundness
+    description: Whether the methods and evidence support the claims.
+    scale: {kind: ordinal, min: 1, max: 5, step: 1}
+    decision_rule: median
+  - criterion_id: writing
+    title: Writing and structure
+    description: Organization, clarity of argument, and whether figures and tables carry their load.
+    scale: {kind: ordinal, min: 1, max: 5, step: 1}
+    decision_rule: median
+
+panel:
+  - role_id: technical
+    display_role: Methods mentor
+    persona_file: technical.md
+    capabilities: [assess, respond]
+    lineup_role: panel.technical
+  - role_id: novelty
+    display_role: Contribution and positioning mentor
+    persona_file: novelty.md
+    capabilities: [assess, respond]
+    lineup_role: panel.novelty
+  - role_id: clarity
+    display_role: Writing mentor
+    persona_file: clarity.md
+    capabilities: [assess, respond]
+    lineup_role: panel.clarity
+  - role_id: synthesizer
+    display_role: Synthesizer
+    persona_file: synthesizer.md
+    capabilities: [synthesize]
+    lineup_role: synthesizer
+
+protocol:
+  name: sequence
+  params:
+    phases:
+      - name: independent
+        params: {}
+      - name: moderated_debate
+        params:
+          max_steps: 2
+          crux_threshold: 0.25
+          patience: 1
+          visibility: anonymized
+          require_basis_for_change: true
+      - name: synthesize
+        params: {}

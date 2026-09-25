@@ -1,5 +1,6 @@
 """The only import surface for apps. It re-exports the public kernel types and KernelContext."""
 
+from protoneo.core.clock import now_iso
 from protoneo.core.errors import (
     ConfidentialityViolation,
     Conflict,
@@ -105,6 +106,7 @@ __all__: list[str] = [
     "UIPlugin",
     "ValidationFailed",
     "build_context",
+    "now_iso",
     "open_kernel",
     "render_metrics_markdown",
 ]

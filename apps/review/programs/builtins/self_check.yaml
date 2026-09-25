@@ -1,0 +1,60 @@
+program_id: self_check
+name: Pre-submission self-check
+kind: self_check
+confidentiality: confidential
+min_model_families: 1
+reports: [author_report]
+
+# A quick check before submitting: three readers, no debate, one synthesis.
+criteria:
+  - criterion_id: readiness
+    title: Readiness to submit
+    description: Whether the work can be submitted as it stands.
+    scale:
+      kind: ordinal
+      min: 1
+      max: 3
+      step: 1
+      labels: [Not ready, Needs revision, Ready to submit]
+    decision_rule: median
+  - criterion_id: soundness
+    title: Technical soundness
+    description: Whether the methods and evidence support the claims.
+    scale: {kind: ordinal, min: 1, max: 5, step: 1}
+    decision_rule: median
+  - criterion_id: presentation
+    title: Presentation
+    description: How clearly the text communicates its problem, claims, evidence and limitations.
+    scale: {kind: ordinal, min: 1, max: 5, step: 1}
+    decision_rule: median
+
+panel:
+  - role_id: technical
+    display_role: Technical soundness reader
+    persona_file: technical.md
+    capabilities: [assess]
+    lineup_role: panel.technical
+  - role_id: clarity
+    display_role: Clarity reader
+    persona_file: clarity.md
+    capabilities: [assess]
+    lineup_role: panel.clarity
+  - role_id: skeptic
+    display_role: Skeptic
+    persona_file: skeptic.md
+    capabilities: [assess]
+    lineup_role: panel.skeptic
+  - role_id: synthesizer
+    display_role: Synthesizer
+    persona_file: synthesizer.md
+    capabilities: [synthesize]
+    lineup_role: synthesizer
+
+protocol:
+  name: sequence
+  params:
+    phases:
+      - name: independent
+        params: {}
+      - name: synthesize
+        params: {}
