@@ -10,7 +10,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from protoneo.api.v1.schemas import LedgerEntry, Page, StanceOut, StateOut
+from protoneo.api.v1.schemas import LedgerEntry, Page, RunId, StanceOut, StateOut
 from protoneo.ledger.query import query
 from protoneo.ledger.views import state_as_of
 from protoneo.probes.metrics import RunMetrics
@@ -24,9 +24,9 @@ AsOf = Annotated[int | None, Query(ge=0, description="Ledger sequence number to 
 def ledger_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["ledger"])
 
-    @router.get("/runs/{run_id}/ledger")
+    @router.get("/runs/{id}/ledger")
     async def ledger(
-        run_id: str,
+        run_id: RunId,
         as_of: AsOf = None,
         kind: Annotated[list[str] | None, Query()] = None,
         speaker: str | None = None,
@@ -48,8 +48,8 @@ def ledger_router(ctx: KernelContext) -> APIRouter:
             ]
         )
 
-    @router.get("/runs/{run_id}/state")
-    async def ledger_state(run_id: str, as_of: AsOf = None) -> StateOut:
+    @router.get("/runs/{id}/state")
+    async def ledger_state(run_id: RunId, as_of: AsOf = None) -> StateOut:
         """Current stances per criterion and participant, cruxes and open items."""
         run_state = await ctx.runs.state(run_id)
         spec, state = run_state.spec, state_as_of(run_state.ledger, as_of)
@@ -71,8 +71,8 @@ def ledger_router(ctx: KernelContext) -> APIRouter:
             open_items={k: v for k, v in open_items.items() if v},
         )  # fmt: skip
 
-    @router.get("/runs/{run_id}/metrics")
-    async def metrics(run_id: str) -> RunMetrics:
+    @router.get("/runs/{id}/metrics")
+    async def metrics(run_id: RunId) -> RunMetrics:
         """The §10.3 metrics over the run's deliberation turns."""
         return (await ctx.runs.record(run_id)).metrics
 

@@ -15,7 +15,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response
 
 from protoneo.api.v1.jobs import Jobs
-from protoneo.api.v1.schemas import Page, ReportBuild, ReportEdit, ReportRequest
+from protoneo.api.v1.schemas import Page, ReportBuild, ReportEdit, ReportRequest, RunId
 from protoneo.core.errors import Conflict, NotFound
 from protoneo.probes.report_types import Report, ReportTemplate
 from protoneo.runtime.context import KernelContext
@@ -57,8 +57,8 @@ async def _build(ctx: KernelContext, run_id: str, template: ReportTemplate) -> N
 def reports_router(ctx: KernelContext, jobs: Jobs) -> APIRouter:
     router = APIRouter(tags=["reports"])
 
-    @router.post("/runs/{run_id}/reports", status_code=202)
-    async def build_report(run_id: str, body: ReportRequest) -> ReportBuild:
+    @router.post("/runs/{id}/reports", status_code=202)
+    async def build_report(run_id: RunId, body: ReportRequest) -> ReportBuild:
         """Start building a new revision of the template's report in the background."""
         run = await require_run(ctx.store, run_id)
         if run.status not in TERMINAL_RUN_STATUSES:
@@ -80,18 +80,18 @@ def reports_router(ctx: KernelContext, jobs: Jobs) -> APIRouter:
             previous_report_id=previous.report_id if previous else None,
         )  # fmt: skip
 
-    @router.get("/runs/{run_id}/reports")
-    async def list_reports(run_id: str) -> Page[Report]:
+    @router.get("/runs/{id}/reports")
+    async def list_reports(run_id: RunId) -> Page[Report]:
         """The latest revision of every report built for the run."""
         await require_run(ctx.store, run_id)
         return Page(items=await ctx.reports.latest_for_run(run_id))
 
-    @router.get("/runs/{run_id}/reports/{report_id}")
-    async def get_report(run_id: str, report_id: str) -> Report:
+    @router.get("/runs/{id}/reports/{report_id}")
+    async def get_report(run_id: RunId, report_id: str) -> Report:
         return await _report_of(ctx, run_id, report_id)
 
-    @router.put("/runs/{run_id}/reports/{report_id}")
-    async def edit_report(run_id: str, report_id: str, body: ReportEdit) -> Report:
+    @router.put("/runs/{id}/reports/{report_id}")
+    async def edit_report(run_id: RunId, report_id: str, body: ReportEdit) -> Report:
         """A human edit. Edited fields and sections are protected from regeneration."""
         report = await _report_of(ctx, run_id, report_id)
         latest = await ctx.reports.latest(run_id, report.template_id)
@@ -103,9 +103,9 @@ def reports_router(ctx: KernelContext, jobs: Jobs) -> APIRouter:
             section_updates=body.sections, edited_by=body.edited_by,
         )  # fmt: skip
 
-    @router.get("/runs/{run_id}/export", response_class=Response)
+    @router.get("/runs/{id}/export", response_class=Response)
     async def export_run(
-        run_id: str,
+        run_id: RunId,
         format: Annotated[str, Query(min_length=1)] = "json",
         report_id: str | None = None,
     ) -> Response:

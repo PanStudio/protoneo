@@ -24,7 +24,14 @@ from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 from starlette.types import Message, Receive
 
-from protoneo.api.v1.schemas import LatexFile, Page, SearchHitOut, SourceOut, TextSource
+from protoneo.api.v1.schemas import (
+    LatexFile,
+    Page,
+    SearchHitOut,
+    SourceId,
+    SourceOut,
+    TextSource,
+)
 from protoneo.core.errors import NotFound
 from protoneo.core.spec import Span
 from protoneo.runtime.context import KernelContext
@@ -168,13 +175,13 @@ def sources_router(ctx: KernelContext) -> APIRouter:
     async def list_sources() -> Page[SourceOut]:
         return Page(items=[SourceOut.of(r) for r in await ctx.store.sources.list()])
 
-    @router.get("/sources/{source_id}")
-    async def get_source(source_id: str) -> SourceOut:
+    @router.get("/sources/{id}")
+    async def get_source(source_id: SourceId) -> SourceOut:
         return SourceOut.of(await ctx.sources.get(source_id))
 
-    @router.get("/sources/{source_id}/spans")
+    @router.get("/sources/{id}/spans")
     async def list_spans(
-        source_id: str,
+        source_id: SourceId,
         from_seq: Annotated[int | None, Query(alias="from")] = None,
         to_seq: Annotated[int | None, Query(alias="to")] = None,
     ) -> Page[Span]:
@@ -182,9 +189,9 @@ def sources_router(ctx: KernelContext) -> APIRouter:
         rows = await ctx.store.spans.list(source_id, from_seq=from_seq, to_seq=to_seq)
         return Page(items=[row_to_span(r) for r in rows])
 
-    @router.get("/sources/{source_id}/search")
+    @router.get("/sources/{id}/search")
     async def search(
-        source_id: str,
+        source_id: SourceId,
         q: Annotated[str, Query(min_length=1)],
         k: Annotated[int, Query(ge=1, le=100)] = 10,
     ) -> Page[SearchHitOut]:
@@ -192,8 +199,8 @@ def sources_router(ctx: KernelContext) -> APIRouter:
         hits = await ctx.sources.search([source_id], q, k)
         return Page(items=[SearchHitOut(**vars(h)) for h in hits])
 
-    @router.get("/sources/{source_id}/file", response_class=Response)
-    async def original_file(source_id: str) -> Response:
+    @router.get("/sources/{id}/file", response_class=Response)
+    async def original_file(source_id: SourceId) -> Response:
         """The original bytes with the stored MIME type, for the document viewer."""
         row = await ctx.sources.get(source_id)
         if row.original_artifact is None:
@@ -208,14 +215,14 @@ def sources_router(ctx: KernelContext) -> APIRouter:
         }
         return Response(data, media_type=row.mime, headers=headers)
 
-    @router.get("/sources/{source_id}/markdown", response_class=PlainTextResponse)
-    async def markdown(source_id: str) -> PlainTextResponse:
+    @router.get("/sources/{id}/markdown", response_class=PlainTextResponse)
+    async def markdown(source_id: SourceId) -> PlainTextResponse:
         """The rendered Markdown of a ready source."""
         text = await ctx.sources.markdown(source_id)
         return PlainTextResponse(text, media_type="text/markdown; charset=utf-8")
 
-    @router.get("/sources/{source_id}/files")
-    async def tex_files(source_id: str) -> Page[LatexFile]:
+    @router.get("/sources/{id}/files")
+    async def tex_files(source_id: SourceId) -> Page[LatexFile]:
         """The files of a LaTeX source in inclusion order, for the viewer's file tabs."""
         row = await ctx.sources.get(source_id)
         if row.parser != "latex":

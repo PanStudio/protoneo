@@ -17,6 +17,7 @@ from protoneo.api.v1.schemas import (
     Accepted,
     Page,
     RunDetail,
+    RunId,
     RunOut,
     RunSummary,
     TurnDetail,
@@ -112,40 +113,40 @@ def runs_router(ctx: KernelContext) -> APIRouter:
         rows = await ctx.store.runs.list(app=app, status=status, limit=_SCAN_LIMIT)
         return _page([RunOut.of(r) for r in rows], cursor, limit)
 
-    @router.get("/runs/{run_id}")
-    async def get_run(run_id: str) -> RunDetail:
+    @router.get("/runs/{id}")
+    async def get_run(run_id: RunId) -> RunDetail:
         return await _detail(ctx, run_id)
 
     async def _after(run_id: str) -> Accepted:
         return Accepted(run_id=run_id, status=(await require_run(ctx.store, run_id)).status)
 
-    @router.post("/runs/{run_id}/start", status_code=202)
-    async def start_run(run_id: str) -> Accepted:
+    @router.post("/runs/{id}/start", status_code=202)
+    async def start_run(run_id: RunId) -> Accepted:
         await ctx.runs.start(run_id)
         return await _after(run_id)
 
-    @router.post("/runs/{run_id}/pause", status_code=202)
-    async def pause_run(run_id: str) -> Accepted:
+    @router.post("/runs/{id}/pause", status_code=202)
+    async def pause_run(run_id: RunId) -> Accepted:
         await ctx.runs.pause(run_id)
         return await _after(run_id)
 
-    @router.post("/runs/{run_id}/resume", status_code=202)
-    async def resume_run(run_id: str) -> Accepted:
+    @router.post("/runs/{id}/resume", status_code=202)
+    async def resume_run(run_id: RunId) -> Accepted:
         await ctx.runs.resume(run_id)
         return await _after(run_id)
 
-    @router.post("/runs/{run_id}/cancel", status_code=202)
-    async def cancel_run(run_id: str) -> Accepted:
+    @router.post("/runs/{id}/cancel", status_code=202)
+    async def cancel_run(run_id: RunId) -> Accepted:
         await ctx.runs.cancel(run_id)
         return await _after(run_id)
 
-    @router.get("/runs/{run_id}/turns")
-    async def list_turns(run_id: str) -> Page[TurnOut]:
+    @router.get("/runs/{id}/turns")
+    async def list_turns(run_id: RunId) -> Page[TurnOut]:
         await require_run(ctx.store, run_id)
         return Page(items=[TurnOut.of(t) for t in await ctx.store.turns.list_for_run(run_id)])
 
-    @router.get("/runs/{run_id}/turns/{turn_id}")
-    async def get_turn(run_id: str, turn_id: str) -> TurnDetail:
+    @router.get("/runs/{id}/turns/{turn_id}")
+    async def get_turn(run_id: RunId, turn_id: str) -> TurnDetail:
         """The full turn, with its prompt and transcript artifacts."""
         row = await _turn(ctx, run_id, turn_id)
         return TurnDetail(

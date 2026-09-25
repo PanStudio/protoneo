@@ -17,19 +17,19 @@ IMPLEMENTED = {
     ("get", "/settings"), ("put", "/settings"),
     ("get", "/models"), ("post", "/models/discover"),
     ("get", "/providers"), ("post", "/providers/{name}/logout"),
-    ("post", "/sources"), ("get", "/sources"), ("get", "/sources/{source_id}"),
-    ("get", "/sources/{source_id}/spans"), ("get", "/sources/{source_id}/search"),
-    ("get", "/sources/{source_id}/file"), ("get", "/sources/{source_id}/markdown"),
-    ("get", "/sources/{source_id}/files"),
-    ("post", "/runs"), ("get", "/runs"), ("get", "/runs/{run_id}"),
-    ("post", "/runs/{run_id}/start"), ("post", "/runs/{run_id}/pause"),
-    ("post", "/runs/{run_id}/resume"), ("post", "/runs/{run_id}/cancel"),
-    ("get", "/runs/{run_id}/turns"), ("get", "/runs/{run_id}/turns/{turn_id}"),
-    ("get", "/runs/{run_id}/ledger"), ("get", "/runs/{run_id}/state"),
-    ("get", "/runs/{run_id}/metrics"),
-    ("post", "/runs/{run_id}/reports"), ("get", "/runs/{run_id}/reports"),
-    ("get", "/runs/{run_id}/reports/{report_id}"), ("put", "/runs/{run_id}/reports/{report_id}"),
-    ("get", "/runs/{run_id}/export"), ("get", "/runs/{run_id}/events"),
+    ("post", "/sources"), ("get", "/sources"), ("get", "/sources/{id}"),
+    ("get", "/sources/{id}/spans"), ("get", "/sources/{id}/search"),
+    ("get", "/sources/{id}/file"), ("get", "/sources/{id}/markdown"),
+    ("get", "/sources/{id}/files"),
+    ("post", "/runs"), ("get", "/runs"), ("get", "/runs/{id}"),
+    ("post", "/runs/{id}/start"), ("post", "/runs/{id}/pause"),
+    ("post", "/runs/{id}/resume"), ("post", "/runs/{id}/cancel"),
+    ("get", "/runs/{id}/turns"), ("get", "/runs/{id}/turns/{turn_id}"),
+    ("get", "/runs/{id}/ledger"), ("get", "/runs/{id}/state"),
+    ("get", "/runs/{id}/metrics"),
+    ("post", "/runs/{id}/reports"), ("get", "/runs/{id}/reports"),
+    ("get", "/runs/{id}/reports/{report_id}"), ("put", "/runs/{id}/reports/{report_id}"),
+    ("get", "/runs/{id}/export"), ("get", "/runs/{id}/events"),
 }  # fmt: skip
 
 
@@ -41,7 +41,7 @@ async def test_openapi_lists_every_implemented_route(api: httpx.AsyncClient) -> 
         for method in ops
     }
     assert IMPLEMENTED <= found, sorted(IMPLEMENTED - found)
-    assert doc["paths"]["/api/v1/runs/{run_id}/events"]["get"]["x-websocket"] is True
+    assert doc["paths"]["/api/v1/runs/{id}/events"]["get"]["x-websocket"] is True
 
 
 async def test_settings_mask_secrets_and_ignore_echoed_masks(

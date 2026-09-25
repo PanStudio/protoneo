@@ -7,8 +7,9 @@ OpenAPI document names each shape once.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
+from fastapi import Path
 from pydantic import BaseModel, Field
 
 from protoneo.core.scale import ScaleValue
@@ -19,6 +20,8 @@ from protoneo.store import RunRow, SourceRow, TurnRow
 
 __all__ = [
     "Accepted",
+    "RunId",
+    "SourceId",
     "LatexFile",
     "LedgerEntry",
     "Page",
@@ -36,6 +39,10 @@ __all__ = [
     "TurnDetail",
     "TurnOut",
 ]
+
+
+RunId = Annotated[str, Path(alias="id", description="Run id")]
+SourceId = Annotated[str, Path(alias="id", description="Source id")]
 
 
 class Page[T](BaseModel):

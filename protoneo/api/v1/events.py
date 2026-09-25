@@ -23,6 +23,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, FastAPI, Query, WebSocket
 
+from protoneo.api.v1.schemas import RunId
 from protoneo.core.events import TURN_STARTED
 from protoneo.runtime.context import KernelContext
 from protoneo.store import EventRow
@@ -118,7 +119,7 @@ class _Relay:
             pass
 
 
-EVENTS_PATH = "/api/v1/runs/{run_id}/events"
+EVENTS_PATH = "/api/v1/runs/{id}/events"
 _EVENTS_DOC: dict[str, Any] = {
     "get": {
         "tags": ["events"],
@@ -132,7 +133,7 @@ _EVENTS_DOC: dict[str, Any] = {
         "operationId": "run_events_ws",
         "x-websocket": True,
         "parameters": [
-            {"name": "run_id", "in": "path", "required": True, "schema": {"type": "string"}},
+            {"name": "id", "in": "path", "required": True, "schema": {"type": "string"}},
             {
                 "name": "after", "in": "query", "required": False,
                 "schema": {"type": "integer", "minimum": 0, "default": 0},
@@ -160,9 +161,9 @@ def document_websockets(app: FastAPI) -> None:
 def events_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["events"])
 
-    @router.websocket("/runs/{run_id}/events")
+    @router.websocket("/runs/{id}/events")
     async def run_events(
-        ws: WebSocket, run_id: str, after: Annotated[int, Query(ge=0)] = 0
+        ws: WebSocket, run_id: RunId, after: Annotated[int, Query(ge=0)] = 0
     ) -> None:
         await ws.accept()
         if await ctx.store.runs.get(run_id) is None:
