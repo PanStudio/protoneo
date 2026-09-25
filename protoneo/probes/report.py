@@ -66,6 +66,8 @@ __all__ = ["DEFAULT_WRITER_TOOLS", "ReportBuilder", "ledger_event"]
 DEFAULT_WRITER_TOOLS = ("ledger.query", "source.read")
 SECTION_PREFIX = "sections."
 _STATE_MARK = "<!-- protoneo:report-state {} -->"
+INTERRUPTED = "interrupted"
+"""The error of a report whose build was cut off by a server stop."""
 _STATE_RE = re.compile(r"\n?<!-- protoneo:report-state ([0-9a-f]{64}) -->\s*$")
 
 EventCallback = Callable[[EventRow], None]
@@ -106,6 +108,7 @@ class _Revision:
     structured: dict[str, Any]
     protected: list[str]
     edited_by: str | None = None
+    error: str | None = None
 
 
 class ReportBuilder:
@@ -155,6 +158,61 @@ class ReportBuilder:
             refresh_labels(structured, template.bindings, record.spec)
         build_no = previous.revision + 1 if previous is not None else 1
         sections: list[ReportSection] = []
+        try:
+            await self._write_sections(
+                record, template, (previous, protected, structured), build_no, spans,
+                sections, (on_event, on_token),
+            )  # fmt: skip
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            await self._fail(record, _Revision(
+                template, "failed", sections, structured, protected, error=error
+            ), on_event)  # fmt: skip
+            raise
+        failed = [s.section_id for s in sections if s.status == "failed"]
+        status: ReportStatus = "partial" if failed else "completed"
+        rev = _Revision(template, status, sections, structured, protected)
+        done = {"template_id": template.template_id, "status": status, "failed": failed}
+        return await self._commit(record, rev, None, [(REPORT_COMPLETED, done)], on_event)
+
+    async def fail_interrupted(self, on_event: EventCallback | None = None) -> list[Report]:
+        """Mark every report left ``building`` by a stopped process ``failed`` (``interrupted``).
+
+        Call this at startup, before anything builds, so a client can offer a rebuild.
+        """
+        failed: list[Report] = []
+        for row in await self._store.reports.latest_with_status("building"):
+            report, template = await self._from_row(row)
+            record = await self._record(row.run_id)
+            rev = _Revision(
+                template, "failed", report.sections, report.structured,
+                report.protected_fields, error=INTERRUPTED,
+            )  # fmt: skip
+            failed.append(await self._fail(record, rev, on_event))
+        return failed
+
+    async def _fail(
+        self, record: _Record, rev: _Revision, on_event: EventCallback | None
+    ) -> Report:
+        done = {
+            "template_id": rev.template.template_id, "status": "failed", "error": rev.error,
+            "failed": [s.section_id for s in rev.sections if s.status == "failed"],
+        }  # fmt: skip
+        return await self._commit(record, rev, None, [(REPORT_COMPLETED, done)], on_event)
+
+    async def _write_sections(
+        self,
+        record: _Record,
+        template: ReportTemplate,
+        prior: tuple[Report | None, list[str], dict[str, Any]],
+        build_no: int,
+        spans: list[Span],
+        sections: list[ReportSection],
+        sinks: tuple[EventCallback | None, TokenCallback | None],
+    ) -> None:
+        """Write or keep each section, committing a ``building`` revision after each."""
+        previous, protected, structured = prior
+        on_event, on_token = sinks
         for index, sec in enumerate(template.sections):
             kept = previous.section(sec.section_id) if previous is not None else None
             outcome: TurnOutcome | None = None
@@ -168,11 +226,6 @@ class ReportBuilder:
             rev = _Revision(template, "building", list(sections), structured, protected)
             data = _section_event(template, section, index)
             await self._commit(record, rev, outcome, [(REPORT_SECTION_DONE, data)], on_event)
-        failed = [s.section_id for s in sections if s.status == "failed"]
-        status: ReportStatus = "partial" if failed else "completed"
-        rev = _Revision(template, status, sections, structured, protected)
-        done = {"template_id": template.template_id, "status": status, "failed": failed}
-        return await self._commit(record, rev, None, [(REPORT_COMPLETED, done)], on_event)
 
     async def edit(
         self,
@@ -244,7 +297,8 @@ class ReportBuilder:
         saved = json.loads(await self._store.artifacts.get_text(match.group(1)))
         template = ReportTemplate.model_validate(saved["template"])
         sections = [ReportSection.model_validate(s) for s in saved["sections"]]
-        return _report(row, sections, row.body[: match.start()]), template
+        report = _report(row, sections, row.body[: match.start()])
+        return report.model_copy(update={"error": saved.get("error")}), template
 
     # Writing
 
@@ -294,11 +348,13 @@ class ReportBuilder:
             report_id="", run_id=record.run_id, template_id=rev.template.template_id,
             revision=0, status=rev.status, sections=rev.sections, structured=rev.structured,
             protected_fields=rev.protected, edited_by=rev.edited_by, created_at=now_iso(),
+            error=rev.error,
         )  # fmt: skip
         body = render_report_markdown(draft, rev.template, record.spec, record.metrics)
         saved = {
             "template": rev.template.model_dump(mode="json"),
             "sections": [s.model_dump(mode="json") for s in rev.sections],
+            "error": rev.error,
         }
         stored: list[EventRow] = []
         async with self._store.tx() as tx:
@@ -319,7 +375,7 @@ class ReportBuilder:
         for ev in stored:
             if on_event is not None:
                 on_event(ev)
-        return _report(row, rev.sections, body)
+        return _report(row, rev.sections, body).model_copy(update={"error": rev.error})
 
     async def _commit_turn(self, tx: Tx, run_id: str, o: TurnOutcome) -> None:
         prompt = await self._store.artifacts.put(tx, o.prompt, "application/json")

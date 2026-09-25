@@ -1610,6 +1610,8 @@ export interface components {
             created_at: string;
             /** Edited By */
             edited_by?: string | null;
+            /** Error */
+            error?: string | null;
             /**
              * Protected Fields
              * @default []
@@ -1627,7 +1629,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "building" | "completed" | "partial" | "edited";
+            status: "building" | "completed" | "partial" | "edited" | "failed";
             /** Structured */
             structured: {
                 [key: string]: unknown;

@@ -78,6 +78,17 @@ class ReportGateway:
         )
         return [from_db(ReportRow, r) for r in rows]
 
+    async def latest_with_status(self, status: str) -> list[ReportRow]:
+        """The latest revision of every (run, template) whose status is ``status``."""
+        rows = await self._db.fetchall(
+            "SELECT r.* FROM reports r JOIN (SELECT run_id, template_id, MAX(revision) AS top "
+            "FROM reports GROUP BY run_id, template_id) m "
+            "ON r.run_id = m.run_id AND r.template_id = m.template_id AND r.revision = m.top "
+            "WHERE r.status = ? ORDER BY r.run_id, r.template_id",
+            (status,),
+        )
+        return [from_db(ReportRow, r) for r in rows]
+
     async def latest_for_run(self, run_id: str) -> list[ReportRow]:
         """The latest revision of every template reported on ``run_id``, by template."""
         rows = await self._db.fetchall(

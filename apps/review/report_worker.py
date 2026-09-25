@@ -5,7 +5,9 @@ including one that ``recover()`` resumed after a restart, it builds the
 outputs exactly as the CLI does (``finish_run``): metrics, summary and the
 author report under ``$PROTONEO_HOME/reports/<run_id>/``, with the report
 events published to the run's stream. On start it also catches up on
-completed review runs whose report is missing or was cut off mid-build.
+completed review runs whose report is missing. A build a server stop cut off
+is marked failed (``interrupted``) by the kernel at startup and waits for a
+rebuild request instead of restarting on its own.
 
 Listeners run synchronously on the event loop that commits the event, so
 scheduling a task from one is safe. Builds run one at a time because they
@@ -93,7 +95,7 @@ class ReportWorker:
         if AUTHOR_REPORT not in program.reports:
             return False
         latest = await self._ctx.reports.latest(run_id, AUTHOR_REPORT)
-        return latest is None or latest.status == "building"
+        return latest is None
 
     async def _build(self, run_id: str) -> None:
         async with self._gate:

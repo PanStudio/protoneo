@@ -2104,6 +2104,17 @@
             ],
             "title": "Edited By"
           },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
           "protected_fields": {
             "default": [],
             "items": {
@@ -2136,7 +2147,8 @@
               "building",
               "completed",
               "partial",
-              "edited"
+              "edited",
+              "failed"
             ],
             "title": "Status",
             "type": "string"
