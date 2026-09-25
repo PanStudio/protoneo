@@ -137,6 +137,14 @@ class WriteStore:
                 (turn_id, json.dumps(body, ensure_ascii=False), now_iso()),
             )
 
+    async def set_process_pid(self, turn_id: str, pid: int) -> bool:
+        async with self.ctx.store.tx() as tx:
+            changed = await self.tables.execute(
+                tx, "UPDATE app_write_turns SET process_pid=? WHERE turn_id=? "
+                "AND status IN ('pending','running')", (pid, turn_id),
+            )
+        return changed == 1
+
     async def events(self, turn_id: str, after: int = 0) -> list[WriteEvent]:
         rows = await self.tables.fetchall(
             "SELECT * FROM app_write_events WHERE turn_id=? AND event_id>? "
@@ -147,17 +155,33 @@ class WriteStore:
             body=json.loads(row["body"]), created_at=row["created_at"],
         ) for row in rows]
 
-    async def recover(self) -> list[str]:
+    async def recover(self) -> list[tuple[str, int | None, str]]:
+        rows = await self.tables.fetchall(
+            "SELECT t.turn_id,t.process_pid,s.workspace_path FROM app_write_turns t "
+            "JOIN app_write_sessions s ON s.session_id=t.session_id "
+            "WHERE t.status IN ('pending','running')"
+        )
+        return [
+            (str(row["turn_id"]), row["process_pid"], str(row["workspace_path"]))
+            for row in rows
+        ]
+
+    async def fail_interrupted(self, turn_id: str) -> bool:
         async with self.ctx.store.tx() as tx:
-            rows = await self.tables.fetchall(
-                "SELECT turn_id FROM app_write_turns WHERE status IN ('pending','running')", tx=tx
-            )
-            await self.tables.execute(
+            changed = await self.tables.execute(
                 tx, "UPDATE app_write_turns SET status='failed',outcome='interrupted',"
                 "error='server restarted during this turn',completed_at=? "
-                "WHERE status IN ('pending','running')", (now_iso(),),
+                "WHERE turn_id=? AND status IN ('pending','running')",
+                (now_iso(), turn_id),
             )
-        return [str(row["turn_id"]) for row in rows]
+            if changed:
+                await self.tables.execute(
+                    tx, "INSERT INTO app_write_events (turn_id,body,created_at) VALUES (?,?,?)",
+                    (turn_id, json.dumps({
+                        "type": "write_status", "status": "failed", "outcome": "interrupted",
+                    }), now_iso()),
+                )
+        return changed == 1
 
     async def add_verification(
         self, session_id: str, turn_id: str, source_id: str,

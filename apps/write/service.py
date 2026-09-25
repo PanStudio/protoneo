@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from apps.write.agent import AgentRunner
+from apps.write.agent import AgentRunner, terminate_orphan
 from apps.write.errors import StaleManuscript
 from apps.write.models import Session, Turn, WriteStatus
 from apps.write.preflight import AgentPreflight
@@ -32,10 +32,10 @@ class WriteService:
         self.tasks: dict[str, asyncio.Task[None]] = {}
 
     async def startup(self) -> None:
-        for turn_id in await self.store.recover():
-            await self.store.event(turn_id, {
-                "type": "write_status", "status": "failed", "outcome": "interrupted",
-            })
+        for turn_id, pid, workspace in await self.store.recover():
+            if pid is not None:
+                await terminate_orphan(pid, Path(workspace))
+            await self.store.fail_interrupted(turn_id)
 
     async def close(self) -> None:
         tasks = list(self.tasks.values())
@@ -123,10 +123,14 @@ class WriteService:
                     await self.store.set_agent_session(session.session_id, event_session)
                 await self.store.event(turn.turn_id, body)
 
+            async def on_start(pid: int) -> None:
+                if not await self.store.set_process_pid(turn.turn_id, pid):
+                    raise asyncio.CancelledError()
+
             result = await self.runner.run_turn(
                 cwd, turn.task_prompt, session_id=session.agent_session_id,
                 target_id=turn.agent_target_id, model_id=turn.agent_model_id,
-                on_event=on_event,
+                on_event=on_event, on_start=on_start,
             )
             after = await asyncio.to_thread(snapshot, cwd)
             changes = diff(before, after)

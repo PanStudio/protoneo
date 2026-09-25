@@ -23,13 +23,19 @@ async def test_streams_session_events_and_exit_code(tmp_path: Path) -> None:
     )
     executable.chmod(0o755)
     events: list[dict[str, object]] = []
+    started: list[int] = []
 
     async def on_event(event: dict[str, object]) -> None:
         events.append(event)
 
+    async def on_start(pid: int) -> None:
+        started.append(pid)
+
     result = await AgentRunner(str(executable)).run_turn(
-        tmp_path, "fix the paper", session_id="previous", on_event=on_event
+        tmp_path, "fix the paper", session_id="previous", on_event=on_event,
+        on_start=on_start,
     )
+    assert len(started) == 1 and started[0] > 0
     assert result.exit_code == 3
     assert result.session_id == "agent-42"
     assert [event["type"] for event in events] == [
