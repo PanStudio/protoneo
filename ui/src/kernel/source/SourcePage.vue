@@ -105,7 +105,7 @@ watch(() => props.focusSpanId, (s) => (focus.value = s))
 
 .hit:hover,
 .hit.on {
-  border-left-color: var(--pn-signal);
+  border-left-color: var(--pn-accent);
   background: var(--pn-surface-muted);
 }
 

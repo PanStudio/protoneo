@@ -162,7 +162,7 @@ watch(() => props.programId, load, { immediate: true })
   display: flex;
   flex-direction: column;
   gap: 32px;
-  max-width: 1000px;
+  max-width: 1200px;
 }
 
 section h2 {

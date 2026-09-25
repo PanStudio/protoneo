@@ -238,7 +238,7 @@ function selectEvent(eventId: string): void {
 .console {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
 }
 
 .strip {
@@ -261,7 +261,7 @@ function selectEvent(eventId: string): void {
 }
 
 .conn {
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-faint);
 }
 
@@ -280,8 +280,8 @@ function selectEvent(eventId: string): void {
 
 .grid {
   display: grid;
-  grid-template-columns: 230px minmax(0, 1fr) 330px;
-  gap: 24px;
+  grid-template-columns: 260px minmax(0, 1fr) 360px;
+  gap: 28px;
   align-items: start;
 }
 
@@ -296,21 +296,21 @@ function selectEvent(eventId: string): void {
 .main {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
   min-width: 0;
 }
 
 .side {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
 }
 
 .now {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 18px 20px;
   border: 1px solid var(--pn-accent);
   background: var(--pn-surface);
 }
@@ -338,7 +338,7 @@ function selectEvent(eventId: string): void {
 
 @media (max-width: 1200px) {
   .grid {
-    grid-template-columns: 210px minmax(0, 1fr);
+    grid-template-columns: 240px minmax(0, 1fr);
   }
 
   .side {

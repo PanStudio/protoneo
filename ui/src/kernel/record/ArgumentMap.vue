@@ -112,7 +112,7 @@ svg {
 }
 
 .lname {
-  font: 600 11.5px var(--pn-font);
+  font: 600 var(--pn-text-xs) var(--pn-font);
 }
 
 .rule {

@@ -29,7 +29,7 @@ const gateway = computed(() => system.health?.gateway ?? null)
         <PBadge tone="ok">Active</PBadge>
         <span class="pn-faint">{{ active.roles.length }} roles</span>
       </div>
-      <div class="pn-scroll-x">
+      <div class="pn-scroll-x" tabindex="0" aria-label="Lineup roles, scroll horizontally for more columns">
         <table class="pn-table">
           <thead><tr><th>Role</th><th>Model</th><th>Node</th><th>Family</th><th class="r">Context</th><th>Thinking</th><th>Where</th></tr></thead>
           <tbody>
@@ -62,7 +62,15 @@ const gateway = computed(() => system.health?.gateway ?? null)
 .lineups {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
+}
+
+.pn-table {
+  min-width: 900px;
+}
+
+.pn-table td:nth-child(2) {
+  white-space: nowrap;
 }
 
 .head {

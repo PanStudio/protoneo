@@ -130,7 +130,7 @@ thead .crit {
   padding: 0 5px;
   border: 1px solid var(--pn-signal);
   color: var(--pn-signal);
-  font-size: 10.5px;
+  font-size: var(--pn-text-xs);
   font-weight: 500;
 }
 

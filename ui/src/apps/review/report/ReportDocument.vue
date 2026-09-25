@@ -122,9 +122,9 @@ defineExpose({ startEdit })
 .doc {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: 20px 32px 48px;
-  max-width: 860px;
+  gap: 36px;
+  padding: 28px 40px 64px;
+  max-width: 960px;
 }
 
 .bar {
@@ -165,7 +165,7 @@ defineExpose({ startEdit })
 
 @media (max-width: 700px) {
   .doc {
-    padding: 16px 16px 40px;
+    padding: 20px 20px 48px;
   }
 }
 </style>

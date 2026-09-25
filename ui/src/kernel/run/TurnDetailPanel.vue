@@ -95,7 +95,7 @@ dd {
 
 .mono {
   font-family: var(--pn-font-mono);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 
 summary {
@@ -111,7 +111,7 @@ pre {
   background: var(--pn-surface-muted);
   border-radius: var(--pn-radius);
   font-family: var(--pn-font-mono);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -132,6 +132,6 @@ pre {
   padding-left: 1.2em;
   color: var(--pn-text);
   font-family: var(--pn-font-mono);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 </style>

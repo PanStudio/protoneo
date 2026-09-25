@@ -136,7 +136,7 @@ const value = computed(() => (props.entry.value === null || props.entry.value ==
   padding: 1px 0 1px 8px;
   background: none;
   color: var(--pn-text);
-  font: italic 400 14px/1.45 var(--pn-font-read);
+  font: italic 400 var(--pn-read-size)/1.5 var(--pn-font-read);
   cursor: pointer;
 }
 

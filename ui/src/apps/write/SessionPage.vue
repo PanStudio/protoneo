@@ -112,10 +112,10 @@ onBeforeUnmount(() => write.stopFollowing())
 <style scoped>
 .pad { margin: 24px 32px; }
 .split { min-height: 560px; }
-.main { padding: 24px 32px 48px; max-width: 940px; }
+.main { padding: 32px 40px 56px; max-width: 1040px; }
 .path { font-family: var(--pn-font-mono); overflow-wrap: anywhere; }
 .error { margin-bottom: 16px; padding: 10px 12px; color: var(--pn-danger); background: var(--pn-danger-soft); border-left: 3px solid var(--pn-danger); }
-.composer { display: flex; flex-direction: column; gap: 12px; }
+.composer { display: flex; flex-direction: column; gap: 20px; }
 .section-head { border-bottom: 2px solid var(--pn-text); padding-bottom: 10px; margin-bottom: 6px; }
 .section-head h2 { font-size: var(--pn-text-lg); }
 .section-head p { color: var(--pn-text-muted); margin-top: 4px; }
@@ -127,9 +127,9 @@ onBeforeUnmount(() => write.stopFollowing())
 .history-head h2 { font-size: var(--pn-text-md); }
 .history-head span, .ordinal { font: var(--pn-text-sm) var(--pn-font-mono); color: var(--pn-text-faint); }
 .history ol { margin: 0; padding: 0; list-style: none; }
-.turn-row { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: start; gap: 4px 8px; padding: 13px 14px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--pn-border); color: var(--pn-text); cursor: pointer; font: inherit; }
+.turn-row { width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: 6px 10px; padding: 18px 20px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--pn-border); color: var(--pn-text); cursor: pointer; font: inherit; }
 .turn-row:hover, .turn-row.chosen { background: var(--pn-surface-muted); }
-.turn-row.chosen { box-shadow: inset 3px 0 var(--pn-signal); }
+.turn-row.chosen { box-shadow: inset 3px 0 var(--pn-accent); }
 .turn-body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px; }
 .turn-body strong { font-size: var(--pn-text-sm); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .turn-body small { color: var(--pn-text-faint); font-size: var(--pn-text-xs); }

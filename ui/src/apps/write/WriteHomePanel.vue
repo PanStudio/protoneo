@@ -32,7 +32,7 @@ onMounted(() => void write.loadSessions())
 .sub h2 { font-size: var(--pn-text-lg); }
 .sub a { font-size: var(--pn-text-sm); }
 .rows { padding: 0; margin: 0; list-style: none; }
-.rows a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--pn-border); color: var(--pn-text); }
+.rows a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 20px; padding: 18px 0; border-bottom: 1px solid var(--pn-border); color: var(--pn-text); }
 .rows a:hover { background: var(--pn-surface-muted); text-decoration: none; }
 .rows strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows span, .rows small { color: var(--pn-text-muted); font-size: var(--pn-text-sm); }

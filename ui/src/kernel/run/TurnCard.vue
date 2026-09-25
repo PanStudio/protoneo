@@ -117,7 +117,7 @@ watch(
   display: flex;
   flex-wrap: wrap;
   gap: var(--pn-space-3);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-faint);
 }
 
@@ -142,7 +142,7 @@ watch(
   background: var(--pn-surface-muted);
   border-radius: var(--pn-radius);
   font-family: var(--pn-font-mono);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   white-space: pre-wrap;
   word-break: break-word;
 }

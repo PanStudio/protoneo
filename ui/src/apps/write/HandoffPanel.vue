@@ -77,8 +77,8 @@ async function launch(): Promise<void> {
 .findings { display: flex; flex-direction: column; border-top: 1px solid var(--pn-border); }
 .finding { display: flex; gap: 12px; align-items: flex-start; padding: 14px 10px; border-bottom: 1px solid var(--pn-border); cursor: pointer; }
 .finding:hover, .finding.active { background: var(--pn-surface-muted); }
-.finding.active { box-shadow: inset 3px 0 var(--pn-signal); }
-.finding input { margin-top: 3px; accent-color: var(--pn-signal); }
+.finding.active { box-shadow: inset 3px 0 var(--pn-accent); }
+.finding input { margin-top: 3px; accent-color: var(--pn-accent); }
 .body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .heading { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .heading strong { font-weight: 600; }

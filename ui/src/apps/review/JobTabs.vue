@@ -52,12 +52,12 @@ provideRecord({
 
 <style scoped>
 .pad {
-  padding: 20px 32px 40px;
+  padding: 28px 40px 56px;
 }
 
 @media (max-width: 700px) {
   .pad {
-    padding: 16px;
+    padding: 20px;
   }
 }
 </style>

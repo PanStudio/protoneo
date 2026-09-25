@@ -39,7 +39,7 @@ onMounted(() => void write.loadSessions())
 
 <style scoped>
 .intro { display: flex; gap: 18px; align-items: center; padding: 24px; margin-bottom: 30px; border: 1px solid var(--pn-border); background: var(--pn-surface); }
-.marker { display: grid; place-items: center; width: 56px; height: 56px; flex: none; color: var(--pn-on-strong); background: var(--pn-signal); font: 500 34px var(--pn-font-display); }
+.marker { display: grid; place-items: center; width: 56px; height: 56px; flex: none; color: var(--pn-on-strong); background: var(--pn-text); font: 500 34px var(--pn-font-display); }
 .intro h2 { font: 500 var(--pn-text-xl) var(--pn-font-display); }
 .intro p { color: var(--pn-text-muted); margin-top: 5px; max-width: 65ch; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 8px; border-bottom: 2px solid var(--pn-text); margin-bottom: 4px; }

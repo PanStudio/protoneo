@@ -90,7 +90,7 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
   flex-wrap: wrap;
   align-items: center;
   gap: var(--pn-space-2);
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 
@@ -123,7 +123,7 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--pn-text-xs);
 }
 
 .cites {
