@@ -40,8 +40,38 @@ describe('parseProse', () => {
       ],
     })
     const ol = blocks[2]
+    expect(ol?.type === 'ol' && ol.start).toBe(1)
     expect(ol?.type === 'ol' && ol.items.length).toBe(2)
     const ul = blocks[3]
     expect(ul?.type === 'ul' && ul.items[0]).toEqual([{ t: 'text', text: '<script>x</script>' }])
+  })
+
+  it('keeps numbered items together across blank lines and preserves their starting number', () => {
+    expect(parseProse('4. First\n\n5) Second\n\n\n6. Third\n\nAfter')).toEqual([
+      {
+        type: 'ol',
+        start: 4,
+        items: [
+          [{ t: 'text', text: 'First' }],
+          [{ t: 'text', text: 'Second' }],
+          [{ t: 'text', text: 'Third' }],
+        ],
+      },
+      { type: 'p', inline: [{ t: 'text', text: 'After' }] },
+    ])
+  })
+
+  it('keeps bullet items together across blank lines without joining a different list', () => {
+    expect(parseProse('- First\n\n* Second\n\n\n• Third\n\n7. Numbered')).toEqual([
+      {
+        type: 'ul',
+        items: [
+          [{ t: 'text', text: 'First' }],
+          [{ t: 'text', text: 'Second' }],
+          [{ t: 'text', text: 'Third' }],
+        ],
+      },
+      { type: 'ol', start: 7, items: [[{ t: 'text', text: 'Numbered' }]] },
+    ])
   })
 })
