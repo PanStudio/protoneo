@@ -1,7 +1,8 @@
 """Live tests run real pipelines against the LLM gateway (rule 19).
 
-Every test under tests/live/ is marked `live`, may open sockets, and is skipped
-unless PROTONEO_LIVE=1 and LLM_BASE_URL are set.
+Every test under tests/live/ is marked `live` and may open sockets. Gateway
+tests need PROTONEO_LIVE=1 and LLM_BASE_URL. Write uses the agent's own target, so
+its module supplies its separate PROTONEO_LIVE and executable skip gate.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             continue
         item.add_marker(pytest.mark.live)
         item.add_marker(pytest.mark.enable_socket)
+        if item.path.name == "test_write_live.py":
+            continue
         if not _live_enabled():
             item.add_marker(skip)
 
