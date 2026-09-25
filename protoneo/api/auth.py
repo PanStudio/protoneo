@@ -18,8 +18,8 @@ from urllib.parse import parse_qsl, urlencode
 
 from fastapi import HTTPException, WebSocketException
 from starlette.requests import HTTPConnection
-from starlette.responses import JSONResponse, RedirectResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.responses import JSONResponse, RedirectResponse, Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 __all__ = [
     "COOKIE_NAME",
@@ -130,6 +130,8 @@ class AuthMiddleware:
         path: str = scope["path"]
         if _is_api(path):
             if _authorized(conn, self.token):
+                if scope["type"] == "http" and self._needs_cookie(conn):
+                    send = _adding_cookie(send, self.token)
                 await self.app(scope, receive, send)
             elif scope["type"] == "websocket":
                 await send({"type": "websocket.close", "code": _WS_POLICY_VIOLATION})
@@ -141,6 +143,16 @@ class AuthMiddleware:
             return
         await self.app(scope, receive, send)
 
+    def _needs_cookie(self, conn: HTTPConnection) -> bool:
+        """A bearer-authenticated request that holds no valid session cookie.
+
+        The response then sets the cookie, so a client that never loads
+        ``/?token=`` (the Vite dev server) keeps a session its WebSocket can use.
+        """
+        scheme, _, value = conn.headers.get("authorization", "").partition(" ")
+        bearer = scheme.lower() == "bearer" and bool(value.strip())
+        return bearer and not token_matches(self.token, conn.cookies.get(COOKIE_NAME))
+
     def _exchange(self, conn: HTTPConnection) -> JSONResponse | RedirectResponse:
         presented = conn.query_params.get("token")
         if not token_matches(self.token, presented):
@@ -149,8 +161,25 @@ class AuthMiddleware:
         query = urlencode([(k, v) for k, v in pairs if k != "token"])
         target = conn.url.path + (f"?{query}" if query else "")
         response = RedirectResponse(target, status_code=303)
-        response.set_cookie(
-            COOKIE_NAME, presented or "", max_age=_COOKIE_MAX_AGE, path="/",
-            httponly=True, samesite="strict",
-        )  # fmt: skip
+        _set_session_cookie(response, presented or "")
         return response
+
+
+def _set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        COOKIE_NAME, token, max_age=_COOKIE_MAX_AGE, path="/", httponly=True, samesite="strict"
+    )
+
+
+def _adding_cookie(send: Send, token: str) -> Send:
+    """``send`` with the session cookie added to the response headers."""
+    carrier = Response()
+    _set_session_cookie(carrier, token)
+    cookie = [(k, v) for k, v in carrier.raw_headers if k == b"set-cookie"]
+
+    async def wrapped(message: Message) -> None:
+        if message["type"] == "http.response.start":
+            message = {**message, "headers": [*message.get("headers", []), *cookie]}
+        await send(message)
+
+    return wrapped

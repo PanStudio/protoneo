@@ -17,7 +17,8 @@ async def test_v2_app_is_listed_mounted_and_wired(
 ) -> None:
     auth = {"Authorization": f"Bearer {app.state.token}"}
     listed = (await client.get("/api/v1/apps", headers=auth)).json()
-    assert listed == [
+    assert listed["next_cursor"] is None
+    assert listed["items"] == [
         {
             "name": "probe", "display_name": "Probe", "version": "0.1.0",
             "description": "Test app",

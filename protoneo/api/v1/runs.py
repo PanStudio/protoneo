@@ -1,0 +1,157 @@
+"""Run routes: create, control, list, read, and turns (architecture §12.1, §16).
+
+``POST /runs`` takes a ``RunSpec``. Its ``app`` must be a registered app, or
+the kernel ``generic`` pseudo-app with the ``generic`` policy, so the kernel
+runs with no app installed. Every source the spec names must be ready.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Query
+
+from protoneo.api.v1.schemas import (
+    Accepted,
+    Page,
+    RunDetail,
+    RunOut,
+    RunSummary,
+    TurnDetail,
+    TurnOut,
+)
+from protoneo.core.errors import NotFound, ValidationFailed
+from protoneo.core.spec import RunSpec
+from protoneo.runtime.context import KernelContext
+from protoneo.runtime.loop import require_run
+from protoneo.store import TurnRow
+
+__all__ = ["GENERIC_APP", "check_run_spec", "runs_router"]
+
+GENERIC_APP = "generic"
+_SCAN_LIMIT = 100_000
+
+
+async def check_run_spec(ctx: KernelContext, spec: RunSpec) -> None:
+    """The spec's app is known and its sources are ready. Raises ``ValidationFailed``."""
+    problems: list[str] = []
+    if spec.app not in ctx.apps and not (spec.app == GENERIC_APP and spec.policy == "generic"):
+        known = sorted(ctx.apps)
+        problems.append(
+            f"app {spec.app!r} is not registered (registered: {known}); "
+            f"use app {GENERIC_APP!r} with policy 'generic' to run without an app"
+        )
+    for source_id in spec.sources:
+        row = await ctx.store.sources.get(source_id)
+        if row is None:
+            problems.append(f"source {source_id!r} not found")
+        elif row.status != "ready":
+            problems.append(f"source {source_id!r} is {row.status}, not ready")
+    if problems:
+        raise ValidationFailed(errors=problems)
+
+
+async def _artifact(ctx: KernelContext, artifact_id: str | None) -> Any:
+    if artifact_id is None:
+        return None
+    meta = await ctx.store.artifacts.meta(artifact_id)
+    text = await ctx.store.artifacts.get_text(artifact_id)
+    return json.loads(text) if meta is not None and meta.mime == "application/json" else text
+
+
+async def _turn(ctx: KernelContext, run_id: str, turn_id: str) -> TurnRow:
+    row = await ctx.store.turns.get(run_id, turn_id)
+    if row is None:
+        raise NotFound(f"turn {turn_id!r} not found in run {run_id!r}")
+    return row
+
+
+async def _detail(ctx: KernelContext, run_id: str) -> RunDetail:
+    record = await ctx.runs.record(run_id)
+    steps = await ctx.store.steps.list_for_run(run_id)
+    summary = RunSummary(
+        step_count=len(steps),
+        turn_counts=dict(sorted(Counter(t.status for t in record.turns).items())),
+        decisions=list(record.decisions.values()),
+    )
+    base = RunOut.of(record.run).model_dump()
+    return RunDetail(**base, spec=record.spec, summary=summary)
+
+
+def _page(rows: list[RunOut], cursor: str | None, limit: int) -> Page[RunOut]:
+    start = 0
+    if cursor is not None:
+        ids = [r.run_id for r in rows]
+        if cursor not in ids:
+            raise ValidationFailed(f"unknown cursor {cursor!r}")
+        start = ids.index(cursor) + 1
+    items = rows[start : start + limit]
+    more = start + limit < len(rows)
+    return Page(items=items, next_cursor=items[-1].run_id if more and items else None)
+
+
+def runs_router(ctx: KernelContext) -> APIRouter:
+    router = APIRouter(tags=["runs"])
+
+    @router.post("/runs", status_code=201)
+    async def create_run(spec: RunSpec) -> RunOut:
+        """Validate and store a run in status ``created``. Start it with ``/start``."""
+        await check_run_spec(ctx, spec)
+        return RunOut.of(await ctx.runs.create(spec, app=spec.app))
+
+    @router.get("/runs")
+    async def list_runs(
+        app: str | None = None,
+        status: str | None = None,
+        limit: Annotated[int, Query(ge=1, le=500)] = 50,
+        cursor: str | None = None,
+    ) -> Page[RunOut]:
+        """Runs newest first. ``next_cursor`` continues the listing."""
+        rows = await ctx.store.runs.list(app=app, status=status, limit=_SCAN_LIMIT)
+        return _page([RunOut.of(r) for r in rows], cursor, limit)
+
+    @router.get("/runs/{run_id}")
+    async def get_run(run_id: str) -> RunDetail:
+        return await _detail(ctx, run_id)
+
+    async def _after(run_id: str) -> Accepted:
+        return Accepted(run_id=run_id, status=(await require_run(ctx.store, run_id)).status)
+
+    @router.post("/runs/{run_id}/start", status_code=202)
+    async def start_run(run_id: str) -> Accepted:
+        await ctx.runs.start(run_id)
+        return await _after(run_id)
+
+    @router.post("/runs/{run_id}/pause", status_code=202)
+    async def pause_run(run_id: str) -> Accepted:
+        await ctx.runs.pause(run_id)
+        return await _after(run_id)
+
+    @router.post("/runs/{run_id}/resume", status_code=202)
+    async def resume_run(run_id: str) -> Accepted:
+        await ctx.runs.resume(run_id)
+        return await _after(run_id)
+
+    @router.post("/runs/{run_id}/cancel", status_code=202)
+    async def cancel_run(run_id: str) -> Accepted:
+        await ctx.runs.cancel(run_id)
+        return await _after(run_id)
+
+    @router.get("/runs/{run_id}/turns")
+    async def list_turns(run_id: str) -> Page[TurnOut]:
+        await require_run(ctx.store, run_id)
+        return Page(items=[TurnOut.of(t) for t in await ctx.store.turns.list_for_run(run_id)])
+
+    @router.get("/runs/{run_id}/turns/{turn_id}")
+    async def get_turn(run_id: str, turn_id: str) -> TurnDetail:
+        """The full turn, with its prompt and transcript artifacts."""
+        row = await _turn(ctx, run_id, turn_id)
+        return TurnDetail(
+            **TurnOut.of(row).model_dump(), request_hash=row.request_hash, output=row.output,
+            violations=row.violations, prompt=await _artifact(ctx, row.prompt_artifact),
+            transcript=await _artifact(ctx, row.transcript_artifact),
+        )  # fmt: skip
+
+    return router

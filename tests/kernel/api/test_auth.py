@@ -45,10 +45,15 @@ async def test_every_v1_route_accepts_bearer_and_cookie(
     token = app.state.token
     for path in [*_v1_get_paths(app), "/api/v1/openapi.json"]:
         expected = 404 if path.endswith("/missing") else 200  # the probe's NotFound route
+        client.cookies.clear()
         bearer = await client.get(path, headers={"Authorization": f"Bearer {token}"})
         assert bearer.status_code == expected, path
+        # A bearer request without the session cookie receives it (the Vite dev server case).
+        assert bearer.headers["set-cookie"].startswith(f"{COOKIE_NAME}={token};"), path
+        client.cookies.clear()
         cookie = await client.get(path, headers={"Cookie": f"{COOKIE_NAME}={token}"})
         assert cookie.status_code == expected, path
+        assert "set-cookie" not in cookie.headers, path
 
 
 def test_token_file_is_private_and_stable(ctx: KernelContext, app: FastAPI) -> None:

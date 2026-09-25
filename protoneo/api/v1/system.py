@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from protoneo import __version__
+from protoneo.api.v1.schemas import Page
 from protoneo.runtime.context import KernelContext
 from protoneo.runtime.manifest import AppManifest
 
@@ -48,7 +49,7 @@ def system_router(ctx: KernelContext) -> APIRouter:
         return Health(status="ok", version=__version__)
 
     @router.get("/apps")
-    async def apps() -> list[AppInfo]:
-        return [_info(m) for _, m in sorted(ctx.apps.items())]
+    async def apps() -> Page[AppInfo]:
+        return Page(items=[_info(m) for _, m in sorted(ctx.apps.items())])
 
     return router
