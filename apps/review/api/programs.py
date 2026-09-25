@@ -69,8 +69,9 @@ def casting_preview(ctx: KernelContext, program: Program) -> CastingPreview:
     families = sorted({s.family for s in seats if "assess" in s.capabilities})
     warnings: list[str] = []
     if len(families) < program.min_model_families:
+        noun = "family" if len(families) == 1 else "families"
         warnings.append(
-            f"the panel uses {len(families)} model families ({', '.join(families)}); "
+            f"the panel uses {len(families)} model {noun} ({', '.join(families)}); "
             f"the program asks for at least {program.min_model_families}"
         )
     cloud = sorted({s.route for s in seats if s.locality == "cloud"})
