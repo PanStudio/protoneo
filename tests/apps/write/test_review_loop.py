@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 from pathlib import Path
 
 import httpx
@@ -13,9 +14,11 @@ from apps.review.jobs import LaunchRequest, launch
 from apps.review.manifest import ReviewApp
 from apps.write.manifest import WriteApp
 from apps.write.preflight import AgentPreflight
+from apps.write.verify import _archive_latex_project
 from protoneo.api.factory import create_app
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.runtime.context import build_context
+from protoneo.sources.latex import parse_latex
 from protoneo.sources.parsers import parse
 from tests.apps.review.conftest import LINEUP_YAML, review_respond
 
@@ -23,6 +26,24 @@ from .test_write_api import FakePreflight, FakeRunner
 
 FIXTURE = Path(__file__).parents[2] / "fixtures" / "sources" / "synthetic_systems_paper.md"
 PREFIX = "/api/v1/apps/write"
+
+
+def test_verification_archive_retains_included_latex(tmp_path: Path) -> None:
+    fixture = Path(__file__).parents[2] / "fixtures" / "sources" / "latex_project"
+    workspace = tmp_path / "manuscript"
+    shutil.copytree(fixture, workspace)
+    revised = workspace / "sections" / "design.tex"
+    revised.write_text(revised.read_text() + "\nRevised uncertainty limitation.\n")
+    (workspace / ".private.tex").write_text("Private draft.")
+    archive = tmp_path / "verification.zip"
+
+    _archive_latex_project(workspace, workspace / "main.tex", archive)
+    segments, info = parse_latex(archive.name, path=str(archive))
+
+    assert "sections/design.tex" in info["files"]
+    assert info["unresolved_inputs"] == []
+    assert any("Revised uncertainty limitation." in segment.text for segment in segments)
+    assert ".private.tex" not in info["files"]
 
 
 @pytest.mark.asyncio
