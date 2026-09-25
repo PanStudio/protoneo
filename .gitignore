@@ -38,3 +38,7 @@ submission_packets*/
 review_packets*/
 *.pdf
 *.log
+
+# Playwright output
+ui/test-results/
+ui/playwright-report/

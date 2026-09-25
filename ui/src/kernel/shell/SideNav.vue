@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { LEGACY_PREFIX } from '../paths'
 import { useThemeStore } from '../stores/theme'
 import PIcon from '../ui/PIcon.vue'
 import type { NavApp } from './registry'
@@ -67,7 +66,6 @@ const kernelLinks = [
       <button type="button" class="item" @click="theme.toggle()">
         <PIcon :name="theme.isDark() ? 'sun' : 'moon'" />{{ theme.isDark() ? 'Light theme' : 'Dark theme' }}
       </button>
-      <a :href="`${LEGACY_PREFIX}/`" class="item faint"><PIcon name="legacy" />Legacy UI</a>
     </div>
   </nav>
 </template>

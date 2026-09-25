@@ -1,5 +1,4 @@
-// Builds and mounts the kernel app. Loaded lazily by main.ts so that neither
-// kernel code nor kernel global styles reach the legacy UI.
+// Builds and mounts the kernel app with its services, store and router.
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'

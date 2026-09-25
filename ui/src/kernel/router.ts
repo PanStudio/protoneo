@@ -6,7 +6,6 @@ import {
   type RouterHistory,
 } from 'vue-router'
 import { TOKEN_PARAM } from './api/auth'
-import { LEGACY_PREFIX } from './paths'
 import type { AppRegistry } from './shell/registry'
 
 export const UNAUTHORIZED_ROUTE = 'unauthorized'
@@ -44,16 +43,6 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
       path: '/unauthorized',
       name: UNAUTHORIZED_ROUTE,
       component: () => import('./shell/UnauthorizedPage.vue'),
-    },
-    {
-      // The legacy UI is a separate Vue app; reaching it needs a full page load.
-      path: `${LEGACY_PREFIX}/:rest(.*)*`,
-      name: 'legacy',
-      component: () => import('./shell/NotFoundPage.vue'),
-      beforeEnter: (to) => {
-        window.location.assign(to.fullPath)
-        return false
-      },
     },
   ]
   return createRouter({ history, routes })

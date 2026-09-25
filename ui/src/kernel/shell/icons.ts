@@ -39,7 +39,6 @@ export const ICONS: Readonly<Record<string, string>> = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   copy: 'M8 8h12v12H8zM4 16V4h12',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
-  legacy: 'M4 7h16v12H4zM4 7l2-3h12l2 3M10 11h4',
 }
 
 export function iconPath(name: string): string {
