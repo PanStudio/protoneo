@@ -225,6 +225,7 @@ async def test_decisions_unchanged_after_any_number_of_interviews(env: Env) -> N
     state_after = await load_run_state(env.store, env.run_id)
 
     assert after.decisions == before.decisions
+    assert after.metrics == before.metrics  # interviews stay out of deliberation metrics
     crit = after.spec.criteria
     assert aggregate_decisions(after.ledger, crit) == aggregate_decisions(before.ledger, crit)
     assert state_after.steps == state_before.steps

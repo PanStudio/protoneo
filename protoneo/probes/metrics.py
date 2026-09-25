@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict
 from protoneo.core.scale import ScaleValue
 from protoneo.core.spec import Criterion, RunSpec, Usage
 from protoneo.ledger.cruxes import DEFAULT_CRUX_THRESHOLD, Crux
-from protoneo.ledger.reducer import apply
+from protoneo.ledger.reducer import apply, reduce
 from protoneo.ledger.state import LedgerState, StanceChange
 from protoneo.store import TurnRow
 
@@ -40,6 +40,7 @@ __all__ = [
     "UsageBreakdown",
     "citation_verification",
     "compute_metrics",
+    "deliberation_only",
     "dispersion",
     "evidence_backed_change_ratio",
     "herding",
@@ -344,6 +345,24 @@ def usage(turns: Sequence[TurnStat]) -> UsageBreakdown:
 
 
 # Entry point
+
+
+OUT_OF_PROTOCOL_PHASES = frozenset({"report", "probe"})
+"""Report writing and interviews happen after or beside the deliberation; metrics ignore them."""
+
+
+def deliberation_only(
+    state: LedgerState, turns: Iterable[TurnRow]
+) -> tuple[LedgerState, list[TurnStat]]:
+    """The ledger and turn stats without report and probe turns or the events they wrote."""
+    kept = [t for t in turns if t.phase not in OUT_OF_PROTOCOL_PHASES]
+    dropped = {t.turn_id for t in turns if t.phase in OUT_OF_PROTOCOL_PHASES}
+    events = [
+        ev for ev in state.events if ev.turn_id not in dropped and "probe" not in ev.ext
+    ]
+    if len(events) != len(state.events):
+        state = reduce(events, adjudicators=state.adjudicators)
+    return state, [TurnStat.from_row(t) for t in kept]
 
 
 def compute_metrics(

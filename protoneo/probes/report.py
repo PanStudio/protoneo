@@ -36,7 +36,7 @@ from protoneo.ledger.types import LedgerEvent
 from protoneo.llm.gateway import LLMGateway
 from protoneo.participants.executor import TurnContext, TurnExecutor
 from protoneo.participants.outcome import TurnOutcome
-from protoneo.probes.metrics import RunMetrics, TurnStat, compute_metrics
+from protoneo.probes.metrics import RunMetrics, compute_metrics, deliberation_only
 from protoneo.probes.report_bindings import (
     overlay_paths,
     refresh_labels,
@@ -53,7 +53,6 @@ from protoneo.probes.report_types import (
     SectionSpec,
 )
 from protoneo.probes.report_writer import (
-    REPORT_PHASE,
     ReportWriterPolicy,
     section_request,
     writer_turn_id,
@@ -214,11 +213,7 @@ class ReportBuilder:
         ]
         rows = await self._store.ledger.read(run_id)
         state = reduce((ledger_event(r) for r in rows), adjudicators=adjudicators)
-        turns = [
-            TurnStat.from_row(t)
-            for t in await self._store.turns.list_for_run(run_id)
-            if t.phase != REPORT_PHASE
-        ]
+        state, turns = deliberation_only(state, await self._store.turns.list_for_run(run_id))
         families = {
             p.model: self._llm.capabilities(p.model).family for p in spec.participants if p.model
         }

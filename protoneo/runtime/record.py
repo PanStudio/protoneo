@@ -15,8 +15,7 @@ from protoneo.core.spec import RunSpec
 from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import LedgerEvent
 from protoneo.llm.gateway import LLMGateway
-from protoneo.probes.metrics import RunMetrics, TurnStat, compute_metrics
-from protoneo.probes.report_writer import REPORT_PHASE
+from protoneo.probes.metrics import RunMetrics, compute_metrics, deliberation_only
 from protoneo.runtime.commit import SYSTEM_SPEAKER
 from protoneo.runtime.loop import load_run_state
 from protoneo.store import RunRow, Store, TurnRow
@@ -54,6 +53,6 @@ async def load_record(store: Store, run_id: str, *, llm: LLMGateway | None = Non
         for p in state.spec.participants:
             if p.model:
                 families[p.model] = llm.capabilities(p.model).family
-    deliberation = [TurnStat.from_row(t) for t in turns if t.phase != REPORT_PHASE]
-    metrics = compute_metrics(state.ledger, deliberation, state.spec, families=families)
+    ledger, deliberation = deliberation_only(state.ledger, turns)
+    metrics = compute_metrics(ledger, deliberation, state.spec, families=families)
     return RunRecord(run=run, spec=state.spec, ledger=state.ledger, turns=turns, metrics=metrics)
