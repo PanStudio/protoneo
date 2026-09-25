@@ -1,40 +1,82 @@
 """The ProtoNeo Review app manifest, registered under the ``protoneo.apps`` entry points.
 
 The router and the startup and shutdown hooks share one ``ReportWorker`` per
-kernel context. ``KernelContext`` has no slot for app-owned services, so a
-``ReviewApp`` keeps them keyed by context: the router factory and
+kernel context, kept in ``ctx.app_state["review"]``: the router factory and
 ``on_startup`` get the same worker, and ``on_shutdown`` cancels its builds
-and drops it. Nothing is created at import time.
+and drops it. Nothing is created at import time. The app also offers the
+author report template for the kernel report routes and Markdown and PDF
+exports of that report.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from fastapi import APIRouter
 
 from apps.review.api import review_router
+from apps.review.export import export_markdown, export_pdf
 from apps.review.policy import ReviewPolicy
+from apps.review.programs import validate_program
 from apps.review.report_worker import ReportWorker
-from protoneo.sdk import AppManifest, KernelContext, UIPlugin
+from apps.review.reports.author_report import author_report_template
+from protoneo.sdk import (
+    AppManifest,
+    Exporter,
+    ExportResult,
+    KernelContext,
+    ReportTemplate,
+    RunSpec,
+    UIPlugin,
+)
 
 __all__ = ["ReviewApp", "manifest"]
 
 log = logging.getLogger(__name__)
 
+ExportFn = Callable[..., Awaitable[tuple[str, str, bytes]]]
+
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
 VERSION = "0.3.0"
 
 
-class ReviewApp:
-    def __init__(self) -> None:
-        self._workers: dict[int, ReportWorker] = {}
+class _AuthorReportExport:
+    """Wraps an author report export function as a kernel ``Exporter``."""
 
+    def __init__(self, fmt: str, mime: str, fn: ExportFn) -> None:
+        self.format, self.mime, self._fn = fmt, mime, fn
+
+    async def export(
+        self, ctx: KernelContext, run_id: str, *, report_id: str | None
+    ) -> ExportResult:
+        filename, mime, content = await self._fn(ctx, run_id, report_id=report_id)
+        return ExportResult(filename=filename, mime=mime, content=content)
+
+
+def report_templates(ctx: KernelContext, spec: RunSpec) -> list[ReportTemplate]:
+    """The author report of the program the run was launched with."""
+    snapshot = spec.meta.get("program")
+    if ctx.lineup is None or not isinstance(snapshot, dict):
+        return []
+    program = validate_program(snapshot, origin=f"program snapshot of {spec.title!r}")
+    return [author_report_template(program, ctx.lineup)]
+
+
+def _markdown(ctx: KernelContext) -> Exporter:
+    return _AuthorReportExport("markdown", "text/markdown", export_markdown)
+
+
+def _pdf(ctx: KernelContext) -> Exporter:
+    return _AuthorReportExport("pdf", "application/pdf", export_pdf)
+
+
+class ReviewApp:
     def worker(self, ctx: KernelContext) -> ReportWorker:
-        worker = self._workers.get(id(ctx))
-        if worker is None:
-            worker = self._workers[id(ctx)] = ReportWorker(ctx)
+        worker = ctx.app_state.get("review")
+        if not isinstance(worker, ReportWorker):
+            worker = ctx.app_state["review"] = ReportWorker(ctx)
         return worker
 
     def router(self, ctx: KernelContext) -> APIRouter:
@@ -46,8 +88,8 @@ class ReviewApp:
             log.info("building missing author reports for %d run(s)", len(scheduled))
 
     async def shutdown(self, ctx: KernelContext) -> None:
-        worker = self._workers.pop(id(ctx), None)
-        if worker is not None:
+        worker = ctx.app_state.pop("review", None)
+        if isinstance(worker, ReportWorker):
             await worker.close()
 
     def manifest(self) -> AppManifest:
@@ -65,6 +107,8 @@ class ReviewApp:
             ui=UIPlugin(route_prefix="/review", nav_label="Review", icon="document"),
             on_startup=self.startup,
             on_shutdown=self.shutdown,
+            exporters=[_markdown, _pdf],
+            report_templates=report_templates,
         )
 
 

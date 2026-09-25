@@ -262,6 +262,15 @@ def review_respond(req: LLMRequest) -> dict[str, Any]:
         return {"actions": [action], "score_updates": []}
     if kind == "synthesize":
         return _synthesize(req)
+    if kind == "interview":
+        ev = _evidence(req, 2)[0]
+        answer = {
+            "local_id": "a1", "kind": "answer", "targets": [], "addressed_to": [],
+            "criterion_id": None, "text": "The evaluation is thin, as quoted.", "value": None,
+            "confidence": None, "tags": [], "ext": {"outcome": None},
+            "citations": [{"span_id": ev["span"], "event_id": None, "quote": ev["quote"]}],
+        }  # fmt: skip
+        return {"events": [answer]}
     cites = [e | {"event": None} for e in _evidence(req, 2)]
     return {"body_md": "The panel was split on overall merit.", "citations": cites}
 

@@ -13,6 +13,7 @@ import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from protoneo.core.errors import ValidationFailed
 from protoneo.core.spec import Span
@@ -21,6 +22,7 @@ from protoneo.llm.gateway_litellm import LiteLLMGateway
 from protoneo.llm.lineup import Lineup
 from protoneo.policy.base import Policy
 from protoneo.policy.generic import GenericPolicy
+from protoneo.probes.interview import InterviewProbe
 from protoneo.probes.report import ReportBuilder
 from protoneo.protocols.registry import ProtocolRegistry, default_registry
 from protoneo.runtime.events import EventService
@@ -49,11 +51,14 @@ class KernelContext:
     events: EventService
     tokens: TokenHub
     reports: ReportBuilder
+    interviews: InterviewProbe
     # Kernel-owned registries filled while apps register. ``policies`` is the
     # same dict the RunService reads, so policies built from manifest
     # factories (which need this context) reach runs without a module global.
     policies: dict[str, Policy] = field(default_factory=dict)
     apps: dict[str, AppManifest] = field(default_factory=dict)
+    app_state: dict[str, Any] = field(default_factory=dict)
+    """Services an app builds for this context, keyed by app name (rule 3: no module globals)."""
 
     async def close(self) -> None:
         """Stop run tasks (their runs stay resumable), the parser pool and the store."""
@@ -159,4 +164,5 @@ def _wire(
         home=home, store=store, sources=sources, runs=runs, llm=llm, lineup=lineup,
         tools=tools, protocols=protocols, events=events, tokens=tokens,
         reports=ReportBuilder(store, llm, tools), policies=policies,
+        interviews=InterviewProbe(store, llm, tools, policies, spans_for, events=events),
     )  # fmt: skip

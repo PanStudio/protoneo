@@ -15,6 +15,7 @@ from protoneo.api.v1.events import events_router
 from protoneo.api.v1.jobs import Jobs
 from protoneo.api.v1.ledger import ledger_router
 from protoneo.api.v1.models import models_router
+from protoneo.api.v1.probes import probes_router
 from protoneo.api.v1.reports import reports_router
 from protoneo.api.v1.runs import runs_router
 from protoneo.api.v1.settings import settings_router
@@ -38,6 +39,7 @@ def v1_router(ctx: KernelContext, jobs: Jobs | None = None) -> APIRouter:
     router.include_router(runs_router(ctx))
     router.include_router(ledger_router(ctx))
     router.include_router(reports_router(ctx, jobs or Jobs()))
+    router.include_router(probes_router(ctx))
     router.include_router(events_router(ctx))
     router.include_router(settings_router())
     router.include_router(models_router(ctx))

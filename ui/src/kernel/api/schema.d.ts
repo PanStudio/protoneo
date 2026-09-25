@@ -372,6 +372,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{id}/interviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Interview
+         * @description Ask one participant a question as of a point in the record.
+         */
+        post: operations["interview_api_v1_runs__id__interviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{id}/ledger": {
         parameters: {
             query?: never;
@@ -999,6 +1019,85 @@ export interface components {
             addressed_to: string[];
             /** Text */
             text: string;
+        };
+        /**
+         * InterviewAnswer
+         * @description The result of one interview. ``events`` are the committed answer and note events.
+         */
+        InterviewAnswer: {
+            /**
+             * Answer Event Ids
+             * @default []
+             */
+            answer_event_ids: string[];
+            /** As Of Seq */
+            as_of_seq: number;
+            /** Asker */
+            asker: string;
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            /**
+             * Citations
+             * @default []
+             */
+            citations: components["schemas"]["Citation"][];
+            /** Error */
+            error?: string | null;
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["LedgerEvent"][];
+            /**
+             * Latency Ms
+             * @default 0
+             */
+            latency_ms: number;
+            /** Model Requested */
+            model_requested: string;
+            /** Model Served */
+            model_served?: string | null;
+            /** Participant Id */
+            participant_id: string;
+            /** Question */
+            question: string;
+            /** Question Event Id */
+            question_event_id?: string | null;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "accepted" | "failed";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Turn Id */
+            turn_id: string;
+            /** Verification */
+            verification?: ("verified" | "partially_verified" | "unverified" | "uncited" | "not_applicable") | null;
+            /**
+             * Violations
+             * @default []
+             */
+            violations: string[];
+        };
+        /** InterviewRequest */
+        InterviewRequest: {
+            /** About */
+            about?: string | null;
+            /** As Of */
+            as_of?: number | null;
+            /** Participant Id */
+            participant_id: string;
+            /** Question */
+            question: string;
         };
         /** JobView */
         JobView: {
@@ -2950,6 +3049,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LedgerEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    interview_api_v1_runs__id__interviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Run id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewAnswer"];
                 };
             };
             /** @description Validation Error */
