@@ -159,20 +159,33 @@ async def test_restart_marks_orphaned_turn_failed_and_replays_terminal_event(
 ) -> None:
     folder = manuscript(tmp_path, monkeypatch)
     ctx, service = await context(tmp_path)
+    executable = tmp_path / "fake-coding-agent"
+    executable.write_text("#!/usr/bin/env python3\nimport time\ntime.sleep(60)\n")
+    executable.chmod(0o755)
+    process = await asyncio.create_subprocess_exec(
+        str(executable), "run", "--cwd", str(folder), start_new_session=True
+    )
     try:
         session = await service.create_session(str(folder), "paper.md", None)
         turn = await service.store.create_turn(
             session.session_id, "Revise", [], AgentSelection("local", "model", "local"), None
         )
         assert await service.store.update_turn(turn.turn_id, "running")
+        assert await service.store.set_process_pid(turn.turn_id, process.pid)
         restarted = WriteService(ctx)
         await restarted.startup()
+        assert await asyncio.wait_for(process.wait(), 3) != 0
         recovered = await restarted.store.turn(turn.turn_id)
         assert recovered.status == "failed" and recovered.outcome == "interrupted"
         events = await restarted.store.events(turn.turn_id)
         assert events[-1].body["status"] == "failed"
         assert events[-1].body["outcome"] == "interrupted"
+        await restarted.startup()
+        assert len(await restarted.store.events(turn.turn_id)) == len(events)
     finally:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
         await ctx.close()
 
 

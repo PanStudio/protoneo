@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 EventCallback = Callable[[dict[str, Any]], Awaitable[None]]
+StartCallback = Callable[[int], Awaitable[None]]
 _LOCAL_TOOLS = "read,grep,find,ls,code_nav,write,edit"
 
 
@@ -37,6 +38,43 @@ async def _stop(process: asyncio.subprocess.Process) -> None:
         await process.wait()
 
 
+def _is_our_orphan(pid: int, cwd: Path) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+        decoded = [arg.decode("utf-8", "replace") for arg in args if arg]
+        marker = decoded.index("--cwd")
+        return (
+            marker > 0 and marker + 1 < len(decoded)
+            and Path(decoded[marker + 1]).resolve() == cwd.resolve()
+            and any("coding-agent" in arg for arg in decoded[:marker])
+            and os.getpgid(pid) == pid
+        )
+    except (OSError, ValueError):
+        return False
+
+
+async def terminate_orphan(pid: int, cwd: Path) -> bool:
+    """Stop a still-running Agent process from a server that exited mid-turn."""
+    if not _is_our_orphan(pid, cwd):
+        return False
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return False
+    for _ in range(10):
+        await asyncio.sleep(0.1)
+        if not _is_our_orphan(pid, cwd):
+            return True
+    if _is_our_orphan(pid, cwd):
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    return True
+
+
 class AgentRunner:
     def __init__(self, executable: str = "coding-agent") -> None:
         self.executable = executable
@@ -46,6 +84,7 @@ class AgentRunner:
         target_id: str | None = None, model_id: str | None = None,
         autonomy: str = "yolo", timeout: int = 300,
         on_event: EventCallback | None = None,
+        on_start: StartCallback | None = None,
     ) -> AgentRunResult:
         args = [
             self.executable, "run", "--cwd", str(cwd), "--autonomy", autonomy,
@@ -67,6 +106,12 @@ class AgentRunner:
             )
         except FileNotFoundError as exc:
             return AgentRunResult(127, None, "failed", str(exc))
+        if on_start is not None:
+            try:
+                await on_start(process.pid)
+            except BaseException:
+                await _stop(process)
+                raise
         assert process.stdout is not None and process.stderr is not None
         stdout, stderr = process.stdout, process.stderr
         agent_session: str | None = None
