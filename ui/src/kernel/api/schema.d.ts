@@ -177,6 +177,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lineups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Lineups */
+        get: operations["list_lineups_api_v1_lineups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models": {
         parameters: {
             query?: never;
@@ -186,7 +203,7 @@ export interface paths {
         };
         /**
          * List Models
-         * @description The settings model catalog and the kernel lineup's role bindings.
+         * @description The settings catalog, the lineup's role bindings and the subscription models.
          */
         get: operations["list_models_api_v1_models_get"];
         put?: never;
@@ -237,6 +254,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/providers/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Login
+         * @description Start a subscription login; open ``authorize_url`` in a browser.
+         */
+        post: operations["start_login_api_v1_providers_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/{name}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Login
+         * @description Finish a login with the pasted redirect URL or authorization code.
+         */
+        post: operations["complete_login_api_v1_providers__name__callback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/{name}/login-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Login Status */
+        get: operations["login_status_api_v1_providers__name__login_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/providers/{name}/logout": {
         parameters: {
             query?: never;
@@ -246,7 +320,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Logout */
+        /**
+         * Logout
+         * @description Delete the stored credentials of a subscription provider.
+         */
         post: operations["logout_api_v1_providers__name__logout_post"];
         delete?: never;
         options?: never;
@@ -629,6 +706,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/vlm/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Vlm
+         * @description Describe a synthetic chart with the vision endpoint. Failures come back as ``error``.
+         */
+        post: operations["test_vlm_api_v1_settings_vlm_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources": {
         parameters: {
             query?: never;
@@ -785,6 +882,24 @@ export interface components {
             version: string;
         };
         /**
+         * AuthStatus
+         * @description What the UI may know about a login. No token, no account id.
+         */
+        AuthStatus: {
+            /** Account Email */
+            account_email?: string | null;
+            /** Display Name */
+            display_name: string;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Logged In */
+            logged_in: boolean;
+            /** Plan */
+            plan?: string | null;
+            /** Provider */
+            provider: string;
+        };
+        /**
          * Budget
          * @description Run limits (§12.2). ``None`` means unlimited.
          */
@@ -812,6 +927,13 @@ export interface components {
             max_turns?: number | null;
             /** Max Wall Seconds */
             max_wall_seconds?: number | null;
+        };
+        /** CallbackRequest */
+        CallbackRequest: {
+            /** Code Or Url */
+            code_or_url: string;
+            /** Flow Id */
+            flow_id: string;
         };
         /** CastingPreview */
         CastingPreview: {
@@ -951,6 +1073,25 @@ export interface components {
             /** Initial */
             initial?: number | null;
         };
+        /**
+         * GatewayHealth
+         * @description How the model gateway came up. ``ok`` unless startup had to degrade.
+         */
+        GatewayHealth: {
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Errors
+             * @default []
+             */
+            errors: string[];
+            /**
+             * State
+             * @default ok
+             * @enum {string}
+             */
+            state: "ok" | "degraded" | "unavailable";
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -958,6 +1099,7 @@ export interface components {
         };
         /** Health */
         Health: {
+            gateway: components["schemas"]["GatewayHealth"];
             /** Status */
             status: string;
             /** Version */
@@ -1309,6 +1451,33 @@ export interface components {
              */
             verification: "verified" | "partially_verified" | "unverified" | "uncited" | "not_applicable";
         };
+        /** LineupRole */
+        LineupRole: {
+            /** Model Key */
+            model_key: string;
+            /** Role */
+            role: string;
+            /** Route */
+            route: string;
+            /** Thinking */
+            thinking: boolean;
+        };
+        /** LineupSummary */
+        LineupSummary: {
+            /** Active */
+            active: boolean;
+            /** Error */
+            error?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Roles
+             * @default []
+             */
+            roles: components["schemas"]["LineupRole"][];
+            /** Valid */
+            valid: boolean;
+        };
         /**
          * Locator
          * @description Where a span sits in its source.
@@ -1342,6 +1511,47 @@ export interface components {
              * @default []
              */
             section_path: string[];
+        };
+        /** LoginRequest */
+        LoginRequest: {
+            /** Provider */
+            provider: string;
+        };
+        /** LoginStart */
+        LoginStart: {
+            /** Authorize Url */
+            authorize_url: string;
+            /** Flow Id */
+            flow_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "callback" | "paste";
+            /** Provider */
+            provider: string;
+        };
+        /** LoginStatus */
+        LoginStatus: {
+            /** Error */
+            error?: string | null;
+            /** Flow Id */
+            flow_id: string;
+            /** Provider */
+            provider: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "complete" | "failed";
+            status: components["schemas"]["AuthStatus"];
+        };
+        /** LogoutResult */
+        LogoutResult: {
+            /** Logged In */
+            logged_in: boolean;
+            /** Provider */
+            provider: string;
         };
         /**
          * ModelDiversity
@@ -1381,6 +1591,13 @@ export interface components {
         Page_LedgerEntry_: {
             /** Items */
             items: components["schemas"]["LedgerEntry"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[LineupSummary] */
+        Page_LineupSummary_: {
+            /** Items */
+            items: components["schemas"]["LineupSummary"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -2363,6 +2580,31 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * VlmTest
+         * @description Overrides for the stored ``vlm_endpoint``, so the UI can test before saving.
+         */
+        VlmTest: {
+            /** Model */
+            model?: string | null;
+            /** Prompt */
+            prompt?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /** VlmTestResult */
+        VlmTestResult: {
+            /** Description */
+            description: string;
+            /** Error */
+            error: string;
+            /** Model */
+            model: string;
+            /** Ok */
+            ok: boolean;
+            /** Seconds */
+            seconds: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -2743,6 +2985,26 @@ export interface operations {
             };
         };
     };
+    list_lineups_api_v1_lineups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_LineupSummary_"];
+                };
+            };
+        };
+    };
     list_models_api_v1_models_get: {
         parameters: {
             query?: never;
@@ -2809,6 +3071,107 @@ export interface operations {
             };
         };
     };
+    start_login_api_v1_providers_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStart"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_login_api_v1_providers__name__callback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_status_api_v1_providers__name__login_status_get: {
+        parameters: {
+            query: {
+                flow_id: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     logout_api_v1_providers__name__logout_post: {
         parameters: {
             query?: never;
@@ -2826,9 +3189,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["LogoutResult"];
                 };
             };
             /** @description Validation Error */
@@ -3590,6 +3951,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_vlm_api_v1_settings_vlm_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VlmTest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VlmTestResult"];
                 };
             };
             /** @description Validation Error */

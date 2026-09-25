@@ -110,7 +110,7 @@ async def _serve(args: argparse.Namespace) -> None:
     home = protoneo_home()
     manifests = discover_manifests(args.app)
     v2, _ = split_manifests(manifests)
-    ctx = await build_context(home, None, manifests=v2, lineup=args.lineup)
+    ctx = await build_context(home, None, manifests=v2, lineup=args.lineup, degraded_ok=True)
     try:
         token = load_or_create_token(home)
         app = create_app(ctx, manifests, token=token)
