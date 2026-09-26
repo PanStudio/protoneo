@@ -19,6 +19,7 @@ later builds copy protected values instead of regenerating them (rule 9).
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
 import re
@@ -163,6 +164,19 @@ class ReportBuilder:
                 record, template, (previous, protected, structured), build_no, spans,
                 sections, (on_event, on_token),
             )  # fmt: skip
+        except asyncio.CancelledError:
+            # Cancellation is a persisted terminal result, including graceful
+            # shutdown. Do not leave clients waiting for the next restart.
+            await asyncio.shield(
+                self._fail(
+                    record,
+                    _Revision(
+                        template, "failed", sections, structured, protected, error=INTERRUPTED
+                    ),
+                    None,
+                )
+            )
+            raise
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
             await self._fail(record, _Revision(

@@ -4,6 +4,8 @@ Stores user preferences to ~/.protoneo/settings.json. Includes model
 assignments for review roles, tool toggles, and benchmark results.
 """
 
+from protoneo.store.paths import protoneo_home
+
 import json
 import logging
 import os
@@ -18,7 +20,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 logger = logging.getLogger("protoneo.llm.settings")
 
-_SETTINGS_DIR = Path(os.environ.get("PROTONEO_CONFIG_DIR", str(Path.home() / ".protoneo"))).expanduser()
+_SETTINGS_DIR = protoneo_home()
 _SETTINGS_FILE = _SETTINGS_DIR / "settings.json"
 
 _LOCALHOST = "localhost"

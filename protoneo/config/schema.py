@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Literal, TYPE_CHECKING
 
-from dotenv import load_dotenv
+from protoneo.store.paths import protoneo_home
 from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:
@@ -18,12 +18,6 @@ if TYPE_CHECKING:
     from ..export.types import Exporter
     from ..tools.types import Tool
 
-# Load .env from project root
-_project_root = Path(__file__).resolve().parents[2]
-for _candidate in [Path.cwd() / ".env", _project_root / ".env"]:
-    if _candidate.exists():
-        load_dotenv(_candidate, override=False)
-        break
 
 
 class LLMProviderConfig(BaseModel):
@@ -79,12 +73,7 @@ class StorageConfig(BaseModel):
     """Storage backend configuration."""
 
     session_dir: str = Field(
-        default_factory=lambda: os.getenv("PROTONEO_SESSION_DIR") or str(
-            Path(os.getenv("PROTONEO_DATA_DIR", str(
-                _project_root / "data" if (_project_root / "pyproject.toml").exists()
-                else Path.home() / ".protoneo" / "data"
-            ))).expanduser() / "sessions"
-        )
+        default_factory=lambda: str(protoneo_home() / "data" / "sessions")
     )
 
 

@@ -90,7 +90,7 @@ def _lifespan(
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        apps = list(ctx.apps.values())
+        apps = sorted(ctx.apps.values(), key=lambda manifest: manifest.name)
         for manifest in apps:
             await migrate_app(ctx, manifest)
         interrupted = await ctx.reports.fail_interrupted(lambda row: ctx.events.publish([row]))

@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.spec import InferenceParams
 from protoneo.llm.types import ModelCapability, ModelInfo, ModelTier
+from protoneo.store.paths import protoneo_home
 
 __all__ = ["Lineup", "LineupModel", "LineupNode", "ModelBinding"]
 
@@ -170,7 +171,7 @@ class Lineup(BaseModel):
         chosen = name or os.environ.get("PROTONEO_LINEUP")
         if not chosen:
             raise ValidationFailed("no lineup named: pass a name or set PROTONEO_LINEUP")
-        root = home or Path(os.environ.get("PROTONEO_HOME", "~/.protoneo")).expanduser()
+        root = home or protoneo_home()
         path = root / "lineups" / f"{chosen}.yaml"
         if not path.is_file():
             raise NotFound(f"no lineup file at {path}")

@@ -1608,7 +1608,7 @@ wheels = [
 
 [[package]]
 name = "protoneo"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "chardet" },
@@ -1631,12 +1631,6 @@ dependencies = [
     { name = "websockets" },
 ]
 
-[package.optional-dependencies]
-dev = [
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-]
-
 [package.dev-dependencies]
 dev = [
     { name = "hypothesis" },
@@ -1648,6 +1642,19 @@ dev = [
     { name = "pytest-socket" },
     { name = "reportlab" },
     { name = "ruff" },
+]
+lint = [
+    { name = "import-linter" },
+    { name = "mypy" },
+    { name = "ruff" },
+]
+test = [
+    { name = "hypothesis" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "pytest-socket" },
+    { name = "reportlab" },
 ]
 
 [package.metadata]
@@ -1664,8 +1671,6 @@ requires-dist = [
     { name = "openai", specifier = ">=1.0.0" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "pylatexenc", specifier = ">=2.10" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
-    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24.0" },
     { name = "python-dotenv", specifier = ">=1.0.0" },
     { name = "python-multipart", specifier = ">=0.0.9" },
     { name = "pyyaml", specifier = ">=6.0.0" },
@@ -1673,7 +1678,6 @@ requires-dist = [
     { name = "weasyprint", specifier = ">=62.0" },
     { name = "websockets", specifier = ">=13.0" },
 ]
-provides-extras = ["dev"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1686,6 +1690,19 @@ dev = [
     { name = "pytest-socket", specifier = ">=0.8.1" },
     { name = "reportlab", specifier = ">=5.0.1" },
     { name = "ruff", specifier = ">=0.16.8" },
+]
+lint = [
+    { name = "import-linter", specifier = ">=2.15" },
+    { name = "mypy", specifier = ">=2.3.1" },
+    { name = "ruff", specifier = ">=0.16.8" },
+]
+test = [
+    { name = "hypothesis", specifier = ">=6.168.1" },
+    { name = "pytest", specifier = ">=8.0.0" },
+    { name = "pytest-asyncio", specifier = ">=0.24.0" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
+    { name = "pytest-socket", specifier = ">=0.8.1" },
+    { name = "reportlab", specifier = ">=5.0.1" },
 ]
 
 [[package]]

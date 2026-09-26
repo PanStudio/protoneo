@@ -99,8 +99,12 @@ class Store:
         db = Database(Path(path))
         await db.open()
         store = cls(db, artifact_root or artifact_dir_for(Path(path)))
-        if migrate:
-            await store.migrate()
+        try:
+            if migrate:
+                await store.migrate()
+        except BaseException:
+            await db.close()
+            raise
         return store
 
     async def close(self) -> None:

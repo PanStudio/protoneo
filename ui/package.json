@@ -1,7 +1,7 @@
 {
   "name": "protoneo-ui",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,8 +10,10 @@
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest",
-    "gen:api": "bash ../scripts/gen_api.sh",
-    "e2e": "playwright test"
+    "gen:api": "uv run --locked ../scripts/gen_api.py",
+    "e2e": "playwright test",
+    "api:types": "openapi-typescript",
+    "browsers": "playwright install"
   },
   "dependencies": {
     "d3": "^7.9.0",

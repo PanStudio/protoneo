@@ -27,13 +27,22 @@ APPS_GROUP = "protoneo.apps"
 
 
 def add_serve_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--host", default=os.getenv("PROTONEO_HOST", "127.0.0.1"))
-    parser.add_argument("--port", type=int, default=int(os.getenv("PROTONEO_PORT", "5002")))
+    parser.add_argument("--config", help="TOML config file")
+    parser.add_argument("--data-root", type=str, help="Directory for mutable state")
+    parser.add_argument("--provider-url", help="OpenAI-compatible model endpoint")
     parser.add_argument(
-        "--allow-remote", action="store_true", help="Allow binding a non-loopback address"
+        "--show-config", action="store_true", help="Print effective non-secret config"
+    )
+    parser.add_argument("--host", default=None)
+    parser.add_argument("--port", type=int, default=None)
+    parser.add_argument(
+        "--allow-remote",
+        action="store_true",
+        default=None,
+        help="Allow binding a non-loopback address",
     )
     parser.add_argument(
-        "--app", action="append", default=[], metavar="MODULE:ATTR",
+        "--app", action="append", default=None, metavar="MODULE:ATTR",
         help="App manifest to mount (repeatable); also PROTONEO_APPS",
     )  # fmt: skip
     parser.add_argument("--lineup", default=None, help="Lineup name (default PROTONEO_LINEUP)")
@@ -61,7 +70,7 @@ def _load_manifest(spec: str) -> Any:
 def discover_manifests(specs: Sequence[str]) -> list[Any]:
     """Manifests named by ``specs`` and ``PROTONEO_APPS``, else every ``protoneo.apps`` entry."""
     env = [s.strip() for s in os.getenv("PROTONEO_APPS", "").split(",") if s.strip()]
-    chosen = list(dict.fromkeys([*env, *specs]))
+    chosen = list(dict.fromkeys(specs or env))
     if chosen:
         return [_load_manifest(spec) for spec in chosen]
     found = sorted(entry_points(group=APPS_GROUP), key=lambda e: e.name)
@@ -69,6 +78,27 @@ def discover_manifests(specs: Sequence[str]) -> list[Any]:
 
 
 def serve(args: argparse.Namespace) -> int:
+    from pydantic import ValidationError
+
+    from protoneo.api.settings import load_settings
+
+    try:
+        supplied = vars(args).copy()
+        supplied["apps"] = supplied.pop("app", None)
+        settings = load_settings(supplied)
+    except (ValueError, OSError, ValidationError) as exc:
+        print(f"protoneo serve: invalid configuration: {exc}", file=sys.stderr)
+        return 2
+    if getattr(args, "show_config", False):
+        print(settings.model_dump_json(indent=2))
+        return 0
+    args.host, args.port = settings.host, settings.port
+    args.allow_remote, args.app = settings.allow_remote, settings.apps
+    args.lineup = settings.lineup
+    os.environ["PROTONEO_HOME"] = str(settings.data_root)
+    os.environ["PROTONEO_APPS"] = ",".join(settings.apps)
+    if settings.provider_url is not None:
+        os.environ["LLM_BASE_URL"] = settings.provider_url
     if not 1 <= args.port <= 65535:
         print("protoneo serve: --port must be between 1 and 65535", file=sys.stderr)
         return 2
@@ -87,7 +117,11 @@ def serve(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
     try:
-        asyncio.run(_serve(args))
+        from protoneo.store.lock import server_lock
+        from protoneo.store.paths import protoneo_home
+
+        with server_lock(protoneo_home()):
+            asyncio.run(_serve(args))
     except KeyboardInterrupt:
         # Uvicorn re-raises the captured Ctrl+C after a graceful shutdown.
         return 0

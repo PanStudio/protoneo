@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Mapping, Sequence
+from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -90,12 +91,12 @@ class KernelContext:
 
     async def close(self) -> None:
         """Stop run tasks (their runs stay resumable), the parser pool and the store."""
-        try:
-            await self.logins.close()
-            await self.runs.close()
-            await self.sources.close()
-        finally:
-            await self.store.close()
+        async with AsyncExitStack() as stack:
+            stack.push_async_callback(self.store.close)
+            stack.push_async_callback(self.sources.close)
+            stack.push_async_callback(self.runs.close)
+            stack.push_async_callback(self.logins.close)
+
 
 
 async def open_kernel(
@@ -152,7 +153,7 @@ async def build_context(
             home, store, gateway, loaded, registered, parse_fn,
             _Extras(health, auth, codex, http_transport),
         )  # fmt: skip
-        for manifest in manifests:
+        for manifest in sorted(manifests, key=lambda item: item.name):
             await migrate_app(ctx, manifest)
         for manifest in manifests:
             register_app(ctx, manifest)

@@ -1,5 +1,5 @@
-"""
-ProtoNeo: Multi-agent deliberation kernel.
-"""
+"""ProtoNeo: Multi-agent deliberation kernel."""
 
-__version__ = "0.2.0"
+from importlib.metadata import version
+
+__version__ = version("protoneo")

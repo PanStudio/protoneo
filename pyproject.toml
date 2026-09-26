@@ -1,10 +1,10 @@
 [project]
 name = "protoneo"
-version = "0.2.0"
+version = "0.3.0"
 description = "Composable LLM deliberation runtime"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-license = { text = "AGPL-3.0" }
+license = { file = "LICENSE" }
 authors = [
     { name = "ProtoNeo Team" }
 ]
@@ -30,12 +30,6 @@ dependencies = [
     "pylatexenc>=2.10",
 ]
 
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.0.0",
-    "pytest-asyncio>=0.24.0",
-]
-
 [project.scripts]
 protoneo = "protoneo.cli:main"
 
@@ -52,15 +46,18 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
-dev = [
+dev = [{ include-group = "test" }, { include-group = "lint" }]
+test = [
     "hypothesis>=6.168.1",
-    "import-linter>=2.15",
-    "mypy>=2.3.1",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",
     "pytest-cov>=7.1.0",
     "pytest-socket>=0.8.1",
     "reportlab>=5.0.1",
+]
+lint = [
+    "import-linter>=2.15",
+    "mypy>=2.3.1",
     "ruff>=0.16.8",
 ]
 
@@ -149,6 +146,7 @@ files = [
     "protoneo/api/factory.py",
     "protoneo/api/problems.py",
     "protoneo/api/serve.py",
+    "protoneo/api/settings.py",
     "protoneo/cli.py",
 ]
 follow_imports = "silent"
@@ -197,6 +195,7 @@ module = [
     "protoneo.api.factory",
     "protoneo.api.problems",
     "protoneo.api.serve",
+    "protoneo.api.settings",
     "protoneo.cli",
 ]
 strict = true
@@ -335,3 +334,19 @@ exclude = ["node_modules", "ui/node_modules", "data", "dist", ".env"]
 
 [tool.hatch.build.targets.sdist.force-include]
 "ui/dist" = "ui/dist"
+
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"
+
+[tool.uv]
+required-version = ">=0.9.2"
+default-groups = ["dev"]
+
+# Rebuild the editable package when backend hooks, metadata or compiled UI change.
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "hatch_build.py" },
+    { file = "ui/dist/**/*" },
+    { file = "scripts/ui.py" },
+    { file = "scripts/ui.py.lock" },
+]

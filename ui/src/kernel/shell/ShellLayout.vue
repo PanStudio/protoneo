@@ -5,6 +5,7 @@ import { useAppsStore } from '../stores/apps'
 import PIcon from '../ui/PIcon.vue'
 import PToaster from '../ui/PToaster.vue'
 import SideNav from './SideNav.vue'
+import ProtoNeoMark from './ProtoNeoMark.vue'
 
 const appsStore = useAppsStore()
 const route = useRoute()
@@ -27,7 +28,7 @@ watch(() => route.fullPath, () => (drawer.value = false))
         <button type="button" class="burger" aria-label="Open navigation" @click="drawer = true">
           <PIcon name="menu" :size="20" />
         </button>
-        <RouterLink to="/" class="brand">ProtoNeo</RouterLink>
+        <RouterLink to="/" class="brand"><ProtoNeoMark /><span>ProtoNeo</span></RouterLink>
       </header>
       <main class="main">
         <RouterView />
@@ -128,6 +129,11 @@ watch(() => route.fullPath, () => (drawer.value = false))
   }
 
   .brand {
+    --pn-mark-size: 24px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
     font-weight: 600;
     color: var(--pn-text);
   }

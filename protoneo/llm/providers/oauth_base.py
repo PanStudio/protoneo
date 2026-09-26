@@ -4,6 +4,8 @@ Replicates pi-ai's OAuth patterns in Python. Each provider subclass implements
 its own endpoints, client IDs, and token exchange logic.
 """
 
+from protoneo.store.paths import protoneo_home
+
 import asyncio
 import base64
 import hashlib
@@ -23,7 +25,7 @@ import httpx
 logger = logging.getLogger("protoneo.llm.oauth")
 
 # Token storage location
-_TOKEN_DIR = Path(os.getenv("PROTONEO_CONFIG_DIR", str(Path.home() / ".protoneo"))).expanduser() / "tokens"
+_TOKEN_DIR = protoneo_home() / "tokens"
 
 
 @dataclass

@@ -18,15 +18,16 @@ models.dev JSON structure:
 import json
 import logging
 import time
-from pathlib import Path
 from typing import Any
 
 import httpx
 
+from protoneo.store.paths import protoneo_home
+
 logger = logging.getLogger("protoneo.llm.models_dev")
 
 _MODELS_DEV_URL = "https://models.dev/api.json"
-_CACHE_DIR = Path.home() / ".protoneo"
+_CACHE_DIR = protoneo_home()
 _CACHE_FILE = _CACHE_DIR / "models_dev_cache.json"
 _CACHE_TTL = 3600 * 6  # 6 hours
 

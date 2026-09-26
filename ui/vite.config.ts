@@ -3,9 +3,10 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { readFileSync } from 'node:fs'
 
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
-  version: string
-}
+// Python project metadata is the release version source for both runtimes.
+const metadata = readFileSync(new URL('../pyproject.toml', import.meta.url), 'utf8')
+const version = metadata.match(/^version\s*=\s*"([^"]+)"/m)?.[1]
+if (!version) throw new Error('Missing project version in pyproject.toml')
 
 export default defineConfig({
   plugins: [vue()],

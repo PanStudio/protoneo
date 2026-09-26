@@ -218,3 +218,20 @@ async def test_section_events_and_failed_sections(env: Env) -> None:
     assert [r.status for r in await env.store.reports.revisions(RUN, "summary_v1")] == [
         "building", "building", "partial"
     ]  # fmt: skip
+
+
+async def test_cancelled_build_persists_terminal_state(env: Env) -> None:
+    import asyncio
+
+    from protoneo.probes.report import INTERRUPTED
+
+    def cancel_after_section(event: EventRow) -> None:
+        raise asyncio.CancelledError()
+
+    with pytest.raises(asyncio.CancelledError):
+        await env.builder.build(RUN, TEMPLATE, spans=env.spans, on_event=cancel_after_section)
+    reports = await env.builder.latest_for_run(RUN)
+    assert len(reports) == 1
+    assert reports[0].status == "failed"
+    assert reports[0].error == INTERRUPTED
+    assert await env.store.reports.latest_with_status("building") == []

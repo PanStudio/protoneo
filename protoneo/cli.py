@@ -114,7 +114,29 @@ def openapi_main(argv: Sequence[str]) -> int:
     return 0
 
 
-_BUILTINS = {"serve": serve_main, "run": run_main, "openapi": openapi_main}
+def data_main(argv: Sequence[str]) -> int:
+    """Print the resolved state root and database location without creating them."""
+    import json
+    import os
+
+    from protoneo.api.settings import load_settings
+    from protoneo.store.paths import db_path
+
+    parser = argparse.ArgumentParser(prog="protoneo data")
+    parser.add_argument("--config")
+    parser.add_argument("--data-root")
+    args = parser.parse_args(list(argv))
+    try:
+        settings = load_settings(vars(args))
+    except (ValueError, OSError) as exc:
+        print(f"protoneo data: invalid configuration: {exc}", file=sys.stderr)
+        return 2
+    database = db_path({**os.environ, "PROTONEO_HOME": str(settings.data_root)})
+    print(json.dumps({"data_root": str(settings.data_root), "database": str(database)}, indent=2))
+    return 0
+
+
+_BUILTINS = {"serve": serve_main, "run": run_main, "openapi": openapi_main, "data": data_main}
 
 
 def main() -> None:

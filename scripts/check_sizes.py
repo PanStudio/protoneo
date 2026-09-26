@@ -1,3 +1,8 @@
+#!/usr/bin/env -S uv run --locked --script
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = []
+# ///
 """Enforce size limits (rule 17) on target code.
 
 Python modules in target packages warn above 500 lines and fail above 600.

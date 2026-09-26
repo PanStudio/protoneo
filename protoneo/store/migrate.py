@@ -110,12 +110,35 @@ def apply_migrations(
         row[0]
         for row in conn.execute("SELECT version FROM schema_migrations WHERE scope = ?", (scope,))
     }
+    unknown = done - {migration.version for migration in migrations}
+    if unknown:
+        raise ProtoNeoError(
+            f"database scope {scope!r} has unsupported migrations {sorted(unknown)}; "
+            "this version cannot open it. Downgrades are unsupported."
+        )
     applied: list[int] = []
     for migration in migrations:
         if migration.version in done:
             continue
         try:
-            conn.executescript("BEGIN IMMEDIATE;\n" + migration.sql)
+            conn.execute("BEGIN IMMEDIATE")
+            # Another process may have applied the migration while we waited.
+            if conn.execute(
+                "SELECT 1 FROM schema_migrations WHERE scope = ? AND version = ?",
+                (scope, migration.version),
+            ).fetchone():
+                conn.execute("COMMIT")
+                continue
+            # executescript implicitly commits; execute complete SQL statements
+            # individually so schema changes and their marker are atomic.
+            statement = ""
+            for character in migration.sql:
+                statement += character
+                if character == ";" and sqlite3.complete_statement(statement):
+                    conn.execute(statement)
+                    statement = ""
+            if statement.strip():
+                conn.execute(statement)
             conn.execute(
                 "INSERT INTO schema_migrations (scope, version, applied_at) VALUES (?, ?, ?)",
                 (scope, migration.version, now_iso()),

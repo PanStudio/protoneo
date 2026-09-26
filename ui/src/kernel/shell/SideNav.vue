@@ -2,6 +2,7 @@
 import { useThemeStore } from '../stores/theme'
 import PIcon from '../ui/PIcon.vue'
 import type { NavApp } from './registry'
+import ProtoNeoMark from './ProtoNeoMark.vue'
 
 defineProps<{ apps: readonly NavApp[] }>()
 defineEmits<{ navigate: [] }>()
@@ -16,7 +17,7 @@ const kernelLinks = [
 <template>
   <nav class="side" aria-label="Main">
     <RouterLink to="/" class="brand" @click="$emit('navigate')">
-      <span class="mark" aria-hidden="true"><span /></span>
+      <ProtoNeoMark />
       <span>ProtoNeo</span>
     </RouterLink>
 
@@ -90,22 +91,6 @@ const kernelLinks = [
   letter-spacing: -0.01em;
   color: var(--pn-text);
   text-decoration: none;
-}
-
-.mark {
-  position: relative;
-  width: 16px;
-  height: 16px;
-  background: var(--pn-text);
-}
-
-.mark span {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  width: 8px;
-  height: 8px;
-  background: var(--pn-accent);
 }
 
 .group {
