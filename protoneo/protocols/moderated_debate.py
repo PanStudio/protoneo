@@ -28,6 +28,11 @@ failure. When the previous debate step accepted no turns it returns
 ``Stop("stalemate", "no accepted turns")``, because retrying the same agenda
 would fail the same way and synthesis can still work from the ledger. Budget
 stops belong to the runtime, which checks usage between steps.
+
+With ``params.moderator`` set, a ``moderate`` step precedes each respond step
+and the moderator's ``note.ext.agenda`` replaces the rule-based agenda when it
+is valid (see ``moderator``). Stop checks and step counts then cover only the
+respond steps.
 """
 
 from __future__ import annotations
@@ -39,6 +44,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from protoneo.ledger.cruxes import Crux
 from protoneo.ledger.state import LedgerState
 from protoneo.protocols.base import AgendaItem, Protocol, Step, Stop, TurnKind, Visibility
+from protoneo.protocols.moderator import moderate_request, read_agenda, resolve_moderator
 from protoneo.protocols.state import RunState, StepSummary
 
 __all__ = ["DEBATE_INSTRUCTIONS", "ModeratedDebate", "ModeratedDebateParams", "debate_agendas"]
@@ -64,6 +70,8 @@ class ModeratedDebateParams(BaseModel):
     """Speakers per step. ``None`` lets every respond-capable participant with an agenda speak."""
     visibility: Visibility = "anonymized"
     require_basis_for_change: bool = True
+    moderator: str | None = None
+    """A participant with the ``moderate`` capability who sets each round's agenda."""
 
 
 def debate_agendas(
@@ -187,45 +195,97 @@ def _select_speakers(
     return sorted(order[:cap])
 
 
+def _only(state: RunState, kind: TurnKind) -> RunState:
+    """``state`` restricted to steps whose turns are of ``kind``; the step index stays global."""
+    steps = [s for s in state.steps if any(t.kind is kind for t in state.step_turns(s))]
+    kept = {t for s in steps for t in s.turn_ids}
+    turns = {k: v for k, v in state.turns.items() if k in kept}
+    return state.model_copy(update={"steps": steps, "turns": turns})
+
+
 class ModeratedDebate(Protocol):
     name = "moderated_debate"
     Params = ModeratedDebateParams
 
     def next(self, state: RunState, params: BaseModel) -> Step | Stop:
         p = self.params_of(params, ModeratedDebateParams)
+        if p.moderator is None:
+            return self._round(state, p)
+        moderator = resolve_moderator(state, p.moderator)
+        last = state.latest_step()
+        if last is None or not any(t.kind is TurnKind.MODERATE for t in state.step_turns(last)):
+            return self._round(state, p, moderator=moderator)
+        debate = _only(state, TurnKind.RESPOND)
+        cruxes = state.ledger.cruxes(state.spec.criteria, p.crux_threshold)
+        speakers, agendas = self._rule_agendas(debate, p, cruxes)
+        reading = read_agenda(state, moderator, last, set(self._responders(state)), p.max_speakers)
+        if reading.agendas is not None:
+            return self._respond(debate, p, sorted(reading.agendas), reading.agendas,
+                                 reading.rationale)  # fmt: skip
+        rationale = f"{reading.rationale}; fell back to the rule-based agenda"
+        return self._respond(debate, p, speakers, agendas, rationale)
+
+    @staticmethod
+    def _responders(state: RunState) -> list[str]:
+        return [x.participant_id for x in state.spec.participants if "respond" in x.capabilities]
+
+    def _rule_agendas(
+        self, state: RunState, p: ModeratedDebateParams, cruxes: list[Crux]
+    ) -> tuple[list[str], dict[str, list[AgendaItem]]]:
+        agendas = debate_agendas(state.ledger, cruxes, self._responders(state), _argued(state))
+        return _select_speakers(state, agendas, p.max_speakers), agendas
+
+    def _round(
+        self, state: RunState, p: ModeratedDebateParams, *, moderator: str | None = None
+    ) -> Step | Stop:
+        """Stop checks over the debate steps, then a respond step or a moderate step."""
+        debate = state if moderator is None else _only(state, TurnKind.RESPOND)
         cruxes = state.ledger.cruxes(state.spec.criteria, p.crux_threshold)
         if not cruxes and not _has_open_items(state):
             return Stop(reason="consensus")
-        last = state.latest_step()
-        if last is not None and state.accepted_count(last) == 0:
+        last = debate.latest_step()
+        if last is not None and debate.accepted_count(last) == 0:
             return Stop(reason="stalemate", detail="no accepted turns")
-        if len(state.steps) >= p.max_steps:
+        if len(debate.steps) >= p.max_steps:
             return Stop(reason="completed", detail="max_steps")
-        if _stalled_steps(state) >= p.patience:
+        if _stalled_steps(debate) >= p.patience:
             return Stop(
                 reason="stalemate",
                 detail=f"no stance change or new dispute for {p.patience} step(s)",
             )
-        responders = [
-            x.participant_id for x in state.spec.participants if "respond" in x.capabilities
-        ]
-        agendas = debate_agendas(state.ledger, cruxes, responders, _argued(state))
-        speakers = _select_speakers(state, agendas, p.max_speakers)
+        speakers, agendas = self._rule_agendas(debate, p, cruxes)
         if not speakers:
-            if debate_agendas(state.ledger, cruxes, responders):
+            if debate_agendas(state.ledger, cruxes, self._responders(state)):
                 return Stop(reason="stalemate", detail="every crux argued without a stance change")
             return Stop(reason="stalemate", detail="no respond-capable participant has an agenda")
+        if moderator is not None:
+            proposals = {pid: agendas[pid] for pid in speakers}
+            request = moderate_request(
+                state, self.name, moderator, proposals, round=len(debate.steps) + 1
+            )
+            return Step(requests=[request])
+        return self._respond(debate, p, speakers, agendas, "")
+
+    def _respond(
+        self,
+        debate: RunState,
+        p: ModeratedDebateParams,
+        speakers: list[str],
+        agendas: dict[str, list[AgendaItem]],
+        rationale: str,
+    ) -> Step:
         requests = [
-            state.request(
+            debate.request(
                 self.name,
                 pid,
                 TurnKind.RESPOND,
                 phase="debate",
-                round=len(state.steps) + 1,
+                round=len(debate.steps) + 1,
                 visibility=p.visibility,
                 agenda=agendas[pid],
                 instructions=DEBATE_INSTRUCTIONS,
                 require_basis_for_change=p.require_basis_for_change,
+                rationale=rationale,
             )
             for pid in speakers
         ]

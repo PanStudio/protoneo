@@ -7,7 +7,10 @@ the draft validator sit below ``protocols`` in the layer order (§3) and read
 Two fields extend §7.1's ``TurnRequest``: ``protocol_path`` names the protocol
 that scheduled the request (the runtime copies it into the step row), and
 ``require_basis_for_change`` tells the draft validator to apply the stance
-basis rule (§8.6, I-9) to the turn.
+basis rule (§8.6, I-9) to the turn. A third, ``rationale``, records why the
+protocol scheduled the request as it did (for example a rejected moderator
+agenda). It is stored in the step plan for audit and never rendered into a
+prompt.
 """
 
 from __future__ import annotations
@@ -66,3 +69,4 @@ class TurnRequest(_Model):
     instructions: str = ""
     protocol_path: str = Field(min_length=1)
     require_basis_for_change: bool = False
+    rationale: str = ""

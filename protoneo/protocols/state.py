@@ -129,6 +129,7 @@ class RunState(BaseModel):
         agenda: list[AgendaItem] | None = None,
         instructions: str = "",
         require_basis_for_change: bool = False,
+        rationale: str = "",
     ) -> TurnRequest:
         """A request for the next step, scheduled by the leaf protocol ``name``."""
         return TurnRequest(
@@ -143,6 +144,7 @@ class RunState(BaseModel):
             instructions=instructions,
             protocol_path=self.path_for(name),
             require_basis_for_change=require_basis_for_change,
+            rationale=rationale,
         )
 
     def criteria_agenda(self) -> list[AgendaItem]:

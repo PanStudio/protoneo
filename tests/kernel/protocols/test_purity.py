@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 from unittest import mock
 
-from hypothesis import given, settings
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
 from protoneo.core.clock import use_clock
@@ -30,6 +30,10 @@ PROTOCOLS = [
     _p("independent", quorum=1),
     _p("vote"),
     _p("synthesize"),
+    _p("delphi"),
+    _p("cross_exam"),
+    _p("adversarial", rounds=2),
+    _p("moderated_debate", moderator="m"),
     _p("sequence", phases=[_p("independent"), _p("synthesize")]),
     _p("sequence", phases=[_p("independent", quorum=1), _p("vote"), _p("synthesize")]),
     _p("sequence", phases=[_p("sequence", phases=[_p("independent")]), _p("synthesize")]),
@@ -37,13 +41,15 @@ PROTOCOLS = [
 
 
 def _spec(n_assessors: int, protocol: dict[str, Any], seed: int) -> RunSpec:
-    panel = [
-        {"participant_id": f"p{i}", "kind": "human", "role": "r", "capabilities": ["assess"]}
+    panel: list[dict[str, Any]] = [
+        {
+            "participant_id": f"p{i}", "kind": "human", "role": "r",
+            "capabilities": ["assess", "respond"], "tags": {"advocate": "xy"[i % 2]},
+        }
         for i in range(n_assessors)
-    ]
-    panel.append(
-        {"participant_id": "s", "kind": "human", "role": "r", "capabilities": ["synthesize"]}
-    )
+    ]  # fmt: skip
+    for pid, cap in (("s", "synthesize"), ("j", "adjudicate"), ("m", "moderate")):
+        panel.append({"participant_id": pid, "kind": "human", "role": "r", "capabilities": [cap]})
     crit = {
         "criterion_id": "c1",
         "title": "C",
@@ -120,6 +126,7 @@ def _no_clock() -> datetime:
 def test_next_is_pure(
     data: st.DataObject, n_assessors: int, protocol: dict[str, Any], seed: int
 ) -> None:
+    assume(protocol["name"] != "adversarial" or n_assessors >= 2)
     spec = _spec(n_assessors, protocol, seed)
     registry = default_registry()
     proto, params = registry.build(ProtocolSpec.model_validate(protocol))

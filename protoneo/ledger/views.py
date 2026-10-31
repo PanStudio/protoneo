@@ -25,6 +25,7 @@ from typing import Literal
 from protoneo.core.canonical import canonical_json, sha256_hex
 from protoneo.core.errors import NotFound
 from protoneo.core.spec import Citation, Criterion, ParticipantSpec
+from protoneo.ledger.distribution import render_distribution
 from protoneo.ledger.reducer import reduce
 from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import ITEM_KINDS, LedgerEvent
@@ -219,6 +220,13 @@ class LedgerView:
             return "(nothing open is addressed to you)"
         scales = {c.criterion_id: c for c in criteria}
         return "\n".join(self.render_event(e, scales) for e in items)
+
+    def render_distribution(self, criteria: Sequence[Criterion]) -> str:
+        """The anonymized stance distribution per criterion with the other speakers' reasons.
+
+        It carries no speaker labels, so a ``blind`` viewer may see it (``delphi``).
+        """
+        return render_distribution(self.state, criteria, viewer_id=self.viewer_id)
 
     def render_event(self, ev: LedgerEvent, criteria: dict[str, Criterion]) -> str:
         fields = [ev.event_id, self._speaker(ev.speaker), self._kind_field(ev, criteria)]

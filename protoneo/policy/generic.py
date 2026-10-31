@@ -45,7 +45,23 @@ _CITATION = _object(
         "quote": {"type": "string"},
     }
 )
-_EXT = _object({"outcome": {"type": ["string", "null"], "enum": [*sorted(RULING_OUTCOMES), None]}})
+_OUTCOME = {"type": ["string", "null"], "enum": [*sorted(RULING_OUTCOMES), None]}
+_AGENDA_ITEM = _object(
+    {
+        "participant": {"type": "string"},
+        "kind": {"type": "string", "enum": ["event", "criterion"]},
+        "ref": {"type": "string"},
+        "note": {"type": "string"},
+    }
+)
+
+
+def _ext(turn: TurnKind) -> dict[str, Any]:
+    """``ext`` fields the kernel reads: a ruling's outcome, and a moderator's agenda."""
+    fields: dict[str, Any] = {"outcome": _OUTCOME}
+    if turn is TurnKind.MODERATE:
+        fields["agenda"] = {"type": ["array", "null"], "items": _AGENDA_ITEM}
+    return _object(fields)
 
 
 def contract_kinds(req: TurnRequest, spec: RunSpec) -> list[str]:
@@ -58,7 +74,9 @@ def contract_kinds(req: TurnRequest, spec: RunSpec) -> list[str]:
     return sorted(kinds)
 
 
-def output_schema(kinds: list[str], criterion_ids: list[str]) -> dict[str, Any]:
+def output_schema(
+    kinds: list[str], criterion_ids: list[str], turn: TurnKind = TurnKind.RESPOND
+) -> dict[str, Any]:
     """The turn output schema: ``{"events": [...]}`` with one item per draft."""
     criterion: dict[str, Any] = {"type": ["string", "null"]}
     if criterion_ids:
@@ -75,7 +93,7 @@ def output_schema(kinds: list[str], criterion_ids: list[str]) -> dict[str, Any]:
             "confidence": {"type": ["number", "null"]},
             "citations": {"type": "array", "items": _CITATION},
             "tags": _STRINGS,
-            "ext": _EXT,
+            "ext": _ext(turn),
         }
     )
     return _object({"events": {"type": "array", "items": event}})
@@ -94,8 +112,12 @@ or the local_id of an event listed earlier in this answer.
 - confidence: a number from 0 to 1 for a stance, otherwise null.
 - citations: evidence as {{"span_id", "event_id", "quote"}}. Quote the source span word for word.
 - tags: short labels, or [].
-- ext: {{"outcome"}} is "upheld", "overturned" or "unresolved" for a ruling, otherwise null.
+- ext: {{"outcome"}} is "upheld", "overturned" or "unresolved" for a ruling, otherwise null.{ext}
 """
+_AGENDA_LINE = """
+  In a moderate turn ext also has "agenda": for the agenda note, a list of \
+{"participant", "kind", "ref", "note"} where participant is a label such as "Panelist A", \
+kind is "event" or "criterion" and ref is an event ID or a criterion ID; otherwise null."""
 
 
 class GenericPolicy(Policy):
@@ -108,15 +130,18 @@ class GenericPolicy(Policy):
         self, req: TurnRequest, participant: ParticipantSpec, spec: RunSpec
     ) -> OutputContract:
         kinds = contract_kinds(req, spec)
-        schema = output_schema(kinds, [c.criterion_id for c in spec.criteria])
+        schema = output_schema(kinds, [c.criterion_id for c in spec.criteria], req.kind)
+        ext = _AGENDA_LINE if req.kind is TurnKind.MODERATE else ""
         return OutputContract(
-            schema=schema, instructions=_INSTRUCTIONS.format(kinds=", ".join(kinds))
+            schema=schema, instructions=_INSTRUCTIONS.format(kinds=", ".join(kinds), ext=ext)
         )
 
     def interpret(
         self, req: TurnRequest, output: dict[str, Any], view: LedgerView, spec: RunSpec
     ) -> list[LedgerEventDraft]:
-        schema = output_schema(contract_kinds(req, spec), [c.criterion_id for c in spec.criteria])
+        schema = output_schema(
+            contract_kinds(req, spec), [c.criterion_id for c in spec.criteria], req.kind
+        )
         errors = sorted(
             Draft202012Validator(schema).iter_errors(output), key=lambda e: list(e.absolute_path)
         )

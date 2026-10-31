@@ -11,7 +11,10 @@ from pydantic import BaseModel, ValidationError
 
 from protoneo.core.errors import Conflict, NotFound, ValidationFailed
 from protoneo.core.spec import ProtocolSpec
+from protoneo.protocols.adversarial import Adversarial
 from protoneo.protocols.base import Protocol
+from protoneo.protocols.cross_exam import CrossExam
+from protoneo.protocols.delphi import Delphi
 from protoneo.protocols.independent import Independent
 from protoneo.protocols.moderated_debate import ModeratedDebate
 from protoneo.protocols.sequence import Sequence
@@ -62,6 +65,15 @@ class ProtocolRegistry:
 def default_registry() -> ProtocolRegistry:
     """A new registry holding the built-in protocols."""
     registry = ProtocolRegistry()
-    for cls in (Independent, Sequence, ModeratedDebate, Vote, Synthesize):
+    for cls in (
+        Independent,
+        Sequence,
+        ModeratedDebate,
+        CrossExam,
+        Delphi,
+        Adversarial,
+        Vote,
+        Synthesize,
+    ):
         registry.register(cls)
     return registry
