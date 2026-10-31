@@ -36,10 +36,12 @@ protoneo = "protoneo.cli:main"
 [project.entry-points."protoneo.apps"]
 paper_review = "apps.paper_review.manifest:manifest"
 review = "apps.review.manifest:manifest"
+decision = "apps.decision.manifest:manifest"
 write = "apps.write.manifest:manifest"
 
 [project.entry-points."protoneo.cli"]
 review = "apps.review.cli:command"
+decide = "apps.decision.cli:command"
 
 [build-system]
 requires = ["hatchling"]

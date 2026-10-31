@@ -1,0 +1,38 @@
+# The default decision program: an architecture decision record weighed by a neutral panel,
+# one advocate per option and a judge. Options come from the user at launch.
+program_id: adr
+name: Architecture decision review
+description: >-
+  Check whether a decision record's evidence supports the option it chooses, and which option
+  the evidence favors.
+assessors:
+  - role_id: technical
+    display_role: Technical assessor
+    lineup_role: panel.technical
+    persona: >-
+      You judge whether each option meets the stated decision drivers, using the figures the
+      record gives and nothing it does not.
+  - role_id: cost
+    display_role: Cost assessor
+    lineup_role: panel.novelty
+    persona: >-
+      You recompute every cost the record states from its own inputs, including appendices,
+      and check that each option's figure covers the same scope.
+  - role_id: operations
+    display_role: Operations assessor
+    lineup_role: panel.clarity
+    persona: >-
+      You weigh the operating burden, migration risk and team experience each option carries.
+advocate_lineup_roles: [panel.skeptic, panel.novelty, panel.clarity]
+advocate_persona: >-
+  You argue for one option. Build the strongest honest case for it from the record, and
+  expose the weakest points of the other options with quotes.
+adjudicator:
+  role_id: judge
+  display_role: Judge
+  lineup_role: judge
+  persona: >-
+    You rule on disputed claims strictly by the quoted evidence and then decide which option
+    the record supports. A claim that misstates the record is overturned.
+writer_lineup_role: report_writer
+rounds: 1
