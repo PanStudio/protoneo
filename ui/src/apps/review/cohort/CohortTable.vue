@@ -2,10 +2,11 @@
 // The ranked cohort: one row per submission with its decisions, how far the
 // panel ended apart, open disputes, evidence quality and flags. Clicking a
 // criterion's header ranks by it.
+import { fullLabel, shortLabel } from '../../../kernel/record/label'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
-import { flagText, ITEM_STATUS, type CohortRow, type CriterionInfo } from './model'
+import { ITEM_STATUS, rowFlags, type CohortRow, type CriterionInfo } from './model'
 
 const props = defineProps<{ rows: readonly CohortRow[]; criteria: readonly CriterionInfo[]; rankBy: string | null; jobOf: (itemKey: string) => string | null }>()
 const emit = defineEmits<{ rank: [criterionId: string] }>()
@@ -54,17 +55,16 @@ function link(row: CohortRow) {
             </td>
             <template v-if="row.status === 'completed'">
               <td v-for="c in criteria" :key="c.criterionId" class="score">
-                <PScoreCell :value="row.decisions[c.criterionId]" :min="c.min" :max="c.max" size="sm" :title="row.labels[c.criterionId] ?? c.title" />
-                <span v-if="row.labels[c.criterionId]" class="lbl">{{ row.labels[c.criterionId] }}</span>
+                <PScoreCell :value="row.decisions[c.criterionId]" :min="c.min" :max="c.max" size="sm" :title="fullLabel(row.labels[c.criterionId] ?? c.title)" />
+                <span v-if="row.labels[c.criterionId]" class="lbl" :title="fullLabel(row.labels[c.criterionId]!)">{{ shortLabel(row.labels[c.criterionId]!) }}</span>
               </td>
               <td class="r pn-mono" :title="widest(row) ? title(widest(row)!.criterion) : undefined">{{ widest(row)?.value.toFixed(1) ?? '–' }}</td>
               <td :class="['r', 'pn-mono', { signal: row.openCruxes > 0 }]">{{ row.openCruxes }}</td>
               <td class="r pn-mono">{{ row.citationRate === null ? '–' : `${Math.round(row.citationRate * 100)}%` }}</td>
               <td>
                 <span class="flags">
-                  <PBadge v-for="f in [...row.flags, ...(row.compliance ?? []).filter((x) => !row.flags.includes(x))]" :key="f" :tone="flagText(f, title).signal ? 'signal' : 'warn'">
-                    {{ flagText(f, title).text }}
-                  </PBadge>
+                  <span v-if="rowFlags(row.flags, row.compliance, title).split" class="split">{{ rowFlags(row.flags, row.compliance, title).split }}</span>
+                  <PBadge v-for="f in rowFlags(row.flags, row.compliance, title).others" :key="f" tone="warn">{{ f }}</PBadge>
                 </span>
               </td>
             </template>
@@ -122,6 +122,11 @@ function link(row: CohortRow) {
 }
 
 .lbl {
+  display: inline-block;
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
   margin-left: 6px;
   font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
@@ -137,7 +142,16 @@ function link(row: CohortRow) {
   font-weight: 600;
 }
 
+.split {
+  flex-basis: 100%;
+  color: var(--pn-signal);
+  font-weight: 600;
+  font-size: var(--pn-text-sm);
+  white-space: normal;
+}
+
 .flags {
+  min-width: 320px;
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;

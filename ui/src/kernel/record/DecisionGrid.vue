@@ -6,6 +6,7 @@ import PScoreCell from '../ui/PScoreCell.vue'
 import { useRecord } from './context'
 import EventRef from './EventRef.vue'
 import type { GridRow } from './grid'
+import { fullLabel, shortLabel } from './label'
 
 
 defineProps<{ rows: readonly GridRow[]; participants: readonly string[] }>()
@@ -54,7 +55,7 @@ function label(row: GridRow): string | null {
             <slot name="decision" :row="r">
               <span class="d">
                 <PScoreCell :value="r.decision?.value ?? null" :min="r.min" :max="r.max" :title="`Decision on ${r.title}`" />
-                <span class="lbl">{{ label(r) ?? (r.decision?.value === null || !r.decision ? 'Undecided' : '') }}</span>
+                <span class="lbl" :title="label(r) ? fullLabel(label(r)!) : undefined">{{ label(r) ? shortLabel(label(r)!) : r.decision?.value === null || !r.decision ? 'Undecided' : '' }}</span>
                 <EventRef v-if="r.decision?.eventId" :ids="[r.decision.eventId]" :label="r.decision.eventId" />
               </span>
             </slot>
@@ -125,6 +126,10 @@ thead .crit {
 
 .lbl {
   font-weight: 600;
+  /* A label with no short head stays on one line, cut, with the whole of it in the title. */
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .flag {

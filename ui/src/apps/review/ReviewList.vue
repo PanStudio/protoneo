@@ -2,6 +2,7 @@
 // All review jobs, filterable by text, program, role and state.
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { fullLabel, shortLabel } from '../../kernel/record/label'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PPage from '../../kernel/ui/PPage.vue'
@@ -95,7 +96,7 @@ onMounted(() => {
             <td>
               <span class="cells">
                 <PScoreCell v-for="d in j.decisions" :key="d.criterionId" :value="d.value" size="sm" :title="d.title" />
-                <span v-if="j.decisions[0]?.label" class="lbl">{{ j.decisions[0].label }}</span>
+                <span v-if="j.decisions[0]?.label" class="lbl" :title="fullLabel(j.decisions[0].label)">{{ shortLabel(j.decisions[0].label) }}</span>
               </span>
             </td>
             <td>{{ programName(j.programId) }}</td>
@@ -139,6 +140,11 @@ onMounted(() => {
 }
 
 .lbl {
+  display: inline-block;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
   margin-left: 8px;
   font-weight: 500;
   white-space: nowrap;

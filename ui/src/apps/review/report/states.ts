@@ -1,6 +1,7 @@
 // What the job page says about each report the program offers and which
 // action it offers: build a report nobody asked for yet, rebuild a failed or
 // cut-off one, or nothing while a build runs.
+import { formatWhen } from '../../../kernel/ui/status'
 import type { ReportState } from '../api'
 
 export interface ReportView {
@@ -11,6 +12,14 @@ export interface ReportView {
   action: 'build' | 'rebuild' | null
   /** One plain sentence under the report's name. */
   note: string
+  /** The stored revision, for a tooltip. The kernel saves one per finished section, so the number is not shown. */
+  title: string
+}
+
+/** "Written today 09:18", "Edited by a person 22 Sep". */
+function when(what: string, iso: string | null): string {
+  const at = formatWhen(iso)
+  return at ? `${what} ${at.replace(/^Today|^Yesterday/, (w) => w.toLowerCase())}` : what
 }
 
 const BUILD_COST = 'Building it runs another writer pass over this record, several minutes on local models.'
@@ -26,6 +35,10 @@ export function failedSections(state: ReportState): string[] {
 
 /** `busy`: a build for this run is running, so the server refuses another (409). */
 export function reportView(state: ReportState, busy: boolean, runDone: boolean): ReportView {
+  return { ...view(state, busy, runDone), title: state.revision ? `Revision ${state.revision}` : '' }
+}
+
+function view(state: ReportState, busy: boolean, runDone: boolean): Omit<ReportView, 'title'> {
   const done = state.sections.filter((s) => s.status === 'done' || s.status === 'edited').length
   const total = state.sections.length
   const idle = runDone && !busy
@@ -33,9 +46,9 @@ export function reportView(state: ReportState, busy: boolean, runDone: boolean):
     case 'building':
       return { state, status: 'building', label: 'Writing', action: null, note: `${done} of ${total} sections written.` }
     case 'completed':
-      return { state, status: 'completed', label: `Revision ${state.revision}`, action: null, note: state.roleReport ? 'The report for your role.' : 'Built on request.' }
+      return { state, status: 'completed', label: when('Written', state.createdAt), action: null, note: state.roleReport ? 'The report for your role.' : 'Built on request.' }
     case 'edited':
-      return { state, status: 'completed', label: `Edited, revision ${state.revision}`, action: null, note: 'A person edited this report. Edited fields are kept on rebuild.' }
+      return { state, status: 'completed', label: when('Edited by a person', state.createdAt), action: null, note: 'Edited fields are kept when the report is rebuilt.' }
     case 'partial':
     case 'failed': {
       const missing = failedSections(state)

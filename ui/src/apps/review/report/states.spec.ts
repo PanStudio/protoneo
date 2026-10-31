@@ -30,4 +30,12 @@ describe('report actions on the job page', () => {
   it('offers nothing for a finished report', () => {
     expect(reportView(state({ status: 'completed', revision: 2 }), false, true).action).toBeNull()
   })
+
+  it('says when a report was written instead of its revision number', () => {
+    const v = reportView(state({ status: 'completed', revision: 5, createdAt: '2020-01-02T10:00:00Z' }), false, true)
+    expect(v.label).toMatch(/^Written /)
+    expect(v.label).not.toMatch(/5|Revision/)
+    expect(v.title).toBe('Revision 5')
+    expect(reportView(state({ status: 'edited', revision: 7 }), false, true).label).toBe('Edited by a person')
+  })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calibrationBars, flagText, isDocument, planItems } from './model'
+import { calibrationBars, flagText, isDocument, planItems, rowFlags } from './model'
 
 describe('batch folder and cohort flags', () => {
   it('keeps only documents the server accepts', () => {
@@ -26,5 +26,13 @@ describe('batch folder and cohort flags', () => {
     expect(calibrationBars(yes, { True: 2, False: 1 }).map((b) => [b.label, b.count])).toEqual([['No', 1], ['Yes', 2]])
     const merit = { criterionId: 'm', title: 'Merit', min: 1, max: 3, labels: [], kind: 'ordinal' }
     expect(calibrationBars(merit, { '2': 1, '2.5': 1 }).map((b) => b.value)).toEqual([1, 2, 3, 2.5])
+  })
+
+  it('names every split criterion on one line and keeps other flags apart', () => {
+    const t = (id: string) => id.toUpperCase()
+    expect(rowFlags(['split:a', 'low_evidence', 'split:b'], ['over_page_limit'], t)).toEqual({
+      split: 'Split on A, B',
+      others: ['Low evidence: under 90% of quotes verified', 'Over the page limit'],
+    })
   })
 })
