@@ -36,8 +36,9 @@ async def test_interview_and_exports_through_the_api(
     )  # fmt: skip
     try:
         source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
-        job = await launch(ctx, LaunchRequest(source_ids=[source.source_id],
-                                              program_id="adaptive_venue", seed=3))
+        job = await launch(
+            ctx, LaunchRequest(source_ids=[source.source_id], program_id="adaptive_venue", seed=3)
+        )
         await ctx.runs.run_until_done(job.run_id)
         await finish_run(ctx, job.run_id)
         before = (await ctx.runs.record(job.run_id)).decisions
@@ -48,8 +49,10 @@ async def test_interview_and_exports_through_the_api(
             transport=transport, base_url="http://127.0.0.1", headers=headers
         ) as api:
             run = f"/api/v1/runs/{job.run_id}"
-            asked = await api.post(f"{run}/interviews", json={
-                "participant_id": "p_skeptic", "question": "Why is the evaluation thin?"})
+            asked = await api.post(
+                f"{run}/interviews",
+                json={"participant_id": "p_skeptic", "question": "Why is the evaluation thin?"},
+            )
             md = await api.get(f"{run}/export", params={"format": "markdown"})
             pdf = await api.get(f"{run}/export", params={"format": "pdf"})
             templates = await api.post(f"{run}/reports", json={"template_id": "nope"})

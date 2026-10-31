@@ -11,7 +11,7 @@ from __future__ import annotations
 from apps.review.programs import Program
 from protoneo.sdk import FieldBinding, Lineup, ParticipantSpec, ReportTemplate, SectionSpec
 
-__all__ = ["AUTHOR_REPORT", "WRITER_ROLE", "author_report_template"]
+__all__ = ["AUTHOR_REPORT", "WRITER_ID", "WRITER_ROLE", "author_report_template", "report_bindings"]
 
 AUTHOR_REPORT = "author_report"
 WRITER_ROLE = "report_writer"
@@ -64,7 +64,8 @@ _SECTIONS: tuple[tuple[str, str, int, list[str], str], ...] = (
 )  # fmt: skip
 
 
-def _bindings(program: Program) -> list[FieldBinding]:
+def report_bindings(program: Program) -> list[FieldBinding]:
+    """Decisions and distributions of every criterion, four metrics, and the event lists."""
     out: list[FieldBinding] = []
     for c in program.criteria:
         cid = c.criterion_id
@@ -95,5 +96,5 @@ def author_report_template(program: Program, lineup: Lineup) -> ReportTemplate:
     ]
     return ReportTemplate(
         template_id=AUTHOR_REPORT, audience="author", title=f"Author report: {program.name}",
-        sections=sections, bindings=_bindings(program), writer=writer,
+        sections=sections, bindings=report_bindings(program), writer=writer,
     )  # fmt: skip

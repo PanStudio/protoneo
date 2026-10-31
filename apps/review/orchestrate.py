@@ -22,7 +22,7 @@ from typing import Any
 from apps.review.casting import cast_from_lineup
 from apps.review.programs import Program, validate_program
 from apps.review.programs.store import ProgramStore
-from apps.review.reports.author_report import AUTHOR_REPORT, author_report_template
+from apps.review.reports import TEMPLATES, template_for
 from apps.review.summary import ReviewSummary, summarize
 from protoneo.sdk import (
     Conflict,
@@ -57,10 +57,10 @@ class ReviewResult:
     run_id: str
     status: str
     out_dir: Path
-    report_path: Path | None
-    report_status: str | None
     metrics_path: Path
     summary: ReviewSummary
+    reports: dict[str, tuple[Path, str]]
+    """Template ID to the written Markdown and the report status, in program order."""
 
 
 def output_dir(ctx: KernelContext, run_id: str) -> Path:
@@ -154,39 +154,41 @@ async def resume_run(ctx: KernelContext, run_id: str) -> ReviewResult:
 
 
 async def finish_run(ctx: KernelContext, run_id: str) -> ReviewResult:
-    """Write the metrics and, for a completed run whose program lists it, the author report."""
+    """Write the metrics and, for a completed run, every report its program lists."""
     record = await ctx.runs.record(run_id)
     out = output_dir(ctx, run_id)
     out.mkdir(parents=True, exist_ok=True)
     metrics_path = out / "metrics.json"
     metrics_path.write_text(_dump(record.metrics.model_dump(mode="json")), encoding="utf-8")
-    report_path, report_status = None, None
     program = await program_for_run(ctx, record.spec)
-    if record.run.status == "completed" and AUTHOR_REPORT in program.reports:
-        report_path, report_status = await write_report(ctx, record, out, program)
+    reports: dict[str, tuple[Path, str]] = {}
+    if record.run.status == "completed":
+        for template_id in program.reports:
+            if template_id in TEMPLATES:
+                reports[template_id] = await write_report(ctx, record, out, program, template_id)
         record = await ctx.runs.record(run_id)
     summary = summarize(record, ctx.lineup)
     (out / "summary.json").write_text(_dump(summary.model_dump(mode="json")), encoding="utf-8")
     return ReviewResult(
-        run_id=run_id, status=record.run.status, out_dir=out, report_path=report_path,
-        report_status=report_status, metrics_path=metrics_path, summary=summary,
+        run_id=run_id, status=record.run.status, out_dir=out, metrics_path=metrics_path,
+        summary=summary, reports=reports,
     )  # fmt: skip
 
 
 async def write_report(
-    ctx: KernelContext, record: RunRecord, out: Path, program: Program
+    ctx: KernelContext, record: RunRecord, out: Path, program: Program, template_id: str
 ) -> tuple[Path, str]:
-    """Build a new revision of the author report and write its Markdown."""
+    """Build a new revision of one report and write its Markdown as ``<template_id>.md``."""
     if ctx.lineup is None:
-        raise ValidationFailed("the author report needs a lineup for its writer")
-    template = author_report_template(program, ctx.lineup)
+        raise ValidationFailed(f"the {template_id} needs a lineup for its writer")
+    template = template_for(template_id, program, ctx.lineup)
     spans = [s for sid in record.spec.sources for s in await ctx.sources.spans(sid)]
 
     def publish(row: EventRow) -> None:
         ctx.events.publish([row])
 
     report = await ctx.reports.build(record.run.run_id, template, spans=spans, on_event=publish)
-    path = out / "author_report.md"
+    path = out / f"{template_id}.md"
     path.write_text(report.body, encoding="utf-8")
     return path, report.status
 
