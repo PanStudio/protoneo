@@ -25,6 +25,7 @@ from pydantic import BaseModel
 
 from protoneo.core.errors import ProtoNeoError, ValidationFailed
 from protoneo.core.spec import LLMCacheMode, Span
+from protoneo.ensemble.runner import EnsembleRunner
 from protoneo.llm.auth_store import AuthStore
 from protoneo.llm.cache import CachedGateway, parse_cache_mode
 from protoneo.llm.codex_login import LoginFlows
@@ -77,6 +78,7 @@ class KernelContext:
     tokens: TokenHub
     reports: ReportBuilder
     interviews: InterviewProbe
+    ensembles: EnsembleRunner
     gateway_health: GatewayHealth
     subscriptions: CodexAuth
     logins: LoginFlows
@@ -290,6 +292,7 @@ def _wire(
         home=home, store=store, sources=sources, runs=runs, llm=llm, lineup=lineup,
         tools=tools, protocols=protocols, events=events, tokens=tokens,
         reports=ReportBuilder(store, llm, tools), policies=policies,
+        ensembles=EnsembleRunner(store, runs, lineup),
         interviews=InterviewProbe(store, llm, tools, policies, spans_for, events=events),
         gateway_health=extras.health, subscriptions=extras.auth,
         logins=LoginFlows(extras.auth), codex=extras.codex, http_transport=extras.transport,

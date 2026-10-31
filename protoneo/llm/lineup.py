@@ -221,6 +221,16 @@ class Lineup(BaseModel):
             thinking=thinking,
         )
 
+    def binding_for_route(self, route_or_key: str) -> tuple[str, InferenceParams] | None:
+        """The route and request settings for a lineup model key or route, or ``None``.
+        A route several models share takes the first such model in file order."""
+        model = self.models.get(route_or_key) or next(
+            (m for m in self.models.values() if m.route == route_or_key), None
+        )
+        if model is None:
+            return None
+        return model.route, self._inference(model)[1]
+
     def panel_roles(self, prefix: str = "panel") -> dict[str, ModelBinding]:
         """Bindings for ``<prefix>.<suffix>`` roles keyed by suffix, in file order."""
         lead = f"{prefix}."

@@ -11,6 +11,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from protoneo.api.auth import require_token
+from protoneo.api.v1.ensembles import ensembles_router
 from protoneo.api.v1.events import events_router
 from protoneo.api.v1.jobs import Jobs
 from protoneo.api.v1.ledger import ledger_router
@@ -39,6 +40,7 @@ def v1_router(ctx: KernelContext, jobs: Jobs | None = None) -> APIRouter:
     router.include_router(system_router(ctx))
     router.include_router(sources_router(ctx))
     router.include_router(runs_router(ctx))
+    router.include_router(ensembles_router(ctx))
     router.include_router(ledger_router(ctx))
     router.include_router(reports_router(ctx, jobs or Jobs()))
     router.include_router(probes_router(ctx))
