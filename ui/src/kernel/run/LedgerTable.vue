@@ -169,8 +169,14 @@ watch(
   gap: var(--pn-space-2);
 }
 
-.search {
-  flex: 1 1 180px;
+.filters .pn-input {
+  width: auto;
+  flex: 0 1 180px;
+  min-width: 0;
+}
+
+.filters .search {
+  flex: 1 1 200px;
 }
 
 .scroll {

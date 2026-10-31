@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contract } from './schemaForm.fixture'
-import { compileSchema, initialValue, toPayload, validate } from './schemaForm'
+import { compileSchema, initialValue, placeServerErrors, toPayload, validate } from './schemaForm'
 
 describe('schema form model', () => {
   const spec = compileSchema(contract)
@@ -25,7 +25,7 @@ describe('schema form model', () => {
     ])
     expect(spec.fields.find((f) => f.key === 'confidence')!).toMatchObject({ required: false, minimum: 0, maximum: 1 })
     expect(spec.fields[0]!.label).toBe('Summary')
-    expect(spec.fields[2]!.label).toBe('Score')
+    expect(spec.fields.map((f) => f.key).slice(0, 3)).toEqual(['summary', 'score', 'claims'])
   })
 
   it('starts with one item per minItems and flags missing required values', () => {
@@ -77,5 +77,30 @@ describe('schema form model', () => {
       claims: [{ text: 'Claim one', tags: ['a'] }],
       extra: { k: 1 },
     })
+  })
+})
+
+describe('placeServerErrors', () => {
+  const spec = compileSchema(contract)
+  const value = { summary: 'ok', score: 9, claims: [{ text: 'c', tags: [] }] }
+
+  it('puts each violation next to its field and keeps the rest', () => {
+    const placed = placeServerErrors(spec, value, [
+      'output.score: 9 is greater than the maximum of 5',
+      "output.claims[0]: 'text' is a required property",
+      "output: 'summary' is a required property",
+      'output.nowhere: unknown field',
+      'e3: the quote is not in span s:12',
+      'output.claims is empty; name at least one claim',
+      'claims[0].tags must not repeat',
+    ])
+    expect(placed.fields).toEqual({
+      score: '9 is greater than the maximum of 5',
+      'claims.0.text': 'Required.',
+      summary: 'Required.',
+      claims: 'claims is empty; name at least one claim',
+      'claims.0.tags': 'claims[0].tags must not repeat',
+    })
+    expect(placed.other).toEqual(['output.nowhere: unknown field', 'e3: the quote is not in span s:12'])
   })
 })

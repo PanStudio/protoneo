@@ -92,13 +92,22 @@ function humanize(key: string): string {
   return words ? words[0]!.toUpperCase() + words.slice(1) : key
 }
 
+/** Required fields first, in the order the schema lists them; the rest keep theirs. */
+function fieldRank(required: readonly string[], key: string): number {
+  const i = required.indexOf(key)
+  return i < 0 ? required.length : i
+}
+
 function compileField(root: JsonSchema, raw: JsonSchema, key: string, required: boolean, depth: number): FieldSpec {
   const schema = resolve(root, raw)
   const kind = depth > MAX_DEPTH ? 'json' : kindOf(schema)
-  const requiredKeys = new Set(Array.isArray(schema.required) ? schema.required.map(String) : [])
+  const requiredOrder = Array.isArray(schema.required) ? schema.required.map(String) : []
+  const requiredKeys = new Set(requiredOrder)
   const fields =
     kind === 'object'
-      ? Object.entries(obj(schema.properties)).map(([k, s]) => compileField(root, obj(s), k, requiredKeys.has(k), depth + 1))
+      ? Object.entries(obj(schema.properties))
+          .map(([k, s]) => compileField(root, obj(s), k, requiredKeys.has(k), depth + 1))
+          .sort((a, b) => fieldRank(requiredOrder, a.key) - fieldRank(requiredOrder, b.key))
       : []
   const item = kind === 'array' ? compileField(root, obj(schema.items), '', true, depth + 1) : null
   return {
@@ -233,4 +242,67 @@ export function toPayload(spec: FieldSpec, value: unknown): unknown {
     default:
       return value
   }
+}
+
+/** Every path the form renders for `value`, objects and arrays included. */
+export function fieldPaths(spec: FieldSpec, value: unknown, path = '', out: Set<string> = new Set()): Set<string> {
+  out.add(path)
+  if (spec.kind === 'object') {
+    const o = obj(value)
+    for (const field of spec.fields) fieldPaths(field, o[field.key], childPath(path, field.key), out)
+  } else if (spec.kind === 'array') {
+    ;(Array.isArray(value) ? value : []).forEach((item, i) => fieldPaths(spec.item!, item, childPath(path, i), out))
+  }
+  return out
+}
+
+// Schema checks say "output.scores[0].value: 9 is not one of [1, 2]"; policy
+// checks say "scores[0].confidence 7 must be between 0 and 1" or
+// "output.weaknesses is empty; ...". Both name the field first.
+const SCHEMA_ERROR = /^output((?:\.[A-Za-z_][\w-]*|\[\d+\])*): (.+)$/
+const POLICY_ERROR = /^(?:output\.)?([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*|\[\d+\])*) (.+)$/
+const REQUIRED = /^'([^']+)' is a required property$/
+
+function dotted(path: string): string {
+  return path.replace(/\[(\d+)\]/g, '.$1').replace(/^\./, '')
+}
+
+function locate(error: string): { path: string; message: string } | null {
+  const schema = SCHEMA_ERROR.exec(error)
+  if (schema) {
+    const required = REQUIRED.exec(schema[2]!)
+    if (required) return { path: childPath(dotted(schema[1]!), required[1]!), message: 'Required.' }
+    return { path: dotted(schema[1]!), message: schema[2]! }
+  }
+  const policy = POLICY_ERROR.exec(error)
+  return policy ? { path: dotted(policy[1]!), message: error.replace(/^output\./, '') } : null
+}
+
+/**
+ * Places the server's violations next to the fields they name. A violation
+ * whose field the form does not show stays in `other`, so nothing the server
+ * said is dropped.
+ */
+export function placeServerErrors(spec: FieldSpec, value: unknown, errors: readonly string[]): { fields: FormErrors; other: string[] } {
+  const known = fieldPaths(spec, value)
+  const fields: FormErrors = {}
+  const other: string[] = []
+  for (const error of errors) {
+    const at = locate(error)
+    if (at && at.path && known.has(at.path)) fields[at.path] = fields[at.path] ? `${fields[at.path]} ${at.message}` : at.message
+    else other.push(error)
+  }
+  return { fields, other }
+}
+
+/** The value at a dotted form path, for telling which fields the user changed. */
+export function valueAt(value: unknown, path: string): unknown {
+  if (!path) return value
+  let cur: unknown = value
+  for (const key of path.split('.')) {
+    if (Array.isArray(cur)) cur = cur[Number(key)]
+    else if (typeof cur === 'object' && cur !== null) cur = (cur as Record<string, unknown>)[key]
+    else return undefined
+  }
+  return cur
 }

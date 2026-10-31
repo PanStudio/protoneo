@@ -45,6 +45,17 @@ export interface ReportProgress {
   status: string
 }
 
+/** What a human sees for a turn awaiting them, from `human_turn_awaiting`. */
+export interface HumanTask {
+  turnId: string
+  participantId: string
+  kind: string
+  instructions: string
+  /** The answer contract's own instructions, in prose. */
+  contract: string
+  schema: Record<string, unknown> | null
+}
+
 export interface FeedState {
   lastSeq: number
   events: FeedEvent[]
@@ -59,6 +70,7 @@ export interface FeedState {
   /** Increments on every ledger_appended so the store can refetch. */
   ledgerVersion: number
   reports: Record<string, ReportProgress>
+  humanTasks: Record<string, HumanTask>
 }
 
 export type ApplyResult = 'applied' | 'duplicate' | 'gap' | 'ignored'
@@ -76,6 +88,7 @@ export function createFeed(): FeedState {
     tokens: {},
     ledgerVersion: 0,
     reports: {},
+    humanTasks: {},
   }
 }
 
@@ -178,9 +191,19 @@ function applyTurnEvent(state: FeedState, event: FeedEvent): void {
       turn.attempts = count(event.data.attempt, turn.attempts + 1)
       delete state.tokens[turn.turnId]
       break
-    case 'human_turn_awaiting':
+    case 'human_turn_awaiting': {
       turn.status = 'awaiting_human'
+      const schema = obj(event.data.schema)
+      state.humanTasks[turn.turnId] = {
+        turnId: turn.turnId,
+        participantId: turn.participantId,
+        kind: turn.kind,
+        instructions: text(event.data.instructions),
+        contract: text(event.data.contract),
+        schema: Object.keys(schema).length > 0 ? schema : null,
+      }
       break
+    }
     default: {
       // turn_accepted and turn_failed carry the final record of the turn.
       turn.status = text(event.data.status) || (event.type === 'turn_accepted' ? 'accepted' : 'failed')
@@ -221,6 +244,14 @@ function applyRunEvent(state: FeedState, event: FeedEvent): void {
   if (TERMINAL_EVENTS.has(event.type)) state.tokens = {}
 }
 
+/** The server moves a run from awaiting_human back to running without an
+ *  event, so the feed infers it: once no turn awaits a human, the run runs. */
+function settleHumanWait(state: FeedState): void {
+  if (state.status !== 'awaiting_human') return
+  if (Object.values(state.turns).some((t) => t.status === 'awaiting_human')) return
+  state.status = 'running'
+}
+
 const TERMINAL_EVENTS = new Set(['run_completed', 'run_failed', 'run_cancelled'])
 
 function applyReportEvent(state: FeedState, event: FeedEvent): void {
@@ -249,8 +280,10 @@ function applyDurable(state: FeedState, event: FeedEvent): ApplyResult {
   if (event.type.startsWith('turn_') || event.type === 'human_turn_awaiting') applyTurnEvent(state, event)
   if (event.type.startsWith('step_')) applyStepEvent(state, event)
   if (event.type.startsWith('report_')) applyReportEvent(state, event)
-  if (event.type === 'ledger_appended') state.ledgerVersion += 1
+  // An intervention appends to the ledger without a ledger_appended event.
+  if (event.type === 'ledger_appended' || event.type === 'intervention') state.ledgerVersion += 1
   applyRunEvent(state, event)
+  settleHumanWait(state)
   return 'applied'
 }
 

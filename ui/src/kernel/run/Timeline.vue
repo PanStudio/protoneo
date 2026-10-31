@@ -37,7 +37,7 @@ function phaseOf(step: TimelineStep): string {
 function tally(step: TimelineStep): string {
   const counts = new Map<string, number>()
   for (const turn of step.turns) counts.set(turn.status, (counts.get(turn.status) ?? 0) + 1)
-  return [...counts].map(([status, n]) => `${n} ${statusLabel(status)}`).join(', ')
+  return [...counts].map(([status, n]) => `${n} ${statusLabel(status).toLowerCase()}`).join(', ')
 }
 </script>
 

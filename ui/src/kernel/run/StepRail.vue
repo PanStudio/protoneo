@@ -49,6 +49,7 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
         <span v-if="t.status === 'running'" class="live">speaking</span>
         <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="fail">{{ t.violations.length ? `${t.violations.length} violations` : 'failed' }}</span>
         <span v-else-if="t.status === 'accepted' || t.status === 'completed'" class="ok" aria-label="accepted">✓</span>
+        <span v-else-if="t.status === 'awaiting_human'" class="wait">your turn</span>
         <span v-else class="pn-faint">{{ t.status.replace(/_/g, ' ') }}</span>
       </button>
     </section>
@@ -140,6 +141,11 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
 .live {
   color: var(--pn-accent);
   font-weight: 500;
+}
+
+.wait {
+  color: var(--pn-warn);
+  font-weight: 600;
 }
 
 .fail {

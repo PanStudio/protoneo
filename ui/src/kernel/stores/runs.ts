@@ -50,9 +50,26 @@ export const useRunsStore = defineStore('runs', () => {
     return fetchPage(null)
   }
 
+  // Runs waiting for a human, read on their own so a filtered list or a long
+  // history never hides them.
+  const waiting = shallowRef<RunInfo[]>([])
+  const waitingMore = ref(false)
+
+  async function loadWaiting(): Promise<void> {
+    try {
+      const query = { limit: 20, status: 'awaiting_human' }
+      const page = toPage(await api.get('/api/v1/runs', { query: query as { limit: number } }), toRunInfo)
+      waiting.value = page.items
+      waitingMore.value = page.nextCursor !== null
+    } catch (cause) {
+      if (!(cause instanceof ApiError)) throw cause
+      waiting.value = []
+    }
+  }
+
   function loadMore(): Promise<void> {
     return nextCursor.value ? fetchPage(nextCursor.value) : Promise.resolve()
   }
 
-  return { items, nextCursor, status, error, filters, load, loadMore }
+  return { items, nextCursor, status, error, filters, waiting, waitingMore, load, loadMore, loadWaiting }
 })
