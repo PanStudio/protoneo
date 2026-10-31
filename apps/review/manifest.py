@@ -21,7 +21,7 @@ from apps.review.export import export_markdown, export_pdf
 from apps.review.policy import ReviewPolicy
 from apps.review.programs import validate_program
 from apps.review.report_worker import ReportWorker
-from apps.review.reports.author_report import author_report_template
+from apps.review.reports import TEMPLATES, template_for
 from protoneo.sdk import (
     AppManifest,
     Exporter,
@@ -56,12 +56,12 @@ class _AuthorReportExport:
 
 
 def report_templates(ctx: KernelContext, spec: RunSpec) -> list[ReportTemplate]:
-    """The author report of the program the run was launched with."""
+    """Every report the program the run was launched with lists."""
     snapshot = spec.meta.get("program")
     if ctx.lineup is None or not isinstance(snapshot, dict):
         return []
     program = validate_program(snapshot, origin=f"program snapshot of {spec.title!r}")
-    return [author_report_template(program, ctx.lineup)]
+    return [template_for(t, program, ctx.lineup) for t in program.reports if t in TEMPLATES]
 
 
 def _markdown(ctx: KernelContext) -> Exporter:
