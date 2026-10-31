@@ -17,6 +17,7 @@ confirms it (``ProgramStore.confirm``).
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -47,6 +48,7 @@ __all__ = ["IMPORT_ROLE", "ImportResult", "import_program"]
 
 IMPORT_ROLE = "fast_structured"
 MAX_ATTEMPTS = 3
+_LEADING_INT = re.compile(r"^\s*(\d+)\s*[.):]")
 
 _SYSTEM_PROMPT = "form_mapping.md"
 
@@ -134,7 +136,7 @@ async def _classify(
     choices = [q for q in template.questions if q.kind == "choice"]
     if not choices:
         return {}, binding.route, 0
-    schema = _schema([slug(q.title) for q in choices])
+    schema = _schema(choices)
     fmt = None
     if ctx.llm.capabilities(binding.route).json_schema:
         fmt = JsonSchemaFormat(name="form_mapping", json_schema=schema)
@@ -176,13 +178,12 @@ def _prompt(choices: list[FormQuestion], spans: list[Span]) -> str:
     listed = []
     for q in choices:
         options = "\n".join(f"  - {o}" for o in q.options)
-        listed.append(f"field_id: {slug(q.title)}\nquestion: {q.title}\noptions:\n{options}")
+        ranks = "" if rule_scale(q) else "\n(give scale and ranks for this question)"
+        listed.append(f"{slug(q.title)}: {q.title}\noptions:\n{options}{ranks}")
     return (
-        "Form text:\n\n"
-        + form
-        + "\n\nChoice questions to map, each exactly once:\n\n"
+        "Form text:\n\n" + form + "\n\nChoice questions to map, one entry per key:\n\n"
         + "\n\n".join(listed)
-    )
+    )  # fmt: skip
 
 
 def _retry(problems: list[str]) -> str:
@@ -190,28 +191,43 @@ def _retry(problems: list[str]) -> str:
     return f"The mapping has problems:\n{lines}\nReturn the whole corrected JSON object."
 
 
-def _schema(field_ids: list[str]) -> dict[str, Any]:
+def _schema(choices: list[FormQuestion]) -> dict[str, Any]:
+    """One required entry per choice question, so each is mapped exactly once."""
     citation = {
         "type": "object", "additionalProperties": False, "required": ["span", "quote"],
         "properties": {"span": {"type": "string"}, "quote": {"type": "string"}},
     }  # fmt: skip
-    item = {
-        "type": "object",
-        "additionalProperties": False,
-        "required": ["field_id", "answered_by", "scale", "values", "description", "citations"],
-        "properties": {
-            "field_id": {"type": "string", "enum": field_ids},
+    entries: dict[str, Any] = {}
+    for q in choices:
+        props: dict[str, Any] = {
             "answered_by": {"type": "string", "enum": ["panel", "human"]},
-            "scale": {"type": "string", "enum": ["ordinal", "boolean", "categorical"]},
-            "values": {"type": "array", "items": {"type": ["integer", "boolean", "string"]}},
             "description": {"type": "string"},
             "citations": {"type": "array", "items": citation},
-        },
-    }
+        }
+        if rule_scale(q) is None:
+            props["scale"] = {"type": "string", "enum": ["ordinal", "categorical"]}
+            props["ranks"] = {"type": "array", "items": {"type": "integer"}}
+        entries[slug(q.title)] = {
+            "type": "object", "additionalProperties": False,
+            "required": list(props), "properties": props,
+        }  # fmt: skip
     return {
-        "type": "object", "additionalProperties": False, "required": ["questions"],
-        "properties": {"questions": {"type": "array", "items": item}},
+        "type": "object", "additionalProperties": False,
+        "required": list(entries), "properties": entries,
     }  # fmt: skip
+
+
+def rule_scale(q: FormQuestion) -> tuple[str, list[ScaleValue]] | None:
+    """The scale and option values the option texts state: leading integers, or no/yes."""
+    numbers = [_LEADING_INT.match(o) for o in q.options]
+    if all(numbers):
+        ints = [int(m.group(1)) for m in numbers if m]
+        if sorted(ints) == list(range(min(ints), min(ints) + len(ints))):
+            return "ordinal", list(ints)
+    words = [o.strip().split(" ", 1)[0].strip("().:,").lower() for o in q.options]
+    if sorted(words) == ["no", "yes"]:
+        return "boolean", [w == "yes" for w in words]
+    return None
 
 
 # Interpretation
@@ -222,26 +238,21 @@ def _interpret(
 ) -> tuple[dict[str, _Mapping], list[str]]:
     try:
         output = json.loads(_json_object(content))
-        items = output["questions"]
-        assert isinstance(items, list)
-    except (ValueError, KeyError, TypeError, AssertionError):
-        return {}, ["the output is not a JSON object with a 'questions' array"]
-    by_id = {slug(q.title): q for q in choices}
+        assert isinstance(output, dict)
+    except (ValueError, AssertionError):
+        return {}, ["the output is not a JSON object keyed by question"]
     mappings: dict[str, _Mapping] = {}
     problems: list[str] = []
-    for item in items:
-        fid = item.get("field_id") if isinstance(item, dict) else None
-        if fid not in by_id:
-            problems.append(f"unknown field_id {fid!r}; use one of {sorted(by_id)}")
-        elif fid in mappings:
-            problems.append(f"{fid}: mapped more than once")
-        else:
-            mapping, issues = _mapping(by_id[fid], item, spans)
-            problems += [f"{fid}: {i}" for i in issues]
-            if mapping is not None:
-                mappings[fid] = mapping
-    missing = sorted(set(by_id) - set(mappings) - {p.split(":")[0] for p in problems})
-    problems += [f"{fid}: missing from the output" for fid in missing]
+    for q in choices:
+        fid = slug(q.title)
+        item = output.get(fid)
+        if not isinstance(item, dict):
+            problems.append(f"{fid}: missing from the output")
+            continue
+        mapping, issues = _mapping(q, item, spans)
+        problems += [f"{fid}: {i}" for i in issues]
+        if mapping is not None:
+            mappings[fid] = mapping
     return mappings, problems
 
 
@@ -253,12 +264,14 @@ def _json_object(content: str) -> str:
 def _mapping(
     q: FormQuestion, item: dict[str, Any], spans: list[Span]
 ) -> tuple[_Mapping | None, list[str]]:
-    answered_by = str(item.get("answered_by", ""))
-    scale = str(item.get("scale", ""))
     citations = _verified(item.get("citations"), spans)
-    if answered_by == "human":
-        return _Mapping("human", scale, [], "", citations), []
-    issues = _value_issues(q, scale, item.get("values"))
+    if item.get("answered_by") == "human":
+        return _Mapping("human", "", [], "", citations), []
+    if item.get("answered_by") != "panel":
+        return None, ["answered_by must be panel or human"]
+    issues: list[str] = []
+    fixed = rule_scale(q)
+    scale, values = fixed if fixed else _ranked(q, item, issues)
     description = str(item.get("description", "")).strip()
     if not description:
         issues.append("the description is empty")
@@ -266,23 +279,22 @@ def _mapping(
         issues.append("no citation quote was found verbatim in the span it names")
     if issues:
         return None, issues
-    values = list(q.options) if scale == "categorical" else list(item["values"])
     return _Mapping("panel", scale, values, description, citations), []
 
 
-def _value_issues(q: FormQuestion, scale: str, values: Any) -> list[str]:
-    if not isinstance(values, list) or len(values) != len(q.options):
-        return [f"give exactly {len(q.options)} values, one per option in order"]
-    if scale == "boolean":
-        ok = all(isinstance(v, bool) for v in values) and set(values) == {False, True}
-        return [] if ok else ["a boolean scale needs the values false and true"]
-    if scale == "ordinal":
-        ints = [v for v in values if isinstance(v, int) and not isinstance(v, bool)]
-        lo = min(ints, default=0)
-        if len(ints) != len(values) or sorted(ints) != list(range(lo, lo + len(ints))):
-            return ["ordinal values must be distinct consecutive integers, one per option"]
-        return []
-    return [] if scale == "categorical" else [f"unknown scale {scale!r}"]
+def _ranked(
+    q: FormQuestion, item: dict[str, Any], issues: list[str]
+) -> tuple[str, list[ScaleValue]]:
+    """Scale and values the model gave for options that state no value themselves."""
+    if item.get("scale") == "categorical":
+        return "categorical", list(q.options)
+    ranks = item.get("ranks")
+    ints = [r for r in ranks if isinstance(r, int) and not isinstance(r, bool)] if isinstance(
+        ranks, list
+    ) else []  # fmt: skip
+    if len(ints) != len(q.options) or sorted(ints) != list(range(1, len(ints) + 1)):
+        issues.append(f"ranks must be 1..{len(q.options)}, one per option in order")
+    return "ordinal", list(ints)
 
 
 def _verified(raw: Any, spans: list[Span]) -> list[Citation]:
