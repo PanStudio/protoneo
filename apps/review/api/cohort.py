@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter
 from fastapi.responses import PlainTextResponse
 
-from apps.review.batch import BatchStore
 from apps.review.cohort import Cohort, build_cohort, to_csv
 from protoneo.sdk import KernelContext
 
@@ -14,10 +13,6 @@ __all__ = ["cohort_router"]
 
 def cohort_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["review"])
-
-    @router.get("/batches")
-    async def list_batches(limit: int = Query(50, ge=1, le=500)) -> list[dict[str, object]]:
-        return [b.__dict__ | {"policy_ack": None} for b in await BatchStore(ctx).recent(limit)]
 
     @router.get("/batches/{batch_id}/cohort")
     async def cohort(batch_id: str, rank_by: str | None = None) -> Cohort:

@@ -68,6 +68,27 @@ export interface paths {
         /** List Batches */
         get: operations["list_batches_api_v1_apps_review_batches_get"];
         put?: never;
+        /**
+         * Create
+         * @description Upload a folder of submissions and review them all under one program.
+         */
+        post: operations["create_api_v1_apps_review_batches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_api_v1_apps_review_batches__batch_id__get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -103,6 +124,23 @@ export interface paths {
         get: operations["cohort_csv_api_v1_apps_review_batches__batch_id__cohort_csv_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/batches/{batch_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume */
+        post: operations["resume_api_v1_apps_review_batches__batch_id__resume_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1401,6 +1439,50 @@ export interface components {
             plan?: string | null;
             /** Provider */
             provider: string;
+        };
+        /** BatchItemView */
+        BatchItemView: {
+            /** Error */
+            error: string | null;
+            /** Input Name */
+            input_name: string;
+            /** Item Key */
+            item_key: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Status */
+            status: string;
+        };
+        /** BatchView */
+        BatchView: {
+            /** Batch Id */
+            batch_id: string;
+            /** Concurrency */
+            concurrency: number | null;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Created At */
+            created_at: string;
+            /** Items */
+            items: components["schemas"]["BatchItemView"][];
+            /** Label */
+            label: string;
+            policy_ack: components["schemas"]["PolicyAck"] | null;
+            /** Program Id */
+            program_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "author" | "advisor" | "reviewer" | "organizer" | "instructor";
+            /** Running */
+            running: boolean;
+            /** Seed */
+            seed: number;
         };
         /** BrowseEntry */
         BrowseEntry: {
@@ -3003,6 +3085,14 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ResumeRequest */
+        ResumeRequest: {
+            /**
+             * Concurrency
+             * @default 1
+             */
+            concurrency: number;
+        };
         /**
          * ReviewForm
          * @description The venue's own review form, filled by an exporter from a run.
@@ -4030,9 +4120,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["BatchView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_apps_review_batches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchView"];
+                };
+            };
+        };
+    };
+    get_api_v1_apps_review_batches__batch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchView"];
                 };
             };
             /** @description Validation Error */
@@ -4099,6 +4238,41 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_v1_apps_review_batches__batch_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ResumeRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchView"];
                 };
             };
             /** @description Validation Error */
