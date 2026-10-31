@@ -48,11 +48,19 @@ onMounted(() => sync(open.value))
   box-shadow: var(--pn-shadow);
 }
 
+/* The body scrolls between a fixed header and footer, so actions stay reachable
+   in a tall dialog. Only an open dialog becomes a flex box; a closed one stays hidden. */
+.pn-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 .pn-dialog::backdrop {
   background: rgba(10, 10, 11, 0.45);
 }
 
 .head {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -65,11 +73,14 @@ onMounted(() => sync(open.value))
 }
 
 .body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 20px 28px 28px;
   overflow: auto;
 }
 
 .foot {
+  flex: none;
   display: flex;
   justify-content: flex-end;
   gap: 8px;

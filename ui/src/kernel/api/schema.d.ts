@@ -1670,6 +1670,8 @@ export interface components {
             herding_index?: number | null;
             /** Item Key */
             item_key: string;
+            /** Job Id */
+            job_id?: string | null;
             /**
              * Labels
              * @default {}
@@ -1891,8 +1893,8 @@ export interface components {
             /**
              * Vary
              * @default [
-             *       "models",
-             *       "seed"
+             *       "seed",
+             *       "models"
              *     ]
              */
             vary: ("seed" | "models" | "order")[];

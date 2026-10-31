@@ -763,6 +763,17 @@
             "title": "Item Key",
             "type": "string"
           },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
           "labels": {
             "additionalProperties": {
               "anyOf": [
@@ -1337,8 +1348,8 @@
           },
           "vary": {
             "default": [
-              "models",
-              "seed"
+              "seed",
+              "models"
             ],
             "items": {
               "enum": [

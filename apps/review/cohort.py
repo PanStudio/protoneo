@@ -21,6 +21,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from apps.review.batch import BatchStore
+from apps.review.batch_runner import sync_items
 from apps.review.intake.submissions import SubmissionStore
 from apps.review.jobs import JobStore
 from apps.review.orchestrate import program_for_run
@@ -41,6 +42,7 @@ class CohortRow(BaseModel):
     status: str
     rank: int | None = None
     title: str = ""
+    job_id: str | None = None
     run_id: str | None = None
     error: str | None = None
     decisions: dict[str, Any] = {}
@@ -71,9 +73,10 @@ async def build_cohort(ctx: KernelContext, batch_id: str, *, rank_by: str | None
     batch = await store.get(batch_id)
     criteria = list((await ProgramStore(ctx).get(batch.program_id)).criteria)
     rows: list[CohortRow] = []
-    for item in await store.items(batch_id):
+    for item in await sync_items(ctx, await store.items(batch_id)):
         row = CohortRow(
-            item_key=item.item_key, status=item.status, run_id=item.run_id, error=item.error,
+            item_key=item.item_key, status=item.status, job_id=item.job_id, run_id=item.run_id,
+            error=item.error,
             compliance=await _compliance(ctx, item.job_id),
         )  # fmt: skip
         if item.run_id is not None and item.status == "completed":
