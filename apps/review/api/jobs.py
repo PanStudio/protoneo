@@ -19,6 +19,7 @@ report keeps its finished sections.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query
@@ -92,7 +93,7 @@ class DecisionBrief(BaseModel):
 
     criterion_id: str
     title: str
-    value: float | int | str | None
+    value: bool | float | int | str | None
     label: str | None
 
 
@@ -110,6 +111,8 @@ class JobView(BaseModel):
     run_status: str
     stop_reason: str | None
     run_error: str | None
+    ensemble_id: str | None
+    """Set when the job runs k panels; ``run_id`` is the first panel's run."""
     report_template: str | None
     """The template of the role's report, or None when the program lists no report."""
     report: ReportRef | None
@@ -212,7 +215,8 @@ async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> 
     return JobView(
         **job.model_dump(), title=submission.title, source_ids=submission.source_ids,
         status=status, run_status=run.status, stop_reason=run.stop_reason, run_error=run.error,
-        report_template=role_template, report=_ref(mine), report_error=error, reports=states,
+        ensemble_id=run.ensemble_id, report_template=role_template, report=_ref(mine),
+        report_error=error, reports=states,
         decisions=[] if shown is None else _decisions(
             shown.structured, [str(c.get("criterion_id")) for c in run.spec.get("criteria", [])]
         ),
@@ -221,6 +225,7 @@ async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> 
 
 def jobs_router(ctx: KernelContext, worker: ReportWorker) -> APIRouter:
     router = APIRouter()
+    ensembles: set[asyncio.Task[object]] = set()
 
     @router.get("/policy-warning")
     async def policy_warning() -> PolicyWarning:
@@ -228,7 +233,13 @@ def jobs_router(ctx: KernelContext, worker: ReportWorker) -> APIRouter:
 
     @router.post("/jobs", status_code=201)
     async def create_job(body: LaunchRequest) -> JobView:
-        return await job_view(ctx, worker, await launch(ctx, body))
+        job = await launch(ctx, body)
+        view = await job_view(ctx, worker, job)
+        if view.ensemble_id is not None:
+            task = asyncio.create_task(ctx.ensembles.run(view.ensemble_id, concurrency=1))
+            ensembles.add(task)
+            task.add_done_callback(ensembles.discard)
+        return view
 
     @router.get("/jobs")
     async def list_jobs(limit: int = Query(100, ge=1, le=1000)) -> list[JobView]:

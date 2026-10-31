@@ -21,6 +21,8 @@ export interface ProgramSummary {
   source: string
   /** The program carries a venue review form the offline export fills. */
   hasForm: boolean
+  /** draft programs cannot launch until someone confirms them. */
+  status: string
 }
 
 export interface Seat {
@@ -84,7 +86,7 @@ export interface ReportState {
 export interface DecisionBrief {
   criterionId: string
   title: string
-  value: number | string | null
+  value: number | string | boolean | null
   label: string | null
 }
 
@@ -141,6 +143,7 @@ export function toProgram(raw: unknown): ProgramSummary {
     panel: list(o.panel).length,
     source: str(o.source),
     hasForm: !!o.review_form && typeof o.review_form === 'object',
+    status: str(o.status, 'confirmed'),
   }
 }
 
@@ -201,7 +204,7 @@ export function toJob(raw: unknown): Job {
       return {
         criterionId: str(d.criterion_id),
         title: str(d.title, str(d.criterion_id)),
-        value: typeof d.value === 'number' || typeof d.value === 'string' ? d.value : null,
+        value: typeof d.value === 'number' || typeof d.value === 'string' || typeof d.value === 'boolean' ? d.value : null,
         label: strOrNull(d.label),
       }
     }),

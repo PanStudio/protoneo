@@ -53,3 +53,12 @@ export function jobStatus(job: Job): { status: string; label: string } {
   if (!job.report && !job.reportTemplate) return { status: 'completed', label: 'Completed' }
   return { status: 'completed', label: 'Report ready' }
 }
+
+const REPORTS: Record<string, { label: string; hint: string }> = {
+  author_report: { label: 'Author report', hint: 'What an author needs before submitting or revising, with the evidence behind each point.' },
+  reviewer_report: { label: 'Reviewer report', hint: "A committee review in the reviewer's voice. With a review form, each text question is one section in the venue's wording; ratings come from the panel's decisions." },
+}
+
+export function reportLabel(templateId: string): { label: string; hint: string } {
+  return REPORTS[templateId] ?? { label: templateId.replace(/_/g, ' '), hint: '' }
+}

@@ -12,6 +12,10 @@ export type ProgramInput = components['schemas']['Program-Input']
 export type Criterion = components['schemas']['Criterion']
 export type RoleTemplate = components['schemas']['RoleTemplate']
 export type Capability = RoleTemplate['capabilities'][number]
+export type ImportRequest = components['schemas']['ImportRequest']
+export type FormField = components['schemas']['FormField']
+export type VenueProfile = components['schemas']['VenueProfile']
+export type Citation = components['schemas']['Citation']
 
 export const CAPABILITIES: { id: Capability; label: string }[] = [
   { id: 'assess', label: 'Assesses the work' },
@@ -48,6 +52,19 @@ export const useProgramsStore = defineStore('app-review-programs', () => {
     })
   }
 
+  /** Drafts a program from a venue's form and CFP. The server calls a model; this can take a minute. */
+  async function importProgram(body: ImportRequest): Promise<Program> {
+    const p = await api.post('/api/v1/apps/review/programs/import', { body })
+    all.value = [...all.value.filter((x) => x.program_id !== p.program_id), p]
+    return p
+  }
+
+  async function confirm(programId: string): Promise<Program> {
+    const p = await api.post('/api/v1/apps/review/programs/{program_id}/confirm', { path: { program_id: programId } })
+    all.value = all.value.map((x) => (x.program_id === p.program_id ? p : x))
+    return p
+  }
+
   async function casting(programId: string): Promise<Casting> {
     return toCasting(
       await api.get('/api/v1/apps/review/programs/{program_id}/casting', { path: { program_id: programId } }),
@@ -59,7 +76,7 @@ export const useProgramsStore = defineStore('app-review-programs', () => {
     return [...new Set(all.value.flatMap((p) => p.panel.map((r) => r.persona_file)))].sort()
   }
 
-  return { all, list, get, update, clone, casting, personas }
+  return { all, list, get, update, clone, importProgram, confirm, casting, personas }
 })
 
 /** A lowercase id derived from a name, unique against `taken`. */

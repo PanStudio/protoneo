@@ -197,3 +197,42 @@ async def test_job_builds_its_role_report_and_another_on_request(
     assert {r["template_id"]: r["status"] for r in after["reports"]} == {
         "author_report": "completed", "reviewer_report": "completed",
     }  # fmt: skip
+
+
+@pytest.mark.asyncio
+async def test_k_panel_job_runs_an_ensemble_and_reports_once(
+    lineup_home: Path, monkeypatch: pytest.MonkeyPatch, review_responder: Responder
+) -> None:
+    import asyncio
+
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    review = ReviewApp()
+    ctx = await _context(lineup_home, review_responder, review)
+    app = create_app(ctx, [], token="t", legacy=False, cors_origins=[])
+    try:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://127.0.0.1",
+                headers={"Authorization": "Bearer t"},
+            ) as client:  # fmt: skip
+                source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
+                body = {"source_ids": [source.source_id], "program_id": "self_check",
+                        "panels": 2}  # fmt: skip
+                job = (await client.post(f"{PREFIX}/jobs", json=body)).json()
+                ensemble_id = job["ensemble_id"]
+                for _ in range(400):
+                    result = (await client.get(f"/api/v1/ensembles/{ensemble_id}")).json()
+                    if result["status"] != "running" and result["aggregates"]:
+                        break
+                    await asyncio.sleep(0.05)
+                await review.worker(ctx).idle()
+                got = (await client.get(f"{PREFIX}/jobs/{job['job_id']}")).json()
+                reports = [await ctx.reports.latest_for_run(r) for r in result["run_ids"]]
+    finally:
+        await ctx.close()
+
+    assert ensemble_id and result["status"] == "completed", result
+    assert result["run_ids"][0] == job["run_id"] and len(result["run_ids"]) == 2
+    assert [len(r) for r in reports] == [1, 0]  # only the first panel gets a report
+    assert got["status"] == "completed" and got["ensemble_id"] == ensemble_id

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flagText, isDocument, planItems } from './model'
+import { calibrationBars, flagText, isDocument, planItems } from './model'
 
 describe('batch folder and cohort flags', () => {
   it('keeps only documents the server accepts', () => {
@@ -19,5 +19,12 @@ describe('batch folder and cohort flags', () => {
   it('spells out a split in the signal tone and nothing else', () => {
     expect(flagText('split:merit', () => 'Overall merit')).toEqual({ text: 'Split on Overall merit', signal: true })
     expect(flagText('low_evidence', String).signal).toBe(false)
+  })
+
+  it('counts a boolean criterion under No and Yes and keeps values off the steps', () => {
+    const yes = { criterionId: 'repro', title: 'Reproducibility', min: 0, max: 1, labels: [], kind: 'boolean' }
+    expect(calibrationBars(yes, { True: 2, False: 1 }).map((b) => [b.label, b.count])).toEqual([['No', 1], ['Yes', 2]])
+    const merit = { criterionId: 'm', title: 'Merit', min: 1, max: 3, labels: [], kind: 'ordinal' }
+    expect(calibrationBars(merit, { '2': 1, '2.5': 1 }).map((b) => b.value)).toEqual([1, 2, 3, 2.5])
   })
 })

@@ -1830,7 +1830,7 @@ export interface components {
             /** Title */
             title: string;
             /** Value */
-            value: number | string | null;
+            value: boolean | number | string | null;
         };
         /** DiffView */
         DiffView: {
@@ -2130,6 +2130,8 @@ export interface components {
             base: string;
             /** Cfp Text */
             cfp_text?: string | null;
+            /** Cfp Url */
+            cfp_url?: string | null;
             /** Form Text */
             form_text: string;
             /** Name */
@@ -2276,6 +2278,8 @@ export interface components {
              * @default []
              */
             decisions: components["schemas"]["DecisionBrief"][];
+            /** Ensemble Id */
+            ensemble_id: string | null;
             /** Job Id */
             job_id: string;
             policy_ack: components["schemas"]["PolicyAck"] | null;
@@ -2344,6 +2348,11 @@ export interface components {
          * @description Review new ``source_ids`` (main document first), or an existing ``submission_id``.
          */
         LaunchRequest: {
+            /**
+             * Panels
+             * @default 1
+             */
+            panels: number;
             policy_ack?: components["schemas"]["PolicyAck"] | null;
             /** Program Id */
             program_id: string;

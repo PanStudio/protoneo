@@ -28,6 +28,8 @@ export interface Batch {
   items: BatchItem[]
 }
 
+export type Decision = number | string | boolean | null
+
 export interface CohortRow {
   itemKey: string
   status: string
@@ -35,7 +37,7 @@ export interface CohortRow {
   title: string
   runId: string | null
   error: string | null
-  decisions: Record<string, number | string | null>
+  decisions: Record<string, Decision>
   labels: Record<string, string | null>
   spread: Record<string, number | null>
   openCruxes: number
@@ -60,6 +62,7 @@ export interface CriterionInfo {
   min: number
   max: number
   labels: string[]
+  kind: string
 }
 
 export function toBatch(raw: unknown): Batch {
@@ -82,9 +85,9 @@ export function toBatch(raw: unknown): Batch {
   }
 }
 
-function values(raw: unknown): Record<string, number | string | null> {
-  const out: Record<string, number | string | null> = {}
-  for (const [k, v] of Object.entries(obj(raw))) out[k] = typeof v === 'number' || typeof v === 'string' ? v : null
+function values(raw: unknown): Record<string, Decision> {
+  const out: Record<string, Decision> = {}
+  for (const [k, v] of Object.entries(obj(raw))) out[k] = typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean' ? v : null
   return out
 }
 
@@ -131,7 +134,7 @@ export function toCriteria(program: unknown): CriterionInfo[] {
   return list(obj(program).criteria).map((raw) => {
     const c = obj(raw)
     const scale = obj(c.scale)
-    return { criterionId: str(c.criterion_id), title: str(c.title, str(c.criterion_id)), min: num(scale.min) ?? 1, max: num(scale.max) ?? 5, labels: list(scale.labels).map(String) }
+    return { criterionId: str(c.criterion_id), title: str(c.title, str(c.criterion_id)), min: num(scale.min) ?? 1, max: num(scale.max) ?? 5, labels: list(scale.labels).map(String), kind: str(scale.kind, 'ordinal') }
   })
 }
 
@@ -195,4 +198,27 @@ export function planItems(paths: readonly string[]): PlannedItem[] {
       const doc = named.length === 1 ? named[0]! : files.length === 1 ? files[0]! : null
       return { key, document: doc, files, problem: doc ? null : `${files.length} documents and none is named ${key}.*` }
     })
+}
+
+export interface CalibrationBar {
+  value: Decision
+  count: number
+  label: string | null
+}
+
+/**
+ * One bar per scale step, then any value off the steps. The server keys the
+ * counts by the decision as text: "2", "2.5", and "True" or "False" for a
+ * boolean criterion.
+ */
+export function calibrationBars(c: CriterionInfo, counts: Record<string, number>): CalibrationBar[] {
+  if (c.kind === 'boolean')
+    return [false, true].map((v) => ({ value: v, count: counts[v ? 'True' : 'False'] ?? 0, label: v ? 'Yes' : 'No' }))
+  const bars: CalibrationBar[] = []
+  for (let v = c.min, i = 0; v <= c.max; v += 1, i += 1) bars.push({ value: v, count: counts[String(v)] ?? 0, label: c.labels[i] ?? null })
+  for (const [k, n] of Object.entries(counts)) {
+    if (bars.some((b) => String(b.value) === k)) continue
+    bars.push({ value: Number.isNaN(Number(k)) ? k : Number(k), count: n, label: null })
+  }
+  return bars
 }

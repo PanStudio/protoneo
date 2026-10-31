@@ -2,20 +2,25 @@
 // paper, launch a review under the self-check program, wait for the scripted
 // panel to finish, open the report, follow a citation into the source, and
 // export Markdown.
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
 const PAPER = fileURLToPath(new URL('../../../tests/fixtures/sources/synthetic_systems_paper.md', import.meta.url))
+
+/** Upload the paper as the submission under the chosen program and wait until it can start. */
+async function submit(page: Page): Promise<void> {
+  await page.locator('.intake input[type=file]').setInputFiles(PAPER)
+  await page.getByRole('button', { name: 'Upload and check' }).click()
+  await expect(page.getByRole('button', { name: 'Start review' })).toBeEnabled({ timeout: 60_000 })
+}
 
 test('launch a review, read the report, export it', async ({ page }) => {
   await page.goto('/?token=smoke-token')
   await expect(page.getByRole('heading', { name: 'Reviews', level: 1 })).toBeVisible()
 
   await page.getByRole('link', { name: 'New review' }).first().click()
-  await page.locator('input[type=file]').setInputFiles(PAPER)
-  await expect(page.getByText('Parsed')).toBeVisible({ timeout: 60_000 })
-
   await page.getByText('Pre-submission self-check').click()
+  await submit(page)
   await expect(page.locator('.cast .seat').first()).toBeVisible()
   await page.getByRole('button', { name: 'Start review' }).click()
 
@@ -70,10 +75,9 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   expect(created.status()).toBe(201)
 
   await page.goto('/review/new?token=smoke-token')
-  await page.locator('input[type=file]').setInputFiles(PAPER)
-  await expect(page.getByText('Parsed').first()).toBeVisible({ timeout: 60_000 })
   await page.getByText('Synthetic venue').click()
   await page.locator('input[name=role][value=reviewer]').check()
+  await submit(page)
   await page.getByRole('button', { name: 'Start review' }).click()
   await page.getByText('I have read this').click()
   await page.getByRole('button', { name: 'Acknowledge and start' }).click()

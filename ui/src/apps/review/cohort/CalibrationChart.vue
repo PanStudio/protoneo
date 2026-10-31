@@ -3,18 +3,13 @@
 // a chair sees whether the panel used the whole scale.
 import { computed } from 'vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
-import type { CriterionInfo } from './model'
+import { calibrationBars, type CriterionInfo } from './model'
 
 const props = defineProps<{ calibration: Record<string, Record<string, number>>; criteria: readonly CriterionInfo[] }>()
 
 const rows = computed(() =>
   props.criteria.map((c) => {
-    const counts = props.calibration[c.criterionId] ?? {}
-    const steps: (number | string)[] = []
-    for (let v = c.min; v <= c.max; v += 1) steps.push(v)
-    // Values off the integer steps (a median of two, a categorical answer) still show.
-    for (const k of Object.keys(counts)) if (!steps.some((s) => String(s) === k)) steps.push(Number.isNaN(Number(k)) ? k : Number(k))
-    const bars = steps.map((v, i) => ({ value: v, count: counts[String(v)] ?? 0, label: typeof v === 'number' ? (c.labels[i] ?? null) : null }))
+    const bars = calibrationBars(c, props.calibration[c.criterionId] ?? {})
     const top = Math.max(1, ...bars.map((b) => b.count))
     return { c, bars, top }
   }),

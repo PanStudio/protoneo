@@ -50,7 +50,7 @@ function remove(i: number): void {
 
 <template>
   <div class="crit">
-    <article v-for="(c, i) in criteria" :key="i" class="c">
+    <article v-for="(c, i) in criteria" :id="editing ? undefined : `criterion-${c.criterion_id}`" :key="i" class="c">
       <template v-if="!editing">
         <div class="head">
           <h3>{{ c.title }}</h3>
@@ -100,6 +100,7 @@ function remove(i: number): void {
 }
 
 .c {
+  scroll-margin-top: 20px;
   display: flex;
   flex-direction: column;
   gap: 6px;
