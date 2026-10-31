@@ -1,4 +1,5 @@
 // Display helpers shared by the run console components.
+import { statusLabel as kernelStatusLabel } from '../ui/status'
 import type { Participant } from './adapters'
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'accent' | 'muted'
@@ -21,8 +22,9 @@ export function statusTone(status: string | null | undefined): Tone {
   return STATUS_TONES[status ?? ''] ?? 'muted'
 }
 
+/** The kernel-wide label (ui/status), so a waiting human reads the same everywhere. */
 export function statusLabel(status: string | null | undefined): string {
-  return (status ?? 'unknown').replace(/_/g, ' ')
+  return kernelStatusLabel(status)
 }
 
 const VERIFICATION_LABELS: Record<string, string> = {

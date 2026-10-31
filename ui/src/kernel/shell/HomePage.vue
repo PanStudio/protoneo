@@ -17,12 +17,18 @@ const runs = useRunsStore()
 const panels = computed(() =>
   appsStore.nav.filter((a) => a.home).map((a) => ({ name: a.name, component: defineAsyncComponent(a.home!) })),
 )
-const attention = computed(() =>
-  runs.items.filter((r) => ['paused', 'failed', 'awaiting_human', 'interrupted'].includes(r.status)).slice(0, 5),
-)
+// Runs waiting for a human come first, from their own query, so a long run
+// history never pushes them out of view.
+const attention = computed(() => {
+  const waiting = runs.waiting
+  const ids = new Set(waiting.map((r) => r.runId))
+  const others = runs.items.filter((r) => !ids.has(r.runId) && ['paused', 'failed', 'interrupted'].includes(r.status))
+  return [...waiting, ...others].slice(0, 6)
+})
 
 onMounted(() => {
   if (runs.status === 'idle') void runs.load({})
+  void runs.loadWaiting()
 })
 </script>
 
@@ -44,6 +50,9 @@ onMounted(() => {
         <ReadinessPanel />
         <section v-if="attention.length" class="attention" aria-labelledby="att-h">
           <h2 id="att-h">Needs you</h2>
+          <RouterLink v-if="runs.waiting.length" :to="{ name: 'runs' }" class="pn-faint count">
+            {{ runs.waiting.length }}{{ runs.waitingMore ? '+' : '' }} waiting for your answer
+          </RouterLink>
           <RouterLink v-for="r in attention" :key="r.runId" :to="`/runs/${r.runId}`" class="att">
             <span class="t">{{ r.title || r.runId }}</span>
             <span class="m"><PStatus :status="r.status" /><span class="pn-faint">{{ formatWhen(r.createdAt) }}</span></span>
@@ -73,6 +82,10 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+.count {
+  font-size: var(--pn-text-xs);
 }
 
 .attention {
