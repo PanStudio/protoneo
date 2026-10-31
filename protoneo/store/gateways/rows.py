@@ -145,6 +145,8 @@ class StepRow(Row):
     status: str
     created_at: str
     finished_at: str | None = None
+    human_wait: str = "block"
+    human_deadline: str | None = None
 
 
 @dataclass(kw_only=True)

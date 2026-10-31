@@ -169,10 +169,18 @@ class TurnDetail(TurnOut):
 
 
 class InterventionRequest(BaseModel):
-    """A human remark added to a running deliberation."""
+    """A human chair's note, question or challenge added to a running deliberation.
+
+    ``participant_id`` names the human speaking; without it the run's chair speaks.
+    A challenge ``targets`` the events it disputes; ``addressed_to`` makes it an open
+    item for those participants on the protocol's next step.
+    """
 
     text: str = Field(min_length=1)
     addressed_to: list[str] = []
+    kind: Literal["note", "question", "challenge"] = "note"
+    targets: list[str] = []
+    participant_id: str | None = None
 
 
 # Ledger and state

@@ -8,13 +8,15 @@ module state (rule 3).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import replace
+from datetime import datetime
 from typing import Any
 
 from protoneo.core.canonical import to_plain
-from protoneo.core.clock import now_iso
+from protoneo.core.clock import now, now_iso
 from protoneo.core.errors import ConfidentialityViolation, Conflict, NotFound, ValidationFailed
 from protoneo.core.events import (
     RUN_CANCELLED,
@@ -25,7 +27,7 @@ from protoneo.core.events import (
     RUN_STOPPED,
 )
 from protoneo.core.ids import new_id
-from protoneo.core.spec import ProtocolSpec, RunSpec
+from protoneo.core.spec import ProtocolSpec, RunSpec, Span
 from protoneo.ledger.types import LedgerEvent
 from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.lineup import Lineup
@@ -35,6 +37,7 @@ from protoneo.protocols.registry import ProtocolRegistry
 from protoneo.protocols.state import RunState, TurnSummary
 from protoneo.runtime.events import EventService
 from protoneo.runtime.executor import InProcessExecutor
+from protoneo.runtime.human import HumanTurns, IngestText, Intervention
 from protoneo.runtime.loop import (
     LoopDeps,
     RunLoop,
@@ -117,6 +120,7 @@ class RunService:
         spans_for: SpansFor,
         executor_factory: Callable[[LLMGateway], TurnRunner] = TurnExecutor,
         lineup: Lineup | None = None,
+        ingest_text: IngestText | None = None,
     ) -> None:
         self.store = store
         self.llm = llm
@@ -132,9 +136,32 @@ class RunService:
             spans_for=spans_for,
         )  # fmt: skip
         self.executor = InProcessExecutor(store, self._run, on_crash=self._crashed)
+        self._timers: dict[str, asyncio.Task[None]] = {}
+        self._humans = HumanTurns(self._deps, llm, ingest_text or _no_ingest, self._continue)
 
     async def _run(self, run_id: str) -> None:
-        await RunLoop(self._deps, run_id).run()
+        loop = RunLoop(self._deps, run_id)
+        await loop.run()
+        if loop.wake_at is not None:
+            self._wake_at(run_id, loop.wake_at)
+
+    def _wake_at(self, run_id: str, at: datetime) -> None:
+        """Re-check a run waiting on humans when its skip_after deadline passes."""
+        old = self._timers.pop(run_id, None)
+        if old is not None:
+            old.cancel()
+        delay = max(0.0, (at - now()).total_seconds())
+        self._timers[run_id] = asyncio.create_task(self._wake(run_id, delay))
+
+    async def _wake(self, run_id: str, delay: float) -> None:
+        await asyncio.sleep(delay)
+        self._timers.pop(run_id, None)
+        await self._continue(run_id)
+
+    async def _continue(self, run_id: str) -> None:
+        run = await self.store.runs.get(run_id)
+        if run is not None and run.status in ("awaiting_human", "running"):
+            await self.executor.submit(run_id)
 
     async def create(self, spec: RunSpec, *, app: str, parent_run_id: str | None = None) -> RunRow:
         """Validate and store a run in status ``created``."""
@@ -171,7 +198,7 @@ class RunService:
             await self.start(run_id)
         elif run.status == "paused":
             await self.resume(run_id)
-        elif run.status in ("queued", "running"):
+        elif run.status in ("queued", "running", "awaiting_human"):
             await self.executor.submit(run_id)
         await self.executor.wait(run_id)
         return await require_run(self.store, run_id)
@@ -231,10 +258,18 @@ class RunService:
         return await load_record(self.store, run_id, llm=self.llm)
 
     async def respond_human(self, run_id: str, turn_id: str, payload: Any) -> TurnSummary:
-        raise NotImplementedError("human turns arrive with S2.07")
+        """Answer a turn awaiting a human; the run then continues (§8.5)."""
+        return await self._humans.respond(run_id, turn_id, payload)
 
-    async def intervene(self, run_id: str, intervention: Any) -> LedgerEvent:
-        raise NotImplementedError("interventions arrive with S2.07")
+    async def intervene(self, run_id: str, intervention: Intervention) -> LedgerEvent:
+        """A human chair's note, question or challenge, seen by the protocol's next call."""
+        return await self._humans.intervene(run_id, intervention)
+
+    async def import_assessment(
+        self, run_id: str, participant_id: str, text: str
+    ) -> list[LedgerEvent]:
+        """A human's assessment written before the run, recorded as their events."""
+        return await self._humans.import_assessment(run_id, participant_id, text)
 
     async def recover(self) -> list[str]:
         """Resume runs a previous process left queued or running."""
@@ -242,6 +277,9 @@ class RunService:
 
     async def close(self) -> None:
         """Stop every run task. Their runs resume on the next ``recover``."""
+        for timer in self._timers.values():
+            timer.cancel()
+        self._timers.clear()
         await self.executor.shutdown()
 
     async def _crashed(self, run_id: str, exc: Exception) -> None:
@@ -251,3 +289,7 @@ class RunService:
                 etx.tx, run_id, "failed", stop_reason="error", error=detail, finished_at=now_iso()
             )
             await etx.emit(run_id, RUN_FAILED, {"reason": "error", "detail": detail})
+
+
+async def _no_ingest(text: str, title: str) -> list[Span]:
+    raise ValidationFailed("this kernel was built without a source service for transcripts")

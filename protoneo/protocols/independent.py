@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from protoneo.protocols.base import Protocol, Step, Stop, TurnKind
@@ -15,6 +17,9 @@ class IndependentParams(BaseModel):
 
     quorum: int | None = Field(default=None, ge=1)
     """Accepted turns needed to complete. ``None`` means every scheduled turn."""
+    human_wait: Literal["block", "skip_after"] = "block"
+    """Whether the step waits for human assessors, or skips them after the timeout."""
+    human_timeout_s: int | None = Field(default=None, ge=1)
 
 
 def single_step_outcome(state: RunState, quorum: int | None) -> Stop:
@@ -63,4 +68,4 @@ class Independent(Protocol):
             )
             for pid in assessors
         ]
-        return Step(requests=requests)
+        return Step(requests=requests, human_wait=p.human_wait, human_timeout_s=p.human_timeout_s)

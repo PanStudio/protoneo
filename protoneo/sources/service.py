@@ -125,10 +125,12 @@ class SourceService:
         title: str,
         mime: str = "text/markdown",
         options: IngestOptions | None = None,
+        kind: SourceKind = "text",
     ) -> SourceRow:
-        """Ingest Markdown or plain text given in memory."""
+        """Ingest Markdown or plain text given in memory, as ``kind`` (``transcript`` for a
+        human's answer)."""
         request = _text_request(text, title, mime, options)
-        return await self._ingest(text.encode("utf-8"), request, kind="text", fallback_title=title)
+        return await self._ingest(text.encode("utf-8"), request, kind=kind, fallback_title=title)
 
     async def submit_text(
         self,

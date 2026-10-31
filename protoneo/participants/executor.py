@@ -50,7 +50,7 @@ from protoneo.store import Store
 from protoneo.tools.base import Tool, ToolContext
 from protoneo.tools.registry import ToolRegistry
 
-__all__ = ["TurnContext", "TurnExecutor", "attempt_seed", "parse_output"]
+__all__ = ["TurnContext", "TurnExecutor", "attempt_seed", "check_output", "parse_output"]
 
 
 @dataclass(frozen=True)
@@ -124,7 +124,7 @@ class TurnExecutor:
 
     async def execute(self, req: TurnRequest, ctx: TurnContext) -> TurnOutcome:
         if ctx.participant.kind == "human":
-            raise NotImplementedError("human turns arrive with S2.07")
+            raise ValueError("a human turn is answered through RunService.respond_human")
         if ctx.participant.participant_id != req.participant_id:
             raise ValueError(
                 f"request is for {req.participant_id!r}, context for "
@@ -144,6 +144,16 @@ class TurnExecutor:
             raise ConfidentialityViolation(
                 f"confidential runs use only local or LAN models: {problem}", problems=[problem]
             )
+
+
+def check_output(llm: LLMGateway, req: TurnRequest, ctx: TurnContext, output: Any) -> TurnOutcome:
+    """An answer that did not come from a model, such as a human's structured response,
+    checked exactly like a model's: contract, interpretation, validation and citations."""
+    turn = _Turn(llm, req, ctx)
+    turn.attempts = 1
+    turn.violations, turn.events = turn._check(json.dumps(output))
+    turn.transcript.record_attempt(1, turn.violations, None)
+    return turn._finish("failed" if turn.violations else "accepted")
 
 
 class _Turn:

@@ -94,7 +94,7 @@ def system_rows(drafts: Sequence[LedgerEventDraft]) -> list[LedgerRow]:
     ]
 
 
-def _turn_row(run_id: str, step_index: int, req: TurnRequest, **fields: Any) -> TurnRow:
+def _turn_row(run_id: str, step_index: int | None, req: TurnRequest, **fields: Any) -> TurnRow:
     return TurnRow(
         run_id=run_id,
         turn_id=req.turn_id,
@@ -117,6 +117,8 @@ async def insert_step(
     *,
     protocol_path: str,
     as_of_seq: int,
+    human_wait: str = "block",
+    human_deadline: str | None = None,
 ) -> None:
     """The step row (status ``running``) and one pending turn row per request."""
     plan = [to_plain(r) for r in requests]
@@ -131,6 +133,8 @@ async def insert_step(
                 plan=plan,
                 status="running",
                 created_at=now_iso(),
+                human_wait=human_wait,
+                human_deadline=human_deadline,
             ),
         )
         for req in requests:
@@ -152,7 +156,7 @@ async def insert_step(
 async def set_turn_status(
     store: Store, run_id: str, step_index: int, req: TurnRequest, status: str
 ) -> None:
-    """Move a turn to ``running`` or ``skipped`` without touching its results."""
+    """Move a turn to ``running``, ``awaiting_human`` or ``skipped`` without its results."""
     finished = now_iso() if status == "skipped" else None
     async with store.tx() as tx:
         await store.turns.upsert(
@@ -160,7 +164,7 @@ async def set_turn_status(
         )
 
 
-def _turn_data(req: TurnRequest, step_index: int) -> dict[str, Any]:
+def _turn_data(req: TurnRequest, step_index: int | None) -> dict[str, Any]:
     return {
         "turn_id": req.turn_id,
         "participant_id": req.participant_id,
@@ -175,7 +179,7 @@ async def commit_turn(
     events: EventService,
     store: Store,
     run_id: str,
-    step_index: int,
+    step_index: int | None,
     req: TurnRequest,
     outcome: TurnOutcome,
     gate: BudgetGate,

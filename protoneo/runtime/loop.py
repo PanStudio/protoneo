@@ -15,15 +15,16 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from typing import Protocol
 
 from pydantic import BaseModel
 
-from protoneo.core.clock import now_iso
+from protoneo.core.clock import now, now_iso, to_iso
 from protoneo.core.errors import NotFound
 from protoneo.core.events import (
+    HUMAN_TURN_AWAITING,
     RUN_CANCELLED,
     RUN_COMPLETED,
     RUN_FAILED,
@@ -35,15 +36,17 @@ from protoneo.core.spec import RunSpec, Span, Usage
 from protoneo.core.turns import TurnKind, TurnRequest
 from protoneo.ledger.reducer import reduce
 from protoneo.participants.executor import TurnContext
+from protoneo.participants.human import human_task
 from protoneo.participants.outcome import TurnOutcome
 from protoneo.policy.base import Policy
 from protoneo.protocols.aggregate import aggregate_decisions, chair_decisions_from
 from protoneo.protocols.base import Protocol as SchedulingProtocol
-from protoneo.protocols.base import Stop
+from protoneo.protocols.base import Step, Stop
 from protoneo.protocols.registry import ProtocolRegistry
 from protoneo.protocols.state import RunState, StepSummary, TurnSummary
 from protoneo.runtime.budget import BudgetGate, budget_exceeded
 from protoneo.runtime.commit import (
+    _turn_row,
     commit_system_events,
     commit_turn,
     commit_turn_error,
@@ -145,11 +148,16 @@ class RunLoop:
         self.deps = deps
         self.run_id = run_id
         self.store = deps.store
+        self.wake_at: datetime | None = None
+        """When the loop stopped to wait for humans until a deadline, that deadline."""
 
     async def run(self) -> None:
         run = await require_run(self.store, self.run_id)
         if run.status in ("created", "queued"):
             await self._mark_started()
+        elif run.status == "awaiting_human":
+            async with self.store.tx() as tx:
+                await self.store.runs.update_status(tx, self.run_id, "running")
         elif run.status != "running":
             return
         run = await require_run(self.store, self.run_id)
@@ -175,6 +183,10 @@ class RunLoop:
         """Run one step. False when the run has stopped."""
         state = await load_run_state(self.store, self.run_id)
         latest = state.latest_step()
+        if latest is not None:
+            waiting = [t for t in state.step_turns(latest) if t.status == "awaiting_human"]
+            if waiting:
+                return await self._skip_or_wait(latest.step_index, [t.turn_id for t in waiting])
         requests = await self._open_requests(state, latest)
         if latest is not None and requests:
             step_index = latest.step_index
@@ -193,15 +205,49 @@ class RunLoop:
             await insert_step(
                 self.deps.events, self.store, self.run_id, step_index, requests,
                 protocol_path=decision.protocol_path, as_of_seq=state.ledger.seq,
+                human_wait=decision.human_wait, human_deadline=_deadline(decision),
             )  # fmt: skip
         gate = BudgetGate(self.spec.budget, state.usage, self.started_at)
         await self._execute(state, step_index, requests, gate)
+        if gate.tripped is None and await self._awaiting(step_index):
+            return True  # the next pass waits for the humans; the step stays open
         await self._close_step(step_index, gate.tripped)
         if gate.tripped is not None:
             state = await load_run_state(self.store, self.run_id)
             await self._finish(state, Stop(reason="budget", detail=gate.tripped))
             return False
         return True
+
+    async def _awaiting(self, step_index: int) -> bool:
+        turns = await self.store.turns.list_for_run(self.run_id)
+        return any(t.step_index == step_index and t.status == "awaiting_human" for t in turns)
+
+    async def _skip_or_wait(self, step_index: int, waiting: list[str]) -> bool:
+        """Skip the open human turns of a ``skip_after`` step past its deadline (True:
+        continue), or stop the loop until a human answers or the deadline (False)."""
+        row = await self.store.steps.get(self.run_id, step_index)
+        deadline = (
+            datetime.fromisoformat(row.human_deadline)
+            if row is not None and row.human_wait == "skip_after" and row.human_deadline
+            else None
+        )
+        if row is not None and deadline is not None and now() >= deadline:
+            plan = {p["turn_id"]: TurnRequest.model_validate(p) for p in row.plan}
+            for turn_id in waiting:
+                await set_turn_status(self.store, self.run_id, step_index, plan[turn_id], "skipped")
+            return True
+        self.wake_at = deadline
+        async with self.store.tx() as tx:
+            await self.store.runs.update_status(tx, self.run_id, "awaiting_human")
+        return False
+
+    async def _await_human(self, step_index: int, req: TurnRequest, ctx: TurnContext) -> None:
+        """Open a human turn: status ``awaiting_human`` and the task for the UI."""
+        async with self.deps.events.tx() as etx:
+            await self.store.turns.upsert(
+                etx.tx, _turn_row(self.run_id, step_index, req, status="awaiting_human")
+            )
+            await etx.emit(self.run_id, HUMAN_TURN_AWAITING, human_task(req, ctx))
 
     async def _open_requests(
         self, state: RunState, latest: StepSummary | None
@@ -218,48 +264,70 @@ class RunLoop:
     async def _execute(
         self, state: RunState, step_index: int, requests: Sequence[TurnRequest], gate: BudgetGate
     ) -> None:
-        sem = asyncio.Semaphore(self.spec.budget.max_concurrency)
+        """Run the step's turns concurrently and commit them in plan order.
 
-        async def one(req: TurnRequest) -> None:
-            async with sem:
-                if not gate.admit():
-                    await set_turn_status(self.store, self.run_id, step_index, req, "skipped")
-                    return
-                try:
-                    await self._turn(state, step_index, req, gate)
-                finally:
+        Committing in completion order would make the ledger order, and so every
+        later prompt, depend on model latency; a run could not replay exactly
+        from its seed plus a cassette (rule 14). A finished turn therefore waits
+        for the turns planned before it, outside the concurrency limit.
+        """
+        sem = asyncio.Semaphore(self.spec.budget.max_concurrency)
+        done = [asyncio.Event() for _ in requests]
+
+        async def one(index: int, req: TurnRequest) -> None:
+            admitted = False
+            try:
+                async with sem:
+                    admitted = gate.admit()
+                    if not admitted:
+                        await set_turn_status(self.store, self.run_id, step_index, req, "skipped")
+                        return
+                    commit = await self._turn(state, step_index, req, gate)
+                if index:
+                    await done[index - 1].wait()
+                await commit()
+            finally:
+                # The gate counts a turn in flight until its usage is committed.
+                if admitted:
                     gate.release()
+                done[index].set()
 
         try:
             async with asyncio.TaskGroup() as group:
-                for req in requests:
-                    group.create_task(one(req))
+                for index, req in enumerate(requests):
+                    group.create_task(one(index, req))
         except ExceptionGroup as group_error:
             # Surface the first failure (a commit fault, say) rather than the wrapper.
             raise group_error.exceptions[0] from group_error
 
     async def _turn(
         self, state: RunState, step_index: int, req: TurnRequest, gate: BudgetGate
-    ) -> None:
+    ) -> Callable[[], Awaitable[object]]:
+        """Execute ``req`` and return the call that commits its outcome or its error."""
         deps = self.deps
-        await set_turn_status(self.store, self.run_id, step_index, req, "running")
         ctx = TurnContext(
             run_id=self.run_id, spec=self.spec,
             participant=self.spec.participant(req.participant_id),
             ledger=state.ledger, spans=self.spans, store=self.store, policy=self.policy,
             tools=deps.tools, on_token=partial(deps.tokens.publish, req.turn_id),
         )  # fmt: skip
+        if ctx.participant.kind == "human":
+            await self._await_human(step_index, req, ctx)
+            return _nothing
+        await set_turn_status(self.store, self.run_id, step_index, req, "running")
         try:
             outcome = await deps.runner.execute(req, ctx)
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
-            await commit_turn_error(
-                deps.events, self.store, self.run_id, step_index, req, error, gate
-            )
-            return
+            return partial(
+                commit_turn_error, deps.events, self.store, self.run_id, step_index, req, error,
+                gate,
+            )  # fmt: skip
         finally:
             deps.tokens.close(req.turn_id)
-        await commit_turn(deps.events, self.store, self.run_id, step_index, req, outcome, gate)
+        return partial(
+            commit_turn, deps.events, self.store, self.run_id, step_index, req, outcome, gate
+        )
 
     async def _close_step(self, step_index: int, tripped: str | None) -> None:
         status = "completed" if tripped is None else "stopped"
@@ -291,3 +359,13 @@ class RunLoop:
             await etx.emit(self.run_id, RUN_STOPPED, data)
             decisions = [r.event_id for r in stored]
             await etx.emit(self.run_id, closing, data | {"decisions": decisions})
+
+
+async def _nothing() -> None:
+    """The commit of a human turn at dispatch: its answer commits through respond_human."""
+
+
+def _deadline(step: Step) -> str | None:
+    if step.human_wait != "skip_after" or step.human_timeout_s is None:
+        return None
+    return to_iso(now() + timedelta(seconds=step.human_timeout_s))
