@@ -39,6 +39,7 @@ export interface Participant {
   role: string
   kind: string
   model: string | null
+  capabilities: string[]
 }
 
 export interface RunInfo {
@@ -212,7 +213,13 @@ export function participantsFromSpec(spec: unknown): Participant[] {
   return list(obj(spec).participants).map((raw) => {
     const o = obj(raw)
     const participantId = str(o.participant_id)
-    return { participantId, role: str(o.role, participantId), kind: str(o.kind, 'ai'), model: strOrNull(o.model) }
+    return {
+      participantId,
+      role: str(o.role, participantId),
+      kind: str(o.kind, 'ai'),
+      model: strOrNull(o.model),
+      capabilities: strings(o.capabilities),
+    }
   })
 }
 
@@ -345,6 +352,29 @@ export function formatValue(value: unknown): string {
   if (typeof value === 'string') return value
   if (typeof value === 'number') return Number.isInteger(value) ? String(value) : value.toFixed(2)
   return JSON.stringify(value)
+}
+
+/** Humans who may speak in an intervention, the run's chair first. The server
+ *  takes any human participant; with none, interventions are refused. */
+export function interventionSpeakers(participants: readonly Participant[]): Participant[] {
+  const humans = participants.filter((p) => p.kind === 'human')
+  const isChair = (p: Participant) => p.role.toLowerCase() === 'chair' || p.capabilities.includes('moderate')
+  return [...humans.filter(isChair), ...humans.filter((p) => !isChair(p))]
+}
+
+/** The run's clerk reads free-text human answers; without one only structured answers work. */
+export function hasClerk(participants: readonly Participant[]): boolean {
+  return participants.some((p) => p.kind === 'ai' && p.capabilities.includes('clerk'))
+}
+
+export type InterventionKind = 'note' | 'question' | 'challenge'
+
+export interface InterventionDraft {
+  text: string
+  kind: InterventionKind
+  targets: string[]
+  addressedTo: string[]
+  participantId: string
 }
 
 /** What a console emits when a citation is clicked: the citing event and its citation. */

@@ -72,4 +72,24 @@ export const apps: AppRegistry = [
       },
     ],
   },
+  {
+    name: 'decision',
+    navLabel: 'Decide',
+    icon: 'scale',
+    links: [
+      { label: 'Decisions', to: '/decision', icon: 'scale' },
+      { label: 'New decision', to: '/decision/new', icon: 'plus' },
+    ],
+    home: () => import('./decision/DecisionHomePanel.vue'),
+    routes: [
+      { path: '/decision', name: 'decision-list', component: () => import('./decision/DecisionList.vue') },
+      { path: '/decision/new', name: 'decision-new', component: () => import('./decision/DecisionNew.vue') },
+      {
+        path: '/decision/runs/:runId',
+        name: 'decision-run',
+        component: () => import('./decision/DecisionRunPage.vue'),
+        props: (route) => ({ runId: String(route.params.runId) }),
+      },
+    ],
+  },
 ]

@@ -25,6 +25,8 @@ export interface LaunchInput {
   role: JobRole
   title?: string
   policyAck?: PolicyAck
+  /** 1 runs one panel; 2 to 8 run an ensemble of that many varied panels. */
+  panels?: number
 }
 
 export const useReviewStore = defineStore('app-review', () => {
@@ -79,7 +81,7 @@ export const useReviewStore = defineStore('app-review', () => {
         program_id: input.programId,
         role: input.role,
         seed: 0,
-        panels: 1,
+        panels: input.panels ?? 1,
         ...(input.title ? { title: input.title } : {}),
         ...(input.policyAck ? { policy_ack: input.policyAck } : {}),
       },

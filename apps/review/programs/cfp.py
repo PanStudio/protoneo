@@ -56,12 +56,21 @@ _EMPHASIS = re.compile(r"\*+")
 async def load_cfp(ref: str, *, transport: httpx.AsyncBaseTransport | None = None) -> str:
     """The CFP at ``ref`` (an http(s) URL or a file) as light Markdown."""
     if ref.startswith(("http://", "https://")):
-        async with httpx.AsyncClient(
-            transport=transport, follow_redirects=True, timeout=30
-        ) as client:
-            resp = await client.get(ref)
+        try:
+            async with httpx.AsyncClient(
+                transport=transport, follow_redirects=True, timeout=30
+            ) as client:
+                resp = await client.get(ref)
+        except httpx.HTTPError as exc:
+            raise ValidationFailed(
+                f"could not fetch the CFP {ref}: {type(exc).__name__}",
+                errors=[f"cfp_url: unreachable ({type(exc).__name__})"],
+            ) from exc
         if resp.status_code != 200:
-            raise ValidationFailed(f"fetching the CFP {ref} returned HTTP {resp.status_code}")
+            raise ValidationFailed(
+                f"fetching the CFP {ref} returned HTTP {resp.status_code}",
+                errors=[f"cfp_url: HTTP {resp.status_code}"],
+            )
         is_html = "html" in resp.headers.get("content-type", "") or "<html" in resp.text[:2000]
         return html_to_text(resp.text) if is_html else resp.text
     path = Path(ref).expanduser()

@@ -7,10 +7,10 @@ import './run.css'
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../api/problem'
 import { useRunStore, type RunAction, type RunStore } from '../stores/run'
-import type { CitationSelection, LedgerEntry } from './adapters'
+import { hasClerk, type CitationSelection, type LedgerEntry } from './adapters'
 import CruxList from './CruxList.vue'
 import { roster as makeRoster, stopReasonText } from './display'
-import HumanTurnForm from './HumanTurnForm.vue'
+import HumanTurnPanel from './HumanTurnPanel.vue'
 import InterventionBox from './InterventionBox.vue'
 import LedgerTable from './LedgerTable.vue'
 import RunControls from './RunControls.vue'
@@ -108,35 +108,8 @@ async function openTurn(turnId: string): Promise<void> {
   }
 }
 
-// Human turns: load each awaiting turn's contract, then submit the response.
-const human = reactive<Record<string, { submitting: boolean; error: string | null; loadError: string | null }>>({})
-
-watch(
-  () => s.value.awaitingHuman.map((t) => t.turnId),
-  (ids) => {
-    for (const turnId of ids) {
-      if (human[turnId]) continue
-      human[turnId] = { submitting: false, error: null, loadError: null }
-      s.value.loadTurn(turnId).catch((cause: unknown) => {
-        human[turnId]!.loadError = cause instanceof ApiError ? cause.message : String(cause)
-      })
-    }
-  },
-  { immediate: true },
-)
-
-async function respond(turnId: string, payload: Record<string, unknown>): Promise<void> {
-  const state = human[turnId]!
-  state.submitting = true
-  state.error = null
-  try {
-    await s.value.respond(turnId, payload)
-  } catch (cause) {
-    state.error = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
-  } finally {
-    state.submitting = false
-  }
-}
+const waitingIds = computed(() => new Set(s.value.awaitingHuman.map((t) => t.turnId)))
+const clerk = computed(() => hasClerk(s.value.participants))
 
 function act(action: RunAction): void {
   void s.value.control(action)
@@ -165,24 +138,22 @@ function selectEvent(eventId: string): void {
     <p v-if="s.run?.error" class="pn-error">{{ s.run.error }}</p>
     <p v-if="s.actionError" class="pn-error" role="alert">{{ s.actionError.message }}</p>
 
-    <section v-for="turn in s.awaitingHuman" :key="turn.turnId" class="pn-panel human">
-      <h2>{{ people.label(turn.participantId) }} is up: {{ turn.kind }}</h2>
-      <p v-if="human[turn.turnId]?.loadError" class="pn-error">{{ human[turn.turnId]!.loadError }}</p>
-      <HumanTurnForm
-        v-else-if="s.turnDetails[turn.turnId]?.responseSchema"
-        :schema="s.turnDetails[turn.turnId]!.responseSchema!"
-        :submitting="human[turn.turnId]?.submitting"
-        :error="human[turn.turnId]?.error"
-        @submit="respond(turn.turnId, $event)"
-      />
-      <p v-else-if="s.turnDetails[turn.turnId]" class="pn-muted">This turn has no response contract to fill in.</p>
-      <p v-else class="pn-muted">Loading the response form.</p>
-    </section>
+    <HumanTurnPanel
+      v-for="turn in s.awaitingHuman"
+      :key="turn.turnId"
+      :turn-id="turn.turnId"
+      :who="people.label(turn.participantId)"
+      :color="people.color(turn.participantId)"
+      :kind="turn.kind"
+      :task="s.feed.humanTasks[turn.turnId] ?? null"
+      :clerk="clerk"
+      :send="(payload) => s.respond(turn.turnId, payload)"
+    />
 
     <div class="grid">
       <StepRail class="rail" :steps="s.steps" :roster="people" :ledger="s.ledger" :selected="detail.turnId" @open="openTurn" />
       <div class="main">
-        <section v-if="now" class="now" aria-label="Speaking now">
+        <section v-if="now && !waitingIds.has(now.turnId)" class="now" aria-label="Speaking now">
           <div class="who">
             <span class="dot" :style="{ background: people.color(now.participantId) }" />
             <b :style="{ color: people.color(now.participantId) }">{{ people.label(now.participantId) }}</b>
@@ -224,6 +195,8 @@ function selectEvent(eventId: string): void {
         <InterventionBox
           v-if="!s.isTerminal"
           :participants="s.participants"
+          :ledger="s.ledger"
+          :roster="people"
           :send="s.intervene"
           :enabled="interventions"
         />
@@ -272,10 +245,6 @@ function selectEvent(eventId: string): void {
 .conn[data-state='reconnecting'],
 .conn[data-state='unauthorized'] {
   color: var(--pn-warn);
-}
-
-.human {
-  border-color: var(--pn-warn);
 }
 
 .grid {

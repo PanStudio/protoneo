@@ -11,7 +11,7 @@ import PField from '../../../kernel/ui/PField.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
 import { formatDuration } from '../../../kernel/ui/status'
-import { baseLine, importProblems, programIdProblem, type ImportProblems } from './importing'
+import { baseLine, cfpUrlProblem, importProblems, programIdProblem, type ImportProblems } from './importing'
 import { useProgramsStore } from './store'
 
 const programs = useProgramsStore()
@@ -22,6 +22,8 @@ const name = ref('')
 const formText = ref('')
 const formFile = ref<string | null>(null)
 const cfpText = ref('')
+const cfpMode = ref<'text' | 'url'>('text')
+const cfpUrl = ref('')
 const base = ref('adaptive_venue')
 const touched = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -32,7 +34,8 @@ let timer: ReturnType<typeof setInterval> | undefined
 
 const bases = computed(() => programs.all.filter((p) => p.source === 'built_in' && p.kind === 'venue'))
 const idProblem = computed(() => programIdProblem(programId.value, programs.all.map((p) => p.program_id)))
-const canSubmit = computed(() => !idProblem.value && formText.value.trim().length > 0 && !busy.value)
+const urlProblem = computed(() => (cfpMode.value === 'url' ? cfpUrlProblem(cfpUrl.value.trim()) : null))
+const canSubmit = computed(() => !idProblem.value && !urlProblem.value && formText.value.trim().length > 0 && !busy.value)
 
 async function readForm(e: Event): Promise<void> {
   const input = e.target as HTMLInputElement
@@ -56,12 +59,15 @@ async function submit(): Promise<void> {
       program_id: programId.value,
       form_text: formText.value,
       base: base.value,
-      ...(cfpText.value.trim() ? { cfp_text: cfpText.value } : {}),
+      ...(cfpMode.value === 'text' && cfpText.value.trim() ? { cfp_text: cfpText.value } : {}),
+      ...(cfpMode.value === 'url' && cfpUrl.value.trim() ? { cfp_url: cfpUrl.value.trim() } : {}),
       ...(name.value.trim() ? { name: name.value.trim() } : {}),
     })
     await router.push({ name: 'review-program', params: { programId: p.program_id } })
   } catch (cause) {
     problems.value = cause instanceof ApiError ? importProblems(cause) : { fields: {}, general: String(cause) }
+    if (cause instanceof ApiError && cause.status >= 500 && cfpMode.value === 'url' && cfpUrl.value.trim() && !problems.value.fields.cfp_url)
+      problems.value.fields.cfp_url = 'The server may not have reached this address. Try again, or paste the call\'s text instead.'
     await nextTick()
     document.querySelector('.import [role="alert"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   } finally {
@@ -107,9 +113,16 @@ onBeforeUnmount(() => clearInterval(timer))
 
       <section>
         <h2>Call for papers</h2>
-        <p class="pn-muted lead">Paste the call's text. The import reads the page limit, anonymity and reference rules, topics and what the committee assesses. Fetching a CFP by URL is available from the command line only.</p>
-        <PField v-slot="{ id }" label="CFP text" optional :error="problems.fields.cfp_text">
+        <p class="pn-muted lead">The import reads the page limit, anonymity and reference rules, topics and what the committee assesses. Paste the call's text, or give its address and the server fetches it and keeps the address as the program's origin.</p>
+        <div class="modes" role="radiogroup" aria-label="How to give the call for papers">
+          <label :class="['pn-choice', { 'is-selected': cfpMode === 'text' }]"><input v-model="cfpMode" type="radio" value="text" name="cfp" :disabled="busy" /><b>Paste text</b></label>
+          <label :class="['pn-choice', { 'is-selected': cfpMode === 'url' }]"><input v-model="cfpMode" type="radio" value="url" name="cfp" :disabled="busy" /><b>From a web address</b></label>
+        </div>
+        <PField v-if="cfpMode === 'text'" v-slot="{ id }" label="CFP text" optional :error="problems.fields.cfp_text ?? problems.fields.cfp_url">
           <textarea :id="id" v-model="cfpText" class="pn-input" rows="8" :disabled="busy" />
+        </PField>
+        <PField v-else v-slot="{ id }" label="CFP address" optional hint="The server fetches this page when you import." :error="problems.fields.cfp_url ?? problems.fields.cfp_text ?? urlProblem">
+          <input :id="id" v-model="cfpUrl" class="pn-input" type="url" inputmode="url" placeholder="https://" spellcheck="false" autocomplete="off" :disabled="busy" />
         </PField>
       </section>
 
@@ -128,7 +141,7 @@ onBeforeUnmount(() => clearInterval(timer))
       <div class="go">
         <PButton variant="primary" size="lg" type="submit" icon="upload" :loading="busy" :disabled="busy">Import as draft</PButton>
         <p v-if="busy" class="progress" role="status">
-          <PStatus status="running" :label="`Reading the form with a model, ${formatDuration(elapsed)}`" />
+          <PStatus status="running" :label="`${cfpMode === 'url' && cfpUrl.trim() ? 'Fetching the call and reading' : 'Reading'} the form with a model, ${formatDuration(elapsed)}`" />
           <span class="pn-faint">This usually takes under a minute. Keep this page open.</span>
         </p>
       </div>
@@ -178,6 +191,18 @@ h2 {
 .mono-area {
   font-family: var(--pn-font-mono);
   font-size: var(--pn-text-sm);
+}
+
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.modes .pn-choice {
+  align-items: center;
+  flex: 1 1 200px;
+  max-width: 320px;
 }
 
 .bases {

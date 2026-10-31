@@ -25,7 +25,16 @@ const filtered = computed(() => !!(filters.app || filters.status))
 
 function apply(): void {
   void runs.load({ app: filters.app || undefined, status: filters.status || undefined })
+  void runs.loadWaiting()
 }
+
+function showWaiting(): void {
+  filters.status = 'awaiting_human'
+  filters.app = ''
+  apply()
+}
+
+const waitingCount = computed(() => `${runs.waiting.length}${runs.waitingMore ? '+' : ''}`)
 
 async function resume(runId: string): Promise<void> {
   const store = useRunStore(runId)
@@ -59,6 +68,15 @@ onMounted(() => {
       </select>
     </div>
 
+    <div v-if="runs.waiting.length && filters.status !== 'awaiting_human'" class="waiting" role="status">
+      <span class="dot" aria-hidden="true" />
+      <span>
+        <b>{{ waitingCount }} {{ runs.waiting.length === 1 && !runs.waitingMore ? 'run is' : 'runs are' }} waiting for a human answer.</b>
+        The deliberation continues once the waiting turn is answered.
+      </span>
+      <PButton size="sm" @click="showWaiting">Show them</PButton>
+    </div>
+
     <PEmpty v-if="runs.status === 'error'" title="Could not load runs" tone="bad" icon="alert">
       {{ runs.error?.message }}
       <template #actions><PButton size="sm" @click="apply">Retry</PButton></template>
@@ -73,7 +91,7 @@ onMounted(() => {
           <tr><th>Run</th><th>App</th><th>State</th><th class="r">Tokens</th><th class="r">Time</th><th class="r">Started</th><th /></tr>
         </thead>
         <tbody>
-          <tr v-for="r in runs.items" :key="r.runId" class="is-link" @click="router.push({ name: 'run', params: { runId: r.runId } })">
+          <tr v-for="r in runs.items" :key="r.runId" :class="['is-link', { wait: r.status === 'awaiting_human' }]" @click="router.push({ name: 'run', params: { runId: r.runId } })">
             <td class="t">
               <RouterLink :to="{ name: 'run', params: { runId: r.runId } }" @click.stop>{{ r.title || r.runId }}</RouterLink>
               <span class="pn-mono pn-faint id">{{ r.runId }}</span>
@@ -86,7 +104,10 @@ onMounted(() => {
             <td class="r pn-mono">{{ formatTokens(num(r.usage.total_tokens)) }}</td>
             <td class="r pn-mono">{{ formatDuration(num(r.usage.wall_seconds)) }}</td>
             <td class="r pn-faint">{{ formatWhen(r.createdAt) }}</td>
-            <td class="r"><PButton v-if="r.status === 'paused'" size="sm" icon="play" @click.stop="resume(r.runId)">Resume</PButton></td>
+            <td class="r">
+              <PButton v-if="r.status === 'paused'" size="sm" icon="play" @click.stop="resume(r.runId)">Resume</PButton>
+              <PButton v-else-if="r.status === 'awaiting_human'" size="sm" variant="primary" :to="{ name: 'run', params: { runId: r.runId } }" @click.stop>Answer</PButton>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -96,6 +117,34 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.waiting {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--pn-warn);
+  border-left-width: 3px;
+  background: var(--pn-warn-soft);
+  font-size: 13px;
+}
+
+.waiting > span:nth-child(2) {
+  flex: 1 1 260px;
+}
+
+.waiting .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pn-warn);
+}
+
+tr.wait td:first-child {
+  box-shadow: inset 3px 0 0 var(--pn-warn);
+}
+
 .filters {
   display: flex;
   gap: 8px;

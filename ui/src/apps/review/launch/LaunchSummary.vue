@@ -11,6 +11,7 @@ const props = defineProps<{
   program: string
   role: string
   count: number
+  panels: number
   defaultTitle: string | null
   blocker: string | null
   notes: string[]
@@ -49,8 +50,13 @@ const label = computed(() => (props.count > 1 ? `Start ${props.count} reviews` :
       <dd>{{ program }}</dd>
       <dt>Role</dt>
       <dd>{{ role }}</dd>
+      <dt>Panels</dt>
+      <dd>{{ panels === 1 ? 'One panel' : `Ensemble of ${panels} panels` }}</dd>
       <dt>Time</dt>
-      <dd v-if="estimate">About {{ formatDuration(estimate.median) }} each, the median of {{ estimate.n }} finished {{ estimate.n === 1 ? 'review' : 'reviews' }} here</dd>
+      <dd v-if="estimate">
+        About {{ formatDuration(estimate.median * panels) }}{{ count > 1 ? ' each' : '' }}<template v-if="panels > 1"> ({{ panels }} × {{ formatDuration(estimate.median) }})</template>,
+        from the median of {{ estimate.n }} finished {{ estimate.n === 1 ? 'review' : 'reviews' }} here
+      </dd>
       <dd v-else class="pn-faint">No finished review yet to estimate from</dd>
     </dl>
     <p v-for="n in notes" :key="n" class="note pn-muted">{{ n }}</p>

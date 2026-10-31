@@ -25,6 +25,6 @@ function openCitation(selection: CitationSelection): void {
       <span v-if="run.run?.app">{{ run.run.app }}</span>
       <span>{{ run.participants.length }} participants · {{ run.criteria.length }} criteria</span>
     </template>
-    <RunConsole :run-id="runId" ledger @citation="openCitation" />
+    <RunConsole :run-id="runId" ledger interventions @citation="openCitation" />
   </PPage>
 </template>
