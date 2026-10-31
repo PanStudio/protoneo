@@ -145,12 +145,16 @@ async def open_harness(
     async def spans_for(ids: list[str]) -> list[Span]:
         return [s for i in ids for s in await sources.spans(i)]
 
+    async def ingest_text(text: str, title: str) -> list[Span]:
+        row = await sources.ingest_text(text, title=title, kind="transcript")
+        return await sources.spans(row.source_id)
+
     events = EventService(store)
     tokens = TokenHub()
     svc = RunService(
         store, llm=llm, policies={"generic": GenericPolicy()}, protocols=default_registry(),
         tools=tools or default_tool_registry(), events=events, tokens=tokens,
-        spans_for=spans_for,
+        spans_for=spans_for, ingest_text=ingest_text,
     )  # fmt: skip
     return Harness(store, sources, events, tokens, svc, source_id)
 

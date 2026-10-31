@@ -11,7 +11,7 @@ import json
 from collections import Counter
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 
 from protoneo.api.v1.schemas import (
     Accepted,
@@ -161,17 +161,11 @@ def runs_router(ctx: KernelContext) -> APIRouter:
     @router.post("/runs/{id}/turns/{turn_id}/response")
     async def respond_to_turn(run_id: RunId, turn_id: str, body: dict[str, Any]) -> TurnSummary:
         """Answer a human turn that awaits a response."""
-        try:
-            return await ctx.runs.respond_human(run_id, turn_id, body)
-        except NotImplementedError as exc:
-            raise HTTPException(501, "human turns are not available yet") from exc
+        return await ctx.runs.respond_human(run_id, turn_id, body)
 
     @router.post("/runs/{id}/interventions")
     async def intervene(run_id: RunId, body: InterventionRequest) -> LedgerEvent:
         """Add a human intervention to the run's ledger."""
-        try:
-            return await ctx.runs.intervene(run_id, body)
-        except NotImplementedError as exc:
-            raise HTTPException(501, "interventions are not available yet") from exc
+        return await ctx.runs.intervene(run_id, body)
 
     return router

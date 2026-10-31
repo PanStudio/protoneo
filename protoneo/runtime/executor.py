@@ -22,7 +22,7 @@ __all__ = ["RECOVERABLE_STATUSES", "Executor", "InProcessExecutor"]
 
 log = logging.getLogger(__name__)
 
-RECOVERABLE_STATUSES: tuple[str, ...] = ("queued", "running")
+RECOVERABLE_STATUSES: tuple[str, ...] = ("queued", "running", "awaiting_human")
 
 RunFn = Callable[[str], Awaitable[None]]
 CrashFn = Callable[[str, Exception], Awaitable[None]]

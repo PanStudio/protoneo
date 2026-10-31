@@ -101,7 +101,6 @@ class KernelContext:
             stack.push_async_callback(self.logins.close)
 
 
-
 async def open_kernel(
     *,
     policies: Mapping[str, Policy],
@@ -275,11 +274,17 @@ def _wire(
     async def spans_for(source_ids: list[str]) -> list[Span]:
         return [span for sid in source_ids for span in await sources.spans(sid)]
 
+    async def ingest_transcript(text: str, title: str) -> list[Span]:
+        row = await sources.ingest_text(text, title=title, kind="transcript")
+        if row.status != "ready":
+            raise ValidationFailed(f"the transcript {title!r} did not ingest: {row.error}")
+        return await sources.spans(row.source_id)
+
     events, tokens = EventService(store), TokenHub()
     protocols, tools = default_registry(), default_tool_registry()
     runs = RunService(
         store, llm=llm, policies=policies, protocols=protocols, tools=tools, events=events,
-        tokens=tokens, spans_for=spans_for, lineup=lineup,
+        tokens=tokens, spans_for=spans_for, lineup=lineup, ingest_text=ingest_transcript,
     )  # fmt: skip
     return KernelContext(
         home=home, store=store, sources=sources, runs=runs, llm=llm, lineup=lineup,
