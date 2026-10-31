@@ -179,7 +179,7 @@ def lineup_home(tmp_path: Path) -> Path:
 # technical scores the second level and skeptic the second-to-last (2 and 4 on a 1-5
 # scale), so the debate has a crux to work on; other scores take the middle level.
 _SPAN = re.compile(r"^⟦(s\d*:\d+)⟧ (.+)$", re.M)
-_STANCE = re.compile(r"^(e\d+) \|[^|]*\| stance (\w+)=(\d)", re.M)
+_STANCE = re.compile(r"^(e\d+) \|[^|]*\| stance (\w+)=(-?\d+|True|False)\b", re.M)
 _CRITERION = re.compile(r'^- "(\w+)" \(.*\) Values: (.+)\.$', re.M)
 _CHAIR = re.compile(r"exactly one per chair criterion \(([^)]*)\)")
 
@@ -231,9 +231,9 @@ def _assess(req: LLMRequest, pid: str) -> dict[str, Any]:
 
 
 def _synthesize(req: LLMRequest) -> dict[str, Any]:
-    by_crit: dict[str, list[tuple[str, int]]] = {}
+    by_crit: dict[str, list[tuple[str, str]]] = {}
     for event_id, crit, value in _STANCE.findall(_prompt(req)):
-        by_crit.setdefault(crit, []).append((event_id, int(value)))
+        by_crit.setdefault(crit, []).append((event_id, value))
     cruxes = [
         {"text": f"The panel disagrees on {crit}.", "events": [e for e, _ in found],
          "status": "unresolved", "resolution": ""}
