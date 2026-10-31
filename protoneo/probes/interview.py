@@ -236,7 +236,7 @@ class InterviewProbe:
         if visibility != "blind":
             view = LedgerView.build(
                 state, viewer_id=participant_id, visibility=visibility,
-                participants=spec.participants, run_id=run_id, seed=spec.seed,
+                participants=spec.participants, seed=spec.seed,
             )  # fmt: skip
             label = view.label_for(asker)
         req = TurnRequest(

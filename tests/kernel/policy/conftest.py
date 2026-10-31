@@ -84,7 +84,7 @@ def make_view() -> Callable[..., LedgerView]:
     def build(viewer: str = "p_a", visibility: Visibility = "open") -> LedgerView:
         return LedgerView.build(
             STATE, viewer_id=viewer, visibility=visibility, participants=PANEL,
-            run_id="r1", seed=3,
+            seed=3,
         )  # fmt: skip
 
     return build

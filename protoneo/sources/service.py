@@ -30,7 +30,7 @@ from typing import Any, cast
 from protoneo.core.canonical import sha256_hex
 from protoneo.core.clock import now_iso
 from protoneo.core.errors import NotFound, ValidationFailed
-from protoneo.core.ids import new_id
+from protoneo.core.ids import encode_ulid
 from protoneo.core.spec import OutlineEntry, SourceKind, SourceSummary, Span
 from protoneo.sources.parsers import (
     IngestOptions,
@@ -201,7 +201,9 @@ class SourceService:
         parser, parser_version = parser_identity(request.fmt)
         mime = mime_for(request.fmt, request.filename)
         row = SourceRow(
-            source_id=new_id("src"),
+            source_id=source_id_for(
+                self._workspace_id, content_hash, request.options.parse_options_hash()
+            ),
             workspace_id=self._workspace_id,
             kind=kind,
             title=request.options.title or title,
@@ -342,6 +344,18 @@ class SourceService:
             if row is not None and row.status in ("pending", "parsing"):
                 await self._fail(source_id, _Interrupted("the server stopped during parsing"))
         await self._shutdown_pool()
+
+
+def source_id_for(workspace_id: str, content_hash: str, options_hash: str) -> str:
+    """The source ID, derived from the source identity instead of drawn at random.
+
+    Span IDs embed it and prompts quote span IDs, so a random ID would make the
+    same document under the same seed produce different requests in every run,
+    and a run could not replay from a cassette (rule 14). The ULID timestamp is
+    zero; listings order sources by ``created_at``.
+    """
+    digest = sha256_hex(f"{workspace_id}\n{content_hash}\n{options_hash}")
+    return "src_" + encode_ulid(0, int(digest[:20], 16))
 
 
 class _Interrupted(Exception):
