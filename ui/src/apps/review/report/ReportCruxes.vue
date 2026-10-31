@@ -9,10 +9,10 @@ import type { CruxView } from './model'
 defineProps<{ cruxes: readonly CruxView[] }>()
 const record = useRecord()
 
-function camps(values: Record<string, number | null>): { value: number | null; who: string[] }[] {
-  const m = new Map<number | null, string[]>()
+function camps(values: Record<string, number | boolean | null>): { value: number | boolean | null; who: string[] }[] {
+  const m = new Map<number | boolean | null, string[]>()
   for (const [pid, v] of Object.entries(values)) m.set(v, [...(m.get(v) ?? []), pid])
-  return [...m].map(([value, who]) => ({ value, who })).sort((a, b) => (a.value ?? 0) - (b.value ?? 0))
+  return [...m].map(([value, who]) => ({ value, who })).sort((a, b) => Number(a.value ?? 0) - Number(b.value ?? 0))
 }
 </script>
 

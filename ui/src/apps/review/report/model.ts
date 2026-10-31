@@ -17,7 +17,7 @@ export interface CruxView {
   title: string
   spread: number | null
   /** Participant id to value; keys the server sent as role names are resolved. */
-  values: Record<string, number | null>
+  values: Record<string, number | boolean | null>
   eventId: string | null
 }
 
@@ -36,9 +36,9 @@ function toCitation(raw: unknown): LedgerCitation {
   return { spanId: str(o.span_id), eventId: str(o.event_id), quote: typeof o.quote === 'string' ? o.quote : '', status: str(o.status) ?? 'not_checked' }
 }
 
-function byParticipant(raw: unknown, roster: Roster): Record<string, number | null> {
-  const out: Record<string, number | null> = {}
-  for (const [key, v] of Object.entries(obj(raw))) out[roster.resolve(key) ?? key] = num(v)
+function byParticipant(raw: unknown, roster: Roster): Record<string, number | boolean | null> {
+  const out: Record<string, number | boolean | null> = {}
+  for (const [key, v] of Object.entries(obj(raw))) out[roster.resolve(key) ?? key] = typeof v === 'boolean' ? v : num(v)
   return out
 }
 
@@ -60,7 +60,7 @@ export function gridRows(report: Report, criteria: readonly Criterion[], roster:
       values: byParticipant(dists[id], roster),
       decision: has
         ? {
-            value: typeof value === 'number' || typeof value === 'string' ? value : null,
+            value: typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? value : null,
             label: str(d.label),
             method: str(d.method) ?? '',
             eventId: str(d.event_id),

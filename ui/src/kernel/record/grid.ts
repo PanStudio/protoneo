@@ -5,8 +5,9 @@ export interface GridRow {
   min: number
   max: number
   labels: readonly string[]
-  values: Readonly<Record<string, number | null>>
-  decision: { value: number | string | null; label: string | null; method: string; eventId: string | null } | null
+  /** A boolean criterion carries booleans; every other scale carries numbers. */
+  values: Readonly<Record<string, number | boolean | null>>
+  decision: { value: number | string | boolean | null; label: string | null; method: string; eventId: string | null } | null
   contested: boolean
   edited?: boolean
 }

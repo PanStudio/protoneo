@@ -17,19 +17,28 @@ const headLabel = computed(() => {
   if (!r || v === null || v === undefined) return 'Undecided'
   if (r.decision?.label) return r.decision.label
   if (typeof v === 'number' && r.labels.length) return r.labels[Math.round(v - r.min)] ?? String(v)
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No'
   return String(v)
 })
-function range(r: GridRow): [number, number] | null {
-  const v = Object.values(r.values).filter((x): x is number => typeof x === 'number')
-  return v.length ? [Math.min(...v), Math.max(...v)] : null
+/** The lowest and highest score, and the gap as a share of the scale; a yes/no split is the full scale. */
+function range(r: GridRow): { lo: string; hi: string; width: number } | null {
+  const all = Object.values(r.values)
+  const flags = new Set(all.filter((x): x is boolean => typeof x === 'boolean'))
+  if (flags.size > 1) return { lo: 'No', hi: 'Yes', width: 1 }
+  const v = all.filter((x): x is number => typeof x === 'number')
+  if (!v.length) return null
+  const lo = Math.min(...v)
+  const hi = Math.max(...v)
+  return { lo: String(lo), hi: String(hi), width: (hi - lo) / Math.max(1, r.max - r.min) }
 }
 const agreement = computed(() => {
   const open = props.rows.filter((r) => r.contested)
   if (!open.length) return 'The panel left no dispute open.'
-  const widest = [...open].sort((a, b) => (range(b)![1] - range(b)![0]) - (range(a)![1] - range(a)![0]))[0]!
-  const [lo, hi] = range(widest)!
   const n = open.length
-  return `${n} ${n === 1 ? 'dispute stays' : 'disputes stay'} open; the widest is ${widest.title.toLowerCase()}, scored ${lo} to ${hi}.`
+  const lead = `${n} ${n === 1 ? 'dispute stays' : 'disputes stay'} open`
+  const ranged = open.map((r) => ({ r, s: range(r) })).filter((x) => x.s !== null)
+  const widest = ranged.sort((a, b) => b.s!.width - a.s!.width)[0]
+  return widest ? `${lead}; the widest is ${widest.r.title.toLowerCase()}, scored ${widest.s!.lo} to ${widest.s!.hi}.` : `${lead}.`
 })
 
 function draftOf(row: GridRow): string {

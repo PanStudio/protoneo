@@ -11,9 +11,12 @@ import type { GridRow } from './grid'
 defineProps<{ rows: readonly GridRow[]; participants: readonly string[] }>()
 const record = useRecord()
 
-function spread(values: Readonly<Record<string, number | null>>): number | null {
-  const v = Object.values(values).filter((x): x is number => typeof x === 'number')
-  return v.length > 1 ? Math.max(...v) - Math.min(...v) : null
+/** How far apart the panel's scores sit: points on a numeric scale, or a split on a boolean one. */
+function spread(values: Readonly<Record<string, number | boolean | null>>): string {
+  const all = Object.values(values)
+  if (all.some((x) => typeof x === 'boolean')) return new Set(all.filter((x) => typeof x === 'boolean')).size > 1 ? 'yes/no split' : 'no split'
+  const v = all.filter((x): x is number => typeof x === 'number')
+  return `${v.length > 1 ? Math.max(...v) - Math.min(...v) : 0} pt`
 }
 
 function label(row: GridRow): string | null {
@@ -41,7 +44,7 @@ function label(row: GridRow): string | null {
         <tr v-for="r in rows" :key="r.criterionId" :class="{ contested: r.contested }">
           <th scope="row" class="crit">
             {{ r.title }}
-            <span v-if="r.contested" class="flag" :title="`Unresolved: panel scores span ${spread(r.values) ?? 0} points`">open · {{ spread(r.values) ?? 0 }} pt</span>
+            <span v-if="r.contested" class="flag" :title="`Unresolved: panel scores span ${spread(r.values)}`">open · {{ spread(r.values) }}</span>
             <span v-if="r.edited" class="flag edited">edited</span>
           </th>
           <td v-for="p in participants" :key="p" class="cell">
