@@ -7,6 +7,7 @@ from protoneo.core.errors import (
     ContextBudgetExceeded,
     ContractViolation,
     NotFound,
+    ProtoNeoError,
     ValidationFailed,
 )
 from protoneo.core.scale import Scale, ScaleValue
@@ -82,6 +83,7 @@ __all__: list[str] = [
     "OutputContract",
     "ParticipantSpec",
     "Policy",
+    "ProtoNeoError",
     "Protocol",
     "ProtocolSpec",
     "RenderedPrompt",
