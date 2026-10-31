@@ -112,10 +112,14 @@ async def _program_data(
     venue: VenueProfile | None,
     origin: ImportOrigin,
 ) -> dict[str, Any]:
-    """The base program's panel and protocol with the imported criteria, form and venue."""
+    """The base program's panel and protocol with the imported criteria, form and venue.
+    An imported form adds the reviewer report, whose sections the form exporter fills."""
     data = (await ProgramStore(ctx).get(base)).model_dump(mode="json")
+    reports = [*data.get("reports", [])]
+    if "reviewer_report" not in reports:
+        reports.append("reviewer_report")
     data.update(
-        program_id=program_id, name=title, kind="venue", status="draft",
+        program_id=program_id, name=title, kind="venue", status="draft", reports=reports,
         criteria=[c.model_dump(mode="json") for c in criteria],
         review_form=form.model_dump(mode="json"),
         venue=venue.model_dump(mode="json") if venue else None,
