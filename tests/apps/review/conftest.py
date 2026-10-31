@@ -158,6 +158,7 @@ roles:
     skeptic: fast
     novelty: mid
     clarity: light
+    methodology: light
   synthesizer: big
   report_writer: big
 phase_order: [panel, "swap:dyn->big", synthesize, report]
