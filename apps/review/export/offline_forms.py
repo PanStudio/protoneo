@@ -15,7 +15,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
-from apps.review.export.linklings import Fill, LinklingsError, annotate, fill, resolve_option
+from apps.review.linklings import Fill, LinklingsError, annotate, fill, resolve_option
 from apps.review.orchestrate import program_for_run
 from apps.review.programs import FormField, ReviewForm
 from apps.review.reports.author_report import WRITER_ROLE

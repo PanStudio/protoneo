@@ -1,26 +1,35 @@
-"""Linklings offline review files: parse the question layout and fill one submission's block.
+"""Linklings offline review files: the question template for import, and answer filling.
 
 A Linklings offline file holds a preamble and one block per submission, each opened by
 ``<<NEW REVIEW>>``. Lines inside ``<< >>`` are questions or identifying information and
-must not change. Lines starting with ``//`` are comments. A choice is selected by removing
-the ``//`` from exactly one option line, a confirmation by uncommenting its single line,
-and a text answer goes on the blank lines under its question. Filling edits answer lines
-only and keeps the file's own line endings, so the upload parses as the venue expects.
+must not change. Lines starting with ``//`` are comments or options. ``parse_linklings``
+reads the question template of the first block for program import, so reviewer identity
+and submission abstracts never leave the file. ``parse`` and ``fill`` locate every block
+and write answers into one submission's block: a choice by uncommenting one option, a
+confirmation by uncommenting its line, a text answer on the blank lines under its question.
+Filling edits answer lines only and keeps the file's own line endings.
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
+
+from protoneo.sdk import ValidationFailed
 
 __all__ = [
     "Block",
+    "FormQuestion",
+    "LinklingsTemplate",
+    "parse_linklings",
+    "slug",
     "FieldKind",
     "Fill",
     "LinklingsError",
     "Question",
     "annotate",
+    "block_for",
     "fill",
     "parse",
     "resolve_option",
@@ -35,7 +44,7 @@ _LEADING_TOKEN = re.compile(r"^\s*([0-9A-Za-z]+)[.:)\s]")
 FieldKind = Literal["choice", "text", "confirm"]
 
 
-class LinklingsError(ValueError):
+class LinklingsError(ValidationFailed):
     """The file or an answer does not fit the Linklings layout. The message names the spot."""
 
 
@@ -63,7 +72,8 @@ class Block:
     questions: tuple[Question, ...]
 
     def question(self, title: str) -> Question:
-        key = _norm(title)
+        """The question titled ``title``, with or without its ``(required)`` suffix."""
+        key = _norm(_REQUIRED.sub("", title))
         for q in self.questions:
             if _norm(q.title) == key:
                 return q
@@ -235,3 +245,107 @@ def _safe(line: str) -> str:
 
 def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+# Question template for program import
+
+_RULE = re.compile(r"^-{4,}$")
+_ANSWER_GAP = 4
+
+
+@dataclass(frozen=True)
+class FormQuestion:
+    question: str
+    """The title line exactly as it appears inside ``<< >>``."""
+    instructions: str
+    kind: str
+    required: bool
+    options: list[str] = field(default_factory=list)
+
+    @property
+    def title(self) -> str:
+        return _REQUIRED.sub("", self.question).strip()
+
+
+@dataclass(frozen=True)
+class LinklingsTemplate:
+    text: str
+    """The question part of the first review block, as ingested for citations."""
+    questions: list[FormQuestion]
+    guidance: list[str]
+    """Comment lines that precede the questions, such as the scale explanations."""
+
+
+def slug(title: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_")
+    return s if s and s[0].isalpha() else f"q_{s}"
+
+
+def parse_linklings(raw: str) -> LinklingsTemplate:
+    """The question template of a Linklings offline form. Raises ``ValidationFailed``."""
+    text = raw.replace("\r\n", "\n").replace("\r", "\n")
+    blocks = text.split(NEW_REVIEW)
+    if len(blocks) < 2:
+        raise ValidationFailed("not a Linklings offline form: no <<NEW REVIEW>> block")
+    block = blocks[1]
+    start = block.find(QUESTIONS)
+    if start < 0:
+        raise ValidationFailed("the first review block has no <<REVIEW QUESTIONS>> line")
+    template = block[start + len(QUESTIONS) :].strip("\n")
+    items, guidance = _items(template.split("\n"))
+    questions = [_template_question(title, body, opts) for title, body, opts in items]
+    if questions and questions[-1].kind == "text" and not questions[-1].instructions:
+        questions.pop()  # the closing note, such as "Thank you for your review"
+    if not questions:
+        raise ValidationFailed("the review form has no questions")
+    dupes = sorted({q.title for q in questions if [p.title for p in questions].count(q.title) > 1})
+    if dupes:
+        raise ValidationFailed(f"the review form repeats questions: {dupes}")
+    return LinklingsTemplate(text=template.strip() + "\n", questions=questions, guidance=guidance)
+
+
+def _items(lines: list[str]) -> tuple[list[tuple[str, list[str], list[str]]], list[str]]:
+    """``(title, instruction lines, options)`` per ``<< >>`` item, plus leading comments."""
+    items: list[tuple[str, list[str], list[str]]] = []
+    guidance: list[str] = []
+    blank_run, open_item = 0, False
+    i = 0
+    while i < len(lines):
+        line = lines[i].rstrip()
+        if not line.strip():
+            blank_run += 1
+            # A text question leaves several blank lines to answer in; after them a
+            # comment line is free-standing guidance, not an option of that question.
+            if blank_run >= _ANSWER_GAP and items and not items[-1][2]:
+                open_item = False
+        elif line.lstrip().startswith("<<"):
+            inner = [line.lstrip()[2:]]
+            while not inner[-1].rstrip().endswith(">>") and i + 1 < len(lines):
+                i += 1
+                inner.append(lines[i].rstrip())
+            inner[-1] = inner[-1].rstrip()[:-2]
+            parts = [p.strip() for p in inner if p.strip()]
+            if parts:
+                items.append((parts[0], parts[1:], []))
+                open_item = True
+            blank_run = 0
+        elif line.startswith("//"):
+            comment = line[2:].strip()
+            if comment and not _RULE.match(comment):
+                (items[-1][2] if open_item else guidance).append(line[2:].rstrip())
+            blank_run = 0
+        else:
+            blank_run = 0
+        i += 1
+    return items, guidance
+
+
+def _template_question(title: str, body: list[str], options: list[str]) -> FormQuestion:
+    kind = "choice" if len(options) > 1 else "confirm" if options else "text"
+    return FormQuestion(
+        question=title,
+        instructions=" ".join(body),
+        kind=kind,
+        required=bool(_REQUIRED.search(title)),
+        options=options,
+    )

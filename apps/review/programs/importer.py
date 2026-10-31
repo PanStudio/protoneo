@@ -21,9 +21,9 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from apps.review.linklings import FormQuestion, LinklingsTemplate, parse_linklings, slug
 from apps.review.policy.policy import load_prompt
 from apps.review.programs.cfp import extract_venue
-from apps.review.programs.linklings import FormQuestion, LinklingsTemplate, parse_linklings, slug
 from apps.review.programs.models import FormField, ImportOrigin, Program, ReviewForm, VenueProfile
 from apps.review.programs.store import ProgramStore
 from protoneo.sdk import (
