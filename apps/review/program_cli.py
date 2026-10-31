@@ -108,6 +108,15 @@ def render_program(p: Program) -> str:
         refs = "count toward" if v.references_count_toward_limit else "excluded from"
         lines += ["", f"venue: {v.name}", f"  page limit: {v.page_limit} (references {refs} it)"]
         lines.append(f"  double-blind: {'yes' if v.double_blind else 'no'}")
+        need = [
+            w
+            for w, on in (
+                ("a DOI or link", v.references_need_link),
+                ("all author names", v.references_need_all_authors),
+            )
+            if on
+        ]
+        lines.append(f"  every reference needs: {' and '.join(need) or 'nothing stated'}")
         lines += ["  topics:"] + [f"    - {t.split(': ', 1)[0]}" for t in v.topics]
         lines += ["  assessment aspects:"] + [f"    - {_first(a)}" for a in v.assessment_aspects]
         lines += ["  submission rules:"] + [f"    - {r}" for r in v.submission_rules]

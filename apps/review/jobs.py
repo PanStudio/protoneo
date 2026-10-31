@@ -13,8 +13,16 @@ import json
 import uuid
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, model_validator
 
+from apps.review.intake.compliance import ComplianceResult
+from apps.review.intake.submissions import (
+    SubmissionStore,
+    compute_compliance,
+    ensure_compliance,
+    main_first,
+    new_submission_id,
+)
 from apps.review.orchestrate import APP, build_spec, program_for_run
 from apps.review.programs import JobRole, PolicyAck, Program, ReviewJob, Submission
 from apps.review.programs.store import ProgramStore
@@ -54,12 +62,21 @@ VENUE_POLICY = PolicyWarning(
 
 
 class LaunchRequest(BaseModel):
-    source_ids: list[str] = Field(min_length=1)
+    """Review new ``source_ids`` (main document first), or an existing ``submission_id``."""
+
+    source_ids: list[str] = []
+    submission_id: str | None = None
     program_id: str
     role: JobRole = "author"
     seed: int = 0
     title: str | None = None
     policy_ack: PolicyAck | None = None
+
+    @model_validator(mode="after")
+    def _one_input(self) -> LaunchRequest:
+        if bool(self.source_ids) == (self.submission_id is not None):
+            raise ValueError("give source_ids or submission_id, not both and not neither")
+        return self
 
 
 def check_policy_ack(
@@ -103,6 +120,23 @@ async def _check_sources(ctx: KernelContext, source_ids: list[str]) -> None:
             raise Conflict(f"source {sid} is {row.status}, not ready")
 
 
+async def _intake(
+    ctx: KernelContext, req: LaunchRequest, program: Program
+) -> tuple[Submission | None, list[str], ComplianceResult]:
+    """The existing submission (if any), its sources and its compliance result."""
+    if req.submission_id is None:
+        await _check_sources(ctx, req.source_ids)
+        source_ids = await main_first(ctx, list(dict.fromkeys(req.source_ids)))
+        return None, source_ids, await compute_compliance(ctx, program, source_ids)
+    existing = await SubmissionStore(ctx).get(req.submission_id)
+    if existing.program_id != program.program_id:
+        raise Conflict(
+            f"submission {existing.submission_id} belongs to program {existing.program_id!r}"
+        )
+    await _check_sources(ctx, existing.source_ids)
+    return existing, existing.source_ids, await ensure_compliance(ctx, existing)
+
+
 async def launch(
     ctx: KernelContext,
     req: LaunchRequest,
@@ -110,33 +144,38 @@ async def launch(
     start: bool = True,
     extra_meta: dict[str, Any] | None = None,
 ) -> ReviewJob:
-    """Create the submission, the run and the job, then start the run unless ``start`` is
-    false (a batch drives its runs itself). ``extra_meta`` adds to the run spec's meta."""
+    """Create the submission (unless the request names one), run its compliance checks,
+    create the run and the job, then start the run unless ``start`` is false (a batch
+    drives its runs itself). ``extra_meta`` adds to the run spec's meta. The panel sees
+    the compliance result in its rules; it never enters the ledger."""
     program = await ProgramStore(ctx).get(req.program_id)
     if program.status != "confirmed":
         raise Conflict(f"program {req.program_id!r} is a draft; confirm it before launching")
-    await _check_sources(ctx, req.source_ids)
-    job_id, submission_id = _new_id("job"), _new_id("sub")
+    existing, source_ids, compliance = await _intake(ctx, req, program)
+    job_id = _new_id("job")
+    submission_id = existing.submission_id if existing else new_submission_id()
     meta: dict[str, Any] = {
         **(extra_meta or {}), "role": req.role, "job_id": job_id, "submission_id": submission_id,
     }  # fmt: skip
     if req.policy_ack is not None:
         meta["policy_ack"] = req.policy_ack.model_dump(mode="json")
+    title = req.title or (existing.title if existing else None)
     spec = await build_spec(
-        ctx, req.source_ids, program=program, seed=req.seed, title=req.title, meta=meta
-    )
+        ctx, source_ids, program=program, seed=req.seed, title=title, meta=meta,
+        compliance=compliance.model_dump(mode="json"),
+    )  # fmt: skip
     check_policy_ack(program, req.role, req.policy_ack, _cloud_models(ctx, spec))
     run = await ctx.runs.create(spec, app=APP)
     stamp = now_iso()
-    submission = Submission(
+    submission = existing or Submission(
         submission_id=submission_id, program_id=program.program_id, title=spec.title,
-        source_ids=list(req.source_ids), created_at=stamp,
+        source_ids=source_ids, created_at=stamp,
     )  # fmt: skip
     job = ReviewJob(
         job_id=job_id, submission_id=submission_id, program_id=program.program_id,
         role=req.role, run_id=run.run_id, policy_ack=req.policy_ack, created_at=stamp,
     )  # fmt: skip
-    await JobStore(ctx).insert(submission, job)
+    await JobStore(ctx).insert(job, None if existing else submission, compliance)
     if start:
         await ctx.runs.start(run.run_id)
     return job
@@ -149,16 +188,17 @@ class JobStore:
         self._ctx = ctx
         self._tables = ctx.store.app(APP)
 
-    async def insert(self, submission: Submission, job: ReviewJob) -> None:
+    async def insert(
+        self,
+        job: ReviewJob,
+        submission: Submission | None = None,
+        compliance: ComplianceResult | None = None,
+    ) -> None:
+        """Insert ``job``, and ``submission`` with its compliance when it is new."""
         ack = None if job.policy_ack is None else job.policy_ack.model_dump_json()
         async with self._ctx.store.tx() as tx:
-            await self._tables.execute(
-                tx,
-                "INSERT INTO app_review_submissions "
-                "(submission_id, program_id, title, source_ids, created_at) VALUES (?,?,?,?,?)",
-                (submission.submission_id, submission.program_id, submission.title,
-                 json.dumps(submission.source_ids), submission.created_at),
-            )  # fmt: skip
+            if submission is not None:
+                await SubmissionStore(self._ctx).insert(tx, submission, compliance)
             await self._tables.execute(
                 tx,
                 "INSERT INTO app_review_jobs (job_id, submission_id, program_id, role, run_id, "
@@ -183,14 +223,7 @@ class JobStore:
         return [_job(r) for r in rows]
 
     async def submission(self, submission_id: str) -> Submission:
-        row = await self._tables.fetchone(
-            "SELECT * FROM app_review_submissions WHERE submission_id = ?", (submission_id,)
-        )
-        if row is None:
-            raise NotFound(f"no submission {submission_id!r}")
-        data = dict(row)
-        data["source_ids"] = json.loads(data["source_ids"])
-        return Submission.model_validate(data)
+        return await SubmissionStore(self._ctx).get(submission_id)
 
 
 async def reports_expected(ctx: KernelContext, spec: RunSpec) -> bool:

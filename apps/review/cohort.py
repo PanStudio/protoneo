@@ -4,8 +4,11 @@ Every number comes from the run records: decisions and final stances from the le
 rates from the metrics. Uncertainty is the spread of the panel's final stances in one run
 (ensembles, S2.09, will add an IQR across runs). Flags mark what a chair should look at:
 a criterion where panelists ended two or more scale steps apart, or a run whose
-citations did not verify well enough. Ranking orders completed runs by the rank
-criterion, then by the mean of the other ordered criteria on their own scales, then by key.
+citations did not verify well enough. ``compliance`` lists the flag of every intake check
+the submission failed (``over_page_limit``, ``anonymity_leak``, ``incomplete_references``,
+``missing_sections``); it is reported beside the decisions and never changes them. Ranking
+orders completed runs by the rank criterion, then by the mean of the other ordered criteria
+on their own scales, then by key.
 """
 
 from __future__ import annotations
@@ -18,6 +21,8 @@ from typing import Any
 from pydantic import BaseModel
 
 from apps.review.batch import BatchStore
+from apps.review.intake.submissions import SubmissionStore
+from apps.review.jobs import JobStore
 from apps.review.orchestrate import program_for_run
 from apps.review.programs.store import ProgramStore
 from apps.review.summary import ReviewSummary, summarize
@@ -46,6 +51,8 @@ class CohortRow(BaseModel):
     citation_rate: float | None = None
     herding_index: float | None = None
     flags: list[str] = []
+    compliance: list[str] | None = None
+    """Failed intake checks; None when the submission never reached intake."""
 
 
 class Cohort(BaseModel):
@@ -65,8 +72,10 @@ async def build_cohort(ctx: KernelContext, batch_id: str, *, rank_by: str | None
     criteria = list((await ProgramStore(ctx).get(batch.program_id)).criteria)
     rows: list[CohortRow] = []
     for item in await store.items(batch_id):
-        row = CohortRow(item_key=item.item_key, status=item.status, run_id=item.run_id,
-                        error=item.error)  # fmt: skip
+        row = CohortRow(
+            item_key=item.item_key, status=item.status, run_id=item.run_id, error=item.error,
+            compliance=await _compliance(ctx, item.job_id),
+        )  # fmt: skip
         if item.run_id is not None and item.status == "completed":
             record = await ctx.runs.record(item.run_id)
             criteria = list((await program_for_run(ctx, record.spec)).criteria)
@@ -82,6 +91,14 @@ async def build_cohort(ctx: KernelContext, batch_id: str, *, rank_by: str | None
         criteria=[c.criterion_id for c in criteria], rank_by=key, rows=ranked,
         calibration=_calibration(ranked, criteria),
     )  # fmt: skip
+
+
+async def _compliance(ctx: KernelContext, job_id: str | None) -> list[str] | None:
+    if job_id is None:
+        return None
+    job = await JobStore(ctx).get(job_id)
+    result = await SubmissionStore(ctx).compliance(job.submission_id)
+    return None if result is None else result.flags
 
 
 def _row(row: CohortRow, s: ReviewSummary, criteria: list[Criterion]) -> CohortRow:
@@ -152,16 +169,23 @@ def to_csv(cohort: Cohort) -> str:
     for cid in cohort.criteria:
         head += [cid, f"{cid}_label", f"{cid}_spread"]
     head += ["unresolved_cruxes", "open_cruxes", "citation_rate", "herding_index", "flags",
-             "run_id", "error"]  # fmt: skip
+             "compliance", "run_id", "error"]  # fmt: skip
     w.writerow(head)
     for r in cohort.rows:
         line: list[Any] = [r.rank or "", r.item_key, r.title, r.status]
         for cid in cohort.criteria:
             line += [_cell(r.decisions.get(cid)), r.labels.get(cid) or "", _cell(r.spread.get(cid))]
         line += [r.unresolved_cruxes, r.open_cruxes, _cell(r.citation_rate)]
-        line += [_cell(r.herding_index), " ".join(r.flags), r.run_id or "", r.error or ""]
+        line += [_cell(r.herding_index), " ".join(r.flags), _compliance_cell(r.compliance)]
+        line += [r.run_id or "", r.error or ""]
         w.writerow(line)
     return buf.getvalue()
+
+
+def _compliance_cell(flags: list[str] | None) -> str:
+    if flags is None:
+        return ""
+    return " ".join(flags) or "ok"
 
 
 def _cell(value: Any) -> Any:
@@ -175,12 +199,13 @@ def render_cohort(cohort: Cohort) -> str:
     cols = cohort.criteria
     lines = [f"Cohort {cohort.batch_id} ({cohort.label}), ranked by {cohort.rank_by or 'n/a'}"]
     lines.append("  ".join(["rank", "submission".ljust(14), *(c[:14].ljust(14) for c in cols),
-                            "cruxes", "flags"]))  # fmt: skip
+                            "cruxes", "compliance".ljust(24), "flags"]))  # fmt: skip
     for r in cohort.rows:
         cells = [str(_cell(r.decisions.get(c, "-")))[:14].ljust(14) for c in cols]
         status = " ".join(r.flags) if r.status == "completed" else f"{r.status}: {r.error or ''}"
+        checks = (_compliance_cell(r.compliance) or "-").ljust(24)
         lines.append("  ".join([str(r.rank or "-").ljust(4), r.item_key[:14].ljust(14), *cells,
-                                str(r.unresolved_cruxes).ljust(6), status]))  # fmt: skip
+                                str(r.unresolved_cruxes).ljust(6), checks, status]))  # fmt: skip
     lines.append("Calibration (decision value: submissions):")
     for cid, counts in cohort.calibration.items():
         lines.append(f"  {cid}: " + (", ".join(f"{v}: {n}" for v, n in counts.items()) or "none"))
