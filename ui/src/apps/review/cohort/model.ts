@@ -152,6 +152,13 @@ export function flagText(flag: string, title: (criterionId: string) => string): 
   return { text: FLAGS[flag] ?? flag.replace(/_/g, ' '), signal: false }
 }
 
+/** A row's flags in words: every split criterion on one line, then each other flag. */
+export function rowFlags(flags: readonly string[], compliance: readonly string[] | null, title: (criterionId: string) => string): { split: string | null; others: string[] } {
+  const splits = flags.filter((f) => f.startsWith('split:')).map((f) => title(f.slice(6)))
+  const others = [...flags.filter((f) => !f.startsWith('split:')), ...(compliance ?? []).filter((c) => !flags.includes(c))]
+  return { split: splits.length ? `Split on ${splits.join(', ')}` : null, others: others.map((f) => flagText(f, title).text) }
+}
+
 export const ITEM_STATUS: Record<string, string> = {
   pending: 'Waiting',
   running: 'Reviewing',
