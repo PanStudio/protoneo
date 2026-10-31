@@ -46,9 +46,9 @@ function scaleOf(cid: string): { min: number; max: number } {
   return { min: scale?.min ?? 1, max: scale?.max ?? 5 }
 }
 
-function cell(value: unknown): number | string | null {
+function cell(value: unknown): number | string | boolean | null {
   if (value === null || value === undefined) return null
-  return typeof value === 'number' || typeof value === 'string' ? value : formatValue(value)
+  return typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? value : formatValue(value)
 }
 
 function stat(n: number | null, digits = 2): string {

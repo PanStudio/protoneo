@@ -21,6 +21,9 @@ const props = defineProps<{
 const W = 320
 const H = 118
 const M = { top: 8, right: 8, bottom: 20, left: 72 }
+/** Level labels longer than this do not fit the axis; it shows numbers and a key instead. */
+const AXIS_CHARS = 10
+const NUMERIC_LEFT = 28
 
 const PHASE_SHORT: Record<string, string> = { 'moderated debate': 'debate', independent: 'independent', synthesize: 'synthesis' }
 function shortPhase(label: string): string {
@@ -36,12 +39,28 @@ const legend = computed(() => {
   return [...seen].map(([participantId, label]) => ({ participantId, label }))
 })
 
-const x = computed(() =>
+/** Whether the criterion's level labels move to a key under the chart. */
+function keyed(t: CriterionTrajectory): boolean {
+  return t.axis!.ticks.some((tick) => tick.label.length > AXIS_CHARS)
+}
+
+function left(t: CriterionTrajectory): number {
+  if (keyed(t)) return NUMERIC_LEFT
+  return t.axis!.ticks.length > 0 ? M.left : NUMERIC_LEFT
+}
+
+function x(t: CriterionTrajectory) {
+  return scaleLinear()
+    .domain([0, Math.max(props.maxSeq, 1)])
+    .range([left(t), W - M.right])
+}
+
+const xTicks = computed(() =>
   scaleLinear()
     .domain([0, Math.max(props.maxSeq, 1)])
-    .range([M.left, W - M.right]),
+    .ticks(5)
+    .filter(Number.isInteger),
 )
-const xTicks = computed(() => x.value.ticks(5).filter(Number.isInteger))
 
 function yScale(t: CriterionTrajectory) {
   const axis = t.axis!
@@ -54,7 +73,7 @@ function yScale(t: CriterionTrajectory) {
 
 function yTicks(t: CriterionTrajectory) {
   const y = yScale(t)
-  if (t.axis!.ticks.length > 0) return t.axis!.ticks.map((tick) => ({ y: y(tick.y), label: tick.label }))
+  if (t.axis!.ticks.length > 0) return t.axis!.ticks.map((tick) => ({ y: y(tick.y), label: keyed(t) ? formatValue(tick.y) : tick.label }))
   return y.ticks(4).map((v) => ({ y: y(v), label: String(v) }))
 }
 
@@ -65,7 +84,7 @@ function path(t: CriterionTrajectory, points: readonly StancePoint[]): string {
   const extended = [...points, { ...last, seq: Math.max(props.maxSeq, last.seq) }]
   return (
     line<StancePoint>()
-      .x((p) => x.value(p.seq))
+      .x((p) => x(t)(p.seq))
       .y((p) => y(p.y))
       .curve(curveStepAfter)(extended) ?? ''
   )
@@ -98,31 +117,37 @@ function current(t: CriterionTrajectory): { label: string; value: string; color:
       <h3>{{ t.criterion.title }}</h3>
       <svg :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="`Stance trajectories for ${t.criterion.title}`">
         <g class="grid">
-          <line v-for="tick in yTicks(t)" :key="`y${tick.label}`" :x1="M.left" :x2="W - M.right" :y1="tick.y" :y2="tick.y" />
+          <line v-for="tick in yTicks(t)" :key="`y${tick.label}`" :x1="left(t)" :x2="W - M.right" :y1="tick.y" :y2="tick.y" />
         </g>
         <g class="axis">
-          <text v-for="tick in yTicks(t)" :key="`yl${tick.label}`" :x="M.left - 6" :y="tick.y" text-anchor="end" dominant-baseline="middle">
+          <text v-for="tick in yTicks(t)" :key="`yl${tick.label}`" :x="left(t) - 6" :y="tick.y" text-anchor="end" dominant-baseline="middle">
             {{ tick.label }}
           </text>
           <template v-if="!phases?.length">
-            <text v-for="tick in xTicks" :key="`x${tick}`" :x="x(tick)" :y="H - 6" text-anchor="middle">{{ tick }}</text>
+            <text v-for="tick in xTicks" :key="`x${tick}`" :x="x(t)(tick)" :y="H - 6" text-anchor="middle">{{ tick }}</text>
           </template>
         </g>
         <g v-if="phases?.length" class="phases">
           <template v-for="(ph, i) in phases" :key="ph.label + i">
-            <rect :x="x(ph.from)" :y="M.top" :width="Math.max(0, x(ph.to) - x(ph.from))" :height="H - M.top - M.bottom" :class="{ odd: i % 2 === 1 }" />
-            <text v-if="x(ph.to) - x(ph.from) >= 36" :x="(x(ph.from) + x(ph.to)) / 2" :y="H - 6" text-anchor="middle">
+            <rect :x="x(t)(ph.from)" :y="M.top" :width="Math.max(0, x(t)(ph.to) - x(t)(ph.from))" :height="H - M.top - M.bottom" :class="{ odd: i % 2 === 1 }" />
+            <text v-if="x(t)(ph.to) - x(t)(ph.from) >= 36" :x="(x(t)(ph.from) + x(t)(ph.to)) / 2" :y="H - 6" text-anchor="middle">
               {{ shortPhase(ph.label) }}
             </text>
           </template>
         </g>
         <g v-for="s in t.series" :key="s.participantId" :style="{ color: roster.color(s.participantId) }">
           <path :d="path(t, s.points)" class="line" />
-          <circle v-for="p in s.points" :key="p.eventId" :cx="x(p.seq)" :cy="yScale(t)(p.y)" :r="radius(p)" class="point">
+          <circle v-for="p in s.points" :key="p.eventId" :cx="x(t)(p.seq)" :cy="yScale(t)(p.y)" :r="radius(p)" class="point">
             <title>{{ tooltip(s.label, p) }}</title>
           </circle>
         </g>
       </svg>
+      <dl v-if="keyed(t)" class="levels" :aria-label="`Levels of ${t.criterion.title}`">
+        <template v-for="tick in t.axis!.ticks" :key="tick.y">
+          <dt>{{ formatValue(tick.y) }}</dt>
+          <dd>{{ tick.label }}</dd>
+        </template>
+      </dl>
       <p v-if="t.offScale > 0" class="pn-muted note">{{ t.offScale }} stance values were outside the scale and are not plotted.</p>
     </div>
     <div v-for="t in uncharted" :key="t.criterion.criterionId" class="chart">
@@ -191,6 +216,24 @@ svg {
   fill: currentColor;
   stroke: var(--pn-surface);
   stroke-width: 1;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 8px;
+  margin: 4px 0 0;
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-muted);
+}
+
+.levels dt {
+  font-family: var(--pn-font-mono);
+  text-align: right;
+}
+
+.levels dd {
+  margin: 0;
 }
 
 .note {
