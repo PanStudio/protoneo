@@ -327,6 +327,48 @@
         "title": "CastingPreview",
         "type": "object"
       },
+      "CheckResult": {
+        "additionalProperties": false,
+        "properties": {
+          "check": {
+            "title": "Check",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "omitted": {
+            "default": 0,
+            "title": "Omitted",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "not_applicable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check",
+          "status",
+          "detail"
+        ],
+        "title": "CheckResult",
+        "type": "object"
+      },
       "Citation": {
         "additionalProperties": false,
         "description": "Evidence reference: a source span, or a ledger event (for synthesis and reports).",
@@ -425,6 +467,261 @@
           "program_id"
         ],
         "title": "CloneRequest",
+        "type": "object"
+      },
+      "Cohort": {
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "calibration": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Calibration",
+            "type": "object"
+          },
+          "criteria": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "program_id": {
+            "title": "Program Id",
+            "type": "string"
+          },
+          "rank_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank By"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CohortRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch_id",
+          "program_id",
+          "label",
+          "criteria",
+          "rank_by",
+          "rows",
+          "calibration"
+        ],
+        "title": "Cohort",
+        "type": "object"
+      },
+      "CohortRow": {
+        "properties": {
+          "citation_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citation Rate"
+          },
+          "compliance": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compliance"
+          },
+          "decisions": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Decisions",
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "herding_index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Herding Index"
+          },
+          "item_key": {
+            "title": "Item Key",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Labels",
+            "type": "object"
+          },
+          "open_cruxes": {
+            "default": 0,
+            "title": "Open Cruxes",
+            "type": "integer"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "spread": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Spread",
+            "type": "object"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "unresolved_cruxes": {
+            "default": 0,
+            "title": "Unresolved Cruxes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_key",
+          "status"
+        ],
+        "title": "CohortRow",
+        "type": "object"
+      },
+      "ComplianceResult": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResult"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "program_id": {
+            "title": "Program Id",
+            "type": "string"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "program_id",
+          "source_ids",
+          "pages",
+          "words",
+          "checks"
+        ],
+        "title": "ComplianceResult",
         "type": "object"
       },
       "CreateSession": {
@@ -531,6 +828,62 @@
           "scale"
         ],
         "title": "Criterion",
+        "type": "object"
+      },
+      "CriterionAggregate": {
+        "additionalProperties": false,
+        "properties": {
+          "agreement": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement"
+          },
+          "alpha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alpha"
+          },
+          "criterion_id": {
+            "title": "Criterion Id",
+            "type": "string"
+          },
+          "iqr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iqr"
+          },
+          "median": {
+            "title": "Median"
+          },
+          "values": {
+            "items": {},
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "criterion_id",
+          "values"
+        ],
+        "title": "CriterionAggregate",
         "type": "object"
       },
       "Crux": {
@@ -721,6 +1074,269 @@
         "title": "Dispersion",
         "type": "object"
       },
+      "EnsembleCreate": {
+        "properties": {
+          "app": {
+            "default": "generic",
+            "title": "App",
+            "type": "string"
+          },
+          "concurrency": {
+            "default": 1,
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "Concurrency",
+            "type": "integer"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/EnsembleSpec"
+          }
+        },
+        "required": [
+          "spec"
+        ],
+        "title": "EnsembleCreate",
+        "type": "object"
+      },
+      "EnsembleResult": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregates": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionAggregate"
+            },
+            "title": "Aggregates",
+            "type": "array"
+          },
+          "ensemble_id": {
+            "title": "Ensemble Id",
+            "type": "string"
+          },
+          "flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ensemble_id",
+          "status",
+          "run_ids",
+          "aggregates"
+        ],
+        "title": "EnsembleResult",
+        "type": "object"
+      },
+      "EnsembleSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/RunSpec-Input"
+          },
+          "k": {
+            "maximum": 16.0,
+            "minimum": 2.0,
+            "title": "K",
+            "type": "integer"
+          },
+          "model_pool": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Pool"
+          },
+          "vary": {
+            "default": [
+              "seed",
+              "models"
+            ],
+            "items": {
+              "enum": [
+                "seed",
+                "models",
+                "order"
+              ],
+              "type": "string"
+            },
+            "title": "Vary",
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "base",
+          "k"
+        ],
+        "title": "EnsembleSpec",
+        "type": "object"
+      },
+      "Finding": {
+        "additionalProperties": false,
+        "description": "The span a check found, with a verbatim quote from it, or a named absence\nwhen ``span_id`` is None.",
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "quote": {
+            "default": "",
+            "title": "Quote",
+            "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "span_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Span Id"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
+      "FormField": {
+        "additionalProperties": false,
+        "description": "One question of an external review form and where its answer comes from.\n\n``question`` is the exact title the form prints, so an exporter can find\nit. ``source`` says who answers: a ``criterion`` decided by the panel, a\nreport ``section`` the writer fills, or a ``human`` the panel never scores.\nFor a criterion choice, ``values[i]`` is the scale value of ``options[i]``.",
+        "properties": {
+          "field_id": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "instructions": {
+            "default": "",
+            "title": "Instructions",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "choice",
+              "text",
+              "confirm"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "question": {
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "criterion",
+              "section",
+              "human"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "values": {
+            "default": [],
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "field_id",
+          "question",
+          "kind",
+          "required",
+          "source"
+        ],
+        "title": "FormField",
+        "type": "object"
+      },
       "FromReview": {
         "properties": {
           "expected_file_sha256": {
@@ -860,6 +1476,95 @@
         "title": "HerdingStats",
         "type": "object"
       },
+      "ImportOrigin": {
+        "additionalProperties": false,
+        "description": "Where an imported program came from, for the human who confirms it.\n\n``evidence`` maps each criterion field to the verified quotes from the\ningested form (source ``form_source_id``) that support its description.",
+        "properties": {
+          "cfp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cfp"
+          },
+          "evidence": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Citation"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "title": "Evidence",
+            "type": "object"
+          },
+          "form_source_id": {
+            "title": "Form Source Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "form_source_id",
+          "model"
+        ],
+        "title": "ImportOrigin",
+        "type": "object"
+      },
+      "ImportRequest": {
+        "properties": {
+          "base": {
+            "default": "adaptive_venue",
+            "title": "Base",
+            "type": "string"
+          },
+          "cfp_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cfp Text"
+          },
+          "form_text": {
+            "minLength": 1,
+            "title": "Form Text",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "program_id": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Program Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "program_id",
+          "form_text"
+        ],
+        "title": "ImportRequest",
+        "type": "object"
+      },
       "InferenceParams": {
         "additionalProperties": false,
         "properties": {
@@ -913,7 +1618,7 @@
         "type": "object"
       },
       "InterventionRequest": {
-        "description": "A human remark added to a running deliberation.",
+        "description": "A human chair's note, question or challenge added to a running deliberation.\n\n``participant_id`` names the human speaking; without it the run's chair speaks.\nA challenge ``targets`` the events it disputes; ``addressed_to`` makes it an open\nitem for those participants on the protocol's next step.",
         "properties": {
           "addressed_to": {
             "default": [],
@@ -921,6 +1626,35 @@
               "type": "string"
             },
             "title": "Addressed To",
+            "type": "array"
+          },
+          "kind": {
+            "default": "note",
+            "enum": [
+              "note",
+              "question",
+              "challenge"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "participant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participant Id"
+          },
+          "targets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Targets",
             "type": "array"
           },
           "text": {
@@ -1283,7 +2017,52 @@
         "title": "LatexFile",
         "type": "object"
       },
+      "LaunchBody": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "program_id": {
+            "default": "adr",
+            "title": "Program Id",
+            "type": "string"
+          },
+          "seed": {
+            "default": 0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "source_id": {
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "source_id",
+          "options"
+        ],
+        "title": "LaunchBody",
+        "type": "object"
+      },
       "LaunchRequest": {
+        "description": "Review new ``source_ids`` (main document first), or an existing ``submission_id``.",
         "properties": {
           "policy_ack": {
             "anyOf": [
@@ -1317,12 +2096,23 @@
             "type": "integer"
           },
           "source_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
-            "minItems": 1,
             "title": "Source Ids",
             "type": "array"
+          },
+          "submission_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Id"
           },
           "title": {
             "anyOf": [
@@ -1337,7 +2127,6 @@
           }
         },
         "required": [
-          "source_ids",
           "program_id"
         ],
         "title": "LaunchRequest",
@@ -2032,6 +2821,26 @@
         "title": "ModelDiversity",
         "type": "object"
       },
+      "Option": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "option_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,40}$",
+            "title": "Option Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "option_id"
+        ],
+        "title": "Option",
+        "type": "object"
+      },
       "Page_AppInfo_": {
         "properties": {
           "items": {
@@ -2507,6 +3316,16 @@
             "title": "Name",
             "type": "string"
           },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "panel": {
             "items": {
               "$ref": "#/components/schemas/RoleTemplate"
@@ -2531,6 +3350,16 @@
             "title": "Reports",
             "type": "array"
           },
+          "review_form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source": {
             "default": "custom",
             "enum": [
@@ -2539,6 +3368,25 @@
             ],
             "title": "Source",
             "type": "string"
+          },
+          "status": {
+            "default": "confirmed",
+            "enum": [
+              "draft",
+              "confirmed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VenueProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2595,6 +3443,16 @@
             "title": "Name",
             "type": "string"
           },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "panel": {
             "items": {
               "$ref": "#/components/schemas/RoleTemplate"
@@ -2619,6 +3477,16 @@
             "title": "Reports",
             "type": "array"
           },
+          "review_form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source": {
             "default": "custom",
             "enum": [
@@ -2627,6 +3495,25 @@
             ],
             "title": "Source",
             "type": "string"
+          },
+          "status": {
+            "default": "confirmed",
+            "enum": [
+              "draft",
+              "confirmed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VenueProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2944,6 +3831,31 @@
           "status"
         ],
         "title": "ReportSection",
+        "type": "object"
+      },
+      "ReviewForm": {
+        "additionalProperties": false,
+        "description": "The venue's own review form, filled by an exporter from a run.",
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FormField"
+            },
+            "minItems": 1,
+            "title": "Fields",
+            "type": "array"
+          },
+          "format": {
+            "const": "linklings",
+            "title": "Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "fields"
+        ],
+        "title": "ReviewForm",
         "type": "object"
       },
       "ReviewPreview": {
@@ -4048,6 +4960,45 @@
         "title": "SourceOut",
         "type": "object"
       },
+      "SourceState": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "mime": {
+            "title": "Mime",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "title",
+          "mime",
+          "status"
+        ],
+        "title": "SourceState",
+        "type": "object"
+      },
       "Span": {
         "additionalProperties": false,
         "description": "An addressable segment of a source, the unit of citation.",
@@ -4180,6 +5131,76 @@
           "open_items"
         ],
         "title": "StateOut",
+        "type": "object"
+      },
+      "Submission": {
+        "additionalProperties": false,
+        "description": "The work under review. ``source_ids[0]`` is the main document.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "program_id": {
+            "title": "Program Id",
+            "type": "string"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "submission_id": {
+            "title": "Submission Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "submission_id",
+          "program_id",
+          "title",
+          "source_ids",
+          "created_at"
+        ],
+        "title": "Submission",
+        "type": "object"
+      },
+      "SubmissionView": {
+        "properties": {
+          "compliance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComplianceResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceState"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "submission": {
+            "$ref": "#/components/schemas/Submission"
+          }
+        },
+        "required": [
+          "submission",
+          "sources",
+          "compliance"
+        ],
+        "title": "SubmissionView",
         "type": "object"
       },
       "Turn": {
@@ -4824,6 +5845,78 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VenueProfile": {
+        "additionalProperties": false,
+        "description": "What a call for papers states about submissions and what the PC assesses.\n\nIntake compliance reads the page limit, ``references_count_toward_limit``,\n``double_blind`` and the two reference requirements: ``references_need_link``\nflags a reference with no DOI or link, ``references_need_all_authors`` flags one\nthat abbreviates its author list with \"et al.\".",
+        "properties": {
+          "assessment_aspects": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Assessment Aspects",
+            "type": "array"
+          },
+          "double_blind": {
+            "default": false,
+            "title": "Double Blind",
+            "type": "boolean"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "page_limit": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Limit"
+          },
+          "references_count_toward_limit": {
+            "default": false,
+            "title": "References Count Toward Limit",
+            "type": "boolean"
+          },
+          "references_need_all_authors": {
+            "default": false,
+            "title": "References Need All Authors",
+            "type": "boolean"
+          },
+          "references_need_link": {
+            "default": false,
+            "title": "References Need Link",
+            "type": "boolean"
+          },
+          "submission_rules": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Submission Rules",
+            "type": "array"
+          },
+          "topics": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "VenueProfile",
+        "type": "object"
+      },
       "Verification": {
         "properties": {
           "created_at": {
@@ -5085,6 +6178,247 @@
         ]
       }
     },
+    "/api/v1/apps/decision/programs": {
+      "get": {
+        "operationId": "programs_api_v1_apps_decision_programs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Programs Api V1 Apps Decision Programs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Programs",
+        "tags": [
+          "Decision"
+        ]
+      }
+    },
+    "/api/v1/apps/decision/runs": {
+      "post": {
+        "description": "Build the spec from the options, create the run and start it.",
+        "operationId": "launch_api_v1_apps_decision_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Launch Api V1 Apps Decision Runs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Launch",
+        "tags": [
+          "Decision"
+        ]
+      }
+    },
+    "/api/v1/apps/review/batches": {
+      "get": {
+        "operationId": "list_batches_api_v1_apps_review_batches_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Batches Api V1 Apps Review Batches Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Batches",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/batches/{batch_id}/cohort": {
+      "get": {
+        "operationId": "cohort_api_v1_apps_review_batches__batch_id__cohort_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rank_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rank By"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cohort"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cohort",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/batches/{batch_id}/cohort.csv": {
+      "get": {
+        "operationId": "cohort_csv_api_v1_apps_review_batches__batch_id__cohort_csv_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rank_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rank By"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cohort Csv",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
     "/api/v1/apps/review/jobs": {
       "get": {
         "operationId": "list_jobs_api_v1_apps_review_jobs_get",
@@ -5342,6 +6676,47 @@
         ]
       }
     },
+    "/api/v1/apps/review/programs/import": {
+      "post": {
+        "operationId": "import_program_route_api_v1_apps_review_programs_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Program Route",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      }
+    },
     "/api/v1/apps/review/programs/{program_id}": {
       "get": {
         "operationId": "get_program_api_v1_apps_review_programs__program_id__get",
@@ -5525,6 +6900,178 @@
         "summary": "Clone Program",
         "tags": [
           "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/programs/{program_id}/confirm": {
+      "post": {
+        "operationId": "confirm_program_api_v1_apps_review_programs__program_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Program",
+        "tags": [
+          "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/programs/{program_id}/submissions": {
+      "post": {
+        "description": "Upload the files of one submission; the main document (a PDF if any) leads.",
+        "operationId": "create_api_v1_apps_review_programs__program_id__submissions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/submissions/{submission_id}": {
+      "get": {
+        "operationId": "get_api_v1_apps_review_submissions__submission_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {
+              "title": "Submission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/submissions/{submission_id}/compliance": {
+      "get": {
+        "operationId": "compliance_api_v1_apps_review_submissions__submission_id__compliance_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "submission_id",
+            "required": true,
+            "schema": {
+              "title": "Submission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compliance",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
         ]
       }
     },
@@ -6282,6 +7829,90 @@
         "summary": "Verify Turn",
         "tags": [
           "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/ensembles": {
+      "post": {
+        "description": "Create the runs and start them in the background, ``concurrency`` at a time.",
+        "operationId": "create_ensemble_api_v1_ensembles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnsembleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnsembleResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Ensemble",
+        "tags": [
+          "ensembles"
+        ]
+      }
+    },
+    "/api/v1/ensembles/{ensemble_id}": {
+      "get": {
+        "operationId": "get_ensemble_api_v1_ensembles__ensemble_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ensemble_id",
+            "required": true,
+            "schema": {
+              "title": "Ensemble Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnsembleResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Ensemble",
+        "tags": [
+          "ensembles"
         ]
       }
     },

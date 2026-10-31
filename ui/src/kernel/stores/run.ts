@@ -220,7 +220,10 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
   }
 
   async function intervene(text: string, addressedTo: string[] = []): Promise<void> {
-    await api.post('/api/v1/runs/{id}/interventions', { path: { id: runId }, body: { text, addressed_to: addressedTo } })
+    await api.post('/api/v1/runs/{id}/interventions', {
+      path: { id: runId },
+      body: { text, addressed_to: addressedTo, kind: 'note', targets: [] },
+    })
   }
 
   async function interview(req: { participantId: string; question: string; asOf?: number; about?: string }): Promise<InterviewAnswer> {

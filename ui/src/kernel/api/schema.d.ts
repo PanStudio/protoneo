@@ -21,6 +21,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/decision/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Programs */
+        get: operations["programs_api_v1_apps_decision_programs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/decision/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch
+         * @description Build the spec from the options, create the run and start it.
+         */
+        post: operations["launch_api_v1_apps_decision_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Batches */
+        get: operations["list_batches_api_v1_apps_review_batches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/batches/{batch_id}/cohort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cohort */
+        get: operations["cohort_api_v1_apps_review_batches__batch_id__cohort_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/batches/{batch_id}/cohort.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cohort Csv */
+        get: operations["cohort_csv_api_v1_apps_review_batches__batch_id__cohort_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/jobs": {
         parameters: {
             query?: never;
@@ -108,6 +196,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/review/programs/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Program Route */
+        post: operations["import_program_route_api_v1_apps_review_programs_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/programs/{program_id}": {
         parameters: {
             query?: never;
@@ -154,6 +259,77 @@ export interface paths {
         put?: never;
         /** Clone Program */
         post: operations["clone_program_api_v1_apps_review_programs__program_id__clone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/programs/{program_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Program */
+        post: operations["confirm_program_api_v1_apps_review_programs__program_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/programs/{program_id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create
+         * @description Upload the files of one submission; the main document (a PDF if any) leads.
+         */
+        post: operations["create_api_v1_apps_review_programs__program_id__submissions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/submissions/{submission_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_api_v1_apps_review_submissions__submission_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/submissions/{submission_id}/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compliance */
+        get: operations["compliance_api_v1_apps_review_submissions__submission_id__compliance_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -410,6 +586,43 @@ export interface paths {
         put?: never;
         /** Verify Turn */
         post: operations["verify_turn_api_v1_apps_write_turns__turn_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ensembles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Ensemble
+         * @description Create the runs and start them in the background, ``concurrency`` at a time.
+         */
+        post: operations["create_ensemble_api_v1_ensembles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ensembles/{ensemble_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ensemble */
+        get: operations["get_ensemble_api_v1_ensembles__ensemble_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1226,6 +1439,28 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** CheckResult */
+        CheckResult: {
+            /** Check */
+            check: string;
+            /** Detail */
+            detail: string;
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["Finding"][];
+            /**
+             * Omitted
+             * @default 0
+             */
+            omitted: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "not_applicable";
+        };
         /**
          * Citation
          * @description Evidence reference: a source span, or a ledger event (for synthesis and reports).
@@ -1269,6 +1504,100 @@ export interface components {
             /** Program Id */
             program_id: string;
         };
+        /** Cohort */
+        Cohort: {
+            /** Batch Id */
+            batch_id: string;
+            /** Calibration */
+            calibration: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Criteria */
+            criteria: string[];
+            /** Label */
+            label: string;
+            /** Program Id */
+            program_id: string;
+            /** Rank By */
+            rank_by: string | null;
+            /** Rows */
+            rows: components["schemas"]["CohortRow"][];
+        };
+        /** CohortRow */
+        CohortRow: {
+            /** Citation Rate */
+            citation_rate?: number | null;
+            /** Compliance */
+            compliance?: string[] | null;
+            /**
+             * Decisions
+             * @default {}
+             */
+            decisions: {
+                [key: string]: unknown;
+            };
+            /** Error */
+            error?: string | null;
+            /**
+             * Flags
+             * @default []
+             */
+            flags: string[];
+            /** Herding Index */
+            herding_index?: number | null;
+            /** Item Key */
+            item_key: string;
+            /**
+             * Labels
+             * @default {}
+             */
+            labels: {
+                [key: string]: string | null;
+            };
+            /**
+             * Open Cruxes
+             * @default 0
+             */
+            open_cruxes: number;
+            /** Rank */
+            rank?: number | null;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * Spread
+             * @default {}
+             */
+            spread: {
+                [key: string]: number | null;
+            };
+            /** Status */
+            status: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Unresolved Cruxes
+             * @default 0
+             */
+            unresolved_cruxes: number;
+        };
+        /** ComplianceResult */
+        ComplianceResult: {
+            /** Checks */
+            checks: components["schemas"]["CheckResult"][];
+            /** Pages */
+            pages: number | null;
+            /** Program Id */
+            program_id: string;
+            /** Source Ids */
+            source_ids: string[];
+            /** Words */
+            words: number;
+        };
         /** CreateSession */
         CreateSession: {
             /** Active File */
@@ -1308,6 +1637,21 @@ export interface components {
             title: string;
             /** Weight */
             weight?: number | null;
+        };
+        /** CriterionAggregate */
+        CriterionAggregate: {
+            /** Agreement */
+            agreement?: number | null;
+            /** Alpha */
+            alpha?: number | null;
+            /** Criterion Id */
+            criterion_id: string;
+            /** Iqr */
+            iqr?: number | null;
+            /** Median */
+            median?: unknown;
+            /** Values */
+            values: unknown[];
         };
         /**
          * Crux
@@ -1386,6 +1730,116 @@ export interface components {
             /** Initial */
             initial?: number | null;
         };
+        /** EnsembleCreate */
+        EnsembleCreate: {
+            /**
+             * App
+             * @default generic
+             */
+            app: string;
+            /**
+             * Concurrency
+             * @default 1
+             */
+            concurrency: number;
+            spec: components["schemas"]["EnsembleSpec"];
+        };
+        /** EnsembleResult */
+        EnsembleResult: {
+            /** Aggregates */
+            aggregates: components["schemas"]["CriterionAggregate"][];
+            /** Ensemble Id */
+            ensemble_id: string;
+            /**
+             * Flags
+             * @default []
+             */
+            flags: string[];
+            /** Run Ids */
+            run_ids: string[];
+            /** Status */
+            status: string;
+        };
+        /** EnsembleSpec */
+        EnsembleSpec: {
+            base: components["schemas"]["RunSpec-Input"];
+            /** K */
+            k: number;
+            /** Model Pool */
+            model_pool?: string[] | null;
+            /**
+             * Vary
+             * @default [
+             *       "seed",
+             *       "models"
+             *     ]
+             */
+            vary: ("seed" | "models" | "order")[];
+        };
+        /**
+         * Finding
+         * @description The span a check found, with a verbatim quote from it, or a named absence
+         *     when ``span_id`` is None.
+         */
+        Finding: {
+            /** Note */
+            note: string;
+            /** Page */
+            page?: number | null;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /** Source Id */
+            source_id?: string | null;
+            /** Span Id */
+            span_id?: string | null;
+        };
+        /**
+         * FormField
+         * @description One question of an external review form and where its answer comes from.
+         *
+         *     ``question`` is the exact title the form prints, so an exporter can find
+         *     it. ``source`` says who answers: a ``criterion`` decided by the panel, a
+         *     report ``section`` the writer fills, or a ``human`` the panel never scores.
+         *     For a criterion choice, ``values[i]`` is the scale value of ``options[i]``.
+         */
+        FormField: {
+            /** Field Id */
+            field_id: string;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "text" | "confirm";
+            /**
+             * Options
+             * @default []
+             */
+            options: string[];
+            /** Question */
+            question: string;
+            /** Ref */
+            ref?: string | null;
+            /** Required */
+            required: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "criterion" | "section" | "human";
+            /**
+             * Values
+             * @default []
+             */
+            values: (number | string | boolean)[];
+        };
         /** FromReview */
         FromReview: {
             /** Expected File Sha256 */
@@ -1452,6 +1906,44 @@ export interface components {
              */
             toward: number;
         };
+        /**
+         * ImportOrigin
+         * @description Where an imported program came from, for the human who confirms it.
+         *
+         *     ``evidence`` maps each criterion field to the verified quotes from the
+         *     ingested form (source ``form_source_id``) that support its description.
+         */
+        ImportOrigin: {
+            /** Cfp */
+            cfp?: string | null;
+            /**
+             * Evidence
+             * @default {}
+             */
+            evidence: {
+                [key: string]: components["schemas"]["Citation"][];
+            };
+            /** Form Source Id */
+            form_source_id: string;
+            /** Model */
+            model: string;
+        };
+        /** ImportRequest */
+        ImportRequest: {
+            /**
+             * Base
+             * @default adaptive_venue
+             */
+            base: string;
+            /** Cfp Text */
+            cfp_text?: string | null;
+            /** Form Text */
+            form_text: string;
+            /** Name */
+            name?: string | null;
+            /** Program Id */
+            program_id: string;
+        };
         /** InferenceParams */
         InferenceParams: {
             /**
@@ -1475,7 +1967,11 @@ export interface components {
         };
         /**
          * InterventionRequest
-         * @description A human remark added to a running deliberation.
+         * @description A human chair's note, question or challenge added to a running deliberation.
+         *
+         *     ``participant_id`` names the human speaking; without it the run's chair speaks.
+         *     A challenge ``targets`` the events it disputes; ``addressed_to`` makes it an open
+         *     item for those participants on the protocol's next step.
          */
         InterventionRequest: {
             /**
@@ -1483,6 +1979,19 @@ export interface components {
              * @default []
              */
             addressed_to: string[];
+            /**
+             * Kind
+             * @default note
+             * @enum {string}
+             */
+            kind: "note" | "question" | "challenge";
+            /** Participant Id */
+            participant_id?: string | null;
+            /**
+             * Targets
+             * @default []
+             */
+            targets: string[];
             /** Text */
             text: string;
         };
@@ -1611,7 +2120,29 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** LaunchRequest */
+        /** LaunchBody */
+        LaunchBody: {
+            /** Options */
+            options: components["schemas"]["Option"][];
+            /**
+             * Program Id
+             * @default adr
+             */
+            program_id: string;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * LaunchRequest
+         * @description Review new ``source_ids`` (main document first), or an existing ``submission_id``.
+         */
         LaunchRequest: {
             policy_ack?: components["schemas"]["PolicyAck"] | null;
             /** Program Id */
@@ -1627,8 +2158,13 @@ export interface components {
              * @default 0
              */
             seed: number;
-            /** Source Ids */
+            /**
+             * Source Ids
+             * @default []
+             */
             source_ids: string[];
+            /** Submission Id */
+            submission_id?: string | null;
             /** Title */
             title?: string | null;
         };
@@ -1902,6 +2438,16 @@ export interface components {
             /** Herfindahl */
             herfindahl?: number | null;
         };
+        /** Option */
+        Option: {
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Option Id */
+            option_id: string;
+        };
         /** Page[AppInfo] */
         Page_AppInfo_: {
             /** Items */
@@ -2070,6 +2616,7 @@ export interface components {
             min_model_families: number;
             /** Name */
             name: string;
+            origin?: components["schemas"]["ImportOrigin"] | null;
             /** Panel */
             panel: components["schemas"]["RoleTemplate"][];
             /** Program Id */
@@ -2080,12 +2627,20 @@ export interface components {
              * @default []
              */
             reports: string[];
+            review_form?: components["schemas"]["ReviewForm"] | null;
             /**
              * Source
              * @default custom
              * @enum {string}
              */
             source: "built_in" | "custom";
+            /**
+             * Status
+             * @default confirmed
+             * @enum {string}
+             */
+            status: "draft" | "confirmed";
+            venue?: components["schemas"]["VenueProfile"] | null;
         };
         /** Program */
         "Program-Output": {
@@ -2109,6 +2664,7 @@ export interface components {
             min_model_families: number;
             /** Name */
             name: string;
+            origin?: components["schemas"]["ImportOrigin"] | null;
             /** Panel */
             panel: components["schemas"]["RoleTemplate"][];
             /** Program Id */
@@ -2119,12 +2675,20 @@ export interface components {
              * @default []
              */
             reports: string[];
+            review_form?: components["schemas"]["ReviewForm"] | null;
             /**
              * Source
              * @default custom
              * @enum {string}
              */
             source: "built_in" | "custom";
+            /**
+             * Status
+             * @default confirmed
+             * @enum {string}
+             */
+            status: "draft" | "confirmed";
+            venue?: components["schemas"]["VenueProfile"] | null;
         };
         /**
          * ProtocolSpec
@@ -2287,6 +2851,19 @@ export interface components {
              * @enum {string}
              */
             verification: "verified" | "partially_verified" | "unverified" | "uncited" | "not_applicable";
+        };
+        /**
+         * ReviewForm
+         * @description The venue's own review form, filled by an exporter from a run.
+         */
+        ReviewForm: {
+            /** Fields */
+            fields: components["schemas"]["FormField"][];
+            /**
+             * Format
+             * @constant
+             */
+            format: "linklings";
         };
         /** ReviewPreview */
         ReviewPreview: {
@@ -2700,6 +3277,19 @@ export interface components {
             /** Workspace Id */
             workspace_id: string;
         };
+        /** SourceState */
+        SourceState: {
+            /** Error */
+            error?: string | null;
+            /** Mime */
+            mime: string;
+            /** Source Id */
+            source_id: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
         /**
          * Span
          * @description An addressable segment of a source, the unit of citation.
@@ -2747,6 +3337,29 @@ export interface components {
                     [key: string]: components["schemas"]["StanceOut"];
                 };
             };
+        };
+        /**
+         * Submission
+         * @description The work under review. ``source_ids[0]`` is the main document.
+         */
+        Submission: {
+            /** Created At */
+            created_at: string;
+            /** Program Id */
+            program_id: string;
+            /** Source Ids */
+            source_ids: string[];
+            /** Submission Id */
+            submission_id: string;
+            /** Title */
+            title: string;
+        };
+        /** SubmissionView */
+        SubmissionView: {
+            compliance: components["schemas"]["ComplianceResult"] | null;
+            /** Sources */
+            sources: components["schemas"]["SourceState"][];
+            submission: components["schemas"]["Submission"];
         };
         /** Turn */
         Turn: {
@@ -3012,6 +3625,56 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * VenueProfile
+         * @description What a call for papers states about submissions and what the PC assesses.
+         *
+         *     Intake compliance reads the page limit, ``references_count_toward_limit``,
+         *     ``double_blind`` and the two reference requirements: ``references_need_link``
+         *     flags a reference with no DOI or link, ``references_need_all_authors`` flags one
+         *     that abbreviates its author list with "et al.".
+         */
+        VenueProfile: {
+            /**
+             * Assessment Aspects
+             * @default []
+             */
+            assessment_aspects: string[];
+            /**
+             * Double Blind
+             * @default false
+             */
+            double_blind: boolean;
+            /** Name */
+            name: string;
+            /** Page Limit */
+            page_limit?: number | null;
+            /**
+             * References Count Toward Limit
+             * @default false
+             */
+            references_count_toward_limit: boolean;
+            /**
+             * References Need All Authors
+             * @default false
+             */
+            references_need_all_authors: boolean;
+            /**
+             * References Need Link
+             * @default false
+             */
+            references_need_link: boolean;
+            /**
+             * Submission Rules
+             * @default []
+             */
+            submission_rules: string[];
+            /**
+             * Topics
+             * @default []
+             */
+            topics: string[];
+        };
         /** Verification */
         Verification: {
             /** Created At */
@@ -3126,6 +3789,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_AppInfo_"];
+                };
+            };
+        };
+    };
+    programs_api_v1_apps_decision_programs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    launch_api_v1_apps_decision_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_batches_api_v1_apps_review_batches_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cohort_api_v1_apps_review_batches__batch_id__cohort_get: {
+        parameters: {
+            query?: {
+                rank_by?: string | null;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cohort"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cohort_csv_api_v1_apps_review_batches__batch_id__cohort_csv_get: {
+        parameters: {
+            query?: {
+                rank_by?: string | null;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3329,6 +4148,39 @@ export interface operations {
             };
         };
     };
+    import_program_route_api_v1_apps_review_programs_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Program-Output"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_program_api_v1_apps_review_programs__program_id__get: {
         parameters: {
             query?: never;
@@ -3448,6 +4300,130 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Program-Output"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_program_api_v1_apps_review_programs__program_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Program-Output"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_apps_review_programs__program_id__submissions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_api_v1_apps_review_submissions__submission_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compliance_api_v1_apps_review_submissions__submission_id__compliance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplianceResult"];
                 };
             };
             /** @description Validation Error */
@@ -3972,6 +4948,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Verification"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_ensemble_api_v1_ensembles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnsembleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnsembleResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ensemble_api_v1_ensembles__ensemble_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ensemble_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnsembleResult"];
                 };
             };
             /** @description Validation Error */
