@@ -27,6 +27,7 @@ from protoneo.core.spec import (
     Span,
 )
 from protoneo.core.turns import AgendaItem, TurnKind, TurnRequest
+from protoneo.ensemble.spec import CriterionAggregate, EnsembleResult, EnsembleSpec
 from protoneo.ledger.cruxes import Crux
 from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import LedgerEvent, LedgerEventDraft
@@ -68,8 +69,11 @@ __all__: list[str] = [
     "ContextBudgetExceeded",
     "ContractViolation",
     "Criterion",
+    "CriterionAggregate",
     "Crux",
     "DecisionRule",
+    "EnsembleResult",
+    "EnsembleSpec",
     "EventRow",
     "ExportResult",
     "Exporter",

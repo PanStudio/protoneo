@@ -31,6 +31,13 @@ class RunGateway:
         raw = await self._db.fetchone("SELECT * FROM runs WHERE run_id = ?", (run_id,))
         return None if raw is None else from_db(RunRow, raw)
 
+    async def list_for_ensemble(self, ensemble_id: str) -> list[RunRow]:
+        """The ensemble's runs in creation order."""
+        rows = await self._db.fetchall(
+            "SELECT * FROM runs WHERE ensemble_id = ? ORDER BY created_at, run_id", (ensemble_id,)
+        )
+        return [from_db(RunRow, r) for r in rows]
+
     async def list(
         self,
         *,

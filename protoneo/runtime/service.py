@@ -163,7 +163,14 @@ class RunService:
         if run is not None and run.status in ("awaiting_human", "running"):
             await self.executor.submit(run_id)
 
-    async def create(self, spec: RunSpec, *, app: str, parent_run_id: str | None = None) -> RunRow:
+    async def create(
+        self,
+        spec: RunSpec,
+        *,
+        app: str,
+        parent_run_id: str | None = None,
+        ensemble_id: str | None = None,
+    ) -> RunRow:
         """Validate and store a run in status ``created``."""
         check_confidentiality(spec, self.llm, self.tools)
         if spec.policy not in self.policies:
@@ -174,7 +181,7 @@ class RunService:
         row = RunRow(
             run_id=new_id("run"), workspace_id=spec.workspace_id, app=app, spec=to_plain(spec),
             spec_hash=spec.spec_hash(), status="created", parent_run_id=parent_run_id,
-            created_at=now_iso(),
+            ensemble_id=ensemble_id, created_at=now_iso(),
         )  # fmt: skip
         async with self.events.tx() as etx:
             await self.store.runs.insert(etx.tx, row)
