@@ -34,6 +34,7 @@ def test_alpha_matches_published_examples(coders, metric, expected) -> None:  # 
 
 def test_median_iqr_agreement_by_hand() -> None:
     assert lower_median([2, 4, 3, 5]) == 3 and lower_median([None, 2]) == 2
+    assert lower_median([True, False, True]) is True  # unordered: the value, not its text
     assert iqr([2, 3, 4]) == pytest.approx(1.0)  # inclusive quartiles 2.5 and 3.5
     assert iqr([1, 2, 3, 4, 5]) == pytest.approx(2.0)
     assert agreement([2, 3, 4], lo=1, hi=4) == pytest.approx(1 - 1 / 3)

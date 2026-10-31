@@ -34,7 +34,8 @@ def lower_median(values: Sequence[Any]) -> Any:
         return None
     numbers = _numbers(present)
     if numbers is None:
-        return Counter(map(str, present)).most_common(1)[0][0]
+        top = Counter(map(str, present)).most_common(1)[0][0]
+        return next(v for v in present if str(v) == top)
     return statistics.median_low(numbers)
 
 
