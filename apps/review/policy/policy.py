@@ -34,7 +34,14 @@ from protoneo.sdk import (
     TurnRequest,
 )
 
-__all__ = ["MAX_QUOTE_CHARS", "PROMPTS_DIR", "ReviewPolicy", "load_prompt", "prompt_exists"]
+__all__ = [
+    "MAX_QUOTE_CHARS",
+    "PROMPTS_DIR",
+    "ReviewPolicy",
+    "load_prompt",
+    "prompt_exists",
+    "venue_rules",
+]
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 # The prompt asks for short quotes; the hard bound is the kernel Citation limit, because a
@@ -72,7 +79,8 @@ class ReviewPolicy(Policy):
         self._fallback = GenericPolicy()
 
     def system_rules(self, participant: ParticipantSpec, spec: RunSpec) -> str:
-        return self._shared
+        venue = spec.policy_params.get("venue")
+        return self._shared + venue_rules(venue) if isinstance(venue, dict) else self._shared
 
     def contract(
         self, req: TurnRequest, participant: ParticipantSpec, spec: RunSpec
@@ -106,6 +114,24 @@ class ReviewPolicy(Policy):
             _check_schema(c.synthesize_schema(spec), output)
             return _interpret_synthesize(output, view, spec)
         return self._fallback.interpret(req, output, view, spec)
+
+
+def venue_rules(venue: dict[str, Any]) -> str:
+    """The venue section of the panel rules: what the call for papers asks the PC to assess."""
+    parts = [f"\n\n# Venue: {venue.get('name', 'the target venue')}"]
+    sections = (
+        ("The program committee assesses every submission on these aspects. Assess each "
+         "of them, and say where the source leaves one unaddressed:", "assessment_aspects"),
+        ("The call for papers lists these topics. Judge relevance and venue fit against them:",
+         "topics"),
+        ("The call for papers sets these submission rules. Flag a violation you can see in "
+         "the source as a weakness:", "submission_rules"),
+    )  # fmt: skip
+    for lead, key in sections:
+        items = [str(i) for i in venue.get(key) or []]
+        if items:
+            parts.append(lead + "\n" + "\n".join(f"- {i}" for i in items))
+    return "\n\n".join(parts)
 
 
 # Shared checks

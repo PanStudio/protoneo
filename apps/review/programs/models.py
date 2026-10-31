@@ -15,11 +15,12 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from protoneo.sdk import Capability, Confidentiality, Criterion, ProtocolSpec
+from protoneo.sdk import Capability, Citation, Confidentiality, Criterion, ProtocolSpec
 
 __all__ = [
     "REPORT_TEMPLATES",
     "FormField",
+    "ImportOrigin",
     "JobRole",
     "PolicyAck",
     "Program",
@@ -119,6 +120,20 @@ class VenueProfile(_Model):
     double_blind: bool = False
     topics: list[str] = []
     assessment_aspects: list[str] = []
+    submission_rules: list[str] = []
+
+
+class ImportOrigin(_Model):
+    """Where an imported program came from, for the human who confirms it.
+
+    ``evidence`` maps each criterion field to the verified quotes from the
+    ingested form (source ``form_source_id``) that support its description.
+    """
+
+    form_source_id: str
+    cfp: str | None = None
+    model: str
+    evidence: dict[str, list[Citation]] = {}
 
 
 class Program(_Model):
@@ -135,6 +150,7 @@ class Program(_Model):
     review_form: ReviewForm | None = None
     venue: VenueProfile | None = None
     status: ProgramStatus = "confirmed"
+    origin: ImportOrigin | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:

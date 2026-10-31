@@ -25,6 +25,7 @@ from apps.review.programs.store import ProgramStore
 from apps.review.reports.author_report import AUTHOR_REPORT, author_report_template
 from apps.review.summary import ReviewSummary, summarize
 from protoneo.sdk import (
+    Conflict,
     EventRow,
     IngestOptions,
     KernelContext,
@@ -81,6 +82,10 @@ async def build_spec(
         raise ValidationFailed("a review needs a lineup: pass --lineup or set PROTONEO_LINEUP")
     if not source_ids:
         raise ValidationFailed("a review needs at least one source")
+    if program.status != "confirmed":
+        raise Conflict(
+            f"program {program.program_id!r} is a draft; review it and confirm it before use"
+        )
     if title is None:
         title = (await ctx.sources.summary(source_ids[0])).title
     full_meta = {
@@ -92,8 +97,13 @@ async def build_spec(
         app=APP, title=title, sources=list(source_ids), criteria=program.criteria,
         participants=cast_from_lineup(program, ctx.lineup), protocol=program.protocol,
         policy=POLICY, seed=seed, confidentiality=program.confidentiality,
-        lineup=ctx.lineup.name, meta=full_meta,
+        lineup=ctx.lineup.name, meta=full_meta, policy_params=_policy_params(program),
     )  # fmt: skip
+
+
+def _policy_params(program: Program) -> dict[str, Any]:
+    """What ReviewPolicy renders into the panel's rules: the venue the program targets."""
+    return {"venue": program.venue.model_dump(mode="json")} if program.venue else {}
 
 
 def provenance_notes(program: Program, meta: dict[str, Any]) -> list[str]:
