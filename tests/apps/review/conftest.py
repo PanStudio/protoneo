@@ -184,14 +184,19 @@ _CRITERION = re.compile(r'^- "(\w+)" \(.*\) Values: (.+)\.$', re.M)
 _CHAIR = re.compile(r"exactly one per chair criterion \(([^)]*)\)")
 
 
-def _levels(req: LLMRequest) -> dict[str, list[int]]:
+_LEVEL = re.compile(r"(?:^|, )(-?\d+|[Tt]rue|[Ff]alse)(?= \(|, |$)")
+
+
+def _levels(req: LLMRequest) -> dict[str, list[Any]]:
+    """Each criterion's allowed values. Labels may hold commas, so a value is a number or
+    boolean that starts the list or follows ", " and precedes its label or the next one."""
     return {
-        cid: [int(part.split()[0]) for part in values.split(", ")]
+        cid: [v.lower() == "true" if v[0] in "TtFf" else int(v) for v in _LEVEL.findall(values)]
         for cid, values in _CRITERION.findall(_prompt(req))
     }
 
 
-def _score(levels: list[int], pid: str, first: bool) -> int:
+def _score(levels: list[Any], pid: str, first: bool) -> Any:
     if first and pid == "p_technical":
         return levels[1]
     if first and pid == "p_skeptic":
@@ -253,7 +258,35 @@ def _synthesize(req: LLMRequest) -> dict[str, Any]:
     return out
 
 
+_QUESTION = re.compile(r"^(\w+): (.+)\noptions:\n((?:  - .*\n?)+)(\(give scale)?", re.M)
+_HUMAN_WORDS = ("expertise", "confidence", "email", "copy")
+
+
+def import_mapping(req: LLMRequest) -> dict[str, Any]:
+    """A form mapping for any Linklings form: the panel answers every choice question
+    except the reviewer's own, each quoting the span that holds the question's title."""
+    text = _prompt(req)
+    spans = _SPAN.findall(text)
+    out: dict[str, Any] = {}
+    for key, title, options, unranked in _QUESTION.findall(text):
+        human = any(w in title.lower() for w in _HUMAN_WORDS)
+        head = title.split("(")[0].strip()
+        found = next(((sid, body) for sid, body in spans if head in body), None)
+        cites = [{"span": found[0], "quote": head}] if found and not human else []
+        item: dict[str, Any] = {
+            "answered_by": "human" if human else "panel", "description": title,
+            "citations": cites,
+        }  # fmt: skip
+        if unranked:
+            count = len([o for o in options.splitlines() if o.strip()])
+            item |= {"scale": "ordinal", "ranks": list(range(1, count + 1))}
+        out[key] = item
+    return out
+
+
 def review_respond(req: LLMRequest) -> dict[str, Any]:
+    if req.tags["kind"] == "program_import":
+        return import_mapping(req)
     kind, pid = req.tags["kind"], req.tags["participant_id"]
     if kind == "assess":
         return _assess(req, pid)

@@ -5,7 +5,8 @@ POST /programs                     create a custom program (201)
 GET  /programs/{id}
 PUT  /programs/{id}                replace a custom program; a built-in is 409
 POST /programs/{id}/clone          {program_id, name?} → new custom program (201)
-POST /programs/import              {program_id, form_text, cfp_text?, base?, name?} → draft (201)
+POST /programs/import              {program_id, form_text, cfp_text? | cfp_url?, base?, name?}
+                                   → draft (201)
 POST /programs/{id}/confirm        a human confirms a draft program; launch refuses drafts (409)
 GET  /programs/{id}/casting        seats, models and diversity warnings on the lineup
 """
@@ -16,6 +17,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from apps.review.programs import Program
+from apps.review.programs.cfp import load_cfp
 from apps.review.programs.importer import import_program
 from apps.review.programs.store import ProgramStore
 from protoneo.sdk import Conflict, KernelContext, Lineup, NotFound, ValidationFailed
@@ -39,6 +41,9 @@ class ImportRequest(BaseModel):
     program_id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     form_text: str = Field(min_length=1)
     cfp_text: str | None = None
+    cfp_url: str | None = Field(default=None, pattern=r"^https?://\S+$", max_length=2000)
+    """A public call for papers the server fetches; give it or ``cfp_text``, not both.
+    The URL is kept as the program's origin."""
     base: str = "adaptive_venue"
     name: str | None = None
 
@@ -129,9 +134,17 @@ def programs_router(ctx: KernelContext) -> APIRouter:
 
     @router.post("/programs/import", status_code=201)
     async def import_program_route(body: ImportRequest) -> Program:
+        if body.cfp_text and body.cfp_url:
+            raise ValidationFailed(
+                "give the call for papers as text or as a URL, not both",
+                errors=["cfp_url: leave empty when cfp_text is given"],
+            )
+        cfp_text = body.cfp_text
+        if body.cfp_url:
+            cfp_text = await load_cfp(body.cfp_url, transport=ctx.http_transport)
         result = await import_program(
-            ctx, program_id=body.program_id, form_text=body.form_text,
-            cfp_text=body.cfp_text, base=body.base, name=body.name,
+            ctx, program_id=body.program_id, form_text=body.form_text, cfp_text=cfp_text,
+            cfp_ref=body.cfp_url, base=body.base, name=body.name,
         )  # fmt: skip
         return result.program
 

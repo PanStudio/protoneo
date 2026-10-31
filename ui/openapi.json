@@ -1942,6 +1942,19 @@
             ],
             "title": "Cfp Text"
           },
+          "cfp_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "pattern": "^https?://\\S+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cfp Url"
+          },
           "form_text": {
             "minLength": 1,
             "title": "Form Text",

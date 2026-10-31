@@ -2130,6 +2130,8 @@ export interface components {
             base: string;
             /** Cfp Text */
             cfp_text?: string | null;
+            /** Cfp Url */
+            cfp_url?: string | null;
             /** Form Text */
             form_text: string;
             /** Name */
