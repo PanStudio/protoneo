@@ -200,7 +200,7 @@ async def test_anonymized_label_maps_back_to_participant(
     ctx = make_ctx()
     view = LedgerView.build(
         ctx.ledger, viewer_id="p_a", visibility="anonymized", participants=ctx.spec.participants,
-        run_id="r1", seed=ctx.spec.seed,
+        seed=ctx.spec.seed,
     )  # fmt: skip
     label = view.label_for("p_b")
     ask = {"events": [event("q1", "question", addressed_to=[label], text="Which nodes?")]}

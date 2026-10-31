@@ -143,6 +143,18 @@ class CacheGateway:
         raw = await self._db.fetchone("SELECT * FROM llm_cache WHERE cache_key = ?", (cache_key,))
         return None if raw is None else from_db(CacheRow, raw)
 
+    async def rows(self, *, run_id: str | None = None) -> list[CacheRow]:
+        """Every row in key order, or the rows whose request is tagged with ``run_id``."""
+        if run_id is None:
+            raw = await self._db.fetchall("SELECT * FROM llm_cache ORDER BY cache_key")
+        else:
+            raw = await self._db.fetchall(
+                "SELECT * FROM llm_cache WHERE json_extract(request, '$.tags.run_id') = ? "
+                "ORDER BY cache_key",
+                (run_id,),
+            )
+        return [from_db(CacheRow, r) for r in raw]
+
     async def put(self, tx: Tx, row: CacheRow) -> bool:
         """Store ``row`` unless the key exists. True if stored."""
         count = await tx.execute(insert_sql(CacheRow, "INSERT OR IGNORE"), to_db(row))

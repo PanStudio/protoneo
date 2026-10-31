@@ -5,7 +5,8 @@ A ``LedgerView`` is the ledger at a step's ``as_of_seq`` as seen by one viewer:
 - ``blind``: the viewer's own events only.
 - ``anonymized``: every event. Other speakers become ``Panelist A..Z`` (then
   ``AA``, ``AB`` ...). The order is a seeded shuffle, stable per
-  ``(run_id, viewer_id)``. Roles and models are hidden.
+  ``(seed, viewer_id)``. It does not depend on the run ID, so a run replays
+  from its seed with the same prompts. Roles and models are hidden.
 - ``open``: every event, with speaker roles. Models are always hidden.
 
 The viewer's own events show as ``You`` and the reserved speaker ``system``
@@ -70,10 +71,10 @@ def state_as_of(state: LedgerState, as_of_seq: int | None) -> LedgerState:
 
 
 def _assign_labels(
-    others: list[str], extra: list[str], *, run_id: str, viewer_id: str, seed: int
+    others: list[str], extra: list[str], *, viewer_id: str, seed: int
 ) -> dict[str, str]:
     """Seeded shuffle of the panel, then speakers outside the panel in ID order."""
-    digest = sha256_hex(canonical_json(["ledger-view", seed, run_id, viewer_id]))
+    digest = sha256_hex(canonical_json(["ledger-view", seed, viewer_id]))
     order = sorted(others)
     random.Random(int(digest[:16], 16)).shuffle(order)
     order += sorted(extra)
@@ -116,7 +117,6 @@ class LedgerView:
         viewer_id: str,
         visibility: Visibility,
         participants: Sequence[ParticipantSpec],
-        run_id: str,
         seed: int,
         as_of_seq: int | None = None,
     ) -> LedgerView:
@@ -132,7 +132,7 @@ class LedgerView:
         extra = {e.speaker for e in state.events if e.speaker not in known}
         extra |= {p for e in state.events for p in e.addressed_to if p not in known}
         labels = _assign_labels(
-            others, sorted(extra), run_id=run_id, viewer_id=viewer_id, seed=seed
+            others, sorted(extra), viewer_id=viewer_id, seed=seed
         )
         labels[viewer_id] = SELF_LABEL
         return cls(

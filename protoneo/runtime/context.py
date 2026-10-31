@@ -24,8 +24,9 @@ import httpx
 from pydantic import BaseModel
 
 from protoneo.core.errors import ProtoNeoError, ValidationFailed
-from protoneo.core.spec import Span
+from protoneo.core.spec import LLMCacheMode, Span
 from protoneo.llm.auth_store import AuthStore
+from protoneo.llm.cache import CachedGateway, parse_cache_mode
 from protoneo.llm.codex_login import LoginFlows
 from protoneo.llm.codex_oauth import CodexAuth
 from protoneo.llm.errors import sanitize_error_message
@@ -85,6 +86,8 @@ class KernelContext:
     # same dict the RunService reads, so policies built from manifest
     # factories (which need this context) reach runs without a module global.
     policies: dict[str, Policy] = field(default_factory=dict)
+    llm_cache: LLMCacheMode = "off"
+    """The cache mode ``llm`` runs in (architecture section 13)."""
     apps: dict[str, AppManifest] = field(default_factory=dict)
     app_state: dict[str, Any] = field(default_factory=dict)
     """Services an app builds for this context, keyed by app name (rule 3: no module globals)."""
@@ -108,12 +111,14 @@ async def open_kernel(
     llm: LLMGateway | None = None,
     parse_fn: ParseFn | None = None,
     manifests: Sequence[AppManifest] = (),
+    llm_cache: LLMCacheMode | None = None,
 ) -> KernelContext:
     """Open the kernel. ``lineup`` defaults to ``PROTONEO_LINEUP``; without one the
-    gateway is ``LLM_BASE_URL``. A given ``llm`` is used as is, without discovery."""
+    gateway is ``LLM_BASE_URL``. A given ``llm`` is used as is, without discovery.
+    ``llm_cache`` defaults to ``PROTONEO_LLM_CACHE``, then ``off``."""
     return await build_context(
         home or protoneo_home(), llm, policies=policies, lineup=lineup, db_path=db_path,
-        parse_fn=parse_fn, manifests=manifests,
+        parse_fn=parse_fn, manifests=manifests, llm_cache=llm_cache,
     )  # fmt: skip
 
 
@@ -128,6 +133,7 @@ async def build_context(
     parse_fn: ParseFn | None = None,
     degraded_ok: bool = False,
     http_transport: httpx.AsyncBaseTransport | None = None,
+    llm_cache: LLMCacheMode | None = None,
 ) -> KernelContext:
     """Open the store with kernel migrations, then each app's, and wire the services.
 
@@ -137,21 +143,31 @@ async def build_context(
     names another one, so a run works with no app installed. ``degraded_ok``
     turns gateway startup failures into ``gateway_health`` instead of errors.
     ``http_transport`` replaces the network for subscription login and calls.
+    ``llm_cache`` (default ``PROTONEO_LLM_CACHE``, then ``off``) wraps the
+    gateway in a ``CachedGateway``. Under ``replay_strict`` no gateway is
+    contacted, so a replay runs offline with the lineup's declared models.
     """
     auth = CodexAuth(AuthStore(home), transport=http_transport)
     codex = CodexGateway(auth, transport=http_transport)
     loaded, health = _load_lineup(home, lineup, degraded_ok)
+    mode = parse_cache_mode(llm_cache or os.environ.get("PROTONEO_LLM_CACHE"))
     gateway = llm
     if gateway is None:
-        health, default = await _default_gateway(loaded, health, degraded_ok)
+        if mode == "replay_strict":
+            infos = loaded.model_infos() if loaded is not None else {}
+            default: LLMGateway = UnavailableGateway("replay_strict makes no model calls", infos)
+        else:
+            health, default = await _default_gateway(loaded, health, degraded_ok)
         gateway = CompositeGateway(default, {CODEX_PREFIX: codex})
     path = db_path or default_db_path({**os.environ, "PROTONEO_HOME": str(home)})
     store = await Store.open(path)
     try:
+        if mode != "off":
+            gateway = CachedGateway(gateway, store, mode)
         registered = {GenericPolicy.name: GenericPolicy(), **(policies or {})}
         ctx = _wire(
             home, store, gateway, loaded, registered, parse_fn,
-            _Extras(health, auth, codex, http_transport),
+            _Extras(health, auth, codex, http_transport, mode),
         )  # fmt: skip
         for manifest in sorted(manifests, key=lambda item: item.name):
             await migrate_app(ctx, manifest)
@@ -242,6 +258,7 @@ class _Extras:
     auth: CodexAuth
     codex: CodexGateway
     transport: httpx.AsyncBaseTransport | None
+    llm_cache: LLMCacheMode
 
 
 def _wire(
@@ -271,4 +288,5 @@ def _wire(
         interviews=InterviewProbe(store, llm, tools, policies, spans_for, events=events),
         gateway_health=extras.health, subscriptions=extras.auth,
         logins=LoginFlows(extras.auth), codex=extras.codex, http_transport=extras.transport,
+        llm_cache=extras.llm_cache,
     )  # fmt: skip

@@ -7,8 +7,9 @@ entry-point group. An entry point is either an object with ``name``,
 parser default. The kernel discovers commands through package metadata only,
 so it never imports an app by name.
 
-``protoneo serve`` (the local server), ``protoneo run`` (one spec, events printed)
-and ``protoneo openapi`` (the API document) are kernel built-ins. The bare
+``protoneo serve`` (the local server), ``protoneo run`` (one spec, events printed),
+``protoneo openapi`` (the API document), ``protoneo data`` and ``protoneo
+cassette`` (LLM cassette export and import) are kernel built-ins. The bare
 ``protoneo`` (no command) is a deprecated alias for ``protoneo serve``.
 """
 
@@ -18,6 +19,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 from importlib.metadata import EntryPoint, entry_points
+from pathlib import Path
 from typing import Any
 
 COMMAND_GROUP = "protoneo.cli"
@@ -77,19 +79,19 @@ def run_parser() -> argparse.ArgumentParser:
     parser.add_argument("--follow", action="store_true", help="Also stream model tokens")
     parser.add_argument("--lineup", default=None, help="Lineup name (default PROTONEO_LINEUP)")
     parser.add_argument("--model", default=None, help="Route for every AI participant")
-    parser.add_argument("--replay", default=None, metavar="CASSETTE", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--replay", default=None, metavar="CASSETTE", type=Path,
+        help="Import CASSETTE and run offline in replay_strict: a request it lacks fails",
+    )  # fmt: skip
     return parser
 
 
 def run_main(argv: Sequence[str]) -> int:
-    """``protoneo run <spec> [--source FILE ...] [--follow] [--lineup] [--model]``."""
+    """``protoneo run <spec> [--source FILE ...] [--follow] [--lineup] [--model] [--replay]``."""
     _load_env()
     args = run_parser().parse_args(list(argv))
-    if args.replay is not None:
-        print(
-            "protoneo run: --replay needs LLM cassettes, which this build does not have yet",
-            file=sys.stderr,
-        )
+    if args.replay is not None and not args.replay.is_file():
+        print(f"protoneo run: no cassette at {args.replay}", file=sys.stderr)
         return 2
     import asyncio
 
@@ -136,7 +138,54 @@ def data_main(argv: Sequence[str]) -> int:
     return 0
 
 
-_BUILTINS = {"serve": serve_main, "run": run_main, "openapi": openapi_main, "data": data_main}
+def cassette_main(argv: Sequence[str]) -> int:
+    """``protoneo cassette export [RUN_ID] -o FILE`` or ``protoneo cassette import FILE``.
+
+    Export writes the LLM cache rows recorded by RUN_ID (all rows without one)
+    as JSONL, gzipped when FILE ends in ``.gz``. Import loads a cassette into
+    the store's cache; keys already cached keep their response.
+    """
+    parser = argparse.ArgumentParser(prog="protoneo cassette", description=cassette_main.__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    export = sub.add_parser("export", help="Write cached LLM responses as a cassette")
+    export.add_argument("run_id", nargs="?", default=None, help="Only rows this run recorded")
+    export.add_argument("-o", "--out", type=Path, required=True, metavar="FILE")
+    load = sub.add_parser("import", help="Load a cassette into the LLM cache")
+    load.add_argument("file", type=Path)
+    args = parser.parse_args(list(argv))
+    _load_env()
+    import asyncio
+
+    from protoneo.core.errors import ProtoNeoError
+
+    try:
+        print(asyncio.run(_cassette(args)))
+    except (ProtoNeoError, OSError, ValueError) as exc:
+        print(f"protoneo cassette: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+async def _cassette(args: argparse.Namespace) -> str:
+    from protoneo.llm.cache import export_cassette, import_cassette
+    from protoneo.store import Store
+    from protoneo.store.paths import db_path
+
+    store = await Store.open(db_path())
+    try:
+        if args.action == "export":
+            count = await export_cassette(store, args.out, run_id=args.run_id)
+            return f"exported {count} responses to {args.out}"
+        count = await import_cassette(store, args.file)
+        return f"imported {count} new responses from {args.file}"
+    finally:
+        await store.close()
+
+
+_BUILTINS = {
+    "serve": serve_main, "run": run_main, "openapi": openapi_main, "data": data_main,
+    "cassette": cassette_main,
+}  # fmt: skip
 
 
 def main() -> None:

@@ -44,7 +44,6 @@ def ev(seq: int, kind: str, speaker: str, *targets: str, **kw: Any) -> LedgerEve
 
 
 def view(events: list[LedgerEvent], viewer: str, vis: Visibility, **kw: Any) -> LedgerView:
-    kw.setdefault("run_id", "r1")
     kw.setdefault("seed", 7)
     return LedgerView.build(
         reduce(events), viewer_id=viewer, visibility=vis, participants=PANEL, **kw

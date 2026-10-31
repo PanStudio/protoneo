@@ -25,7 +25,7 @@ def test_default_prompt_has_every_part_and_no_ids(
     policy = GenericPolicy()
     view = LedgerView.build(
         ctx.ledger, viewer_id="p_a", visibility="anonymized", participants=ctx.spec.participants,
-        run_id="r1", seed=ctx.spec.seed, as_of_seq=turn_request.as_of_seq,
+        seed=ctx.spec.seed, as_of_seq=turn_request.as_of_seq,
     )  # fmt: skip
     contract = policy.contract(turn_request, ctx.participant, ctx.spec)
     prompt = default_render(

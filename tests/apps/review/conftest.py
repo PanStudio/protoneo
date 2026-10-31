@@ -83,7 +83,7 @@ STATE = reduce(LEDGER)
 def view_for(viewer: str, visibility: Visibility = "anonymized") -> LedgerView:
     return LedgerView.build(
         STATE, viewer_id=viewer, visibility=visibility, participants=SPEC.participants,
-        run_id="r1", seed=7,
+        seed=7,
     )  # fmt: skip
 
 

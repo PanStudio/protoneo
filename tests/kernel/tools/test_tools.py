@@ -66,7 +66,7 @@ def _ctx(
     if visibility is not None:
         view = LedgerView.build(
             reduce(_events()), viewer_id="p_a", visibility=visibility, participants=PANEL,
-            run_id="r1", seed=3,
+            seed=3,
         )  # fmt: skip
     return ToolContext(
         run_id="r1", viewer_id="p_a", source_ids=source_ids or [],

@@ -67,9 +67,14 @@ class TurnContext:
     on_token: Callable[[str], None] | None = None
 
 
-def attempt_seed(run_seed: int, turn_id: str, attempt: int) -> int:
-    """The per-attempt sampling seed, derived from the run seed (rule 14)."""
-    return int(sha256_hex(f"{run_seed}:{turn_id}:{attempt}")[:8], 16) & 0x7FFFFFFF
+def attempt_seed(run_seed: int, turn_key: str, attempt: int) -> int:
+    """The per-attempt sampling seed, derived from the run seed (rule 14).
+
+    ``turn_key`` must not depend on the run ID, which is random: a seed that
+    changed per run would change the cache key of every request, and a run
+    could never replay from its seed plus a cassette.
+    """
+    return int(sha256_hex(f"{run_seed}:{turn_key}:{attempt}")[:8], 16) & 0x7FFFFFFF
 
 
 def parse_output(text: str) -> dict[str, Any]:
@@ -149,7 +154,7 @@ class _Turn:
         self.info = llm.capabilities(self.model)
         self.view = LedgerView.build(
             ctx.ledger, viewer_id=self.pid, visibility=req.visibility,
-            participants=ctx.spec.participants, run_id=ctx.run_id, seed=ctx.spec.seed,
+            participants=ctx.spec.participants, seed=ctx.spec.seed,
             as_of_seq=req.as_of_seq,
         )  # fmt: skip
         self.contract = ctx.policy.contract(req, ctx.participant, ctx.spec)
@@ -224,8 +229,12 @@ class _Turn:
         }  # fmt: skip
         return LLMRequest(
             model=self.model, messages=messages, inference=self.ctx.participant.inference,
-            seed=attempt_seed(self.ctx.spec.seed, self.req.turn_id, attempt), tags=tags,
+            seed=attempt_seed(self.ctx.spec.seed, self._turn_key(), attempt), tags=tags,
         )  # fmt: skip
+
+    def _turn_key(self) -> str:
+        """What this turn is, without the run ID: its speaker, kind and first prompt."""
+        return sha256_hex(canonical_json([self.pid, self.req.kind.value, self.first_messages]))
 
     def _loop(self) -> ToolLoop:
         fmt = None
