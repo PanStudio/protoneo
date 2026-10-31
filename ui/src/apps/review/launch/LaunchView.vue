@@ -1,22 +1,25 @@
 <script setup lang="ts">
-// Start a review: the submission (one or several files, one review each), the
-// program, your role, and the panel it will run on. Venue programs used by a
-// reviewer, or on cloud models, need the P-04 acknowledgment first.
+// Start a review: the program first, then the submission uploaded under it and
+// checked for compliance, your role, and the panel it will run on. Sources
+// already in the library can still be reviewed without the check. Venue
+// programs used by a reviewer, or on cloud models, need the P-04
+// acknowledgment first. Draft programs cannot launch until confirmed.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
-import type { SourceInfo } from '../../../kernel/source/adapters'
-import SourceUpload from '../../../kernel/source/SourceUpload.vue'
 import { useRunsStore } from '../../../kernel/stores/runs'
 import { useSourcesStore } from '../../../kernel/stores/sources'
 import { useToastsStore } from '../../../kernel/stores/toasts'
-import PButton from '../../../kernel/ui/PButton.vue'
+import PBadge from '../../../kernel/ui/PBadge.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
-import { formatDuration, formatWhen } from '../../../kernel/ui/status'
 import { needsPolicyAck, ROLES, type Casting, type JobRole, type PolicyAck, type PolicyWarning } from '../api'
 import { kindLabel } from '../format'
+import SubmissionIntake from '../intake/SubmissionIntake.vue'
+import { failedChecks, intakeState, type SubmissionView } from '../intake/submissions'
 import { useReviewStore } from '../store'
 import CastingPreview from './CastingPreview.vue'
+import LaunchSummary from './LaunchSummary.vue'
+import LibraryPicker from './LibraryPicker.vue'
 import PolicyAckDialog from './PolicyAckDialog.vue'
 
 const review = useReviewStore()
@@ -26,11 +29,12 @@ const toasts = useToastsStore()
 const router = useRouter()
 const route = useRoute()
 
+const mode = ref<'upload' | 'library'>('upload')
+const submission = shallowRef<SubmissionView | null>(null)
 const sourceIds = ref<string[]>([])
 const programId = ref(typeof route.query.program === 'string' ? route.query.program : '')
 const role = ref<JobRole>('author')
 const title = ref('')
-const filter = ref('')
 const casting = shallowRef<Casting | null>(null)
 const castingError = ref<string | null>(null)
 const castingLoading = ref(false)
@@ -38,30 +42,50 @@ const warning = shallowRef<PolicyWarning | null>(null)
 const launching = ref(false)
 const failure = ref<string | null>(null)
 
-const library = computed(() =>
-  sources.items.filter((s) => s.status === 'ready' && (!filter.value || s.title.toLowerCase().includes(filter.value.toLowerCase()))),
-)
-const chosen = computed(() => sources.items.filter((s) => sourceIds.value.includes(s.sourceId)))
+const restoreId = typeof route.query.submission === 'string' ? route.query.submission : null
 const program = computed(() => review.programs.find((p) => p.programId === programId.value) ?? null)
+const draft = computed(() => program.value?.status === 'draft')
+const chosen = computed(() => sources.items.filter((s) => sourceIds.value.includes(s.sourceId)))
 const ack = computed(() => needsPolicyAck(program.value, role.value, casting.value))
-const blocked = computed(() => casting.value?.confidentiality === 'confidential' && casting.value.seats.some((s) => s.locality === 'cloud'))
-const canLaunch = computed(() => sourceIds.value.length > 0 && !!casting.value && !blocked.value && !launching.value)
+const castBlocked = computed(() => casting.value?.confidentiality === 'confidential' && casting.value.seats.some((s) => s.locality === 'cloud'))
+const ready = computed(() => !!submission.value && intakeState(submission.value).kind === 'ready' && submission.value.submission.program_id === programId.value)
+const count = computed(() => (mode.value === 'library' ? chosen.value.length : 1))
 
-// Estimate from finished review runs on this server, not from a model.
-const estimate = computed(() => {
-  const secs = runs.items
-    .filter((r) => r.app === 'review' && r.status === 'completed')
-    .map((r) => Number(r.usage.wall_seconds))
-    .filter((s) => Number.isFinite(s) && s > 0)
-  if (!secs.length) return null
-  secs.sort((a, b) => a - b)
-  return { median: secs[Math.floor(secs.length / 2)]!, n: secs.length }
+const blocker = computed(() => {
+  if (!program.value) return 'Choose a program.'
+  if (draft.value) return 'This program is a draft. Confirm it on its page before a review can start.'
+  if (mode.value === 'upload' && !ready.value) return 'Upload the submission and let the compliance check finish.'
+  if (mode.value === 'library' && !chosen.value.length) return 'Choose at least one uploaded source.'
+  if (!casting.value) return 'The panel for this program is not available.'
+  if (castBlocked.value) return 'The panel uses cloud models on a confidential program.'
+  return null
+})
+
+const summaryLine = computed(() => {
+  if (mode.value === 'upload') {
+    const s = submission.value
+    return s ? `${s.submission.title} (${s.sources.length} ${s.sources.length === 1 ? 'file' : 'files'})` : 'Not uploaded yet'
+  }
+  return chosen.value.length === 0 ? 'None chosen' : chosen.value.length === 1 ? chosen.value[0]!.title : `${chosen.value.length} files, one review each`
+})
+const defaultTitle = computed(() => (mode.value === 'upload' ? (submission.value?.submission.title ?? null) : chosen.value.length === 1 ? chosen.value[0]!.title : null))
+const notes = computed(() => {
+  const failed = mode.value === 'upload' && ready.value ? failedChecks(submission.value!.compliance) : []
+  if (!failed.length) return []
+  const names = failed.length === 1 ? 'One compliance check' : `${failed.length} compliance checks`
+  return [`${names} failed. You can still start the review; the panel will see the submission as it is.`]
 })
 
 onMounted(() => {
-  void sources.load()
   void review.loadPrograms()
   if (runs.status === 'idle') void runs.load({})
+})
+
+// Keep the program and submission in the URL so a finding opened in the
+// source viewer can come back to the same launch state.
+watch([programId, () => submission.value?.submission.submission_id], ([pid, sid]) => {
+  const query = { ...route.query, program: pid || undefined, submission: sid || undefined }
+  if (query.program !== route.query.program || query.submission !== route.query.submission) void router.replace({ query })
 })
 
 watch(
@@ -82,12 +106,8 @@ watch(
   { immediate: true },
 )
 
-function uploaded(source: SourceInfo): void {
-  sourceIds.value = [...sourceIds.value, source.sourceId]
-}
-
 async function start(): Promise<void> {
-  if (!canLaunch.value) return
+  if (blocker.value || launching.value) return
   if (ack.value.needed) {
     warning.value = await review.policyWarning()
     return
@@ -99,14 +119,18 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
   warning.value = null
   launching.value = true
   failure.value = null
+  const base = { programId: programId.value, role: role.value, policyAck }
+  const named = title.value.trim() || undefined
   try {
-    const ids = [...sourceIds.value]
-    const single = ids.length === 1
-    const jobs = []
-    for (const id of ids) {
-      jobs.push(await review.launch({ sourceIds: [id], programId: programId.value, role: role.value, title: single ? title.value.trim() || undefined : undefined, policyAck }))
+    if (mode.value === 'upload') {
+      const job = await review.launch({ ...base, sourceIds: [], submissionId: submission.value!.submission.submission_id, title: named })
+      await router.push({ name: 'review-job', params: { jobId: job.jobId } })
+      return
     }
-    if (single) await router.push({ name: 'review-job', params: { jobId: jobs[0]!.jobId } })
+    const ids = [...sourceIds.value]
+    const jobs = []
+    for (const id of ids) jobs.push(await review.launch({ ...base, sourceIds: [id], title: ids.length === 1 ? named : undefined }))
+    if (jobs.length === 1) await router.push({ name: 'review-job', params: { jobId: jobs[0]!.jobId } })
     else {
       toasts.push(`Started ${jobs.length} reviews`, 'ok')
       await router.push({ name: 'review-list' })
@@ -124,33 +148,36 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
     <div class="launch">
       <div class="steps">
         <section class="step">
-          <h2><span class="n">1</span>Submission</h2>
-          <SourceUpload @ready="uploaded" />
-          <div v-if="sources.items.length" class="library">
-            <div class="lib-head">
-              <span class="pn-label">Already uploaded</span>
-              <input v-model="filter" class="pn-input lib-filter" type="search" placeholder="Filter" aria-label="Filter uploaded sources" />
-            </div>
-            <label v-for="s in library.slice(0, 8)" :key="s.sourceId" :class="['pn-choice', 'src', { 'is-selected': sourceIds.includes(s.sourceId) }]">
-              <input v-model="sourceIds" type="checkbox" :value="s.sourceId" />
-              <span class="src-t">{{ s.title }}</span>
-              <span class="pn-faint">{{ s.kind || s.mime }} · {{ formatWhen(s.createdAt) }}</span>
-            </label>
-          </div>
-          <p class="pn-faint note">Choose several files to start one review for each. Compliance checks (page limit, anonymity, required sections) arrive with slice S3.05.</p>
-        </section>
-
-        <section class="step">
-          <h2><span class="n">2</span>Program</h2>
+          <h2><span class="n">1</span>Program</h2>
           <div class="programs">
             <label v-for="p in review.programs" :key="p.programId" :class="['pn-choice', { 'is-selected': programId === p.programId }]">
               <input v-model="programId" type="radio" :value="p.programId" name="program" />
               <span class="col">
-                <b>{{ p.name }}</b>
+                <b>{{ p.name }} <PBadge v-if="p.status === 'draft'" tone="warn" mono>Draft</PBadge></b>
                 <span class="pn-faint">{{ kindLabel(p.kind) }} · {{ p.criteria }} criteria · {{ p.panel }} seats · {{ p.confidentiality === 'confidential' ? 'local only' : 'cloud allowed' }}</span>
               </span>
             </label>
           </div>
+          <p v-if="draft" class="warn">
+            {{ program?.name }} is a draft import. Review its criteria and evidence, then confirm it
+            <RouterLink :to="{ name: 'review-program', params: { programId } }">on its page</RouterLink>.
+          </p>
+        </section>
+
+        <section class="step">
+          <h2><span class="n">2</span>Submission</h2>
+          <div class="modes" role="radiogroup" aria-label="Where the submission comes from">
+            <label :class="['pn-choice', 'mode', { 'is-selected': mode === 'upload' }]">
+              <input v-model="mode" type="radio" value="upload" name="mode" />
+              <span class="col"><b>Upload new files</b><span class="pn-faint">Checked against the program's page limit, anonymity and reference rules first.</span></span>
+            </label>
+            <label :class="['pn-choice', 'mode', { 'is-selected': mode === 'library' }]">
+              <input v-model="mode" type="radio" value="library" name="mode" />
+              <span class="col"><b>Already uploaded</b><span class="pn-faint">Review sources from the library, without a compliance check.</span></span>
+            </label>
+          </div>
+          <SubmissionIntake v-show="mode === 'upload'" v-model="submission" :program-id="programId" :program-name="program?.name ?? ''" :restore-id="restoreId" />
+          <LibraryPicker v-if="mode === 'library'" v-model="sourceIds" />
         </section>
 
         <section class="step">
@@ -171,29 +198,10 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
       </div>
 
       <aside class="summary">
-        <div class="card">
-          <span class="pn-label">Summary</span>
-          <label v-if="chosen.length === 1" class="f">
-            <span>Title</span>
-            <input v-model="title" class="pn-input" :placeholder="chosen[0]!.title" />
-          </label>
-          <dl>
-            <dt>Submission</dt>
-            <dd>{{ chosen.length === 0 ? 'None chosen' : chosen.length === 1 ? chosen[0]!.title : `${chosen.length} files, one review each` }}</dd>
-            <dt>Program</dt>
-            <dd>{{ program?.name ?? 'None chosen' }}</dd>
-            <dt>Role</dt>
-            <dd>{{ ROLES.find((r) => r.id === role)?.label }}</dd>
-            <dt>Time</dt>
-            <dd v-if="estimate">About {{ formatDuration(estimate.median) }} each, the median of {{ estimate.n }} finished {{ estimate.n === 1 ? 'review' : 'reviews' }} here</dd>
-            <dd v-else class="pn-faint">No finished review yet to estimate from</dd>
-          </dl>
-          <p v-if="ack.needed" class="ack pn-muted">You will confirm the venue-policy notice before the review starts.</p>
-          <p v-if="failure" class="fail" role="alert">{{ failure }}</p>
-          <PButton variant="primary" size="lg" icon="play" :disabled="!canLaunch" :loading="launching" @click="start">
-            {{ chosen.length > 1 ? `Start ${chosen.length} reviews` : 'Start review' }}
-          </PButton>
-        </div>
+        <LaunchSummary
+          v-model:title="title" :submission="summaryLine" :program="program?.name ?? 'None chosen'" :role="ROLES.find((r) => r.id === role)?.label ?? role"
+          :count="count" :default-title="defaultTitle" :blocker="blocker" :notes="notes" :failure="failure" :ack="ack.needed" :launching="launching" @start="start"
+        />
       </aside>
     </div>
     <PolicyAckDialog v-if="warning" :warning="warning" :cloud="ack.cloud" @confirm="launch" @cancel="warning = null" />
@@ -240,44 +248,9 @@ h2 {
   font: 600 var(--pn-text-xs) var(--pn-font-mono);
 }
 
-.library {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.lib-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 6px 0 2px;
-}
-
-.lib-filter {
-  width: 180px;
-  margin-left: auto;
-}
-
-.src {
-  align-items: center;
-  padding: 12px 16px;
-  font-size: var(--pn-text-sm);
-}
-
-.src-t {
-  flex: 1;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.note {
-  font-size: var(--pn-text-sm);
-}
-
 .programs,
-.roles {
+.roles,
+.modes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
@@ -291,54 +264,24 @@ h2 {
 }
 
 .col b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   font-size: var(--pn-text-md);
+}
+
+.warn {
+  padding: 8px 12px;
+  font-size: var(--pn-text-sm);
+  border: 1px solid var(--pn-warn);
+  background: var(--pn-warn-soft);
+  color: var(--pn-warn);
 }
 
 .summary {
   position: sticky;
   top: 16px;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 24px;
-  border: 1px solid var(--pn-border-strong);
-  background: var(--pn-surface);
-}
-
-.f {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--pn-text-sm);
-  font-weight: 500;
-}
-
-dl {
-  margin: 0;
-  display: grid;
-  grid-template-columns: 90px minmax(0, 1fr);
-  gap: 6px 10px;
-  font-size: var(--pn-text-sm);
-}
-
-dt {
-  color: var(--pn-text-faint);
-}
-
-dd {
-  margin: 0;
-}
-
-.ack,
-.fail {
-  font-size: var(--pn-text-sm);
-}
-
-.fail {
-  color: var(--pn-danger);
 }
 
 @media (max-width: 1000px) {

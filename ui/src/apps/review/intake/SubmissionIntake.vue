@@ -1,0 +1,253 @@
+<script setup lang="ts">
+// The files of one submission, uploaded under the chosen program and checked
+// for compliance before any panel reads them. The first file is the main
+// document. The files stay in memory so a change of program can recheck them.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ApiError } from '../../../kernel/api/problem'
+import { ACCEPTED_EXTENSIONS, isAccepted } from '../../../kernel/stores/sources'
+import PButton from '../../../kernel/ui/PButton.vue'
+import PIcon from '../../../kernel/ui/PIcon.vue'
+import PStatus from '../../../kernel/ui/PStatus.vue'
+import CompliancePanel from './CompliancePanel.vue'
+import { intakeState, useIntakeStore, type SubmissionView } from './submissions'
+
+const props = defineProps<{ programId: string; programName: string; restoreId?: string | null }>()
+const view = defineModel<SubmissionView | null>({ required: true })
+const intake = useIntakeStore()
+
+const files = ref<File[]>([])
+const rejected = ref<string | null>(null)
+const failure = ref<string | null>(null)
+const busy = ref(false)
+const over = ref(false)
+let generation = 0
+
+const state = computed(() => (view.value ? intakeState(view.value) : null))
+const stale = computed(() => !!view.value && view.value.submission.program_id !== props.programId)
+
+function take(list: FileList | null | undefined): void {
+  const all = Array.from(list ?? [])
+  const bad = all.filter((f) => !isAccepted(f.name))
+  rejected.value = bad.length ? `${bad.map((f) => f.name).join(', ')}: not a supported file. Use ${ACCEPTED_EXTENSIONS.join(', ')}.` : null
+  files.value = [...files.value, ...all.filter((f) => isAccepted(f.name))]
+  reset()
+}
+
+function makeMain(i: number): void {
+  files.value = [files.value[i]!, ...files.value.filter((_, j) => j !== i)]
+  reset()
+}
+
+function remove(i: number): void {
+  files.value = files.value.filter((_, j) => j !== i)
+  reset()
+}
+
+function reset(): void {
+  generation++
+  view.value = null
+  failure.value = null
+}
+
+async function check(): Promise<void> {
+  if (!files.value.length || !props.programId) return
+  const mine = ++generation
+  busy.value = true
+  failure.value = null
+  view.value = null
+  try {
+    const first = await intake.upload(props.programId, files.value)
+    if (mine !== generation) return
+    view.value = first
+    await intake.follow(first, (v) => mine === generation && (view.value = v), () => mine !== generation)
+  } catch (cause) {
+    if (mine === generation) failure.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
+  } finally {
+    if (mine === generation) busy.value = false
+  }
+}
+
+/** Reopens a submission from the URL, so leaving to read a finding loses nothing. */
+async function restore(id: string): Promise<void> {
+  const mine = ++generation
+  try {
+    const v = await intake.get(id)
+    if (mine !== generation) return
+    view.value = v
+    await intake.follow(v, (x) => mine === generation && (view.value = x), () => mine !== generation)
+  } catch (cause) {
+    if (mine === generation) failure.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
+  }
+}
+
+watch(() => props.programId, () => (failure.value = null))
+onMounted(() => props.restoreId && !view.value && void restore(props.restoreId))
+onBeforeUnmount(() => generation++)
+</script>
+
+<template>
+  <div class="intake">
+    <label :class="['zone', { over }]" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="over = false; take($event.dataTransfer?.files)">
+      <input type="file" multiple :accept="ACCEPTED_EXTENSIONS.join(',')" class="pn-sr-only" @change="take(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" />
+      <PIcon name="upload" :size="20" />
+      <span class="big">Drop the submission files here, or <span class="link">choose files</span></span>
+      <span class="pn-faint">The main document first, then any supplementary files. PDF, Markdown, text, LaTeX .tex or a project .zip.</span>
+    </label>
+    <p v-if="rejected" class="bad" role="alert">{{ rejected }}</p>
+
+    <ol v-if="files.length" class="files">
+      <li v-for="(f, i) in files" :key="`${f.name}-${i}`" class="file">
+        <span class="name">{{ f.name }}</span>
+        <span v-if="i === 0" class="pn-label main">Main document</span>
+        <PButton v-else size="sm" variant="ghost" @click="makeMain(i)">Make main</PButton>
+        <PButton size="sm" variant="ghost" icon="close" :label="`Remove ${f.name}`" @click="remove(i)" />
+      </li>
+    </ol>
+
+    <div v-if="files.length" class="go">
+      <PButton :variant="view && !stale ? 'secondary' : 'primary'" icon="check" :loading="busy" :disabled="!programId" @click="check">
+        {{ !programId ? 'Choose a program first' : view && stale ? `Check again for ${programName}` : view ? 'Check again' : 'Upload and check' }}
+      </PButton>
+    </div>
+
+    <p v-if="failure" class="bad" role="alert">{{ failure }}</p>
+    <p v-if="view && !files.length" class="pn-muted restored">Submission <b>{{ view.submission.title }}</b>, {{ view.sources.length }} {{ view.sources.length === 1 ? 'file' : 'files' }}, uploaded earlier. Add files above to replace it.</p>
+    <p v-if="view && stale" class="warn">These files were checked against another program. {{ files.length ? `Check them again for ${programName}` : 'Upload them again for this program' }} before you start.</p>
+
+    <template v-if="view && state">
+      <div v-if="state.kind === 'parsing'" class="progress">
+        <PStatus status="parsing" :label="`Reading files, ${state.done} of ${state.total} ready`" />
+        <ul class="srcs">
+          <li v-for="s in view.sources" :key="s.source_id"><PStatus :status="s.status" /> <span>{{ s.title || s.source_id }}</span></li>
+        </ul>
+      </div>
+      <p v-else-if="state.kind === 'failed'" class="bad" role="alert">
+        Could not read {{ state.titles.join(', ') }}.
+        <template v-for="s in view.sources.filter((x) => x.error)" :key="s.source_id"> {{ s.error }}</template>
+        Remove or replace the file and check again.
+      </p>
+      <CompliancePanel v-else-if="view.compliance" :result="view.compliance" :sources="view.sources" />
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.intake {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 26px 20px;
+  border: 1px dashed var(--pn-border-strong);
+  background: var(--pn-surface);
+  text-align: center;
+  cursor: pointer;
+  font-size: var(--pn-text-sm);
+}
+
+.zone.over,
+.zone:hover {
+  border-color: var(--pn-accent);
+  background: var(--pn-accent-soft);
+}
+
+.zone:focus-within {
+  outline: 2px solid var(--pn-accent);
+  outline-offset: 2px;
+}
+
+.big {
+  font-size: var(--pn-text-md);
+  font-weight: 500;
+}
+
+.link {
+  color: var(--pn-accent);
+  text-decoration: underline;
+}
+
+.files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--pn-border);
+  font-size: var(--pn-text-sm);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.main {
+  color: var(--pn-text-muted);
+}
+
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.restored {
+  font-size: var(--pn-text-sm);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--pn-text-sm);
+}
+
+.srcs {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.srcs li {
+  display: flex;
+  gap: 8px;
+}
+
+.warn,
+.bad {
+  padding: 8px 12px;
+  font-size: var(--pn-text-sm);
+}
+
+.warn {
+  border: 1px solid var(--pn-warn);
+  background: var(--pn-warn-soft);
+  color: var(--pn-warn);
+}
+
+.bad {
+  border: 1px solid var(--pn-danger);
+  background: var(--pn-danger-soft);
+  color: var(--pn-danger);
+}
+</style>

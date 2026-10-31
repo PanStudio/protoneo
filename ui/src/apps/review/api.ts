@@ -19,6 +19,8 @@ export interface ProgramSummary {
   criteria: number
   panel: number
   source: string
+  /** draft programs cannot launch until someone confirms them. */
+  status: string
 }
 
 export interface Seat {
@@ -119,6 +121,7 @@ export function toProgram(raw: unknown): ProgramSummary {
     criteria: list(o.criteria).length,
     panel: list(o.panel).length,
     source: str(o.source),
+    status: str(o.status, 'confirmed'),
   }
 }
 

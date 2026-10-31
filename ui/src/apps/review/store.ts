@@ -18,7 +18,9 @@ import {
 } from './api'
 
 export interface LaunchInput {
+  /** Library sources, one review over all of them. Ignored when submissionId is set. */
   sourceIds: string[]
+  submissionId?: string
   programId: string
   role: JobRole
   title?: string
@@ -72,7 +74,8 @@ export const useReviewStore = defineStore('app-review', () => {
   async function launch(input: LaunchInput): Promise<Job> {
     const body = await api.post('/api/v1/apps/review/jobs', {
       body: {
-        source_ids: input.sourceIds,
+        source_ids: input.submissionId ? [] : input.sourceIds,
+        ...(input.submissionId ? { submission_id: input.submissionId } : {}),
         program_id: input.programId,
         role: input.role,
         seed: 0,

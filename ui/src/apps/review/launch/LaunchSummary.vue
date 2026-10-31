@@ -1,0 +1,107 @@
+<script setup lang="ts">
+// The launch card: what will run, how long it tends to take, what still
+// blocks it, and the start button.
+import { computed } from 'vue'
+import { useRunsStore } from '../../../kernel/stores/runs'
+import PButton from '../../../kernel/ui/PButton.vue'
+import { formatDuration } from '../../../kernel/ui/status'
+
+const props = defineProps<{
+  submission: string
+  program: string
+  role: string
+  count: number
+  defaultTitle: string | null
+  blocker: string | null
+  notes: string[]
+  failure: string | null
+  ack: boolean
+  launching: boolean
+}>()
+const title = defineModel<string>('title', { required: true })
+defineEmits<{ start: [] }>()
+const runs = useRunsStore()
+
+// Estimate from finished review runs on this server, not from a model.
+const estimate = computed(() => {
+  const secs = runs.items
+    .filter((r) => r.app === 'review' && r.status === 'completed')
+    .map((r) => Number(r.usage.wall_seconds))
+    .filter((s) => Number.isFinite(s) && s > 0)
+  if (!secs.length) return null
+  secs.sort((a, b) => a - b)
+  return { median: secs[Math.floor(secs.length / 2)]!, n: secs.length }
+})
+const label = computed(() => (props.count > 1 ? `Start ${props.count} reviews` : 'Start review'))
+</script>
+
+<template>
+  <div class="card">
+    <span class="pn-label">Summary</span>
+    <label v-if="defaultTitle !== null" class="f">
+      <span>Title</span>
+      <input v-model="title" class="pn-input" :placeholder="defaultTitle" />
+    </label>
+    <dl>
+      <dt>Submission</dt>
+      <dd>{{ submission }}</dd>
+      <dt>Program</dt>
+      <dd>{{ program }}</dd>
+      <dt>Role</dt>
+      <dd>{{ role }}</dd>
+      <dt>Time</dt>
+      <dd v-if="estimate">About {{ formatDuration(estimate.median) }} each, the median of {{ estimate.n }} finished {{ estimate.n === 1 ? 'review' : 'reviews' }} here</dd>
+      <dd v-else class="pn-faint">No finished review yet to estimate from</dd>
+    </dl>
+    <p v-for="n in notes" :key="n" class="note pn-muted">{{ n }}</p>
+    <p v-if="ack" class="note pn-muted">You will confirm the venue-policy notice before the review starts.</p>
+    <p v-if="blocker" class="note pn-faint">{{ blocker }}</p>
+    <p v-if="failure" class="fail" role="alert">{{ failure }}</p>
+    <PButton variant="primary" size="lg" icon="play" :disabled="!!blocker" :loading="launching" @click="$emit('start')">{{ label }}</PButton>
+  </div>
+</template>
+
+<style scoped>
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--pn-border-strong);
+  background: var(--pn-surface);
+}
+
+.f {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--pn-text-sm);
+  font-weight: 500;
+}
+
+dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 6px 10px;
+  font-size: var(--pn-text-sm);
+}
+
+dt {
+  color: var(--pn-text-faint);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.note,
+.fail {
+  font-size: var(--pn-text-sm);
+}
+
+.fail {
+  color: var(--pn-danger);
+}
+</style>
