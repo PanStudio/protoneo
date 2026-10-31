@@ -10,7 +10,7 @@ import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
 import { formatWhen } from '../../kernel/ui/status'
 import { ROLES } from './api'
-import { jobStatus, roleLabel } from './format'
+import { JOB_STATE_LABELS, jobStatus, roleLabel } from './format'
 import { useReviewStore } from './store'
 
 const review = useReviewStore()
@@ -20,7 +20,7 @@ const program = ref('')
 const role = ref('')
 const state = ref('')
 
-const STATES = ['Deliberating', 'Writing report', 'Report ready', 'Report incomplete', 'Report failed', 'Run failed', 'Cancelled']
+const STATES = JOB_STATE_LABELS
 const programName = (id: string) => review.programs.find((p) => p.programId === id)?.name ?? id
 
 const rows = computed(() =>
@@ -46,6 +46,7 @@ onMounted(() => {
       <span v-if="review.jobs.length">{{ review.jobs.length }} reviews</span>
     </template>
     <template #actions>
+      <PButton icon="runs" :to="{ name: 'review-batches' }">Batches</PButton>
       <PButton variant="primary" icon="plus" :to="{ name: 'review-new' }">New review</PButton>
     </template>
 

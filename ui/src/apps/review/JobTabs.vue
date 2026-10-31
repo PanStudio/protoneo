@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The body of a review's tab: report, deliberation, record or interviews.
+// The body of a review's tab: reports, deliberation, record or interviews.
 // Every tab shares one record context, so event links work everywhere.
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -11,10 +11,10 @@ import InterviewPanel from '../../kernel/run/InterviewPanel.vue'
 import RunConsole from '../../kernel/run/RunConsole.vue'
 import type { RunStore } from '../../kernel/stores/run'
 import type { Job } from './api'
-import ReportWorkspace from './report/ReportWorkspace.vue'
+import ReportPanel from './report/ReportPanel.vue'
 
-const props = defineProps<{ tab: string; job: Job; run: RunStore }>()
-defineEmits<{ status: [] }>()
+const props = defineProps<{ tab: string; job: Job; run: RunStore; activeReport: string | null; starting: string | null }>()
+defineEmits<{ status: []; pick: [templateId: string]; build: [templateId: string]; watch: [] }>()
 const router = useRouter()
 const route = useRoute()
 const who = computed(() => roster(props.run.participants))
@@ -42,7 +42,17 @@ provideRecord({
 </script>
 
 <template>
-  <ReportWorkspace v-if="tab === 'report' && job.report" :run="run" :report-id="job.report.reportId" :revision="job.report.revision" :source-ids="job.sourceIds" />
+  <ReportPanel
+    v-if="tab === 'report'"
+    :job="job"
+    :run="run"
+    :active="activeReport"
+    :starting="starting"
+    @pick="$emit('pick', $event)"
+    @build="$emit('build', $event)"
+    @watch="$emit('watch')"
+    @status="$emit('status')"
+  />
   <div v-else-if="tab === 'run'" class="pad"><RunConsole :run-id="job.runId" @status="$emit('status')" @citation="openCitation" /></div>
   <div v-else-if="tab === 'record'" class="pad">
     <RecordExplorer :run="run" :focus="typeof route.query.event === 'string' ? route.query.event : null" @citation="openCitation" />

@@ -12,6 +12,7 @@ export const apps: AppRegistry = [
       { label: 'Reviews', to: '/review', icon: 'document' },
       { label: 'New review', to: '/review/new', icon: 'plus' },
       { label: 'Compare', to: '/review/compare', icon: 'scale' },
+      { label: 'Batches', to: '/review/batches', icon: 'runs' },
       { label: 'Programs', to: '/review/programs', icon: 'program' },
     ],
     home: () => import('./review/ReviewHomePanel.vue'),
@@ -19,6 +20,14 @@ export const apps: AppRegistry = [
       { path: '/review', name: 'review-list', component: () => import('./review/ReviewList.vue') },
       { path: '/review/compare', name: 'review-compare', component: () => import('./review/CompareView.vue') },
       { path: '/review/new', name: 'review-new', component: () => import('./review/launch/LaunchView.vue') },
+      { path: '/review/batches', name: 'review-batches', component: () => import('./review/cohort/BatchList.vue') },
+      { path: '/review/batches/new', name: 'review-batch-new', component: () => import('./review/cohort/BatchLaunch.vue') },
+      {
+        path: '/review/batches/:batchId',
+        name: 'review-batch',
+        component: () => import('./review/cohort/CohortPage.vue'),
+        props: (route) => ({ batchId: String(route.params.batchId) }),
+      },
       {
         path: '/review/programs',
         name: 'review-programs',
