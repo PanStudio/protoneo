@@ -28,6 +28,7 @@ from protoneo.core.events import (
     RUN_CANCELLED,
     RUN_COMPLETED,
     RUN_FAILED,
+    RUN_RESUMED,
     RUN_STARTED,
     RUN_STOPPED,
     STEP_COMPLETED,
@@ -156,8 +157,9 @@ class RunLoop:
         if run.status in ("created", "queued"):
             await self._mark_started()
         elif run.status == "awaiting_human":
-            async with self.store.tx() as tx:
-                await self.store.runs.update_status(tx, self.run_id, "running")
+            async with self.deps.events.tx() as etx:
+                await self.store.runs.update_status(etx.tx, self.run_id, "running")
+                await etx.emit(self.run_id, RUN_RESUMED, {"from": "awaiting_human"})
         elif run.status != "running":
             return
         run = await require_run(self.store, self.run_id)

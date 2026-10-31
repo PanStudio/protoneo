@@ -15,7 +15,7 @@ from dataclasses import replace
 from typing import Any, Literal
 
 from protoneo.core.errors import Conflict, NotFound, ValidationFailed
-from protoneo.core.events import INTERVENTION
+from protoneo.core.events import INTERVENTION, LEDGER_APPENDED
 from protoneo.core.spec import ParticipantSpec, RunSpec, Span
 from protoneo.core.turns import AgendaItem, TurnKind, TurnRequest
 from protoneo.ledger.types import LedgerEvent, LedgerEventDraft
@@ -128,6 +128,9 @@ class HumanTurns:
             stored = await self._store.ledger.append(etx.tx, run_id, [row])
             event = event_from_row(stored[0])
             await etx.emit(run_id, INTERVENTION, event.model_dump(mode="json"))
+            appended = {"turn_id": None, "from_seq": stored[0].seq, "to_seq": stored[0].seq,
+                        "event_ids": [stored[0].event_id]}  # fmt: skip
+            await etx.emit(run_id, LEDGER_APPENDED, appended)
         return event
 
     async def _context(self, run_id: str, pid: str | None) -> tuple[TurnContext, Any]:

@@ -284,9 +284,25 @@ def import_mapping(req: LLMRequest) -> dict[str, Any]:
     return out
 
 
+def clerk_events(req: LLMRequest) -> dict[str, Any]:
+    """The clerk's events for a human's free-text answer: one claim quoting the transcript."""
+    found = _SPAN.search(_prompt(req))
+    assert found, "the clerk prompt shows no transcript span"
+    marker, text = found.groups()
+    claim = {
+        "local_id": "c1", "kind": "claim", "targets": [], "addressed_to": [],
+        "criterion_id": None, "text": text.strip(), "value": None, "confidence": None,
+        "tags": [], "ext": {"outcome": None},
+        "citations": [{"span_id": marker, "event_id": None, "quote": " ".join(text.split()[:6])}],
+    }  # fmt: skip
+    return {"events": [claim]}
+
+
 def review_respond(req: LLMRequest) -> dict[str, Any]:
     if req.tags["kind"] == "program_import":
         return import_mapping(req)
+    if req.tags["kind"] == "clerk":
+        return clerk_events(req)
     kind, pid = req.tags["kind"], req.tags["participant_id"]
     if kind == "assess":
         return _assess(req, pid)
