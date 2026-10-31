@@ -1,0 +1,110 @@
+"""Source modes (§8.4, rule 10): full when it fits, else retrieval or pack, else a named error."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
+
+import pytest
+
+from protoneo.core.errors import ContextBudgetExceeded
+from protoneo.core.spec import Span
+from protoneo.core.turns import TurnRequest
+from protoneo.llm.testing import Rule, ScriptedLLM
+from protoneo.llm.types import ModelCapability, ModelInfo, ToolCall
+from protoneo.participants import TurnContext, TurnExecutor
+from protoneo.participants.source_mode import choose_source_mode
+from protoneo.sources.parsers import parse
+from protoneo.sources.segment import row_to_span
+from protoneo.sources.service import SourceService
+from protoneo.store import Store
+
+FILLER = "The cluster ran the workload again under the same settings as before. " * 6
+
+
+@pytest.fixture
+async def store(tmp_path: Path) -> AsyncIterator[Store]:
+    s = await Store.open(tmp_path / "data" / "protoneo.db")
+    try:
+        yield s
+    finally:
+        await s.close()
+
+
+def _spans() -> list[Span]:
+    texts = ["# Intro", *(FILLER for _ in range(20)), "# Evaluation",
+             "Checkpoint latency fell by forty percent on the burst buffer tier.",
+             *(FILLER for _ in range(20))]  # fmt: skip
+    return [
+        Span(source_id="src1", span_id=f"src1:{i:05d}", seq=i,
+             kind="heading" if t.startswith("#") else "paragraph", text=t)
+        for i, t in enumerate(texts)
+    ]  # fmt: skip
+
+
+def _plan(window: int, *, tools: bool, query: str = "checkpoint latency burst buffer") -> object:
+    return choose_source_mode(
+        _spans(), query=query, context_window=window, overhead_tokens=200, max_tokens=500,
+        tool_calling=tools,
+    )  # fmt: skip
+
+
+def test_each_mode_by_window() -> None:
+    assert _plan(100_000, tools=True).mode == "full"
+    retrieval = _plan(2_000, tools=True)
+    assert retrieval.mode == "retrieval"
+    assert retrieval.tools == ("source.search", "source.read")
+    assert "⟦s:21⟧ Evaluation" in retrieval.text
+    assert "Checkpoint latency" not in retrieval.text
+    pack = _plan(2_000, tools=False)
+    assert pack.mode == "pack" and pack.tools == ()
+    assert "⟦s:22⟧ Checkpoint latency fell" in pack.text
+
+
+def test_nothing_fits_names_the_numbers() -> None:
+    with pytest.raises(ContextBudgetExceeded, match=r"outline alone about \d+, over the -?\d+"):
+        _plan(600, tools=True)
+
+
+async def test_retrieval_turn_reads_and_cites_a_span_not_in_its_prompt(
+    make_ctx: Callable[..., TurnContext], turn_request: TurnRequest, store: Store
+) -> None:
+    doc = (
+        "# Intro\n\n"
+        + "\n\n".join(FILLER for _ in range(40))
+        + ("\n\n# Evaluation\n\nCheckpoint latency fell by forty percent.\n")
+    )
+    row = await SourceService(store, parse_fn=parse).ingest_text(doc, title="doc")
+    spans = [row_to_span(r) for r in await store.spans.list(row.source_id)]
+    target = next(s for s in spans if "Checkpoint latency" in s.text)
+    ctx = make_ctx(store=store, spans=spans)
+    model = ctx.participant.model or ""
+    small = ModelInfo(
+        model_id=model, provider="scripted", max_context=6_500, locality="local",
+        capabilities={ModelCapability.FUNCTION_CALLING, ModelCapability.STRUCTURED_OUTPUT},
+    )  # fmt: skip
+    read = ToolCall(id="call_1", name="source_read", arguments={"spans": [f"s:{target.seq}"]})
+    cite = {
+        "span_id": f"s:{target.seq}",
+        "event_id": None,
+        "quote": "Checkpoint latency fell by forty percent",
+    }
+    final = {"events": [{
+        "local_id": "c1", "kind": "claim", "targets": [], "addressed_to": [],
+        "criterion_id": None, "text": "Latency fell.", "value": None, "confidence": None,
+        "citations": [cite], "tags": [], "ext": {"outcome": None},
+    }]}  # fmt: skip
+    llm = ScriptedLLM(
+        [Rule(when=lambda r: bool(r.tools), tool_calls=[read], times=1),
+         Rule(when=lambda r: bool(r.tools), content="Read it."),
+         Rule(when=lambda r: not r.tools, content=final)],
+        models={model: small},
+    )  # fmt: skip
+    out = await TurnExecutor(llm).execute(turn_request, ctx)
+
+    first = llm.calls[0]
+    assert "Checkpoint latency" not in first.messages[1].content
+    assert [t.name for t in first.tools] == ["source_search", "source_read"]
+    assert out.status == "accepted", out.violations
+    assert out.events[0].verification == "verified"
+    assert out.events[0].citations[0].span_id == target.span_id

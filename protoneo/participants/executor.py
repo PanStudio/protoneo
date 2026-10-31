@@ -36,13 +36,15 @@ from protoneo.llm.types import ChatMessage, JsonSchemaFormat, LLMRequest
 from protoneo.participants.outcome import PendingEvent, TurnOutcome, TurnStatus
 from protoneo.participants.render import (
     check_context_budget,
-    default_render,
     render_retry,
-    render_source,
+    render_system,
+    render_user,
 )
+from protoneo.participants.source_mode import SourcePlan, choose_source_mode
 from protoneo.participants.tool_loop import ToolLoop, Transcript
 from protoneo.policy.base import Policy, RenderedPrompt
 from protoneo.policy.validate import resolve_drafts, validate_drafts
+from protoneo.sources.render import estimate_tokens
 from protoneo.sources.verify import SpanLookup, event_verification, verify_citations
 from protoneo.store import Store
 from protoneo.tools.base import Tool, ToolContext
@@ -165,6 +167,7 @@ class _Turn:
         self.error: str | None = None
         self.events: list[PendingEvent] = []
         self.first_messages: list[ChatMessage] = []
+        self.source_plan: SourcePlan | None = None
 
     async def run(self) -> TurnOutcome:
         try:
@@ -198,25 +201,31 @@ class _Turn:
 
     def _prompt(self) -> RenderedPrompt:
         custom = self.ctx.policy.render(self.req, self.view, self.ctx.spec)
-        source: str | None = None
-        if custom is None:
-            source = render_source(self.ctx.spans)
-            prompt = default_render(
-                self.req, self.view, self.ctx.spec, self.ctx.participant, self.ctx.policy,
-                self.contract, self.ctx.spans,
-            )  # fmt: skip
-        else:
-            prompt = custom
+        prompt = self._default_prompt() if custom is None else custom
         # Kept before the budget check so a failed turn still records its prompt.
         self.first_messages = [
             ChatMessage(role="system", content=prompt.system),
             ChatMessage(role="user", content=prompt.user),
         ]
         check_context_budget(
-            prompt, source, context_window=self.info.context_window,
+            prompt, None, context_window=self.info.context_window,
             max_tokens=self.ctx.participant.inference.max_tokens, model_info=self.info,
         )  # fmt: skip
         return prompt
+
+    def _default_prompt(self) -> RenderedPrompt:
+        """The kernel prompt, with the source in the mode that fits (§8.4)."""
+        ctx = self.ctx
+        system = render_system(ctx.participant, ctx.policy, ctx.spec)
+        bare = render_user(self.req, self.view, ctx.spec, self.contract, "")
+        self.source_plan = choose_source_mode(
+            ctx.spans, query=bare, context_window=self.info.context_window,
+            overhead_tokens=estimate_tokens(system + "\n" + bare, self.info),
+            max_tokens=ctx.participant.inference.max_tokens,
+            tool_calling=self.info.tool_calling and ctx.store is not None, model_info=self.info,
+        )  # fmt: skip
+        user = render_user(self.req, self.view, ctx.spec, self.contract, self.source_plan.text)
+        return RenderedPrompt(system=system, user=user)
 
     def _request(self, prompt: RenderedPrompt, attempt: int) -> LLMRequest:
         messages = self.first_messages
@@ -250,7 +259,8 @@ class _Turn:
         )  # fmt: skip
 
     def _tools(self) -> tuple[list[Tool], ToolContext | None]:
-        allow = self.ctx.participant.tools
+        plan_tools = self.source_plan.tools if self.source_plan is not None else ()
+        allow = list(dict.fromkeys([*self.ctx.participant.tools, *plan_tools]))
         if not allow or self.ctx.store is None or not self.info.tool_calling:
             return [], None
         source_ids = list(dict.fromkeys(s.source_id for s in self.ctx.spans))
