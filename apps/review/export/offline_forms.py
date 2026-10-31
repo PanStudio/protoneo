@@ -23,12 +23,16 @@ from apps.review.reports.reviewer_report import REVIEWER_REPORT
 from protoneo.sdk import KernelContext, ValidationFailed
 
 __all__ = [
+    "FieldPlan",
     "FormAnswer",
+    "FormInputs",
     "MissingFields",
     "OfflineForm",
     "fill_offline_form",
     "form_answers",
+    "form_inputs",
     "human_answers_for",
+    "plan_answers",
     "submission_key",
 ]
 
@@ -38,11 +42,12 @@ Origin = Literal["ledger", "report", "human"]
 class MissingFields(ValidationFailed):
     """Required form fields have no answer. ``fields`` names each one."""
 
-    def __init__(self, submission: str, fields: list[str]) -> None:
-        self.fields = fields
+    def __init__(self, submission: str, fields: list[FormField]) -> None:
+        self.fields = [f"{f.question} ({f.field_id})" for f in fields]
         super().__init__(
-            f"the form for {submission} is missing required answers: {', '.join(fields)}. "
-            "Give them with --answers, or edit the reviewer report."
+            f"the form for {submission} is missing required answers: {', '.join(self.fields)}. "
+            "Answer them (--answers on the command line), or edit the reviewer report.",
+            errors=[f"answers.{f.field_id}: required answer missing" for f in fields],
         )
 
 
@@ -63,6 +68,37 @@ class OfflineForm:
     answers: list[FormAnswer]
 
 
+@dataclass(frozen=True)
+class FieldPlan:
+    field: FormField
+    answer: FormAnswer | None
+    """None when nobody has answered the field yet."""
+
+
+@dataclass(frozen=True)
+class FormInputs:
+    """What a run contributes to its venue form: the panel's decisions, the finished
+    sections of its reviewer report, and the models that produced them."""
+
+    program_id: str
+    form: ReviewForm
+    decisions: dict[str, Any]
+    sections: dict[str, str]
+    models: list[str]
+    meta: dict[str, Any]
+
+
+def plan_answers(
+    form: ReviewForm,
+    *,
+    decisions: Mapping[str, Any],
+    sections: Mapping[str, str],
+    human: Mapping[str, Any],
+) -> list[FieldPlan]:
+    """Each field in form order with its answer, a human answer first (rule 9)."""
+    return [FieldPlan(f, _human(f, human) or _machine(f, decisions, sections)) for f in form.fields]
+
+
 def form_answers(
     form: ReviewForm,
     submission: str,
@@ -72,17 +108,11 @@ def form_answers(
     human: Mapping[str, Any],
 ) -> list[FormAnswer]:
     """One answer per answerable field. Raises ``MissingFields`` for unanswered required ones."""
-    answers: list[FormAnswer] = []
-    missing: list[str] = []
-    for f in form.fields:
-        answer = _human(f, human) or _machine(f, decisions, sections)
-        if answer is not None:
-            answers.append(answer)
-        elif f.required:
-            missing.append(f"{f.question} ({f.field_id})")
+    plans = plan_answers(form, decisions=decisions, sections=sections, human=human)
+    missing = [p.field for p in plans if p.answer is None and p.field.required]
     if missing:
         raise MissingFields(submission, missing)
-    return answers
+    return [p.answer for p in plans if p.answer is not None]
 
 
 def human_answers_for(answers: Mapping[str, Any], submission: str) -> dict[str, Any]:
@@ -100,6 +130,26 @@ def submission_key(meta: Mapping[str, Any]) -> str:
     return Path(str(name)).stem
 
 
+async def form_inputs(ctx: KernelContext, run_id: str) -> FormInputs:
+    """The decisions, reviewer report sections and models of ``run_id`` for its form."""
+    record = await ctx.runs.record(run_id)
+    program = await program_for_run(ctx, record.spec)
+    if program.review_form is None:
+        raise ValidationFailed(f"program {program.program_id!r} has no review form to fill")
+    report = await ctx.reports.latest(run_id, REVIEWER_REPORT)
+    sections = {} if report is None else {
+        s.section_id: s.body_md for s in report.sections if s.status in ("done", "edited")
+    }  # fmt: skip
+    models = sorted({p.model for p in record.spec.participants if p.model})
+    if report is not None and ctx.lineup is not None:
+        models.append(ctx.lineup.resolve(WRITER_ROLE).route)
+    return FormInputs(
+        program_id=program.program_id, form=program.review_form,
+        decisions={cid: ev.value for cid, ev in record.decisions.items()},
+        sections=sections, models=models, meta=dict(record.spec.meta),
+    )  # fmt: skip
+
+
 async def fill_offline_form(
     ctx: KernelContext,
     run_id: str,
@@ -109,25 +159,14 @@ async def fill_offline_form(
     submission: str | None = None,
 ) -> OfflineForm:
     """``form_text`` with ``run_id``'s answers written into its submission's block."""
-    record = await ctx.runs.record(run_id)
-    program = await program_for_run(ctx, record.spec)
-    if program.review_form is None:
-        raise ValidationFailed(f"program {program.program_id!r} has no review form to fill")
-    key = submission or submission_key(record.spec.meta)
-    report = await ctx.reports.latest(run_id, REVIEWER_REPORT)
-    sections = {} if report is None else {
-        s.section_id: s.body_md for s in report.sections if s.status in ("done", "edited")
-    }  # fmt: skip
-    decisions = {cid: ev.value for cid, ev in record.decisions.items()}
+    inputs = await form_inputs(ctx, run_id)
+    key = submission or submission_key(inputs.meta)
     answers = form_answers(
-        program.review_form, key, decisions=decisions, sections=sections,
+        inputs.form, key, decisions=inputs.decisions, sections=inputs.sections,
         human=human_answers_for(human, key),
     )  # fmt: skip
     fills = [Fill(a.question, a.kind, a.value) for a in answers]
-    models = sorted({p.model for p in record.spec.participants if p.model})
-    if report is not None and ctx.lineup is not None:
-        models.append(ctx.lineup.resolve(WRITER_ROLE).route)
-    notes = _provenance(run_id, program.program_id, models, answers)
+    notes = _provenance(run_id, inputs.program_id, inputs.models, answers)
     try:
         text = annotate(fill(form_text, key, fills), key, notes, tag=TAG)
     except LinklingsError as exc:

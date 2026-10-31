@@ -255,6 +255,23 @@
         "title": "Budget",
         "type": "object"
       },
+      "BuildRequest": {
+        "properties": {
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          }
+        },
+        "title": "BuildRequest",
+        "type": "object"
+      },
       "CallbackRequest": {
         "properties": {
           "code_or_url": {
@@ -1169,8 +1186,8 @@
           },
           "vary": {
             "default": [
-              "seed",
-              "models"
+              "models",
+              "seed"
             ],
             "items": {
               "enum": [
@@ -1190,6 +1207,137 @@
           "k"
         ],
         "title": "EnsembleSpec",
+        "type": "object"
+      },
+      "FieldView": {
+        "properties": {
+          "field_id": {
+            "title": "Field Id",
+            "type": "string"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "choice",
+              "text",
+              "confirm"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ledger",
+                  "report",
+                  "human"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "criterion",
+              "section",
+              "human"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field_id",
+          "question",
+          "instructions",
+          "kind",
+          "required",
+          "options",
+          "source",
+          "ref",
+          "value",
+          "origin"
+        ],
+        "title": "FieldView",
+        "type": "object"
+      },
+      "FilledForm": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldView"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "submission": {
+            "title": "Submission",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "submission",
+          "filename",
+          "text",
+          "fields"
+        ],
+        "title": "FilledForm",
         "type": "object"
       },
       "Finding": {
@@ -1243,6 +1391,31 @@
           "note"
         ],
         "title": "Finding",
+        "type": "object"
+      },
+      "FormBlock": {
+        "properties": {
+          "submission": {
+            "title": "Submission",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "submission",
+          "title"
+        ],
+        "title": "FormBlock",
         "type": "object"
       },
       "FormField": {
@@ -1335,6 +1508,91 @@
           "source"
         ],
         "title": "FormField",
+        "type": "object"
+      },
+      "FormPreview": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/FormBlock"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldView"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "submission": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission"
+          }
+        },
+        "required": [
+          "blocks",
+          "submission",
+          "fields",
+          "missing"
+        ],
+        "title": "FormPreview",
+        "type": "object"
+      },
+      "FormRequest": {
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Answers",
+            "type": "object"
+          },
+          "form_text": {
+            "maxLength": 2000000,
+            "minLength": 1,
+            "title": "Form Text",
+            "type": "string"
+          },
+          "submission": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission"
+          }
+        },
+        "required": [
+          "form_text"
+        ],
+        "title": "FormRequest",
         "type": "object"
       },
       "FromReview": {
@@ -1918,6 +2176,25 @@
             ],
             "title": "Report Error"
           },
+          "report_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Template"
+          },
+          "reports": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReportState"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
           "role": {
             "enum": [
               "author",
@@ -1993,6 +2270,7 @@
           "run_status",
           "stop_reason",
           "run_error",
+          "report_template",
           "report",
           "report_error"
         ],
@@ -3833,6 +4111,89 @@
         "title": "ReportSection",
         "type": "object"
       },
+      "ReportState": {
+        "description": "One report the program offers, built or not, with its section progress.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "report_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Id"
+          },
+          "revision": {
+            "default": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "role_report": {
+            "title": "Role Report",
+            "type": "boolean"
+          },
+          "sections": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SectionState"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "not_built",
+              "building",
+              "completed",
+              "partial",
+              "edited",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id",
+          "title",
+          "role_report",
+          "status"
+        ],
+        "title": "ReportState",
+        "type": "object"
+      },
       "ReviewForm": {
         "additionalProperties": false,
         "description": "The venue's own review form, filled by an exporter from a run.",
@@ -4821,6 +5182,36 @@
           "locality"
         ],
         "title": "SeatPreview",
+        "type": "object"
+      },
+      "SectionState": {
+        "properties": {
+          "section_id": {
+            "title": "Section Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "writing",
+              "done",
+              "edited",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section_id",
+          "title",
+          "status"
+        ],
+        "title": "SectionState",
         "type": "object"
       },
       "Session": {
@@ -6549,9 +6940,9 @@
         ]
       }
     },
-    "/api/v1/apps/review/jobs/{job_id}/report": {
+    "/api/v1/apps/review/jobs/{job_id}/form": {
       "post": {
-        "operationId": "rebuild_report_api_v1_apps_review_jobs__job_id__report_post",
+        "operationId": "fill_api_v1_apps_review_jobs__job_id__form_post",
         "parameters": [
           {
             "in": "path",
@@ -6563,6 +6954,129 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilledForm"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fill",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/form/preview": {
+      "post": {
+        "operationId": "preview_api_v1_apps_review_jobs__job_id__form_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/report": {
+      "post": {
+        "operationId": "build_report_api_v1_apps_review_jobs__job_id__report_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/BuildRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "content": {
@@ -6585,7 +7099,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Rebuild Report",
+        "summary": "Build Report",
         "tags": [
           "ProtoNeo Review"
         ]

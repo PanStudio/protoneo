@@ -144,6 +144,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/review/jobs/{job_id}/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fill */
+        post: operations["fill_api_v1_apps_review_jobs__job_id__form_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/jobs/{job_id}/form/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_v1_apps_review_jobs__job_id__form_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/jobs/{job_id}/report": {
         parameters: {
             query?: never;
@@ -153,8 +187,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rebuild Report */
-        post: operations["rebuild_report_api_v1_apps_review_jobs__job_id__report_post"];
+        /** Build Report */
+        post: operations["build_report_api_v1_apps_review_jobs__job_id__report_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1415,6 +1449,11 @@ export interface components {
             /** Max Wall Seconds */
             max_wall_seconds?: number | null;
         };
+        /** BuildRequest */
+        BuildRequest: {
+            /** Template Id */
+            template_id?: string | null;
+        };
         /** CallbackRequest */
         CallbackRequest: {
             /** Code Or Url */
@@ -1770,11 +1809,51 @@ export interface components {
             /**
              * Vary
              * @default [
-             *       "seed",
-             *       "models"
+             *       "models",
+             *       "seed"
              *     ]
              */
             vary: ("seed" | "models" | "order")[];
+        };
+        /** FieldView */
+        FieldView: {
+            /** Field Id */
+            field_id: string;
+            /** Instructions */
+            instructions: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "text" | "confirm";
+            /** Options */
+            options: string[];
+            /** Origin */
+            origin: ("ledger" | "report" | "human") | null;
+            /** Question */
+            question: string;
+            /** Ref */
+            ref: string | null;
+            /** Required */
+            required: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "criterion" | "section" | "human";
+            /** Value */
+            value: string | boolean | null;
+        };
+        /** FilledForm */
+        FilledForm: {
+            /** Fields */
+            fields: components["schemas"]["FieldView"][];
+            /** Filename */
+            filename: string;
+            /** Submission */
+            submission: string;
+            /** Text */
+            text: string;
         };
         /**
          * Finding
@@ -1795,6 +1874,13 @@ export interface components {
             source_id?: string | null;
             /** Span Id */
             span_id?: string | null;
+        };
+        /** FormBlock */
+        FormBlock: {
+            /** Submission */
+            submission: string;
+            /** Title */
+            title: string | null;
         };
         /**
          * FormField
@@ -1839,6 +1925,31 @@ export interface components {
              * @default []
              */
             values: (number | string | boolean)[];
+        };
+        /** FormPreview */
+        FormPreview: {
+            /** Blocks */
+            blocks: components["schemas"]["FormBlock"][];
+            /** Fields */
+            fields: components["schemas"]["FieldView"][];
+            /** Missing */
+            missing: string[];
+            /** Submission */
+            submission: string | null;
+        };
+        /** FormRequest */
+        FormRequest: {
+            /**
+             * Answers
+             * @default {}
+             */
+            answers: {
+                [key: string]: string | boolean;
+            };
+            /** Form Text */
+            form_text: string;
+            /** Submission */
+            submission?: string | null;
         };
         /** FromReview */
         FromReview: {
@@ -2091,6 +2202,13 @@ export interface components {
             report: components["schemas"]["ReportRef"] | null;
             /** Report Error */
             report_error: string | null;
+            /** Report Template */
+            report_template: string | null;
+            /**
+             * Reports
+             * @default []
+             */
+            reports: components["schemas"]["ReportState"][];
             /**
              * Role
              * @enum {string}
@@ -2853,6 +2971,39 @@ export interface components {
             verification: "verified" | "partially_verified" | "unverified" | "uncited" | "not_applicable";
         };
         /**
+         * ReportState
+         * @description One report the program offers, built or not, with its section progress.
+         */
+        ReportState: {
+            /** Created At */
+            created_at?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Report Id */
+            report_id?: string | null;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /** Role Report */
+            role_report: boolean;
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionState"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_built" | "building" | "completed" | "partial" | "edited" | "failed";
+            /** Template Id */
+            template_id: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * ReviewForm
          * @description The venue's own review form, filled by an exporter from a run.
          */
@@ -3227,6 +3378,18 @@ export interface components {
             route: string;
             /** Thinking */
             thinking: boolean;
+        };
+        /** SectionState */
+        SectionState: {
+            /** Section Id */
+            section_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "writing" | "done" | "edited" | "failed";
+            /** Title */
+            title: string;
         };
         /** Session */
         Session: {
@@ -4044,7 +4207,7 @@ export interface operations {
             };
         };
     };
-    rebuild_report_api_v1_apps_review_jobs__job_id__report_post: {
+    fill_api_v1_apps_review_jobs__job_id__form_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4053,7 +4216,81 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilledForm"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_v1_apps_review_jobs__job_id__form_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    build_report_api_v1_apps_review_jobs__job_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BuildRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {
