@@ -107,6 +107,8 @@ export interface Job {
   decisions: DecisionBrief[]
   reportTemplate: string | null
   reports: ReportState[]
+  /** Set on a k-panel job: the ensemble whose panels it compares. */
+  ensembleId: string | null
 }
 
 type Json = Record<string, unknown>
@@ -198,6 +200,7 @@ export function toJob(raw: unknown): Job {
       : null,
     reportError: strOrNull(o.report_error),
     reportTemplate: strOrNull(o.report_template),
+    ensembleId: strOrNull(o.ensemble_id),
     reports: list(o.reports).map(toReportState),
     decisions: list(o.decisions).map((raw) => {
       const d = obj(raw)

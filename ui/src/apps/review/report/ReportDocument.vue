@@ -31,6 +31,7 @@ const props = defineProps<{
   activeSpan: string | null
 }>()
 
+const emit = defineEmits<{ saved: [] }>()
 const toasts = useToastsStore()
 const editing = ref(false)
 const sectionDrafts = reactive<Record<string, string>>({})
@@ -60,6 +61,7 @@ async function save(): Promise<void> {
     const r = await props.store.save(edit)
     editing.value = false
     toasts.push(`Saved as revision ${r.revision}`, 'ok')
+    emit('saved')
   } catch (cause) {
     saveError.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
   }

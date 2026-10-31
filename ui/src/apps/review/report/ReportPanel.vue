@@ -12,7 +12,7 @@ import ReportWorkspace from './ReportWorkspace.vue'
 import { orderReports, reportView } from './states'
 
 const props = defineProps<{ job: Job; run: RunStore; active: string | null; starting: string | null }>()
-const emit = defineEmits<{ pick: [templateId: string]; build: [templateId: string]; watch: [] }>()
+const emit = defineEmits<{ pick: [templateId: string]; build: [templateId: string]; watch: []; status: [] }>()
 
 const runDone = computed(() => props.job.runStatus === 'completed')
 const busy = computed(() => props.job.status === 'reporting' || props.job.reports.some((r) => r.status === 'building'))
@@ -47,6 +47,7 @@ const landed = computed(() => current.value?.state.sections.filter((s) => s.stat
         :revision="current.state.revision"
         :version="landed"
         :source-ids="job.sourceIds"
+        @saved="emit('status')"
       />
       <div v-else-if="current.state.status !== 'building'" class="pad">
         <PEmpty v-if="!runDone" title="The panel is still deliberating" icon="runs">

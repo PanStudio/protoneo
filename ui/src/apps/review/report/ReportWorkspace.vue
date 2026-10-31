@@ -18,6 +18,7 @@ import { cruxes, evidence, gridRows, metrics } from './model'
 import ReportDocument from './ReportDocument.vue'
 
 const props = defineProps<{ run: RunStore; reportId: string; revision: number; sourceIds: readonly string[]; version?: number }>()
+const emit = defineEmits<{ saved: [] }>()
 const router = useRouter()
 
 const store = shallowRef<ReportStore>(useReportStore(props.run.runId, props.reportId))
@@ -102,6 +103,7 @@ watch(
           :metrics="metrics(report)"
           :provenance="provenance"
           :active-span="focusSpan"
+          @saved="emit('saved')"
         />
       </template>
       <template #right>

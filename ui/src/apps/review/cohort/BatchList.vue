@@ -46,7 +46,7 @@ onMounted(() => {
 
 <template>
   <PPage title="Batches" :crumbs="[{ label: 'Reviews', to: '/review' }]">
-    <template #meta><span v-if="rows?.length">{{ rows.length }} batches</span></template>
+    <template #meta><span v-if="rows?.length">{{ rows.length }} {{ rows.length === 1 ? 'batch' : 'batches' }}</span></template>
     <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'review-batch-new' }">New batch</PButton></template>
 
     <PEmpty v-if="error" title="Could not load batches" tone="bad" icon="alert">

@@ -105,6 +105,7 @@ onBeforeUnmount(() => {
       <span v-if="job.stopReason" class="pn-faint">{{ stopReasonText(job.stopReason) }}</span>
     </template>
     <template v-if="job" #actions>
+      <PButton v-if="job.ensembleId" icon="scale" :to="{ name: 'ensemble', params: { ensembleId: job.ensembleId } }">Panel agreement</PButton>
       <PButton v-if="canExport" icon="export" @click="exporting = true">Fill venue form</PButton>
       <PButton v-if="writeServed && job.report?.status === 'completed'" icon="edit" :to="{ path: '/write/new', query: { reviewRunId: job.runId } }">
         Revise with Write

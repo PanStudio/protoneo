@@ -51,6 +51,7 @@ provideRecord({
     @pick="$emit('pick', $event)"
     @build="$emit('build', $event)"
     @watch="$emit('watch')"
+    @status="$emit('status')"
   />
   <div v-else-if="tab === 'run'" class="pad"><RunConsole :run-id="job.runId" @status="$emit('status')" @citation="openCitation" /></div>
   <div v-else-if="tab === 'record'" class="pad">
