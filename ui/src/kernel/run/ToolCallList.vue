@@ -118,6 +118,7 @@ ol > li.failed {
 
 .hits li {
   display: flex;
+  align-items: baseline;
   gap: 8px;
   min-width: 0;
 }
