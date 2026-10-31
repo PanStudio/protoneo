@@ -20,6 +20,7 @@ import { useReviewStore } from '../store'
 import CastingPreview from './CastingPreview.vue'
 import LaunchSummary from './LaunchSummary.vue'
 import LibraryPicker from './LibraryPicker.vue'
+import PanelCount from './PanelCount.vue'
 import PolicyAckDialog from './PolicyAckDialog.vue'
 
 const review = useReviewStore()
@@ -35,6 +36,7 @@ const sourceIds = ref<string[]>([])
 const programId = ref(typeof route.query.program === 'string' ? route.query.program : '')
 const role = ref<JobRole>('author')
 const title = ref('')
+const panels = ref(1)
 const casting = shallowRef<Casting | null>(null)
 const castingError = ref<string | null>(null)
 const castingLoading = ref(false)
@@ -119,7 +121,7 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
   warning.value = null
   launching.value = true
   failure.value = null
-  const base = { programId: programId.value, role: role.value, policyAck }
+  const base = { programId: programId.value, role: role.value, policyAck, panels: panels.value }
   const named = title.value.trim() || undefined
   try {
     if (mode.value === 'upload') {
@@ -194,13 +196,14 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
           <h2><span class="n">4</span>Panel</h2>
           <p v-if="!programId" class="pn-faint">Choose a program to see who will review and on which models.</p>
           <CastingPreview v-else :casting="casting" :error="castingError" :loading="castingLoading" />
+          <PanelCount v-model="panels" />
         </section>
       </div>
 
       <aside class="summary">
         <LaunchSummary
           v-model:title="title" :submission="summaryLine" :program="program?.name ?? 'None chosen'" :role="ROLES.find((r) => r.id === role)?.label ?? role"
-          :count="count" :default-title="defaultTitle" :blocker="blocker" :notes="notes" :failure="failure" :ack="ack.needed" :launching="launching" @start="start"
+          :count="count" :panels="panels" :default-title="defaultTitle" :blocker="blocker" :notes="notes" :failure="failure" :ack="ack.needed" :launching="launching" @start="start"
         />
       </aside>
     </div>
