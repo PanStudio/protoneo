@@ -17,8 +17,8 @@ from protoneo.runtime.context import build_context
 
 BASE = "http://127.0.0.1:5002"
 PREFIX = "/api/v1/apps/review"
-BUILTINS = ["adaptive_venue", "advisor_feedback", "course_assignment", "proposal_panel",
-            "self_check"]  # fmt: skip
+BUILTINS = ["adaptive_venue", "advisor_feedback", "course_assignment", "measurement_venue",
+            "proposal_panel", "self_check"]  # fmt: skip
 
 
 async def _client(home: Path, lineup: str | None) -> AsyncIterator[httpx.AsyncClient]:

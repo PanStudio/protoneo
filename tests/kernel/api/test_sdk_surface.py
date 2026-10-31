@@ -20,6 +20,7 @@ SPEC_NAMES = frozenset(
     EnsembleSpec EnsembleResult
     EvalDataset EvalCase EvalScorer EvalConfig
     NotFound Conflict ValidationFailed ContextBudgetExceeded ConfidentialityViolation
+    ProtoNeoError
     """.split()
 )
 
