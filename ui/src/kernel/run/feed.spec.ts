@@ -47,3 +47,25 @@ describe('timeline', () => {
     expect(feed.turns.ta).toMatchObject({ status: 'accepted', modelServed: 'm', latencyMs: 900 })
   })
 })
+
+describe('human turns', () => {
+  const ev = (seq: number, type: string, data: Record<string, unknown>): FeedEvent => ({ seq, type, data, createdAt: null })
+
+  it('keeps the task and returns the run to running once no turn waits', () => {
+    const feed = createFeed()
+    applyFrame(feed, ev(1, 'run_started', {}))
+    applyFrame(feed, ev(2, 'step_started', { step_index: 0, turn_ids: ['th'] }))
+    const schema = { type: 'object', properties: { a: { type: 'string' } } }
+    applyFrame(feed, ev(3, 'human_turn_awaiting', { turn_id: 'th', participant_id: 'p_h', kind: 'assess', schema, contract: 'Answer.' }))
+    expect(feed.status).toBe('awaiting_human')
+    expect(feed.humanTasks.th).toMatchObject({ participantId: 'p_h', schema, contract: 'Answer.' })
+    applyFrame(feed, ev(4, 'turn_accepted', { turn_id: 'th', status: 'accepted' }))
+    expect(feed.status).toBe('running')
+  })
+
+  it('counts an intervention as a ledger change', () => {
+    const feed = createFeed()
+    applyFrame(feed, ev(1, 'intervention', { event_id: 'e9' }))
+    expect(feed.ledgerVersion).toBe(1)
+  })
+})

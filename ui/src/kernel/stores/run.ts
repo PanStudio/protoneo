@@ -15,6 +15,7 @@ import {
   toTurnDetail,
   toTurnRow,
   toInterviewAnswer,
+  type InterventionDraft,
   type InterviewAnswer,
   type LedgerEntry,
   type LedgerSnapshot,
@@ -215,15 +216,25 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     return detail
   }
 
-  async function respond(turnId: string, payload: Record<string, unknown>): Promise<void> {
+  /** Answers a human turn with `{output}` or `{text}`. A refused answer throws
+   *  the ApiError, whose problem carries the violations as `errors`. */
+  async function respond(turnId: string, payload: { output: Record<string, unknown> } | { text: string }): Promise<void> {
     await api.post('/api/v1/runs/{id}/turns/{turn_id}/response', { path: { id: runId, turn_id: turnId }, body: payload })
+    void refreshTurns()
   }
 
-  async function intervene(text: string, addressedTo: string[] = []): Promise<void> {
+  async function intervene(draft: InterventionDraft): Promise<void> {
     await api.post('/api/v1/runs/{id}/interventions', {
       path: { id: runId },
-      body: { text, addressed_to: addressedTo, kind: 'note', targets: [] },
+      body: {
+        text: draft.text,
+        kind: draft.kind,
+        targets: draft.targets,
+        addressed_to: draft.addressedTo,
+        participant_id: draft.participantId,
+      },
     })
+    void refreshLedger()
   }
 
   async function interview(req: { participantId: string; question: string; asOf?: number; about?: string }): Promise<InterviewAnswer> {
