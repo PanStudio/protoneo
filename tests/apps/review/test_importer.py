@@ -165,6 +165,7 @@ def test_cfp_yields_page_limit_topics_and_aspects() -> None:
     assert [t.split(":")[0] for t in venue.topics] == ["Storage", "Scheduling"]
     assert venue.assessment_aspects == ["Motivation. State the problem.", "Method. Justify it."]
     assert "Every reference must include a DOI or a link." in venue.submission_rules
+    assert (venue.references_need_link, venue.references_need_all_authors) == (True, False)
 
 
 async def test_form_import_is_a_cited_draft_that_launch_refuses(

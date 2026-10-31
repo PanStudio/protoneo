@@ -7,6 +7,7 @@
     protoneo review program confirm <id>
     protoneo review program list
     protoneo review program show <id>
+    protoneo review compliance <files-or-packets...> --program <id>
 
 Progress goes to stderr and the summary to stdout. SIGINT and SIGTERM stop
 the run where it stands without marking it failed, so ``--resume`` finishes
@@ -24,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from apps.review.batch_cli import batch_command, cohort_command
+from apps.review.compliance_cli import compliance_command
 from apps.review.form_cli import command as form_command
 from apps.review.manifest import manifest
 from apps.review.orchestrate import ReviewResult, finish_run, resume_run, review_file
@@ -43,7 +45,7 @@ class ReviewCommand:
         parser.add_argument(
             "file",
             nargs="?",
-            help="document to review, or one of: program, batch, cohort, form",
+            help="document to review, or one of: program, batch, cohort, compliance, form",
         )
         # Everything after the first positional: program subcommands, or review
         # options written after the file, which ``run`` parses again.
@@ -74,7 +76,9 @@ class ReviewCommand:
 
 command = ReviewCommand()
 
-_SUBCOMMANDS: dict[str, Any] = {c.name: c for c in (batch_command, cohort_command, form_command)}
+_SUBCOMMANDS: dict[str, Any] = {
+    c.name: c for c in (batch_command, cohort_command, compliance_command, form_command)
+}
 
 
 def _review_options(parser: argparse.ArgumentParser) -> None:

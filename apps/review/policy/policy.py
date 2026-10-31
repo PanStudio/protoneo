@@ -41,6 +41,7 @@ __all__ = [
     "load_prompt",
     "prompt_exists",
     "venue_rules",
+    "compliance_rules",
 ]
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
@@ -80,7 +81,9 @@ class ReviewPolicy(Policy):
 
     def system_rules(self, participant: ParticipantSpec, spec: RunSpec) -> str:
         venue = spec.policy_params.get("venue")
-        return self._shared + venue_rules(venue) if isinstance(venue, dict) else self._shared
+        compliance = spec.policy_params.get("compliance")
+        rules = self._shared + venue_rules(venue) if isinstance(venue, dict) else self._shared
+        return rules + compliance_rules(compliance) if isinstance(compliance, dict) else rules
 
     def contract(
         self, req: TurnRequest, participant: ParticipantSpec, spec: RunSpec
@@ -132,6 +135,33 @@ def venue_rules(venue: dict[str, Any]) -> str:
         if items:
             parts.append(lead + "\n" + "\n".join(f"- {i}" for i in items))
     return "\n\n".join(parts)
+
+
+_SHOWN_FINDINGS = 5
+
+
+def compliance_rules(compliance: dict[str, Any]) -> str:
+    """The intake compliance result, so the panel takes page counts and anonymity as given."""
+    lines = [
+        "\n\n# Intake compliance",
+        "Deterministic checks ran on the submission before this review. The chair receives "
+        "them beside your review. Take them as given: do not recount pages, re-check "
+        "anonymity or re-audit the reference list, and do not raise or lower a criterion "
+        "because of them.",
+    ]
+    for check in compliance.get("checks") or []:
+        lines.append(f"- {check.get('check')}: {check.get('status')}. {check.get('detail')}")
+        if check.get("status") != "fail":
+            continue
+        findings = check.get("findings") or []
+        for f in findings[:_SHOWN_FINDINGS]:
+            where = f" (span {f['span_id']})" if f.get("span_id") else ""
+            quote = f': "{str(f.get("quote"))[:120]}"' if f.get("quote") else ""
+            lines.append(f"  - {f.get('note')}{where}{quote}")
+        more = len(findings) - _SHOWN_FINDINGS + int(check.get("omitted") or 0)
+        if more > 0:
+            lines.append(f"  - and {more} more")
+    return "\n".join(lines)
 
 
 # Shared checks

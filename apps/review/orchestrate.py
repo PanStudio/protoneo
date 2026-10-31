@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from apps.review.casting import cast_from_lineup
+from apps.review.intake.submissions import compute_compliance
 from apps.review.programs import Program, validate_program
 from apps.review.programs.store import ProgramStore
 from apps.review.reports import TEMPLATES, template_for
@@ -75,9 +76,11 @@ async def build_spec(
     seed: int,
     title: str | None = None,
     meta: dict[str, Any] | None = None,
+    compliance: dict[str, Any] | None = None,
 ) -> RunSpec:
     """The run spec for ``source_ids`` (the first is the main document) under ``program``,
-    cast from the context's lineup. ``meta`` adds to the program id and snapshot."""
+    cast from the context's lineup. ``meta`` adds to the program id and snapshot.
+    ``compliance`` is the intake result the panel reads in its rules."""
     if ctx.lineup is None:
         raise ValidationFailed("a review needs a lineup: pass --lineup or set PROTONEO_LINEUP")
     if not source_ids:
@@ -97,13 +100,20 @@ async def build_spec(
         app=APP, title=title, sources=list(source_ids), criteria=program.criteria,
         participants=cast_from_lineup(program, ctx.lineup), protocol=program.protocol,
         policy=POLICY, seed=seed, confidentiality=program.confidentiality,
-        lineup=ctx.lineup.name, meta=full_meta, policy_params=_policy_params(program),
+        lineup=ctx.lineup.name, meta=full_meta,
+        policy_params=_policy_params(program, compliance),
     )  # fmt: skip
 
 
-def _policy_params(program: Program) -> dict[str, Any]:
-    """What ReviewPolicy renders into the panel's rules: the venue the program targets."""
-    return {"venue": program.venue.model_dump(mode="json")} if program.venue else {}
+def _policy_params(program: Program, compliance: dict[str, Any] | None) -> dict[str, Any]:
+    """What ReviewPolicy renders into the panel's rules: the venue the program targets and
+    the intake compliance result."""
+    params: dict[str, Any] = {}
+    if program.venue:
+        params["venue"] = program.venue.model_dump(mode="json")
+    if compliance is not None:
+        params["compliance"] = compliance
+    return params
 
 
 def provenance_notes(program: Program, meta: dict[str, Any]) -> list[str]:
@@ -137,9 +147,12 @@ async def review_file(
     source = await ctx.sources.ingest_file(path, IngestOptions())
     if source.status != "ready":
         raise ValidationFailed(f"ingest of {path.name} failed: {source.error}")
+    sources = [source.source_id]
+    compliance = await compute_compliance(ctx, program, sources)
     spec = await build_spec(
-        ctx, [source.source_id], program=program, seed=seed, meta={"input": path.name}
-    )
+        ctx, sources, program=program, seed=seed, meta={"input": path.name},
+        compliance=compliance.model_dump(mode="json"),
+    )  # fmt: skip
     run = await ctx.runs.create(spec, app=APP)
     return await resume_run(ctx, run.run_id)
 

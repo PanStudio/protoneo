@@ -38,6 +38,10 @@ _REFS_OUT = re.compile(
     re.I,
 )
 _REFS_IN = re.compile(r"including (?:the )?references|references (?:count|are included)", re.I)
+_REF_LINK = re.compile(
+    r"referenc[^.]*\b(?:doi|digital object identifier)\b[^.]*\b(?:link|url)\b", re.I
+)
+_REF_ALL_AUTHORS = re.compile(r"referenc[^.]*\ball (?:the )?authors?(?: names)?\b", re.I)
 _DOUBLE_BLIND = re.compile(r"double[- ](?:anonymous|blind)|dual[- ]anonymous", re.I)
 _TOPIC_CUE = re.compile(r"topics? of interest|topic areas|\btracks?\b|areas of interest", re.I)
 _TOPIC_HEADING = re.compile(r"^#+\s+.*\b(topic|scope|areas|tracks?)\b", re.I)
@@ -134,6 +138,8 @@ def extract_venue(text: str, *, name: str | None = None) -> VenueProfile:
         page_limit=_page_limit(rule_text) or _page_limit(text),
         references_count_toward_limit=_references_count(rule_text + " " + text),
         double_blind=bool(_DOUBLE_BLIND.search(text)),
+        references_need_link=bool(_REF_LINK.search(rule_text)),
+        references_need_all_authors=bool(_REF_ALL_AUTHORS.search(rule_text)),
         topics=_topics(lines),
         assessment_aspects=_aspects(lines),
         submission_rules=rules,

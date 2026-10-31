@@ -112,12 +112,20 @@ class ReviewForm(_Model):
 
 
 class VenueProfile(_Model):
-    """What a call for papers states about submissions and what the PC assesses."""
+    """What a call for papers states about submissions and what the PC assesses.
+
+    Intake compliance reads the page limit, ``references_count_toward_limit``,
+    ``double_blind`` and the two reference requirements: ``references_need_link``
+    flags a reference with no DOI or link, ``references_need_all_authors`` flags one
+    that abbreviates its author list with "et al.".
+    """
 
     name: str = Field(min_length=1)
     page_limit: int | None = Field(default=None, ge=1)
     references_count_toward_limit: bool = False
     double_blind: bool = False
+    references_need_link: bool = False
+    references_need_all_authors: bool = False
     topics: list[str] = []
     assessment_aspects: list[str] = []
     submission_rules: list[str] = []

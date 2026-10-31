@@ -1,9 +1,10 @@
 """Batches: one program over many submissions, each run to its end, a few at a time.
 
-A batch keeps one item per input. An item that fails to ingest, launch or run keeps its
-error and the batch moves on. Running a batch again touches only unfinished items: a run
-that a stopped process left behind continues from its last committed turn (I-7), and an
-item that never launched starts over.
+A batch keeps one item per input. Launching an item runs its intake compliance checks
+right after ingest and stores them with its submission. An item that fails to ingest,
+launch or run keeps its error and the batch moves on. Running a batch again touches only
+unfinished items: a run that a stopped process left behind continues from its last
+committed turn (I-7), and an item that never launched starts over.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from apps.review.intake.submissions import SubmissionStore
 from apps.review.jobs import LaunchRequest, launch
 from apps.review.orchestrate import resume_run
 from apps.review.programs import JobRole, PolicyAck
@@ -250,6 +252,9 @@ async def _launch(
     )  # fmt: skip
     meta = {"input": path.name, "submission": item.item_key, "batch_id": batch.batch_id}
     job = await launch(ctx, req, start=False, extra_meta=meta)
+    compliance = await SubmissionStore(ctx).compliance(job.submission_id)
+    flags = compliance.flags if compliance else []
+    say(f"{item.item_key}: compliance {' '.join(flags) or 'ok'}")
     item = replace(item, job_id=job.job_id, run_id=job.run_id, status="running", error=None)
     await store.save(item)
     return item
