@@ -18,7 +18,6 @@ from pydantic import BaseModel, Field
 from apps.review.orchestrate import APP, build_spec, program_for_run
 from apps.review.programs import JobRole, PolicyAck, Program, ReviewJob, Submission
 from apps.review.programs.store import ProgramStore
-from apps.review.reports.author_report import AUTHOR_REPORT
 from protoneo.sdk import Conflict, KernelContext, NotFound, RunSpec, ValidationFailed, now_iso
 
 __all__ = [
@@ -183,8 +182,8 @@ class JobStore:
 
 
 async def reports_expected(ctx: KernelContext, spec: RunSpec) -> bool:
-    """True if the run's program lists the author report."""
-    return AUTHOR_REPORT in (await program_for_run(ctx, spec)).reports
+    """True if the run's program lists any report."""
+    return bool((await program_for_run(ctx, spec)).reports)
 
 
 def _job(row: Any) -> ReviewJob:

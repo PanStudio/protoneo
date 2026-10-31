@@ -44,7 +44,8 @@ def render_summary(result: ReviewResult, elapsed_seconds: float | None = None) -
     lines = [
         f"Run {s.run_id}: {s.status} ({s.stop_reason or 'no stop reason'})",
         f"Title: {s.title}",
-        f"Report: {result.report_path or 'not written'} ({result.report_status or 'n/a'})",
+        *(f"Report: {path} ({status})" for path, status in result.reports.values()),
+        *(() if result.reports else ("Report: not written",)),
         f"Metrics: {result.metrics_path}",
         "",
         "Decisions (kernel, from ledger):",

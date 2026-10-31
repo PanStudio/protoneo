@@ -40,6 +40,7 @@ write = "apps.write.manifest:manifest"
 
 [project.entry-points."protoneo.cli"]
 review = "apps.review.cli:command"
+form = "apps.review.form_cli:command"
 
 [build-system]
 requires = ["hatchling"]

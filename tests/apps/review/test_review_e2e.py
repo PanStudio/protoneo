@@ -55,9 +55,9 @@ async def test_review_pipeline_end_to_end(
     assert all(ev.value is not None for ev in decisions.values())
     assert decisions["overall_merit"].ext["distribution"]["p_skeptic"] == 4
 
-    assert result.report_path is not None
-    assert result.report_status == "completed"
-    table = _decision_table(result.report_path.read_text(encoding="utf-8"))
+    report_path, report_status = result.reports["author_report"]
+    assert report_status == "completed"
+    table = _decision_table(report_path.read_text(encoding="utf-8"))
     for cid, ev in decisions.items():
         crit = record.spec.criterion(cid)
         label = crit.scale.label_for(ev.value)
