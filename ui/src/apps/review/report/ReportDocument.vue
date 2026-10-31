@@ -58,9 +58,9 @@ async function save(): Promise<void> {
     return
   }
   try {
-    const r = await props.store.save(edit)
+    await props.store.save(edit)
     editing.value = false
-    toasts.push(`Saved as revision ${r.revision}`, 'ok')
+    toasts.push('Saved your edit. It is kept when the report is rebuilt.', 'ok')
     emit('saved')
   } catch (cause) {
     saveError.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
@@ -73,8 +73,12 @@ defineExpose({ startEdit })
 <template>
   <article class="doc">
     <div class="bar">
-      <PStatus :status="report.status" :label="report.status === 'completed' ? `Revision ${report.revision}` : undefined" />
-      <span class="pn-faint">{{ report.editedBy ? `edited by ${report.editedBy}` : 'as written' }} · {{ formatWhen(report.createdAt) }}</span>
+      <span class="state" :title="`Revision ${report.revision}`">
+        <PStatus v-if="report.editedBy || report.status === 'edited'" status="completed" label="Edited by a person" />
+        <PStatus v-else-if="report.status === 'completed'" status="completed" label="Written by the panel's writer" />
+        <PStatus v-else :status="report.status" />
+        <span class="pn-faint">{{ formatWhen(report.createdAt) }}</span>
+      </span>
       <span class="grow" />
       <template v-if="!editing">
         <PButton size="sm" icon="edit" @click="startEdit">Edit</PButton>
@@ -84,7 +88,7 @@ defineExpose({ startEdit })
       </template>
       <template v-else>
         <PButton size="sm" @click="editing = false">Cancel</PButton>
-        <PButton size="sm" variant="primary" icon="check" :loading="store.saving" @click="save">Save as revision {{ report.revision + 1 }}</PButton>
+        <PButton size="sm" variant="primary" icon="check" :loading="store.saving" @click="save">Save edit</PButton>
       </template>
     </div>
     <p v-if="editing" class="editing">Fields you change are kept when the report is rebuilt. Scores you override are marked as edited.</p>
@@ -136,6 +140,12 @@ defineExpose({ startEdit })
   flex-wrap: wrap;
   font-size: var(--pn-text-sm);
   margin-bottom: -12px;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .grow {

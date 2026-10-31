@@ -19,6 +19,7 @@ const emit = defineEmits<{ pick: [templateId: string]; build: [templateId: strin
         role="tab"
         class="pick"
         :aria-selected="v.state.templateId === active"
+        :title="v.title || undefined"
         @click="emit('pick', v.state.templateId)"
       >
         <span class="name">

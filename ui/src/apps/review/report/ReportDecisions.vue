@@ -5,6 +5,7 @@
 import { computed } from 'vue'
 import DecisionGrid from '../../../kernel/record/DecisionGrid.vue'
 import type { GridRow } from '../../../kernel/record/grid'
+import { fullLabel, shortLabel } from '../../../kernel/record/label'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 
 const props = defineProps<{ rows: readonly GridRow[]; participants: readonly string[]; editing: boolean; drafts: Readonly<Record<string, unknown>> }>()
@@ -15,11 +16,12 @@ const headLabel = computed(() => {
   const r = head.value
   const v = r?.decision?.value
   if (!r || v === null || v === undefined) return 'Undecided'
-  if (r.decision?.label) return r.decision.label
-  if (typeof v === 'number' && r.labels.length) return r.labels[Math.round(v - r.min)] ?? String(v)
+  if (r.decision?.label) return fullLabel(r.decision.label)
+  if (typeof v === 'number' && r.labels.length) return fullLabel(r.labels[Math.round(v - r.min)] ?? String(v))
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
   return String(v)
 })
+const headShort = computed(() => shortLabel(headLabel.value))
 /** The lowest and highest score, and the gap as a share of the scale; a yes/no split is the full scale. */
 function range(r: GridRow): { lo: string; hi: string; width: number } | null {
   const all = Object.values(r.values)
@@ -60,8 +62,9 @@ function onInput(row: GridRow, e: Event): void {
       <span class="pn-label" id="dec-h">Decision forecast</span>
       <div class="big">
         <PScoreCell :value="head.decision?.value ?? null" :min="head.min" :max="head.max" />
-        <h2>{{ headLabel }}</h2>
+        <h2 :class="{ long: headShort.length > 40 }" :title="headLabel">{{ headShort }}</h2>
       </div>
+      <p v-if="headShort !== headLabel" class="full">{{ headLabel }}</p>
       <p class="pn-muted">
         {{ head.title }}<template v-if="typeof head.decision?.value === 'number'">, {{ head.decision.value }} of {{ head.max }}</template>,
         {{ head.decision?.method || 'no method recorded' }} of {{ participants.length }} panelists. {{ agreement }}
@@ -114,6 +117,18 @@ function onInput(row: GridRow, e: Event): void {
   font-size: 34px;
   line-height: 1.05;
   font-style: italic;
+}
+
+/* A label with no short head reads as a sentence, not a headline. */
+.big h2.long {
+  font-size: var(--pn-text-lg);
+  font-style: normal;
+  line-height: 1.35;
+}
+
+.full {
+  font: 400 var(--pn-read-size) / 1.5 var(--pn-font-read);
+  max-width: var(--pn-reading-measure);
 }
 
 .edit {
