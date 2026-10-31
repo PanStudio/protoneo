@@ -68,6 +68,8 @@ DEFAULT_WRITER_TOOLS = ("ledger.query", "source.read")
 SECTION_PREFIX = "sections."
 _STATE_MARK = "<!-- protoneo:report-state {} -->"
 INTERRUPTED = "interrupted"
+RESUMABLE = frozenset({"failed", "partial"})
+"""Revision statuses whose finished sections a rebuild keeps."""
 """The error of a report whose build was cut off by a server stop."""
 _STATE_RE = re.compile(r"\n?<!-- protoneo:report-state ([0-9a-f]{64}) -->\s*$")
 
@@ -224,13 +226,22 @@ class ReportBuilder:
         sections: list[ReportSection],
         sinks: tuple[EventCallback | None, TokenCallback | None],
     ) -> None:
-        """Write or keep each section, committing a ``building`` revision after each."""
+        """Write or keep each section, committing a ``building`` revision after each.
+
+        A section a person edited is always kept. After a ``failed`` or ``partial``
+        revision, a section that finished is kept too, so a rebuild resumes the
+        report instead of paying for every section again.
+        """
         previous, protected, structured = prior
         on_event, on_token = sinks
+        resume = previous is not None and previous.status in RESUMABLE
         for index, sec in enumerate(template.sections):
             kept = previous.section(sec.section_id) if previous is not None else None
             outcome: TurnOutcome | None = None
-            if kept is not None and SECTION_PREFIX + sec.section_id in protected:
+            keep = kept is not None and (
+                SECTION_PREFIX + sec.section_id in protected or (resume and kept.status == "done")
+            )
+            if kept is not None and keep:
                 section = kept.model_copy(update={"title": sec.title})
             else:
                 section, outcome = await self._write(

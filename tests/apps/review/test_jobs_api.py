@@ -151,3 +151,49 @@ async def test_every_builtin_program_runs(
     assert all(ev.value is not None for ev in record.decisions.values())
     chair = [c.criterion_id for c in record.spec.criteria if c.decision_rule == "chair"]
     assert all(record.decisions[c].ext.get("method") == "chair" for c in chair)
+
+
+@pytest.mark.asyncio
+async def test_job_builds_its_role_report_and_another_on_request(
+    lineup_home: Path, monkeypatch: pytest.MonkeyPatch, review_responder: Responder
+) -> None:
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    review = ReviewApp()
+    ctx = await _context(lineup_home, review_responder, review)
+    app = create_app(ctx, [], token="t", legacy=False, cors_origins=[])
+    try:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://127.0.0.1",
+                headers={"Authorization": "Bearer t"},
+            ) as client:  # fmt: skip
+                both = (await client.get(f"{PREFIX}/programs/self_check")).json()
+                both |= {"program_id": "both", "source": "custom",
+                         "reports": ["author_report", "reviewer_report"]}  # fmt: skip
+                assert (await client.post(f"{PREFIX}/programs", json=both)).status_code == 201
+                source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
+                body = {"source_ids": [source.source_id], "program_id": "both", "role": "reviewer"}
+                job = (await client.post(f"{PREFIX}/jobs", json=body)).json()
+                assert await _finish(ctx, job["run_id"]) == "completed"
+                await review.worker(ctx).idle()
+                got = (await client.get(f"{PREFIX}/jobs/{job['job_id']}")).json()
+                url = f"{PREFIX}/jobs/{job['job_id']}/report"
+                wrong = await client.post(url, json={"template_id": "pc_report"})
+                more = await client.post(url, json={"template_id": "author_report"})
+                await review.worker(ctx).idle()
+                after = (await client.get(f"{PREFIX}/jobs/{job['job_id']}")).json()
+    finally:
+        await ctx.close()
+
+    assert got["status"] == "completed" and got["report_template"] == "reviewer_report"
+    states = {r["template_id"]: r for r in got["reports"]}
+    assert states["reviewer_report"]["status"] == "completed"
+    assert states["reviewer_report"]["role_report"] is True
+    assert {s["status"] for s in states["reviewer_report"]["sections"]} == {"done"}
+    assert states["author_report"]["status"] == "not_built"
+    assert {s["status"] for s in states["author_report"]["sections"]} == {"pending"}
+    assert wrong.status_code == 409 and more.status_code == 202
+    assert {r["template_id"]: r["status"] for r in after["reports"]} == {
+        "author_report": "completed", "reviewer_report": "completed",
+    }  # fmt: skip
