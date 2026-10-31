@@ -147,6 +147,7 @@ function selectEvent(eventId: string): void {
       :kind="turn.kind"
       :task="s.feed.humanTasks[turn.turnId] ?? null"
       :clerk="clerk"
+      :live="live"
       :send="(payload) => s.respond(turn.turnId, payload)"
     />
 

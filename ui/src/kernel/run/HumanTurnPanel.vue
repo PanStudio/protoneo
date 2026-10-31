@@ -16,6 +16,8 @@ const props = defineProps<{
   task: HumanTask | null
   /** The run has a clerk, so free-text answers work. */
   clerk: boolean
+  /** The console follows the event stream, which replays the turn's task. */
+  live: boolean
   send: (payload: { output: Record<string, unknown> } | { text: string }) => Promise<void>
 }>()
 
@@ -71,7 +73,8 @@ function submitText(): void {
       <summary>What the answer must contain</summary>
       <pre>{{ task.contract }}</pre>
     </details>
-    <p v-if="!task" class="pn-muted">This turn's task arrives with the live event stream. Waiting for it.</p>
+    <p v-if="!task && live" class="pn-muted">Loading this turn's task from the event stream.</p>
+    <p v-else-if="!task" class="pn-muted">This view shows the stored record only. Open the run's live console to answer.</p>
     <template v-else>
       <PTabs v-model="mode" :tabs="tabs" label="How to answer" />
       <HumanTurnForm

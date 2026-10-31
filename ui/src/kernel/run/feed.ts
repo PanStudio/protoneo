@@ -182,6 +182,7 @@ function applyTurnEvent(state: FeedState, event: FeedEvent): void {
   if (!turn) return
   switch (event.type) {
     case 'turn_started':
+      resumeOlderStream(state, turn.turnId)
       turn.status = 'running'
       turn.startedSeq ??= event.seq
       turn.attempts = Math.max(turn.attempts, 1)
@@ -244,11 +245,16 @@ function applyRunEvent(state: FeedState, event: FeedEvent): void {
   if (TERMINAL_EVENTS.has(event.type)) state.tokens = {}
 }
 
-/** The server moves a run from awaiting_human back to running without an
- *  event, so the feed infers it: once no turn awaits a human, the run runs. */
-function settleHumanWait(state: FeedState): void {
+/**
+ * The server emits run_resumed when a human answer moves a run from
+ * awaiting_human back to running. Streams recorded before it did lack that
+ * event, so a turn starting while no other turn waits for a human also means
+ * the run is running again. On current streams run_resumed comes first and
+ * this changes nothing.
+ */
+function resumeOlderStream(state: FeedState, startingTurnId: string): void {
   if (state.status !== 'awaiting_human') return
-  if (Object.values(state.turns).some((t) => t.status === 'awaiting_human')) return
+  if (Object.values(state.turns).some((t) => t.turnId !== startingTurnId && t.status === 'awaiting_human')) return
   state.status = 'running'
 }
 
@@ -280,10 +286,8 @@ function applyDurable(state: FeedState, event: FeedEvent): ApplyResult {
   if (event.type.startsWith('turn_') || event.type === 'human_turn_awaiting') applyTurnEvent(state, event)
   if (event.type.startsWith('step_')) applyStepEvent(state, event)
   if (event.type.startsWith('report_')) applyReportEvent(state, event)
-  // An intervention appends to the ledger without a ledger_appended event.
-  if (event.type === 'ledger_appended' || event.type === 'intervention') state.ledgerVersion += 1
+  if (event.type === 'ledger_appended') state.ledgerVersion += 1
   applyRunEvent(state, event)
-  settleHumanWait(state)
   return 'applied'
 }
 
