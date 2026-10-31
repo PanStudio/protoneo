@@ -53,10 +53,14 @@ function entryPath(entry: AppUiEntry | undefined): string | null {
  * Joins server manifests with the static registry. An app appears in navigation
  * only when the server serves it with a UI plugin and this build registers
  * routes for it. Server-provided labels and icons win over build defaults.
+ * Apps keep the registry's order (the server lists them by name); apps the
+ * build does not register follow.
  */
 export function mergeApps(manifests: readonly AppManifest[], registry: AppRegistry): NavApp[] {
   const byName = new Map(registry.map((entry) => [entry.name, entry]))
-  const merged: NavApp[] = manifests.map((manifest) => {
+  const rank = new Map(registry.map((entry, index) => [entry.name, index]))
+  const ordered = [...manifests].sort((a, b) => (rank.get(a.name) ?? registry.length) - (rank.get(b.name) ?? registry.length))
+  const merged: NavApp[] = ordered.map((manifest) => {
     const entry = byName.get(manifest.name)
     byName.delete(manifest.name)
     const served = manifest.ui !== null
