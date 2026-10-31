@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../../kernel/api/problem'
-import { importProblems, programIdProblem } from './importing'
+import { cfpUrlProblem, importProblems, programIdProblem } from './importing'
 
 const problem = (status: number, detail: string, errors?: string[]) =>
   new ApiError({ type: 'x', title: 't', status, detail, ...(errors ? { errors } : {}) })
@@ -16,6 +16,16 @@ describe('programIdProblem', () => {
   })
 })
 
+describe('cfpUrlProblem', () => {
+  it('accepts only the http and https addresses the server fetches', () => {
+    expect(cfpUrlProblem('')).toBeNull()
+    expect(cfpUrlProblem('https://example.org/cfp.html')).toBeNull()
+    expect(cfpUrlProblem('ftp://example.org/cfp')).not.toBeNull()
+    expect(cfpUrlProblem('example.org/cfp')).not.toBeNull()
+    expect(cfpUrlProblem('https://example.org/a b')).not.toBeNull()
+  })
+})
+
 describe('importProblems', () => {
   it('puts request validation errors under the field they name', () => {
     const p = importProblems(problem(422, '', ["body.program_id: String should match pattern", 'body.form_text: too short', 'body: other']))
@@ -27,6 +37,8 @@ describe('importProblems', () => {
   it('maps domain errors without a field list by what they are about', () => {
     expect(importProblems(problem(409, "program 'x' already exists")).fields.program_id).toMatch(/exists/)
     expect(importProblems(problem(422, 'not a Linklings offline form: no block')).fields.form_text).toMatch(/Linklings/)
+    expect(importProblems(problem(422, 'fetching the CFP https://x returned HTTP 404')).fields.cfp_url).toMatch(/404/)
+    expect(importProblems(problem(422, 'both', ['cfp_url: leave empty when cfp_text is given'])).fields.cfp_url).toMatch(/leave empty/)
     expect(importProblems(problem(500, 'Internal Server Error')).general).toMatch(/server failed.*HTTP 500/)
   })
 })

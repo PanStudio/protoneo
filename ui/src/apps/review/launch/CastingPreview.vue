@@ -99,6 +99,11 @@ const nodes = computed(() => [...new Set(props.casting?.seats.map((s) => s.node)
     grid-template-columns: 10px minmax(0, 1fr) auto;
   }
 
+  .seat > :last-child {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
   .model,
   .node {
     grid-column: 2 / -1;
