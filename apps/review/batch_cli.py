@@ -1,8 +1,8 @@
-"""``protoneo batch`` and ``protoneo cohort``: review many submissions, then compare them.
+"""``protoneo review batch`` and ``review cohort``: review many submissions, then compare.
 
-    protoneo batch <dir-or-files...> --program venuex27 [--role reviewer --ack-venue-policy]
-    protoneo batch --resume BATCH_ID
-    protoneo cohort BATCH_ID [--csv cohort.csv] [--rank-by overall_merit]
+    protoneo review batch <dir-or-files...> --program venuex27 [--role reviewer --ack-venue-policy]
+    protoneo review batch --resume BATCH_ID
+    protoneo review cohort BATCH_ID [--csv cohort.csv] [--rank-by overall_merit]
 
 A batch runs its submissions to the end, ``--concurrency`` at a time (1 by default, since
 a single-model node serializes turns anyway). Ctrl-C stops it where it stands; ``--resume``
@@ -94,7 +94,7 @@ async def _batch(args: argparse.Namespace) -> int:
                 role=args.role, seed=args.seed, policy_ack=ack,
             )  # fmt: skip
             batch_id = batch.batch_id
-        _say(f"batch {batch_id}; resume with: protoneo batch --resume {batch_id}")
+        _say(f"batch {batch_id}; resume with: protoneo review batch --resume {batch_id}")
         task = asyncio.ensure_future(run_batch(ctx, batch_id, concurrency=args.concurrency,
                                                say=_say))  # fmt: skip
         loop = asyncio.get_running_loop()
@@ -103,7 +103,7 @@ async def _batch(args: argparse.Namespace) -> int:
         try:
             items = await task
         except asyncio.CancelledError:
-            _say(f"batch: interrupted; resume with: protoneo batch --resume {batch_id}")
+            _say(f"batch: interrupted; resume with: protoneo review batch --resume {batch_id}")
             return 130
         return await _print_cohort(ctx, batch_id, args.csv, None, failed=any(
             i.status != "completed" for i in items))  # fmt: skip

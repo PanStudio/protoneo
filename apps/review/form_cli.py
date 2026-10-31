@@ -1,6 +1,7 @@
-"""``protoneo form``: fill a venue's offline review file from finished review runs.
+"""``protoneo review form``: fill a venue's offline review file from finished review runs.
 
-    protoneo form RUN_ID [RUN_ID ...] --form offline.txt --out filled.txt [--answers human.yaml]
+    protoneo review form RUN_ID [RUN_ID ...] --form offline.txt --out filled.txt \
+        [--answers human.yaml]
 
 Each run fills its submission's block; blocks of other submissions stay as they were.
 ``--answers`` holds the reviewer's own answers (expertise, confidence) and any override

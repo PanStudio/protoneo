@@ -21,7 +21,10 @@ import signal
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
+from apps.review.batch_cli import batch_command, cohort_command
+from apps.review.form_cli import command as form_command
 from apps.review.manifest import manifest
 from apps.review.orchestrate import ReviewResult, finish_run, resume_run, review_file
 from apps.review.program_cli import program_main
@@ -38,7 +41,9 @@ class ReviewCommand:
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
-            "file", nargs="?", help="document to review, or `program` for program commands"
+            "file",
+            nargs="?",
+            help="document to review, or one of: program, batch, cohort, form",
         )
         # Everything after the first positional: program subcommands, or review
         # options written after the file, which ``run`` parses again.
@@ -48,6 +53,13 @@ class ReviewCommand:
     def run(self, args: argparse.Namespace) -> int:
         if args.file == "program":
             return program_main(args.rest)
+        if args.file in _SUBCOMMANDS:
+            sub = _SUBCOMMANDS[args.file]
+            parser = argparse.ArgumentParser(
+                prog=f"protoneo review {sub.name}", description=sub.help
+            )
+            sub.add_arguments(parser)
+            return int(sub.run(parser.parse_args(args.rest)))
         if args.rest:
             tail = argparse.ArgumentParser(prog="protoneo review <file>")
             _review_options(tail)
@@ -61,6 +73,8 @@ class ReviewCommand:
 
 
 command = ReviewCommand()
+
+_SUBCOMMANDS: dict[str, Any] = {c.name: c for c in (batch_command, cohort_command, form_command)}
 
 
 def _review_options(parser: argparse.ArgumentParser) -> None:
