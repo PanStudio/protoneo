@@ -218,29 +218,46 @@ class RunLoop:
     async def _execute(
         self, state: RunState, step_index: int, requests: Sequence[TurnRequest], gate: BudgetGate
     ) -> None:
-        sem = asyncio.Semaphore(self.spec.budget.max_concurrency)
+        """Run the step's turns concurrently and commit them in plan order.
 
-        async def one(req: TurnRequest) -> None:
-            async with sem:
-                if not gate.admit():
-                    await set_turn_status(self.store, self.run_id, step_index, req, "skipped")
-                    return
-                try:
-                    await self._turn(state, step_index, req, gate)
-                finally:
+        Committing in completion order would make the ledger order, and so every
+        later prompt, depend on model latency; a run could not replay exactly
+        from its seed plus a cassette (rule 14). A finished turn therefore waits
+        for the turns planned before it, outside the concurrency limit.
+        """
+        sem = asyncio.Semaphore(self.spec.budget.max_concurrency)
+        done = [asyncio.Event() for _ in requests]
+
+        async def one(index: int, req: TurnRequest) -> None:
+            admitted = False
+            try:
+                async with sem:
+                    admitted = gate.admit()
+                    if not admitted:
+                        await set_turn_status(self.store, self.run_id, step_index, req, "skipped")
+                        return
+                    commit = await self._turn(state, step_index, req, gate)
+                if index:
+                    await done[index - 1].wait()
+                await commit()
+            finally:
+                # The gate counts a turn in flight until its usage is committed.
+                if admitted:
                     gate.release()
+                done[index].set()
 
         try:
             async with asyncio.TaskGroup() as group:
-                for req in requests:
-                    group.create_task(one(req))
+                for index, req in enumerate(requests):
+                    group.create_task(one(index, req))
         except ExceptionGroup as group_error:
             # Surface the first failure (a commit fault, say) rather than the wrapper.
             raise group_error.exceptions[0] from group_error
 
     async def _turn(
         self, state: RunState, step_index: int, req: TurnRequest, gate: BudgetGate
-    ) -> None:
+    ) -> Callable[[], Awaitable[object]]:
+        """Execute ``req`` and return the call that commits its outcome or its error."""
         deps = self.deps
         await set_turn_status(self.store, self.run_id, step_index, req, "running")
         ctx = TurnContext(
@@ -253,13 +270,15 @@ class RunLoop:
             outcome = await deps.runner.execute(req, ctx)
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
-            await commit_turn_error(
-                deps.events, self.store, self.run_id, step_index, req, error, gate
-            )
-            return
+            return partial(
+                commit_turn_error, deps.events, self.store, self.run_id, step_index, req, error,
+                gate,
+            )  # fmt: skip
         finally:
             deps.tokens.close(req.turn_id)
-        await commit_turn(deps.events, self.store, self.run_id, step_index, req, outcome, gate)
+        return partial(
+            commit_turn, deps.events, self.store, self.run_id, step_index, req, outcome, gate
+        )
 
     async def _close_step(self, step_index: int, tripped: str | None) -> None:
         status = "completed" if tripped is None else "stopped"
