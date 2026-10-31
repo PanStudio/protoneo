@@ -1,0 +1,67 @@
+<script setup lang="ts">
+// Sources already in the library, for a review without a compliance check.
+// Several chosen sources start one review each.
+import { computed, onMounted, ref } from 'vue'
+import { useSourcesStore } from '../../../kernel/stores/sources'
+import { formatWhen } from '../../../kernel/ui/status'
+
+const ids = defineModel<string[]>({ required: true })
+const sources = useSourcesStore()
+const filter = ref('')
+const library = computed(() =>
+  sources.items.filter((s) => s.status === 'ready' && (!filter.value || s.title.toLowerCase().includes(filter.value.toLowerCase()))),
+)
+
+onMounted(() => void sources.load())
+</script>
+
+<template>
+  <div class="library">
+    <div class="lib-head">
+      <span class="pn-faint">{{ library.length }} ready {{ library.length === 1 ? 'source' : 'sources' }}. Choose several to start one review for each.</span>
+      <input v-model="filter" class="pn-input lib-filter" type="search" placeholder="Filter" aria-label="Filter uploaded sources" />
+    </div>
+    <p v-if="!library.length" class="pn-faint">No uploaded sources{{ filter ? ' match' : ' yet' }}.</p>
+    <label v-for="s in library.slice(0, 12)" :key="s.sourceId" :class="['pn-choice', 'src', { 'is-selected': ids.includes(s.sourceId) }]">
+      <input v-model="ids" type="checkbox" :value="s.sourceId" />
+      <span class="src-t">{{ s.title }}</span>
+      <span class="pn-faint">{{ s.kind || s.mime }} · {{ formatWhen(s.createdAt) }}</span>
+    </label>
+  </div>
+</template>
+
+<style scoped>
+.library {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--pn-text-sm);
+}
+
+.lib-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.lib-filter {
+  width: 180px;
+  margin-left: auto;
+}
+
+.src {
+  align-items: center;
+  padding: 12px 16px;
+}
+
+.src-t {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>
