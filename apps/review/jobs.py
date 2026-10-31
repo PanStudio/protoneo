@@ -13,7 +13,7 @@ import json
 import uuid
 from typing import Any
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from apps.review.intake.compliance import ComplianceResult
 from apps.review.intake.submissions import (
@@ -26,9 +26,20 @@ from apps.review.intake.submissions import (
 from apps.review.orchestrate import APP, build_spec, program_for_run
 from apps.review.programs import JobRole, PolicyAck, Program, ReviewJob, Submission
 from apps.review.programs.store import ProgramStore
-from protoneo.sdk import Conflict, KernelContext, NotFound, RunSpec, ValidationFailed, now_iso
+from protoneo.sdk import (
+    Conflict,
+    EnsembleSpec,
+    KernelContext,
+    NotFound,
+    RunSpec,
+    ValidationFailed,
+    now_iso,
+)
+
+MAX_PANELS = 8
 
 __all__ = [
+    "MAX_PANELS",
     "VENUE_POLICY",
     "JobStore",
     "LaunchRequest",
@@ -71,6 +82,10 @@ class LaunchRequest(BaseModel):
     seed: int = 0
     title: str | None = None
     policy_ack: PolicyAck | None = None
+    panels: int = Field(1, ge=1, le=MAX_PANELS)
+    """1 for one panel; k > 1 runs an ensemble of k varied panels (seeds and models) one
+    after another, so it takes about k times as long. The job follows the first panel,
+    which alone gets the report; the others feed the agreement statistics."""
 
     @model_validator(mode="after")
     def _one_input(self) -> LaunchRequest:
@@ -146,8 +161,10 @@ async def launch(
 ) -> ReviewJob:
     """Create the submission (unless the request names one), run its compliance checks,
     create the run and the job, then start the run unless ``start`` is false (a batch
-    drives its runs itself). ``extra_meta`` adds to the run spec's meta. The panel sees
-    the compliance result in its rules; it never enters the ledger."""
+    drives its runs itself). For ``panels`` > 1 it creates the ensemble's runs and starts
+    none of them; the caller runs the ensemble (``ctx.ensembles.run``). ``extra_meta``
+    adds to the run spec's meta. The panel sees the compliance result in its rules; it
+    never enters the ledger."""
     program = await ProgramStore(ctx).get(req.program_id)
     if program.status != "confirmed":
         raise Conflict(f"program {req.program_id!r} is a draft; confirm it before launching")
@@ -165,7 +182,11 @@ async def launch(
         compliance=compliance.model_dump(mode="json"),
     )  # fmt: skip
     check_policy_ack(program, req.role, req.policy_ack, _cloud_models(ctx, spec))
-    run = await ctx.runs.create(spec, app=APP)
+    if req.panels > 1:
+        ensemble = await ctx.ensembles.create(EnsembleSpec(base=spec, k=req.panels), app=APP)
+        run_id = ensemble.run_ids[0]
+    else:
+        run_id = (await ctx.runs.create(spec, app=APP)).run_id
     stamp = now_iso()
     submission = existing or Submission(
         submission_id=submission_id, program_id=program.program_id, title=spec.title,
@@ -173,11 +194,11 @@ async def launch(
     )  # fmt: skip
     job = ReviewJob(
         job_id=job_id, submission_id=submission_id, program_id=program.program_id,
-        role=req.role, run_id=run.run_id, policy_ack=req.policy_ack, created_at=stamp,
+        role=req.role, run_id=run_id, policy_ack=req.policy_ack, created_at=stamp,
     )  # fmt: skip
     await JobStore(ctx).insert(job, None if existing else submission, compliance)
-    if start:
-        await ctx.runs.start(run.run_id)
+    if start and req.panels == 1:
+        await ctx.runs.start(run_id)
     return job
 
 

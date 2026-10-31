@@ -2285,6 +2285,17 @@
             "title": "Decisions",
             "type": "array"
           },
+          "ensemble_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ensemble Id"
+          },
           "job_id": {
             "title": "Job Id",
             "type": "string"
@@ -2418,6 +2429,7 @@
           "run_status",
           "stop_reason",
           "run_error",
+          "ensemble_id",
           "report_template",
           "report",
           "report_error"
@@ -2490,6 +2502,13 @@
       "LaunchRequest": {
         "description": "Review new ``source_ids`` (main document first), or an existing ``submission_id``.",
         "properties": {
+          "panels": {
+            "default": 1,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Panels",
+            "type": "integer"
+          },
           "policy_ack": {
             "anyOf": [
               {

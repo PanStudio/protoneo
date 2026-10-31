@@ -76,6 +76,7 @@ export const useReviewStore = defineStore('app-review', () => {
         program_id: input.programId,
         role: input.role,
         seed: 0,
+        panels: 1,
         ...(input.title ? { title: input.title } : {}),
         ...(input.policyAck ? { policy_ack: input.policyAck } : {}),
       },

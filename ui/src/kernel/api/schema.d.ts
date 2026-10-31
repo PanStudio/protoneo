@@ -2276,6 +2276,8 @@ export interface components {
              * @default []
              */
             decisions: components["schemas"]["DecisionBrief"][];
+            /** Ensemble Id */
+            ensemble_id: string | null;
             /** Job Id */
             job_id: string;
             policy_ack: components["schemas"]["PolicyAck"] | null;
@@ -2344,6 +2346,11 @@ export interface components {
          * @description Review new ``source_ids`` (main document first), or an existing ``submission_id``.
          */
         LaunchRequest: {
+            /**
+             * Panels
+             * @default 1
+             */
+            panels: number;
             policy_ack?: components["schemas"]["PolicyAck"] | null;
             /** Program Id */
             program_id: string;

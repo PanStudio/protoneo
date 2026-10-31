@@ -118,7 +118,10 @@ def _policy_params(program: Program, compliance: dict[str, Any] | None) -> dict[
 
 
 def role_reports(program: Program, spec: RunSpec) -> list[str]:
-    """The reports a run builds on completion: the one its job role reads."""
+    """The reports a run builds on completion: the one its job role reads. In an ensemble
+    only the first panel gets a report; the other panels feed the agreement statistics."""
+    if spec.meta.get("ensemble_index", 0) != 0:
+        return []
     return reports_for_role(program, str(spec.meta.get("role") or "author"))
 
 
