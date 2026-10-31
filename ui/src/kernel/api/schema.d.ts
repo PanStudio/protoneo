@@ -1830,7 +1830,7 @@ export interface components {
             /** Title */
             title: string;
             /** Value */
-            value: number | string | null;
+            value: boolean | number | string | null;
         };
         /** DiffView */
         DiffView: {

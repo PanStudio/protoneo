@@ -1,20 +1,23 @@
 <script setup lang="ts">
 // One score on a diverging scale: the cell color says where the value sits
-// between the scale's ends, so splits across a row are visible at a glance.
+// between the scale's ends, so splits across a row are visible at a glance. A
+// boolean value sits at the ends: No at the low end, Yes at the high end.
 import { computed } from 'vue'
 
 const props = withDefaults(
-  defineProps<{ value: number | string | null | undefined; min?: number; max?: number; size?: 'sm' | 'md'; title?: string }>(),
+  defineProps<{ value: number | string | boolean | null | undefined; min?: number; max?: number; size?: 'sm' | 'md'; title?: string }>(),
   { min: 1, max: 5, size: 'md', title: undefined },
 )
 
 const bucket = computed(() => {
+  if (typeof props.value === 'boolean') return props.value ? 5 : 1
   if (typeof props.value !== 'number' || props.max <= props.min) return 0
   const t = (props.value - props.min) / (props.max - props.min)
   return Math.min(5, Math.max(1, Math.round(t * 4) + 1))
 })
 const text = computed(() => {
   if (props.value === null || props.value === undefined) return '–'
+  if (typeof props.value === 'boolean') return props.value ? 'Yes' : 'No'
   return typeof props.value === 'number' && !Number.isInteger(props.value) ? props.value.toFixed(1) : String(props.value)
 })
 </script>

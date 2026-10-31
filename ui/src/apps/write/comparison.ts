@@ -3,8 +3,8 @@ import type { ReviewJob } from './store'
 export interface ScoreComparison {
   criterionId: string
   title: string
-  before: number | string | null
-  after: number | string | null
+  before: number | string | boolean | null
+  after: number | string | boolean | null
 }
 
 /** Compare only criteria present in both Review jobs. Other scores have no shared scale. */

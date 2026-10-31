@@ -93,7 +93,7 @@ class DecisionBrief(BaseModel):
 
     criterion_id: str
     title: str
-    value: float | int | str | None
+    value: bool | float | int | str | None
     label: str | None
 
 
