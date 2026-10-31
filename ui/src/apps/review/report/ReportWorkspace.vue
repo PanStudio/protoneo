@@ -17,7 +17,7 @@ import PSplit from '../../../kernel/ui/PSplit.vue'
 import { cruxes, evidence, gridRows, metrics } from './model'
 import ReportDocument from './ReportDocument.vue'
 
-const props = defineProps<{ run: RunStore; reportId: string; revision: number; sourceIds: readonly string[] }>()
+const props = defineProps<{ run: RunStore; reportId: string; revision: number; sourceIds: readonly string[]; version?: number }>()
 const router = useRouter()
 
 const store = shallowRef<ReportStore>(useReportStore(props.run.runId, props.reportId))
@@ -75,10 +75,11 @@ provideRecord({
 })
 
 watch(
-  () => [props.reportId, props.revision] as const,
+  () => [props.reportId, props.revision, props.version] as const,
   () => {
     store.value = useReportStore(props.run.runId, props.reportId)
-    void store.value.load()
+    // Keep the loaded report on screen while a later section loads.
+    if (store.value.status !== 'loading') void store.value.load()
   },
   { immediate: true },
 )

@@ -18,14 +18,38 @@ export function kindLabel(kind: string): string {
   return KIND_LABELS[kind] ?? kind
 }
 
-/** One status for a job, combining the run and its report. */
+const RUN_STATES: Record<string, { status: string; label: string }> = {
+  created: { status: 'queued', label: 'Queued' },
+  queued: { status: 'queued', label: 'Queued' },
+  running: { status: 'running', label: 'Deliberating' },
+  paused: { status: 'paused', label: 'Paused' },
+  awaiting_human: { status: 'awaiting_human', label: 'Waiting for you' },
+  failed: { status: 'failed', label: 'Run failed' },
+  cancelled: { status: 'cancelled', label: 'Cancelled' },
+}
+
+/** Every label jobStatus can return, in the order a filter lists them. */
+export const JOB_STATE_LABELS = [
+  'Queued',
+  'Deliberating',
+  'Paused',
+  'Waiting for you',
+  'Writing report',
+  'Report ready',
+  'Report incomplete',
+  'Report failed',
+  'Completed',
+  'Run failed',
+  'Cancelled',
+]
+
+/** One status for a job, combining the run and its report. `status` keys PStatus's tone. */
 export function jobStatus(job: Job): { status: string; label: string } {
-  if (job.runStatus === 'failed') return { status: 'failed', label: 'Run failed' }
-  if (job.runStatus === 'cancelled') return { status: 'cancelled', label: 'Cancelled' }
-  if (job.runStatus !== 'completed') return { status: job.runStatus || 'running', label: job.runStatus === 'paused' ? 'Paused' : 'Deliberating' }
-  if (job.reportError || job.status === 'report_failed' || job.report?.status === 'failed')
-    return { status: 'failed', label: 'Report failed' }
+  const run = RUN_STATES[job.runStatus || 'running']
+  if (job.runStatus !== 'completed') return run ?? { status: job.runStatus, label: 'Deliberating' }
   if (job.status === 'reporting' || job.report?.status === 'building') return { status: 'building', label: 'Writing report' }
+  if (job.status === 'report_failed' || job.reportError || job.report?.status === 'failed') return { status: 'failed', label: 'Report failed' }
   if (job.report?.status === 'partial') return { status: 'paused', label: 'Report incomplete' }
+  if (!job.report && !job.reportTemplate) return { status: 'completed', label: 'Completed' }
   return { status: 'completed', label: 'Report ready' }
 }

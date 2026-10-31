@@ -89,8 +89,11 @@ export const useReviewStore = defineStore('app-review', () => {
     return toJob(await api.get('/api/v1/apps/review/jobs/{job_id}', { path: { job_id: jobId } }))
   }
 
-  async function rebuildReport(jobId: string): Promise<Job> {
-    return toJob(await api.post('/api/v1/apps/review/jobs/{job_id}/report', { path: { job_id: jobId } }))
+  /** Builds the role's report, or `templateId`, another report the program lists. */
+  async function rebuildReport(jobId: string, templateId?: string): Promise<Job> {
+    return toJob(
+      await api.post('/api/v1/apps/review/jobs/{job_id}/report', { path: { job_id: jobId }, ...(templateId ? { body: { template_id: templateId } } : {}) }),
+    )
   }
 
   return { programs, jobs, warning, loading, error, loadPrograms, loadJobs, casting, policyWarning, launch, getJob, rebuildReport }

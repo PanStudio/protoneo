@@ -2,24 +2,29 @@
 // One written section: the writer's prose with live event references, then
 // its anchored quotes as numbered notes. A note opens its span in the source
 // pane; an unverified quote is shown struck and labeled (rule 6).
+import { computed } from 'vue'
 import { useRecord } from '../../../kernel/record/context'
 import RecordProse from '../../../kernel/record/RecordProse.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import type { ReportSection } from '../../../kernel/report/adapters'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 
-defineProps<{ section: ReportSection; edited: boolean; editing: boolean; draft: string; activeSpan: string | null }>()
+const props = defineProps<{ section: ReportSection; edited: boolean; editing: boolean; draft: string; activeSpan: string | null }>()
 const emit = defineEmits<{ draft: [text: string] }>()
 const record = useRecord()
+// The venue's own title says when only the committee reads a section.
+const committeeOnly = computed(() => /\b(committee|confidential|chairs?|pc only)\b/i.test(props.section.title))
 </script>
 
 <template>
-  <section class="sec" :aria-labelledby="`sec-${section.sectionId}`">
+  <section :class="['sec', { private: committeeOnly }]" :aria-labelledby="`sec-${section.sectionId}`">
     <h2 :id="`sec-${section.sectionId}`">
       {{ section.title }}
+      <PBadge v-if="committeeOnly" tone="strong" mono>Committee only</PBadge>
       <PBadge v-if="edited" tone="warn">Edited by a person</PBadge>
       <PBadge v-if="section.status === 'failed'" tone="bad">Not written</PBadge>
     </h2>
+    <p v-if="committeeOnly" class="who">Only the committee reads this section. It is not sent to the authors.</p>
     <textarea
       v-if="editing"
       class="pn-input edit"
@@ -52,6 +57,18 @@ const record = useRecord()
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.sec.private {
+  padding: 18px 20px;
+  border: 1px dashed var(--pn-border-strong);
+  background: var(--pn-surface-muted);
+}
+
+.who {
+  margin-top: -8px;
+  font-size: var(--pn-text-sm);
+  color: var(--pn-text-muted);
 }
 
 h2 {

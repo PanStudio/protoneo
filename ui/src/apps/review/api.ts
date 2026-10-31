@@ -19,6 +19,8 @@ export interface ProgramSummary {
   criteria: number
   panel: number
   source: string
+  /** The program carries a venue review form the offline export fills. */
+  hasForm: boolean
 }
 
 export interface Seat {
@@ -62,6 +64,23 @@ export interface ReportRef {
   status: string
 }
 
+export type ReportProgress = 'not_built' | 'building' | 'completed' | 'partial' | 'edited' | 'failed'
+export type SectionProgress = 'pending' | 'writing' | 'done' | 'edited' | 'failed'
+
+/** One report the program offers, built or not, with its section progress. */
+export interface ReportState {
+  templateId: string
+  title: string
+  /** The report this job's role reads; it builds when the run completes. */
+  roleReport: boolean
+  status: ReportProgress
+  reportId: string | null
+  revision: number
+  createdAt: string | null
+  error: string | null
+  sections: { sectionId: string; title: string; status: SectionProgress }[]
+}
+
 export interface DecisionBrief {
   criterionId: string
   title: string
@@ -84,6 +103,8 @@ export interface Job {
   report: ReportRef | null
   reportError: string | null
   decisions: DecisionBrief[]
+  reportTemplate: string | null
+  reports: ReportState[]
 }
 
 type Json = Record<string, unknown>
@@ -119,6 +140,7 @@ export function toProgram(raw: unknown): ProgramSummary {
     criteria: list(o.criteria).length,
     panel: list(o.panel).length,
     source: str(o.source),
+    hasForm: !!o.review_form && typeof o.review_form === 'object',
   }
 }
 
@@ -172,6 +194,8 @@ export function toJob(raw: unknown): Job {
       ? { reportId: str(r.report_id), templateId: str(r.template_id), revision: typeof r.revision === 'number' ? r.revision : 0, status: str(r.status) }
       : null,
     reportError: strOrNull(o.report_error),
+    reportTemplate: strOrNull(o.report_template),
+    reports: list(o.reports).map(toReportState),
     decisions: list(o.decisions).map((raw) => {
       const d = obj(raw)
       return {
@@ -180,6 +204,24 @@ export function toJob(raw: unknown): Job {
         value: typeof d.value === 'number' || typeof d.value === 'string' ? d.value : null,
         label: strOrNull(d.label),
       }
+    }),
+  }
+}
+
+function toReportState(raw: unknown): ReportState {
+  const o = obj(raw)
+  return {
+    templateId: str(o.template_id),
+    title: str(o.title, str(o.template_id)),
+    roleReport: o.role_report === true,
+    status: str(o.status, 'not_built') as ReportProgress,
+    reportId: strOrNull(o.report_id),
+    revision: typeof o.revision === 'number' ? o.revision : 0,
+    createdAt: strOrNull(o.created_at),
+    error: strOrNull(o.error),
+    sections: list(o.sections).map((r) => {
+      const x = obj(r)
+      return { sectionId: str(x.section_id), title: str(x.title, str(x.section_id)), status: str(x.status, 'pending') as SectionProgress }
     }),
   }
 }
