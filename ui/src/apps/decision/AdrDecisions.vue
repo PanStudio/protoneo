@@ -32,7 +32,7 @@ const rows = computed(() =>
       method: typeof d.method === 'string' ? d.method : '',
       status: typeof d.status === 'string' ? d.status : '',
       eventId: typeof d.event_id === 'string' ? d.event_id : null,
-      seats: Object.entries(dist).map(([pid, v]) => ({ pid, value: cid === SUPPORTED ? (v === true ? 'Yes' : v === false ? 'No' : '–') : String(v ?? '–') })),
+      seats: Object.entries(dist).map(([pid, v]) => ({ pid, value: typeof v === 'boolean' ? v : v === null || v === undefined ? null : String(v) })),
       split: new Set(values).size > 1,
     }
   }),
