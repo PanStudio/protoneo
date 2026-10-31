@@ -116,16 +116,14 @@ def _seq_of(req: LLMRequest, phrase: str) -> str:
 
 
 def _mapping(req: LLMRequest, merit_quote: str) -> dict[str, Any]:
-    cite = [{"span": _seq_of(req, "Rate the paper"), "quote": merit_quote}]
-    return {"questions": [
-        {"field_id": "merit", "answered_by": "panel", "scale": "ordinal", "values": [1, 2, 3],
-         "description": "Overall merit.", "citations": cite},
-        {"field_id": "expertise", "answered_by": "human", "scale": "ordinal", "values": [1, 2],
-         "description": "", "citations": []},
-        {"field_id": "artifact", "answered_by": "panel", "scale": "boolean",
-         "values": [False, True], "description": "Whether the paper reports measurements.",
-         "citations": [{**cite[0], "quote": "Whether the paper reports measurements"}]},
-    ]}  # fmt: skip
+    span = _seq_of(req, "Rate the paper")
+    return {
+        "merit": {"answered_by": "panel", "description": "Overall merit.",
+                  "citations": [{"span": span, "quote": merit_quote}]},
+        "expertise": {"answered_by": "human", "description": "", "citations": []},
+        "artifact": {"answered_by": "panel", "description": "Whether it reports measurements.",
+                     "citations": [{"span": span, "quote": "Whether the paper reports"}]},
+    }  # fmt: skip
 
 
 @pytest.fixture
