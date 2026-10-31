@@ -2,6 +2,7 @@
 // Full record of one turn: models, output, prompt and transcript.
 import type { TurnDetail } from './adapters'
 import { formatMs, statusLabel, statusTone, type Roster } from './display'
+import ToolCallList from './ToolCallList.vue'
 
 defineProps<{ detail: TurnDetail | null; roster: Roster; loading: boolean; error: string | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -48,6 +49,7 @@ function show(value: unknown): string {
         </ul>
         <p v-if="detail.attempts > 1" class="pn-faint">The kernel retried it {{ detail.attempts - 1 }} {{ detail.attempts === 2 ? 'time' : 'times' }}; nothing from a rejected attempt entered the ledger.</p>
       </section>
+      <ToolCallList :transcript="detail.transcript" />
       <details v-if="show(detail.output)" :open="!detail.violations.length">
         <summary>Output</summary>
         <pre>{{ show(detail.output) }}</pre>
