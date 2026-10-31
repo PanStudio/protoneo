@@ -30,6 +30,8 @@ from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import LedgerEvent, LedgerEventDraft
 from protoneo.ledger.views import LedgerView
 from protoneo.llm.lineup import Lineup, ModelBinding
+from protoneo.llm.model_identity import served_model_matches
+from protoneo.llm.types import ChatMessage, JsonSchemaFormat, LLMRequest, LLMResult
 from protoneo.policy.base import OutputContract, Policy, RenderedPrompt
 from protoneo.policy.generic import GenericPolicy
 from protoneo.probes.metrics import RunMetrics, render_metrics_markdown
@@ -47,6 +49,7 @@ from protoneo.runtime.export import Exporter, ExportResult
 from protoneo.runtime.manifest import AppManifest, UIPlugin
 from protoneo.runtime.record import RunRecord
 from protoneo.sources.parsers import IngestOptions
+from protoneo.sources.verify import verify_quote
 from protoneo.store import EventRow, TurnRow
 from protoneo.tools.base import Tool, ToolContext, ToolResult, ToolSpec
 
@@ -55,6 +58,7 @@ __all__: list[str] = [
     "AppManifest",
     "Budget",
     "Capability",
+    "ChatMessage",
     "Citation",
     "Confidentiality",
     "ConfidentialityViolation",
@@ -71,7 +75,10 @@ __all__: list[str] = [
     "GenericPolicy",
     "InferenceParams",
     "IngestOptions",
+    "JsonSchemaFormat",
     "KernelContext",
+    "LLMRequest",
+    "LLMResult",
     "LedgerEvent",
     "LedgerEventDraft",
     "LedgerState",
@@ -112,4 +119,6 @@ __all__: list[str] = [
     "now_iso",
     "open_kernel",
     "render_metrics_markdown",
+    "served_model_matches",
+    "verify_quote",
 ]

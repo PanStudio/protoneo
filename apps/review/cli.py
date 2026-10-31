@@ -3,6 +3,10 @@
     protoneo review <file> --program adaptive_venue --lineup lab-dev [--seed N]
     protoneo review --resume <run_id>
     protoneo review --report <run_id>
+    protoneo review program import --cfp <url-or-file> --form <file> [--id ID] [--base ID]
+    protoneo review program confirm <id>
+    protoneo review program list
+    protoneo review program show <id>
 
 Progress goes to stderr and the summary to stdout. SIGINT and SIGTERM stop
 the run where it stands without marking it failed, so ``--resume`` finishes
@@ -20,6 +24,7 @@ from pathlib import Path
 
 from apps.review.manifest import manifest
 from apps.review.orchestrate import ReviewResult, finish_run, resume_run, review_file
+from apps.review.program_cli import program_main
 from apps.review.progress import Progress
 from apps.review.render import render_summary
 from protoneo.sdk import KernelContext, open_kernel
@@ -32,15 +37,23 @@ class ReviewCommand:
     help = "Review a document with a panel, resume a review run, or rebuild its outputs"
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("file", nargs="?", type=Path, help="document to review")
-        parser.add_argument("--program", default="adaptive_venue", help="program id")
-        parser.add_argument("--lineup", default=None, help="lineup name (or PROTONEO_LINEUP)")
-        parser.add_argument("--seed", type=int, default=0, help="run seed")
-        group = parser.add_mutually_exclusive_group()
-        group.add_argument("--resume", metavar="RUN_ID", help="continue an interrupted run")
-        group.add_argument("--report", metavar="RUN_ID", help="rebuild the report of a run")
+        parser.add_argument(
+            "file", nargs="?", help="document to review, or `program` for program commands"
+        )
+        # Everything after the first positional: program subcommands, or review
+        # options written after the file, which ``run`` parses again.
+        parser.add_argument("rest", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
+        _review_options(parser)
 
     def run(self, args: argparse.Namespace) -> int:
+        if args.file == "program":
+            return program_main(args.rest)
+        if args.rest:
+            tail = argparse.ArgumentParser(prog="protoneo review <file>")
+            _review_options(tail)
+            tail.parse_args(args.rest, namespace=args)
+        if args.file is not None:
+            args.file = Path(args.file)
         if (args.file is None) == (args.resume is None and args.report is None):
             print("review: give a file, or --resume RUN_ID, or --report RUN_ID", file=sys.stderr)
             return 2
@@ -48,6 +61,15 @@ class ReviewCommand:
 
 
 command = ReviewCommand()
+
+
+def _review_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--program", default="adaptive_venue", help="program id")
+    parser.add_argument("--lineup", default=None, help="lineup name (or PROTONEO_LINEUP)")
+    parser.add_argument("--seed", type=int, default=0, help="run seed")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--resume", metavar="RUN_ID", help="continue an interrupted run")
+    group.add_argument("--report", metavar="RUN_ID", help="rebuild the report of a run")
 
 
 async def _main(args: argparse.Namespace) -> int:

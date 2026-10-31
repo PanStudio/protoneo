@@ -40,6 +40,7 @@ EXTRAS = frozenset(
     Capability DecisionRule EventRow GenericPolicy IngestOptions Lineup ModelBinding
     ReportSection RunMetrics RunRecord ScaleValue TurnRow build_context now_iso open_kernel
     render_metrics_markdown
+    ChatMessage JsonSchemaFormat LLMRequest LLMResult served_model_matches verify_quote
     """.split()
 )
 
