@@ -15,10 +15,12 @@ onMounted(() => {
 <template>
   <section class="panel" aria-labelledby="dec-home-h">
     <div class="top">
-      <h2 id="dec-home-h">Decide</h2>
-      <PButton size="sm" variant="primary" icon="plus" to="/decision/new">New decision</PButton>
+      <div>
+        <h1 id="dec-home-h">Decisions</h1>
+        <p class="pn-muted">Assessors, one advocate per option and a judge test whether a decision record's evidence supports its choice.</p>
+      </div>
+      <PButton size="lg" variant="primary" icon="plus" to="/decision/new">New decision</PButton>
     </div>
-    <p class="pn-muted">Weigh a decision record: assessors, one advocate per option and a judge test whether its evidence supports its choice.</p>
     <RouterLink v-for="r in store.runs.slice(0, 3)" :key="r.runId" :to="`/decision/runs/${r.runId}`" class="row">
       <span class="t">{{ r.title || r.runId }}</span>
       <PStatus :status="r.status" />
@@ -36,17 +38,19 @@ onMounted(() => {
 
 .top {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
 }
 
-.top h2 {
-  font-size: var(--pn-text-lg);
+.top h1 {
+  font-size: var(--pn-text-2xl);
 }
 
-.panel > p {
-  font-size: 13px;
+.top p {
+  margin-top: 6px;
+  font-size: var(--pn-text-md);
 }
 
 .row {
@@ -56,7 +60,7 @@ onMounted(() => {
   padding: 8px 0;
   border-bottom: 1px solid var(--pn-border);
   color: var(--pn-text);
-  font-size: 13px;
+  font-size: var(--pn-text-sm);
   text-decoration: none;
 }
 
