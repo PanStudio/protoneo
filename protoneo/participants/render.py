@@ -21,6 +21,7 @@ from protoneo.core.scale import Scale
 from protoneo.core.spec import Criterion, ParticipantSpec, RunSpec, Span
 from protoneo.core.turns import AgendaItem, TurnRequest
 from protoneo.ledger.views import LedgerView
+from protoneo.participants.source_mode import SOURCE_NOTE, SOURCE_SHARE
 from protoneo.policy.base import OutputContract, Policy, RenderedPrompt
 from protoneo.sources.render import estimate_tokens, render_full
 
@@ -35,13 +36,6 @@ __all__ = [
     "render_user",
 ]
 
-SOURCE_SHARE = 0.6
-"""The largest share of the context window the full source may take (§8.4)."""
-
-_SOURCE_NOTE = (
-    "Each span starts with a marker such as ⟦s:12⟧. To cite a span, set span_id to the "
-    'marker text without brackets (for example "s:12") and quote the span word for word.'
-)
 _ONLY_JSON = "Return only one JSON object matching the schema, with no text before or after it."
 
 
@@ -59,7 +53,7 @@ def render_source(spans: Sequence[Span]) -> str:
     """The SOURCE section body: the marker note and every span with its marker."""
     if not spans:
         return "(no source)"
-    return f"{_SOURCE_NOTE}\n\n{render_full(spans)}"
+    return f"{SOURCE_NOTE}\n\n{render_full(spans)}"
 
 
 def describe_scale(scale: Scale) -> str:

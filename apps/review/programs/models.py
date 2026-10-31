@@ -2,9 +2,10 @@
 
 A ``Program`` holds the rubric, the panel roles, the protocol and the reports
 for one kind of review. A ``Submission`` is the work under review and a
-``ReviewJob`` links it to the run that reviews it. Compliance checks,
-imported programs and revision links arrive with the slices that read them
-(S3.05, S3.02, S3.12), so no field here lacks a consumer (rule 15).
+``ReviewJob`` links it to the run that reviews it. Readers of the import
+fields (rule 15): launch refuses a ``draft`` program, the review policy
+renders ``venue`` topics and assessment aspects, the offline-form exporter
+fills ``review_form`` and intake compliance reads the page limit and anonymity.
 """
 
 from __future__ import annotations
@@ -14,26 +15,32 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from protoneo.sdk import Capability, Confidentiality, Criterion, ProtocolSpec
+from protoneo.sdk import Capability, Citation, Confidentiality, Criterion, ProtocolSpec
 
 __all__ = [
     "REPORT_TEMPLATES",
+    "FormField",
+    "ImportOrigin",
     "JobRole",
     "PolicyAck",
     "Program",
     "ProgramKind",
     "ProgramSource",
+    "ProgramStatus",
+    "ReviewForm",
     "ReviewJob",
     "RoleTemplate",
     "Submission",
+    "VenueProfile",
     "protocol_names",
 ]
 
 ProgramKind = Literal["venue", "self_check", "advisor", "course", "proposal", "internal"]
 ProgramSource = Literal["built_in", "custom"]
+ProgramStatus = Literal["draft", "confirmed"]
 JobRole = Literal["author", "advisor", "reviewer", "organizer", "instructor"]
 
-REPORT_TEMPLATES: frozenset[str] = frozenset({"author_report"})
+REPORT_TEMPLATES: frozenset[str] = frozenset({"author_report", "reviewer_report"})
 """Report templates the app can build. ``Program.reports`` names a subset."""
 
 _ID = r"^[a-z][a-z0-9_]*$"
@@ -59,6 +66,76 @@ class RoleTemplate(_Model):
     tools: list[str] = []
 
 
+class FormField(_Model):
+    """One question of an external review form and where its answer comes from.
+
+    ``question`` is the exact title the form prints, so an exporter can find
+    it. ``source`` says who answers: a ``criterion`` decided by the panel, a
+    report ``section`` the writer fills, or a ``human`` the panel never scores.
+    For a criterion choice, ``values[i]`` is the scale value of ``options[i]``.
+    """
+
+    field_id: str = Field(pattern=_ID)
+    question: str = Field(min_length=1)
+    instructions: str = ""
+    kind: Literal["choice", "text", "confirm"]
+    required: bool
+    options: list[str] = []
+    source: Literal["criterion", "section", "human"]
+    ref: str | None = None
+    values: list[float | int | str | bool] = []
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.kind == "choice" and not self.options:
+            raise ValueError(f"choice field {self.field_id!r} has no options")
+        if self.source in ("criterion", "section") and not self.ref:
+            raise ValueError(f"{self.source} field {self.field_id!r} needs a ref")
+        if self.source == "human" and self.ref is not None:
+            raise ValueError(f"human field {self.field_id!r} takes no ref")
+        if self.source == "criterion" and self.kind == "choice":
+            if len(self.values) != len(self.options):
+                raise ValueError(
+                    f"field {self.field_id!r} needs one value per option "
+                    f"({len(self.options)}), found {len(self.values)}"
+                )
+        elif self.values:
+            raise ValueError(f"field {self.field_id!r} takes values only for a criterion choice")
+        return self
+
+
+class ReviewForm(_Model):
+    """The venue's own review form, filled by an exporter from a run."""
+
+    format: Literal["linklings"]
+    fields: list[FormField] = Field(min_length=1)
+
+
+class VenueProfile(_Model):
+    """What a call for papers states about submissions and what the PC assesses."""
+
+    name: str = Field(min_length=1)
+    page_limit: int | None = Field(default=None, ge=1)
+    references_count_toward_limit: bool = False
+    double_blind: bool = False
+    topics: list[str] = []
+    assessment_aspects: list[str] = []
+    submission_rules: list[str] = []
+
+
+class ImportOrigin(_Model):
+    """Where an imported program came from, for the human who confirms it.
+
+    ``evidence`` maps each criterion field to the verified quotes from the
+    ingested form (source ``form_source_id``) that support its description.
+    """
+
+    form_source_id: str
+    cfp: str | None = None
+    model: str
+    evidence: dict[str, list[Citation]] = {}
+
+
 class Program(_Model):
     program_id: str = Field(pattern=_ID)
     name: str = Field(min_length=1)
@@ -70,10 +147,15 @@ class Program(_Model):
     min_model_families: int = Field(default=1, ge=1)
     reports: list[str] = []
     source: ProgramSource = "custom"
+    review_form: ReviewForm | None = None
+    venue: VenueProfile | None = None
+    status: ProgramStatus = "confirmed"
+    origin: ImportOrigin | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         problems = _unique("criterion_id", [c.criterion_id for c in self.criteria])
+        problems += _form_problems(self.review_form, self.criteria)
         unknown = sorted(set(self.reports) - REPORT_TEMPLATES)
         if unknown:
             known = sorted(REPORT_TEMPLATES)
@@ -148,6 +230,27 @@ def protocol_names(spec: ProtocolSpec | dict[str, Any]) -> set[str]:
     for phase in node.get("params", {}).get("phases", []):
         names |= protocol_names(phase)
     return names
+
+
+def _form_problems(form: ReviewForm | None, criteria: list[Criterion]) -> list[str]:
+    """Every criterion field names a criterion and every value lies on its scale."""
+    if form is None:
+        return []
+    problems = _unique("form field_id", [f.field_id for f in form.fields])
+    by_id = {c.criterion_id: c for c in criteria}
+    for f in form.fields:
+        if f.source != "criterion":
+            continue
+        criterion = by_id.get(str(f.ref))
+        if criterion is None:
+            problems.append(f"form field {f.field_id!r} names unknown criterion {f.ref!r}")
+            continue
+        off = [v for v in f.values if not criterion.scale.contains(v)]
+        if off:
+            problems.append(
+                f"form field {f.field_id!r} has values {off} off the scale of {f.ref!r}"
+            )
+    return problems
 
 
 def _unique(field: str, values: list[str]) -> list[str]:

@@ -20,7 +20,6 @@ import asyncio
 import logging
 
 from apps.review.orchestrate import APP, finish_run, program_for_run
-from apps.review.reports.author_report import AUTHOR_REPORT
 from protoneo.sdk import EventRow, KernelContext, RunSpec
 
 __all__ = ["ReportWorker"]
@@ -92,10 +91,10 @@ class ReportWorker:
         if run is None or run.app != APP or run.status != "completed":
             return False
         program = await program_for_run(self._ctx, RunSpec.model_validate(run.spec))
-        if AUTHOR_REPORT not in program.reports:
-            return False
-        latest = await self._ctx.reports.latest(run_id, AUTHOR_REPORT)
-        return latest is None
+        for template_id in program.reports:
+            if await self._ctx.reports.latest(run_id, template_id) is None:
+                return True
+        return False
 
     async def _build(self, run_id: str) -> None:
         async with self._gate:
@@ -107,5 +106,5 @@ class ReportWorker:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                log.exception("author report for run %s failed", run_id)
+                log.exception("reports for run %s failed", run_id)
                 self._errors[run_id] = f"{type(exc).__name__}: {exc}"

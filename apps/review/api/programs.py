@@ -5,6 +5,8 @@ POST /programs                     create a custom program (201)
 GET  /programs/{id}
 PUT  /programs/{id}                replace a custom program; a built-in is 409
 POST /programs/{id}/clone          {program_id, name?} → new custom program (201)
+POST /programs/import              {program_id, form_text, cfp_text?, base?, name?} → draft (201)
+POST /programs/{id}/confirm        a human confirms a draft program; launch refuses drafts (409)
 GET  /programs/{id}/casting        seats, models and diversity warnings on the lineup
 """
 
@@ -14,14 +16,30 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from apps.review.programs import Program
+from apps.review.programs.importer import import_program
 from apps.review.programs.store import ProgramStore
 from protoneo.sdk import Conflict, KernelContext, Lineup, NotFound, ValidationFailed
 
-__all__ = ["CastingPreview", "CloneRequest", "SeatPreview", "casting_preview", "programs_router"]
+__all__ = [
+    "CastingPreview",
+    "CloneRequest",
+    "ImportRequest",
+    "SeatPreview",
+    "casting_preview",
+    "programs_router",
+]
 
 
 class CloneRequest(BaseModel):
     program_id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    name: str | None = None
+
+
+class ImportRequest(BaseModel):
+    program_id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    form_text: str = Field(min_length=1)
+    cfp_text: str | None = None
+    base: str = "adaptive_venue"
     name: str | None = None
 
 
@@ -108,6 +126,18 @@ def programs_router(ctx: KernelContext) -> APIRouter:
     @router.put("/programs/{program_id}")
     async def update_program(program_id: str, body: Program) -> Program:
         return await ProgramStore(ctx).update(program_id, body.model_dump(mode="json"))
+
+    @router.post("/programs/import", status_code=201)
+    async def import_program_route(body: ImportRequest) -> Program:
+        result = await import_program(
+            ctx, program_id=body.program_id, form_text=body.form_text,
+            cfp_text=body.cfp_text, base=body.base, name=body.name,
+        )  # fmt: skip
+        return result.program
+
+    @router.post("/programs/{program_id}/confirm")
+    async def confirm_program(program_id: str) -> Program:
+        return await ProgramStore(ctx).confirm(program_id)
 
     @router.post("/programs/{program_id}/clone", status_code=201)
     async def clone_program(program_id: str, body: CloneRequest) -> Program:

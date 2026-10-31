@@ -1,0 +1,102 @@
+Instructions for making off-line reviews: edit the answer lines only.
+
+//------------------------------------------------------------------------------
+<<NEW REVIEW>>
+
+<< submission reviewed: (syn001) A Synthetic Study of Queue Latency >>
+
+<< reviewer: Test Reviewer (reviewer@example.org) >>
+
+<<REVIEW QUESTIONS>>
+
+
+<< Strengths (required)
+Strengths  List the positive aspects of the paper. >>
+
+
+
+
+<< Comments for the Committee
+(Optional) Comments for the Committee  Only the committee sees these. >>
+
+
+
+//Overall Merit. Keep the rating consistent with the review.
+
+
+<< Overall Merit (required) >>
+
+
+//1. REJECT: The paper should not appear.
+
+//2. BORDERLINE: The paper could go either way.
+
+//3. ACCEPT: The paper should appear.
+
+
+
+<< Reviewer Expertise (required) >>
+
+
+//1. Some familiarity
+
+//2. Expert
+
+
+
+<< Send me a copy by email? >>
+
+
+//yes
+
+
+//------------------------------------------------------------------------------
+<<NEW REVIEW>>
+
+<< submission reviewed: (syn002) A Synthetic Study of Burst Buffers >>
+
+<< reviewer: Test Reviewer (reviewer@example.org) >>
+
+<<REVIEW QUESTIONS>>
+
+
+<< Strengths (required)
+Strengths  List the positive aspects of the paper. >>
+
+
+
+
+<< Comments for the Committee
+(Optional) Comments for the Committee  Only the committee sees these. >>
+
+
+
+//Overall Merit. Keep the rating consistent with the review.
+
+
+<< Overall Merit (required) >>
+
+
+//1. REJECT: The paper should not appear.
+
+//2. BORDERLINE: The paper could go either way.
+
+//3. ACCEPT: The paper should appear.
+
+
+
+<< Reviewer Expertise (required) >>
+
+
+//1. Some familiarity
+
+//2. Expert
+
+
+
+<< Send me a copy by email? >>
+
+
+//yes
+
+

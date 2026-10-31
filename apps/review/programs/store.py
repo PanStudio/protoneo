@@ -67,10 +67,16 @@ class ProgramStore:
         return program
 
     async def update(self, program_id: str, data: dict[str, Any]) -> Program:
-        """Replace a custom program. Built-ins are read-only: clone one first."""
+        """Replace a custom program. Built-ins are read-only: clone one first.
+
+        The stored status wins over the body's, so only ``confirm`` confirms a draft.
+        """
         if program_id in builtin_program_ids():
             raise Conflict(f"{program_id!r} is a built-in program; clone it to change it")
-        program = self._custom({**data, "program_id": data.get("program_id", program_id)})
+        current = await self.get(program_id)
+        program = self._custom({
+            **data, "program_id": data.get("program_id", program_id), "status": current.status,
+        })  # fmt: skip
         if program.program_id != program_id:
             raise ValidationFailed(
                 f"program_id {program.program_id!r} in the body differs from {program_id!r}"
@@ -85,6 +91,20 @@ class ProgramStore:
         if changed == 0:
             raise NotFound(f"no program {program_id!r}")
         return program
+
+    async def confirm(self, program_id: str) -> Program:
+        """Mark a draft program confirmed by a human. Confirming twice is a no-op."""
+        program = await self.get(program_id)
+        if program.status == "confirmed":
+            return program
+        confirmed = program.model_copy(update={"status": "confirmed"})
+        async with self._ctx.store.tx() as tx:
+            await self._tables.execute(
+                tx,
+                "UPDATE app_review_programs SET body = ?, updated_at = ? WHERE program_id = ?",
+                (_encode(confirmed), now_iso(), program_id),
+            )
+        return confirmed
 
     async def clone(self, program_id: str, new_id: str, name: str | None) -> Program:
         """Copy any program, built-in or custom, into a new custom program."""

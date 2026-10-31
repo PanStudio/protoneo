@@ -214,7 +214,9 @@ async def test_anonymized_label_maps_back_to_participant(
 async def test_context_budget_and_served_model_fail_the_turn(
     make_ctx: Ctx, turn_request: TurnRequest
 ) -> None:
-    small = ModelInfo(model_id="local/model-x", provider="scripted", max_context=2000)
+    small = ModelInfo(
+        model_id="local/model-x", provider="scripted", max_context=2000, locality="local"
+    )
     tight = ScriptedLLM([Rule(content=answer())], models={"local/model-x": small})
     out = await TurnExecutor(tight).execute(turn_request, make_ctx())
     assert out.status == "failed" and out.attempts == 0 and tight.calls == []
@@ -224,3 +226,20 @@ async def test_context_budget_and_served_model_fail_the_turn(
     out = await TurnExecutor(swapped).execute(turn_request, make_ctx())
     assert out.status == "failed" and out.attempts == 1 and len(swapped.calls) == 1
     assert out.error is not None and out.error.startswith("ServedModelMismatch")
+
+
+async def test_confidential_turn_refuses_cloud_model(
+    make_ctx: Callable[..., TurnContext], turn_request: TurnRequest
+) -> None:
+    """Writers and probes join after run creation, so the executor re-checks I-11 per turn."""
+    from protoneo.core.errors import ConfidentialityViolation
+    from protoneo.llm.testing import default_model_info
+
+    ctx = make_ctx()
+    model = ctx.participant.model or ""
+    cloud = default_model_info(model).model_copy(update={"locality": "cloud"})
+    llm = ScriptedLLM(models={model: cloud})
+    assert ctx.spec.confidentiality == "confidential"
+    with pytest.raises(ConfidentialityViolation, match=model):
+        await TurnExecutor(llm).execute(turn_request, ctx)
+    assert llm.calls == []

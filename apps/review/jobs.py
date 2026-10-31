@@ -18,7 +18,6 @@ from pydantic import BaseModel, Field
 from apps.review.orchestrate import APP, build_spec, program_for_run
 from apps.review.programs import JobRole, PolicyAck, Program, ReviewJob, Submission
 from apps.review.programs.store import ProgramStore
-from apps.review.reports.author_report import AUTHOR_REPORT
 from protoneo.sdk import Conflict, KernelContext, NotFound, RunSpec, ValidationFailed, now_iso
 
 __all__ = [
@@ -104,12 +103,23 @@ async def _check_sources(ctx: KernelContext, source_ids: list[str]) -> None:
             raise Conflict(f"source {sid} is {row.status}, not ready")
 
 
-async def launch(ctx: KernelContext, req: LaunchRequest) -> ReviewJob:
-    """Create the submission, the run and the job, then start the run."""
+async def launch(
+    ctx: KernelContext,
+    req: LaunchRequest,
+    *,
+    start: bool = True,
+    extra_meta: dict[str, Any] | None = None,
+) -> ReviewJob:
+    """Create the submission, the run and the job, then start the run unless ``start`` is
+    false (a batch drives its runs itself). ``extra_meta`` adds to the run spec's meta."""
     program = await ProgramStore(ctx).get(req.program_id)
+    if program.status != "confirmed":
+        raise Conflict(f"program {req.program_id!r} is a draft; confirm it before launching")
     await _check_sources(ctx, req.source_ids)
     job_id, submission_id = _new_id("job"), _new_id("sub")
-    meta: dict[str, Any] = {"role": req.role, "job_id": job_id, "submission_id": submission_id}
+    meta: dict[str, Any] = {
+        **(extra_meta or {}), "role": req.role, "job_id": job_id, "submission_id": submission_id,
+    }  # fmt: skip
     if req.policy_ack is not None:
         meta["policy_ack"] = req.policy_ack.model_dump(mode="json")
     spec = await build_spec(
@@ -127,7 +137,8 @@ async def launch(ctx: KernelContext, req: LaunchRequest) -> ReviewJob:
         role=req.role, run_id=run.run_id, policy_ack=req.policy_ack, created_at=stamp,
     )  # fmt: skip
     await JobStore(ctx).insert(submission, job)
-    await ctx.runs.start(run.run_id)
+    if start:
+        await ctx.runs.start(run.run_id)
     return job
 
 
@@ -183,8 +194,8 @@ class JobStore:
 
 
 async def reports_expected(ctx: KernelContext, spec: RunSpec) -> bool:
-    """True if the run's program lists the author report."""
-    return AUTHOR_REPORT in (await program_for_run(ctx, spec)).reports
+    """True if the run's program lists any report."""
+    return bool((await program_for_run(ctx, spec)).reports)
 
 
 def _job(row: Any) -> ReviewJob:
