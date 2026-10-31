@@ -7,7 +7,7 @@ import protoneo.sdk as sdk
 # Architecture §15.1, verbatim.
 SPEC_NAMES = frozenset(
     """
-    KernelContext AppManifest UIPlugin
+    KernelContext AppManifest UIPlugin LLMCacheMode
     Policy OutputContract ContractViolation RenderedPrompt
     Protocol Step Stop TurnRequest TurnKind AgendaItem RunState ProtocolSpec
     RunSpec ParticipantSpec InferenceParams Criterion Scale Budget Confidentiality

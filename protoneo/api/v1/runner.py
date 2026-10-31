@@ -34,6 +34,7 @@ from protoneo.core.canonical import to_plain
 from protoneo.core.errors import ProtoNeoError, ValidationFailed
 from protoneo.core.events import TURN_STARTED
 from protoneo.core.spec import RunSpec
+from protoneo.llm.cache import import_cassette
 from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.lineup import Lineup
 from protoneo.runtime.context import KernelContext, build_context
@@ -80,8 +81,14 @@ async def run_spec(
 ) -> int:
     """Run ``args.spec`` to its end. Tests pass a ScriptedLLM ``llm`` and a thread ``parse_fn``."""
     stream = out or sys.stdout
-    ctx = await build_context(protoneo_home(), llm, lineup=args.lineup, parse_fn=parse_fn)
+    replay: Path | None = getattr(args, "replay", None)
+    ctx = await build_context(
+        protoneo_home(), llm, lineup=args.lineup, parse_fn=parse_fn,
+        llm_cache="replay_strict" if replay is not None else None,
+    )  # fmt: skip
     try:
+        if replay is not None:
+            await import_cassette(ctx.store, replay)
         return await _drive(ctx, args, stream)
     except ProtoNeoError as exc:
         print(f"protoneo run: {exc.detail}", file=stream)
