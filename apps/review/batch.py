@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -35,12 +35,15 @@ __all__ = [
     "Batch",
     "BatchItem",
     "BatchStore",
+    "Drive",
     "create_batch",
     "discover_inputs",
+    "resume_and_report",
     "run_batch",
 ]
 
 APP = "review"
+TERMINAL = frozenset({"completed", "failed", "cancelled"})
 DOCUMENT_SUFFIXES = frozenset({".pdf", ".md", ".markdown", ".tex", ".zip"})
 
 
@@ -195,14 +198,28 @@ async def create_batch(
     return batch
 
 
+Drive = Callable[[KernelContext, str], Awaitable[tuple[str, str | None]]]
+"""Runs one item's run until it stops; returns its status and stop reason."""
+
+
+async def resume_and_report(ctx: KernelContext, run_id: str) -> tuple[str, str | None]:
+    """The command line's drive: run to the end, then write the outputs and reports."""
+    result = await resume_run(ctx, run_id)
+    return result.status, result.summary.stop_reason
+
+
 async def run_batch(
     ctx: KernelContext,
     batch_id: str,
     *,
     concurrency: int = 1,
     say: Callable[[str], None] = lambda _msg: None,
+    drive: Drive = resume_and_report,
 ) -> list[BatchItem]:
-    """Run every unfinished item of ``batch_id``; return all items when the batch stops."""
+    """Run every unfinished item of ``batch_id``; return all items when the batch stops.
+
+    ``drive`` runs one launched item; the server passes one that leaves the reports to
+    its report worker, so a report is never built twice."""
     store = BatchStore(ctx)
     batch = await store.get(batch_id)
     gate = asyncio.Semaphore(max(1, concurrency))
@@ -210,7 +227,7 @@ async def run_batch(
 
     async def one(item: BatchItem) -> None:
         async with gate:
-            await _run_item(ctx, store, batch, item, say)
+            await _run_item(ctx, store, batch, item, say, drive)
 
     await asyncio.gather(*(one(i) for i in pending))
     return await store.items(batch_id)
@@ -218,16 +235,16 @@ async def run_batch(
 
 async def _run_item(
     ctx: KernelContext, store: BatchStore, batch: Batch, item: BatchItem,
-    say: Callable[[str], None],
+    say: Callable[[str], None], drive: Drive,
 ) -> None:  # fmt: skip
     try:
         if item.run_id is None:
             item = await _launch(ctx, store, batch, item, say)
         say(f"{item.item_key}: running {item.run_id}")
-        result = await resume_run(ctx, item.run_id or "")
-        done = result.status == "completed"
-        error = None if done else (result.summary.stop_reason or result.status)
-        item = replace(item, status="completed" if done else "failed", error=error)
+        status, stop_reason = await drive(ctx, item.run_id or "")
+        done = status == "completed"
+        state = "completed" if done else "failed" if status in TERMINAL else "stopped"
+        item = replace(item, status=state, error=None if done else (stop_reason or status))
     except asyncio.CancelledError:
         await store.save(replace(item, status="stopped"))
         raise

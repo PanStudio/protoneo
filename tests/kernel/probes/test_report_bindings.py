@@ -235,3 +235,25 @@ async def test_cancelled_build_persists_terminal_state(env: Env) -> None:
     assert reports[0].status == "failed"
     assert reports[0].error == INTERRUPTED
     assert await env.store.reports.latest_with_status("building") == []
+
+
+async def test_rebuild_after_partial_rewrites_only_failed_sections(env: Env) -> None:
+    broken = Rule(contains='report section "Details"', content="not json")
+    env.llm.add(broken)
+    partial = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
+    assert partial.status == "partial"
+    env.llm.rules.remove(broken)
+    calls_before = len(env.llm.calls)
+
+    rebuilt = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
+
+    assert rebuilt.status == "completed"
+    assert len(env.llm.calls) - calls_before == 1  # the summary is kept, not written again
+    kept, before = rebuilt.section("summary"), partial.section("summary")
+    assert kept is not None and before is not None and kept.body_md == before.body_md
+    details = rebuilt.section("details")
+    assert details is not None and details.status == "done"
+
+    again = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
+    assert again.status == "completed"
+    assert len(env.llm.calls) - calls_before == 3  # a completed report rebuilds in full

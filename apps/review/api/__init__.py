@@ -2,20 +2,25 @@
 
 from fastapi import APIRouter
 
+from apps.review.api.batches import batches_router
 from apps.review.api.cohort import cohort_router
+from apps.review.api.forms import forms_router
 from apps.review.api.jobs import jobs_router
 from apps.review.api.programs import programs_router
 from apps.review.api.submissions import submissions_router
+from apps.review.batch_runner import BatchRunner
 from apps.review.report_worker import ReportWorker
 from protoneo.sdk import KernelContext
 
 __all__ = ["review_router"]
 
 
-def review_router(ctx: KernelContext, worker: ReportWorker) -> APIRouter:
+def review_router(ctx: KernelContext, worker: ReportWorker, runner: BatchRunner) -> APIRouter:
     router = APIRouter()
     router.include_router(programs_router(ctx))
     router.include_router(jobs_router(ctx, worker))
+    router.include_router(forms_router(ctx))
+    router.include_router(batches_router(ctx, runner))
     router.include_router(cohort_router(ctx))
     router.include_router(submissions_router(ctx))
     return router

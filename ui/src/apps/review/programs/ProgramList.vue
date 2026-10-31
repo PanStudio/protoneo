@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Programs: built-in templates and the user's own. Built-ins are read-only
-// and are cloned to change; importing from a CFP or rubric arrives with S3.02.
+// and are cloned to change. A venue's program is imported from its review
+// form and CFP as a draft that someone confirms.
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
@@ -44,7 +45,7 @@ onMounted(load)
   <PPage title="Programs">
     <template #meta>A program sets the criteria and scales, the panel, how it deliberates, and where models may run.</template>
     <template #actions>
-      <PButton icon="upload" disabled title="Importing a call for papers, review form or rubric needs slice S3.02">Import from a CFP or rubric</PButton>
+      <PButton icon="upload" :to="{ name: 'review-program-import' }">Import a venue program</PButton>
     </template>
 
     <PSkeleton v-if="status === 'loading'" :lines="6" />
@@ -56,7 +57,7 @@ onMounted(load)
       <section v-for="group in [{ title: 'Your programs', list: custom }, { title: 'Built in', list: builtIn }]" :key="group.title" class="group">
         <h2>{{ group.title }}</h2>
         <PEmpty v-if="!group.list.length" title="No programs of your own yet" icon="program">
-          Clone a built-in program to adjust its rubric, panel or protocol.
+          Clone a built-in program to adjust its rubric, panel or protocol, or import a venue's review form and call for papers.
         </PEmpty>
         <div v-else class="pn-scroll-x">
           <table class="pn-table">
@@ -65,7 +66,10 @@ onMounted(load)
             </thead>
             <tbody>
               <tr v-for="p in group.list" :key="p.program_id" class="is-link" @click="router.push({ name: 'review-program', params: { programId: p.program_id } })">
-                <td><RouterLink :to="{ name: 'review-program', params: { programId: p.program_id } }" class="name" @click.stop>{{ p.name }}</RouterLink></td>
+                <td>
+                  <RouterLink :to="{ name: 'review-program', params: { programId: p.program_id } }" class="name" @click.stop>{{ p.name }}</RouterLink>
+                  <PBadge v-if="p.status === 'draft'" tone="warn" mono class="draft">Draft</PBadge>
+                </td>
                 <td>{{ kindLabel(p.kind) }}</td>
                 <td class="crit">{{ p.criteria.map((c) => c.title).join(', ') }}</td>
                 <td>{{ p.panel.length }} seats</td>
@@ -101,6 +105,10 @@ h2 {
 .name {
   color: var(--pn-text);
   font-weight: 600;
+}
+
+.draft {
+  margin-left: 8px;
 }
 
 .crit {

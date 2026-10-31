@@ -14,8 +14,6 @@ review.
 
 from __future__ import annotations
 
-import os
-import re
 import shutil
 import tempfile
 from functools import partial
@@ -25,6 +23,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from starlette.datastructures import UploadFile
 
+from apps.review.api.uploads import client_name, save_upload, upload_limit
 from apps.review.intake.compliance import ComplianceResult
 from apps.review.intake.submissions import SubmissionStore, create_submission, ensure_compliance
 from apps.review.programs import Submission
@@ -33,8 +32,6 @@ from protoneo.sdk import IngestOptions, KernelContext
 __all__ = ["SourceState", "SubmissionView", "submissions_router"]
 
 _MAX_FILES = 8
-_CHUNK = 1024 * 1024
-_SUFFIX = re.compile(r"^\.[A-Za-z0-9]{1,10}$")
 
 
 class SourceState(BaseModel):
@@ -52,36 +49,14 @@ class SubmissionView(BaseModel):
     """None while a source is still parsing or after a parse failed."""
 
 
-def _limit() -> int:
-    return int(os.environ.get("PROTONEO_MAX_UPLOAD_MB", "100")) * 1024 * 1024
-
-
-def _client_name(filename: str | None) -> tuple[str, str]:
-    """The safe suffix and title of a client file name. Neither becomes a path."""
-    base = re.split(r"[\\/]", filename or "")[-1]
-    base = "".join(ch for ch in base if ch.isprintable()).strip()[:200]
-    suffix = Path(base).suffix
-    return (suffix.lower() if _SUFFIX.match(suffix) else ""), base
-
-
-async def _save(upload: UploadFile, target: Path, limit: int) -> None:
-    size = 0
-    with target.open("wb") as out:
-        while chunk := await upload.read(_CHUNK):
-            size += len(chunk)
-            if size > limit:
-                raise HTTPException(413, f"{upload.filename} exceeds {limit >> 20} MB")
-            out.write(chunk)
-
-
 async def _ingest(ctx: KernelContext, uploads: list[UploadFile], fast: bool) -> list[str]:
     ids = []
     for i, upload in enumerate(uploads):
-        suffix, title = _client_name(upload.filename)
+        suffix, title = client_name(upload.filename)
         folder = Path(tempfile.mkdtemp(prefix="protoneo-submission-"))
         try:
             path = folder / f"upload{i}{suffix}"
-            await _save(upload, path, _limit())
+            await save_upload(upload, path, upload_limit())
             row = await ctx.sources.submit_file(
                 path, IngestOptions(fast=fast), title=title or path.name,
                 on_done=partial(shutil.rmtree, folder, ignore_errors=True),

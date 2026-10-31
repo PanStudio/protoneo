@@ -17,6 +17,7 @@ from pathlib import Path
 from fastapi import APIRouter
 
 from apps.review.api import review_router
+from apps.review.batch_runner import BatchRunner
 from apps.review.export import export_markdown, export_pdf
 from apps.review.policy import ReviewPolicy
 from apps.review.programs import validate_program
@@ -79,15 +80,24 @@ class ReviewApp:
             worker = ctx.app_state["review"] = ReportWorker(ctx)
         return worker
 
+    def batches(self, ctx: KernelContext) -> BatchRunner:
+        runner = ctx.app_state.get("review_batches")
+        if not isinstance(runner, BatchRunner):
+            runner = ctx.app_state["review_batches"] = BatchRunner(ctx)
+        return runner
+
     def router(self, ctx: KernelContext) -> APIRouter:
-        return review_router(ctx, self.worker(ctx))
+        return review_router(ctx, self.worker(ctx), self.batches(ctx))
 
     async def startup(self, ctx: KernelContext) -> None:
         scheduled = await self.worker(ctx).start()
         if scheduled:
-            log.info("building missing author reports for %d run(s)", len(scheduled))
+            log.info("building missing reports for %d run(s)", len(scheduled))
 
     async def shutdown(self, ctx: KernelContext) -> None:
+        runner = ctx.app_state.pop("review_batches", None)
+        if isinstance(runner, BatchRunner):
+            await runner.close()
         worker = ctx.app_state.pop("review", None)
         if isinstance(worker, ReportWorker):
             await worker.close()

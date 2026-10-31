@@ -23,7 +23,7 @@ from apps.review.casting import cast_from_lineup
 from apps.review.intake.submissions import compute_compliance
 from apps.review.programs import Program, validate_program
 from apps.review.programs.store import ProgramStore
-from apps.review.reports import TEMPLATES, template_for
+from apps.review.reports import TEMPLATES, reports_for_role, template_for
 from apps.review.summary import ReviewSummary, summarize
 from protoneo.sdk import (
     Conflict,
@@ -46,6 +46,7 @@ __all__ = [
     "provenance_notes",
     "resume_run",
     "review_file",
+    "role_reports",
     "write_report",
 ]
 
@@ -116,6 +117,14 @@ def _policy_params(program: Program, compliance: dict[str, Any] | None) -> dict[
     return params
 
 
+def role_reports(program: Program, spec: RunSpec) -> list[str]:
+    """The reports a run builds on completion: the one its job role reads. In an ensemble
+    only the first panel gets a report; the other panels feed the agreement statistics."""
+    if spec.meta.get("ensemble_index", 0) != 0:
+        return []
+    return reports_for_role(program, str(spec.meta.get("role") or "author"))
+
+
 def provenance_notes(program: Program, meta: dict[str, Any]) -> list[str]:
     """Footer lines the kernel prints in every report provenance, including the P-04
     venue-policy acknowledgment when the job carries one."""
@@ -166,17 +175,22 @@ async def resume_run(ctx: KernelContext, run_id: str) -> ReviewResult:
     return await finish_run(ctx, run_id)
 
 
-async def finish_run(ctx: KernelContext, run_id: str) -> ReviewResult:
-    """Write the metrics and, for a completed run, every report its program lists."""
+async def finish_run(
+    ctx: KernelContext, run_id: str, templates: list[str] | None = None
+) -> ReviewResult:
+    """Write the metrics and, for a completed run, its reports: ``templates``, or by
+    default the one report the run's role reads (``reports_for_role``)."""
     record = await ctx.runs.record(run_id)
     out = output_dir(ctx, run_id)
     out.mkdir(parents=True, exist_ok=True)
     metrics_path = out / "metrics.json"
     metrics_path.write_text(_dump(record.metrics.model_dump(mode="json")), encoding="utf-8")
     program = await program_for_run(ctx, record.spec)
+    if templates is None:
+        templates = role_reports(program, record.spec)
     reports: dict[str, tuple[Path, str]] = {}
     if record.run.status == "completed":
-        for template_id in program.reports:
+        for template_id in templates:
             if template_id in TEMPLATES:
                 reports[template_id] = await write_report(ctx, record, out, program, template_id)
         record = await ctx.runs.record(run_id)

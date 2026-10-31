@@ -25,6 +25,11 @@ export const apps: AppRegistry = [
         component: () => import('./review/programs/ProgramList.vue'),
       },
       {
+        path: '/review/programs/import',
+        name: 'review-program-import',
+        component: () => import('./review/programs/ImportView.vue'),
+      },
+      {
         path: '/review/programs/:programId',
         name: 'review-program',
         component: () => import('./review/programs/ProgramPage.vue'),

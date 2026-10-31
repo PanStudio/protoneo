@@ -12,11 +12,15 @@ import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import type { Casting } from '../api'
-import { kindLabel } from '../format'
+import { kindLabel, reportLabel } from '../format'
 import CloneDialog from './CloneDialog.vue'
 import CriteriaEditor from './CriteriaEditor.vue'
+import DraftBanner from './DraftBanner.vue'
+import ImportEvidence from './ImportEvidence.vue'
 import PanelEditor from './PanelEditor.vue'
 import ProtocolEditor from './ProtocolEditor.vue'
+import ReviewFormSection from './ReviewFormSection.vue'
+import VenueSection from './VenueSection.vue'
 import { useProgramsStore, type Program, type ProgramInput } from './store'
 
 const props = defineProps<{ programId: string }>()
@@ -35,6 +39,9 @@ const saving = ref(false)
 const cloning = ref(false)
 const builtIn = computed(() => program.value?.source === 'built_in')
 const view = computed(() => draft.value ?? program.value)
+const isDraft = computed(() => program.value?.status === 'draft')
+const imported = computed(() => (program.value?.origin ? (program.value as Program & { origin: NonNullable<Program['origin']> }) : null))
+const missingEvidence = computed(() => (imported.value ? imported.value.criteria.filter((c) => !(imported.value!.origin.evidence[c.criterion_id] ?? []).length).length : 0))
 const lineupRoles = computed(() => (system.lineup?.roles ?? []).map((r) => r.role))
 
 async function load(): Promise<void> {
@@ -89,6 +96,7 @@ watch(() => props.programId, load, { immediate: true })
       <h1 v-else class="title">{{ view.name }}</h1>
     </template>
     <template v-if="view" #meta>
+      <PBadge v-if="view.origin || view.status === 'draft'" :tone="view.status === 'draft' ? 'warn' : 'ok'" solid mono>{{ view.status === 'draft' ? 'Draft' : 'Confirmed' }}</PBadge>
       <span>{{ kindLabel(view.kind) }}</span>
       <PBadge :tone="view.confidentiality === 'confidential' ? 'strong' : 'warn'">
         {{ view.confidentiality === 'confidential' ? 'Local models only' : 'Cloud models allowed' }}
@@ -104,7 +112,7 @@ watch(() => props.programId, load, { immediate: true })
       <template v-else>
         <PButton icon="copy" @click="cloning = true">Clone</PButton>
         <PButton v-if="!builtIn" icon="edit" @click="startEdit">Edit</PButton>
-        <PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: program.program_id } }">Review with this program</PButton>
+        <PButton v-if="!isDraft" variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: program.program_id } }">Review with this program</PButton>
       </template>
     </template>
 
@@ -112,12 +120,40 @@ watch(() => props.programId, load, { immediate: true })
     <PSkeleton v-else-if="!view" :lines="8" />
     <div v-else class="sections">
       <p v-if="builtIn && !draft" class="note pn-muted">Built-in programs are read-only. Clone this one to change its rubric, panel or deliberation.</p>
+      <DraftBanner v-if="isDraft && program" :program="program" :editing="!!draft" :missing="missingEvidence" @confirmed="(p) => { program = p; toasts.push('Program confirmed. Reviews can use it now.', 'ok') }" />
       <PEmpty v-if="saveError" title="The server did not accept these changes" tone="bad" icon="alert">{{ saveError }}</PEmpty>
 
       <section>
         <h2>Criteria <span class="pn-faint">{{ view.criteria.length }}</span></h2>
         <CriteriaEditor v-if="draft" v-model="draft.criteria" editing />
         <CriteriaEditor v-else :model-value="view.criteria" :editing="false" />
+      </section>
+
+      <section v-if="imported && isDraft" id="evidence">
+        <h2>Evidence from the form <span class="pn-faint">{{ imported.criteria.length - missingEvidence }} of {{ imported.criteria.length }} criteria quoted</span></h2>
+        <ImportEvidence :program="imported" />
+      </section>
+
+      <section v-if="view.venue">
+        <h2>Venue <span class="pn-faint">{{ view.venue.name }}</span></h2>
+        <VenueSection :venue="view.venue" />
+      </section>
+
+      <section v-if="view.review_form">
+        <h2>Review form <span class="pn-faint">{{ view.review_form.fields.length }} questions</span></h2>
+        <ReviewFormSection :fields="view.review_form.fields" :criteria="view.criteria" />
+      </section>
+
+      <section v-if="view.reports.length">
+        <h2>Reports <span class="pn-faint">{{ view.reports.length }}</span></h2>
+        <dl class="reports">
+          <template v-for="r in view.reports" :key="r"><dt>{{ reportLabel(r).label }}</dt><dd class="pn-muted">{{ reportLabel(r).hint }}</dd></template>
+        </dl>
+      </section>
+
+      <section v-if="imported && !isDraft" id="evidence">
+        <h2>Evidence from the form <span class="pn-faint">{{ imported.criteria.length - missingEvidence }} of {{ imported.criteria.length }} criteria quoted</span></h2>
+        <ImportEvidence :program="imported" />
       </section>
 
       <section>
@@ -194,6 +230,22 @@ section h2 .pn-faint {
   font-size: var(--pn-text-sm);
 }
 
+.reports {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 12px 0 0;
+  font-size: var(--pn-text-sm);
+}
+
+.reports dt {
+  font-weight: 600;
+}
+
+.reports dd {
+  margin: 0;
+}
+
 .privacy {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -211,6 +263,7 @@ section h2 .pn-faint {
 }
 
 @media (max-width: 700px) {
+  .reports,
   .privacy {
     grid-template-columns: minmax(0, 1fr);
   }
