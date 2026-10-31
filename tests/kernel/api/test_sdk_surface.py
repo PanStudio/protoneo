@@ -17,7 +17,7 @@ SPEC_NAMES = frozenset(
     CastingPolicy CastingContext CastingPlan DiversityReport expertise_areas assign_models
     ReportTemplate SectionSpec FieldBinding Report
     Exporter ExportResult
-    EnsembleSpec EnsembleResult
+    EnsembleSpec EnsembleResult CriterionAggregate
     EvalDataset EvalCase EvalScorer EvalConfig
     NotFound Conflict ValidationFailed ContextBudgetExceeded ConfidentialityViolation
     ProtoNeoError
