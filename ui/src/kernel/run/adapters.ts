@@ -126,6 +126,8 @@ export interface LedgerEntry {
   citations: LedgerCitation[]
   verification: Verification
   tags: string[]
+  /** App-owned detail, passed through unread by the kernel (rule 4). */
+  ext?: Record<string, unknown>
   valid: boolean | null
   createdAt: string | null
 }
@@ -353,6 +355,7 @@ export function toLedgerEntry(raw: unknown): LedgerEntry {
     citations: list(o.citations).map(toCitation),
     verification: str(o.verification, 'not_applicable'),
     tags: strings(o.tags),
+    ext: obj(o.ext),
     valid: typeof o.valid === 'boolean' ? o.valid : null,
     createdAt: strOrNull(o.created_at),
   }

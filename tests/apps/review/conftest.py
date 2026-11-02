@@ -182,6 +182,7 @@ def lineup_home(tmp_path: Path) -> Path:
 # scale), so the debate has a crux to work on; other scores take the middle level.
 _SPAN = re.compile(r"^⟦(s\d*:\d+)⟧ (.+)$", re.M)
 _STANCE = re.compile(r"^(e\d+) \|[^|]*\| stance (\w+)=(-?\d+|True|False)\b", re.M)
+_CLAIM = re.compile(r"^(e\d+) \|[^|]*\| claim\b", re.M)
 _CRITERION = re.compile(r'^- "(\w+)" \(.*\) Values: (.+)\.$', re.M)
 _CHAIR = re.compile(r"exactly one per chair criterion \(([^)]*)\)")
 _CHAIR_ITEM = re.compile(r"^(e\d+) \| Chair\b", re.M)
@@ -237,8 +238,10 @@ def _synthesize(req: LLMRequest) -> dict[str, Any]:
     by_crit: dict[str, list[tuple[str, str]]] = {}
     for event_id, crit, value in _STANCE.findall(_prompt(req)):
         by_crit.setdefault(crit, []).append((event_id, value))
+    # Real synthesizers name the claims behind a split, which is what puts it on the page.
+    claims = _CLAIM.findall(_prompt(req))[:2]
     cruxes = [
-        {"text": f"The panel disagrees on {crit}.", "events": [e for e, _ in found],
+        {"text": f"The panel disagrees on {crit}.", "events": [e for e, _ in found] + claims,
          "status": "unresolved", "resolution": ""}
         for crit, found in by_crit.items()
         if len({v for _, v in found}) > 1

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// One review: its reports beside the source, the deliberation behind them,
-// the record explorer, and the panel to question. Report events on the run
-// stream refresh the job; a slow poll covers a dropped stream.
+// One review: the paper with the panel's work on it, the reports, the deliberation
+// behind them, the record explorer, and the panel to question. Report events on
+// the run stream refresh the job; a slow poll covers a dropped stream.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
@@ -41,7 +41,7 @@ const state = computed(() => (job.value ? jobStatus(job.value) : null))
 const building = computed(() => !!job.value && (job.value.status === 'reporting' || job.value.reports.some((r) => r.status === 'building')))
 const settled = computed(() => !!state.value && !building.value && ['completed', 'failed', 'cancelled'].includes(job.value?.runStatus ?? ''))
 const tab = computed({
-  get: () => (typeof route.query.tab === 'string' ? route.query.tab : job.value?.runStatus === 'completed' ? 'report' : 'run'),
+  get: () => (typeof route.query.tab === 'string' ? route.query.tab : 'paper'),
   set: (id: string) => void router.replace({ query: { ...route.query, tab: id } }),
 })
 const activeReport = computed({
@@ -96,7 +96,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PPage :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" wide flush>
+  <PPage :class="{ 'on-paper': tab === 'paper' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" wide flush>
     <template v-if="job" #meta>
       <PStatus :status="state!.status" :label="state!.label" />
       <span>{{ roleLabel(job.role) }}</span>
@@ -111,13 +111,14 @@ onBeforeUnmount(() => {
       <PButton v-if="writeServed && job.report?.status === 'completed'" icon="edit" :to="{ path: '/write/new', query: { reviewRunId: job.runId } }">
         Revise with Write
       </PButton>
-      <PButton icon="chat" @click="tab = 'ask'">Ask the panel</PButton>
+      <PButton class="ask-action" icon="chat" @click="tab = 'ask'">Ask the panel</PButton>
     </template>
     <template v-if="job" #tabs>
       <PTabs
         v-model="tab"
         label="Review views"
         :tabs="[
+          { id: 'paper', label: 'Paper' },
           { id: 'report', label: 'Report' },
           { id: 'run', label: 'Deliberation' },
           { id: 'record', label: 'Record' },
@@ -149,6 +150,42 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* The paper takes the screen under the header and scrolls inside its own panes. */
+.on-paper {
+  flex: none;
+  height: 100dvh;
+}
+
+.on-paper :deep(> .body) {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+@media (max-width: 900px) {
+  .on-paper {
+    height: calc(100dvh - 56px);
+  }
+}
+
+/* A phone keeps its height for the document. */
+@media (max-width: 700px) {
+  .on-paper :deep(> .head) {
+    padding-block: var(--pn-space-2);
+    gap: var(--pn-space-1);
+  }
+
+  .on-paper :deep(> .head .title) {
+    font-size: var(--pn-text-md);
+  }
+
+  .on-paper :deep(> .head .meta),
+  .on-paper :deep(> .head .crumbs),
+  .on-paper .ask-action {
+    display: none;
+  }
+}
+
 .pad {
   margin: 32px 40px;
 }

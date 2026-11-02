@@ -119,6 +119,7 @@ onBeforeUnmount(() => generation++)
     <p v-if="view && stale" class="warn">These files were checked against another program. {{ files.length ? `Check them again for ${programName}` : 'Upload them again for this program' }} before you start.</p>
 
     <IntakeProgress v-if="view" v-model:analysis="analysis" :view="view" />
+    <RouterLink v-if="view" class="open-paper" :to="{ name: 'review-submission', params: { submissionId: view.submission.submission_id } }">Open the paper</RouterLink>
 
     <template v-if="view && state">
       <div v-if="state.kind === 'parsing'" class="progress">
@@ -138,6 +139,11 @@ onBeforeUnmount(() => generation++)
 </template>
 
 <style scoped>
+.open-paper {
+  align-self: flex-start;
+  font-size: var(--pn-text-sm);
+}
+
 .intake {
   display: flex;
   flex-direction: column;

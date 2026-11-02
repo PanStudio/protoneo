@@ -50,6 +50,7 @@ export const apps: AppRegistry = [
         component: () => import('./review/JobPage.vue'),
         props: (route) => ({ jobId: String(route.params.jobId) }),
       },
+      { path: '/review/submissions/:submissionId', name: 'review-submission', component: () => import('./review/desk/SubmissionPage.vue'), props: (route) => ({ submissionId: String(route.params.submissionId) }) },
     ],
   },
   {
