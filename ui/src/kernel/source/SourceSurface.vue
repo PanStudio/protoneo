@@ -4,21 +4,18 @@
 // what the reader picks. The three panes scroll on their own inside whatever
 // height the parent gives, and the layout follows the container's width so a
 // parent can place it under other chrome.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useSourceStore, type SourceStore } from '../stores/source'
-import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import PTabs from '../ui/PTabs.vue'
 import type { ObjectEntry, ReferenceEntry } from './adapters'
-import type { Mark } from './highlight'
-import LatexSource from './LatexSource.vue'
-import LayerMenu from './LayerMenu.vue'
 import type { PassageSelection, SourceLayer, SpanMark } from './layers'
-import MarkdownSource from './MarkdownSource.vue'
 import PdfPane from './PdfPane.vue'
 import { usePdfZoom } from './pdfZoom'
 import SourceInspector from './SourceInspector.vue'
 import SourceNavigator from './SourceNavigator.vue'
+import SurfaceBar from './SurfaceBar.vue'
+import TextPane from './TextPane.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -41,7 +38,7 @@ const emit = defineEmits<{
 const store = shallowRef<SourceStore>(useSourceStore(props.sourceId))
 const root = ref<HTMLElement | null>(null)
 const pane = ref<InstanceType<typeof PdfPane> | null>(null)
-const docScroll = ref<HTMLElement | null>(null)
+const textPane = ref<InstanceType<typeof TextPane> | null>(null)
 const zoom = usePdfZoom()
 
 const focus = ref<string | null>(props.focusSpanId)
@@ -67,20 +64,6 @@ const showInspector = computed(() => layout.value !== 'tabs' || tab.value === 'i
 
 const on = computed(() => new Set(props.layers.filter((l) => l.on).map((l) => l.id)))
 const drawn = computed(() => props.marks.filter((m) => on.value.has(m.layer)))
-const textMarks = computed(() => {
-  const map = new Map<string, Mark>()
-  for (const m of drawn.value) {
-    const had = map.get(m.spanId)
-    map.set(m.spanId, {
-      spanId: m.spanId,
-      anchorIds: [...(had?.anchorIds ?? []), m.id],
-      status: m.hollow || had?.status ? 'unverified' : null,
-      focused: m.spanId === focus.value,
-    })
-  }
-  if (focus.value && !map.has(focus.value)) map.set(focus.value, { spanId: focus.value, anchorIds: [], status: null, focused: true })
-  return map
-})
 
 function setObject(next: ObjectEntry | null): void {
   if (next === object.value) return
@@ -97,7 +80,7 @@ function setReference(next: ReferenceEntry | null): void {
 /** A span that is an object or a reference opens as one in the inspector. */
 function openSpanDetail(spanId: string | null): void {
   const { objects, references } = store.value.structure
-  setObject((spanId && objects.find((o) => o.span_id === spanId)) || null)
+  setObject((spanId && objects.find((o) => (o.span_id ?? o.caption_span_id) === spanId)) || null)
   setReference((spanId && references.find((r) => r.span_id === spanId)) || null)
 }
 
@@ -121,15 +104,6 @@ function onSpan(spanId: string): void {
   emit('select', next)
 }
 
-function onTextSpan(spanId: string): void {
-  const picked = document.getSelection()
-  if (picked && !picked.isCollapsed) {
-    onPassage({ spanIds: [spanId], quote: picked.toString().replace(/\s+/g, ' ').trim() || null, page: null })
-    return
-  }
-  onSpan(spanId)
-}
-
 function onMark(mark: SpanMark): void {
   pane.value?.clearPassage()
   focus.value = mark.spanId
@@ -141,12 +115,7 @@ function onMark(mark: SpanMark): void {
 
 async function scrollTo(spanId: string, block: 'center' | 'start' = 'center'): Promise<void> {
   if (layout.value === 'tabs') tab.value = 'document'
-  if (store.value.mode === 'pdf') {
-    await pane.value?.reveal(spanId, block)
-  } else {
-    await nextTick()
-    docScroll.value?.querySelector(`[data-span-id="${CSS.escape(spanId)}"]`)?.scrollIntoView?.({ block })
-  }
+  await (store.value.mode === 'pdf' ? pane.value : textPane.value)?.reveal(spanId, block)
 }
 
 /** Focuses a span and brings it into view. */
@@ -175,19 +144,6 @@ function goReference(entry: ReferenceEntry): void {
   setObject(null)
   setReference(entry)
   reveal(entry.span_id)
-}
-
-// Parsed text has no pages, so the current heading comes from the DOM.
-function onDocScroll(): void {
-  const scroller = docScroll.value
-  if (!scroller) return
-  const top = scroller.getBoundingClientRect().top + 8
-  let best: string | null = null
-  for (const h of store.value.structure.outline) {
-    const el = scroller.querySelector(`[data-span-id="${CSS.escape(h.span_id)}"]`)
-    if (el && el.getBoundingClientRect().top <= top) best = h.span_id
-  }
-  current.value = best
 }
 
 async function open(sourceId: string): Promise<void> {
@@ -242,25 +198,16 @@ defineExpose({ reveal })
         </SourceNavigator>
       </aside>
       <section v-show="showDoc" class="doc">
-        <header class="bar">
-          <PButton
-            v-if="layout === 'medium' || layout === 'stacked'"
-            variant="secondary"
-            icon="menu"
-            :aria-expanded="navOpen"
-            @click="navOpen = !navOpen"
-          >
-            Contents
-          </PButton>
-          <span v-if="store.mode === 'pdf'" class="zoom">
-            <PButton label="Zoom out" @click="zoom.step(-0.25)">−</PButton>
-            <span class="pct pn-num">{{ Math.round(zoom.scale.value * 100) }}%</span>
-            <PButton label="Zoom in" @click="zoom.step(0.25)">+</PButton>
-            <PButton v-if="!zoom.fitted.value" @click="zoom.fit()">Fit</PButton>
-          </span>
-          <span v-if="$slots.toolbar" class="tools"><slot name="toolbar" /></span>
-          <LayerMenu v-if="layers.length" class="layers" :layers="layers" @toggle-layer="emit('toggle-layer', $event)" />
-        </header>
+        <SurfaceBar
+          :layers="layers"
+          :zoom="store.mode === 'pdf' ? zoom : null"
+          :nav-toggle="layout === 'medium' || layout === 'stacked'"
+          :nav-open="navOpen"
+          @toggle-nav="navOpen = !navOpen"
+          @toggle-layer="emit('toggle-layer', $event)"
+        >
+          <template v-if="$slots.toolbar" #default><slot name="toolbar" /></template>
+        </SurfaceBar>
         <div class="doc-body">
           <p v-if="store.status === 'loading' || store.status === 'idle'" class="note">Loading source.</p>
           <PEmpty v-else-if="store.status === 'error'" class="note" title="Could not load the source" tone="bad" icon="alert">{{ store.error?.message }}</PEmpty>
@@ -283,10 +230,20 @@ defineExpose({ reveal })
             @mark-click="onMark"
             @section="current = $event"
           />
-          <div v-else ref="docScroll" class="text" @scroll.passive="onDocScroll">
-            <LatexSource v-if="store.mode === 'latex'" :files="store.files ?? []" :spans="store.spans" :marks="textMarks" @span-click="onTextSpan" />
-            <MarkdownSource v-else :text="store.markdown ?? ''" :spans="store.spans" :marks="textMarks" @span-click="onTextSpan" />
-          </div>
+          <TextPane
+            v-else
+            ref="textPane"
+            :mode="store.mode"
+            :files="store.files ?? []"
+            :markdown="store.markdown ?? ''"
+            :spans="store.spans"
+            :marks="drawn"
+            :outline="store.structure.outline"
+            :focus-span-id="focus"
+            @passage="onPassage"
+            @span-click="onSpan"
+            @section="current = $event"
+          />
         </div>
       </section>
       <aside v-show="showInspector" class="inspect">
@@ -307,6 +264,7 @@ defineExpose({ reveal })
 
 <style scoped>
 .surface {
+  container: surface / inline-size;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -347,47 +305,6 @@ defineExpose({ reveal })
   min-height: 0;
 }
 
-.bar {
-  position: relative;
-  z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-2) var(--pn-space-3);
-  border-bottom: 1px solid var(--pn-border);
-  background: var(--pn-surface);
-}
-
-.zoom,
-.tools {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pn-space-1);
-}
-
-.tools {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--pn-space-2);
-  margin-left: auto;
-}
-
-.tools + .layers {
-  margin-left: 0;
-}
-
-.layers {
-  margin-left: auto;
-}
-
-.pct {
-  min-width: 4ch;
-  text-align: center;
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-muted);
-}
-
 .doc-body {
   flex: 1;
   min-height: 0;
@@ -396,12 +313,6 @@ defineExpose({ reveal })
 .note {
   margin: var(--pn-space-4);
   color: var(--pn-text-muted);
-}
-
-.text {
-  height: 100%;
-  overflow: auto;
-  padding: var(--pn-space-4);
 }
 
 .is-medium .panes {
@@ -437,21 +348,6 @@ defineExpose({ reveal })
 
 .is-tabs .panes {
   display: block;
-}
-
-/* The zoom and layer controls share a row; the embedder's tools take the next. */
-.is-tabs .tools {
-  order: 1;
-  flex: 1 1 100%;
-  margin-left: 0;
-}
-
-.is-tabs .tools :deep(> *) {
-  width: 100%;
-}
-
-.is-tabs .layers {
-  margin-left: auto;
 }
 
 .is-tabs .nav,

@@ -101,7 +101,9 @@ onMounted(() => {
       if (visible) {
         void renderCanvas()
         void renderText()
-      } else {
+      } else if (props.scrollRoot) {
+        // Without a known scroller the margin cannot apply, and releasing would
+        // blank a page the moment it left the view.
         release()
       }
     },

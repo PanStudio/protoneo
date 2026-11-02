@@ -54,8 +54,10 @@ export function pipeTable(text: string): string[][] | null {
 }
 
 const MACHINE_PREFIX = /^\[(Figure description|Equation description)\]\s*/
+const PLACEHOLDER = /^\[[^\]]* not (decoded|described)\]$/i
 
-/** A span's generated description without its storage prefix. */
+/** A span's generated description without its storage prefix; a stored placeholder is no description. */
 export function descriptionText(span: Span | null): string {
-  return span ? span.text.replace(MACHINE_PREFIX, '').trim() : ''
+  const text = span ? span.text.replace(MACHINE_PREFIX, '').trim() : ''
+  return PLACEHOLDER.test(text) ? '' : text
 }

@@ -97,7 +97,7 @@ async function open(url: string): Promise<void> {
     pages.value = loaded
     measure()
     report()
-    if (props.focusSpanId) void reveal(props.focusSpanId)
+    if (props.focusSpanId) void reveal(props.focusSpanId, 'center', 'auto')
   } catch (cause) {
     failure.value = cause instanceof Error ? cause.message : String(cause)
   }
@@ -171,7 +171,7 @@ function smooth(): ScrollBehavior {
 
 // Moves only this pane. scrollIntoView would also nudge any scrolling ancestor,
 // which a parent placing the surface under its own chrome does not expect.
-async function reveal(spanId: string, block: 'center' | 'start' = 'center'): Promise<void> {
+async function reveal(spanId: string, block: 'center' | 'start' = 'center', behavior = smooth()): Promise<void> {
   await nextTick()
   const el = stage.value?.querySelector(`[data-span-id="${CSS.escape(spanId)}"]`)
   if (!el || !scroller.value) return
@@ -180,7 +180,7 @@ async function reveal(spanId: string, block: 'center' | 'start' = 'center'): Pro
   const start = block === 'start' || r.height > box.height
   const top = r.top - box.top - (start ? 16 : (box.height - r.height) / 2)
   const left = r.left < box.left || r.right > box.right ? r.left - box.left - GUTTER : 0
-  scroller.value.scrollBy({ top, left, behavior: smooth() })
+  scroller.value.scrollBy({ top, left, behavior })
 }
 
 function clearPassage(): void {
@@ -193,7 +193,7 @@ defineExpose({ reveal, revealAt, clearPassage })
 // A zoom keeps the reader at the same place in the document.
 watch(scale, () => {
   const el = scroller.value
-  if (!el || el.scrollHeight === 0) return
+  if (!el || el.scrollTop === 0) return
   const at = el.scrollTop / el.scrollHeight
   void nextTick(() => {
     el.scrollTop = at * el.scrollHeight
@@ -267,6 +267,7 @@ onBeforeUnmount(() => {
 .pane {
   height: 100%;
   overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--pn-surface-muted);
 }
 
