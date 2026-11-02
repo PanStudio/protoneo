@@ -15,6 +15,7 @@ from protoneo.protocols.adversarial import Adversarial
 from protoneo.protocols.base import Protocol
 from protoneo.protocols.cross_exam import CrossExam
 from protoneo.protocols.delphi import Delphi
+from protoneo.protocols.human_gate import HumanGate
 from protoneo.protocols.independent import Independent
 from protoneo.protocols.moderated_debate import ModeratedDebate
 from protoneo.protocols.sequence import Sequence
@@ -74,6 +75,7 @@ def default_registry() -> ProtocolRegistry:
         Adversarial,
         Vote,
         Synthesize,
+        HumanGate,
     ):
         registry.register(cls)
     return registry

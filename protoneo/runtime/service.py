@@ -268,8 +268,12 @@ class RunService:
         """Answer a turn awaiting a human; the run then continues (§8.5)."""
         return await self._humans.respond(run_id, turn_id, payload)
 
+    async def human_task(self, run_id: str, turn_id: str) -> dict[str, Any]:
+        """What an open human turn asks of the human."""
+        return await self._humans.task(run_id, turn_id)
+
     async def intervene(self, run_id: str, intervention: Intervention) -> LedgerEvent:
-        """A human chair's note, question or challenge, seen by the protocol's next call."""
+        """A human chair's note, question, challenge or answer, seen by the protocol's next call."""
         return await self._humans.intervene(run_id, intervention)
 
     async def import_assessment(

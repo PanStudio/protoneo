@@ -3,9 +3,11 @@
 ``respond`` answers a turn in ``awaiting_human``. A structured ``output`` is checked like
 any model answer; free ``text`` becomes a transcript source that the run's clerk turns
 into events citing it. An accepted answer commits as the human's turn and the run
-continues. ``intervene`` adds a chair's note, question or challenge, which the protocol
-sees on its next call. ``import_assessment`` records an assessment a human wrote before
-the run through the same clerk path.
+continues. ``task`` is what such a turn asks of the human, for a client that was not
+listening when it opened. ``intervene`` adds a chair's note, question, challenge or answer,
+which the protocol sees on its next call; passages it cites are verified like any quote.
+``import_assessment`` records an assessment a human wrote before the run through the same
+clerk path.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from typing import Any, Literal
 
 from protoneo.core.errors import Conflict, NotFound, ValidationFailed
 from protoneo.core.events import INTERVENTION, LEDGER_APPENDED
-from protoneo.core.spec import ParticipantSpec, RunSpec, Span
+from protoneo.core.spec import Citation, ParticipantSpec, RunSpec, Span
 from protoneo.core.turns import AgendaItem, TurnKind, TurnRequest
 from protoneo.ledger.types import LedgerEvent, LedgerEventDraft
 from protoneo.ledger.views import LedgerView
@@ -29,6 +31,7 @@ from protoneo.protocols.state import TurnSummary
 from protoneo.runtime.budget import BudgetGate
 from protoneo.runtime.commit import commit_turn, event_from_row
 from protoneo.runtime.loop import LoopDeps, load_run_state, require_run
+from protoneo.sources.verify import SpanLookup, event_verification, verify_citations
 from protoneo.store import LedgerRow
 
 __all__ = ["HumanTurns", "IngestText", "Intervention"]
@@ -44,8 +47,9 @@ class Intervention:
 
     text: str
     addressed_to: list[str]
-    kind: Literal["note", "question", "challenge"]
+    kind: Literal["note", "question", "challenge", "answer"]
     targets: list[str]
+    citations: list[Citation]
     participant_id: str | None
 
 
@@ -57,8 +61,8 @@ class HumanTurns:
         self._deps, self._llm, self._ingest, self._resume = deps, llm, ingest, resume
         self._store = deps.store
 
-    async def respond(self, run_id: str, turn_id: str, payload: Any) -> TurnSummary:
-        """Answer an open human turn, or raise ``ValidationFailed`` with the violations."""
+    async def _open_turn(self, run_id: str, turn_id: str) -> tuple[TurnRequest, int]:
+        """The request of a turn awaiting a human, and its step."""
         turn = await self._store.turns.get(run_id, turn_id)
         if turn is None:
             raise NotFound(f"turn {turn_id!r} not found in run {run_id}")
@@ -66,7 +70,17 @@ class HumanTurns:
             raise Conflict(f"turn {turn_id} is {turn.status}, not awaiting a human")
         step = await self._store.steps.get(run_id, turn.step_index)
         plan = {p["turn_id"]: p for p in (step.plan if step is not None else [])}
-        req = TurnRequest.model_validate(plan[turn_id])
+        return TurnRequest.model_validate(plan[turn_id]), turn.step_index
+
+    async def task(self, run_id: str, turn_id: str) -> dict[str, Any]:
+        """What an open human turn asks: the payload of its ``human_turn_awaiting`` event."""
+        req, _ = await self._open_turn(run_id, turn_id)
+        ctx, _usage = await self._context(run_id, req.participant_id)
+        return human_task(req, ctx)
+
+    async def respond(self, run_id: str, turn_id: str, payload: Any) -> TurnSummary:
+        """Answer an open human turn, or raise ``ValidationFailed`` with the violations."""
+        req, step_index = await self._open_turn(run_id, turn_id)
         ctx, usage = await self._context(run_id, req.participant_id)
         if isinstance(payload, dict) and isinstance(payload.get("output"), dict):
             outcome = check_output(self._llm, req, ctx, payload["output"])
@@ -74,9 +88,9 @@ class HumanTurns:
             outcome = await self._clerk(req, ctx, str(payload["text"]))
         else:
             raise ValidationFailed('a response is {"output": {...}} or {"text": "..."}')
-        await self._commit(run_id, turn.step_index, req, outcome, ctx.spec, usage)
+        await self._commit(run_id, step_index, req, outcome, ctx.spec, usage)
         await self._resume(run_id)
-        return _summary(req, turn.step_index)
+        return _summary(req, step_index)
 
     async def import_assessment(
         self, run_id: str, participant_id: str, text: str
@@ -99,7 +113,12 @@ class HumanTurns:
         return [event_from_row(r) for r in rows]
 
     async def intervene(self, run_id: str, body: Intervention) -> LedgerEvent:
-        """A chair's note, question or challenge, validated like a turn's events."""
+        """A chair's note, question, challenge or answer, validated like a turn's events.
+
+        Cited passages are checked mechanically (rule 6). With no citations the event is
+        ``not_applicable`` rather than ``uncited``: the chair's word is not a claim about the
+        source, so it can still open an item and stand as a basis for a stance change.
+        """
         ctx, _ = await self._context(run_id, None)
         chair = _chair(ctx.spec, body.participant_id)
         req = TurnRequest(
@@ -107,9 +126,11 @@ class HumanTurns:
             phase="intervention", round=0, visibility="open", as_of_seq=ctx.ledger.seq,
             protocol_path="intervention",
         )  # fmt: skip
+        if body.kind == "answer" and not body.targets:
+            raise ValidationFailed("an answer targets the question it answers")
         draft = LedgerEventDraft(
             local_id="i1", kind=body.kind, text=body.text, targets=list(body.targets),
-            addressed_to=list(body.addressed_to),
+            addressed_to=list(body.addressed_to), citations=list(body.citations),
         )  # fmt: skip
         view = LedgerView.build(
             ctx.ledger, viewer_id=chair.participant_id, visibility="open",
@@ -118,11 +139,13 @@ class HumanTurns:
         problems = validate_drafts([draft], req, view, ctx.spec, speaker=chair.participant_id)
         if problems:
             raise ValidationFailed("the intervention is not valid", errors=problems)
+        checked = verify_citations(draft.citations, SpanLookup(ctx.spans), view.is_visible)
         row = LedgerRow(
             turn_id=None, speaker=chair.participant_id, kind=draft.kind, criterion_id=None,
             targets=draft.targets, addressed_to=draft.addressed_to, text=draft.text, value=None,
-            confidence=None, citations=[], verification="not_applicable", tags=["intervention"],
-            ext={},
+            confidence=None, citations=[c.model_dump(mode="json") for c in checked],
+            verification=event_verification(draft.kind, checked) if checked else "not_applicable",
+            tags=["intervention"], ext={},
         )  # fmt: skip
         async with self._deps.events.tx() as etx:
             stored = await self._store.ledger.append(etx.tx, run_id, [row])

@@ -46,7 +46,8 @@ from protoneo.participants.executor import TurnContext, TurnExecutor
 from protoneo.participants.outcome import TurnOutcome
 from protoneo.policy.base import OutputContract, Policy, RenderedPrompt
 from protoneo.runtime.events import EventService, EventTx
-from protoneo.sources.verify import event_verification
+from protoneo.sources.render import group_by_source, span_marker
+from protoneo.sources.verify import SpanLookup, event_verification, verify_citations
 from protoneo.store import LedgerRow, Store, TurnRow
 from protoneo.tools.registry import ToolRegistry
 
@@ -211,23 +212,29 @@ class InterviewProbe:
         as_of_seq: int | None = None,
         asker: str = DEFAULT_ASKER,
         about: str | None = None,
+        passages: Sequence[Citation] = (),
         visibility: Visibility | None = None,
         on_token: TokenCallback | None = None,
     ) -> InterviewAnswer:
         """Ask ``participant_id`` ``question`` about the record as of ``as_of_seq``.
 
         ``about`` names the ledger event the question is about; the question
-        event targets it. ``visibility`` overrides the view the participant had
-        in its last scheduled turn at ``as_of_seq``. Raises ``NotFound`` for an
-        unknown run or participant and ``ValidationFailed`` for a bad question,
-        asker, seq or event.
+        event targets it. ``passages`` are source quotes the question is about;
+        they are verified and stay on the question event. ``visibility`` overrides
+        the view the participant had in its last scheduled turn at ``as_of_seq``.
+        Raises ``NotFound`` for an unknown run or participant and
+        ``ValidationFailed`` for a bad question, asker, seq or event.
         """
         spec, participant, policy = await self._load(run_id, participant_id)
         _check_request(spec, participant, question, asker)
         prefix, tip, as_of = await self._record(run_id, as_of_seq, about)
         q_seq = tip + 1
         turn_id = interview_turn_id(run_id, participant_id, q_seq, asker, question, as_of)
-        q_event = _question(run_id, turn_id, q_seq, participant_id, question, asker, about, as_of)
+        spans = await self._spans_for(list(spec.sources))
+        checked = verify_citations(passages, SpanLookup(spans))
+        q_event = _question(
+            run_id, turn_id, q_seq, participant_id, question, asker, about, as_of, checked
+        )
         judges = [p.participant_id for p in spec.participants if "adjudicate" in p.capabilities]
         state = reduce([*prefix, q_event], adjudicators=judges)
         if visibility is None:
@@ -243,12 +250,13 @@ class InterviewProbe:
             turn_id=turn_id, participant_id=participant_id, kind=TurnKind.INTERVIEW,
             phase=PROBE_PHASE, round=0, visibility=visibility, as_of_seq=q_seq,
             agenda=[AgendaItem(kind="event", ref=q_event.event_id)] if label else [],
-            instructions=_instructions(question, q_event.event_id, as_of, label),
+            instructions=_instructions(question, q_event.event_id, as_of, label)
+            + _passage_lines(checked, spans),
             protocol_path=PROBE_PHASE,
         )  # fmt: skip
         ctx = TurnContext(
             run_id=run_id, spec=spec, participant=participant, ledger=state,
-            spans=await self._spans_for(list(spec.sources)), store=self._store,
+            spans=spans, store=self._store,
             policy=InterviewPolicy(policy, q_event.event_id), tools=self._tools,
             on_token=on_token,
         )  # fmt: skip
@@ -364,15 +372,31 @@ def _question(
     asker: str,
     about: str | None,
     as_of: int,
+    citations: Sequence[Citation] = (),
 ) -> LedgerEvent:
     """The question the probe writes, at its provisional ``seq``."""
     return LedgerEvent(
         local_id=f"e{seq}", kind="question", targets=[about] if about else [],
         addressed_to=[participant_id], text=question.strip(),
-        ext={"probe": {"asker": asker, "as_of_seq": as_of}},
+        ext={"probe": {"asker": asker, "as_of_seq": as_of}}, citations=list(citations),
         run_id=run_id, seq=seq, event_id=f"e{seq}", turn_id=turn_id, speaker=asker,
-        verification="not_applicable", created_at=now(),
+        verification=event_verification("question", citations) if citations else "not_applicable",
+        created_at=now(),
     )  # fmt: skip
+
+
+def _passage_lines(citations: Sequence[Citation], spans: Sequence[Span]) -> str:
+    """The cited passages for the task, each with the marker the source shows it under."""
+    if not citations:
+        return ""
+    groups = group_by_source(spans)
+    markers = {
+        s.span_id: span_marker(s.seq, k + 1 if len(groups) > 1 else None)
+        for k, group in enumerate(groups)
+        for s in group
+    }
+    lines = [f'{markers.get(c.span_id or "", c.span_id)} "{c.quote}"' for c in citations]
+    return "\n\nThe question is about this passage of the source:\n" + "\n".join(lines)
 
 
 def _ledger_rows(
@@ -384,11 +408,13 @@ def _ledger_rows(
     question = LedgerRow(
         run_id=run_id, turn_id=q_event.turn_id, speaker=q_event.speaker, kind="question",
         targets=list(q_event.targets), addressed_to=list(q_event.addressed_to),
-        text=q_event.text, verification="not_applicable", ext=dict(q_event.ext),
+        text=q_event.text, verification=q_event.verification, ext=dict(q_event.ext),
+        citations=[c.model_dump(mode="json") for c in q_event.citations],
     )  # fmt: skip
     rows = outcome.to_ledger_rows(start + 1, run_id)
     old = q_event.event_id
     for row in rows:
+        row.ext = {**row.ext, "probe": q_event.ext["probe"]}
         row.targets = [q_id if t == old else t for t in row.targets]
         if row.kind == "answer":
             row.targets = [q_id, *(t for t in row.targets if t != q_id)]

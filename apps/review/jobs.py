@@ -15,6 +15,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
+from apps.review.chair import GateId
 from apps.review.intake.compliance import ComplianceResult
 from apps.review.intake.submissions import (
     SubmissionStore,
@@ -86,11 +87,23 @@ class LaunchRequest(BaseModel):
     """1 for one panel; k > 1 runs an ensemble of k varied panels (seeds and models) one
     after another, so it takes about k times as long. The job follows the first panel,
     which alone gets the report; the others feed the agreement statistics."""
+    chair: bool = False
+    """Seat the user as the run's human chair (D-31). The UI asks for it by default; unattended
+    callers (batches, the Write verify path) never do."""
+    gates: list[GateId] = []
+    """Where the run holds for the chair. Needs ``chair``."""
 
     @model_validator(mode="after")
     def _one_input(self) -> LaunchRequest:
         if bool(self.source_ids) == (self.submission_id is not None):
             raise ValueError("give source_ids or submission_id, not both and not neither")
+        if self.gates and not self.chair:
+            raise ValueError("gates hold the run for a chair, so they need chair")
+        if self.chair and self.panels > 1:
+            raise ValueError(
+                "an ensemble runs without a chair: an intervention in one panel would break "
+                "the independence the agreement statistics rely on"
+            )
         return self
 
 
@@ -179,7 +192,7 @@ async def launch(
     title = req.title or (existing.title if existing else None)
     spec = await build_spec(
         ctx, source_ids, program=program, seed=req.seed, title=title, meta=meta,
-        compliance=compliance.model_dump(mode="json"),
+        compliance=compliance.model_dump(mode="json"), chair=req.chair, gates=req.gates,
     )  # fmt: skip
     check_policy_ack(program, req.role, req.policy_ack, _cloud_models(ctx, spec))
     if req.panels > 1:

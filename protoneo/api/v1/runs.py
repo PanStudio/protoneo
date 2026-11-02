@@ -156,6 +156,11 @@ def runs_router(ctx: KernelContext) -> APIRouter:
             **TurnOut.of(row).model_dump(), request_hash=row.request_hash, output=row.output,
             violations=row.violations, prompt=await _artifact(ctx, row.prompt_artifact),
             transcript=await _artifact(ctx, row.transcript_artifact),
+            task=(
+                await ctx.runs.human_task(run_id, turn_id)
+                if row.status == "awaiting_human"
+                else None
+            ),
         )  # fmt: skip
 
     @router.post("/runs/{id}/turns/{turn_id}/response")

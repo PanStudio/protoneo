@@ -2,7 +2,9 @@
 
 The synthesizer sees the ledger ``open``: roles are visible, models never
 are. It emits a synthesis note and, for criteria decided by ``chair``, a
-decision. The kernel aggregates every other criterion.
+decision. The kernel aggregates every other criterion. If a chair's item
+reopened the debate after a synthesis, the panel has spoken since, so the
+synthesis runs again and the newest note is the one that counts.
 """
 
 from __future__ import annotations
@@ -48,7 +50,8 @@ class Synthesize(Protocol):
 
     def next(self, state: RunState, params: BaseModel) -> Step | Stop:
         p = self.params_of(params, SynthesizeParams)
-        if state.steps:
+        last = state.latest_step()
+        if last is not None and not state.panel_spoke_since(last.as_of_seq):
             return single_step_outcome(state, None)
         pid = resolve_synthesizer(state, p.participant_id)
         request = state.request(
@@ -56,7 +59,7 @@ class Synthesize(Protocol):
             pid,
             TurnKind.SYNTHESIZE,
             phase="synthesize",
-            round=0,
+            round=len(state.steps),
             visibility="open",
             agenda=state.criteria_agenda(),
         )

@@ -39,7 +39,7 @@ def human_task(req: TurnRequest, ctx: TurnContext) -> dict[str, Any]:
     contract = ctx.policy.contract(req, ctx.participant, ctx.spec)
     return {
         "turn_id": req.turn_id, "participant_id": req.participant_id, "kind": req.kind.value,
-        "instructions": req.instructions,
+        "phase": req.phase, "label": req.rationale, "instructions": req.instructions,
         "prompt": render_user(req, view, ctx.spec, contract, _SOURCE_NOTE),
         "schema": contract.schema_, "contract": contract.instructions,
     }  # fmt: skip
