@@ -13,6 +13,7 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import type { Job } from '../api'
 import ChairComposer from '../chair/ChairComposer.vue'
+import DisagreementList from './DisagreementList.vue'
 import PanelLive from '../chair/PanelLive.vue'
 import { buildMarks, isPassageEvent, openCruxes, spanCitations } from './layers'
 import type { ComposeKind } from './PassagePanel.vue'
@@ -25,10 +26,7 @@ const props = defineProps<{ job: Job; run: RunStore; focusSpan?: string | null }
 
 const LAYERS = ['panel', 'checks', 'cruxes', 'compliance', 'objects', 'graph']
 const FRESH_MS = 4000
-const TABS = [
-  { id: 'panel', label: 'Panel' },
-  { id: 'ask', label: 'Ask' },
-]
+const NOTICE_MS = 20000
 
 const sourceId = computed(() => props.job.sourceIds[0] ?? null)
 const source = computed(() => (sourceId.value ? useSourceStore(sourceId.value) : null))
@@ -39,6 +37,12 @@ const compliance = computed(() => submission.value?.compliance ?? null)
 const who = computed(() => roster(props.run.participants))
 const titles = computed(() => new Map(props.run.criteria.map((c) => [c.criterionId, c.title])))
 const cruxes = computed(() => (sourceId.value ? openCruxes(props.run.ledger, props.run.snapshot, sourceId.value, (id) => titles.value.get(id) ?? id) : []))
+
+const tabs = computed(() => [
+  { id: 'panel', label: 'Panel' },
+  { id: 'disputes', label: cruxes.value.length ? `Disagreements ${cruxes.value.length}` : 'Disagreements' },
+  { id: 'ask', label: 'Ask' },
+])
 
 const fresh = reactive(new Set<string>())
 const marks = computed(() =>
@@ -67,12 +71,14 @@ const inputs = computed<FactInputs>(() => ({
   compliance: compliance.value,
 }))
 
+const held = shallowRef<PassageSelection | null>(null)
 const root = ref<HTMLElement | null>(null)
 const paper = ref<InstanceType<typeof PaperSurface> | null>(null)
 const notice = ref<{ spanId: string; page: number | null } | null>(null)
 const seen = new Set<string>()
 let baseline = false
 const timers = new Set<ReturnType<typeof setTimeout>>()
+let noticeTimer: ReturnType<typeof setTimeout> | null = null
 
 function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p; p = p.parentElement) {
@@ -100,6 +106,8 @@ async function announce(event: LedgerEntry): Promise<void> {
     root.value?.querySelector<HTMLElement>(`[data-page="${page}"]`)
   if (el && inView(el)) return
   notice.value = { spanId: citation.spanId, page }
+  if (noticeTimer) clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => (notice.value = null), NOTICE_MS)
 }
 
 function arrive(event: LedgerEntry): void {
@@ -122,14 +130,23 @@ watch(
   },
   { immediate: props.run.ledger.length > 0 },
 )
-onBeforeUnmount(() => timers.forEach(clearTimeout))
+onBeforeUnmount(() => {
+  timers.forEach(clearTimeout)
+  if (noticeTimer) clearTimeout(noticeTimer)
+})
+
+// A gate asks the chair to check the disagreements, so it opens on them unless the
+// chair has a passage in hand.
+const gateId = computed(() => props.run.awaitingHuman.find((t) => t.phase === 'gate')?.turnId ?? null)
+watch(gateId, (id) => {
+  if (id && cruxes.value.length && !held.value) paper.value?.showTab('disputes')
+})
 
 function followNotice(): void {
   if (notice.value) paper.value?.showSpan(notice.value.spanId)
   notice.value = null
 }
 
-const held = shallowRef<PassageSelection | null>(null)
 const composing = shallowRef<{ kind: ComposeKind; target: LedgerEntry | null } | null>(null)
 
 // A clicked span has no dragged words, so its own text is the quote. The kernel
@@ -172,7 +189,7 @@ function openCitation(selection: CitationSelection): void {
       :analysis-error="analysisError"
       :who="who"
       :focus-span-id="focusSpan"
-      :tabs="TABS"
+      :tabs="tabs"
       actions
       :closed="run.isTerminal"
       :composing="!!composing"
@@ -195,6 +212,7 @@ function openCitation(selection: CitationSelection): void {
         />
       </template>
       <template #panel><PanelLive :run="run" @focus-event="focusEvent" /></template>
+      <template #disputes><DisagreementList :inputs="inputs" :who="who" @span="paper?.showSpan($event)" /></template>
       <template #ask>
         <div class="ask">
           <ChairComposer :run="run" :passage="passage" :target="null" kind="question" @cancel="paper?.showTab('passage')" />

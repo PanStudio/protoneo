@@ -57,6 +57,8 @@ class SubmissionStore:
         row = await self._row(submission_id)
         data = {k: row[k] for k in row.keys() if k != "compliance"}
         data["source_ids"] = json.loads(data["source_ids"])
+        if not data["title"]:
+            data["title"] = (await self._ctx.sources.get(data["source_ids"][0])).title
         return Submission.model_validate(data)
 
     async def compliance(self, submission_id: str) -> ComplianceResult | None:
@@ -97,10 +99,10 @@ async def create_submission(
         raise ValidationFailed("a submission needs at least one source")
     await ProgramStore(ctx).get(program_id)
     ordered = await main_first(ctx, list(dict.fromkeys(source_ids)))
-    main = await ctx.sources.get(ordered[0])
+    # Without a given title the document's own applies, and it is known only after parsing.
     submission = Submission(
         submission_id=new_submission_id(), program_id=program_id,
-        title=title or main.title, source_ids=ordered, created_at=now_iso(),
+        title=title or "", source_ids=ordered, created_at=now_iso(),
     )  # fmt: skip
     async with ctx.store.tx() as tx:
         await SubmissionStore(ctx).insert(tx, submission)

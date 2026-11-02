@@ -32,7 +32,7 @@ const speaking = computed(() => {
 })
 const stream = computed(() => (speaking.value ? (props.run.feed.tokens[speaking.value.turnId] ?? '') : ''))
 const shown = ref(PAGE)
-const newest = computed(() => [...props.run.ledger].reverse())
+const newest = computed(() => props.run.ledger.filter((e) => e.speaker !== 'system').reverse())
 const entries = computed(() => newest.value.slice(0, shown.value))
 const titles = computed(() => new Map(props.run.criteria.map((c) => [c.criterionId, c.title])))
 
