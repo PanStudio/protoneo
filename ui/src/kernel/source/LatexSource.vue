@@ -123,7 +123,7 @@ function firstLineOf(spanId: string, n: number): boolean {
 }
 
 .line.focused {
-  background: color-mix(in srgb, #f2c200 35%, white);
+  background: var(--pn-hl-on);
 }
 
 .num {

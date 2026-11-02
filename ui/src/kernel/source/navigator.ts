@@ -1,0 +1,63 @@
+// Pure helpers for the navigator and inspector: which heading the reader is in,
+// plain words for structure statuses and flags, and table text as rows.
+import type { HeadingEntry, ObjectEntry, ReferenceEntry, Span } from './adapters'
+import type { SpanBox } from './highlight'
+
+export const OBJECT_STATUS: Record<ObjectEntry['status'], { word: string; tone: 'ok' | 'warn' | 'neutral' }> = {
+  described: { word: 'Described', tone: 'ok' },
+  not_described: { word: 'Not described', tone: 'warn' },
+  decoded: { word: 'Decoded', tone: 'ok' },
+  not_decoded: { word: 'Not decoded', tone: 'warn' },
+  parsed: { word: 'Parsed', tone: 'neutral' },
+}
+
+export const REFERENCE_FLAG: Record<ReferenceEntry['flags'][number], string> = {
+  no_identifier: 'No DOI or link',
+  no_year: 'No year',
+  never_cited: 'Never cited in the text',
+  unparsed: 'Could not be parsed',
+}
+
+/** The last heading at or above a point in the document, as page and y in points. Above them all, the first. */
+export function currentHeading(
+  outline: readonly HeadingEntry[],
+  boxes: ReadonlyMap<number, readonly SpanBox[]>,
+  page: number,
+  y: number,
+): string | null {
+  const place = new Map<string, { page: number; top: number }>()
+  for (const [p, list] of boxes) for (const box of list) place.set(box.spanId, { page: p, top: box.top })
+  let best = outline[0]?.span_id ?? null
+  for (const heading of outline) {
+    const at = place.get(heading.span_id)
+    if (at && (at.page < page || (at.page === page && at.top <= y + 1))) best = heading.span_id
+  }
+  return best
+}
+
+/** A short name for a span: its number, then where it sits. */
+export function spanLabel(span: Span): string {
+  const parts = [`s:${String(span.seq).padStart(3, '0')}`]
+  if (span.locator.page !== null) parts.push(`p. ${span.locator.page}`)
+  const section = span.locator.sectionPath[span.locator.sectionPath.length - 1]
+  if (section) parts.push(section)
+  return parts.join(' · ')
+}
+
+/** A pipe table's cells, or null when the text is not a pipe table. */
+export function pipeTable(text: string): string[][] | null {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  if (lines.length < 2 || !lines.every((l) => l.startsWith('|'))) return null
+  return lines
+    .filter((l) => !/^\|[\s:|-]+\|?$/.test(l))
+    .map((l) => l.replace(/^\||\|$/g, '').split('|').map((c) => c.trim()))
+}
+
+const MACHINE_PREFIX = /^\[(Figure description|Equation description)\]\s*/
+const PLACEHOLDER = /^\[[^\]]* not (decoded|described)\]$/i
+
+/** A span's generated description without its storage prefix; a stored placeholder is no description. */
+export function descriptionText(span: Span | null): string {
+  const text = span ? span.text.replace(MACHINE_PREFIX, '').trim() : ''
+  return PLACEHOLDER.test(text) ? '' : text
+}

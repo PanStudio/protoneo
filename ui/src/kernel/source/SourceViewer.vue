@@ -7,11 +7,12 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import { useSourceStore, type SourceStore } from '../stores/source'
 import type { Anchor } from './adapters'
 import AnchorRail from './AnchorRail.vue'
-import { marks, pageRects } from './highlight'
+import { marks, pageRects, spanBoxes } from './highlight'
 import LatexSource from './LatexSource.vue'
 import MarkdownSource from './MarkdownSource.vue'
 import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
 import PdfPage from './PdfPage.vue'
+import { useTextLayerSelection } from './textSelection'
 
 const props = withDefaults(
   defineProps<{ sourceId: string; anchors?: readonly Anchor[]; focusSpanId?: string | null; rail?: boolean }>(),
@@ -26,6 +27,7 @@ const scale = ref(1.25)
 // PDF pages fit the pane width until the user zooms by hand.
 const fitted = ref(true)
 let observer: ResizeObserver | null = null
+useTextLayerSelection(root)
 
 function fit(): void {
   const first = pages.value[0]
@@ -46,6 +48,7 @@ let doc: PDFDocumentProxy | null = null
 const markMap = computed(() => marks(store.value.spans, props.anchors, focus.value))
 const heights = computed(() => new Map(pages.value.map((p) => [p.pageNumber, p.getViewport({ scale: 1 }).height])))
 const rects = computed(() => pageRects(store.value.spans, markMap.value, heights.value, store.value.origin))
+const boxes = computed(() => spanBoxes(store.value.spans, heights.value, store.value.origin))
 
 async function loadPdf(): Promise<void> {
   pdfError.value = null
@@ -136,6 +139,7 @@ onBeforeUnmount(() => {
               :page="page"
               :scale="scale"
               :rects="rects.get(page.pageNumber) ?? []"
+              :boxes="boxes.get(page.pageNumber) ?? []"
               @span-click="select"
             />
           </div>
@@ -205,8 +209,8 @@ onBeforeUnmount(() => {
 
 .z {
   font: inherit;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--pn-border-strong);
   border-radius: var(--pn-radius);
   background: var(--pn-surface);

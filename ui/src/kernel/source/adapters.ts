@@ -2,6 +2,8 @@
 // bodies onto them. The generated OpenAPI types are approximate until the
 // server publishes its schema, so bodies pass through here as `unknown`.
 
+import type { components } from '../api/schema'
+
 export type SourceStatus = 'pending' | 'parsing' | 'ready' | 'failed' | (string & {})
 
 export interface SourceInfo {
@@ -49,6 +51,11 @@ export interface Anchor {
   label: string
   status: string
 }
+
+export type SourceStructure = components['schemas']['SourceStructure']
+export type HeadingEntry = components['schemas']['HeadingEntry']
+export type ObjectEntry = components['schemas']['ObjectEntry']
+export type ReferenceEntry = components['schemas']['ReferenceEntry']
 
 type Json = Record<string, unknown>
 
@@ -114,6 +121,22 @@ export function toItems<T>(body: unknown, item: (raw: unknown) => T): { items: T
 export function toSourceFile(raw: unknown): SourceFile {
   const o = obj(raw)
   return { path: str(o.path), text: str(o.text) }
+}
+
+export function emptyStructure(sourceId: string): SourceStructure {
+  return { source_id: sourceId, outline: [], objects: [], references: [], dangling_markers: [] }
+}
+
+/** Keeps the lists the surface walks safe to walk, whatever the server sent. */
+export function toStructure(sourceId: string, body: unknown): SourceStructure {
+  const o = obj(body) as Partial<SourceStructure>
+  return {
+    source_id: sourceId,
+    outline: Array.isArray(o.outline) ? o.outline : [],
+    objects: Array.isArray(o.objects) ? o.objects : [],
+    references: Array.isArray(o.references) ? o.references : [],
+    dangling_markers: Array.isArray(o.dangling_markers) ? o.dangling_markers : [],
+  }
 }
 
 /** The Markdown body may come back as text (a Blob) or as JSON. */

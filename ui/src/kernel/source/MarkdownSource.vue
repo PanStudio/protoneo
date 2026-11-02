@@ -43,7 +43,6 @@ const segments = computed(() => textSegments(props.text, props.spans, props.mark
 
 .span {
   cursor: pointer;
-  border-radius: 2px;
 }
 
 .span:hover {
