@@ -11,12 +11,19 @@ for every source format.
 Heading spans keep their ``#`` markers (one per depth level) and carry the
 heading stack including themselves as ``section_path``. Every other span
 carries the path of its enclosing headings.
+
+Docling segments of pictures, tables and undecoded equations also carry a PNG
+crop as bytes, so they cross the worker process boundary. A picture always
+yields a span: its text is a placeholder until ``protoneo.sources.vision``
+describes it (D-29).
 """
 
 from __future__ import annotations
 
+import io
+import logging
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -34,6 +41,7 @@ __all__ = [
     "Segment",
     "assemble",
     "bbox_coverage",
+    "crops_by_span",
     "heading_title",
     "row_to_span",
     "segment_docling",
@@ -42,6 +50,8 @@ __all__ = [
     "span_id",
     "span_to_row",
 ]
+
+log = logging.getLogger(__name__)
 
 SPAN_KINDS = frozenset(
     {
@@ -71,6 +81,8 @@ class Segment:
     kind: str
     text: str
     locator: Locator = field(default_factory=Locator)
+    crop: bytes | None = field(default=None, repr=False)
+    """The PNG of this object on its page, when the parser could cut one."""
 
 
 def span_id(source_id: str, seq: int) -> str:
@@ -246,12 +258,11 @@ def _provenance(item: Any, doc: Any) -> tuple[int | None, tuple[float, float, fl
     return page_no, box
 
 
-def _docling_text(item: Any, doc: Any, kind: str, picture_text: Callable[[Any], str]) -> str:
+def _docling_text(item: Any, doc: Any, kind: str) -> str:
     if kind == "table":
         return _table_markdown(item, doc)
     if kind == "figure":
-        described = picture_text(item).strip()
-        return f"[Figure description] {described}" if described else ""
+        return FIGURE_PLACEHOLDER
     text = str(getattr(item, "text", "") or "").strip()
     if kind == "code" and text:
         return f"```\n{text}\n```"
@@ -270,28 +281,35 @@ def _table_markdown(item: Any, doc: Any) -> str:
     return text
 
 
-def _no_description(_item: Any) -> str:
-    return ""
+def _crop_png(item: Any, doc: Any) -> bytes | None:
+    """The item's crop as PNG bytes. A crop that cannot be cut must not fail the parse."""
+    try:
+        image = item.get_image(doc)
+        if image is None:
+            return None
+        out = io.BytesIO()
+        image.save(out, "PNG")
+        return out.getvalue()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("no crop for a %s item: %s", getattr(item, "label", "?"), exc)
+        return None
 
 
-def segment_docling(
-    doc: Any, *, picture_text: Callable[[Any], str] | None = None
-) -> list[Segment]:
-    """Segments from a DoclingDocument's body items in reading order.
+def _wants_crop(kind: str, text: str) -> bool:
+    return kind in ("figure", "table") or (kind == "equation" and text == EQUATION_PLACEHOLDER)
 
-    ``picture_text`` returns a figure's description (for example the inline
-    VLM annotation). Figures without one yield no span; their captions are
-    separate caption items and still become spans.
-    """
-    describe = picture_text or _no_description
+
+def segment_docling(doc: Any) -> list[Segment]:
+    """Segments from a DoclingDocument's body items in reading order."""
     sections = _Sections()
     out: list[Segment] = []
     for item, _level in doc.iterate_items():
         label = str(getattr(getattr(item, "label", None), "value", getattr(item, "label", "")))
         kind = _DOCLING_KINDS.get(label, "paragraph")
-        text = _docling_text(item, doc, kind, describe)
+        text = _docling_text(item, doc, kind)
         if not text:
             continue
+        crop = _crop_png(item, doc) if _wants_crop(kind, text) else None
         page, bbox = _provenance(item, doc)
         if kind == "heading":
             depth = _heading_depth(text, getattr(item, "level", None), label, sections)
@@ -300,7 +318,7 @@ def segment_docling(
         else:
             path = sections.path()
         locator = Locator(page=page, bbox=bbox, section_path=path)
-        out.append(Segment(kind=kind, text=text, locator=locator))
+        out.append(Segment(kind=kind, text=text, locator=locator, crop=crop))
     return out
 
 
@@ -334,6 +352,16 @@ def assemble(source_id: str, segments: Iterable[Segment]) -> tuple[list[Span], s
         parts.append(seg.text)
         offset += len(seg.text)
     return spans, SPAN_SEPARATOR.join(parts)
+
+
+def crops_by_span(spans: Sequence[Span], segments: Iterable[Segment]) -> dict[str, bytes]:
+    """The crops of ``spans``, which ``assemble`` built from ``segments``."""
+    kept = [seg for seg in segments if seg.text.strip()]
+    return {
+        span.span_id: seg.crop
+        for span, seg in zip(spans, kept, strict=True)
+        if seg.crop is not None
+    }
 
 
 def bbox_coverage(spans: Iterable[Span]) -> float:

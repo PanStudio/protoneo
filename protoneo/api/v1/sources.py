@@ -40,6 +40,7 @@ from protoneo.sources.latex import latex_files
 from protoneo.sources.parsers import DOCLING_FORMATS, IngestOptions, detect_format
 from protoneo.sources.segment import row_to_span
 from protoneo.sources.structure import build_structure
+from protoneo.sources.vision import vision_options
 
 __all__ = ["MAX_UPLOAD_ENV", "max_upload_bytes", "sources_router"]
 
@@ -116,13 +117,15 @@ async def _save(upload: UploadFile, target: Path, limit: int) -> None:
             out.write(chunk)
 
 
-def _options(path: Path, fast: bool) -> IngestOptions:
-    """Figure description applies to Docling formats unless ``fast`` is set."""
+def _options(ctx: KernelContext, path: Path, fast: bool) -> IngestOptions:
+    """Figure description applies to Docling formats unless ``fast`` is set.
+
+    A bare upload names no program and may later join a confidential one, so it never
+    goes to a cloud route (rule 16).
+    """
     vlm = None
     if not fast and detect_format(path.name, path=path) in DOCLING_FORMATS:
-        from protoneo.llm.settings import build_vlm_config
-
-        vlm = build_vlm_config()
+        vlm = vision_options(ctx.lineup, ctx.llm, confidential=True)
     return IngestOptions(fast=fast, vlm=vlm)
 
 
@@ -139,7 +142,7 @@ async def _upload(ctx: KernelContext, request: Request) -> SourceOut:
         try:
             path = folder / f"upload{suffix}"
             await _save(upload, path, limit)
-            options = _options(path, str(form.get("fast", "")).lower() in _TRUE)
+            options = _options(ctx, path, str(form.get("fast", "")).lower() in _TRUE)
             row = await ctx.sources.submit_file(
                 path, options, title=title or path.name,
                 on_done=lambda: shutil.rmtree(folder, ignore_errors=True),
@@ -246,7 +249,11 @@ def sources_router(ctx: KernelContext) -> APIRouter:
     )
     async def object_image(source_id: SourceId, span_id: str) -> Response:
         """The stored crop of a figure, table or equation span."""
-        await ctx.sources.get(source_id)
-        raise NotFound(f"span {span_id} has no stored crop")
+        row = await ctx.sources.get(source_id)
+        artifact = row.meta.get("crops", {}).get(span_id)
+        if artifact is None:
+            raise NotFound(f"span {span_id} has no stored crop")
+        data = await ctx.store.artifacts.get(artifact)
+        return Response(data, media_type="image/png", headers={"X-Content-Type-Options": "nosniff"})
 
     return router

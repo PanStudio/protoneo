@@ -29,6 +29,7 @@ from protoneo.sdk import (
     NotFound,
     ValidationFailed,
     now_iso,
+    vision_options,
 )
 
 __all__ = [
@@ -261,7 +262,10 @@ async def _launch(
 ) -> BatchItem:  # fmt: skip
     path = Path(item.input_path)
     say(f"{item.item_key}: ingesting {path.name}")
-    source = await ctx.sources.ingest_file(path, IngestOptions())
+    program = await ProgramStore(ctx).get(batch.program_id)
+    confidential = program.confidentiality == "confidential"
+    options = IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm, confidential=confidential))
+    source = await ctx.sources.ingest_file(path, options)
     if source.status != "ready":
         raise ValidationFailed(f"ingest of {path.name} failed: {source.error}")
     analysis = await analysis_worker(ctx).wait(source.source_id, program_id=batch.program_id)

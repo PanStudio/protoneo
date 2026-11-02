@@ -28,7 +28,8 @@ from apps.review.api.uploads import client_name, save_upload, upload_limit
 from apps.review.intake.compliance import ComplianceResult
 from apps.review.intake.submissions import SubmissionStore, create_submission, ensure_compliance
 from apps.review.programs import Submission
-from protoneo.sdk import IngestOptions, KernelContext
+from apps.review.programs.store import ProgramStore
+from protoneo.sdk import IngestOptions, KernelContext, vision_options
 
 __all__ = ["SourceState", "SubmissionView", "submissions_router"]
 
@@ -50,7 +51,12 @@ class SubmissionView(BaseModel):
     """None while a source is still parsing or after a parse failed."""
 
 
-async def _ingest(ctx: KernelContext, uploads: list[UploadFile], fast: bool) -> list[str]:
+async def _ingest(
+    ctx: KernelContext, uploads: list[UploadFile], program_id: str, fast: bool
+) -> list[str]:
+    program = await ProgramStore(ctx).get(program_id)
+    confidential = program.confidentiality == "confidential"
+    vlm = None if fast else vision_options(ctx.lineup, ctx.llm, confidential=confidential)
     ids = []
     for i, upload in enumerate(uploads):
         suffix, title = client_name(upload.filename)
@@ -59,7 +65,7 @@ async def _ingest(ctx: KernelContext, uploads: list[UploadFile], fast: bool) -> 
             path = folder / f"upload{i}{suffix}"
             await save_upload(upload, path, upload_limit())
             row = await ctx.sources.submit_file(
-                path, IngestOptions(fast=fast), title=title or path.name,
+                path, IngestOptions(fast=fast, vlm=vlm), title=title or path.name,
                 on_done=partial(shutil.rmtree, folder, ignore_errors=True),
             )  # fmt: skip
         except BaseException:
@@ -95,7 +101,7 @@ def submissions_router(ctx: KernelContext) -> APIRouter:
                 raise HTTPException(422, "multipart field 'files' needs at least one file")
             title = str(form.get("title") or "") or None
             fast = str(form.get("fast", "")).lower() in ("1", "true", "on", "yes")
-            source_ids = await _ingest(ctx, uploads, fast)
+            source_ids = await _ingest(ctx, uploads, program_id, fast)
         submission = await create_submission(ctx, program_id, source_ids, title=title)
         await analysis_worker(ctx).ensure(submission.source_ids[0])
         return await submission_view(ctx, submission.submission_id)
