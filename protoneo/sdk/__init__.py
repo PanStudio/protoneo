@@ -35,6 +35,7 @@ from protoneo.ledger.views import LedgerView
 from protoneo.llm.lineup import Lineup, ModelBinding
 from protoneo.llm.model_identity import served_model_matches
 from protoneo.llm.types import ChatMessage, JsonSchemaFormat, LLMRequest, LLMResult
+from protoneo.participants.render import check_context_budget, render_retry, render_source
 from protoneo.policy.base import OutputContract, Policy, RenderedPrompt
 from protoneo.policy.generic import GenericPolicy
 from protoneo.probes.metrics import RunMetrics, render_metrics_markdown
@@ -52,14 +53,16 @@ from protoneo.runtime.export import Exporter, ExportResult
 from protoneo.runtime.manifest import AppManifest, UIPlugin
 from protoneo.runtime.record import RunRecord
 from protoneo.sources.parsers import IngestOptions
-from protoneo.sources.verify import verify_quote
+from protoneo.sources.render import span_marker
+from protoneo.sources.verify import SpanLookup, verify_quote
 from protoneo.store import EventRow, TurnRow
-from protoneo.tools.base import Tool, ToolContext, ToolResult, ToolSpec
+from protoneo.tools.base import BuiltinTool, Tool, ToolContext, ToolResult, ToolSpec
 
 __all__: list[str] = [
     "AgendaItem",
     "AppManifest",
     "Budget",
+    "BuiltinTool",
     "Capability",
     "ChatMessage",
     "Citation",
@@ -112,6 +115,7 @@ __all__: list[str] = [
     "SectionSpec",
     "SourceSummary",
     "Span",
+    "SpanLookup",
     "Step",
     "Stop",
     "Tool",
@@ -124,9 +128,13 @@ __all__: list[str] = [
     "UIPlugin",
     "ValidationFailed",
     "build_context",
+    "check_context_budget",
     "now_iso",
     "open_kernel",
     "render_metrics_markdown",
+    "render_retry",
+    "render_source",
     "served_model_matches",
+    "span_marker",
     "verify_quote",
 ]

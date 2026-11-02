@@ -23,6 +23,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from starlette.datastructures import UploadFile
 
+from apps.review.analysis import analysis_worker
 from apps.review.api.uploads import client_name, save_upload, upload_limit
 from apps.review.intake.compliance import ComplianceResult
 from apps.review.intake.submissions import SubmissionStore, create_submission, ensure_compliance
@@ -96,6 +97,7 @@ def submissions_router(ctx: KernelContext) -> APIRouter:
             fast = str(form.get("fast", "")).lower() in ("1", "true", "on", "yes")
             source_ids = await _ingest(ctx, uploads, fast)
         submission = await create_submission(ctx, program_id, source_ids, title=title)
+        await analysis_worker(ctx).ensure(submission.source_ids[0])
         return await submission_view(ctx, submission.submission_id)
 
     @router.get("/submissions/{submission_id}")

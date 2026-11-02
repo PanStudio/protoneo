@@ -5,7 +5,8 @@ kernel context, kept in ``ctx.app_state["review"]``: the router factory and
 ``on_startup`` get the same worker, and ``on_shutdown`` cancels its builds
 and drops it. Nothing is created at import time. The app also offers the
 author report template for the kernel report routes and Markdown and PDF
-exports of that report.
+exports of that report. The paper analysis worker lives beside the report worker under
+its own key, and ``on_startup`` resumes the analyses a stopped server left unfinished.
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ from pathlib import Path
 
 from fastapi import APIRouter
 
+from apps.review.analysis import AnalysisWorker, GraphQueryTool, analysis_worker
+from apps.review.analysis.worker import STATE_KEY as ANALYSIS_KEY
 from apps.review.api import review_router
 from apps.review.batch_runner import BatchRunner
 from apps.review.export import export_markdown, export_pdf
@@ -93,11 +96,17 @@ class ReviewApp:
         scheduled = await self.worker(ctx).start()
         if scheduled:
             log.info("building missing reports for %d run(s)", len(scheduled))
+        resumed = await analysis_worker(ctx).start()
+        if resumed:
+            log.info("resuming the analysis of %d source(s)", len(resumed))
 
     async def shutdown(self, ctx: KernelContext) -> None:
         runner = ctx.app_state.pop("review_batches", None)
         if isinstance(runner, BatchRunner):
             await runner.close()
+        analysis = ctx.app_state.pop(ANALYSIS_KEY, None)
+        if isinstance(analysis, AnalysisWorker):
+            await analysis.close()
         worker = ctx.app_state.pop("review", None)
         if isinstance(worker, ReportWorker):
             await worker.close()
@@ -117,6 +126,7 @@ class ReviewApp:
             ui=UIPlugin(route_prefix="/review", nav_label="Review", icon="document"),
             on_startup=self.startup,
             on_shutdown=self.shutdown,
+            tools=[GraphQueryTool],
             exporters=[_markdown, _pdf],
             report_templates=report_templates,
         )
