@@ -60,6 +60,8 @@ export interface RunInfo {
   lineup: string | null
   /** App-owned spec metadata, passed through unread by the kernel (rule 4). */
   meta: Record<string, unknown>
+  /** Top-level phases in protocol order: a sequence's phases, or the one protocol. */
+  protocolPhases: string[]
 }
 
 export interface TurnRow {
@@ -85,6 +87,19 @@ export interface TurnDetail extends TurnRow {
   transcript: unknown
   /** JSON Schema of the response contract, present for human turns. */
   responseSchema: Record<string, unknown> | null
+  /** What the turn asks of the human, present only while it awaits them. */
+  task: TurnTask | null
+}
+
+export interface TurnTask {
+  turnId: string
+  participantId: string
+  kind: string
+  phase: string
+  label: string
+  instructions: string
+  prompt: string
+  contract: string
 }
 
 export type Verification = 'verified' | 'partially_verified' | 'unverified' | 'uncited' | 'not_applicable' | (string & {})
@@ -223,6 +238,13 @@ export function participantsFromSpec(spec: unknown): Participant[] {
   })
 }
 
+function protocolPhases(spec: unknown): string[] {
+  const protocol = obj(obj(spec).protocol)
+  const phases = list(obj(protocol.params).phases).map((p) => str(obj(p).name)).filter(Boolean)
+  if (phases.length) return phases
+  return protocol.name ? [str(protocol.name)] : []
+}
+
 export function toRunInfo(body: unknown): RunInfo {
   const o = obj(body)
   return {
@@ -242,6 +264,7 @@ export function toRunInfo(body: unknown): RunInfo {
     confidentiality: str(obj(o.spec).confidentiality, 'confidential'),
     lineup: strOrNull(obj(o.spec).lineup),
     meta: obj(obj(o.spec).meta),
+    protocolPhases: protocolPhases(o.spec),
   }
 }
 
@@ -275,6 +298,21 @@ function responseSchema(o: Json): Record<string, unknown> | null {
   return null
 }
 
+function toTurnTask(raw: unknown): TurnTask | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const o = obj(raw)
+  return {
+    turnId: str(o.turn_id),
+    participantId: str(o.participant_id),
+    kind: str(o.kind),
+    phase: str(o.phase),
+    label: str(o.label),
+    instructions: str(o.instructions),
+    prompt: str(o.prompt),
+    contract: str(o.contract),
+  }
+}
+
 export function toTurnDetail(body: unknown): TurnDetail {
   const o = obj(body)
   return {
@@ -283,6 +321,7 @@ export function toTurnDetail(body: unknown): TurnDetail {
     prompt: o.prompt ?? null,
     transcript: o.transcript ?? null,
     responseSchema: responseSchema(o),
+    task: toTurnTask(o.task),
   }
 }
 
@@ -334,13 +373,13 @@ function toCrux(raw: unknown): Crux {
 export function toSnapshot(body: unknown): LedgerSnapshot {
   const o = obj(body)
   const stances: LedgerSnapshot['stances'] = {}
-  for (const [participantId, byCriterion] of Object.entries(obj(o.stances))) {
-    const row: Record<string, CurrentStance> = {}
-    for (const [criterionId, raw] of Object.entries(obj(byCriterion))) {
+  // The server keys by criterion first; every reader here wants the participant first.
+  for (const [criterionId, byParticipant] of Object.entries(obj(o.stances))) {
+    for (const [participantId, raw] of Object.entries(obj(byParticipant))) {
       const s = obj(raw)
+      const row = (stances[participantId] ??= {})
       row[criterionId] = { value: s.value ?? null, confidence: numOrNull(s.confidence), eventId: strOrNull(s.event_id) }
     }
-    stances[participantId] = row
   }
   const openItems: Record<string, string[]> = {}
   for (const [participantId, ids] of Object.entries(obj(o.open_items))) openItems[participantId] = strings(ids)
@@ -394,6 +433,8 @@ export interface InterviewAnswer {
   turnId: string
   participantId: string
   question: string
+  /** The ledger event of the question, once it committed. */
+  questionEventId: string | null
   status: string
   text: string
   citations: LedgerCitation[]
@@ -409,6 +450,7 @@ export function toInterviewAnswer(body: unknown): InterviewAnswer {
     turnId: str(o.turn_id),
     participantId: str(o.participant_id),
     question: str(o.question),
+    questionEventId: strOrNull(o.question_event_id),
     status: str(o.status, 'accepted'),
     text: str(o.text) || str(o.answer),
     citations: list(o.citations).map(toCitation),

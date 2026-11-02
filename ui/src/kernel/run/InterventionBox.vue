@@ -14,7 +14,7 @@ const props = withDefaults(
     participants: readonly Participant[]
     ledger: readonly LedgerEntry[]
     roster: Roster
-    send: (draft: InterventionDraft) => Promise<void>
+    send: (draft: InterventionDraft) => Promise<unknown>
     enabled?: boolean
   }>(),
   { enabled: false },

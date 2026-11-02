@@ -3,6 +3,7 @@
 import { defineStore } from 'pinia'
 import type { components } from '../../../kernel/api/schema'
 import { useKernelServices } from '../../../kernel/services'
+import type { PaperAnalysis, SourceRow, SourceStructure } from '../api'
 
 export type SubmissionView = components['schemas']['SubmissionView']
 export type ComplianceResult = components['schemas']['ComplianceResult']
@@ -36,6 +37,83 @@ export function checkLabel(check: string): string {
 
 export function failedChecks(result: ComplianceResult | null): CheckResult[] {
   return result?.checks.filter((c) => c.status === 'fail') ?? []
+}
+
+export type StageStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped'
+
+export interface IntakeStage {
+  id: 'parse' | 'compliance' | 'claims' | 'graph'
+  label: string
+  status: StageStatus
+  detail: string | null
+  seconds: number | null
+}
+
+/** The analysis can still change on its own, so a launch may want to wait for it. */
+export function analysisOpen(analysis: PaperAnalysis | null): boolean {
+  return analysis?.status === 'waiting' || analysis?.status === 'running'
+}
+
+function parseDetail(source: SourceRow | null): string | null {
+  const p = source?.progress
+  if (!p) return source?.status === 'failed' ? (source.error ?? null) : null
+  const at = Math.min(p.done + 1, p.total)
+  if (p.stage === 'figures') return `Describing figure ${at} of ${p.total}`
+  if (p.stage === 'equations') return `Reading equation ${at} of ${p.total}`
+  return 'Reading the file'
+}
+
+function parseStage(source: SourceRow | null): IntakeStage {
+  const seconds = source?.meta.parse_seconds
+  const status: StageStatus = source?.status === 'ready' ? 'done' : source?.status === 'failed' ? 'failed' : source?.status === 'parsing' ? 'running' : 'pending'
+  return { id: 'parse', label: 'Parse', status, detail: parseDetail(source), seconds: status === 'done' && typeof seconds === 'number' ? seconds : null }
+}
+
+function complianceStage(view: SubmissionView, source: SourceRow | null): IntakeStage {
+  const failed = failedChecks(view.compliance).length
+  const detail = failed === 0 ? null : failed === 1 ? '1 check failed' : `${failed} checks failed`
+  if (view.compliance) return { id: 'compliance', label: 'Compliance', status: 'done', detail, seconds: null }
+  return { id: 'compliance', label: 'Compliance', status: source?.status === 'ready' ? 'running' : 'pending', detail: null, seconds: null }
+}
+
+function analysisStage(id: 'claims' | 'graph', label: string, analysis: PaperAnalysis | null): IntakeStage {
+  const s = analysis?.stages.find((x) => x.id === id)
+  const status = s?.status ?? 'pending'
+  // A failed stage's words appear once, in the failure line under the stages.
+  return { id, label, status, detail: status === 'skipped' ? (s?.detail ?? null) : null, seconds: s?.seconds ?? null }
+}
+
+export function intakeStages(view: SubmissionView, source: SourceRow | null, analysis: PaperAnalysis | null): IntakeStage[] {
+  return [parseStage(source), complianceStage(view, source), analysisStage('claims', 'Claims', analysis), analysisStage('graph', 'Graph', analysis)]
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+/** One line of what intake found. A figure counts as described only if it was. */
+export function intakeCounts(structure: SourceStructure, analysis: PaperAnalysis): string {
+  const figures = structure.objects.filter((o) => o.kind === 'figure')
+  const described = figures.filter((o) => o.status === 'described').length
+  const flagged = structure.references.filter((r) => r.flags.length > 0).length
+  const nodes = (type: string) => analysis.nodes.filter((n) => n.type === type).length
+  const built = analysis.stages.every((s) => s.status === 'done')
+  return [
+    figures.length ? `${described} of ${plural(figures.length, 'figure')} described` : 'No figures',
+    plural(structure.objects.filter((o) => o.kind === 'table').length, 'table'),
+    `${plural(structure.references.length, 'reference')}, ${flagged} flagged`,
+    ...(built ? [plural(nodes('claim'), 'claim'), plural(nodes('method'), 'method')] : []),
+  ].join(', ')
+}
+
+/** Why the analysis failed, in plain words: the stage it stopped at and the cause without its exception name. */
+export function analysisFailure(analysis: PaperAnalysis | null, source: SourceRow | null): string | null {
+  if (analysis?.status !== 'failed') return null
+  if (source?.status === 'failed') return 'The analysis could not run because the file could not be read.'
+  const stage = analysis.stages.find((s) => s.status === 'failed')
+  const cause = (stage?.detail ?? analysis.error ?? '').replace(/^\w+: (?:[A-Z]\w+: )?/, '')
+  const what = stage?.id === 'graph' ? 'The graph could not be built' : 'The claims could not be read'
+  return cause ? `${what}: ${cause}` : `${what}.`
 }
 
 export const useIntakeStore = defineStore('app-review-intake', () => {

@@ -1,5 +1,13 @@
 // Shapes of the review app API (/api/v1/apps/review) and the one place that
 // maps server bodies onto them.
+import type { components } from '../../kernel/api/schema'
+
+/** The analysis of one source: stages, nodes and edges. Its stages drive the intake view. */
+export type PaperAnalysis = components['schemas']['PaperAnalysis']
+export type AnalysisStage = components['schemas']['AnalysisStage']
+export type SourceRow = components['schemas']['SourceOut']
+export type SourceStructure = components['schemas']['SourceStructure']
+export type GateId = 'assessments' | 'cruxes'
 
 export type JobRole = 'author' | 'advisor' | 'reviewer' | 'organizer' | 'instructor'
 

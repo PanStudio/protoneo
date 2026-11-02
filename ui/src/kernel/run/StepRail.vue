@@ -86,7 +86,10 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
-  text-transform: capitalize;
+}
+
+.head b::first-letter {
+  text-transform: uppercase;
 }
 
 .n {

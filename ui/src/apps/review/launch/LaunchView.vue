@@ -12,10 +12,11 @@ import { useSourcesStore } from '../../../kernel/stores/sources'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
-import { needsPolicyAck, ROLES, type Casting, type JobRole, type PolicyAck, type PolicyWarning } from '../api'
+import { needsPolicyAck, ROLES, type Casting, type GateId, type JobRole, type PaperAnalysis, type PolicyAck, type PolicyWarning } from '../api'
+import ChairOptions from '../chair/ChairOptions.vue'
 import { kindLabel } from '../format'
 import SubmissionIntake from '../intake/SubmissionIntake.vue'
-import { failedChecks, intakeState, type SubmissionView } from '../intake/submissions'
+import { analysisOpen, failedChecks, intakeState, type SubmissionView } from '../intake/submissions'
 import { useReviewStore } from '../store'
 import CastingPreview from './CastingPreview.vue'
 import LaunchSummary from './LaunchSummary.vue'
@@ -37,6 +38,10 @@ const programId = ref(typeof route.query.program === 'string' ? route.query.prog
 const role = ref<JobRole>('author')
 const title = ref('')
 const panels = ref(1)
+const chair = ref(true)
+const gates = ref<GateId[]>(['assessments', 'cruxes'])
+const analysis = shallowRef<PaperAnalysis | null>(null)
+const skipAnalysis = ref(false)
 const casting = shallowRef<Casting | null>(null)
 const castingError = ref<string | null>(null)
 const castingLoading = ref(false)
@@ -63,6 +68,15 @@ const blocker = computed(() => {
   return null
 })
 
+const chaired = computed(() => chair.value && panels.value === 1)
+const chairLine = computed(() => {
+  if (panels.value > 1) return 'No chair on an ensemble'
+  if (!chair.value) return 'No chair, runs to the end'
+  const n = gates.value.length
+  return n === 0 ? 'You, with no stops' : n === 1 ? 'You, with one stop' : `You, with ${n} stops`
+})
+const analysisHold = computed(() => mode.value === 'upload' && ready.value && !skipAnalysis.value && analysisOpen(analysis.value))
+
 const summaryLine = computed(() => {
   if (mode.value === 'upload') {
     const s = submission.value
@@ -73,9 +87,15 @@ const summaryLine = computed(() => {
 const defaultTitle = computed(() => (mode.value === 'upload' ? (submission.value?.submission.title ?? null) : chosen.value.length === 1 ? chosen.value[0]!.title : null))
 const notes = computed(() => {
   const failed = mode.value === 'upload' && ready.value ? failedChecks(submission.value!.compliance) : []
-  if (!failed.length) return []
-  const names = failed.length === 1 ? 'One compliance check' : `${failed.length} compliance checks`
-  return [`${names} failed. You can still start the review; the panel will see the submission as it is.`]
+  const out: string[] = []
+  if (failed.length) {
+    const names = failed.length === 1 ? 'One compliance check' : `${failed.length} compliance checks`
+    out.push(`${names} failed. You can still start the review; the panel will see the submission as it is.`)
+  }
+  if (mode.value === 'upload' && ready.value && analysis.value?.status === 'failed') {
+    out.push('The analysis of this submission failed. You can retry it or start without it; panelists then have no claims map or graph to query.')
+  }
+  return out
 })
 
 onMounted(() => {
@@ -89,6 +109,8 @@ watch([programId, () => submission.value?.submission.submission_id], ([pid, sid]
   const query = { ...route.query, program: pid || undefined, submission: sid || undefined }
   if (query.program !== route.query.program || query.submission !== route.query.submission) void router.replace({ query })
 })
+
+watch(() => submission.value?.submission.submission_id, () => (skipAnalysis.value = false))
 
 watch(
   programId,
@@ -109,7 +131,7 @@ watch(
 )
 
 async function start(): Promise<void> {
-  if (blocker.value || launching.value) return
+  if (blocker.value || analysisHold.value || launching.value) return
   if (ack.value.needed) {
     warning.value = await review.policyWarning()
     return
@@ -121,7 +143,7 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
   warning.value = null
   launching.value = true
   failure.value = null
-  const base = { programId: programId.value, role: role.value, policyAck, panels: panels.value }
+  const base = { programId: programId.value, role: role.value, policyAck, panels: panels.value, chair: chaired.value, gates: chaired.value ? gates.value : [] }
   const named = title.value.trim() || undefined
   try {
     if (mode.value === 'upload') {
@@ -178,7 +200,7 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
               <span class="col"><b>Already uploaded</b><span class="pn-faint">Review sources from the library, without a compliance check.</span></span>
             </label>
           </div>
-          <SubmissionIntake v-show="mode === 'upload'" v-model="submission" :program-id="programId" :program-name="program?.name ?? ''" :restore-id="restoreId" />
+          <SubmissionIntake v-show="mode === 'upload'" v-model="submission" v-model:analysis="analysis" :program-id="programId" :program-name="program?.name ?? ''" :restore-id="restoreId" />
           <LibraryPicker v-if="mode === 'library'" v-model="sourceIds" />
         </section>
 
@@ -197,13 +219,14 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
           <p v-if="!programId" class="pn-faint">Choose a program to see who will review and on which models.</p>
           <CastingPreview v-else :casting="casting" :error="castingError" :loading="castingLoading" />
           <PanelCount v-model="panels" />
+          <ChairOptions v-model:chair="chair" v-model:gates="gates" :panels="panels" />
         </section>
       </div>
 
       <aside class="summary">
         <LaunchSummary
           v-model:title="title" :submission="summaryLine" :program="program?.name ?? 'None chosen'" :role="ROLES.find((r) => r.id === role)?.label ?? role"
-          :count="count" :panels="panels" :default-title="defaultTitle" :blocker="blocker" :notes="notes" :failure="failure" :ack="ack.needed" :launching="launching" @start="start"
+          :count="count" :panels="panels" :chair="chairLine" :default-title="defaultTitle" :blocker="blocker" :analysis-hold="analysisHold" :notes="notes" :failure="failure" :ack="ack.needed" :launching="launching" @start="start" @skip-analysis="skipAnalysis = true"
         />
       </aside>
     </div>

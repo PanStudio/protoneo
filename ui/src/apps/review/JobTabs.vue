@@ -53,7 +53,7 @@ provideRecord({
     @watch="$emit('watch')"
     @status="$emit('status')"
   />
-  <div v-else-if="tab === 'run'" class="pad"><RunConsole :run-id="job.runId" @status="$emit('status')" @citation="openCitation" /></div>
+  <div v-else-if="tab === 'run'" class="pad"><RunConsole :run-id="job.runId" interventions gates-elsewhere @status="$emit('status')" @citation="openCitation" /></div>
   <div v-else-if="tab === 'record'" class="pad">
     <RecordExplorer :run="run" :focus="typeof route.query.event === 'string' ? route.query.event : null" @citation="openCitation" />
   </div>

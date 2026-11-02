@@ -35,8 +35,10 @@ const props = withDefaults(
     interventions?: boolean
     /** Show the full ledger table under the console. */
     ledger?: boolean
+    /** The embedding page answers gate turns itself, so the console does not offer them. */
+    gatesElsewhere?: boolean
   }>(),
-  { live: true, controls: true, interventions: false, ledger: false },
+  { live: true, controls: true, interventions: false, ledger: false, gatesElsewhere: false },
 )
 const emit = defineEmits<{
   status: [status: string]
@@ -110,6 +112,7 @@ async function openTurn(turnId: string): Promise<void> {
 
 const waitingIds = computed(() => new Set(s.value.awaitingHuman.map((t) => t.turnId)))
 const clerk = computed(() => hasClerk(s.value.participants))
+const humanTurns = computed(() => s.value.awaitingHuman.filter((t) => !(props.gatesElsewhere && t.phase === 'gate')))
 
 function act(action: RunAction): void {
   void s.value.control(action)
@@ -139,7 +142,7 @@ function selectEvent(eventId: string): void {
     <p v-if="s.actionError" class="pn-error" role="alert">{{ s.actionError.message }}</p>
 
     <HumanTurnPanel
-      v-for="turn in s.awaitingHuman"
+      v-for="turn in humanTurns"
       :key="turn.turnId"
       :turn-id="turn.turnId"
       :who="people.label(turn.participantId)"
@@ -227,7 +230,10 @@ function selectEvent(eventId: string): void {
 
 .phase {
   font-weight: 600;
-  text-transform: capitalize;
+}
+
+.phase::first-letter {
+  text-transform: uppercase;
 }
 
 .grow {
