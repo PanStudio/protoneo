@@ -1,5 +1,5 @@
 // Settings that have a v0.3 consumer (rule 15): model-server endpoints for
-// discovery, the vision endpoint for figure description, lineups, and the
+// discovery, lineups, and the
 // subscription login. Secrets come back masked and are echoed back masked;
 // the server restores them.
 import { defineStore } from 'pinia'
@@ -12,18 +12,6 @@ import type { LoadStatus } from './apps'
 export type LineupSummary = components['schemas']['LineupSummary']
 export type LoginStart = components['schemas']['LoginStart']
 export type LoginStatus = components['schemas']['LoginStatus']
-export type VlmTestResult = components['schemas']['VlmTestResult']
-
-export interface VisionSettings {
-  enabled: boolean
-  url: string
-  model: string
-  prompt: string
-  temperature: number
-  top_p: number
-  timeout: number
-  concurrency: number
-}
 
 export interface EndpointSetting {
   id: string
@@ -68,29 +56,11 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  function vision(): VisionSettings {
-    const v = (raw.value.vlm_endpoint ?? {}) as Partial<VisionSettings>
-    return {
-      enabled: v.enabled === true,
-      url: v.url ?? '',
-      model: v.model ?? '',
-      prompt: v.prompt ?? '',
-      temperature: v.temperature ?? 0.1,
-      top_p: v.top_p ?? 0.9,
-      timeout: v.timeout ?? 120,
-      concurrency: v.concurrency ?? 1,
-    }
-  }
-
   function endpoints(): { localhost: EndpointSetting[]; lan: EndpointSetting[] } {
     return {
       localhost: (raw.value.localhost_endpoints ?? []) as EndpointSetting[],
       lan: (raw.value.lan_endpoints ?? []) as EndpointSetting[],
     }
-  }
-
-  function testVision(v: Pick<VisionSettings, 'url' | 'model' | 'prompt'>): Promise<VlmTestResult> {
-    return api.post('/api/v1/settings/vlm/test', { body: { url: v.url || null, model: v.model || null, prompt: v.prompt || null } })
   }
 
   function startLogin(provider: string): Promise<LoginStart> {
@@ -109,5 +79,5 @@ export const useSettingsStore = defineStore('settings', () => {
     await api.post('/api/v1/providers/{name}/logout', { path: { name: provider } })
   }
 
-  return { raw, lineups, status, error, saving, load, save, vision, endpoints, testVision, startLogin, completeLogin, loginStatus, logout }
+  return { raw, lineups, status, error, saving, load, save, endpoints, startLogin, completeLogin, loginStatus, logout }
 })
