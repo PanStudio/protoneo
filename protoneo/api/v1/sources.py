@@ -39,6 +39,7 @@ from protoneo.runtime.context import KernelContext
 from protoneo.sources.latex import latex_files
 from protoneo.sources.parsers import DOCLING_FORMATS, IngestOptions, detect_format
 from protoneo.sources.segment import row_to_span
+from protoneo.sources.structure import build_structure
 
 __all__ = ["MAX_UPLOAD_ENV", "max_upload_bytes", "sources_router"]
 
@@ -234,8 +235,9 @@ def sources_router(ctx: KernelContext) -> APIRouter:
     @router.get("/sources/{id}/structure")
     async def structure(source_id: SourceId) -> SourceStructure:
         """The source's outline, objects and references, derived from its spans."""
-        await ctx.sources.get(source_id)
-        return SourceStructure(source_id=source_id)
+        row = await ctx.sources.get(source_id)
+        spans = await ctx.sources.spans(source_id)
+        return build_structure(source_id, spans, row.meta.get("crops", {}))
 
     @router.get(
         "/sources/{id}/figures/{span_id}/image",

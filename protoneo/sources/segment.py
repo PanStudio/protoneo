@@ -25,6 +25,10 @@ from protoneo.core.spec import Locator, Span
 from protoneo.store import SpanRow
 
 __all__ = [
+    "EQUATION_DECODED",
+    "EQUATION_PLACEHOLDER",
+    "FIGURE_DESCRIBED",
+    "FIGURE_PLACEHOLDER",
     "SPAN_KINDS",
     "SPAN_SEPARATOR",
     "Segment",
@@ -46,6 +50,10 @@ SPAN_KINDS = frozenset(
     }
 )  # fmt: skip
 SPAN_SEPARATOR = "\n\n"
+FIGURE_PLACEHOLDER = "[Figure not described]"
+FIGURE_DESCRIBED = "[Figure description]"
+EQUATION_PLACEHOLDER = "[Equation not decoded]"
+EQUATION_DECODED = "[Equation]"
 
 _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -248,7 +256,7 @@ def _docling_text(item: Any, doc: Any, kind: str, picture_text: Callable[[Any], 
     if kind == "code" and text:
         return f"```\n{text}\n```"
     if kind == "equation" and not text:
-        return "[Equation not decoded]"
+        return EQUATION_PLACEHOLDER
     return text
 
 
