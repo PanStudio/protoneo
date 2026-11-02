@@ -8,11 +8,14 @@ import { ACCEPTED_EXTENSIONS, isAccepted } from '../../../kernel/stores/sources'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PIcon from '../../../kernel/ui/PIcon.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
+import type { PaperAnalysis } from '../api'
 import CompliancePanel from './CompliancePanel.vue'
+import IntakeProgress from './IntakeProgress.vue'
 import { intakeState, useIntakeStore, type SubmissionView } from './submissions'
 
 const props = defineProps<{ programId: string; programName: string; restoreId?: string | null }>()
 const view = defineModel<SubmissionView | null>({ required: true })
+const analysis = defineModel<PaperAnalysis | null>('analysis', { required: true })
 const intake = useIntakeStore()
 
 const files = ref<File[]>([])
@@ -46,6 +49,7 @@ function remove(i: number): void {
 function reset(): void {
   generation++
   view.value = null
+  analysis.value = null
   failure.value = null
 }
 
@@ -113,6 +117,8 @@ onBeforeUnmount(() => generation++)
     <p v-if="failure" class="bad" role="alert">{{ failure }}</p>
     <p v-if="view && !files.length" class="pn-muted restored">Submission <b>{{ view.submission.title }}</b>, {{ view.sources.length }} {{ view.sources.length === 1 ? 'file' : 'files' }}, uploaded earlier. Add files above to replace it.</p>
     <p v-if="view && stale" class="warn">These files were checked against another program. {{ files.length ? `Check them again for ${programName}` : 'Upload them again for this program' }} before you start.</p>
+
+    <IntakeProgress v-if="view" v-model:analysis="analysis" :view="view" />
 
     <template v-if="view && state">
       <div v-if="state.kind === 'parsing'" class="progress">

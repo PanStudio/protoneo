@@ -22,6 +22,7 @@ test('launch a review, read the report, export it', async ({ page }) => {
   await page.getByText('Pre-submission self-check').click()
   await submit(page)
   await expect(page.locator('.cast .seat').first()).toBeVisible()
+  await page.getByLabel('Chair this review').uncheck()
   await page.getByRole('button', { name: 'Start review' }).click()
 
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
@@ -78,6 +79,7 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   await page.getByText('Synthetic venue').click()
   await page.locator('input[name=role][value=reviewer]').check()
   await submit(page)
+  await page.getByLabel('Chair this review').uncheck()
   await page.getByRole('button', { name: 'Start review' }).click()
   await page.getByText('I have read this').click()
   await page.getByRole('button', { name: 'Acknowledge and start' }).click()
@@ -112,4 +114,55 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   expect(lines).toContain(rating)
   expect(lines.filter((l) => MERIT.includes(l))).toEqual([rating])
   expect(lines).toContain('2. Expert')
+})
+
+// The chaired path (D-31): the run holds at both gates, a panelist's question to the
+// chair can be answered, a question to a panelist reopens the debate, the gate comes
+// back after the answer, and a reload at a gate lands on the same gate.
+test('chair a review through both gates', async ({ page }) => {
+  await page.goto('/review/new?token=smoke-token')
+  await page.getByText('Adaptive venue', { exact: false }).first().click()
+  await submit(page)
+  await expect(page.getByLabel('Intake progress').getByText('Graph')).toBeVisible()
+  await expect(page.getByLabel('Intake progress').getByText(/\d+ references?, \d+ flagged/)).toBeVisible()
+  await expect(page.getByLabel('Chair this review')).toBeChecked()
+  await page.getByRole('button', { name: 'Start review' }).click()
+
+  const bar = page.getByRole('region', { name: 'Chair' })
+  await expect(bar.getByRole('heading', { name: 'The independent assessments are in' })).toBeVisible({ timeout: 60_000 })
+  await expect(bar.getByText('Waiting for you')).toBeVisible()
+  await expect(bar.getByText('None of your items are open.')).toBeVisible()
+
+  await page.reload()
+  await expect(bar.getByRole('heading', { name: 'The independent assessments are in' })).toBeVisible({ timeout: 30_000 })
+  await bar.getByRole('button', { name: 'Continue to debate' }).click()
+
+  await expect(bar.getByRole('heading', { name: 'The debate has settled what it can' })).toBeVisible({ timeout: 60_000 })
+  await bar.getByRole('button', { name: /1 panelist question is waiting/ }).click()
+  await bar.getByRole('button', { name: 'Answer', exact: true }).click()
+  await bar.getByRole('textbox', { name: 'Your answer' }).fill('Yes, that workload is in scope.')
+  await bar.getByRole('button', { name: 'Send answer' }).click()
+  await expect(bar.getByText('It goes to the panel when you continue.')).toBeVisible()
+  await expect(bar.getByRole('button', { name: /panelist question/ })).toHaveCount(0)
+  await expect(bar.getByRole('button', { name: 'Continue to synthesis' })).toBeVisible()
+
+  await page.reload()
+  await expect(bar.getByRole('heading', { name: 'The debate has settled what it can' })).toBeVisible({ timeout: 30_000 })
+
+  await page.getByRole('tab', { name: 'Deliberation' }).click()
+  const box = page.getByRole('region', { name: 'Intervene' })
+  await box.getByText('Question', { exact: true }).click()
+  await box.getByLabel('Intervention text').fill('Does this hold for the larger runs?')
+  await box.locator('.to label').first().click()
+  await box.getByRole('button', { name: 'Send question' }).click()
+  await expect(bar.getByText('1 of your items goes to the panel.')).toBeVisible()
+
+  await bar.getByRole('button', { name: 'Send to the panel' }).click()
+  await expect(bar.getByRole('heading', { name: 'The debate has settled what it can' })).toBeVisible({ timeout: 60_000 })
+  await expect(bar.getByText('None of your items are open.')).toBeVisible()
+  await expect(page.getByText("As the source states, on the chair's item.").first()).toBeVisible()
+
+  await bar.getByRole('button', { name: 'Continue to synthesis' }).click()
+  await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
+  await expect(bar.getByRole('heading')).toHaveCount(0)
 })

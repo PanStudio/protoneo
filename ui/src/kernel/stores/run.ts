@@ -228,8 +228,9 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     void refreshTurns()
   }
 
-  async function intervene(draft: InterventionDraft): Promise<void> {
-    await api.post('/api/v1/runs/{id}/interventions', {
+  /** Records the intervention and returns the event with the kernel's citation check. */
+  async function intervene(draft: InterventionDraft): Promise<LedgerEntry> {
+    const body = await api.post('/api/v1/runs/{id}/interventions', {
       path: { id: runId },
       body: {
         text: draft.text,
@@ -241,6 +242,7 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
       },
     })
     void refreshLedger()
+    return toLedgerEntry(body)
   }
 
   async function interview(req: {

@@ -6,6 +6,7 @@ import type { CitationSelection, LedgerEntry } from './adapters'
 import { statusLabel, statusTone, type Roster } from './display'
 import type { TimelineStep } from './feed'
 import TurnCard from './TurnCard.vue'
+import { phaseName } from './speaking'
 
 const props = defineProps<{
   steps: readonly TimelineStep[]
@@ -28,11 +29,6 @@ function toggle(step: TimelineStep): void {
   toggled[step.stepIndex] = !isOpen(step)
 }
 
-function phaseOf(step: TimelineStep): string {
-  // "sequence/1:moderated_debate" names the protocol path; the last part is the phase.
-  const last = step.protocolPath.split('/').pop() ?? ''
-  return last.includes(':') ? last.slice(last.indexOf(':') + 1).replace(/_/g, ' ') : last
-}
 
 function tally(step: TimelineStep): string {
   const counts = new Map<string, number>()
@@ -49,7 +45,7 @@ function tally(step: TimelineStep): string {
         <button type="button" class="step-head" :aria-expanded="isOpen(step)" @click="toggle(step)">
           <span class="chevron" :class="{ open: isOpen(step) }" aria-hidden="true">›</span>
           <span class="index">Step {{ step.stepIndex + 1 }}</span>
-          <span v-if="phaseOf(step)" class="phase">{{ phaseOf(step) }}</span>
+          <span v-if="phaseName(step)" class="phase">{{ phaseName(step) }}</span>
           <span class="pn-badge" :data-tone="statusTone(step.status)">{{ statusLabel(step.status) }}</span>
           <span class="tally">{{ tally(step) }}</span>
         </button>
@@ -123,7 +119,11 @@ function tally(step: TimelineStep): string {
 }
 
 .phase {
-  text-transform: capitalize;
+  display: inline-block;
+}
+
+.phase::first-letter {
+  text-transform: uppercase;
 }
 
 .tally {

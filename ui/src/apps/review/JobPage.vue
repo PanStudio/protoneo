@@ -16,6 +16,7 @@ import PStatus from '../../kernel/ui/PStatus.vue'
 import PTabs from '../../kernel/ui/PTabs.vue'
 import { formatDuration, formatWhen } from '../../kernel/ui/status'
 import type { Job } from './api'
+import ChairBar from './chair/ChairBar.vue'
 import FormExportDialog from './export/FormExportDialog.vue'
 import JobTabs from './JobTabs.vue'
 import { jobStatus, roleLabel } from './format'
@@ -128,6 +129,7 @@ onBeforeUnmount(() => {
     <PEmpty v-if="failure && !job" title="Could not load this review" tone="bad" icon="alert" class="pad">{{ failure }}</PEmpty>
     <PSkeleton v-else-if="!job || !run" :lines="8" class="pad" />
     <template v-else>
+      <ChairBar :run="run" />
       <p v-if="failure" class="banner bad" role="alert">{{ failure }}</p>
       <p v-if="job.runError" class="banner bad" role="alert">The run failed: {{ job.runError }}</p>
       <JobTabs

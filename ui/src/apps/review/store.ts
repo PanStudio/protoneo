@@ -10,11 +10,15 @@ import {
   toPolicyWarning,
   toProgram,
   type Casting,
+  type GateId,
   type Job,
   type JobRole,
+  type PaperAnalysis,
   type PolicyAck,
   type PolicyWarning,
   type ProgramSummary,
+  type SourceRow,
+  type SourceStructure,
 } from './api'
 
 export interface LaunchInput {
@@ -29,7 +33,7 @@ export interface LaunchInput {
   panels?: number
   /** Seat the user as chair (D-31). An ensemble takes neither this nor gates. */
   chair?: boolean
-  gates?: ('assessments' | 'cruxes')[]
+  gates?: GateId[]
 }
 
 export const useReviewStore = defineStore('app-review', () => {
@@ -107,5 +111,22 @@ export const useReviewStore = defineStore('app-review', () => {
     )
   }
 
-  return { programs, jobs, warning, loading, error, loadPrograms, loadJobs, casting, policyWarning, launch, getJob, rebuildReport }
+  function analysis(sourceId: string): Promise<PaperAnalysis> {
+    return api.get('/api/v1/apps/review/sources/{source_id}/analysis', { path: { source_id: sourceId } })
+  }
+
+  /** Starts the analysis, or retries a failed one. A running or finished one stays as it is. */
+  function startAnalysis(sourceId: string): Promise<PaperAnalysis> {
+    return api.post('/api/v1/apps/review/sources/{source_id}/analysis', { path: { source_id: sourceId } })
+  }
+
+  function source(sourceId: string): Promise<SourceRow> {
+    return api.get('/api/v1/sources/{id}', { path: { id: sourceId } })
+  }
+
+  function structure(sourceId: string): Promise<SourceStructure> {
+    return api.get('/api/v1/sources/{id}/structure', { path: { id: sourceId } })
+  }
+
+  return { programs, jobs, warning, loading, error, loadPrograms, loadJobs, casting, policyWarning, launch, getJob, rebuildReport, analysis, startAnalysis, source, structure }
 })

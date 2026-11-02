@@ -17,6 +17,7 @@ const ASKING = new Set(['challenge', 'question', 'correction'])
 
 export function phaseName(step: TimelineStep): string {
   const last = step.protocolPath.split('/').pop() ?? ''
+  if (last === 'human_gate' || last.endsWith(':human_gate')) return "chair's gate"
   return (last.includes(':') ? last.slice(last.indexOf(':') + 1) : last).replace(/_/g, ' ')
 }
 
