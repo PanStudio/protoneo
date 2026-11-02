@@ -373,13 +373,13 @@ function toCrux(raw: unknown): Crux {
 export function toSnapshot(body: unknown): LedgerSnapshot {
   const o = obj(body)
   const stances: LedgerSnapshot['stances'] = {}
-  for (const [participantId, byCriterion] of Object.entries(obj(o.stances))) {
-    const row: Record<string, CurrentStance> = {}
-    for (const [criterionId, raw] of Object.entries(obj(byCriterion))) {
+  // The server keys by criterion first; every reader here wants the participant first.
+  for (const [criterionId, byParticipant] of Object.entries(obj(o.stances))) {
+    for (const [participantId, raw] of Object.entries(obj(byParticipant))) {
       const s = obj(raw)
+      const row = (stances[participantId] ??= {})
       row[criterionId] = { value: s.value ?? null, confidence: numOrNull(s.confidence), eventId: strOrNull(s.event_id) }
     }
-    stances[participantId] = row
   }
   const openItems: Record<string, string[]> = {}
   for (const [participantId, ids] of Object.entries(obj(o.open_items))) openItems[participantId] = strings(ids)

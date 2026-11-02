@@ -130,7 +130,7 @@ test('chair a review through both gates', async ({ page }) => {
 
   const bar = page.getByRole('region', { name: 'Chair' })
   await expect(bar.getByRole('heading', { name: 'The independent assessments are in' })).toBeVisible({ timeout: 60_000 })
-  await expect(bar.getByText('Waiting for you')).toBeVisible()
+  await expect(bar.getByText('Waiting for you', { exact: true })).toBeVisible()
   await expect(bar.getByText('None of your items are open.')).toBeVisible()
 
   await page.reload()

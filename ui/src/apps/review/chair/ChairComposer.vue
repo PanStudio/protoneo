@@ -107,7 +107,7 @@ function setAddressee(id: string, on: boolean): void {
 }
 
 async function ask(): Promise<void> {
-  const result = await props.run.interview({ participantId: panelist.value, question: text.value.trim(), passages: citations.value })
+  const result = await props.run.interview({ participantId: panelist.value, question: text.value.trim(), about: props.target?.eventId, passages: citations.value })
   answer.value = result
   text.value = ''
   await props.run.refreshLedger()
