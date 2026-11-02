@@ -126,7 +126,7 @@ function reveal(spanId: string): void {
 
 function goHeading(spanId: string): void {
   if (layout.value !== 'wide') navOpen.value = false
-  focus.value = spanId
+  onSpan(spanId)
   void scrollTo(spanId, 'start')
 }
 

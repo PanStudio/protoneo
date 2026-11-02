@@ -100,6 +100,7 @@ export interface DecisionBrief {
 
 export interface Job {
   jobId: string
+  submissionId: string
   programId: string
   role: string
   runId: string
@@ -193,6 +194,7 @@ export function toJob(raw: unknown): Job {
   const r = o.report ? obj(o.report) : null
   return {
     jobId: str(o.job_id),
+    submissionId: str(o.submission_id),
     programId: str(o.program_id),
     role: str(o.role),
     runId: str(o.run_id),
