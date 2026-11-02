@@ -162,6 +162,7 @@ roles:
   synthesizer: big
   report_writer: big
   fast_structured: light
+  analysis: fast
 phase_order: [panel, "swap:dyn->big", synthesize, report]
 """
 
@@ -319,7 +320,62 @@ def _ask_chair(req: LLMRequest, pid: str) -> list[dict[str, Any]]:
              "evidence": _evidence(req, 6)}]  # fmt: skip
 
 
+def _anchors(req: LLMRequest) -> list[list[dict[str, str]]]:
+    """One evidence list per span of the source shown, skipping the shortest spans."""
+    spans = [(m, t) for m, t in _SPAN.findall(_prompt(req)) if len(t.split()) >= 6]
+    return [[{"span": m, "quote": " ".join(t.split()[:6])}] for m, t in spans]
+
+
+def _analysis_nodes(req: LLMRequest, entries: list[tuple[str, str, str]]) -> list[dict[str, Any]]:
+    anchors = _anchors(req)
+    return [
+        {"id": local, "type": kind, "label": label, "detail": "",
+         "evidence": anchors[i % len(anchors)]}
+        for i, (local, kind, label) in enumerate(entries)
+    ] if anchors else []  # fmt: skip
+
+
+def analysis_claims(req: LLMRequest) -> dict[str, Any]:
+    """A claims map whose every quote is text the prompt shows, so it verifies."""
+    nodes = _analysis_nodes(req, [
+        ("c1", "contribution", "The main contribution"), ("c2", "claim", "The headline claim"),
+        ("c3", "limitation", "A stated limitation"), ("c4", "assumption", "A stated assumption"),
+    ])  # fmt: skip
+    edges = [
+        {"source": "c1", "target": "c2", "type": "supports"},
+        {"source": "c3", "target": "c2", "type": "limits"},
+        {"source": "c2", "target": "c4", "type": "assumes"},
+    ]
+    return {"nodes": nodes, "edges": edges if nodes else []}
+
+
+_KNOWN_CLAIM = re.compile(r"^(n\d+) \| claim \| ", re.M)
+
+
+def analysis_graph(req: LLMRequest) -> dict[str, Any]:
+    """Methods and evaluation linked among themselves and to the first claim listed."""
+    nodes = _analysis_nodes(req, [
+        ("m1", "method", "The method"), ("w1", "workload", "The workload"),
+        ("k1", "metric", "The metric"), ("b1", "baseline", "The baseline"),
+        ("r1", "result", "The result"),
+    ])  # fmt: skip
+    edges = [
+        {"source": "m1", "target": "w1", "type": "evaluated_on"},
+        {"source": "r1", "target": "k1", "type": "measured_by"},
+        {"source": "m1", "target": "b1", "type": "compared_to"},
+        {"source": "m1", "target": "r1", "type": "produces"},
+    ]
+    claim = _KNOWN_CLAIM.search(_prompt(req))
+    if claim:
+        edges.append({"source": "r1", "target": claim.group(1), "type": "supports"})
+    return {"nodes": nodes, "edges": edges if nodes else []}
+
+
 def review_respond(req: LLMRequest) -> dict[str, Any]:
+    if req.tags["kind"] == "analysis_claims":
+        return analysis_claims(req)
+    if req.tags["kind"] == "analysis_graph":
+        return analysis_graph(req)
     if req.tags["kind"] == "program_import":
         return import_mapping(req)
     if req.tags["kind"] == "clerk":

@@ -374,6 +374,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/review/sources/{source_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analysis */
+        get: operations["get_analysis_api_v1_apps_review_sources__source_id__analysis_get"];
+        put?: never;
+        /** Start Analysis */
+        post: operations["start_analysis_api_v1_apps_review_sources__source_id__analysis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/submissions/{submission_id}": {
         parameters: {
             query?: never;
@@ -1449,6 +1467,74 @@ export interface components {
             run_id: string;
             /** Status */
             status: string;
+        };
+        /** AnalysisCitation */
+        AnalysisCitation: {
+            /** Quote */
+            quote: string;
+            /** Span Id */
+            span_id: string;
+            /**
+             * Verification
+             * @enum {string}
+             */
+            verification: "verified" | "unverified";
+        };
+        /** AnalysisEdge */
+        AnalysisEdge: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "supports" | "evaluated_on" | "measured_by" | "compared_to" | "produces" | "limits" | "assumes";
+        };
+        /** AnalysisNode */
+        AnalysisNode: {
+            /** Citations */
+            citations: components["schemas"]["AnalysisCitation"][];
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Label */
+            label: string;
+            /** Node Id */
+            node_id: string;
+            /** Page */
+            page: number | null;
+            /** Section */
+            section: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "contribution" | "claim" | "method" | "workload" | "metric" | "baseline" | "result" | "limitation" | "assumption";
+            /** Verified */
+            verified: boolean;
+        };
+        /** AnalysisStage */
+        AnalysisStage: {
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "claims" | "graph";
+            /** Label */
+            label: string;
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "done" | "failed" | "skipped";
         };
         /** AppInfo */
         AppInfo: {
@@ -2859,6 +2945,41 @@ export interface components {
             items: components["schemas"]["TurnOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** PaperAnalysis */
+        PaperAnalysis: {
+            /** Created At */
+            created_at: string | null;
+            /**
+             * Dropped
+             * @default 0
+             */
+            dropped: number;
+            /** Edges */
+            edges: components["schemas"]["AnalysisEdge"][];
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Model */
+            model: string | null;
+            /** Nodes */
+            nodes: components["schemas"]["AnalysisNode"][];
+            /** Source Id */
+            source_id: string;
+            /** Stages */
+            stages: components["schemas"]["AnalysisStage"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "waiting" | "running" | "done" | "failed";
+            /** Usage */
+            usage: {
+                [key: string]: unknown;
+            };
+            /** Version */
+            version: number;
         };
         /**
          * ParticipantSpec
@@ -4995,6 +5116,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubmissionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_analysis_api_v1_apps_review_sources__source_id__analysis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperAnalysis"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_analysis_api_v1_apps_review_sources__source_id__analysis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperAnalysis"];
                 };
             };
             /** @description Validation Error */

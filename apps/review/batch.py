@@ -16,6 +16,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from apps.review.analysis import analysis_worker
 from apps.review.intake.submissions import SubmissionStore
 from apps.review.jobs import LaunchRequest, launch
 from apps.review.orchestrate import resume_run
@@ -263,6 +264,8 @@ async def _launch(
     source = await ctx.sources.ingest_file(path, IngestOptions())
     if source.status != "ready":
         raise ValidationFailed(f"ingest of {path.name} failed: {source.error}")
+    analysis = await analysis_worker(ctx).wait(source.source_id, program_id=batch.program_id)
+    say(f"{item.item_key}: analysis {analysis.status}")
     req = LaunchRequest(
         source_ids=[source.source_id], program_id=batch.program_id, role=batch.role,
         seed=batch.seed, policy_ack=batch.policy_ack,

@@ -41,6 +41,7 @@ EXTRAS = frozenset(
     ReportSection RunMetrics RunRecord ScaleValue TurnRow build_context now_iso open_kernel
     render_metrics_markdown
     ChatMessage JsonSchemaFormat LLMRequest LLMResult served_model_matches verify_quote
+    BuiltinTool SpanLookup check_context_budget render_retry render_source span_marker
     """.split()
 )
 
