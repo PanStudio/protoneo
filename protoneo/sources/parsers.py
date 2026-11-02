@@ -1,10 +1,10 @@
 """Parsers: files and text to segments.
 
 PDF, DOCX, PPTX and HTML go through Docling with the pipeline options the
-legacy parser builds (``protoneo.knowledge.parser``), so VLM figure
-description via ``PictureDescriptionApiOptions`` keeps working inline. The
-converted DoclingDocument is segmented item by item so spans keep page and
-bbox provenance. Markdown and plain text are segmented directly. LaTeX
+legacy parser builds (``protoneo.knowledge.parser``), always without a VLM:
+figures are described afterwards through the gateway (``protoneo.sources.vision``,
+D-29). The converted DoclingDocument is segmented item by item so spans keep page
+and bbox provenance. Markdown and plain text are segmented directly. LaTeX
 sources (a ``.tex`` file, or a ``.zip`` that holds a LaTeX main file) go
 through ``protoneo.sources.latex`` and get ``(file, line)`` locators.
 
@@ -36,13 +36,12 @@ __all__ = [
     "SourceFormat",
     "UnsupportedFormat",
     "detect_format",
-    "effective_vlm",
     "mime_for",
     "parse",
     "parser_identity",
 ]
 
-SEGMENTER_VERSION = "1"
+SEGMENTER_VERSION = "2"
 
 SourceFormat = Literal["pdf", "docx", "pptx", "html", "markdown", "text", "latex"]
 DOCLING_FORMATS: frozenset[str] = frozenset({"pdf", "docx", "pptx", "html"})
@@ -78,10 +77,9 @@ class UnsupportedFormat(ValidationFailed):
 class IngestOptions(BaseModel):
     """How to parse a source. Everything except ``title`` feeds the parse options hash.
 
-    ``fast`` skips VLM figure description. ``vlm`` is the vision endpoint config
-    (``url``, ``model``, ``prompt``, ``temperature``, ``top_p``, ``timeout``)
-    that the caller builds from settings; without it figures are not described.
-    ``docling`` overrides pipeline options (``do_ocr``, ``table_mode``, ...).
+    ``fast`` skips figure description. ``vlm`` is what ``vision_options`` returns
+    (``route``, ``prompt_version``, ``inference``); without it figures are not
+    described. ``docling`` overrides pipeline options (``do_ocr``, ``table_mode``, ...).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -158,15 +156,6 @@ def parser_identity(fmt: SourceFormat) -> tuple[str, str]:
     return fmt, SEGMENTER_VERSION
 
 
-def effective_vlm(options: IngestOptions) -> dict[str, Any] | None:
-    """The VLM config Docling receives: none in fast mode or when not enabled."""
-    if options.fast or not options.vlm:
-        return None
-    if not options.vlm.get("url") or not options.vlm.get("enabled", True):
-        return None
-    return dict(options.vlm)
-
-
 def _read_text(path: str) -> str:
     from protoneo.knowledge import parser as legacy
 
@@ -174,24 +163,22 @@ def _read_text(path: str) -> str:
     return read(path)
 
 
-def _convert_docling(path: str, options: IngestOptions) -> tuple[Any, Callable[[Any], str]]:
-    """Run Docling with the legacy pipeline options. Returns the document and a figure describer."""
+def _convert_docling(path: str, options: IngestOptions) -> Any:
+    """Run Docling with the legacy pipeline options and no VLM. Returns the document."""
     from docling.datamodel.base_models import InputFormat
     from docling.document_converter import DocumentConverter, PdfFormatOption
 
     from protoneo.knowledge import parser as legacy
 
     build: Callable[..., Any] = legacy._build_docling_pipeline_options
-    describe: Callable[[Any], str] = legacy._collect_picture_annotation
-    pipeline = build(effective_vlm(options), dict(options.docling or {}))
+    pipeline = build(None, dict(options.docling or {}))
     converter = DocumentConverter(
         format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline)}
     )
-    result = converter.convert(Path(path))
-    return result.document, describe
+    return converter.convert(Path(path)).document
 
 
-def _docling_meta(doc: Any, options: IngestOptions) -> dict[str, Any]:
+def _docling_meta(doc: Any) -> dict[str, Any]:
     pages = getattr(doc, "pages", {}) or {}
     sizes = {
         str(no): [round(p.size.width, 2), round(p.size.height, 2)]
@@ -202,7 +189,6 @@ def _docling_meta(doc: Any, options: IngestOptions) -> dict[str, Any]:
         "page_count": len(pages),
         "page_sizes": sizes,
         "bbox_origin": "top_left",
-        "vlm_used": effective_vlm(options) is not None,
     }
 
 
@@ -212,10 +198,8 @@ def parse(request: ParseRequest) -> ParseOutput:
     if request.fmt in DOCLING_FORMATS:
         if request.path is None:
             raise UnsupportedFormat(f"{request.fmt} sources must be ingested from a file")
-        doc, describe = _convert_docling(request.path, request.options)
-        segments = segment_docling(doc, picture_text=describe)
-        meta = _docling_meta(doc, request.options)
-        return ParseOutput(segments, parser, parser_version, meta)
+        doc = _convert_docling(request.path, request.options)
+        return ParseOutput(segment_docling(doc), parser, parser_version, _docling_meta(doc))
     if request.fmt == "latex":
         segments, latex = parse_latex(request.filename, path=request.path, text=request.text)
         return ParseOutput(segments, parser, parser_version, {"latex": latex})

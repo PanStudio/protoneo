@@ -36,6 +36,7 @@ from protoneo.llm.gateway_codex import CODEX_PREFIX, CodexGateway
 from protoneo.llm.gateway_composite import CompositeGateway, UnavailableGateway
 from protoneo.llm.gateway_litellm import LiteLLMGateway
 from protoneo.llm.lineup import Lineup
+from protoneo.llm.vision import image_describer
 from protoneo.policy.base import Policy
 from protoneo.policy.generic import GenericPolicy
 from protoneo.probes.interview import InterviewProbe
@@ -271,7 +272,7 @@ def _wire(
     parse_fn: ParseFn | None,
     extras: _Extras,
 ) -> KernelContext:
-    sources = SourceService(store, parse_fn=parse_fn)
+    sources = SourceService(store, parse_fn=parse_fn, describe=image_describer(llm))
 
     async def spans_for(source_ids: list[str]) -> list[Span]:
         return [span for sid in source_ids for span in await sources.spans(sid)]

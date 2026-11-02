@@ -5,7 +5,7 @@ LLM type definitions.
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from protoneo.core.spec import InferenceParams
 
@@ -159,6 +159,17 @@ class ChatMessage(_Wire):
     content: str = ""
     tool_calls: list[ToolCall] = Field(default_factory=list)
     tool_call_id: str | None = None
+    images: list[str] = Field(default_factory=list)
+    """Data URLs sent after ``content``. Part of the cache key when present."""
+
+    @model_serializer(mode="wrap")
+    def _without_empty_images(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # A message with no images serializes as it always did, so every recorded
+        # request and cassette key stays byte-identical.
+        data: dict[str, Any] = handler(self)
+        if not self.images:
+            data.pop("images", None)
+        return data
 
 
 class JsonSchemaFormat(_Wire):

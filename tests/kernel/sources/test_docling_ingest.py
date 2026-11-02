@@ -24,11 +24,24 @@ def _models_cached() -> bool:
     return all((cache / f"models--{repo.replace('/', '--')}").is_dir() for repo in MODEL_REPOS)
 
 
+def _chart(path: Path) -> None:
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (800, 500), "white")
+    draw = ImageDraw.Draw(image)
+    draw.line([(60, 20), (60, 460), (780, 460)], fill="black", width=4)
+    draw.line([(60, 440), (300, 300), (540, 200), (760, 60)], fill="blue", width=6)
+    draw.line([(60, 450), (300, 400), (540, 340), (760, 280)], fill="red", width=6)
+    image.save(path)
+
+
 def _make_pdf(path: Path) -> None:
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Table
+    from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, Table
 
+    chart = path.with_suffix(".png")
+    _chart(chart)
     styles = getSampleStyleSheet()
     body = styles["BodyText"]
     story = [
@@ -39,6 +52,8 @@ def _make_pdf(path: Path) -> None:
         PageBreak(),
         Paragraph("2. Evaluation", styles["Heading1"]),
         Paragraph("The flush daemon drains merged extents to the file system. " * 4, body),
+        Image(str(chart), width=320, height=200),
+        Paragraph("Fig. 1. Throughput by node count.", body),
     ]
     SimpleDocTemplate(str(path), pagesize=letter).build(story)
 
@@ -64,3 +79,9 @@ async def test_pdf_spans_carry_page_locators(
     assert table.locator.page == 1 and "41.2" in table.text
     heading = next(s for s in spans if s.text == "# 2. Evaluation")
     assert heading.locator.page == 2 and heading.locator.bbox is not None
+    # The picture and its crop crossed the worker process boundary.
+    figure = next(s for s in spans if s.kind == "figure")
+    assert figure.text == "[Figure not described]" and figure.locator.bbox is not None
+    crop = await store.artifacts.get(row.meta["crops"][figure.span_id])
+    assert crop.startswith(b"\x89PNG")
+    assert table.span_id in row.meta["crops"]

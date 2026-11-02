@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from protoneo.sources.parsers import IngestOptions, ParseRequest, effective_vlm
+from protoneo.sources.parsers import IngestOptions, ParseRequest
 from protoneo.sources.segment import SPAN_SEPARATOR, segment_markdown
 from protoneo.sources.service import SourceService
 from protoneo.store import Store
@@ -61,12 +61,14 @@ async def test_reingest_returns_the_same_source_without_parsing(
     assert len(counting_parser.calls) == 2
 
 
-def test_options_hash_and_fast_mode_gate_the_vlm() -> None:
-    vlm = {"url": "http://vlm.invalid/v1/chat/completions", "model": "vision"}
-    assert effective_vlm(IngestOptions(vlm=vlm)) == vlm
-    assert effective_vlm(IngestOptions(vlm=vlm, fast=True)) is None
-    assert effective_vlm(IngestOptions()) is None
+def test_options_hash() -> None:
+    # Pinned: sources ingested with no options must keep deduplicating across releases.
+    assert IngestOptions().parse_options_hash() == (
+        "97f83cdf5680baccec74b35af35d1643164ff779822a5283e5f16558bc2bafb5"
+    )
+    vlm = {"route": "dyn/vision", "prompt_version": "1"}
     base = IngestOptions(vlm=vlm)
+    assert base.parse_options_hash() != IngestOptions().parse_options_hash()
     assert base.parse_options_hash() == IngestOptions(vlm=vlm, title="x").parse_options_hash()
     assert base.parse_options_hash() != IngestOptions(vlm=vlm, fast=True).parse_options_hash()
 

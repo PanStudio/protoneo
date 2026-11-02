@@ -77,8 +77,15 @@ def thinking_controls(inference: InferenceParams) -> dict[str, Any]:
     return extra
 
 
+def _wire_content(message: ChatMessage) -> str | list[dict[str, Any]]:
+    if not message.images:
+        return message.content
+    images = [{"type": "image_url", "image_url": {"url": url}} for url in message.images]
+    return [{"type": "text", "text": message.content}, *images]
+
+
 def _wire_message(message: ChatMessage) -> dict[str, Any]:
-    wire: dict[str, Any] = {"role": message.role, "content": message.content}
+    wire: dict[str, Any] = {"role": message.role, "content": _wire_content(message)}
     if message.tool_calls:
         wire["tool_calls"] = [
             {

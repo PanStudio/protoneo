@@ -55,6 +55,7 @@ from protoneo.runtime.record import RunRecord
 from protoneo.sources.parsers import IngestOptions
 from protoneo.sources.render import span_marker
 from protoneo.sources.verify import SpanLookup, verify_quote
+from protoneo.sources.vision import vision_options
 from protoneo.store import EventRow, TurnRow
 from protoneo.tools.base import BuiltinTool, Tool, ToolContext, ToolResult, ToolSpec
 
@@ -137,4 +138,5 @@ __all__: list[str] = [
     "served_model_matches",
     "span_marker",
     "verify_quote",
+    "vision_options",
 ]

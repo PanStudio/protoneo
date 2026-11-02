@@ -36,6 +36,7 @@ from protoneo.sdk import (
     RunRecord,
     RunSpec,
     ValidationFailed,
+    vision_options,
 )
 
 __all__ = [
@@ -163,7 +164,9 @@ async def review_file(
 ) -> ReviewResult:
     """Ingest ``path``, run the review to its end, and write its outputs."""
     program = await ProgramStore(ctx).get(program_id)
-    source = await ctx.sources.ingest_file(path, IngestOptions())
+    confidential = program.confidentiality == "confidential"
+    options = IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm, confidential=confidential))
+    source = await ctx.sources.ingest_file(path, options)
     if source.status != "ready":
         raise ValidationFailed(f"ingest of {path.name} failed: {source.error}")
     sources = [source.source_id]

@@ -131,7 +131,7 @@ models:
     node: dyn
     family: fam_a
     context_window: 131072
-    capabilities: {tools: true, json_schema: true}
+    capabilities: {tools: true, json_schema: true, vision: true}
   mid:
     route: edge/mid-model
     node: edge
@@ -162,6 +162,7 @@ roles:
   synthesizer: big
   report_writer: big
   fast_structured: light
+  vision: fast
   analysis: fast
 phase_order: [panel, "swap:dyn->big", synthesize, report]
 """
@@ -371,7 +372,11 @@ def analysis_graph(req: LLMRequest) -> dict[str, Any]:
     return {"nodes": nodes, "edges": edges if nodes else []}
 
 
-def review_respond(req: LLMRequest) -> dict[str, Any]:
+def review_respond(req: LLMRequest) -> dict[str, Any] | str:
+    if req.tags["kind"] == "source_figure":
+        return "Scripted figure: a line chart with two rising series."
+    if req.tags["kind"] == "source_equation":
+        return "x = y + 1"
     if req.tags["kind"] == "analysis_claims":
         return analysis_claims(req)
     if req.tags["kind"] == "analysis_graph":
@@ -405,5 +410,5 @@ def review_respond(req: LLMRequest) -> dict[str, Any]:
 
 
 @pytest.fixture
-def review_responder() -> Callable[[LLMRequest], dict[str, Any]]:
+def review_responder() -> Callable[[LLMRequest], dict[str, Any] | str]:
     return review_respond

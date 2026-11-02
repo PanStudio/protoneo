@@ -5,10 +5,12 @@ Ingesting content that already has a live source returns that source without
 parsing again. A failed source is parsed again under the same ``source_id``.
 
 Status moves ``pending`` (row and original artifact stored) to ``parsing`` to
-``ready`` or ``failed``. Spans, the Markdown artifact, meta and the final title
-commit in one transaction, so a ready source is always complete. Parsing runs
-off the event loop in a one-worker process pool that the service owns, or in a
-thread through an injected ``parse_fn``. ``on_event`` receives ``source_ready``
+``ready`` or ``failed``. Spans, crops, the Markdown artifact, meta and the final
+title commit in one transaction, so a ready source is always complete. Parsing
+runs off the event loop in a one-worker process pool that the service owns, or
+in a thread through an injected ``parse_fn``. Figure description runs here in the
+main process, after the parse and before the commit (D-29); ``meta.progress``
+reports how far a source in ``parsing`` has come. ``on_event`` receives ``source_ready``
 and ``source_failed``; the runtime event service replaces it in S1.13.
 ``submit_file`` and ``submit_text`` return at ``parsing`` and parse in a task
 the service owns; ``close`` cancels those and marks their sources failed.
@@ -32,7 +34,9 @@ from protoneo.core.clock import now_iso
 from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.ids import encode_ulid
 from protoneo.core.spec import OutlineEntry, SourceKind, SourceSummary, Span
+from protoneo.core.structure import SourceProgress
 from protoneo.sources.parsers import (
+    DOCLING_FORMATS,
     IngestOptions,
     ParseOutput,
     ParseRequest,
@@ -43,12 +47,15 @@ from protoneo.sources.parsers import (
 )
 from protoneo.sources.search import SearchHit, search_spans
 from protoneo.sources.segment import (
+    Segment,
     assemble,
     bbox_coverage,
+    crops_by_span,
     heading_title,
     row_to_span,
     span_to_row,
 )
+from protoneo.sources.vision import Describer, describe_crops
 from protoneo.store import SourceRow, Store
 
 __all__ = ["EmptySource", "EventCallback", "IngestOptions", "ParseFn", "SourceService"]
@@ -68,11 +75,13 @@ class SourceService:
         store: Store,
         *,
         parse_fn: ParseFn | None = None,
+        describe: Describer | None = None,
         on_event: EventCallback | None = None,
         workspace_id: str = "ws_local",
     ) -> None:
         self._store = store
         self._parse_fn = parse_fn
+        self._describe = describe
         self._on_event = on_event
         self._workspace_id = workspace_id
         self._pool: ProcessPoolExecutor | None = None
@@ -116,6 +125,9 @@ class SourceService:
         fmt = detect_format(path.name, path=path)
         data = await asyncio.to_thread(path.read_bytes)
         opts = options or IngestOptions()
+        if fmt not in DOCLING_FORMATS:
+            # Only Docling cuts crops, so vision settings must not split this source's identity.
+            opts = opts.model_copy(update={"vlm": None})
         return data, ParseRequest(fmt=fmt, filename=path.name, options=opts, path=str(path))
 
     async def ingest_text(
@@ -174,8 +186,7 @@ class SourceService:
                 return await self._parse_and_commit(row, request, fallback_title)
             # Status ``parsing`` under the lock: a concurrent ingest of the same
             # content returns this source instead of parsing it twice.
-            async with self._store.tx() as tx:
-                await self._store.sources.update_status(tx, row.source_id, "parsing")
+            await self._mark_parsing(row.source_id)
             self._spawn(
                 row.source_id, self._parse_and_commit(row, request, fallback_title), on_done
             )
@@ -222,24 +233,60 @@ class SourceService:
             await self._store.sources.insert(tx, row)
         return row
 
+    async def _mark_parsing(self, source_id: str) -> None:
+        async with self._store.tx() as tx:
+            await self._store.sources.update_status(tx, source_id, "parsing")
+            await self._write_progress(tx, source_id, "parsing", 0, 0)
+
+    async def _write_progress(
+        self, tx: Any, source_id: str, stage: str, done: int, total: int
+    ) -> None:
+        progress = SourceProgress(stage=cast(Any, stage), done=done, total=total)
+        meta = {"progress": progress.model_dump()}
+        await self._store.sources.update_meta(tx, source_id, meta)
+
+    async def _describe_figures(
+        self, source_id: str, request: ParseRequest, output: ParseOutput
+    ) -> tuple[list[Segment], dict[str, Any] | None]:
+        """The segments with crops described, and ``meta.vision``. Raises when every crop fails."""
+        vlm = request.options.vlm
+        if request.options.fast or not vlm:
+            return output.segments, None
+
+        async def progress(stage: str, done: int, total: int) -> None:
+            async with self._store.tx() as tx:
+                await self._write_progress(tx, source_id, stage, done, total)
+
+        return await describe_crops(
+            output.segments, vlm, self._describe, output.meta.get("page_sizes", {}), progress
+        )
+
     async def _parse_and_commit(
         self, row: SourceRow, request: ParseRequest, fallback_title: str
     ) -> SourceRow:
-        async with self._store.tx() as tx:
-            await self._store.sources.update_status(tx, row.source_id, "parsing")
+        await self._mark_parsing(row.source_id)
         started = time.monotonic()
         try:
             output = await self._run_parser(request)
-            if not any(seg.text.strip() for seg in output.segments):
+            if not any(seg.text.strip() for seg in output.segments if seg.kind != "figure"):
                 raise EmptySource(f"no text was extracted from {request.filename}")
+            seconds = round(time.monotonic() - started, 3)
+            segments, vision = await self._describe_figures(row.source_id, request, output)
         except Exception as exc:  # noqa: BLE001  (any parser failure marks the source failed)
             return await self._fail(row.source_id, exc)
-        seconds = round(time.monotonic() - started, 3)
-        spans, markdown = assemble(row.source_id, output.segments)
+        spans, markdown = assemble(row.source_id, segments)
         title = request.options.title or _first_heading(spans) or fallback_title
         meta = _source_meta(spans, markdown, output, seconds)
+        if vision is not None:
+            meta |= {"vision": vision, "undescribed": vision["undescribed"]}
+        crops = crops_by_span(spans, segments)
         async with self._store.tx() as tx:
             await self._store.spans.insert_many(tx, [span_to_row(s) for s in spans])
+            if crops:
+                meta["crops"] = {
+                    span_id: await self._store.artifacts.put(tx, crop, "image/png")
+                    for span_id, crop in crops.items()
+                }
             md_id = await self._store.artifacts.put(tx, markdown.encode("utf-8"), "text/markdown")
             await self._store.sources.set_markdown_artifact(tx, row.source_id, md_id)
             await self._store.sources.update_meta(tx, row.source_id, meta)
@@ -259,6 +306,7 @@ class SourceService:
         error = f"{type(exc).__name__}: {exc}"
         async with self._store.tx() as tx:
             await self._store.sources.update_status(tx, source_id, "failed", error=error)
+            await self._store.sources.update_meta(tx, source_id, {})
         await self._emit("source_failed", {"source_id": source_id, "error": error})
         return await self.get(source_id)
 

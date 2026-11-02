@@ -75,7 +75,9 @@ def _message_items(message: ChatMessage) -> list[dict[str, Any]]:
     if message.role == "system":
         return [{"role": "developer", "content": message.content}]
     if message.role == "user":
-        return [{"role": "user", "content": [{"type": "input_text", "text": message.content}]}]
+        images = [{"type": "input_image", "image_url": url} for url in message.images]
+        text = {"type": "input_text", "text": message.content}
+        return [{"role": "user", "content": [text, *images]}]
     items: list[dict[str, Any]] = []
     if message.content:
         items.append({
