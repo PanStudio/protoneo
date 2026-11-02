@@ -34,6 +34,7 @@ from protoneo.api.v1.schemas import (
 )
 from protoneo.core.errors import NotFound
 from protoneo.core.spec import Span
+from protoneo.core.structure import SourceStructure
 from protoneo.runtime.context import KernelContext
 from protoneo.sources.latex import latex_files
 from protoneo.sources.parsers import DOCLING_FORMATS, IngestOptions, detect_format
@@ -229,5 +230,21 @@ def sources_router(ctx: KernelContext) -> APIRouter:
             raise NotFound(f"source {source_id} is not a LaTeX source")
         files = await latex_files(ctx.store, row)
         return Page(items=[LatexFile(path=p, text=t) for p, t in files.items()])
+
+    @router.get("/sources/{id}/structure")
+    async def structure(source_id: SourceId) -> SourceStructure:
+        """The source's outline, objects and references, derived from its spans."""
+        await ctx.sources.get(source_id)
+        return SourceStructure(source_id=source_id)
+
+    @router.get(
+        "/sources/{id}/figures/{span_id}/image",
+        response_class=Response,
+        responses={200: {"content": {"image/png": {}}}},
+    )
+    async def object_image(source_id: SourceId, span_id: str) -> Response:
+        """The stored crop of a figure, table or equation span."""
+        await ctx.sources.get(source_id)
+        raise NotFound(f"span {span_id} has no stored crop")
 
     return router

@@ -1305,6 +1305,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sources/{id}/figures/{span_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Object Image
+         * @description The stored crop of a figure, table or equation span.
+         */
+        get: operations["object_image_api_v1_sources__id__figures__span_id__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources/{id}/file": {
         parameters: {
             query?: never;
@@ -1391,6 +1411,26 @@ export interface paths {
         };
         /** List Spans */
         get: operations["list_spans_api_v1_sources__id__spans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{id}/structure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Structure
+         * @description The source's outline, objects and references, derived from its spans.
+         */
+        get: operations["structure_api_v1_sources__id__structure_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1821,6 +1861,16 @@ export interface components {
             };
         };
         /**
+         * DanglingMarker
+         * @description A citation marker in the text that resolves to no entry of the reference list.
+         */
+        DanglingMarker: {
+            /** Marker */
+            marker: string;
+            /** Span Id */
+            span_id: string;
+        };
+        /**
          * DecisionBrief
          * @description One criterion decision copied from the latest report (rule 7).
          */
@@ -2069,6 +2119,17 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HeadingEntry */
+        HeadingEntry: {
+            /** Depth */
+            depth: number;
+            /** Page */
+            page?: number | null;
+            /** Span Id */
+            span_id: string;
+            /** Title */
+            title: string;
         };
         /** Health */
         Health: {
@@ -2649,6 +2710,55 @@ export interface components {
             /** Herfindahl */
             herfindahl?: number | null;
         };
+        /**
+         * ObjectEntry
+         * @description A figure, table or equation. ``span_id`` is None when only its caption was found
+         *     (a source parsed before figures always got spans).
+         */
+        ObjectEntry: {
+            /** Bbox */
+            bbox?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /**
+             * Caption
+             * @default
+             */
+            caption: string;
+            /** Caption Span Id */
+            caption_span_id?: string | null;
+            /**
+             * Has Crop
+             * @default false
+             */
+            has_crop: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "figure" | "table" | "equation";
+            /** Label */
+            label: string;
+            /**
+             * Mentions
+             * @default []
+             */
+            mentions: string[];
+            /** Number */
+            number?: string | null;
+            /** Page */
+            page?: number | null;
+            /** Span Id */
+            span_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "described" | "not_described" | "decoded" | "not_decoded" | "parsed";
+        };
         /** Option */
         Option: {
             /**
@@ -2922,6 +3032,35 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * ReferenceEntry
+         * @description One entry of the source's reference list. ``cited_by`` lists the spans whose markers
+         *     resolve to it; ``flags`` name what a reader should check.
+         */
+        ReferenceEntry: {
+            /**
+             * Cited By
+             * @default []
+             */
+            cited_by: string[];
+            /** Doi */
+            doi?: string | null;
+            /**
+             * Flags
+             * @default []
+             */
+            flags: ("no_identifier" | "no_year" | "never_cited" | "unparsed")[];
+            /** Number */
+            number?: number | null;
+            /** Span Id */
+            span_id: string;
+            /** Text */
+            text: string;
+            /** Url */
+            url?: string | null;
+            /** Year */
+            year?: number | null;
         };
         /**
          * Report
@@ -3529,6 +3668,7 @@ export interface components {
             parser: string;
             /** Parser Version */
             parser_version: string;
+            progress?: components["schemas"]["SourceProgress"] | null;
             /** Source Id */
             source_id: string;
             /**
@@ -3540,6 +3680,27 @@ export interface components {
             title: string;
             /** Workspace Id */
             workspace_id: string;
+        };
+        /**
+         * SourceProgress
+         * @description How far the parse of a source in status ``parsing`` has come.
+         */
+        SourceProgress: {
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "parsing" | "figures" | "equations";
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** SourceState */
         SourceState: {
@@ -3553,6 +3714,31 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+        };
+        /** SourceStructure */
+        SourceStructure: {
+            /**
+             * Dangling Markers
+             * @default []
+             */
+            dangling_markers: components["schemas"]["DanglingMarker"][];
+            /**
+             * Objects
+             * @default []
+             */
+            objects: components["schemas"]["ObjectEntry"][];
+            /**
+             * Outline
+             * @default []
+             */
+            outline: components["schemas"]["HeadingEntry"][];
+            /**
+             * References
+             * @default []
+             */
+            references: components["schemas"]["ReferenceEntry"][];
+            /** Source Id */
+            source_id: string;
         };
         /**
          * Span
@@ -6572,6 +6758,39 @@ export interface operations {
             };
         };
     };
+    object_image_api_v1_sources__id__figures__span_id__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+                span_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     original_file_api_v1_sources__id__file_get: {
         parameters: {
             query?: never;
@@ -6723,6 +6942,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_Span_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    structure_api_v1_sources__id__structure_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceStructure"];
                 };
             };
             /** @description Validation Error */

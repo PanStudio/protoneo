@@ -1145,6 +1145,26 @@
         "title": "Crux",
         "type": "object"
       },
+      "DanglingMarker": {
+        "additionalProperties": false,
+        "description": "A citation marker in the text that resolves to no entry of the reference list.",
+        "properties": {
+          "marker": {
+            "title": "Marker",
+            "type": "string"
+          },
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "span_id",
+          "marker"
+        ],
+        "title": "DanglingMarker",
+        "type": "object"
+      },
       "DecisionBrief": {
         "description": "One criterion decision copied from the latest report (rule 7).",
         "properties": {
@@ -1838,6 +1858,41 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HeadingEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "depth": {
+            "title": "Depth",
+            "type": "integer"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "span_id",
+          "title",
+          "depth"
+        ],
+        "title": "HeadingEntry",
         "type": "object"
       },
       "Health": {
@@ -3293,6 +3348,132 @@
         "title": "ModelDiversity",
         "type": "object"
       },
+      "ObjectEntry": {
+        "additionalProperties": false,
+        "description": "A figure, table or equation. ``span_id`` is None when only its caption was found\n(a source parsed before figures always got spans).",
+        "properties": {
+          "bbox": {
+            "anyOf": [
+              {
+                "maxItems": 4,
+                "minItems": 4,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bbox"
+          },
+          "caption": {
+            "default": "",
+            "title": "Caption",
+            "type": "string"
+          },
+          "caption_span_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption Span Id"
+          },
+          "has_crop": {
+            "default": false,
+            "title": "Has Crop",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "figure",
+              "table",
+              "equation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mentions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Mentions",
+            "type": "array"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "span_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Span Id"
+          },
+          "status": {
+            "enum": [
+              "described",
+              "not_described",
+              "decoded",
+              "not_decoded",
+              "parsed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "status"
+        ],
+        "title": "ObjectEntry",
+        "type": "object"
+      },
       "Option": {
         "additionalProperties": false,
         "properties": {
@@ -4019,6 +4200,92 @@
           "name"
         ],
         "title": "ProtocolSpec",
+        "type": "object"
+      },
+      "ReferenceEntry": {
+        "additionalProperties": false,
+        "description": "One entry of the source's reference list. ``cited_by`` lists the spans whose markers\nresolve to it; ``flags`` name what a reader should check.",
+        "properties": {
+          "cited_by": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cited By",
+            "type": "array"
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doi"
+          },
+          "flags": {
+            "default": [],
+            "items": {
+              "enum": [
+                "no_identifier",
+                "no_year",
+                "never_cited",
+                "unparsed"
+              ],
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "span_id",
+          "text"
+        ],
+        "title": "ReferenceEntry",
         "type": "object"
       },
       "Report": {
@@ -5518,6 +5785,16 @@
             "title": "Parser Version",
             "type": "string"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source_id": {
             "title": "Source Id",
             "type": "string"
@@ -5558,6 +5835,36 @@
         "title": "SourceOut",
         "type": "object"
       },
+      "SourceProgress": {
+        "additionalProperties": false,
+        "description": "How far the parse of a source in status ``parsing`` has come.",
+        "properties": {
+          "done": {
+            "default": 0,
+            "title": "Done",
+            "type": "integer"
+          },
+          "stage": {
+            "enum": [
+              "parsing",
+              "figures",
+              "equations"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stage"
+        ],
+        "title": "SourceProgress",
+        "type": "object"
+      },
       "SourceState": {
         "properties": {
           "error": {
@@ -5595,6 +5902,52 @@
           "status"
         ],
         "title": "SourceState",
+        "type": "object"
+      },
+      "SourceStructure": {
+        "additionalProperties": false,
+        "properties": {
+          "dangling_markers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DanglingMarker"
+            },
+            "title": "Dangling Markers",
+            "type": "array"
+          },
+          "objects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ObjectEntry"
+            },
+            "title": "Objects",
+            "type": "array"
+          },
+          "outline": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HeadingEntry"
+            },
+            "title": "Outline",
+            "type": "array"
+          },
+          "references": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReferenceEntry"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "title": "SourceStructure",
         "type": "object"
       },
       "Span": {
@@ -10497,6 +10850,56 @@
         ]
       }
     },
+    "/api/v1/sources/{id}/figures/{span_id}/image": {
+      "get": {
+        "description": "The stored crop of a figure, table or equation span.",
+        "operationId": "object_image_api_v1_sources__id__figures__span_id__image_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "span_id",
+            "required": true,
+            "schema": {
+              "title": "Span Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Object Image",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
     "/api/v1/sources/{id}/file": {
       "get": {
         "description": "The original bytes with the stored MIME type, for the document viewer.",
@@ -10762,6 +11165,51 @@
           }
         },
         "summary": "List Spans",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/structure": {
+      "get": {
+        "description": "The source's outline, objects and references, derived from its spans.",
+        "operationId": "structure_api_v1_sources__id__structure_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceStructure"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Structure",
         "tags": [
           "sources"
         ]

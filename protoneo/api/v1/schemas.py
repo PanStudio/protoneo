@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from protoneo.core.scale import ScaleValue
 from protoneo.core.spec import RunSpec
+from protoneo.core.structure import SourceProgress
 from protoneo.ledger.cruxes import Crux
 from protoneo.ledger.types import LedgerEvent
 from protoneo.store import RunRow, SourceRow, TurnRow
@@ -72,10 +73,13 @@ class SourceOut(BaseModel):
     error: str | None
     meta: dict[str, Any]
     created_at: str
+    progress: SourceProgress | None = None
+    """How far a source in status ``parsing`` has come."""
 
     @classmethod
     def of(cls, row: SourceRow) -> SourceOut:
-        return cls(**{k: getattr(row, k) for k in cls.model_fields})
+        fields = {k: getattr(row, k) for k in cls.model_fields if k != "progress"}
+        return cls(**fields, progress=row.meta.get("progress"))
 
 
 class TextSource(BaseModel):
