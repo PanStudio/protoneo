@@ -2225,11 +2225,12 @@ export interface components {
         };
         /**
          * InterventionRequest
-         * @description A human chair's note, question or challenge added to a running deliberation.
+         * @description A human chair's note, question, challenge or answer added to a running deliberation.
          *
          *     ``participant_id`` names the human speaking; without it the run's chair speaks.
-         *     A challenge ``targets`` the events it disputes; ``addressed_to`` makes it an open
-         *     item for those participants on the protocol's next step.
+         *     A challenge ``targets`` the events it disputes, and an answer the question it answers;
+         *     ``addressed_to`` makes it an open item for those participants on the protocol's next
+         *     step. ``citations`` anchor it to source passages; each quote is verified.
          */
         InterventionRequest: {
             /**
@@ -2238,11 +2239,16 @@ export interface components {
              */
             addressed_to: string[];
             /**
+             * Citations
+             * @default []
+             */
+            citations: components["schemas"]["Citation"][];
+            /**
              * Kind
              * @default note
              * @enum {string}
              */
-            kind: "note" | "question" | "challenge";
+            kind: "note" | "question" | "challenge" | "answer";
             /** Participant Id */
             participant_id?: string | null;
             /**
@@ -2327,6 +2333,11 @@ export interface components {
             about?: string | null;
             /** As Of */
             as_of?: number | null;
+            /**
+             * Citations
+             * @default []
+             */
+            citations: components["schemas"]["Citation"][];
             /** Participant Id */
             participant_id: string;
             /** Question */
@@ -2411,6 +2422,16 @@ export interface components {
          * @description Review new ``source_ids`` (main document first), or an existing ``submission_id``.
          */
         LaunchRequest: {
+            /**
+             * Chair
+             * @default false
+             */
+            chair: boolean;
+            /**
+             * Gates
+             * @default []
+             */
+            gates: ("assessments" | "cruxes")[];
             /**
              * Panels
              * @default 1
@@ -3906,6 +3927,10 @@ export interface components {
             status: string;
             /** Step Index */
             step_index: number | null;
+            /** Task */
+            task?: {
+                [key: string]: unknown;
+            } | null;
             /** Transcript */
             transcript: unknown;
             /** Turn Id */

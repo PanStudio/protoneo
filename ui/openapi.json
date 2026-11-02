@@ -2106,7 +2106,7 @@
         "type": "object"
       },
       "InterventionRequest": {
-        "description": "A human chair's note, question or challenge added to a running deliberation.\n\n``participant_id`` names the human speaking; without it the run's chair speaks.\nA challenge ``targets`` the events it disputes; ``addressed_to`` makes it an open\nitem for those participants on the protocol's next step.",
+        "description": "A human chair's note, question, challenge or answer added to a running deliberation.\n\n``participant_id`` names the human speaking; without it the run's chair speaks.\nA challenge ``targets`` the events it disputes, and an answer the question it answers;\n``addressed_to`` makes it an open item for those participants on the protocol's next\nstep. ``citations`` anchor it to source passages; each quote is verified.",
         "properties": {
           "addressed_to": {
             "default": [],
@@ -2116,12 +2116,21 @@
             "title": "Addressed To",
             "type": "array"
           },
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
           "kind": {
             "default": "note",
             "enum": [
               "note",
               "question",
-              "challenge"
+              "challenge",
+              "answer"
             ],
             "title": "Kind",
             "type": "string"
@@ -2334,6 +2343,14 @@
               }
             ],
             "title": "As Of"
+          },
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
           },
           "participant_id": {
             "title": "Participant Id",
@@ -2584,6 +2601,23 @@
       "LaunchRequest": {
         "description": "Review new ``source_ids`` (main document first), or an existing ``submission_id``.",
         "properties": {
+          "chair": {
+            "default": false,
+            "title": "Chair",
+            "type": "boolean"
+          },
+          "gates": {
+            "default": [],
+            "items": {
+              "enum": [
+                "assessments",
+                "cruxes"
+              ],
+              "type": "string"
+            },
+            "title": "Gates",
+            "type": "array"
+          },
           "panels": {
             "default": 1,
             "maximum": 8.0,
@@ -6409,6 +6443,18 @@
               }
             ],
             "title": "Step Index"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
           },
           "transcript": {
             "title": "Transcript"

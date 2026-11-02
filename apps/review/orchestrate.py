@@ -15,11 +15,13 @@ changed since.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from apps.review.casting import cast_from_lineup
+from apps.review.chair import GateId, chair_participant, with_gates
 from apps.review.intake.submissions import compute_compliance
 from apps.review.programs import Program, validate_program
 from apps.review.programs.store import ProgramStore
@@ -78,10 +80,13 @@ async def build_spec(
     title: str | None = None,
     meta: dict[str, Any] | None = None,
     compliance: dict[str, Any] | None = None,
+    chair: bool = False,
+    gates: Sequence[GateId] = (),
 ) -> RunSpec:
     """The run spec for ``source_ids`` (the first is the main document) under ``program``,
     cast from the context's lineup. ``meta`` adds to the program id and snapshot.
-    ``compliance`` is the intake result the panel reads in its rules."""
+    ``compliance`` is the intake result the panel reads in its rules. ``chair`` seats a
+    human chair and ``gates`` adds the holds they answer (D-31)."""
     if ctx.lineup is None:
         raise ValidationFailed("a review needs a lineup: pass --lineup or set PROTONEO_LINEUP")
     if not source_ids:
@@ -94,12 +99,15 @@ async def build_spec(
         title = (await ctx.sources.summary(source_ids[0])).title
     full_meta = {
         "role": "author", **(meta or {}), "program_id": program.program_id,
-        "program": program.model_dump(mode="json"),
+        "program": program.model_dump(mode="json"), "chair": chair,
     }  # fmt: skip
     full_meta["provenance_notes"] = provenance_notes(program, full_meta)
+    participants = cast_from_lineup(program, ctx.lineup)
+    if chair:
+        participants.append(chair_participant())
     return RunSpec(
         app=APP, title=title, sources=list(source_ids), criteria=program.criteria,
-        participants=cast_from_lineup(program, ctx.lineup), protocol=program.protocol,
+        participants=participants, protocol=with_gates(program.protocol, gates),
         policy=POLICY, seed=seed, confidentiality=program.confidentiality,
         lineup=ctx.lineup.name, meta=full_meta,
         policy_params=_policy_params(program, compliance),
@@ -130,6 +138,8 @@ def provenance_notes(program: Program, meta: dict[str, Any]) -> list[str]:
     venue-policy acknowledgment when the job carries one."""
     notes = [f"Program: {program.name} (`{program.program_id}`, {program.kind})"]
     notes.append(f"Requested for the {meta.get('role', 'author')} role")
+    if meta.get("chair"):
+        notes.append("Chaired by a human, whose interventions are in the record")
     ack = meta.get("policy_ack")
     if isinstance(ack, dict):
         cloud = "; the cloud-model warning was also acknowledged" if ack.get("cloud_ack") else ""

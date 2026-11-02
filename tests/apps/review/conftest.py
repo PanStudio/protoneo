@@ -182,6 +182,7 @@ _SPAN = re.compile(r"^⟦(s\d*:\d+)⟧ (.+)$", re.M)
 _STANCE = re.compile(r"^(e\d+) \|[^|]*\| stance (\w+)=(-?\d+|True|False)\b", re.M)
 _CRITERION = re.compile(r'^- "(\w+)" \(.*\) Values: (.+)\.$', re.M)
 _CHAIR = re.compile(r"exactly one per chair criterion \(([^)]*)\)")
+_CHAIR_ITEM = re.compile(r"^(e\d+) \| Chair\b", re.M)
 
 
 _LEVEL = re.compile(r"(?:^|, )(-?\d+|[Tt]rue|[Ff]alse)(?= \(|, |$)")
@@ -298,6 +299,26 @@ def clerk_events(req: LLMRequest) -> dict[str, Any]:
     return {"events": [claim]}
 
 
+def _chair_answers(req: LLMRequest) -> list[dict[str, Any]]:
+    """A panelist answers every open item the chair addressed to them."""
+    section = _prompt(req).split("ITEMS ADDRESSED TO YOU", 1)[-1]
+    return [
+        {"type": "answer", "targets": [event_id], "addressed_to": [], "polarity": None,
+         "text": "As the source states, on the chair's item.", "evidence": _evidence(req, 4)}
+        for event_id in _CHAIR_ITEM.findall(section)
+    ]  # fmt: skip
+
+
+def _ask_chair(req: LLMRequest, pid: str) -> list[dict[str, Any]]:
+    """The skeptic asks a seated chair one thing in the first debate round."""
+    prompt = _prompt(req)
+    if pid != "p_skeptic" or "A human chair oversees" not in prompt or "round 1." not in prompt:
+        return []
+    return [{"type": "question", "targets": [], "addressed_to": ["Chair"], "polarity": None,
+             "text": "Is the workload in this passage the one the program cares about?",
+             "evidence": _evidence(req, 6)}]  # fmt: skip
+
+
 def review_respond(req: LLMRequest) -> dict[str, Any]:
     if req.tags["kind"] == "program_import":
         return import_mapping(req)
@@ -310,7 +331,8 @@ def review_respond(req: LLMRequest) -> dict[str, Any]:
         action = {"type": "claim", "targets": [], "addressed_to": [], "polarity": "weakness",
                   "text": "The scaling claim rests on simulation only.",
                   "evidence": _evidence(req, 5)}  # fmt: skip
-        return {"actions": [action], "score_updates": []}
+        return {"actions": [*_chair_answers(req), *_ask_chair(req, pid), action],
+                "score_updates": []}  # fmt: skip
     if kind == "synthesize":
         return _synthesize(req)
     if kind == "interview":

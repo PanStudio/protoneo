@@ -33,6 +33,12 @@ With ``params.moderator`` set, a ``moderate`` step precedes each respond step
 and the moderator's ``note.ext.agenda`` replaces the rule-based agenda when it
 is valid (see ``moderator``). Stop checks and step counts then cover only the
 respond steps.
+
+A chair's open item outranks those stops. When a stop would otherwise end the
+debate and a chair's challenge or question is still open for a panelist, one more
+step runs with only those panelists and only those items, up to ``max_chair_steps``
+past ``max_steps``. Recomputing the stop in ``sequence`` means this works after the
+debate has already handed over: the chair's question reopens it.
 """
 
 from __future__ import annotations
@@ -47,13 +53,24 @@ from protoneo.protocols.base import AgendaItem, Protocol, Step, Stop, TurnKind, 
 from protoneo.protocols.moderator import moderate_request, read_agenda, resolve_moderator
 from protoneo.protocols.state import RunState, StepSummary
 
-__all__ = ["DEBATE_INSTRUCTIONS", "ModeratedDebate", "ModeratedDebateParams", "debate_agendas"]
+__all__ = [
+    "CHAIR_NOTE",
+    "DEBATE_INSTRUCTIONS",
+    "ModeratedDebate",
+    "ModeratedDebateParams",
+    "debate_agendas",
+]
 
 DEBATE_INSTRUCTIONS = (
     "Address each agenda item. Answer the challenges and questions addressed to you. "
     "Challenge claims you dispute and cite the evidence for your objection. "
     "Change a stance only when you can point to a new basis from another participant, "
     "and target that basis in the stance."
+)
+
+CHAIR_NOTE = (
+    "A human chair oversees this debate. Answer the Chair's items like any other, with "
+    "evidence. Address a question to the Chair only when the source cannot settle it."
 )
 
 _DISPUTE_KINDS = frozenset({"challenge", "correction"})
@@ -72,6 +89,8 @@ class ModeratedDebateParams(BaseModel):
     require_basis_for_change: bool = True
     moderator: str | None = None
     """A participant with the ``moderate`` capability who sets each round's agenda."""
+    max_chair_steps: int = Field(default=3, ge=0)
+    """Steps past ``max_steps`` that a chair's open items may still call."""
 
 
 def debate_agendas(
@@ -138,8 +157,38 @@ def _argued(state: RunState) -> Callable[[str, str], bool]:
     return lambda pid, cid: spoke.get(pid, -1) >= moves.get(cid, 0)
 
 
+def _chairs(state: RunState) -> set[str]:
+    """The human chairs: humans who moderate, and who answer outside the debate."""
+    return {
+        p.participant_id
+        for p in state.spec.participants
+        if p.kind == "human" and "moderate" in p.capabilities
+    }
+
+
 def _has_open_items(state: RunState) -> bool:
-    return any(state.ledger.open_items(p.participant_id) for p in state.spec.participants)
+    """Open items someone in the debate can answer."""
+    chairs = _chairs(state)
+    return any(
+        state.ledger.open_items(p.participant_id)
+        for p in state.spec.participants
+        if p.participant_id not in chairs
+    )
+
+
+def _chair_agendas(state: RunState, responders: list[str]) -> dict[str, list[AgendaItem]]:
+    """Per panelist, the open items a chair put to them."""
+    chairs = _chairs(state)
+    out: dict[str, list[AgendaItem]] = {}
+    for pid in responders:
+        items = [
+            AgendaItem(kind="event", ref=ev.event_id, note="from the chair")
+            for ev in state.ledger.open_items(pid)
+            if ev.speaker in chairs
+        ]
+        if items:
+            out[pid] = items
+    return out
 
 
 def _step_made_progress(ledger: LedgerState, after: int, upto: int) -> bool:
@@ -176,6 +225,12 @@ def _stalled_steps(state: RunState) -> int:
             break
         stalled += 1
     return stalled
+
+
+def _instructions(state: RunState) -> str:
+    if _chairs(state):
+        return f"{DEBATE_INSTRUCTIONS} {CHAIR_NOTE}"
+    return DEBATE_INSTRUCTIONS
 
 
 def _select_speakers(
@@ -235,14 +290,11 @@ class ModeratedDebate(Protocol):
         agendas = debate_agendas(state.ledger, cruxes, self._responders(state), _argued(state))
         return _select_speakers(state, agendas, p.max_speakers), agendas
 
-    def _round(
-        self, state: RunState, p: ModeratedDebateParams, *, moderator: str | None = None
-    ) -> Step | Stop:
-        """Stop checks over the debate steps, then a respond step or a moderate step."""
-        debate = state if moderator is None else _only(state, TurnKind.RESPOND)
-        cruxes = state.ledger.cruxes(state.spec.criteria, p.crux_threshold)
-        if not cruxes and not _has_open_items(state):
-            return Stop(reason="consensus")
+    def _stop(
+        self, state: RunState, debate: RunState, p: ModeratedDebateParams, cruxes: list[Crux],
+        speakers: list[str],
+    ) -> Stop | None:  # fmt: skip
+        """Why the debate ends now, if it does."""
         last = debate.latest_step()
         if last is not None and debate.accepted_count(last) == 0:
             return Stop(reason="stalemate", detail="no accepted turns")
@@ -253,11 +305,45 @@ class ModeratedDebate(Protocol):
                 reason="stalemate",
                 detail=f"no stance change or new dispute for {p.patience} step(s)",
             )
+        if speakers:
+            return None
+        if debate_agendas(state.ledger, cruxes, self._responders(state)):
+            return Stop(reason="stalemate", detail="every crux argued without a stance change")
+        return Stop(reason="stalemate", detail="no respond-capable participant has an agenda")
+
+    def _chair_step(
+        self, state: RunState, debate: RunState, p: ModeratedDebateParams
+    ) -> Step | None:
+        """The step that answers a chair's open items, when any remain and the bound allows.
+
+        A step that accepted nothing is not retried for items it already saw, because the
+        same request would fail the same way.
+        """
+        if len(debate.steps) >= p.max_steps + p.max_chair_steps:
+            return None
+        agendas = _chair_agendas(state, self._responders(state))
+        last = debate.latest_step()
+        if last is not None and debate.accepted_count(last) == 0:
+            fresh = {i.ref for items in agendas.values() for i in items
+                     if state.ledger.event(i.ref).seq > last.as_of_seq}  # fmt: skip
+            if not fresh:
+                return None
+        if not agendas:
+            return None
+        return self._respond(debate, p, sorted(agendas), agendas, "the chair's open items")
+
+    def _round(
+        self, state: RunState, p: ModeratedDebateParams, *, moderator: str | None = None
+    ) -> Step | Stop:
+        """Stop checks over the debate steps, then a respond step or a moderate step."""
+        debate = state if moderator is None else _only(state, TurnKind.RESPOND)
+        cruxes = state.ledger.cruxes(state.spec.criteria, p.crux_threshold)
+        if not cruxes and not _has_open_items(state):
+            return Stop(reason="consensus")
         speakers, agendas = self._rule_agendas(debate, p, cruxes)
-        if not speakers:
-            if debate_agendas(state.ledger, cruxes, self._responders(state)):
-                return Stop(reason="stalemate", detail="every crux argued without a stance change")
-            return Stop(reason="stalemate", detail="no respond-capable participant has an agenda")
+        stop = self._stop(state, debate, p, cruxes, speakers)
+        if stop is not None:
+            return self._chair_step(state, debate, p) or stop
         if moderator is not None:
             proposals = {pid: agendas[pid] for pid in speakers}
             request = moderate_request(
@@ -283,7 +369,7 @@ class ModeratedDebate(Protocol):
                 round=len(debate.steps) + 1,
                 visibility=p.visibility,
                 agenda=agendas[pid],
-                instructions=DEBATE_INSTRUCTIONS,
+                instructions=_instructions(debate),
                 require_basis_for_change=p.require_basis_for_change,
                 rationale=rationale,
             )

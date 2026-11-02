@@ -13,7 +13,7 @@ from fastapi import Path
 from pydantic import BaseModel, Field
 
 from protoneo.core.scale import ScaleValue
-from protoneo.core.spec import RunSpec
+from protoneo.core.spec import Citation, RunSpec
 from protoneo.core.structure import SourceProgress
 from protoneo.ledger.cruxes import Crux
 from protoneo.ledger.types import LedgerEvent
@@ -170,20 +170,24 @@ class TurnDetail(TurnOut):
     violations: Any
     prompt: Any
     transcript: Any
+    task: dict[str, Any] | None = None
+    """What the turn asks of the human, while it is ``awaiting_human``."""
 
 
 class InterventionRequest(BaseModel):
-    """A human chair's note, question or challenge added to a running deliberation.
+    """A human chair's note, question, challenge or answer added to a running deliberation.
 
     ``participant_id`` names the human speaking; without it the run's chair speaks.
-    A challenge ``targets`` the events it disputes; ``addressed_to`` makes it an open
-    item for those participants on the protocol's next step.
+    A challenge ``targets`` the events it disputes, and an answer the question it answers;
+    ``addressed_to`` makes it an open item for those participants on the protocol's next
+    step. ``citations`` anchor it to source passages; each quote is verified.
     """
 
     text: str = Field(min_length=1)
     addressed_to: list[str] = []
-    kind: Literal["note", "question", "challenge"] = "note"
+    kind: Literal["note", "question", "challenge", "answer"] = "note"
     targets: list[str] = []
+    citations: list[Citation] = []
     participant_id: str | None = None
 
 

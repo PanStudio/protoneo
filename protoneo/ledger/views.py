@@ -31,6 +31,7 @@ from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import ITEM_KINDS, LedgerEvent
 
 __all__ = [
+    "CHAIR_LABEL",
     "SELF_LABEL",
     "SYSTEM_SPEAKER",
     "LedgerView",
@@ -42,6 +43,7 @@ __all__ = [
 Visibility = Literal["blind", "anonymized", "open"]
 
 SELF_LABEL = "You"
+CHAIR_LABEL = "Chair"
 SYSTEM_SPEAKER = "system"
 _PREFIX = "Panelist "
 _QUOTE_CHARS = 120
@@ -126,7 +128,13 @@ class LedgerView:
             raise ValueError(f"unknown visibility {visibility!r}")
         snapshot = state_as_of(state, as_of_seq)
         panel = {p.participant_id: p for p in participants}
-        others = [pid for pid in panel if pid != viewer_id]
+        # A chair keeps one plain label instead of an anonymous one, and leaves the panel's
+        # shuffle untouched: panelists answer the chair, not a peer of unknown standing.
+        chairs = [
+            pid for pid, p in panel.items()
+            if p.kind == "human" and "moderate" in p.capabilities and pid != viewer_id
+        ]  # fmt: skip
+        others = [pid for pid in panel if pid != viewer_id and pid not in chairs]
         # Speakers outside the panel get labels from the full state, so a label
         # does not change as the view moves forward.
         known = set(panel) | {viewer_id, SYSTEM_SPEAKER}
@@ -134,6 +142,9 @@ class LedgerView:
         extra |= {p for e in state.events for p in e.addressed_to if p not in known}
         labels = _assign_labels(
             others, sorted(extra), viewer_id=viewer_id, seed=seed
+        )
+        labels.update(
+            {p: CHAIR_LABEL if i == 0 else f"{CHAIR_LABEL} {i + 1}" for i, p in enumerate(chairs)}
         )
         labels[viewer_id] = SELF_LABEL
         return cls(
@@ -191,7 +202,7 @@ class LedgerView:
     def _speaker(self, participant_id: str) -> str:
         label = self.label_for(participant_id)
         spec = self._participants.get(participant_id)
-        if self.visibility == "open" and spec is not None and label != SELF_LABEL:
+        if self.visibility == "open" and spec is not None and label not in (SELF_LABEL, spec.role):
             return f"{label} ({spec.role})"
         return label
 

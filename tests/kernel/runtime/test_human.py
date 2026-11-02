@@ -124,11 +124,12 @@ async def test_intervention_challenge_is_an_open_item_for_its_addressee(
     target = state.ledger.current_stances("q1")["p_a"].event_id
 
     class Body:
-        text, kind, targets, addressed_to, participant_id = (
+        text, kind, targets, addressed_to, citations, participant_id = (
             "Why a 2? The schedule section supports more.",
             "challenge",
             [target],
             ["p_a"],
+            [],
             None,
         )
 

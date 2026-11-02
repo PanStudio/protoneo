@@ -147,6 +147,14 @@ class RunState(BaseModel):
             rationale=rationale,
         )
 
+    def panel_spoke_since(self, seq: int) -> bool:
+        """Whether a participant who can respond spoke after ``seq``, outside an interview."""
+        panel = {p.participant_id for p in self.spec.participants if "respond" in p.capabilities}
+        return any(
+            ev.seq > seq and ev.speaker in panel and "probe" not in ev.ext
+            for ev in self.ledger.events
+        )
+
     def criteria_agenda(self) -> list[AgendaItem]:
         """One agenda item per criterion of the spec, in spec order."""
         return [AgendaItem(kind="criterion", ref=c.criterion_id) for c in self.spec.criteria]
