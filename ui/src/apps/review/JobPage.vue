@@ -96,7 +96,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PPage :class="{ 'on-paper': tab === 'paper' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" wide flush>
+  <PPage :class="{ 'on-paper': tab === 'paper' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" wide flush :compact="tab === 'paper'">
     <template v-if="job" #meta>
       <PStatus :status="state!.status" :label="state!.label" />
       <span>{{ roleLabel(job.role) }}</span>
@@ -111,7 +111,6 @@ onBeforeUnmount(() => {
       <PButton v-if="writeServed && job.report?.status === 'completed'" icon="edit" :to="{ path: '/write/new', query: { reviewRunId: job.runId } }">
         Revise with Write
       </PButton>
-      <PButton class="ask-action" icon="chat" @click="tab = 'ask'">Ask the panel</PButton>
     </template>
     <template v-if="job" #tabs>
       <PTabs
@@ -179,9 +178,7 @@ onBeforeUnmount(() => {
     font-size: var(--pn-text-md);
   }
 
-  .on-paper :deep(> .head .meta),
-  .on-paper :deep(> .head .crumbs),
-  .on-paper .ask-action {
+  .on-paper :deep(> .head .meta) {
     display: none;
   }
 }

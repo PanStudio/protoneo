@@ -112,6 +112,8 @@ const objectGroups = computed(() => [
       </template>
     </section>
 
+    <slot name="extra" />
+
     <section class="group">
       <button type="button" class="head" :aria-expanded="!closed.has('references')" @click="toggle('references')">
         <PIcon :name="closed.has('references') ? 'right' : 'down'" :size="14" />
@@ -137,7 +139,6 @@ const objectGroups = computed(() => [
       </template>
     </section>
 
-    <slot name="extra" />
   </nav>
 </template>
 

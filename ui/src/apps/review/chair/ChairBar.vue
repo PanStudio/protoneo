@@ -27,6 +27,8 @@ const sending = ref(false)
 const failure = ref<string | null>(null)
 const taskFailure = ref<string | null>(null)
 const listOpen = ref(false)
+const more = ref(false)
+const noteOpen = ref(false)
 const answering = ref<string | null>(null)
 const lastAnswer = shallowRef<{ event: LedgerEntry; atGate: boolean } | null>(null)
 
@@ -41,6 +43,7 @@ const gatePath = computed(() => props.run.steps.find((s) => s.stepIndex === gate
 const action = computed(() => gateAction(props.run.run?.protocolPhases ?? [], gatePath.value, myItems.value.length))
 const speaking = computed(() => speakingNow(props.run.steps, props.run.ledger))
 const live = computed(() => !!chair.value && !props.run.isTerminal)
+const disputes = computed(() => props.run.snapshot?.cruxes.length ?? 0)
 
 function count(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`
@@ -88,6 +91,8 @@ async function proceed(): Promise<void> {
     await props.run.respond(turn.turnId, { output: { events } })
     answered.value = [...answered.value, turn.turnId]
     note.value = ''
+    noteOpen.value = false
+    more.value = false
     answering.value = null
     lastAnswer.value = null
   } catch (cause) {
@@ -114,28 +119,34 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <template>
   <section v-if="chair" class="bar" :class="{ held: gate }" aria-label="Chair">
-    <ChairRail :stops="stops" />
-
-    <div v-if="gate" class="gate" role="status">
-      <div class="words">
-        <PStatus status="awaiting_human" />
-        <h2 v-if="task">{{ task.label }}</h2>
-        <p v-if="task" class="pn-muted">{{ task.instructions }}</p>
-        <p v-else-if="taskFailure" class="bad">Could not load this gate: {{ taskFailure }}</p>
-        <p class="line">{{ itemsLine }}</p>
+    <div class="top">
+      <ChairRail :stops="stops" />
+      <div v-if="gate" class="go">
+        <PButton v-if="!noteOpen" variant="ghost" size="sm" icon="edit" :disabled="sending" @click="noteOpen = true">Add a note</PButton>
+        <PButton variant="primary" size="sm" icon-right="right" :loading="sending" @click="proceed">{{ action.label }}</PButton>
       </div>
-      <div class="act">
-        <label class="note">
-          <span>Note to the panel (optional)</span>
-          <textarea v-model="note" class="pn-input" rows="2" :disabled="sending" />
-        </label>
-        <p v-if="failure" class="bad" role="alert">{{ failure }}</p>
-        <PButton variant="primary" icon-right="right" :loading="sending" @click="proceed">{{ action.label }}</PButton>
+      <div v-else-if="live" class="work" role="status">
+        <PStatus :status="run.runStatus === 'paused' ? 'paused' : 'running'" :label="workLine" />
+        <span class="line">{{ itemsLine }}</span>
       </div>
     </div>
-    <div v-else-if="live" class="work" role="status">
-      <PStatus :status="run.runStatus === 'paused' ? 'paused' : 'running'" :label="workLine" />
-      <span class="line">{{ itemsLine }}</span>
+
+    <div v-if="gate" class="gate" role="status">
+      <div class="heading">
+        <PStatus status="awaiting_human" />
+        <h2 v-if="task">{{ task.label }}</h2>
+        <span class="line">{{ itemsLine }}</span>
+        <span v-if="disputes" class="line signal">{{ disputes === 1 ? '1 open disagreement' : `${disputes} open disagreements` }}</span>
+      </div>
+      <button v-if="task" type="button" class="words" :class="{ open: more }" :aria-expanded="more" :title="more ? undefined : task.instructions" @click="more = !more">
+        {{ task.instructions }}
+      </button>
+      <p v-else-if="taskFailure" class="bad">Could not load this gate: {{ taskFailure }}</p>
+      <label v-if="noteOpen" class="note">
+        <span>Note to the panel</span>
+        <textarea v-model="note" class="pn-input" rows="2" :disabled="sending" />
+      </label>
+      <p v-if="failure" class="bad" role="alert">{{ failure }}</p>
     </div>
 
     <div v-if="live && questions.length" class="asked">
@@ -159,11 +170,12 @@ onBeforeUnmount(() => clearInterval(timer))
 </template>
 
 <style scoped>
+/* The paper needs the height, so a gate is two lines until the chair asks for more. */
 .bar {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-2) var(--pn-space-6);
+  gap: 4px;
+  padding: var(--pn-space-1) var(--pn-space-6);
   border-bottom: 1px solid var(--pn-border);
   background: var(--pn-surface);
   font-size: var(--pn-text-sm);
@@ -173,23 +185,39 @@ onBeforeUnmount(() => clearInterval(timer))
   border-bottom: 2px solid var(--pn-warn);
 }
 
-.gate {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
-  gap: var(--pn-space-3) var(--pn-space-5);
-  align-items: start;
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px var(--pn-space-4);
+  min-height: 36px;
 }
 
-.words {
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-2);
+}
+
+.gate {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  max-width: var(--pn-reading-measure);
+  gap: 2px;
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--pn-space-3);
 }
 
 h2 {
-  font-size: var(--pn-text-lg);
+  font-size: var(--pn-text-md);
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
@@ -197,18 +225,41 @@ h2 {
   font-weight: 500;
 }
 
-.act {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--pn-space-2);
+.signal {
+  color: var(--pn-signal);
+}
+
+.words {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pn-text-muted);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.words.open {
+  max-width: var(--pn-reading-measure);
+  white-space: normal;
+}
+
+.words:focus-visible {
+  outline: 2px solid var(--pn-accent);
+  outline-offset: 2px;
 }
 
 .note {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: 100%;
+  max-width: var(--pn-reading-measure);
+  padding-top: var(--pn-space-1);
 }
 
 .note textarea {
@@ -237,7 +288,7 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-  min-height: var(--pn-control-height);
+  min-height: 28px;
   padding: 0;
   border: 0;
   background: none;
@@ -279,12 +330,6 @@ h2 {
 
 .questions li > :deep(.composer) {
   width: 100%;
-}
-
-@media (max-width: 960px) {
-  .gate {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (max-width: 700px) {

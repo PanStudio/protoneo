@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // Standard page frame: optional breadcrumb, title, meta line and actions,
-// then the page body. `flush` removes body padding for split layouts.
-withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string }[]; flush?: boolean; wide?: boolean }>(), {
+// then the page body. `flush` removes body padding for split layouts. `compact`
+// gives a document surface the height: one line of title, no breadcrumb.
+withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string }[]; flush?: boolean; wide?: boolean; compact?: boolean }>(), {
   title: undefined,
   crumbs: () => [],
 })
 </script>
 
 <template>
-  <div :class="['pn-page', { flush, wide }]">
+  <div :class="['pn-page', { flush, wide, compact }]">
     <header v-if="title || $slots.title" class="head">
-      <nav v-if="crumbs.length" class="crumbs" aria-label="Breadcrumb">
+      <nav v-if="crumbs.length && !compact" class="crumbs" aria-label="Breadcrumb">
         <template v-for="(c, i) in crumbs" :key="i">
           <RouterLink v-if="c.to" :to="c.to">{{ c.label }}</RouterLink>
           <span v-else>{{ c.label }}</span>
@@ -127,6 +128,32 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
   padding: 0;
 }
 
+.compact .head {
+  padding-top: var(--pn-space-3);
+  gap: 0;
+}
+
+.compact .row {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.compact .titles {
+  min-width: 0;
+  gap: 2px;
+}
+
+.compact .title {
+  overflow: hidden;
+  font-size: var(--pn-text-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compact .tabs {
+  margin-top: var(--pn-space-1);
+}
+
 @media (max-width: 700px) {
   .head {
     padding: 20px 20px 0;
@@ -138,6 +165,10 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 
   .flush .body {
     padding: 0;
+  }
+
+  .compact .head {
+    padding-top: var(--pn-space-2);
   }
 }
 </style>

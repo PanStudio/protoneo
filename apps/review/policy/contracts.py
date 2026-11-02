@@ -295,7 +295,8 @@ that support it.
 - cruxes: [{{"text", "events", "status", "resolution"}}], every disagreement in the \
 ledger. status is "unresolved" while the ledger leaves it open, including every criterion \
 where current scores still differ widely and every claim with an open challenge or \
-correction. resolution explains how it was settled, or what would settle it.
+correction. events names the claims and challenges behind the disagreement, not only the \
+scores. resolution explains how it was settled, or what would settle it.
 - revision_plan: [{{"priority", "action", "events"}}], concrete actions, priority 1 first.
 {decisions}
 The kernel computes {computed} from the panel's stances; do not score the source yourself.

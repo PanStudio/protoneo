@@ -46,7 +46,7 @@ export interface FactInputs {
   compliance: ComplianceResult | null
 }
 
-function camps(criterionId: string | null, input: FactInputs): Camp[] {
+export function cruxCamps(criterionId: string | null, input: FactInputs): Camp[] {
   const criterion = input.criteria.find((c) => c.criterionId === criterionId)
   if (!criterion) return []
   const levels = criterion.scale.labels.length || criterion.scale.options.length
@@ -68,7 +68,7 @@ export function passageFacts(spanIds: readonly string[], input: FactInputs): Pas
     citing: input.ledger.filter(isPassageEvent).flatMap((event) =>
       spanCitations(event, input.sourceId).filter((c) => here.has(c.spanId)).map((citation) => ({ event, citation })),
     ),
-    cruxes: input.cruxes.filter((c) => touches(c.spanIds)).map((c) => ({ ...c, camps: camps(c.criterionId, input) })),
+    cruxes: input.cruxes.filter((c) => touches(c.spanIds)).map((c) => ({ ...c, camps: cruxCamps(c.criterionId, input) })),
     nodes: (input.analysis?.nodes ?? []).filter((n) => touches(n.citations.map((c) => c.span_id))),
     findings: (input.compliance?.checks ?? []).flatMap((check) =>
       check.findings.filter((f) => f.span_id && here.has(f.span_id)).map((finding) => ({ check: check.check, finding })),
