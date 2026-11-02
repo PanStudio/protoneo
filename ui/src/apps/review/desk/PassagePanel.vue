@@ -34,6 +34,8 @@ const props = defineProps<{
   actions: boolean
   /** The run has finished, so only a question still works (D-33). */
   closed: boolean
+  /** The composer is open under this passage and quotes it itself. */
+  composing: boolean
 }>()
 const emit = defineEmits<{
   compose: [kind: ComposeKind, target: LedgerEntry | null]
@@ -43,7 +45,7 @@ const emit = defineEmits<{
 
 const byId = computed(() => new Map(props.spans.map((s) => [s.spanId, s])))
 const first = computed(() => (props.passage?.spanIds[0] ? (byId.value.get(props.passage.spanIds[0]) ?? null) : null))
-const quote = computed(() => props.passage?.quote ?? first.value?.text ?? '')
+const quote = computed(() => (props.passage?.quote ?? first.value?.text ?? '').replace(/^#+\s+/, ''))
 const page = computed(() => props.passage?.page ?? first.value?.locator.page ?? null)
 const section = computed(() => first.value?.locator.sectionPath.join(' / ') ?? '')
 const detail = computed(() => !!props.object || !!props.reference)
@@ -66,16 +68,16 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
       :figure-url="figureUrl"
       @span-link="emit('span', $event)"
     />
-    <section v-else-if="quote" class="head">
+    <section v-else-if="quote && !composing" class="head">
       <blockquote class="quote">“{{ quote }}”</blockquote>
       <p class="where">
         <span v-if="page !== null">Page {{ page }}</span>
         <span v-if="section">{{ section }}</span>
       </p>
     </section>
-    <p v-else-if="passage" class="where">This text sits outside every parsed span.</p>
+    <p v-else-if="passage && !composing" class="where">This text sits outside every parsed span.</p>
 
-    <div v-if="actions && passage" class="actions">
+    <div v-if="actions && passage && !composing" class="actions">
       <PButton @click="emit('compose', 'question', null)">Ask</PButton>
       <PButton :disabled="closed" @click="emit('compose', 'challenge', soleTarget)">Challenge</PButton>
       <PButton :disabled="closed" @click="emit('compose', 'note', null)">Note</PButton>

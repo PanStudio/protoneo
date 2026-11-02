@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
       <PButton v-if="writeServed && job.report?.status === 'completed'" icon="edit" :to="{ path: '/write/new', query: { reviewRunId: job.runId } }">
         Revise with Write
       </PButton>
-      <PButton icon="chat" @click="tab = 'ask'">Ask the panel</PButton>
+      <PButton class="ask-action" icon="chat" @click="tab = 'ask'">Ask the panel</PButton>
     </template>
     <template v-if="job" #tabs>
       <PTabs
@@ -180,7 +180,8 @@ onBeforeUnmount(() => {
   }
 
   .on-paper :deep(> .head .meta),
-  .on-paper :deep(> .head .crumbs) {
+  .on-paper :deep(> .head .crumbs),
+  .on-paper .ask-action {
     display: none;
   }
 }

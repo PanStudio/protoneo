@@ -160,9 +160,54 @@ test('chair a review through both gates', async ({ page }) => {
   await bar.getByRole('button', { name: 'Send to the panel' }).click()
   await expect(bar.getByRole('heading', { name: 'The debate has settled what it can' })).toBeVisible({ timeout: 60_000 })
   await expect(bar.getByText('None of your items are open.')).toBeVisible()
-  await expect(page.getByText("As the source states, on the chair's item.").first()).toBeVisible()
+  await expect(page.getByText("As the source states, on the chair's item.").locator('visible=true').first()).toBeVisible()
 
   await bar.getByRole('button', { name: 'Continue to synthesis' }).click()
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
   await expect(bar.getByRole('heading')).toHaveCount(0)
+})
+
+// The desk (C5a): at a gate, select words on the paper, ask the panel about them from
+// the passage, continue, and the answer lands on the paper without a reload.
+test('ask from a passage and see the answer on the paper', async ({ page }) => {
+  await page.goto('/review/new?token=smoke-token')
+  await page.getByText('Adaptive venue', { exact: false }).first().click()
+  await submit(page)
+  await page.getByRole('button', { name: 'Start review' }).click()
+
+  const bar = page.getByRole('region', { name: 'Chair' })
+  await expect(bar.getByRole('heading', { name: 'The independent assessments are in' })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('tab', { name: 'Paper', exact: true })).toHaveAttribute('aria-selected', 'true')
+  const cited = page.locator('.span.marked').first()
+  await expect(cited).toBeVisible({ timeout: 30_000 })
+  const before = await page.locator('.span.marked').count()
+
+  // Inline text wraps, so drag along one whole line of it.
+  await cited.scrollIntoViewIfNeeded()
+  const line = await cited.evaluate((el) => {
+    const r = [...el.getClientRects()].find((c) => c.width > 200)!
+    return { x: r.left, y: r.top + r.height / 2, width: r.width }
+  })
+  await page.mouse.move(line.x + 4, line.y)
+  await page.mouse.down()
+  await page.mouse.move(line.x + line.width - 4, line.y, { steps: 6 })
+  await page.mouse.up()
+  const passage = page.locator('.passage-panel')
+  await expect(passage.getByRole('region', { name: 'Who cited it' })).toContainText('claim')
+  await expect(passage.getByText('Verified').first()).toBeVisible()
+
+  await passage.getByRole('button', { name: 'Ask', exact: true }).click()
+  await passage.getByRole('textbox').fill('Does this hold for the larger runs?')
+  await passage.getByRole('button', { name: 'Send question' }).click()
+  await expect(passage.getByText('It goes to the panel when you continue.')).toBeVisible()
+  await bar.getByRole('button', { name: /Send to the panel|Continue to debate/ }).click()
+
+  const inspector = page.locator('aside.inspect')
+  await inspector.getByRole('tab', { name: 'Panel', exact: true }).click()
+  const answer = inspector.locator('.entry', { hasText: "As the source states, on the chair's item." }).first()
+  await expect(answer).toBeVisible({ timeout: 60_000 })
+  await expect.poll(() => page.locator('.span.marked').count()).toBeGreaterThan(before)
+  await answer.click()
+  await expect(passage.getByRole('region', { name: 'Who cited it' })).toContainText("As the source states, on the chair's item.")
+  await expect(page.locator('.span.focused')).toBeVisible()
 })

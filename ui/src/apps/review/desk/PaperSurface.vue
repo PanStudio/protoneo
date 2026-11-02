@@ -26,6 +26,7 @@ const props = defineProps<{
   focusSpanId?: string | null
   actions?: boolean
   closed?: boolean
+  composing?: boolean
   /** Tabs beside Passage, each filled by a slot of the same id. */
   tabs?: readonly { id: string; label: string }[]
 }>()
@@ -44,6 +45,7 @@ const object = shallowRef<ObjectEntry | null>(null)
 const reference = shallowRef<ReferenceEntry | null>(null)
 const node = shallowRef<AnalysisNode | null>(null)
 const tab = ref('passage')
+const top = ref<HTMLElement | null>(null)
 
 const tabList = computed(() => [{ id: 'passage', label: 'Passage' }, ...(props.tabs ?? [])])
 const facts = computed(() => passageFacts(passage.value?.spanIds ?? [], props.inputs))
@@ -115,7 +117,16 @@ watch(
   { immediate: true },
 )
 
-defineExpose({ showSpan })
+function showTab(id: string): void {
+  tab.value = id
+}
+
+// The inspector scrolls as one pane, so a new tab or passage starts at its top.
+watch([tab, passage], () => {
+  if (top.value?.parentElement) top.value.parentElement.scrollTop = 0
+})
+
+defineExpose({ showSpan, showTab })
 </script>
 
 <template>
@@ -138,6 +149,7 @@ defineExpose({ showSpan })
       <AnalysisNav :analysis="analysis" :error="analysisError" :active="node" :storage-key="`${STORAGE}:analysis`" @node="pickNode" />
     </template>
     <template #inspector>
+      <span ref="top" hidden />
       <PTabs v-if="tabList.length > 1" v-model="tab" class="tabs" :tabs="tabList" label="Passage views" />
       <PassagePanel
         v-show="tab === 'passage'"
@@ -152,6 +164,7 @@ defineExpose({ showSpan })
         :who="who"
         :actions="!!actions"
         :closed="!!closed"
+        :composing="!!composing"
         @compose="(kind, target) => emit('compose', kind, target)"
         @node="pickNode"
         @span="showSpan"

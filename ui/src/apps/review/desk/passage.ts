@@ -52,10 +52,13 @@ function camps(criterionId: string | null, input: FactInputs): Camp[] {
   const levels = criterion.scale.labels.length || criterion.scale.options.length
   const min = criterion.scale.min ?? 1
   const max = criterion.scale.max ?? (levels || 5)
-  return Object.entries(input.snapshot?.stances ?? {}).flatMap(([participantId, row]) => {
-    const value = row[criterion.criterionId]?.value
-    return typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? [{ participantId, value, min, max }] : []
-  })
+  // Lowest first, so the split reads along the row.
+  return Object.entries(input.snapshot?.stances ?? {})
+    .flatMap(([participantId, row]) => {
+      const value = row[criterion.criterionId]?.value
+      return typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? [{ participantId, value, min, max }] : []
+    })
+    .sort((a, b) => Number(a.value) - Number(b.value) || a.participantId.localeCompare(b.participantId))
 }
 
 export function passageFacts(spanIds: readonly string[], input: FactInputs): PassageFacts {

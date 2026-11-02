@@ -59,7 +59,8 @@ describe('desk marks', () => {
 
   it('fades a withdrawn event and flags a fresh one', () => {
     const ledger = [event('e1', 'claim', [cite(1)], { valid: false }), event('e2', 'claim', [cite(2)])]
-    const [gone, fresh] = by(buildMarks(inputs({ ledger, fresh: new Set(['e2']) })), 'panel')
+    // Fresh comes first: a crowded gutter row only shows its first marks.
+    const [fresh, gone] = by(buildMarks(inputs({ ledger, fresh: new Set(['e2']) })), 'panel')
     expect(gone).toMatchObject({ faded: true, fresh: false })
     expect(fresh).toMatchObject({ faded: false, fresh: true })
   })

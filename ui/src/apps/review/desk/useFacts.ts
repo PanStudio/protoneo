@@ -2,9 +2,9 @@
 // settles, and the submission with its compliance result, followed until that lands.
 import { onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
-import { useKernelServices } from '../../../kernel/services'
 import { useIntakeStore, type SubmissionView } from '../intake/submissions'
-import type { PaperAnalysis } from './layers'
+import type { PaperAnalysis } from '../api'
+import { useReviewStore } from '../store'
 
 const POLL_MS = 2000
 
@@ -60,7 +60,7 @@ export function useSubmission(submissionId: MaybeRefOrGetter<string | null>) {
 }
 
 export function usePaperAnalysis(sourceId: MaybeRefOrGetter<string | null>) {
-  const { api } = useKernelServices()
+  const review = useReviewStore()
   const analysis = shallowRef<PaperAnalysis | null>(null)
   const error = ref<string | null>(null)
   follow(
@@ -68,7 +68,7 @@ export function usePaperAnalysis(sourceId: MaybeRefOrGetter<string | null>) {
     async (id, current) => {
       if (!id) return false
       try {
-        const found: PaperAnalysis = await api.get('/api/v1/apps/review/sources/{source_id}/analysis', { path: { source_id: id } })
+        const found = await review.analysis(id)
         if (!current()) return false
         analysis.value = found
         error.value = null

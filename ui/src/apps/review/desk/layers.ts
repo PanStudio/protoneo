@@ -1,14 +1,14 @@
 // What the desk paints on the paper: six layers of marks built from the ledger,
 // the compliance result, the source's objects and the paper analysis (D-32). All
 // pure, so a reload rebuilds the same page from the same record.
-import type { components } from '../../../kernel/api/schema'
 import type { LedgerCitation, LedgerEntry, LedgerSnapshot } from '../../../kernel/run/adapters'
 import type { ObjectEntry } from '../../../kernel/source/adapters'
 import type { MarkShape, SourceLayer, SpanMark } from '../../../kernel/source/layers'
+import type { PaperAnalysis } from '../api'
 import { checkLabel, type ComplianceResult } from '../intake/submissions'
 
-export type PaperAnalysis = components['schemas']['PaperAnalysis']
-export type AnalysisNode = components['schemas']['AnalysisNode']
+export type { PaperAnalysis }
+export type AnalysisNode = PaperAnalysis['nodes'][number]
 
 export const LAYER_LABELS: Record<string, string> = {
   panel: 'Panel marks',
@@ -239,10 +239,19 @@ function graphMarks(input: MarkInputs): SpanMark[] {
 }
 
 // The surface paints a span with the first tinted mark it meets and shows the
-// first few marks in the gutter, so this order is the priority: failed quotes,
-// then disagreement, then findings.
+// first few marks in the gutter, so this order is the priority: what just arrived
+// and failed quotes, then disagreement, then findings.
 export function buildMarks(input: MarkInputs): SpanMark[] {
-  return [...panelMarks(input), ...checkMarks(input), ...cruxMarks(input), ...complianceMarks(input), ...objectMarks(input), ...graphMarks(input)]
+  const panel = panelMarks(input)
+  return [
+    ...panel.filter((m) => m.fresh),
+    ...panel.filter((m) => !m.fresh),
+    ...checkMarks(input),
+    ...cruxMarks(input),
+    ...complianceMarks(input),
+    ...objectMarks(input),
+    ...graphMarks(input),
+  ]
 }
 
 const PANEL_DEFAULTS = new Set(['panel', 'checks', 'cruxes'])

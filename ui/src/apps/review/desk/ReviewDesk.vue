@@ -1,15 +1,21 @@
 <script setup lang="ts">
 // A review's main surface: the paper at full size with the panel's work on it,
 // arriving live, and the chair's way into it from any passage.
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { roster } from '../../../kernel/run/display'
-import type { LedgerEntry } from '../../../kernel/run/adapters'
+import InterviewPanel from '../../../kernel/run/InterviewPanel.vue'
+import type { CitationSelection, LedgerEntry } from '../../../kernel/run/adapters'
+import type { PassageSelection } from '../../../kernel/source/layers'
+import { descriptionText } from '../../../kernel/source/navigator'
 import { useSourceStore } from '../../../kernel/stores/source'
 import type { RunStore } from '../../../kernel/stores/run'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import type { Job } from '../api'
+import ChairComposer from '../chair/ChairComposer.vue'
+import PanelLive from '../chair/PanelLive.vue'
 import { buildMarks, isPassageEvent, openCruxes, spanCitations } from './layers'
+import type { ComposeKind } from './PassagePanel.vue'
 import PaperSurface from './PaperSurface.vue'
 import type { FactInputs } from './passage'
 import { usePaperAnalysis, useSubmission } from './useFacts'
@@ -122,6 +128,34 @@ function followNotice(): void {
   if (notice.value) paper.value?.showSpan(notice.value.spanId)
   notice.value = null
 }
+
+const held = shallowRef<PassageSelection | null>(null)
+const composing = shallowRef<{ kind: ComposeKind; target: LedgerEntry | null } | null>(null)
+
+// A clicked span has no dragged words, so its own text is the quote. The kernel
+// checks that like any other, and without one the chair's item would carry no citation.
+const passage = computed<PassageSelection | null>(() => {
+  const now = held.value
+  if (!now || now.quote) return now
+  const span = source.value?.spans.find((s) => s.spanId === now.spanIds[0]) ?? null
+  const text = descriptionText(span).replace(/^#+\s+/, '')
+  return { ...now, quote: text || null }
+})
+
+function onPassage(next: PassageSelection | null): void {
+  held.value = next
+  // A challenge disputes one claim, so it does not carry over to another passage.
+  if (composing.value?.target) composing.value = null
+}
+
+function focusEvent(event: LedgerEntry): void {
+  const spanId = sourceId.value ? spanCitations(event, sourceId.value)[0]?.spanId : null
+  if (spanId) paper.value?.showSpan(spanId)
+}
+
+function openCitation(selection: CitationSelection): void {
+  if (selection.citation.spanId) paper.value?.showSpan(selection.citation.spanId)
+}
 </script>
 
 <template>
@@ -141,10 +175,31 @@ function followNotice(): void {
       :tabs="TABS"
       actions
       :closed="run.isTerminal"
+      :composing="!!composing"
       @toggle-layer="toggle"
+      @passage="onPassage"
+      @compose="(kind, target) => (composing = { kind, target })"
     >
       <template v-if="notice" #toolbar>
         <PButton class="notice" variant="ghost" icon="right" @click="followNotice">New on {{ notice.page === null ? 'the paper' : `page ${notice.page}` }}</PButton>
+      </template>
+      <template #composer>
+        <ChairComposer
+          v-if="composing"
+          :key="`${composing.kind}:${composing.target?.eventId ?? ''}`"
+          :run="run"
+          :passage="passage"
+          :target="composing.target"
+          :kind="composing.kind"
+          @cancel="composing = null"
+        />
+      </template>
+      <template #panel><PanelLive :run="run" @focus-event="focusEvent" /></template>
+      <template #ask>
+        <div class="ask">
+          <ChairComposer :run="run" :passage="passage" :target="null" kind="question" @cancel="paper?.showTab('passage')" />
+          <InterviewPanel v-if="run.isTerminal" :run-id="job.runId" @citation="openCitation" />
+        </div>
       </template>
     </PaperSurface>
   </div>
@@ -161,5 +216,12 @@ function followNotice(): void {
 
 .notice {
   color: var(--pn-accent);
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+  min-width: 0;
 }
 </style>
