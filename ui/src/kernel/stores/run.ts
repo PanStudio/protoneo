@@ -21,6 +21,7 @@ import {
   type LedgerSnapshot,
   type RunInfo,
   type TurnDetail,
+  type PassageCitation,
 } from '../run/adapters'
 import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, resetTokens, timeline } from '../run/feed'
 import { stanceTrajectories } from '../run/stances'
@@ -40,6 +41,10 @@ function asApiError(cause: unknown): ApiError {
 }
 
 /** Runs `task` once, and once more if it was requested again while running. */
+function toCitations(passages: readonly PassageCitation[] = []) {
+  return passages.map((p) => ({ span_id: p.spanId, quote: p.quote, status: 'not_checked' as const }))
+}
+
 function coalesced(task: () => Promise<void>): () => Promise<void> {
   let running: Promise<void> | null = null
   let again = false
@@ -232,12 +237,19 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
         targets: draft.targets,
         addressed_to: draft.addressedTo,
         participant_id: draft.participantId,
+        citations: toCitations(draft.citations),
       },
     })
     void refreshLedger()
   }
 
-  async function interview(req: { participantId: string; question: string; asOf?: number; about?: string }): Promise<InterviewAnswer> {
+  async function interview(req: {
+    participantId: string
+    question: string
+    asOf?: number
+    about?: string
+    passages?: readonly PassageCitation[]
+  }): Promise<InterviewAnswer> {
     const body = await api.post('/api/v1/runs/{id}/interviews', {
       path: { id: runId },
       body: {
@@ -245,6 +257,7 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
         question: req.question,
         ...(req.asOf !== undefined ? { as_of: req.asOf } : {}),
         ...(req.about ? { about: req.about } : {}),
+        citations: toCitations(req.passages),
       },
     })
     return toInterviewAnswer(body)

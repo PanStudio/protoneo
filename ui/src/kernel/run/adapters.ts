@@ -367,7 +367,13 @@ export function hasClerk(participants: readonly Participant[]): boolean {
   return participants.some((p) => p.kind === 'ai' && p.capabilities.includes('clerk'))
 }
 
-export type InterventionKind = 'note' | 'question' | 'challenge'
+export type InterventionKind = 'note' | 'question' | 'challenge' | 'answer'
+
+/** A source passage a human points at. The server verifies the quote. */
+export interface PassageCitation {
+  spanId: string
+  quote: string
+}
 
 export interface InterventionDraft {
   text: string
@@ -375,6 +381,7 @@ export interface InterventionDraft {
   targets: string[]
   addressedTo: string[]
   participantId: string
+  citations?: readonly PassageCitation[]
 }
 
 /** What a console emits when a citation is clicked: the citing event and its citation. */

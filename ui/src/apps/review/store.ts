@@ -27,6 +27,9 @@ export interface LaunchInput {
   policyAck?: PolicyAck
   /** 1 runs one panel; 2 to 8 run an ensemble of that many varied panels. */
   panels?: number
+  /** Seat the user as chair (D-31). An ensemble takes neither this nor gates. */
+  chair?: boolean
+  gates?: ('assessments' | 'cruxes')[]
 }
 
 export const useReviewStore = defineStore('app-review', () => {
@@ -82,6 +85,8 @@ export const useReviewStore = defineStore('app-review', () => {
         role: input.role,
         seed: 0,
         panels: input.panels ?? 1,
+        chair: input.chair ?? false,
+        gates: input.gates ?? [],
         ...(input.title ? { title: input.title } : {}),
         ...(input.policyAck ? { policy_ack: input.policyAck } : {}),
       },
