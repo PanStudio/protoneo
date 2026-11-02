@@ -71,6 +71,7 @@
   --pn-hl-on: #bbd7ff;
   --pn-shadow: 0 14px 36px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
   --pn-on-strong: #ffffff;
+  --pn-page-ground: #ffffff;
 
   /* Diverging stance scale, 1 (low) to 5 (high), with text colors for cells. */
   --pn-stance-1: #e6a59a;
@@ -132,6 +133,7 @@
     --pn-hl: #14253a;
     --pn-hl-on: #25466b;
     --pn-on-strong: #000000;
+    --pn-page-ground: #ffffff;
     --pn-stance-1: #69382f;
     --pn-stance-2: #3b2624;
     --pn-stance-3: #252525;
@@ -177,6 +179,7 @@
   --pn-hl: #14253a;
   --pn-hl-on: #25466b;
   --pn-on-strong: #000000;
+  --pn-page-ground: #ffffff;
   --pn-stance-1: #69382f;
   --pn-stance-2: #3b2624;
   --pn-stance-3: #252525;
@@ -195,6 +198,22 @@
   --pn-series-6: #c0d681;
   --pn-series-0: #a1a1a1;
   --pn-shadow: 0 18px 48px rgba(0, 0, 0, 0.7);
+}
+
+/* A PDF page is white in every theme, so what is painted on it takes the light
+   values even on a dark screen. */
+.pn-pdf-island {
+  color-scheme: light;
+  --pn-accent: #1756a9;
+  --pn-accent-soft: #e8f0fb;
+  --pn-signal: #ae3023;
+  --pn-signal-soft: #fbe9e5;
+  --pn-warn: #805600;
+  --pn-warn-soft: #fff3d7;
+  --pn-danger: #ae2737;
+  --pn-danger-soft: #fce8ec;
+  --pn-hl: #dceaff;
+  --pn-hl-on: #bbd7ff;
 }
 
 *,

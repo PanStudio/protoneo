@@ -5,14 +5,17 @@ import { computed, ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
 import {
   bboxOrigin,
+  emptyStructure,
   toItems,
   toMarkdown,
   toSourceFile,
   toSourceInfo,
   toSpan,
+  toStructure,
   viewMode,
   type SourceFile,
   type SourceInfo,
+  type SourceStructure,
   type Span,
 } from '../source/adapters'
 import { useKernelServices } from '../services'
@@ -28,6 +31,8 @@ function sourceStoreSetup(sourceId: string) {
   const files = shallowRef<SourceFile[] | null>(null)
   const status = ref<LoadStatus>('idle')
   const error = shallowRef<ApiError | null>(null)
+  const structure = shallowRef<SourceStructure>(emptyStructure(sourceId))
+  const structureStatus = ref<LoadStatus>('idle')
 
   const mode = computed(() => viewMode(source.value, spans.value))
   const origin = computed(() => bboxOrigin(source.value))
@@ -65,7 +70,27 @@ function sourceStoreSetup(sourceId: string) {
     }
   }
 
-  return { sourceId, source, spans, markdown, files, status, error, mode, origin, fileUrl, bboxCoverage, load }
+  /** A source without structure still reads fine, so a failure here stays out of `status`. */
+  async function loadStructure(): Promise<void> {
+    if (structureStatus.value === 'loading' || structureStatus.value === 'ready') return
+    structureStatus.value = 'loading'
+    try {
+      structure.value = toStructure(sourceId, await api.get('/api/v1/sources/{id}/structure', path))
+      structureStatus.value = 'ready'
+    } catch (cause) {
+      if (!(cause instanceof ApiError)) throw cause
+      structureStatus.value = 'error'
+    }
+  }
+
+  function figureUrl(spanId: string): string {
+    return api.url('/api/v1/sources/{id}/figures/{span_id}/image', { path: { id: sourceId, span_id: spanId } })
+  }
+
+  return {
+    sourceId, source, spans, markdown, files, status, error, mode, origin, fileUrl, bboxCoverage,
+    structure, structureStatus, load, loadStructure, figureUrl,
+  }
 }
 
 export function useSourceStore(sourceId: string) {

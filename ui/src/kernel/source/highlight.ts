@@ -9,6 +9,8 @@ export interface Mark {
   /** Worst citation status among the anchors on this span. */
   status: string | null
   focused: boolean
+  /** Paints the span box in a soft token tint. */
+  tint?: 'accent' | 'signal' | 'warn' | 'danger'
 }
 
 export interface PageRect extends Mark {
@@ -67,6 +69,43 @@ export function marks(spans: readonly Span[], anchors: readonly Anchor[], focusS
       status: list.reduce<string | null>((acc, a) => worst(acc, a.status), null),
       focused,
     })
+  }
+  return out
+}
+
+/** A span's box on its page, in points at scale 1 with a top-left origin. */
+export interface SpanBox {
+  spanId: string
+  seq: number
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** Every located span per page, for hit-testing and placing marks. */
+export function spanBoxes(
+  spans: readonly Span[],
+  pageHeights: ReadonlyMap<number, number>,
+  origin: 'top_left' | 'bottom_left' = 'top_left',
+): Map<number, SpanBox[]> {
+  const out = new Map<number, SpanBox[]>()
+  for (const span of spans) {
+    const { page, bbox } = span.locator
+    if (page === null || bbox === null) continue
+    const [x0, y0, x1, y1] = bbox
+    const height = pageHeights.get(page) ?? 0
+    const box: SpanBox = {
+      spanId: span.spanId,
+      seq: span.seq,
+      left: Math.min(x0, x1),
+      top: origin === 'top_left' ? Math.min(y0, y1) : height - Math.max(y0, y1),
+      width: Math.abs(x1 - x0),
+      height: Math.abs(y1 - y0),
+    }
+    const list = out.get(page) ?? []
+    list.push(box)
+    out.set(page, list)
   }
   return out
 }

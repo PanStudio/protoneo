@@ -1,137 +1,113 @@
 <script setup lang="ts">
-// One source on its own: the rendered document with span highlights and a
-// full-text search over its spans. A result opens its span in place.
-import { ref, watch } from 'vue'
+// One source on its own: the source surface with one built-in layer that marks
+// the document's figures, tables and equations, and a search over its spans.
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { components } from '../api/schema'
-import { ApiError } from '../api/problem'
-import { useKernelServices } from '../services'
 import { useSourceStore } from '../stores/source'
 import PPage from '../ui/PPage.vue'
-import SourceViewer from './SourceViewer.vue'
+import { rememberedLayers, saveLayers, type SourceLayer, type SpanMark } from './layers'
+import SourceSearch from './SourceSearch.vue'
+import SourceSurface from './SourceSurface.vue'
 
-type Hit = components['schemas']['SearchHitOut']
+const LAYER_KEY = 'protoneo.source.layers'
 
 const props = defineProps<{ sourceId: string; focusSpanId: string | null }>()
-const { api } = useKernelServices()
 const router = useRouter()
-const store = useSourceStore(props.sourceId)
-const q = ref('')
-const hits = ref<Hit[] | null>(null)
-const searching = ref(false)
-const error = ref<string | null>(null)
+const store = computed(() => useSourceStore(props.sourceId))
 const focus = ref<string | null>(props.focusSpanId)
+const surface = ref<InstanceType<typeof SourceSurface> | null>(null)
+const objectsOn = ref(rememberedLayers(LAYER_KEY, [{ id: 'objects', label: 'Objects', on: true, count: 0 }]))
 
-async function search(): Promise<void> {
-  if (!q.value.trim()) {
-    hits.value = null
-    return
-  }
-  searching.value = true
-  error.value = null
-  try {
-    const body = await api.get('/api/v1/sources/{id}/search', { path: { id: props.sourceId }, query: { q: q.value.trim(), k: 20 } })
-    hits.value = (Array.isArray(body) ? body : ((body as { items?: Hit[] }).items ?? [])) as Hit[]
-  } catch (cause) {
-    error.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
-  } finally {
-    searching.value = false
-  }
+const marks = computed<SpanMark[]>(() =>
+  store.value.structure.objects.flatMap((o) => {
+    const spanId = o.span_id ?? o.caption_span_id
+    if (!spanId) return []
+    return [{ id: `object:${spanId}`, spanId, layer: 'objects', shape: 'object' as const, color: 'var(--pn-accent)', tint: 'accent' as const, label: o.caption ? `${o.label}: ${o.caption}` : o.label }]
+  }),
+)
+const layers = computed<SourceLayer[]>(() => objectsOn.value.map((l) => ({ ...l, count: marks.value.length })))
+
+function toggle(id: string): void {
+  objectsOn.value = objectsOn.value.map((l) => (l.id === id ? { ...l, on: !l.on } : l))
+  saveLayers(LAYER_KEY, objectsOn.value)
 }
 
-function open(h: Hit): void {
-  focus.value = h.span_id
-  void router.replace({ query: { span: h.span_id } })
+function openHit(spanId: string): void {
+  focus.value = spanId
+  surface.value?.reveal(spanId)
+  void router.replace({ query: { span: spanId } })
 }
 
 watch(() => props.focusSpanId, (s) => (focus.value = s))
 </script>
 
 <template>
-  <PPage :crumbs="[{ label: 'Sources', to: '/sources' }]" :title="store.source?.title ?? 'Source'" wide>
+  <PPage class="source-page" :crumbs="[{ label: 'Sources', to: '/sources' }]" flush wide>
+    <template #title><h1 class="name">{{ store.source?.title ?? 'Source' }}</h1></template>
     <template #meta>
       <span v-if="store.source">{{ store.spans.length }} spans</span>
-      <span class="pn-mono pn-faint">{{ sourceId }}</span>
+      <span class="pn-faint id">{{ sourceId }}</span>
     </template>
-    <div class="layout">
-      <aside class="search">
-        <form @submit.prevent="search">
-          <input v-model="q" class="pn-input" type="search" placeholder="Search this source" aria-label="Search this source" />
-        </form>
-        <p v-if="searching" class="pn-faint">Searching.</p>
-        <p v-else-if="error" class="err">{{ error }}</p>
-        <p v-else-if="hits && !hits.length" class="pn-faint">No span matches.</p>
-        <button v-for="h in hits ?? []" :key="h.span_id" type="button" :class="['hit', { on: focus === h.span_id }]" @click="open(h)">
-          <span class="pn-mono pn-faint">s:{{ String(h.seq).padStart(3, '0') }} · {{ h.kind }}</span>
-          <span class="txt">{{ h.text }}</span>
-        </button>
-      </aside>
-      <SourceViewer class="doc" :source-id="sourceId" :focus-span-id="focus" />
-    </div>
+    <SourceSurface
+      ref="surface"
+      :source-id="sourceId"
+      :layers="layers"
+      :marks="marks"
+      :focus-span-id="focus"
+      storage-key="protoneo.source"
+      @toggle-layer="toggle"
+    >
+      <template #toolbar><SourceSearch :source-id="sourceId" :active-span-id="focus" @open="openHit" /></template>
+    </SourceSurface>
   </PPage>
 </template>
 
 <style scoped>
-.layout {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
+.source-page {
+  flex: none;
+  height: 100dvh;
 }
 
-.search {
-  position: sticky;
-  top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: calc(100vh - 24px);
-  overflow: auto;
+.source-page :deep(.head) {
+  padding-block: var(--pn-space-3);
 }
 
-.hit {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px;
-  border: 0;
-  border-left: 2px solid var(--pn-border);
-  background: none;
-  text-align: left;
-  font: 400 var(--pn-text-sm) var(--pn-font);
-  color: var(--pn-text);
-  cursor: pointer;
+.name {
+  font-size: var(--pn-text-lg);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
-.hit:hover,
-.hit.on {
-  border-left-color: var(--pn-accent);
-  background: var(--pn-surface-muted);
-}
-
-.txt {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-family: var(--pn-font-read);
-  font-size: 14px;
-}
-
-.err {
-  color: var(--pn-danger);
-  font-size: var(--pn-text-sm);
+.id {
+  font-family: var(--pn-font-mono);
+  font-size: var(--pn-text-xs);
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 900px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
+  .source-page {
+    height: calc(100dvh - 56px);
+  }
+}
+
+/* A phone keeps its height for the document. */
+@media (max-width: 700px) {
+  .source-page :deep(.head) {
+    padding-block: var(--pn-space-2);
+    gap: var(--pn-space-1);
   }
 
-  .search {
-    position: static;
-    max-height: none;
+  .name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: var(--pn-text-md);
+  }
+
+  .id {
+    display: none;
   }
 }
 </style>
