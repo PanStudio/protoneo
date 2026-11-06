@@ -46,6 +46,7 @@ from protoneo.probes.report_types import (
     ReportTemplate,
     SectionSpec,
 )
+from protoneo.probes.report_writer import strip_markers
 from protoneo.protocols.base import Protocol, Step, Stop
 from protoneo.protocols.state import RunState
 from protoneo.runtime.context import KernelContext, build_context, open_kernel
@@ -133,6 +134,7 @@ __all__: list[str] = [
     "now_iso",
     "open_kernel",
     "render_metrics_markdown",
+    "strip_markers",
     "render_retry",
     "render_source",
     "served_model_matches",

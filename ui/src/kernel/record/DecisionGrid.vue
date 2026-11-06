@@ -118,13 +118,21 @@ thead .crit {
   padding: 3px 1px;
 }
 
+/* In a narrow pane the decision's label and reference go under its cell rather than
+   pushing the table past the pane. */
+td.dec {
+  white-space: normal;
+}
+
 .d {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 .lbl {
+  white-space: nowrap;
   font-weight: 600;
   /* A label with no short head stays on one line, cut, with the whole of it in the title. */
   max-width: 22ch;

@@ -9,6 +9,7 @@ report section.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -27,6 +28,7 @@ __all__ = [
     "SECTION_TAG",
     "ReportWriterPolicy",
     "section_request",
+    "strip_markers",
     "writer_turn_id",
 ]
 
@@ -41,6 +43,19 @@ MAX_QUOTE = 600
 NO_NUMBERS_RULE = (
     "Do not state scores, ratings or decisions yourself; they are inserted from the record."
 )
+
+_MARK = r"(?:s:\d+|e\d+|src_[0-9a-z]+:\d+)"
+_MARKER = rf"[\[⟦(]\s*{_MARK}(?:\s*[,;]\s*{_MARK})*\s*[\]⟧)]"
+_MARKERS = re.compile(rf"[ \t]*{_MARKER}(?:\s*[,;]\s*{_MARKER})*")
+
+
+def strip_markers(text: str) -> str:
+    """``text`` without inline span or event markers such as ``[s:12]`` or ``[e7], [s:3]``.
+
+    Writers echo the prompt's markers into their prose although the evidence belongs in
+    the citations, and a marker means nothing to a reader of the section."""
+    return _MARKERS.sub("", text)
+
 
 _NULLABLE = {"type": ["string", "null"]}
 SCHEMA: dict[str, Any] = {
@@ -122,7 +137,7 @@ class ReportWriterPolicy(Policy):
         errors = [e.message for e in Draft202012Validator(SCHEMA).iter_errors(output)]
         if errors:
             raise ContractViolation([f"output: {m}" for m in errors])
-        body = str(output["body_md"]).strip()
+        body = strip_markers(str(output["body_md"])).strip()
         problems: list[str] = []
         if not body:
             problems.append("body_md is empty; write the section text")

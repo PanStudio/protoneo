@@ -9,6 +9,7 @@ answer blocks the export, and the error names each one.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
@@ -20,7 +21,7 @@ from apps.review.orchestrate import program_for_run
 from apps.review.programs import FormField, ReviewForm
 from apps.review.reports.author_report import WRITER_ROLE
 from apps.review.reports.reviewer_report import REVIEWER_REPORT
-from protoneo.sdk import KernelContext, ValidationFailed
+from protoneo.sdk import KernelContext, ValidationFailed, strip_markers
 
 __all__ = [
     "FieldPlan",
@@ -130,6 +131,15 @@ def submission_key(meta: Mapping[str, Any]) -> str:
     return Path(str(name)).stem
 
 
+_BOLD = re.compile(r"\*\*([^*\n]+)\*\*")
+
+
+def plain_text(body_md: str) -> str:
+    """A report section as the venue's plain-text field takes it: no span or event
+    markers, which mean nothing outside ProtoNeo, and no bold markup."""
+    return _BOLD.sub(r"\1", strip_markers(body_md))
+
+
 async def form_inputs(ctx: KernelContext, run_id: str) -> FormInputs:
     """The decisions, reviewer report sections and models of ``run_id`` for its form."""
     record = await ctx.runs.record(run_id)
@@ -138,7 +148,8 @@ async def form_inputs(ctx: KernelContext, run_id: str) -> FormInputs:
         raise ValidationFailed(f"program {program.program_id!r} has no review form to fill")
     report = await ctx.reports.latest(run_id, REVIEWER_REPORT)
     sections = {} if report is None else {
-        s.section_id: s.body_md for s in report.sections if s.status in ("done", "edited")
+        s.section_id: plain_text(s.body_md)
+        for s in report.sections if s.status in ("done", "edited")
     }  # fmt: skip
     models = sorted({p.model for p in record.spec.participants if p.model})
     if report is not None and ctx.lineup is not None:

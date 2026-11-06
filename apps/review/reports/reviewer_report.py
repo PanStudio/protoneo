@@ -17,6 +17,11 @@ __all__ = ["REVIEWER_REPORT", "reviewer_report_template"]
 
 REVIEWER_REPORT = "reviewer_report"
 MAX_WORDS = 600
+OPTIONAL_WORDS = 150
+OPTIONAL_NOTE = (
+    "\n\nThis question is optional. Answer only what it asks, in a few sentences, and do "
+    "not repeat what the other sections of the review already say."
+)
 
 WRITER_PERSONA = (
     "You write a program committee member's review of a submission from the record of a "
@@ -64,10 +69,15 @@ def _sections(program: Program) -> list[SectionSpec]:
             for f in form.fields
             if f.kind == "text" and f.source == "section"
         ]
+    # The venue's assessment aspects shape the review itself. An optional question such
+    # as remarks for the committee only takes what it asks for, or it becomes a second
+    # copy of the review.
     return [
         SectionSpec(
-            section_id=sid, title=title, instructions=text.strip() + note,
-            required=required, max_words=MAX_WORDS, include=list(_INCLUDE),
+            section_id=sid, title=title,
+            instructions=text.strip() + (note if required else OPTIONAL_NOTE),
+            required=required, max_words=MAX_WORDS if required else OPTIONAL_WORDS,
+            include=list(_INCLUDE),
         )
         for sid, title, text, required in rows
     ]  # fmt: skip
