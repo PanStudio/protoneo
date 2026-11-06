@@ -103,3 +103,15 @@ def test_every_span_id_in_the_output_exists_in_the_input() -> None:
         ids |= {ref.span_id} | set(ref.cited_by)
     ids |= {d.span_id for d in structure.dangling_markers}
     assert ids <= known
+
+
+def test_numbered_headings_take_their_depth_from_the_number() -> None:
+    titles = [
+        ("# The title", 1), ("## I. INTRODUCTION", 2), ("# II. BACKGROUND", 1),
+        ("## A. First", 2), ("## B. Second", 1), ("### 1) Detail", 2), ("## C. Third", 1),
+        ("## III. METHOD", 2), ("## V. A letter after a jump", 1), ("## IV. RESULTS", 2),
+        ("## V. DISCUSSION", 2), ("## Run-in head", 3), ("## REFERENCES", 2),
+    ]  # fmt: skip
+    spans = _spans(*((("heading", t, 1, ["x"] * d)) for t, d in titles))
+    depths = [h.depth for h in build_structure("src", spans).outline]
+    assert depths == [1, 1, 1, 2, 2, 3, 2, 1, 2, 1, 1, 2, 1]

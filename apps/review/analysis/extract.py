@@ -43,6 +43,19 @@ def add_usage(usage: dict[str, Any], result: LLMResult) -> None:
         usage[key] = usage.get(key, 0) + value
 
 
+def _flat(nodes: Any) -> Any:
+    """Nodes grouped by type, as the contract asks, become one list with each type named.
+    A flat list passes through, so a server that ignores the format still counts."""
+    if not isinstance(nodes, dict):
+        return nodes
+    flat: list[Any] = []
+    for kind, group in nodes.items():
+        if not isinstance(group, list):
+            return None
+        flat.extend({**item, "type": kind} if isinstance(item, dict) else item for item in group)
+    return flat
+
+
 def _violations(result: LLMResult) -> tuple[dict[str, Any], list[str]]:
     if result.finish_reason == "length":
         return {}, ["the answer was cut off at the token limit; extract fewer, shorter items"]
@@ -52,6 +65,7 @@ def _violations(result: LLMResult) -> tuple[dict[str, Any], list[str]]:
         return {}, [f"the answer is not valid JSON: {exc}"]
     if not isinstance(output, dict):
         return {}, ["the answer must be one JSON object"]
+    output = {**output, "nodes": _flat(output.get("nodes"))}
     problems = [
         f"{key!r} must be an array"
         for key in ("nodes", "edges")

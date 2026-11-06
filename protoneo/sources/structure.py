@@ -246,6 +246,56 @@ def _objects(body: Sequence[Span], crops: Collection[str]) -> tuple[list[ObjectE
     }
 
 
+_ROMAN_HEAD = re.compile(r"^([IVXLC]+)\.\s")
+_LETTER_HEAD = re.compile(r"^[A-Z]\.\s")
+_PAREN_HEAD = re.compile(r"^\d+\)\s")
+_DOTTED_HEAD = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+\S")
+_ROMAN_VALUE = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
+
+
+def _roman(numeral: str) -> int:
+    values = [_ROMAN_VALUE[c] for c in numeral]
+    return sum(-v if v < nxt else v for v, nxt in zip(values, [*values[1:], 0], strict=True))
+
+
+def _depths(headings: Sequence[Span]) -> list[int]:
+    """Outline depth per heading.
+
+    PDF parsers guess heading levels from font sizes and get them inconsistent within
+    one document, so a numbered heading takes its depth from its number: ``IV.`` or
+    ``2`` opens a section, ``A.`` or ``2.1`` a subsection, ``1)`` one below. A single
+    letter that is also the next roman numeral (``V.`` after ``IV.``) is a section.
+    An unnumbered heading in capitals in a numbered document is a section, such as
+    the references; any other keeps the parser's depth, at most one below the last.
+    """
+    out: list[int] = []
+    top, last = 0, 0
+    numbered = any(
+        _ROMAN_HEAD.match(t) or _DOTTED_HEAD.match(t)
+        for t in (heading_title(s.text) for s in headings)
+    )
+    for span in headings:
+        title = heading_title(span.text)
+        parsed = max(1, len(span.locator.section_path))
+        roman = _ROMAN_HEAD.match(title)
+        dotted = _DOTTED_HEAD.match(title)
+        if roman and (len(roman.group(1)) > 1 or _roman(roman.group(1)) == top + 1):
+            top, depth = _roman(roman.group(1)), 1
+        elif _LETTER_HEAD.match(title):
+            depth = 2
+        elif _PAREN_HEAD.match(title):
+            depth = 3
+        elif dotted:
+            depth = dotted.group(1).count(".") + 1
+        elif numbered and title.isupper():
+            depth = 1
+        else:
+            depth = min(parsed, last + 1)
+        out.append(depth)
+        last = depth
+    return out
+
+
 def build_structure(
     source_id: str, spans: Iterable[Span], crops: Collection[str] = ()
 ) -> SourceStructure:
@@ -253,14 +303,11 @@ def build_structure(
     ordered = sorted(spans, key=lambda s: s.seq)
     body = [s for s in ordered if not in_references(s)]
     objects, caption_headings = _objects(body, crops)
+    headings = [s for s in ordered if s.kind == "heading" and s.span_id not in caption_headings]
     outline = [
-        HeadingEntry(
-            span_id=s.span_id, title=heading_title(s.text),
-            depth=max(1, len(s.locator.section_path)), page=s.locator.page,
-        )
-        for s in ordered
-        if s.kind == "heading" and s.span_id not in caption_headings
-    ]  # fmt: skip
+        HeadingEntry(span_id=s.span_id, title=heading_title(s.text), depth=d, page=s.locator.page)
+        for s, d in zip(headings, _depths(headings), strict=True)
+    ]
     references, dangling = build_references(ordered)
     return SourceStructure(
         source_id=source_id, outline=outline, objects=objects, references=references,

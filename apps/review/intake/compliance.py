@@ -163,7 +163,7 @@ def _finding(span: Span, note: str, match: re.Match[str] | None = None) -> Findi
     lo, hi = max(0, lo - 60), min(len(text), hi + 60)
     return Finding(
         source_id=span.source_id, span_id=span.span_id, page=span.locator.page,
-        quote=text[lo:hi].strip(), note=note,
+        quote=text[lo:hi].strip().lstrip("#").strip(), note=note,
     )  # fmt: skip
 
 

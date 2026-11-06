@@ -68,6 +68,13 @@ const blocker = computed(() => {
   return null
 })
 
+// A program with a venue's offline review form is one you review for, so the role
+// starts there; a role the reader picked stays picked.
+const rolePicked = ref(false)
+watch(program, (p) => {
+  if (!rolePicked.value) role.value = p?.hasForm ? 'reviewer' : 'author'
+}, { immediate: true })
+
 const chaired = computed(() => chair.value && panels.value === 1)
 const chairLine = computed(() => {
   if (panels.value > 1) return 'No chair on an ensemble'
@@ -208,7 +215,7 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
           <h2><span class="n">3</span>Your role</h2>
           <div class="roles">
             <label v-for="r in ROLES" :key="r.id" :class="['pn-choice', { 'is-selected': role === r.id }]">
-              <input v-model="role" type="radio" :value="r.id" name="role" />
+              <input v-model="role" type="radio" :value="r.id" name="role" @change="rolePicked = true" />
               <span class="col"><b>{{ r.label }}</b><span class="pn-faint">{{ r.hint }}</span></span>
             </label>
           </div>
