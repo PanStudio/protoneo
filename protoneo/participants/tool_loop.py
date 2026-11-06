@@ -104,8 +104,14 @@ class Transcript:
 
 
 def _is_json_object(text: str) -> bool:
+    """Whether the answer is one JSON object, alone or inside one code fence, as the
+    contract check reads it. Many models fence their JSON when no format is set, and
+    calling the model again for the same object doubles the turn."""
+    body = text.strip()
+    if body.startswith("```") and body.endswith("```") and body.count("```") == 2:
+        body = body[3:-3].removeprefix("json").strip()
     try:
-        return isinstance(json.loads(text), dict)
+        return isinstance(json.loads(body), dict)
     except ValueError:
         return False
 

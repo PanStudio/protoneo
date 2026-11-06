@@ -54,8 +54,18 @@ const itemsLine = computed(() => {
   if (gate.value) return n ? `${count(n, 'of your items goes', 'of your items go')} to the panel.` : 'None of your items are open.'
   return n ? `${count(n, 'of your items is', 'of your items are')} open.` : 'None of your items are open.'
 })
+// Panelists assess side by side, so the latest step can have several turns running.
+const working = computed(() => {
+  for (let i = props.run.steps.length - 1; i >= 0; i--) {
+    const ids = props.run.steps[i]!.turns.filter((t) => t.status === 'running' && t.participantId !== chair.value?.participantId).map((t) => t.participantId)
+    if (ids.length) return ids
+  }
+  return []
+})
 const workLine = computed(() => {
   if (props.run.runStatus === 'paused') return 'The run is paused.'
+  const names = working.value.map((id) => people.value.short(id))
+  if (names.length > 1) return `${names.slice(0, -1).join(', ')} and ${names.at(-1)} are working.`
   const now = speaking.value
   return now && now.participantId !== chair.value?.participantId ? `${people.value.label(now.participantId)} is speaking.` : 'The panel is working.'
 })
