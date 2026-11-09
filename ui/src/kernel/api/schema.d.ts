@@ -2219,8 +2219,8 @@ export interface components {
             /**
              * Vary
              * @default [
-             *       "seed",
-             *       "models"
+             *       "models",
+             *       "seed"
              *     ]
              */
             vary: ("seed" | "models" | "order")[];
