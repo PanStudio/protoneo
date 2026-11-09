@@ -10,6 +10,7 @@ from apps.review.api.forms import forms_router
 from apps.review.api.jobs import jobs_router
 from apps.review.api.programs import programs_router
 from apps.review.api.submissions import submissions_router
+from apps.review.api.worksheet import worksheet_router
 from apps.review.batch_runner import BatchRunner
 from apps.review.report_worker import ReportWorker
 from protoneo.sdk import KernelContext
@@ -27,4 +28,5 @@ def review_router(ctx: KernelContext, worker: ReportWorker, runner: BatchRunner)
     router.include_router(submissions_router(ctx))
     router.include_router(analysis_router(ctx))
     router.include_router(agenda_router(ctx))
+    router.include_router(worksheet_router(ctx, worker))
     return router

@@ -1,0 +1,213 @@
+"""What a worksheet stores for each field and what it shows.
+
+Only the human's part is stored. A panel draft is read from the report each time, so it
+cannot go stale, and it becomes the human's only when they confirm it, which freezes
+the text they saw (rule 9).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from apps.review.linklings import resolve_option
+from apps.review.programs import FormField
+from protoneo.sdk import ValidationFailed
+
+Answer = str | bool
+Origin = Literal["panel", "you"]
+Status = Literal["draft", "ready", "exported"]
+
+
+class CitationView(BaseModel):
+    span_id: str
+    quote: str
+    verification: str
+
+
+class Suggestion(BaseModel):
+    """A revised section the report writer returned. It never enters ``value`` by itself."""
+
+    text: str
+    requested_at: str
+    citations: list[CitationView] = []
+
+
+class FieldState(BaseModel):
+    """``value`` is set only by a human act: an edit, or confirming the panel's draft."""
+
+    value: Answer | None = None
+    origin: Origin | None = None
+    suggestion: Suggestion | None = None
+
+
+class FieldUpdate(BaseModel):
+    value: Answer | None = None
+    confirmed: bool | None = None
+    discard_suggestion: bool = False
+    """Drop a suggestion the reviewer does not want. Not part of any answer."""
+
+
+class FieldView(BaseModel):
+    field_id: str
+    question: str
+    instructions: str
+    kind: Literal["choice", "text", "confirm"]
+    required: bool
+    options: list[str]
+    value: Answer | None
+    origin: Origin | None
+    confirmed: bool
+    panel_value: Answer | None
+    panel_spread: float | None
+    panel_label: str | None
+    citations: list[CitationView]
+    suggestion: Suggestion | None
+    revising: bool = False
+    revise_error: str | None = None
+
+
+class FormBlockView(BaseModel):
+    submission: str
+    title: str | None
+
+
+class WorksheetView(BaseModel):
+    status: Status
+    packet_key: str | None
+    """The block of the venue's offline file this review fills; None until the file is known."""
+    fields: list[FieldView]
+    missing: list[str]
+    blocks: list[FormBlockView] = []
+    """Set when an uploaded file has several blocks and none could be matched to this job."""
+
+
+class Panel(BaseModel):
+    """The panel's position on one rating field."""
+
+    value: Answer | None = None
+    spread: float | None = None
+    label: str | None = None
+
+
+def answered(field: FormField, state: FieldState) -> bool:
+    """True when the human's part of ``state`` answers ``field``."""
+    if state.value is None:
+        return False
+    if field.kind == "confirm":
+        return state.value is True
+    return bool(str(state.value).strip())
+
+
+def missing_fields(fields: Sequence[FormField], states: Mapping[str, FieldState]) -> list[str]:
+    return [
+        f.field_id
+        for f in fields
+        if f.required and not answered(f, states.get(f.field_id, FieldState()))
+    ]
+
+
+def status_of(missing: Sequence[str], exported_at: str | None) -> Status:
+    if missing:
+        return "draft"
+    return "exported" if exported_at else "ready"
+
+
+def apply_update(
+    field: FormField, state: FieldState, draft: str | None, update: FieldUpdate, *, sent: set[str]
+) -> FieldState:
+    """``state`` after one request. ``sent`` names the body's fields, so a null value clears."""
+    next_state = state.model_copy()
+    if update.discard_suggestion:
+        next_state.suggestion = None
+    if "value" in sent:
+        return _set_value(field, next_state, update.value)
+    if update.confirmed is True:
+        if next_state.value is None:
+            if not draft:
+                raise ValidationFailed(f"{field.question!r} has no panel draft to confirm")
+            next_state.value, next_state.origin = draft, "panel"
+        return next_state
+    if update.confirmed is False:
+        if next_state.origin == "you":
+            raise ValidationFailed(f"{field.question!r} is your own text; edit or clear it")
+        next_state.value, next_state.origin = None, None
+        return next_state
+    if update.discard_suggestion:
+        return next_state
+    raise ValidationFailed("send a value, confirmed, or discard_suggestion")
+
+
+def _set_value(field: FormField, state: FieldState, value: Answer | None) -> FieldState:
+    if value is None:
+        state.value, state.origin = None, None
+        return state
+    if field.kind == "choice":
+        value = resolve_option(field.options, str(value))
+    elif field.kind == "confirm":
+        if not isinstance(value, bool):
+            raise ValidationFailed(f"{field.question!r} takes true or false")
+    elif not isinstance(value, str):
+        raise ValidationFailed(f"{field.question!r} takes text")
+    if state.suggestion is not None and value == state.suggestion.text:
+        state.suggestion = None
+    state.value, state.origin = value, "you"
+    return state
+
+
+def panel_position(
+    field: FormField,
+    *,
+    decided: Answer | None,
+    stances: Mapping[str, Any],
+    ordered: bool,
+) -> Panel:
+    """The panel's median option and spread for a rating field: the lower median, as the
+    kernel takes it. ``decided`` is the option the ledger decided, used when the stances
+    do not place an ordered median. The spread is in scale units."""
+    if field.kind != "choice" or field.source != "criterion":
+        return Panel()
+    picks = sorted(i for i in (_option_index(field, v) for v in stances.values()) if i is not None)
+    if ordered and picks:
+        median = picks[(len(picks) - 1) // 2]
+        option = field.options[median]
+        return Panel(value=option, spread=_spread(field, picks), label=_short(option))
+    if decided is None:
+        return Panel()
+    return Panel(value=decided, label=_short(str(decided)))
+
+
+def _option_index(field: FormField, value: Any) -> int | None:
+    for i, candidate in enumerate(field.values):
+        if isinstance(value, bool) or isinstance(candidate, bool):
+            if str(candidate).lower() == str(value).lower():
+                return i
+        elif isinstance(value, int | float) and isinstance(candidate, int | float):
+            if float(candidate) == float(value):
+                return i
+        elif str(candidate).strip().casefold() == str(value).strip().casefold():
+            return i
+    return None
+
+
+def _spread(field: FormField, picks: Sequence[int]) -> float:
+    low, high = field.values[picks[0]], field.values[picks[-1]]
+    if isinstance(low, int | float) and isinstance(high, int | float):
+        if not isinstance(low, bool) and not isinstance(high, bool):
+            return float(high) - float(low)
+    return float(picks[-1] - picks[0])
+
+
+def _short(option: str) -> str:
+    head = option.split(":", 1)[0].strip()
+    return head or option
+
+
+class StoredWorksheet(BaseModel):
+    status: Status = "draft"
+    states: dict[str, FieldState] = Field(default_factory=dict)
+    form_text: str | None = None
+    packet_key: str | None = None
+    exported_at: str | None = None

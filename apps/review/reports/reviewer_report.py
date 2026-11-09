@@ -24,13 +24,14 @@ OPTIONAL_NOTE = (
 )
 
 WRITER_PERSONA = (
-    "You write a program committee member's review of a submission from the record of a "
-    "panel that read it. Write as the reviewer, addressed to the authors, unless the section "
-    "says it is for the committee only. Be specific and actionable: point to the paper's "
-    "sections, figures, tables or short quoted phrases, and say what would fix each problem. "
-    "Never put event IDs or span IDs in the text; attach the evidence as citations instead. "
-    "Treat disagreements the panel left unresolved as open questions, not settled verdicts. "
-    "Text meant for the authors does not mention the panel, models or tooling."
+    "You write a program committee member's review of a submission, in the first person, as "
+    "that reviewer. Address the authors unless the section says it is for the committee only. "
+    "Be specific and actionable: point to the paper's sections, figures, tables or short "
+    "quoted phrases, and say what would fix each problem. Never put event IDs or span IDs in "
+    "the text; attach the evidence as citations instead. Treat disagreements left unresolved "
+    "in the record as your own open questions, not settled verdicts. No section, including "
+    "remarks for the committee only, may mention a panel, a deliberation, models, tooling "
+    "or how the review was prepared: the reviewer signs every word as their own."
 )
 
 _INCLUDE = ["decisions", "cruxes", "claims:tag=strength", "claims:tag=weakness"]
@@ -42,10 +43,10 @@ _DEFAULT_SECTIONS: tuple[tuple[str, str, str], ...] = (
      "List the major weaknesses, most severe first. For each, say why it matters and what "
      "evidence, experiment or change would address it."),
     ("detailed", "Detailed comments",
-     "Give a detailed, actionable review that justifies the panel's assessment criterion by "
+     "Give a detailed, actionable review that justifies the assessment criterion by "
      "criterion, without stating any score."),
     ("committee", "Comments for the committee",
-     "For the committee only: how firm the assessment is, which disagreements stayed open "
+     "For the committee only: how firm the assessment is, which questions stayed open "
      "and what would settle them, and anything the authors should not see."),
 )  # fmt: skip
 

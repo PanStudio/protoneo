@@ -1,0 +1,64 @@
+"""Worksheet routes, mounted at ``/api/v1/apps/review``.
+
+    GET  /jobs/{id}/worksheet                      the form with the human's and panel's parts
+    PUT  /jobs/{id}/worksheet/fields/{field}       {value?, confirmed?}
+    POST /jobs/{id}/worksheet/fields/{field}/revise  {note}: one section back to the writer (202)
+    POST /jobs/{id}/worksheet/form                 {form_text, submission?}: the offline file
+    POST /jobs/{id}/worksheet/export               the filled .txt; 422 naming missing fields
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Response
+from pydantic import BaseModel, Field
+
+from apps.review.jobs import JobStore
+from apps.review.report_worker import ReportWorker
+from apps.review.worksheet import Worksheets, section_reviser
+from apps.review.worksheet.model import FieldUpdate, WorksheetView
+from protoneo.sdk import Conflict, KernelContext
+
+__all__ = ["FormFileBody", "ReviseBody", "worksheet_router"]
+
+
+class ReviseBody(BaseModel):
+    note: str = Field(min_length=1, max_length=8_000)
+
+
+class FormFileBody(BaseModel):
+    form_text: str = Field(min_length=1, max_length=2_000_000)
+    submission: str | None = None
+
+
+def worksheet_router(ctx: KernelContext, worker: ReportWorker) -> APIRouter:
+    router = APIRouter(tags=["review"])
+    sheets = Worksheets(ctx, section_reviser(ctx))
+
+    @router.get("/jobs/{job_id}/worksheet")
+    async def worksheet(job_id: str) -> WorksheetView:
+        return await sheets.view(job_id)
+
+    @router.put("/jobs/{job_id}/worksheet/fields/{field_id}")
+    async def set_field(job_id: str, field_id: str, body: FieldUpdate) -> WorksheetView:
+        return await sheets.update(job_id, field_id, body)
+
+    @router.post("/jobs/{job_id}/worksheet/fields/{field_id}/revise", status_code=202)
+    async def revise(job_id: str, field_id: str, body: ReviseBody) -> WorksheetView:
+        job = await JobStore(ctx).get(job_id)
+        if worker.building_templates(job.run_id) is not None:
+            raise Conflict("the report is still being written; send it back when it is done")
+        return await sheets.revise(job_id, field_id, body.note)
+
+    @router.post("/jobs/{job_id}/worksheet/form")
+    async def set_form(job_id: str, body: FormFileBody) -> WorksheetView:
+        return await sheets.set_form(job_id, body.form_text, body.submission)
+
+    @router.post("/jobs/{job_id}/worksheet/export")
+    async def export(job_id: str) -> Response:
+        filename, text = await sheets.export(job_id)
+        return Response(
+            content=text, media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )  # fmt: skip
+
+    return router

@@ -168,18 +168,25 @@ async def fill_offline_form(
     *,
     human: Mapping[str, Any],
     submission: str | None = None,
+    human_only: bool = False,
 ) -> OfflineForm:
-    """``form_text`` with ``run_id``'s answers written into its submission's block."""
+    """``form_text`` with ``run_id``'s answers written into its submission's block.
+    ``human_only`` writes nothing but the human's answers and leaves out the provenance
+    comments: the venue form the reviewer signs carries only their own words (D-37)."""
     inputs = await form_inputs(ctx, run_id)
     key = submission or submission_key(inputs.meta)
     answers = form_answers(
-        inputs.form, key, decisions=inputs.decisions, sections=inputs.sections,
+        inputs.form, key,
+        decisions={} if human_only else inputs.decisions,
+        sections={} if human_only else inputs.sections,
         human=human_answers_for(human, key),
     )  # fmt: skip
     fills = [Fill(a.question, a.kind, a.value) for a in answers]
-    notes = _provenance(run_id, inputs.program_id, inputs.models, answers)
+    notes = [] if human_only else _provenance(run_id, inputs.program_id, inputs.models, answers)
     try:
-        text = annotate(fill(form_text, key, fills), key, notes, tag=TAG)
+        text = fill(form_text, key, fills)
+        if not human_only:
+            text = annotate(text, key, notes, tag=TAG)
     except LinklingsError as exc:
         raise ValidationFailed(f"cannot fill the form for {key}: {exc}") from exc
     return OfflineForm(run_id=run_id, submission=key, text=text, answers=answers)

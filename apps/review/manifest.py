@@ -26,6 +26,8 @@ from apps.review.policy import ReviewPolicy
 from apps.review.programs import validate_program
 from apps.review.report_worker import ReportWorker
 from apps.review.reports import TEMPLATES, template_for
+from apps.review.worksheet import SectionReviser
+from apps.review.worksheet.revise import STATE_KEY as REVISER_KEY
 from protoneo.sdk import (
     AppManifest,
     Exporter,
@@ -101,6 +103,9 @@ class ReviewApp:
             log.info("resuming the analysis of %d source(s)", len(resumed))
 
     async def shutdown(self, ctx: KernelContext) -> None:
+        reviser = ctx.app_state.pop(REVISER_KEY, None)
+        if isinstance(reviser, SectionReviser):
+            await reviser.close()
         runner = ctx.app_state.pop("review_batches", None)
         if isinstance(runner, BatchRunner):
             await runner.close()
