@@ -35,7 +35,7 @@ __all__ = [
 ]
 
 APP = "review"
-_TRACK = re.compile(r"^<<\s*track\s*:\s*(.+?)\s*>>\s*$", re.I)
+_TRACK = re.compile(r"^(?:<<\s*)?track\s*:\s*(.+?)\s*(?:>>)?\s*$", re.I)
 
 
 class SkippedPacket(BaseModel):
@@ -125,7 +125,7 @@ def _block_of(blocks: list[Block], key: str) -> Block:
 
 
 def _track_of(form_text: str, block: Block) -> str | None:
-    """A ``<< track: ... >>`` header in the review block, if the venue's form has one."""
+    """The ``Track:`` line of the review block, if the venue's form has one."""
     for line in form_text.splitlines()[block.start : block.stop]:
         found = _TRACK.match(line.strip())
         if found:
