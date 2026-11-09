@@ -456,6 +456,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/review/programs/{program_id}/packets/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan */
+        post: operations["scan_api_v1_apps_review_programs__program_id__packets_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/programs/{program_id}/packets/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload
+         * @description Upload a folder of packet folders (file names carry ``<key>/<file>``), then scan.
+         */
+        post: operations["upload_api_v1_apps_review_programs__program_id__packets_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/programs/{program_id}/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queue */
+        get: operations["queue_api_v1_apps_review_programs__program_id__queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/programs/{program_id}/queue/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["retry_api_v1_apps_review_programs__program_id__queue_retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/programs/{program_id}/queue/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_v1_apps_review_programs__program_id__queue_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/programs/{program_id}/submissions": {
         parameters: {
             query?: never;
@@ -470,6 +558,23 @@ export interface paths {
          * @description Upload the files of one submission; the main document (a PDF if any) leads.
          */
         post: operations["create_api_v1_apps_review_programs__program_id__submissions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/queue/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_v1_apps_review_queue_overview_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1569,6 +1674,18 @@ export interface components {
             run_id: string;
             /** Status */
             status: string;
+        };
+        /** Action */
+        Action: {
+            /** Href */
+            href: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "start" | "open_agenda" | "open_review" | "download" | "open_paper" | "retry";
+            /** Label */
+            label: string;
         };
         /** AddedItem */
         AddedItem: {
@@ -3131,6 +3248,25 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** PanelDecision */
+        PanelDecision: {
+            /** Criterion Id */
+            criterion_id: string;
+            /** Decided */
+            decided: boolean;
+            /** Label */
+            label: string | null;
+            /** Scale Max */
+            scale_max: number | null;
+            /** Scale Min */
+            scale_min: number | null;
+            /** Spread */
+            spread: number | null;
+            /** Title */
+            title: string;
+            /** Value */
+            value: boolean | number | string | null;
+        };
         /** PaperAnalysis */
         PaperAnalysis: {
             /** Contract */
@@ -3298,6 +3434,19 @@ export interface components {
             status: "draft" | "confirmed";
             venue?: components["schemas"]["VenueProfile"] | null;
         };
+        /** ProgramRef */
+        ProgramRef: {
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Packets Dir */
+            packets_dir: string;
+            /** Program Id */
+            program_id: string;
+            /** Status */
+            status: string;
+        };
         /**
          * ProtocolSpec
          * @description A protocol by registry name plus its parameters.
@@ -3319,6 +3468,64 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+        };
+        /** QueueItem */
+        QueueItem: {
+            /** Decisions */
+            decisions: components["schemas"]["PanelDecision"][];
+            /** Error */
+            error: string | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Needs You */
+            needs_you: boolean;
+            next_action: components["schemas"]["Action"];
+            /** Packet Key */
+            packet_key: string;
+            /** Program Id */
+            program_id: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "preparing" | "ready" | "queued" | "panel" | "agenda" | "debate" | "drafting" | "your_review" | "exported" | "failed";
+            /** Started At */
+            started_at: string | null;
+            /** Submission Id */
+            submission_id: string;
+            /** Title */
+            title: string;
+            /** Track */
+            track: string | null;
+            /** Updated At */
+            updated_at: string;
+            /** Your Scores */
+            your_scores: components["schemas"]["YourScore"][];
+        };
+        /** QueueOverview */
+        QueueOverview: {
+            /** Needs You */
+            needs_you: components["schemas"]["QueueItem"][];
+            /** Programs */
+            programs: components["schemas"]["QueueProgram"][];
+        };
+        /** QueueProgram */
+        QueueProgram: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            program: components["schemas"]["ProgramRef"];
+        };
+        /** QueueView */
+        QueueView: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Items */
+            items: components["schemas"]["QueueItem"][];
+            program: components["schemas"]["ProgramRef"];
         };
         /**
          * ReferenceEntry
@@ -3529,6 +3736,11 @@ export interface components {
              * @default 1
              */
             concurrency: number;
+        };
+        /** RetryBody */
+        RetryBody: {
+            /** Submission Id */
+            submission_id: string;
         };
         /**
          * ReviewForm
@@ -3866,6 +4078,26 @@ export interface components {
             /** Step */
             step?: number | null;
         };
+        /** ScanReport */
+        ScanReport: {
+            /**
+             * Added
+             * @default []
+             */
+            added: string[];
+            /**
+             * Existing
+             * @default []
+             */
+            existing: string[];
+            /** Packets Dir */
+            packets_dir: string;
+            /**
+             * Skipped
+             * @default []
+             */
+            skipped: components["schemas"]["SkippedPacket"][];
+        };
         /** SearchHitOut */
         SearchHitOut: {
             /** Kind */
@@ -3932,6 +4164,20 @@ export interface components {
             updated_at: string;
             /** Workspace Path */
             workspace_path: string;
+        };
+        /** SkippedPacket */
+        SkippedPacket: {
+            /** Packet Key */
+            packet_key: string;
+            /** Reason */
+            reason: string;
+        };
+        /** SkippedStart */
+        SkippedStart: {
+            /** Reason */
+            reason: string;
+            /** Submission Id */
+            submission_id: string;
         };
         /** SourceOut */
         SourceOut: {
@@ -4052,6 +4298,18 @@ export interface components {
             seq: number;
             /** Value */
             value: number | string | boolean | null;
+        };
+        /** StartBody */
+        StartBody: {
+            /** Submission Ids */
+            submission_ids: string[];
+        };
+        /** StartView */
+        StartView: {
+            /** Queued */
+            queued: string[];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedStart"][];
         };
         /**
          * StateOut
@@ -4538,6 +4796,13 @@ export interface components {
             event_id: number;
             /** Turn Id */
             turn_id: string;
+        };
+        /** YourScore */
+        YourScore: {
+            /** Criterion Id */
+            criterion_id: string;
+            /** Value */
+            value: boolean | number | string | null;
         };
         /** FieldView */
         apps__review__api__forms__FieldView: {
@@ -5561,6 +5826,169 @@ export interface operations {
             };
         };
     };
+    scan_api_v1_apps_review_programs__program_id__packets_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_api_v1_apps_review_programs__program_id__packets_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    queue_api_v1_apps_review_programs__program_id__queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_api_v1_apps_review_programs__program_id__queue_retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetryBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_v1_apps_review_programs__program_id__queue_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_api_v1_apps_review_programs__program_id__submissions_post: {
         parameters: {
             query?: never;
@@ -5588,6 +6016,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_apps_review_queue_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOverview"];
                 };
             };
         };

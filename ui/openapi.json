@@ -19,6 +19,44 @@
         "title": "Accepted",
         "type": "object"
       },
+      "Action": {
+        "properties": {
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Href"
+          },
+          "kind": {
+            "enum": [
+              "start",
+              "open_agenda",
+              "open_review",
+              "download",
+              "open_paper",
+              "retry"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "href"
+        ],
+        "title": "Action",
+        "type": "object"
+      },
       "AddedItem": {
         "properties": {
           "addressed_to": {
@@ -4142,6 +4180,98 @@
         "title": "Page[TurnOut]",
         "type": "object"
       },
+      "PanelDecision": {
+        "properties": {
+          "criterion_id": {
+            "title": "Criterion Id",
+            "type": "string"
+          },
+          "decided": {
+            "title": "Decided",
+            "type": "boolean"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "scale_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale Max"
+          },
+          "scale_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale Min"
+          },
+          "spread": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spread"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "criterion_id",
+          "title",
+          "value",
+          "label",
+          "spread",
+          "decided",
+          "scale_min",
+          "scale_max"
+        ],
+        "title": "PanelDecision",
+        "type": "object"
+      },
       "PaperAnalysis": {
         "additionalProperties": false,
         "properties": {
@@ -4614,6 +4744,39 @@
         "title": "Program",
         "type": "object"
       },
+      "ProgramRef": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "packets_dir": {
+            "title": "Packets Dir",
+            "type": "string"
+          },
+          "program_id": {
+            "title": "Program Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "program_id",
+          "name",
+          "kind",
+          "status",
+          "packets_dir"
+        ],
+        "title": "ProgramRef",
+        "type": "object"
+      },
       "ProtocolSpec": {
         "additionalProperties": false,
         "description": "A protocol by registry name plus its parameters.\n\n``params`` is validated later by the named protocol's ``Params`` model.\nComposite protocols nest child specs inside ``params``. For example a\nsequence is ``{\"name\": \"sequence\", \"params\": {\"phases\": [{\"name\":\n\"independent\", \"params\": {}}, {\"name\": \"synthesize\", \"params\": {...}}]}}``.\nNested ``ProtocolSpec`` objects are accepted and stored as plain dicts, so\nboth spellings hash the same.",
@@ -4634,6 +4797,201 @@
           "name"
         ],
         "title": "ProtocolSpec",
+        "type": "object"
+      },
+      "QueueItem": {
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/PanelDecision"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "boolean"
+          },
+          "next_action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "packet_key": {
+            "title": "Packet Key",
+            "type": "string"
+          },
+          "program_id": {
+            "title": "Program Id",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "preparing",
+              "ready",
+              "queued",
+              "panel",
+              "agenda",
+              "debate",
+              "drafting",
+              "your_review",
+              "exported",
+              "failed"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "submission_id": {
+            "title": "Submission Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "track": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "your_scores": {
+            "items": {
+              "$ref": "#/components/schemas/YourScore"
+            },
+            "title": "Your Scores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "submission_id",
+          "program_id",
+          "packet_key",
+          "title",
+          "track",
+          "stage",
+          "needs_you",
+          "next_action",
+          "job_id",
+          "decisions",
+          "your_scores",
+          "started_at",
+          "updated_at",
+          "error"
+        ],
+        "title": "QueueItem",
+        "type": "object"
+      },
+      "QueueOverview": {
+        "properties": {
+          "needs_you": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "title": "Needs You",
+            "type": "array"
+          },
+          "programs": {
+            "items": {
+              "$ref": "#/components/schemas/QueueProgram"
+            },
+            "title": "Programs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "programs",
+          "needs_you"
+        ],
+        "title": "QueueOverview",
+        "type": "object"
+      },
+      "QueueProgram": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "program": {
+            "$ref": "#/components/schemas/ProgramRef"
+          }
+        },
+        "required": [
+          "program",
+          "counts"
+        ],
+        "title": "QueueProgram",
+        "type": "object"
+      },
+      "QueueView": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "program": {
+            "$ref": "#/components/schemas/ProgramRef"
+          }
+        },
+        "required": [
+          "program",
+          "counts",
+          "items"
+        ],
+        "title": "QueueView",
         "type": "object"
       },
       "ReferenceEntry": {
@@ -5100,6 +5458,19 @@
           }
         },
         "title": "ResumeRequest",
+        "type": "object"
+      },
+      "RetryBody": {
+        "properties": {
+          "submission_id": {
+            "title": "Submission Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "submission_id"
+        ],
+        "title": "RetryBody",
         "type": "object"
       },
       "ReviewForm": {
@@ -5998,6 +6369,43 @@
         "title": "Scale",
         "type": "object"
       },
+      "ScanReport": {
+        "properties": {
+          "added": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "existing": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Existing",
+            "type": "array"
+          },
+          "packets_dir": {
+            "title": "Packets Dir",
+            "type": "string"
+          },
+          "skipped": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SkippedPacket"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "packets_dir"
+        ],
+        "title": "ScanReport",
+        "type": "object"
+      },
       "SearchHitOut": {
         "properties": {
           "kind": {
@@ -6180,6 +6588,42 @@
           "updated_at"
         ],
         "title": "Session",
+        "type": "object"
+      },
+      "SkippedPacket": {
+        "properties": {
+          "packet_key": {
+            "title": "Packet Key",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "packet_key",
+          "reason"
+        ],
+        "title": "SkippedPacket",
+        "type": "object"
+      },
+      "SkippedStart": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "submission_id": {
+            "title": "Submission Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "submission_id",
+          "reason"
+        ],
+        "title": "SkippedStart",
         "type": "object"
       },
       "SourceOut": {
@@ -6477,6 +6921,46 @@
           "confidence"
         ],
         "title": "StanceOut",
+        "type": "object"
+      },
+      "StartBody": {
+        "properties": {
+          "submission_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Submission Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "submission_ids"
+        ],
+        "title": "StartBody",
+        "type": "object"
+      },
+      "StartView": {
+        "properties": {
+          "queued": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Queued",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedStart"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "queued",
+          "skipped"
+        ],
+        "title": "StartView",
         "type": "object"
       },
       "StateOut": {
@@ -7643,6 +8127,40 @@
           "created_at"
         ],
         "title": "WriteEvent",
+        "type": "object"
+      },
+      "YourScore": {
+        "properties": {
+          "criterion_id": {
+            "title": "Criterion Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "criterion_id",
+          "value"
+        ],
+        "title": "YourScore",
         "type": "object"
       },
       "apps__review__api__forms__FieldView": {
@@ -9279,6 +9797,242 @@
         ]
       }
     },
+    "/api/v1/apps/review/programs/{program_id}/packets/scan": {
+      "post": {
+        "operationId": "scan_api_v1_apps_review_programs__program_id__packets_scan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scan",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/programs/{program_id}/packets/upload": {
+      "post": {
+        "description": "Upload a folder of packet folders (file names carry ``<key>/<file>``), then scan.",
+        "operationId": "upload_api_v1_apps_review_programs__program_id__packets_upload_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/programs/{program_id}/queue": {
+      "get": {
+        "operationId": "queue_api_v1_apps_review_programs__program_id__queue_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/programs/{program_id}/queue/retry": {
+      "post": {
+        "operationId": "retry_api_v1_apps_review_programs__program_id__queue_retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetryBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/programs/{program_id}/queue/start": {
+      "post": {
+        "operationId": "start_api_v1_apps_review_programs__program_id__queue_start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "title": "Program Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
     "/api/v1/apps/review/programs/{program_id}/submissions": {
       "post": {
         "description": "Upload the files of one submission; the main document (a PDF if any) leads.",
@@ -9317,6 +10071,28 @@
           }
         },
         "summary": "Create",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/queue/overview": {
+      "get": {
+        "operationId": "overview_api_v1_apps_review_queue_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Overview",
         "tags": [
           "ProtoNeo Review",
           "review"

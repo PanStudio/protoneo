@@ -24,6 +24,8 @@ from apps.review.batch_runner import BatchRunner
 from apps.review.export import export_markdown, export_pdf
 from apps.review.policy import ReviewPolicy
 from apps.review.programs import validate_program
+from apps.review.queue.scheduler import STATE_KEY as QUEUE_KEY
+from apps.review.queue.scheduler import QueueScheduler, queue_scheduler
 from apps.review.report_worker import ReportWorker
 from apps.review.reports import TEMPLATES, template_for
 from apps.review.worksheet import SectionReviser
@@ -92,17 +94,26 @@ class ReviewApp:
         return runner
 
     def router(self, ctx: KernelContext) -> APIRouter:
-        return review_router(ctx, self.worker(ctx), self.batches(ctx))
+        return review_router(
+            ctx, self.worker(ctx), self.batches(ctx), queue_scheduler(ctx, self.worker(ctx))
+        )
 
     async def startup(self, ctx: KernelContext) -> None:
         scheduled = await self.worker(ctx).start()
         if scheduled:
             log.info("building missing reports for %d run(s)", len(scheduled))
+        # Before the analyses: those wait on sources, and this restarts interrupted parses.
+        waiting = await queue_scheduler(ctx, self.worker(ctx)).start()
+        if waiting:
+            log.info("resuming a program queue with %d panel(s) still to start", len(waiting))
         resumed = await analysis_worker(ctx).start()
         if resumed:
             log.info("resuming the analysis of %d source(s)", len(resumed))
 
     async def shutdown(self, ctx: KernelContext) -> None:
+        queue = ctx.app_state.pop(QUEUE_KEY, None)
+        if isinstance(queue, QueueScheduler):
+            await queue.close()
         reviser = ctx.app_state.pop(REVISER_KEY, None)
         if isinstance(reviser, SectionReviser):
             await reviser.close()
