@@ -17,7 +17,7 @@ from apps.review.analysis.store import AnalysisStore
 from apps.review.chair import CHAIR_ID
 from apps.review.intake.submissions import SubmissionStore, ensure_compliance
 from apps.review.orchestrate import program_for_run, role_reports
-from apps.review.programs import ReviewJob
+from apps.review.programs import Program, ReviewJob
 from apps.review.programs.store import ProgramStore
 from apps.review.queue.packets import Packet, PacketStore, packets_root
 from apps.review.queue.stages import (
@@ -250,25 +250,17 @@ def _panel_decisions(spec: RunSpec, state: LedgerState) -> list[PanelDecision]:
     return sorted(found, key=lambda d: not any(w in d.criterion_id for w in _MERIT_WORDS))
 
 
-def _your_scores(worksheet: Any, criteria: set[str]) -> list[YourScore]:
-    """Scores the reviewer has entered. ``fields`` is keyed by field or criterion id, each
-    entry a value or an object holding ``value``. Only criteria of the run count; text
-    answers the panel drafted are not scores."""
-    if worksheet is None:
+def _your_scores(worksheet: Any, program: Program) -> list[YourScore]:
+    """The reviewer's ratings on the venue form as scale values. A worksheet stores only the
+    human's part (D-37), so a panel draft can never show up here as their score."""
+    if worksheet is None or program.review_form is None:
         return []
-    try:
-        raw = json.loads(worksheet["fields"])
-    except ValueError:
-        return []
-    entries = raw if isinstance(raw, list) else [{**v, "criterion_id": k} if isinstance(v, dict)
-                                                 else {"criterion_id": k, "value": v}
-                                                 for k, v in raw.items()]  # fmt: skip
+    states = json.loads(worksheet["fields"]).get("states", {})
     scores = []
-    for e in entries:
-        if isinstance(e, dict) and e.get("criterion_id") in criteria:
-            value = e.get("value")
-            if value not in (None, ""):
-                scores.append(YourScore(criterion_id=e["criterion_id"], value=value))
+    for f in program.review_form.fields:
+        answer = states.get(f.field_id, {}).get("value")
+        if f.source == "criterion" and f.ref and f.values and answer in f.options:
+            scores.append(YourScore(criterion_id=f.ref, value=f.values[f.options.index(answer)]))
     return scores
 
 
@@ -293,7 +285,7 @@ async def _item(
             spec = RunSpec.model_validate(run.spec)
             if run.status != "created":
                 decisions = _panel_decisions(spec, (await ctx.runs.state(job.run_id)).ledger)
-            scores = _your_scores(worksheet, {c.criterion_id for c in spec.criteria})
+            scores = _your_scores(worksheet, await program_for_run(ctx, spec))
         if worksheet is not None:
             updated = worksheet["updated_at"]
     return QueueItem(

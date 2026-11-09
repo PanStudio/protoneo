@@ -126,9 +126,7 @@ class QueueScheduler:
                 raise Conflict(f"submission {submission_id} is {stage_of(facts)}, not failed")
             kind = failure[0]
             if kind == "source":
-                pdf = packet_pdf(self._ctx, packet)
-                await ingest_packet_pdf(self._ctx, pdf, packet.packet_key)
-                await analysis_worker(self._ctx).ensure(source_id)
+                await self._reingest(packet, source_id)
             elif kind == "analysis":
                 await analysis_worker(self._ctx).ensure(source_id)
             elif kind == "report" and job is not None:
@@ -234,7 +232,13 @@ class QueueScheduler:
                 await self._ctx.store.sources.update_status(
                     tx, source_id, "failed", error=f"the server {_INTERRUPTED_PARSE}"
                 )
-        await ingest_packet_pdf(self._ctx, packet_pdf(self._ctx, packet), packet.packet_key)
+        await self._reingest(packet, source_id)
+
+    async def _reingest(self, packet: Packet, old_source_id: str) -> None:
+        pdf = packet_pdf(self._ctx, packet)
+        source_id = await ingest_packet_pdf(self._ctx, pdf, packet.packet_key)
+        if source_id != old_source_id:
+            await PacketStore(self._ctx).repoint(packet.submission_id, source_id)
         await analysis_worker(self._ctx).ensure(source_id)
 
     async def _ensure_analysis(self, source_id: str, source_status: str) -> None:

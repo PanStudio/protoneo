@@ -1784,8 +1784,8 @@
           },
           "vary": {
             "default": [
-              "models",
-              "seed"
+              "seed",
+              "models"
             ],
             "items": {
               "enum": [

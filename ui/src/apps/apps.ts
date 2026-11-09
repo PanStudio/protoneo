@@ -9,15 +9,14 @@ export const apps: AppRegistry = [
     navLabel: 'Review',
     icon: 'document',
     links: [
-      { label: 'Reviews', to: '/review', icon: 'document' },
+      { label: 'Queue', to: '/review', icon: 'runs' },
       { label: 'New review', to: '/review/new', icon: 'plus' },
-      { label: 'Compare', to: '/review/compare', icon: 'scale' },
-      { label: 'Batches', to: '/review/batches', icon: 'runs' },
       { label: 'Programs', to: '/review/programs', icon: 'program' },
     ],
     home: () => import('./review/ReviewHomePanel.vue'),
     routes: [
-      { path: '/review', name: 'review-list', component: () => import('./review/ReviewList.vue') },
+      { path: '/review', name: 'review-queue', component: () => import('./review/queue/QueuePage.vue') },
+      { path: '/review/all', name: 'review-list', component: () => import('./review/ReviewList.vue') },
       { path: '/review/compare', name: 'review-compare', component: () => import('./review/CompareView.vue') },
       { path: '/review/new', name: 'review-new', component: () => import('./review/launch/LaunchView.vue') },
       { path: '/review/batches', name: 'review-batches', component: () => import('./review/cohort/BatchList.vue') },

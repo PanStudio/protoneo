@@ -4,12 +4,15 @@ time, and a restart that carries on with what was queued."""
 from __future__ import annotations
 
 import asyncio
+import json
 import shutil
 from pathlib import Path
 
 import pytest
 
 from apps.review.manifest import ReviewApp
+from apps.review.programs import FormField, ReviewForm, load_program
+from apps.review.queue.items import _your_scores
 from apps.review.queue.packets import PacketStore, packets_root
 from apps.review.queue.scheduler import STATE_KEY, QueueScheduler
 from apps.review.queue.stages import PaperFacts, needs_you, next_action, stage_of
@@ -48,6 +51,10 @@ JOB = "/review/jobs/j1"
         ({**_JOB, "run_status": "paused"}, "panel", "open_paper", JOB),
         (
             {**_JOB, "run_status": "awaiting_human", "gate_open": True},
+            "agenda", "open_agenda", f"{JOB}?tab=agenda",
+        ),
+        (
+            {**_JOB, "run_status": "running", "gate_open": True},
             "agenda", "open_agenda", f"{JOB}?tab=agenda",
         ),
         ({**_JOB, "run_status": "awaiting_human"}, "panel", "open_paper", JOB),
@@ -89,6 +96,26 @@ def test_stage_and_action(
     action = next_action(stage_of(derived), derived, "s1")
     assert (action.kind, action.href) == (kind, href)
     assert needs_you(stage_of(derived)) == (stage in ("agenda", "your_review"))
+
+
+def test_your_scores_read_only_the_humans_form_ratings() -> None:
+    rating = FormField(
+        field_id="overall_merit", question="Overall Merit", kind="choice", required=True,
+        options=["1. REJECT", "3. ACCEPT"], source="criterion", ref="overall_merit", values=[1, 3],
+    )  # fmt: skip
+    text = FormField(
+        field_id="strengths", question="Strengths", kind="text", required=True,
+        source="section", ref="strengths",
+    )  # fmt: skip
+    program = load_program("adaptive_venue").model_copy(
+        update={"review_form": ReviewForm(format="linklings", fields=[rating, text])}
+    )
+    states = {"overall_merit": {"value": "3. ACCEPT", "origin": "you"},
+              "strengths": {"value": "Clear design.", "origin": "panel"}}  # fmt: skip
+    row = {"fields": json.dumps({"states": states})}
+    assert [(s.criterion_id, s.value) for s in _your_scores(row, program)] == [("overall_merit", 3)]
+    assert _your_scores(None, program) == []
+    assert _your_scores({"fields": json.dumps({"states": {}})}, program) == []
 
 
 def _parse_markdown(request: ParseRequest) -> object:

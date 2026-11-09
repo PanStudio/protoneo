@@ -99,7 +99,8 @@ def stage_of(f: PaperFacts) -> Stage:
         return "queued"
     if f.run_status == "completed":
         return "drafting" if f.report_status != "done" else "your_review"
-    if f.run_status == "awaiting_human" and f.gate_open:
+    # Recovery resubmits a held run, so it shows ``running`` for a moment; the open turn decides.
+    if f.gate_open:
         return "agenda"
     return _running(f)
 

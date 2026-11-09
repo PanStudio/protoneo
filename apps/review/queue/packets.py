@@ -8,6 +8,7 @@ source, so the panel never reads the system's details sheet. A scan is idempoten
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -97,6 +98,17 @@ class PacketStore:
             "SELECT DISTINCT program_id FROM app_review_packets ORDER BY program_id"
         )
         return [r["program_id"] for r in rows]
+
+    async def repoint(self, submission_id: str, source_id: str) -> None:
+        """Sources are keyed by content, so a replaced PDF is a new source. The submission
+        follows it, and the old compliance result no longer applies."""
+        async with self._ctx.store.tx() as tx:
+            await self._tables.execute(
+                tx,
+                "UPDATE app_review_submissions SET source_ids = ?, compliance = NULL "
+                "WHERE submission_id = ?",
+                (json.dumps([source_id]), submission_id),
+            )
 
     async def insert(self, tx: object, packet: Packet) -> None:
         await self._tables.execute(
