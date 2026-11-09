@@ -53,6 +53,9 @@ export interface Subscription {
   enabled: boolean
   experimental: boolean
   hint: string | null
+  /** The terminal command for a login this machine's own CLI holds. */
+  loginCommand: string | null
+  routePrefix: string | null
 }
 
 export interface GatewayHealth {
@@ -99,7 +102,7 @@ export function toLineup(raw: unknown): Lineup | null {
       family: str(r.family),
       contextWindow: num(r.context_window),
       thinking: r.thinking === true,
-      locality: str(r.locality, str(r.route).startsWith('codex/') ? 'cloud' : 'lan'),
+      locality: str(r.locality, /^(codex|claude|copilot)\//.test(str(r.route)) ? 'cloud' : 'lan'),
     }
   })
   return { name: str(o.name), roles }
@@ -155,6 +158,8 @@ export function toProviders(body: unknown): { endpoints: Endpoint[]; subscriptio
         enabled: s.oauth_enabled !== false,
         experimental: s.oauth_experimental === true,
         hint: typeof s.connection_hint === 'string' ? s.connection_hint : null,
+        loginCommand: typeof s.login_command === 'string' ? s.login_command : null,
+        routePrefix: typeof s.route_prefix === 'string' ? s.route_prefix : null,
       }
     }),
   }

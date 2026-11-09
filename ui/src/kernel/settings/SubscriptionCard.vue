@@ -104,11 +104,17 @@ onBeforeUnmount(stop)
       <PBadge :tone="sub.loggedIn ? 'ok' : 'neutral'">{{ sub.loggedIn ? 'Signed in' : 'Signed out' }}</PBadge>
       <PBadge tone="warn">Cloud</PBadge>
       <span class="grow" />
-      <PButton v-if="sub.loggedIn" size="sm" :loading="busy" @click="signOut">Sign out</PButton>
+      <template v-if="sub.loginCommand" />
+      <PButton v-else-if="sub.loggedIn" size="sm" :loading="busy" @click="signOut">Sign out</PButton>
       <PButton v-else-if="!flow" size="sm" variant="primary" icon="link" :loading="busy" @click="start">Sign in</PButton>
       <PButton v-else size="sm" @click="finish(false, 'Sign-in cancelled.')">Cancel</PButton>
     </div>
-    <p v-if="sub.loggedIn" class="pn-muted">
+    <p v-if="sub.loginCommand" class="pn-muted">
+      <template v-if="sub.loggedIn">{{ sub.account ?? 'Account hidden' }}<template v-if="sub.plan"> · {{ sub.plan }}</template> · uses this machine's login. </template>
+      <template v-else>Run <span class="pn-mono">{{ sub.loginCommand }}</span> in a terminal on this machine, then reload. </template>
+      Lineups can bind roles to <span class="pn-mono">{{ sub.routePrefix }}&lt;model&gt;</span> routes.
+    </p>
+    <p v-else-if="sub.loggedIn" class="pn-muted">
       {{ sub.account ?? 'Account hidden' }}<template v-if="sub.plan"> · {{ sub.plan }}</template><template v-if="sub.expiresAt"> · token refreshes before {{ formatWhen(sub.expiresAt) }}</template>
     </p>
     <p v-else class="pn-muted">

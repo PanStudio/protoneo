@@ -33,7 +33,7 @@ from protoneo.store.paths import protoneo_home
 __all__ = ["Lineup", "LineupModel", "LineupNode", "ModelBinding"]
 
 DEFAULT_MAX_TOKENS = 8192
-SUBSCRIPTION_PREFIXES = ("codex/",)
+SUBSCRIPTION_PREFIXES = ("codex/", "claude/", "copilot/")
 _OFF_EFFORTS = frozenset({"", "none", "off"})
 _CAPABILITY_FLAGS: dict[str, ModelCapability] = {
     "tools": ModelCapability.FUNCTION_CALLING,

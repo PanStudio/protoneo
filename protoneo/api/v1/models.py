@@ -8,6 +8,7 @@ discovery cache. Credentials are never returned.
 
 from __future__ import annotations
 
+import asyncio
 import os
 from typing import Any
 
@@ -18,7 +19,9 @@ from protoneo.api.v1.settings import mask_secrets
 from protoneo.llm import settings as llm_settings
 from protoneo.llm.codex_oauth import CODEX_PROVIDER
 from protoneo.llm.discovery import discover_all
+from protoneo.llm.gateway_claude_sdk import ClaudeSdkGateway
 from protoneo.llm.gateway_codex import CODEX_PREFIX
+from protoneo.llm.gateway_copilot_sdk import CopilotSdkGateway
 from protoneo.llm.model_catalog import build_model_catalog, cache_from_discovery_results
 from protoneo.llm.providers.registry import ProviderRegistry
 from protoneo.runtime.context import KernelContext
@@ -39,7 +42,24 @@ class SubscriptionModel(BaseModel):
     logged_in: bool
 
 
-def subscription_models(ctx: KernelContext) -> list[SubscriptionModel]:
+async def _sdk_models(gateway: ClaudeSdkGateway | CopilotSdkGateway) -> list[SubscriptionModel]:
+    """The models a CLI login can serve, or none when that login is absent."""
+    if not (await gateway.status()).logged_in:
+        return []
+    out: list[SubscriptionModel] = []
+    for entry in await gateway.models():
+        route = gateway.prefix + str(entry["id"])
+        info = gateway.capabilities(route)
+        out.append(SubscriptionModel(
+            route=route, display_name=info.display_name, provider=gateway.provider,
+            context_window=info.context_window, locality=info.locality,
+            reasoning_efforts=list(entry.get("supported_reasoning_efforts") or []),
+            logged_in=True,
+        ))  # fmt: skip
+    return out
+
+
+async def subscription_models(ctx: KernelContext) -> list[SubscriptionModel]:
     logged_in = ctx.subscriptions.logged_in()
     out: list[SubscriptionModel] = []
     for entry in ctx.codex.models():
@@ -51,6 +71,8 @@ def subscription_models(ctx: KernelContext) -> list[SubscriptionModel]:
             reasoning_efforts=list(entry.get("supported_reasoning_efforts") or []),
             logged_in=logged_in,
         ))  # fmt: skip
+    for found in await asyncio.gather(_sdk_models(ctx.claude_sdk), _sdk_models(ctx.copilot_sdk)):
+        out.extend(found)
     return out
 
 
@@ -114,7 +136,7 @@ def models_router(ctx: KernelContext) -> APIRouter:
             "catalog": build_model_catalog(settings),
             "active_models": settings.active_models,
             "lineup": _lineup(ctx),
-            "subscription_models": [m.model_dump() for m in subscription_models(ctx)],
+            "subscription_models": [m.model_dump() for m in await subscription_models(ctx)],
         }
         masked: dict[str, Any] = mask_secrets(body)
         return masked

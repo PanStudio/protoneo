@@ -61,9 +61,9 @@ onMounted(reload)
       <section v-else-if="tab === 'accounts'" class="sec">
         <SubscriptionCard v-for="s in subs" :key="s.provider" :sub="s" />
         <article class="note">
-          <b>Claude and other API models</b>
+          <b>API models</b>
           <p class="pn-muted">
-            Add their API keys to the LiteLLM gateway and name the routes in a lineup. Anthropic does not permit Claude subscription sign-in from other applications, so ProtoNeo does not offer it.
+            Add their API keys to the LiteLLM gateway and name the routes in a lineup.
           </p>
         </article>
       </section>
