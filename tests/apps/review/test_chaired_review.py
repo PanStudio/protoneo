@@ -160,3 +160,37 @@ def test_launch_rejects_a_chaired_ensemble_and_gates_without_a_chair() -> None:
         LaunchRequest(source_ids=["s"], program_id="p", chair=True, panels=2)
     with pytest.raises(ValueError, match="need chair"):
         LaunchRequest(source_ids=["s"], program_id="p", gates=["cruxes"])
+
+
+@pytest.mark.asyncio
+async def test_a_chair_can_scope_the_debate_to_their_own_items(
+    lineup_home: Path, monkeypatch: pytest.MonkeyPatch, review_responder: Responder
+) -> None:
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    ctx = await _ctx(lineup_home, review_responder)
+    try:
+        source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
+        job = await launch(ctx, LaunchRequest(
+            source_ids=[source.source_id], program_id="adaptive_venue", role="author",
+            chair=True, gates=["assessments"],
+        ))  # fmt: skip
+        run_id = job.run_id
+        assert await _settle(ctx, run_id) == "awaiting_human"
+        event = await ctx.runs.intervene(run_id, InterventionRequest(
+            text="Is the workload representative?", kind="question", addressed_to=["p_technical"],
+        ))  # fmt: skip
+        gate = await _open_gate(ctx, run_id)
+        scope = {
+            "local_id": "n1", "kind": "note", "targets": [], "addressed_to": [],
+            "criterion_id": None, "text": "Argue only this.", "value": None, "confidence": None,
+            "citations": [], "tags": ["chair_scope"], "ext": {"outcome": None, "agenda": None},
+        }  # fmt: skip
+        await ctx.runs.respond_human(run_id, gate.turn_id, {"output": {"events": [scope]}})
+        assert await _settle(ctx, run_id) == "completed"
+        turns = await ctx.store.turns.list_for_run(run_id)
+        debate = {t.participant_id for t in turns if t.phase == "debate"}
+        assert debate == {"p_technical"}, debate
+        state = await ctx.runs.state(run_id)
+        assert any(e.kind == "answer" and event.event_id in e.targets for e in state.ledger.events)
+    finally:
+        await ctx.close()

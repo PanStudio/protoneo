@@ -10,7 +10,7 @@ SPEC_NAMES = frozenset(
     KernelContext AppManifest UIPlugin LLMCacheMode
     Policy OutputContract ContractViolation RenderedPrompt
     Protocol Step Stop TurnRequest TurnKind AgendaItem RunState ProtocolSpec
-    RunSpec ParticipantSpec InferenceParams Criterion Scale Budget
+    CHAIR_SCOPE RunSpec ParticipantSpec InferenceParams Criterion Scale Budget
     LedgerEventDraft LedgerEvent LedgerView LedgerState Citation Crux
     Source Span SourceInput SourceSummary
     Tool ToolSpec ToolResult ToolContext

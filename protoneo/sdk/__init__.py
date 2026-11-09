@@ -46,6 +46,7 @@ from protoneo.probes.report_types import (
 )
 from protoneo.probes.report_writer import strip_markers
 from protoneo.protocols.base import Protocol, Step, Stop
+from protoneo.protocols.moderated_debate import CHAIR_SCOPE
 from protoneo.protocols.state import RunState
 from protoneo.runtime.context import KernelContext, build_context, open_kernel
 from protoneo.runtime.export import Exporter, ExportResult
@@ -64,6 +65,7 @@ __all__: list[str] = [
     "Budget",
     "BuiltinTool",
     "Capability",
+    "CHAIR_SCOPE",
     "ChatMessage",
     "Citation",
     "Conflict",

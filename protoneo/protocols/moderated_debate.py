@@ -34,6 +34,9 @@ and the moderator's ``note.ext.agenda`` replaces the rule-based agenda when it
 is valid (see ``moderator``). Stop checks and step counts then cover only the
 respond steps.
 
+A chair can scope the debate: a chair's note tagged ``chair_scope`` replaces the
+rule-based agenda with the chair's own items until they are answered.
+
 A chair's open item outranks those stops. When a stop would otherwise end the
 debate and a chair's challenge or question is still open for a panelist, one more
 step runs with only those panelists and only those items, up to ``max_chair_steps``
@@ -55,6 +58,7 @@ from protoneo.protocols.state import RunState, StepSummary
 
 __all__ = [
     "CHAIR_NOTE",
+    "CHAIR_SCOPE",
     "DEBATE_INSTRUCTIONS",
     "ModeratedDebate",
     "ModeratedDebateParams",
@@ -73,6 +77,7 @@ CHAIR_NOTE = (
     "evidence. Address a question to the Chair only when the source cannot settle it."
 )
 
+CHAIR_SCOPE = "chair_scope"
 _DISPUTE_KINDS = frozenset({"challenge", "correction"})
 _RESOLVE_KINDS = frozenset({"concession", "retract"})
 
@@ -174,6 +179,16 @@ def _has_open_items(state: RunState) -> bool:
         for p in state.spec.participants
         if p.participant_id not in chairs
     )
+
+
+def _chair_scoped(state: RunState) -> bool:
+    """Whether a chair has limited the debate to the items they put to the panel."""
+    chairs = _chairs(state)
+    return any(
+        ev.kind == "note" and ev.speaker in chairs and CHAIR_SCOPE in ev.tags
+        and state.ledger.is_valid(ev.event_id)
+        for ev in state.ledger.events
+    )  # fmt: skip
 
 
 def _chair_agendas(state: RunState, responders: list[str]) -> dict[str, list[AgendaItem]]:
@@ -337,6 +352,8 @@ class ModeratedDebate(Protocol):
     ) -> Step | Stop:
         """Stop checks over the debate steps, then a respond step or a moderate step."""
         debate = state if moderator is None else _only(state, TurnKind.RESPOND)
+        if _chair_scoped(state):
+            return self._chair_step(state, debate, p) or Stop(reason="completed", detail="chair")
         cruxes = state.ledger.cruxes(state.spec.criteria, p.crux_threshold)
         if not cruxes and not _has_open_items(state):
             return Stop(reason="consensus")
