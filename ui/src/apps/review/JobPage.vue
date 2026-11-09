@@ -53,6 +53,7 @@ const tab = computed({
 })
 const tabs = computed(() => [
   { id: 'paper', label: 'Paper' },
+  ...(run.value?.awaitingHuman.some((t) => t.phase === 'gate') ? [{ id: 'agenda', label: 'Agenda' }] : []),
   { id: docTab.value, label: reviewer.value ? 'Review' : 'Report' },
   { id: 'panel', label: 'Panel' },
   { id: 'ask', label: 'Ask' },

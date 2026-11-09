@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
-import { chairOpenItems, clipQuote, gateAction, phaseRail, questionsForChair } from './model'
+import { chairOpenItems, clipQuote, phaseRail, questionsForChair } from './model'
 
 const PHASES = ['independent', 'human_gate', 'moderated_debate', 'human_gate', 'synthesize']
 const PATHS = PHASES.map((name, i) => `sequence/${i}:${name}`)
@@ -28,26 +28,6 @@ describe('phaseRail', () => {
 
   it('marks where a failed run stopped and leaves the rest upcoming', () => {
     expect(states([step(0, 0), step(1, 2, 'failed')], 'failed').slice(0, 4)).toEqual(['done', 'done', 'stopped', 'upcoming'])
-  })
-})
-
-describe('gateAction', () => {
-  it('reads the next phase from the path, not from the open items at the first gate', () => {
-    expect(gateAction(PHASES, PATHS[1]!, 2)).toEqual({ label: 'Continue to debate', reopens: false })
-  })
-
-  it('sends to the panel at the last gate only when the chair has open items', () => {
-    expect(gateAction(PHASES, PATHS[3]!, 1)).toEqual({ label: 'Send to the panel', reopens: true })
-    expect(gateAction(PHASES, PATHS[3]!, 0)).toEqual({ label: 'Continue to synthesis', reopens: false })
-  })
-
-  it('does not promise a reopening with no debate before the gate', () => {
-    const phases = ['independent', 'human_gate', 'synthesize']
-    expect(gateAction(phases, 'sequence/1:human_gate', 3).label).toBe('Continue to synthesis')
-  })
-
-  it('promises nothing before the path is known', () => {
-    expect(gateAction(PHASES, null, 3)).toEqual({ label: 'Continue', reopens: false })
   })
 })
 

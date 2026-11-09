@@ -1,6 +1,6 @@
 // What the chair's controls read from a run: who sits where, which phase the run
-// is in, what continuing a gate does next, and which items are open. All pure, so
-// a page reload rebuilds the same state from REST and the replayed event stream.
+// is in, and which items are open. All pure, so a page reload rebuilds the same
+// state from REST and the replayed event stream.
 import type { LedgerEntry, LedgerSnapshot, Participant } from '../../../kernel/run/adapters'
 import type { TimelineStep } from '../../../kernel/run/feed'
 
@@ -39,13 +39,11 @@ export interface RailStop {
 }
 
 const GATE = 'human_gate'
-const DEBATE = 'moderated_debate'
-const SYNTHESIS = 'synthesize'
 const LABELS: Record<string, string> = {
   independent: 'Independent',
-  [GATE]: 'Gate',
-  [DEBATE]: 'Debate',
-  [SYNTHESIS]: 'Synthesis',
+  [GATE]: 'Agenda',
+  moderated_debate: 'Debate',
+  synthesize: 'Synthesis',
   cross_exam: 'Cross-examination',
   adversarial: 'Adversarial debate',
   delphi: 'Delphi rounds',
@@ -92,24 +90,6 @@ export function reportState(reports: readonly { status: string }[]): ReportState
   if (!reports.length) return 'none'
   if (reports.some((r) => r.status === 'completed' || r.status === 'partial')) return 'done'
   return reports.some((r) => r.status === 'failed') ? 'failed' : 'building'
-}
-
-export interface GateAction {
-  label: string
-  /** Continuing sends the chair's open items back into a finished debate. */
-  reopens: boolean
-}
-
-/**
- * What the gate's button does, from the gate's place in the protocol. A path not yet
- * known (the step events are still replaying) gets a button that promises nothing.
- */
-export function gateAction(phases: readonly string[], gatePath: string | null, openItems: number): GateAction {
-  const at = gatePath === null ? null : phaseIndex(gatePath)
-  const next = at === null ? undefined : phases[at + 1]
-  if (at === null || next === undefined) return { label: 'Continue', reopens: false }
-  if (next === SYNTHESIS && openItems > 0 && phases.slice(0, at).includes(DEBATE)) return { label: 'Send to the panel', reopens: true }
-  return { label: `Continue to ${phaseLabel(next).toLowerCase()}`, reopens: false }
 }
 
 /** The chair's own items a panelist still has to answer. */
