@@ -182,6 +182,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/review/jobs/{job_id}/agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agenda */
+        get: operations["get_agenda_api_v1_apps_review_jobs__job_id__agenda_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/jobs/{job_id}/agenda/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Continue Gate */
+        post: operations["continue_gate_api_v1_apps_review_jobs__job_id__agenda_continue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/jobs/{job_id}/form": {
         parameters: {
             query?: never;
@@ -227,6 +261,91 @@ export interface paths {
         put?: never;
         /** Build Report */
         post: operations["build_report_api_v1_apps_review_jobs__job_id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Worksheet */
+        get: operations["worksheet_api_v1_apps_review_jobs__job_id__worksheet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export */
+        post: operations["export_api_v1_apps_review_jobs__job_id__worksheet_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/fields/{field_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Field */
+        put: operations["set_field_api_v1_apps_review_jobs__job_id__worksheet_fields__field_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/fields/{field_id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revise */
+        post: operations["revise_api_v1_apps_review_jobs__job_id__worksheet_fields__field_id__revise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Form */
+        post: operations["set_form_api_v1_apps_review_jobs__job_id__worksheet_form_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1451,6 +1570,68 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** AddedItem */
+        AddedItem: {
+            /**
+             * Addressed To
+             * @default []
+             */
+            addressed_to: string[];
+            /** Text */
+            text: string;
+        };
+        /** AgendaItem */
+        AgendaItem: {
+            /**
+             * Ask
+             * @default []
+             */
+            ask: string[];
+            /** Criterion Id */
+            criterion_id?: string | null;
+            /** Detail */
+            detail: string;
+            /**
+             * Event Ids
+             * @default []
+             */
+            event_ids: string[];
+            /** Item Id */
+            item_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "contested" | "reject_case" | "weakness" | "unverified";
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /**
+             * Selected
+             * @default false
+             */
+            selected: boolean;
+            /** Span Id */
+            span_id?: string | null;
+            /**
+             * Speakers
+             * @default []
+             */
+            speakers: string[];
+            /** Title */
+            title: string;
+        };
+        /** AgendaView */
+        AgendaView: {
+            /** Gate Open */
+            gate_open: boolean;
+            /** Gate Turn Id */
+            gate_turn_id: string | null;
+            /** Items */
+            items: components["schemas"]["AgendaItem"][];
+        };
         /** AnalysisCitation */
         AnalysisCitation: {
             /** Quote */
@@ -1686,7 +1867,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pass" | "fail" | "not_applicable";
+            status: "pass" | "warn" | "fail" | "not_applicable";
         };
         /**
          * Citation
@@ -1723,6 +1904,15 @@ export interface components {
              * @default 0
              */
             verified: number;
+        };
+        /** CitationView */
+        CitationView: {
+            /** Quote */
+            quote: string;
+            /** Span Id */
+            span_id: string;
+            /** Verification */
+            verification: string;
         };
         /** CloneRequest */
         CloneRequest: {
@@ -1826,6 +2016,26 @@ export interface components {
             source_ids: string[];
             /** Words */
             words: number;
+        };
+        /** ContinueRequest */
+        ContinueRequest: {
+            /**
+             * Added
+             * @default []
+             */
+            added: components["schemas"]["AddedItem"][];
+            /**
+             * Notes
+             * @default {}
+             */
+            notes: {
+                [key: string]: string;
+            };
+            /**
+             * Selected
+             * @default []
+             */
+            selected: string[];
         };
         /** CreateSession */
         CreateSession: {
@@ -2015,39 +2225,22 @@ export interface components {
              */
             vary: ("seed" | "models" | "order")[];
         };
-        /** FieldView */
-        FieldView: {
-            /** Field Id */
-            field_id: string;
-            /** Instructions */
-            instructions: string;
+        /** FieldUpdate */
+        FieldUpdate: {
+            /** Confirmed */
+            confirmed?: boolean | null;
             /**
-             * Kind
-             * @enum {string}
+             * Discard Suggestion
+             * @default false
              */
-            kind: "choice" | "text" | "confirm";
-            /** Options */
-            options: string[];
-            /** Origin */
-            origin: ("ledger" | "report" | "human") | null;
-            /** Question */
-            question: string;
-            /** Ref */
-            ref: string | null;
-            /** Required */
-            required: boolean;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "criterion" | "section" | "human";
+            discard_suggestion: boolean;
             /** Value */
-            value: string | boolean | null;
+            value?: string | boolean | null;
         };
         /** FilledForm */
         FilledForm: {
             /** Fields */
-            fields: components["schemas"]["FieldView"][];
+            fields: components["schemas"]["apps__review__api__forms__FieldView"][];
             /** Filename */
             filename: string;
             /** Submission */
@@ -2077,6 +2270,13 @@ export interface components {
         };
         /** FormBlock */
         FormBlock: {
+            /** Submission */
+            submission: string;
+            /** Title */
+            title: string | null;
+        };
+        /** FormBlockView */
+        FormBlockView: {
             /** Submission */
             submission: string;
             /** Title */
@@ -2126,12 +2326,19 @@ export interface components {
              */
             values: (number | string | boolean)[];
         };
+        /** FormFileBody */
+        FormFileBody: {
+            /** Form Text */
+            form_text: string;
+            /** Submission */
+            submission?: string | null;
+        };
         /** FormPreview */
         FormPreview: {
             /** Blocks */
             blocks: components["schemas"]["FormBlock"][];
             /** Fields */
-            fields: components["schemas"]["FieldView"][];
+            fields: components["schemas"]["apps__review__api__forms__FieldView"][];
             /** Missing */
             missing: string[];
             /** Submission */
@@ -2926,6 +3133,8 @@ export interface components {
         };
         /** PaperAnalysis */
         PaperAnalysis: {
+            /** Contract */
+            contract?: string | null;
             /** Created At */
             created_at: string | null;
             /**
@@ -3353,6 +3562,11 @@ export interface components {
             /** Weaknesses */
             weaknesses: components["schemas"]["Weakness"][];
         };
+        /** ReviseBody */
+        ReviseBody: {
+            /** Note */
+            note: string;
+        };
         /**
          * RoleTemplate
          * @description One panel seat. Casting turns it into a ``ParticipantSpec``.
@@ -3364,6 +3578,11 @@ export interface components {
         RoleTemplate: {
             /** Capabilities */
             capabilities: ("assess" | "respond" | "synthesize" | "adjudicate" | "moderate" | "write" | "clerk")[];
+            /**
+             * Criteria
+             * @default []
+             */
+            criteria: string[];
             /** Display Role */
             display_role: string;
             /** Lineup Role */
@@ -3877,6 +4096,21 @@ export interface components {
             sources: components["schemas"]["SourceState"][];
             submission: components["schemas"]["Submission"];
         };
+        /**
+         * Suggestion
+         * @description A revised section the report writer returned. It never enters ``value`` by itself.
+         */
+        Suggestion: {
+            /**
+             * Citations
+             * @default []
+             */
+            citations: components["schemas"]["CitationView"][];
+            /** Requested At */
+            requested_at: string;
+            /** Text */
+            text: string;
+        };
         /** Turn */
         Turn: {
             /**
@@ -4155,6 +4389,8 @@ export interface components {
          *     that abbreviates its author list with "et al.".
          */
         VenueProfile: {
+            /** Accept Rate */
+            accept_rate?: number | null;
             /**
              * Assessment Aspects
              * @default []
@@ -4271,6 +4507,25 @@ export interface components {
             /** Verification */
             verification: string;
         };
+        /** WorksheetView */
+        WorksheetView: {
+            /**
+             * Blocks
+             * @default []
+             */
+            blocks: components["schemas"]["FormBlockView"][];
+            /** Fields */
+            fields: components["schemas"]["apps__review__worksheet__model__FieldView"][];
+            /** Missing */
+            missing: string[];
+            /** Packet Key */
+            packet_key: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "ready" | "exported";
+        };
         /** WriteEvent */
         WriteEvent: {
             /** Body */
@@ -4283,6 +4538,75 @@ export interface components {
             event_id: number;
             /** Turn Id */
             turn_id: string;
+        };
+        /** FieldView */
+        apps__review__api__forms__FieldView: {
+            /** Field Id */
+            field_id: string;
+            /** Instructions */
+            instructions: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "text" | "confirm";
+            /** Options */
+            options: string[];
+            /** Origin */
+            origin: ("ledger" | "report" | "human") | null;
+            /** Question */
+            question: string;
+            /** Ref */
+            ref: string | null;
+            /** Required */
+            required: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "criterion" | "section" | "human";
+            /** Value */
+            value: string | boolean | null;
+        };
+        /** FieldView */
+        apps__review__worksheet__model__FieldView: {
+            /** Citations */
+            citations: components["schemas"]["CitationView"][];
+            /** Confirmed */
+            confirmed: boolean;
+            /** Field Id */
+            field_id: string;
+            /** Instructions */
+            instructions: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "text" | "confirm";
+            /** Options */
+            options: string[];
+            /** Origin */
+            origin: ("panel" | "you") | null;
+            /** Panel Label */
+            panel_label: string | null;
+            /** Panel Spread */
+            panel_spread: number | null;
+            /** Panel Value */
+            panel_value: string | boolean | null;
+            /** Question */
+            question: string;
+            /** Required */
+            required: boolean;
+            /** Revise Error */
+            revise_error?: string | null;
+            /**
+             * Revising
+             * @default false
+             */
+            revising: boolean;
+            suggestion: components["schemas"]["Suggestion"] | null;
+            /** Value */
+            value: string | boolean | null;
         };
     };
     responses: never;
@@ -4648,6 +4972,72 @@ export interface operations {
             };
         };
     };
+    get_agenda_api_v1_apps_review_jobs__job_id__agenda_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    continue_gate_api_v1_apps_review_jobs__job_id__agenda_continue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContinueRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     fill_api_v1_apps_review_jobs__job_id__form_post: {
         parameters: {
             query?: never;
@@ -4740,6 +5130,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    worksheet_api_v1_apps_review_jobs__job_id__worksheet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksheetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_v1_apps_review_jobs__job_id__worksheet_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_field_api_v1_apps_review_jobs__job_id__worksheet_fields__field_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                field_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksheetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_api_v1_apps_review_jobs__job_id__worksheet_fields__field_id__revise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                field_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviseBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksheetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_form_api_v1_apps_review_jobs__job_id__worksheet_form_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormFileBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksheetView"];
                 };
             };
             /** @description Validation Error */

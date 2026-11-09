@@ -1,0 +1,162 @@
+"""The reviewer's worksheet (D-37): only the human's values reach the venue form."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+
+from apps.review.manifest import ReviewApp
+from apps.review.programs import builtin_program_ids, load_program
+from apps.review.worksheet import section_reviser
+from protoneo.api.factory import create_app
+from protoneo.llm.testing import ScriptedLLM
+from protoneo.llm.types import LLMRequest
+from protoneo.runtime.context import KernelContext, build_context
+from protoneo.sources.parsers import IngestOptions, parse
+
+FIXTURE = Path(__file__).parents[2] / "fixtures" / "sources" / "synthetic_systems_paper.md"
+FORM = Path(__file__).parents[2] / "fixtures" / "forms" / "linklings_synthetic.txt"
+PREFIX = "/api/v1/apps/review"
+MERIT = ["1. REJECT: The paper should not appear.", "2. BORDERLINE: The paper could go either way.",
+         "3. ACCEPT: The paper should appear."]  # fmt: skip
+Responder = Callable[[LLMRequest], dict[str, Any] | str]
+
+
+def _with_revision(respond: Responder) -> Responder:
+    def answer(req: LLMRequest) -> dict[str, Any] | str:
+        text = "\n".join(m.content for m in req.messages)
+        if req.tags.get("kind") == "write" and "reviewer's request" in text:
+            return {"body_md": "Revised strengths, as asked.", "citations": []}
+        return respond(req)
+
+    return answer
+
+
+def _review_form() -> dict[str, Any]:
+    return {
+        "format": "linklings",
+        "fields": [
+            {"field_id": "strengths", "question": "Strengths", "kind": "text", "required": True,
+             "source": "section", "ref": "strengths"},
+            {"field_id": "committee", "question": "Comments for the Committee", "kind": "text",
+             "required": False, "source": "section", "ref": "committee"},
+            {"field_id": "overall_merit", "question": "Overall Merit", "kind": "choice",
+             "required": True, "source": "criterion", "ref": "readiness", "options": MERIT,
+             "values": [1, 2, 3]},
+            {"field_id": "expertise", "question": "Reviewer Expertise", "kind": "choice",
+             "required": True, "source": "human",
+             "options": ["1. Some familiarity", "2. Expert"]},
+        ],
+    }  # fmt: skip
+
+
+async def _context(home: Path, respond: Responder, review: ReviewApp) -> KernelContext:
+    return await build_context(
+        home, ScriptedLLM(default=respond), manifests=[review.manifest()],
+        lineup="synthetic", parse_fn=parse,
+    )  # fmt: skip
+
+
+async def _finished_job(ctx: KernelContext, client: httpx.AsyncClient) -> str:
+    assert "self_check" in builtin_program_ids()
+    program = load_program("self_check").model_dump(mode="json") | {
+        "program_id": "syn_venue", "name": "Synthetic venue", "kind": "venue", "source": "custom",
+        "reports": ["author_report", "reviewer_report"], "review_form": _review_form(),
+    }  # fmt: skip
+    made = await client.post(f"{PREFIX}/programs", json=program)
+    assert made.status_code == 201, made.text
+    source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
+    body = {"source_ids": [source.source_id], "program_id": "syn_venue", "role": "reviewer"}
+    job = (await client.post(f"{PREFIX}/jobs", json=body)).json()
+    review_worker = ctx.app_state["review"]
+    for _ in range(10):
+        await ctx.runs.executor.wait(job["run_id"])
+        run = await ctx.store.runs.get(job["run_id"])
+        assert run is not None
+        if run.status in ("completed", "failed", "cancelled"):
+            break
+    await review_worker.idle()
+    return str(job["job_id"])
+
+
+@pytest.mark.asyncio
+async def test_form_is_the_reviewers_until_export(
+    lineup_home: Path, monkeypatch: pytest.MonkeyPatch, review_responder: Responder
+) -> None:
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    review = ReviewApp()
+    ctx = await _context(lineup_home, _with_revision(review_responder), review)
+    app = create_app(ctx, [], token="t", legacy=False, cors_origins=[])
+    try:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://127.0.0.1",
+                headers={"Authorization": "Bearer t"},
+            ) as client:  # fmt: skip
+                job_id = await _finished_job(ctx, client)
+                url = f"{PREFIX}/jobs/{job_id}/worksheet"
+
+                sheet = (await client.get(url)).json()
+                fields = {f["field_id"]: f for f in sheet["fields"]}
+                # Scores are blank with the panel's median beside them, text is a draft.
+                merit = fields["overall_merit"]
+                assert merit["value"] is None and merit["origin"] is None
+                assert merit["panel_value"] in MERIT and merit["panel_spread"] is not None
+                strengths = fields["strengths"]
+                assert strengths["origin"] == "panel" and not strengths["confirmed"]
+                assert strengths["value"]
+                assert set(sheet["missing"]) == {"strengths", "overall_merit", "expertise"}
+                assert sheet["status"] == "draft"
+
+                refused = await client.post(f"{url}/export")
+                assert refused.status_code == 422
+                assert "Overall Merit" in refused.json()["detail"]
+
+                # A send-back returns a suggestion and leaves the value alone.
+                sent = await client.post(
+                    f"{url}/fields/strengths/revise", json={"note": "Name the design."}
+                )
+                assert sent.status_code == 202, sent.text
+                await section_reviser(ctx).idle()
+                after = {f["field_id"]: f for f in (await client.get(url)).json()["fields"]}
+                revised = after["strengths"]
+                assert revised["suggestion"]["text"] == "Revised strengths, as asked."
+                assert revised["value"] == strengths["value"] and not revised["confirmed"]
+                # The send-back built its own template; the reviewer report did not change.
+                job = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()
+                assert job["report"]["revision"] == (await ctx.reports.latest(
+                    job["run_id"], "reviewer_report"
+                )).revision  # type: ignore[union-attr]  # fmt: skip
+
+                # Taking the suggestion is an edit: the human owns it from there.
+                taken = (await client.put(
+                    f"{url}/fields/strengths", json={"value": revised["suggestion"]["text"]}
+                )).json()  # fmt: skip
+                strengths = next(f for f in taken["fields"] if f["field_id"] == "strengths")
+                assert strengths["origin"] == "you" and strengths["confirmed"]
+                assert strengths["suggestion"] is None
+
+                await client.put(f"{url}/fields/overall_merit", json={"value": MERIT[2]})
+                almost = await client.put(f"{url}/fields/expertise", json={"value": "2. Expert"})
+                assert almost.json()["status"] == "ready" and almost.json()["missing"] == []
+
+                form_text = FORM.read_text(encoding="utf-8")
+                await client.post(
+                    f"{url}/form", json={"form_text": form_text, "submission": "syn001"}
+                )
+                done = await client.post(f"{url}/export")
+                assert done.status_code == 200, done.text
+                assert "syn001_offline_review.txt" in done.headers["content-disposition"]
+                block = done.text.split("<<NEW REVIEW>>")
+                ours = next(b for b in block if "(syn001)" in b)
+                assert MERIT[2] in ours and "Revised strengths, as asked." in ours
+                # No provenance, and the unconfirmed optional draft stays out of the file.
+                assert "ProtoNeo" not in done.text and "The panel was split" not in done.text
+                assert (await client.get(url)).json()["status"] == "exported"
+    finally:
+        await ctx.close()

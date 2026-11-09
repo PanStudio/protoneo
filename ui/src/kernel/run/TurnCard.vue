@@ -41,7 +41,7 @@ watch(
       <span class="pn-dot" :style="{ background: roster.color(turn.participantId) }" />
       <button type="button" class="who" :aria-expanded="expanded" @click="expanded = !expanded">{{ heading }}</button>
       <span class="meta">
-        {{ turn.kind }}<template v-if="turn.phase"> · {{ turn.phase }}</template
+        <template v-if="turn.phase === 'gate'">Waiting for the chair</template><template v-else>{{ turn.kind }}<template v-if="turn.phase"> · {{ turn.phase }}</template></template
         ><template v-if="turn.round"> · round {{ turn.round }}</template>
       </span>
       <span class="pn-badge" :data-tone="statusTone(turn.status)">{{ statusLabel(turn.status) }}</span>

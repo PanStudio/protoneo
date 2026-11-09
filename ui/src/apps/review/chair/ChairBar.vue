@@ -128,7 +128,7 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <section v-if="chair" class="bar" :class="{ held: gate }" aria-label="Chair">
+  <section v-if="live" class="bar" :class="{ held: gate }" aria-label="Chair">
     <div class="top">
       <ChairRail :stops="stops" />
       <div v-if="gate" class="go">
@@ -143,7 +143,6 @@ onBeforeUnmount(() => clearInterval(timer))
 
     <div v-if="gate" class="gate" role="status">
       <div class="heading">
-        <PStatus status="awaiting_human" />
         <h2 v-if="task">{{ task.label }}</h2>
         <span class="line">{{ itemsLine }}</span>
         <span v-if="disputes" class="line signal">{{ disputes === 1 ? '1 open disagreement' : `${disputes} open disagreements` }}</span>

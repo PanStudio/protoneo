@@ -43,9 +43,9 @@ test('launch a review, read the report, export it', async ({ page }) => {
   expect(file.suggestedFilename()).toMatch(/\.md$/)
 })
 
-// The reviewer path (U3): a venue program with a Linklings review form and
-// the reviewer report. Launch in the reviewer role and read the reviewer report, then fill the
-// venue's offline form and check the downloaded file carries the ledger's rating.
+// The reviewer path (D-37): a venue program with a Linklings review form. The Review tab is
+// the form: blank ratings with the panel's median, drafts until confirmed, and the download
+// carries only what the reviewer took.
 const FORM = fileURLToPath(new URL('../../../tests/fixtures/forms/linklings_synthetic.txt', import.meta.url))
 const AUTH = { Authorization: 'Bearer smoke-token' }
 const MERIT = ['1. REJECT: The paper should not appear.', '2. BORDERLINE: The paper could go either way.', '3. ACCEPT: The paper should appear.']
@@ -82,24 +82,23 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   await page.getByRole('button', { name: 'Start review' }).click()
 
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
-  await page.getByRole('tab', { name: 'Report', exact: true }).click()
-  await expect(page.getByRole('tab', { name: /Reviewer report/ })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByText("This job's report")).toBeVisible()
-  await expect(page.getByRole('heading', { name: /Comments for the Committee/ })).toBeVisible()
-  await expect(page.getByText('Committee only')).toBeVisible()
-
-  await page.getByRole('button', { name: 'Fill venue form' }).click()
-  const dialog = page.locator('dialog[open]')
-  await dialog.locator('input[type=file]').setInputFiles(FORM)
-  await dialog.locator('input[name=block][value=syn001]').click()
-  const merit = dialog.locator('li.field', { hasText: 'Overall Merit' })
-  await expect(merit.getByText("From the panel's decision")).toBeVisible()
-  const rating = (await merit.locator('.pick').innerText()).trim()
-  expect(MERIT).toContain(rating)
-  const download = dialog.getByRole('button', { name: 'Download filled file' })
+  await page.getByRole('tab', { name: 'Review', exact: true }).click()
+  const merit = page.locator('li.field', { hasText: 'Overall Merit' })
+  await expect(merit.getByText('Panel median', { exact: true })).toBeVisible()
+  await expect(merit.locator('input:checked')).toHaveCount(0)
+  await expect(page.locator('li.field', { hasText: 'Strengths' }).getByText('Panel draft')).toBeVisible()
+  await expect(page.getByText('Not yet yours: Strengths, Overall Merit, Reviewer Expertise')).toBeVisible()
+  const download = page.getByRole('button', { name: 'Download form' })
   await expect(download).toBeDisabled()
-  await dialog.getByLabel('2. Expert').check()
-  await expect(download).toBeEnabled()
+
+  await page.locator('.prompt input[type=file]').setInputFiles(FORM)
+  await page.getByLabel(/syn001/).check()
+  await page.getByRole('button', { name: 'Use this submission' }).click()
+  await page.locator('li.field', { hasText: 'Strengths' }).getByRole('button', { name: 'Confirm as mine' }).click()
+  await merit.getByRole('button', { name: 'Use panel median' }).click()
+  await expect(merit.locator('input:checked')).toHaveCount(1)
+  await page.locator('li.field', { hasText: 'Reviewer Expertise' }).getByLabel('2. Expert').check()
+  await expect(page.getByText('Ready to download')).toBeVisible()
 
   const saved = page.waitForEvent('download')
   await download.click()
@@ -108,9 +107,10 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   const text = await (await import('node:fs/promises')).readFile((await file.path())!, 'utf-8')
   const block = text.split('<<NEW REVIEW>>').find((b) => b.includes('(syn001)'))!
   const lines = block.split(/\r?\n/)
-  expect(lines).toContain(rating)
-  expect(lines.filter((l) => MERIT.includes(l))).toEqual([rating])
+  expect(lines.filter((l) => MERIT.includes(l))).toHaveLength(1)
   expect(lines).toContain('2. Expert')
+  expect(text).not.toContain('ProtoNeo')
+  await expect(page.getByText('Downloaded', { exact: true })).toBeVisible()
 })
 
 // The chaired path (D-31): the run holds at both gates, a panelist's question to the
@@ -127,7 +127,6 @@ test('chair a review through both gates', async ({ page }) => {
 
   const bar = page.getByRole('region', { name: 'Chair' })
   await expect(bar.getByRole('heading', { name: 'The independent assessments are in' })).toBeVisible({ timeout: 60_000 })
-  await expect(bar.getByText('Waiting for you', { exact: true })).toBeVisible()
   await expect(bar.getByText('None of your items are open.')).toBeVisible()
 
   await page.reload()
@@ -146,7 +145,7 @@ test('chair a review through both gates', async ({ page }) => {
   await page.reload()
   await expect(bar.getByRole('heading', { name: 'The debate has settled what it can' })).toBeVisible({ timeout: 30_000 })
 
-  await page.getByRole('tab', { name: 'Deliberation' }).click()
+  await page.getByRole('tablist', { name: 'Review views' }).getByRole('tab', { name: 'Panel', exact: true }).click()
   const box = page.getByRole('region', { name: 'Intervene' })
   await box.getByText('Question', { exact: true }).click()
   await box.getByLabel('Intervention text').fill('Does this hold for the larger runs?')
@@ -161,7 +160,7 @@ test('chair a review through both gates', async ({ page }) => {
 
   await bar.getByRole('button', { name: 'Continue to synthesis' }).click()
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
-  await expect(bar.getByRole('heading')).toHaveCount(0)
+  await expect(bar).toHaveCount(0)
 })
 
 // The desk (C5a): at a gate, select words on the paper, ask the panel about them from

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// One review: the paper with the panel's work on it, the reports, the deliberation
-// behind them, the record explorer, and the panel to question. Report events on
+// One review: the paper with the panel's work on it, the reviewer's form or the
+// report, the panel's work behind it, and the panel to question. Report events on
 // the run stream refresh the job; a slow poll covers a dropped stream.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -40,16 +40,30 @@ let timer: ReturnType<typeof setTimeout> | null = null
 const state = computed(() => (job.value ? jobStatus(job.value) : null))
 const building = computed(() => !!job.value && (job.value.status === 'reporting' || job.value.reports.some((r) => r.status === 'building')))
 const settled = computed(() => !!state.value && !building.value && ['completed', 'failed', 'cancelled'].includes(job.value?.runStatus ?? ''))
+const reviewer = computed(() => job.value?.role === 'reviewer')
+const docTab = computed(() => (reviewer.value ? 'review' : 'report'))
 const tab = computed({
-  get: () => (typeof route.query.tab === 'string' ? route.query.tab : 'paper'),
+  // Old links name the tabs the Review and Panel tabs replaced.
+  get: () => {
+    const asked = typeof route.query.tab === 'string' ? route.query.tab : 'paper'
+    if (asked === 'run' || asked === 'record') return 'panel'
+    return asked === 'report' || asked === 'review' ? docTab.value : asked
+  },
   set: (id: string) => void router.replace({ query: { ...route.query, tab: id } }),
 })
+const tabs = computed(() => [
+  { id: 'paper', label: 'Paper' },
+  { id: docTab.value, label: reviewer.value ? 'Review' : 'Report' },
+  { id: 'panel', label: 'Panel' },
+  { id: 'ask', label: 'Ask' },
+])
 const activeReport = computed({
   get: () => (typeof route.query.report === 'string' ? route.query.report : job.value?.reportTemplate ?? null),
-  set: (id: string | null) => void router.replace({ query: { ...route.query, tab: 'report', report: id ?? undefined } }),
+  set: (id: string | null) => void router.replace({ query: { ...route.query, tab: docTab.value, report: id ?? undefined } }),
 })
 const program = computed(() => review.programs.find((p) => p.programId === job.value?.programId) ?? null)
-const canExport = computed(() => !!program.value?.hasForm && job.value?.runStatus === 'completed')
+// The reviewer completes the form on the Review tab; other roles keep the one-off fill.
+const canExport = computed(() => !reviewer.value && !!program.value?.hasForm && job.value?.runStatus === 'completed')
 const programName = computed(() => program.value?.name ?? job.value?.programId ?? '')
 const wall = computed(() => Number(run.value?.run?.usage.wall_seconds))
 
@@ -96,19 +110,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PPage :class="{ 'on-paper': tab === 'paper' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" wide flush :compact="tab === 'paper'">
+  <PPage :class="{ 'on-paper': tab === 'paper' || tab === 'review' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" wide flush compact>
     <template v-if="job" #meta>
       <PStatus :status="state!.status" :label="state!.label" />
       <span>{{ roleLabel(job.role) }}</span>
       <span v-if="run?.participants.length">{{ run.participants.length }} participants</span>
       <span v-if="Number.isFinite(wall) && wall > 0">{{ formatDuration(wall) }}</span>
       <span>{{ formatWhen(job.createdAt) }}</span>
-      <span v-if="job.stopReason" class="pn-faint">{{ stopReasonText(job.stopReason) }}</span>
+      <span v-if="job.stopReason && job.runStatus !== 'completed'" class="pn-faint">{{ stopReasonText(job.stopReason) }}</span>
     </template>
     <template v-if="job" #actions>
       <PButton v-if="job.ensembleId" icon="scale" :to="{ name: 'ensemble', params: { ensembleId: job.ensembleId } }">Panel agreement</PButton>
       <PButton v-if="canExport" icon="export" @click="exporting = true">Fill venue form</PButton>
-      <PButton v-if="writeServed && job.report?.status === 'completed'" icon="edit" :to="{ path: '/write/new', query: { reviewRunId: job.runId } }">
+      <PButton v-if="!reviewer && writeServed && job.report?.status === 'completed'" icon="edit" :to="{ path: '/write/new', query: { reviewRunId: job.runId } }">
         Revise with Write
       </PButton>
     </template>
@@ -116,13 +130,7 @@ onBeforeUnmount(() => {
       <PTabs
         v-model="tab"
         label="Review views"
-        :tabs="[
-          { id: 'paper', label: 'Paper' },
-          { id: 'report', label: 'Report' },
-          { id: 'run', label: 'Deliberation' },
-          { id: 'record', label: 'Record' },
-          { id: 'ask', label: 'Ask the panel' },
-        ]"
+        :tabs="tabs"
       />
     </template>
 
@@ -141,7 +149,7 @@ onBeforeUnmount(() => {
         @status="refresh"
         @pick="activeReport = $event"
         @build="build"
-        @watch="tab = 'run'"
+        @watch="tab = 'panel'"
       />
       <FormExportDialog v-if="exporting" :job="job" :program-id="job.programId" @close="exporting = false" />
     </template>
@@ -167,18 +175,27 @@ onBeforeUnmount(() => {
   }
 }
 
-/* A phone keeps its height for the document. */
+/* A phone keeps its height for the document on every tab. */
 @media (max-width: 700px) {
-  .on-paper :deep(> .head) {
+  :deep(> .head) {
     padding-block: var(--pn-space-2);
     gap: var(--pn-space-1);
   }
 
-  .on-paper :deep(> .head .title) {
+  :deep(> .head .row) {
+    flex-wrap: wrap;
+    gap: var(--pn-space-1);
+  }
+
+  :deep(> .head .titles) {
+    flex-basis: 100%;
+  }
+
+  :deep(> .head .title) {
     font-size: var(--pn-text-md);
   }
 
-  .on-paper :deep(> .head .meta) {
+  :deep(> .head .meta) {
     display: none;
   }
 }
