@@ -1,0 +1,152 @@
+"""What the panel prepares for the chair at the gate: a pure function of the record.
+
+An agenda item is something the chair may want argued: a criterion the panel split on, a
+seat's case for rejection, a critical weakness, or a claim whose quote failed the check.
+Items carry the events behind them and the seats they would go to. Nothing here calls a
+model, so the agenda is instant and identical on every read.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from apps.review.policy.policy import REJECT_CASE
+from protoneo.sdk import Criterion, LedgerState
+
+__all__ = ["AgendaItem", "AgendaKind", "build_agenda"]
+
+AgendaKind = Literal["contested", "reject_case", "weakness", "unverified"]
+_ORDER: dict[str, int] = {"contested": 0, "reject_case": 1, "weakness": 2, "unverified": 3}
+MAX_ITEMS = 14
+
+
+class AgendaItem(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    item_id: str
+    kind: AgendaKind
+    title: str
+    detail: str
+    criterion_id: str | None = None
+    event_ids: list[str] = []
+    speakers: list[str] = []
+    """The seats behind the item, for the UI to label."""
+    ask: list[str] = []
+    """The seats the item goes to if the chair picks it."""
+    span_id: str | None = None
+    quote: str = ""
+    selected: bool = False
+    """Picked by default: the items most likely to change the decision."""
+
+
+def _contested(
+    ledger: LedgerState, criteria: Sequence[Criterion], threshold: float
+) -> list[AgendaItem]:
+    by_id = {c.criterion_id: c for c in criteria}
+    items = []
+    for crux in ledger.cruxes(list(criteria), threshold):
+        if crux.kind != "criterion" or crux.criterion_id is None:
+            continue
+        criterion = by_id[crux.criterion_id]
+        spread = ", ".join(f"{v}" for v in sorted(set(crux.values.values()), key=str))
+        items.append(AgendaItem(
+            item_id=f"contested:{crux.criterion_id}", kind="contested",
+            title=f"{criterion.title}: the panel gave {spread}",
+            detail="The seats disagree. Ask the ones furthest apart what would change their score.",
+            criterion_id=crux.criterion_id, speakers=sorted(crux.values),
+            ask=sorted(crux.extremes), selected=crux.spread >= threshold,
+        ))  # fmt: skip
+    return items
+
+
+def _claims(
+    ledger: LedgerState, panel: Sequence[str], tag: str, kind: AgendaKind
+) -> list[AgendaItem]:
+    out = []
+    for ev in ledger.events:
+        if ev.kind != "claim" or tag not in ev.tags or not ledger.is_valid(ev.event_id):
+            continue
+        if tag == REJECT_CASE:
+            title = f"Case for rejection: {_clip(ev.text, 90)}"
+            ask = [p for p in panel if p != ev.speaker]
+        else:
+            title = f"Critical weakness: {_clip(ev.text, 90)}"
+            ask = [ev.speaker]
+        cite = ev.citations[0] if ev.citations else None
+        out.append(AgendaItem(
+            item_id=f"{kind}:{ev.event_id}", kind=kind, title=title, detail=ev.text,
+            event_ids=[ev.event_id], speakers=[ev.speaker], ask=ask,
+            span_id=cite.span_id if cite else None, quote=cite.quote if cite else "",
+        ))  # fmt: skip
+    return out
+
+
+def _unverified(ledger: LedgerState) -> list[AgendaItem]:
+    out = []
+    for ev in ledger.events:
+        if ev.kind not in ("claim", "evidence") or ev.verification == "verified":
+            continue
+        if not ev.citations or not ledger.is_valid(ev.event_id):
+            continue
+        out.append(AgendaItem(
+            item_id=f"unverified:{ev.event_id}", kind="unverified",
+            title=f"Quote failed the check: {_clip(ev.text, 90)}",
+            detail="This claim's quote does not match the paper, so the synthesis excludes it "
+                   "unless another panelist supports it with a verified quote.",
+            event_ids=[ev.event_id], speakers=[ev.speaker], ask=[ev.speaker],
+            span_id=ev.citations[0].span_id, quote=ev.citations[0].quote,
+        ))  # fmt: skip
+    return out
+
+
+def _critical(ledger: LedgerState, panel: Sequence[str]) -> list[AgendaItem]:
+    found = _claims(ledger, panel, "weakness", "weakness")
+    by_event = {i.event_ids[0]: i for i in found}
+    keep = []
+    for event_id, item in by_event.items():
+        ev = ledger.event(event_id)
+        if REJECT_CASE not in ev.tags and ev.ext.get("review", {}).get("severity") == "critical":
+            keep.append(item)
+    return keep
+
+
+def _clip(text: str, n: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+
+
+def build_agenda(
+    ledger: LedgerState, criteria: Sequence[Criterion], panel: Sequence[str],
+    *, crux_threshold: float = 0.25,
+) -> list[AgendaItem]:  # fmt: skip
+    """The chair's agenda, most decision-relevant first. The case for rejection from the
+    seat that scored lowest is picked by default, since the panel most needs to answer it."""
+    rejections = _claims(ledger, panel, REJECT_CASE, "reject_case")
+    items = [
+        *_contested(ledger, criteria, crux_threshold), *rejections,
+        *_critical(ledger, panel), *_unverified(ledger),
+    ]  # fmt: skip
+    items.sort(key=lambda i: _ORDER[i.kind])
+    kept = items[:MAX_ITEMS]
+    lowest = _lowest_case(ledger, criteria, rejections)
+    if lowest is not None and not any(i.item_id == lowest for i in kept):
+        return kept
+    return [i.model_copy(update={"selected": i.selected or i.item_id == lowest}) for i in kept]
+
+
+def _lowest_case(
+    ledger: LedgerState, criteria: Sequence[Criterion], rejections: Sequence[AgendaItem]
+) -> str | None:
+    """The rejection case of the seat holding the lowest score on the first criterion it scored."""
+    if not rejections or not criteria:
+        return None
+    rank = {r.speakers[0]: r for r in rejections}
+    held = [(ev.value, ev.speaker) for ev in ledger.events
+            if ev.kind == "stance" and ev.criterion_id == criteria[0].criterion_id
+            and ev.speaker in rank and isinstance(ev.value, int | float)]  # fmt: skip
+    if not held:
+        return rejections[0].item_id
+    return rank[min(held, key=lambda v: (v[0], v[1]))[1]].item_id

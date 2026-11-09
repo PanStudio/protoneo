@@ -61,7 +61,6 @@ LEGACY_DELTA_KEYS = frozenset(
 )  # fmt: skip
 _ADDRESSED_KINDS = frozenset({"challenge", "correction"})
 REJECT_CASE = "reject_case"
-"""Tags the claim holding a seat's strongest case for rejection (D-38)."""
 
 
 def load_prompt(name: str) -> str:
