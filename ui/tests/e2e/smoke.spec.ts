@@ -123,6 +123,7 @@ test('chair a review through its agendas', async ({ page }) => {
   await expect(page.getByLabel('Intake progress').getByText('Graph')).toBeVisible()
   await expect(page.getByLabel('Intake progress').getByText(/\d+ references?, \d+ flagged/)).toBeVisible()
   await expect(page.getByLabel('Chair this review')).toBeChecked()
+  await page.getByLabel('Stop before the synthesis').check()
   await page.getByRole('button', { name: 'Start review' }).click()
 
   const bar = page.getByRole('region', { name: 'Chair' })
