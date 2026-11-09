@@ -38,7 +38,9 @@ from protoneo.llm.cache import import_cassette
 from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.lineup import Lineup
 from protoneo.runtime.context import KernelContext, build_context
+from protoneo.sources.parsers import IngestOptions
 from protoneo.sources.service import ParseFn
+from protoneo.sources.vision import vision_options
 from protoneo.store.paths import protoneo_home
 
 __all__ = ["bind_models", "load_spec_file", "openapi_document", "run_spec"]
@@ -105,7 +107,9 @@ async def run_spec(
 async def _ingest(ctx: KernelContext, files: list[Path], out: TextIO) -> list[str]:
     ids: list[str] = []
     for path in files:
-        row = await ctx.sources.ingest_file(path)
+        row = await ctx.sources.ingest_file(
+            path, IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm))
+        )
         print(f"source {row.source_id} {row.status} {path.name}", file=out)
         if row.status != "ready":
             raise ValidationFailed(f"source {path} failed to parse: {row.error}")

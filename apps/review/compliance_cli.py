@@ -19,7 +19,13 @@ from apps.review.intake.compliance import ComplianceResult
 from apps.review.intake.submissions import compute_compliance
 from apps.review.manifest import manifest
 from apps.review.programs.store import ProgramStore
-from protoneo.sdk import IngestOptions, ProtoNeoError, ValidationFailed, open_kernel
+from protoneo.sdk import (
+    IngestOptions,
+    ProtoNeoError,
+    ValidationFailed,
+    open_kernel,
+    vision_options,
+)
 
 __all__ = ["compliance_command", "render_compliance"]
 
@@ -50,7 +56,8 @@ async def _main(args: argparse.Namespace) -> int:
     try:
         program = await ProgramStore(ctx).get(args.program)
         for key, path in discover_inputs(args.inputs):
-            source = await ctx.sources.ingest_file(path, IngestOptions())
+            options = IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm))
+            source = await ctx.sources.ingest_file(path, options)
             if source.status != "ready":
                 raise ValidationFailed(f"ingest of {path.name} failed: {source.error}")
             result = await compute_compliance(ctx, program, [source.source_id])

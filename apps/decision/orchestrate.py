@@ -30,6 +30,7 @@ from protoneo.sdk import (
     RunRecord,
     RunSpec,
     ValidationFailed,
+    vision_options,
 )
 
 __all__ = [
@@ -109,7 +110,8 @@ async def decide_file(
     seed: int = 0,
 ) -> DecisionResult:
     program = load_program(program_id)
-    source = await ctx.sources.ingest_file(path, IngestOptions())
+    options = IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm))
+    source = await ctx.sources.ingest_file(path, options)
     if source.status != "ready":
         raise ValidationFailed(f"ingest of {path.name} failed: {source.error}")
     title = (await ctx.sources.summary(source.source_id)).title or path.stem
