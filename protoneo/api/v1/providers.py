@@ -6,11 +6,14 @@ mode. In ``callback`` mode the server's one-shot listener on
 127.0.0.1:1455 completes the flow when the browser lands there; in ``paste``
 mode the user pastes the redirect URL into ``POST /providers/{name}/callback``.
 The UI polls ``GET /providers/{name}/login-status`` in either mode. Tokens
-never leave the server; responses carry only ``AuthStatus``.
+never leave the server; responses carry only ``AuthStatus``. The Claude and
+Copilot routes use the machine's own CLI logins, so they report status and the
+command to run, and offer no login flow here.
 """
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
@@ -64,6 +67,12 @@ def _login_status(ctx: KernelContext, flow: LoginFlow) -> LoginStatus:
     )  # fmt: skip
 
 
+def _external_status(status: AuthStatus, login_command: str, route_prefix: str) -> dict[str, Any]:
+    return status.model_dump() | {
+        "oauth_enabled": False, "login_command": login_command, "route_prefix": route_prefix,
+    }  # fmt: skip
+
+
 def providers_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["providers"])
     registry = ProviderRegistry()  # type: ignore[no-untyped-call]  # legacy module
@@ -74,7 +83,13 @@ def providers_router(ctx: KernelContext) -> APIRouter:
         settings = llm_settings.load_settings()
         endpoints = [e.model_dump() for e in llm_settings.all_configured_endpoints(settings)]
         codex = ctx.subscriptions.status().model_dump() | {"oauth_enabled": True}
-        body = {"endpoints": endpoints, "subscriptions": [codex, *registry.all_status()]}
+        sdks = (ctx.claude_sdk, ctx.copilot_sdk)
+        statuses = await asyncio.gather(*(sdk.status() for sdk in sdks))
+        external = [
+            _external_status(status, sdk.login_command, sdk.prefix)
+            for sdk, status in zip(sdks, statuses, strict=True)
+        ]
+        body = {"endpoints": endpoints, "subscriptions": [codex, *external, *registry.all_status()]}
         masked: dict[str, Any] = mask_secrets(body)
         return masked
 

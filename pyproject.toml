@@ -28,6 +28,8 @@ dependencies = [
     "curl-cffi>=0.15.0",
     "jsonschema>=4.26.0",
     "pylatexenc>=2.10",
+    "claude-agent-sdk>=0.2.179",
+    "github-copilot-sdk>=1.0.29",
 ]
 
 [project.scripts]
