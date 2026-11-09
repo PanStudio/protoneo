@@ -10,7 +10,7 @@ const WORDS: Record<StopState, string> = { done: 'done', active: 'in progress', 
 </script>
 
 <template>
-  <ol class="rail" aria-label="Phases of this run">
+  <ol class="rail" :class="{ focused: stops.some((s) => s.state === 'active' || s.state === 'waiting') }" aria-label="Phases of this run">
     <li v-for="s in stops" :key="s.key" :class="['stop', s.state, { gate: s.gate }]" :aria-current="s.state === 'active' || s.state === 'waiting' ? 'step' : undefined">
       <PIcon v-if="s.state === 'done'" name="check" :size="14" class="mark-icon" />
       <span v-else class="mark" aria-hidden="true" />
@@ -84,5 +84,12 @@ const WORDS: Record<StopState, string> = { done: 'done', active: 'in progress', 
 .stopped .mark {
   background: var(--pn-danger);
   border-color: var(--pn-danger);
+}
+
+/* A phone keeps one line: the stage the run is at. */
+@media (max-width: 700px) {
+  .focused .stop:not([aria-current]) {
+    display: none;
+  }
 }
 </style>

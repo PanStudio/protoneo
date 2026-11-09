@@ -113,10 +113,10 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   await expect(page.getByText('Downloaded', { exact: true })).toBeVisible()
 })
 
-// The chaired path (D-31): the run holds at both gates, a panelist's question to the
-// chair can be answered, a question to a panelist reopens the debate, the gate comes
-// back after the answer, and a reload at a gate lands on the same gate.
-test('chair a review through both gates', async ({ page }) => {
+// The chaired path (D-36): the run holds at each gate with a prepared agenda, picks go
+// to the panel, a panelist's question to the chair can be answered, a question to a
+// panelist reopens the debate, and a reload at a gate lands on the same gate.
+test('chair a review through its agendas', async ({ page }) => {
   await page.goto('/review/new?token=smoke-token')
   await page.getByText('Adaptive venue', { exact: false }).first().click()
   await submit(page)
@@ -126,39 +126,50 @@ test('chair a review through both gates', async ({ page }) => {
   await page.getByRole('button', { name: 'Start review' }).click()
 
   const bar = page.getByRole('region', { name: 'Chair' })
-  await expect(bar.getByRole('heading', { name: 'The independent assessments are in' })).toBeVisible({ timeout: 60_000 })
-  await expect(bar.getByText('None of your items are open.')).toBeVisible()
-
+  const ready = bar.getByRole('link', { name: 'Your agenda is ready' })
+  const panelTab = page.getByRole('tablist', { name: 'Review views' }).getByRole('tab', { name: 'Panel', exact: true })
+  await expect(ready).toBeVisible({ timeout: 60_000 })
   await page.reload()
-  await expect(bar.getByRole('heading', { name: 'The independent assessments are in' })).toBeVisible({ timeout: 30_000 })
-  await bar.getByRole('button', { name: 'Continue to debate' }).click()
+  await expect(ready).toBeVisible({ timeout: 30_000 })
 
-  await expect(bar.getByRole('heading', { name: 'The debate has settled what it can' })).toBeVisible({ timeout: 60_000 })
+  await ready.click()
+  await expect(page.getByRole('heading', { name: 'Your agenda' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Where the panel split' })).toBeVisible()
+  await expect(page.getByText(/At most \d+ debate rounds? can answer these/)).toBeVisible()
+  await page.getByRole('button', { name: /^Send \d+ to the panel/ }).click()
+  await expect(panelTab).toHaveAttribute('aria-selected', 'true')
+
+  const lastGate = bar.locator('.stop').nth(3)
+  await expect(lastGate).toHaveClass(/waiting/, { timeout: 60_000 })
   await bar.getByRole('button', { name: /1 panelist question is waiting/ }).click()
   await bar.getByRole('button', { name: 'Answer', exact: true }).click()
   await bar.getByRole('textbox', { name: 'Your answer' }).fill('Yes, that workload is in scope.')
   await bar.getByRole('button', { name: 'Send answer' }).click()
-  await expect(bar.getByText('It goes to the panel when you continue.')).toBeVisible()
+  await expect(bar.getByText('It goes to the panel when you send your agenda.')).toBeVisible()
   await expect(bar.getByRole('button', { name: /panelist question/ })).toHaveCount(0)
-  await expect(bar.getByRole('button', { name: 'Continue to synthesis' })).toBeVisible()
 
   await page.reload()
-  await expect(bar.getByRole('heading', { name: 'The debate has settled what it can' })).toBeVisible({ timeout: 30_000 })
+  await expect(lastGate).toHaveClass(/waiting/, { timeout: 30_000 })
 
-  await page.getByRole('tablist', { name: 'Review views' }).getByRole('tab', { name: 'Panel', exact: true }).click()
+  await panelTab.click()
   const box = page.getByRole('region', { name: 'Intervene' })
   await box.getByText('Question', { exact: true }).click()
   await box.getByLabel('Intervention text').fill('Does this hold for the larger runs?')
   await box.locator('.to label').first().click()
   await box.getByRole('button', { name: 'Send question' }).click()
-  await expect(bar.getByText('1 of your items goes to the panel.')).toBeVisible()
+  await expect(ready).toBeVisible()
 
-  await bar.getByRole('button', { name: 'Send to the panel' }).click()
-  await expect(bar.getByRole('heading', { name: 'The debate has settled what it can' })).toBeVisible({ timeout: 60_000 })
-  await expect(bar.getByText('None of your items are open.')).toBeVisible()
+  const steps = page.getByText(/^Step \d+$/)
+  const seen = await steps.count()
+  await ready.click()
+  await expect(page.getByText(/already put to the panel/)).toBeVisible()
+  await page.getByRole('button', { name: 'Skip the debate' }).click()
+  await expect(panelTab).toHaveAttribute('aria-selected', 'true')
+  await expect.poll(() => steps.count(), { timeout: 60_000 }).toBeGreaterThan(seen)
   await expect(page.getByText("As the source states, on the chair's item.").locator('visible=true').first()).toBeVisible()
 
-  await bar.getByRole('button', { name: 'Continue to synthesis' }).click()
+  await ready.click()
+  await page.getByRole('button', { name: 'Skip the debate' }).click()
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
   await expect(bar).toHaveCount(0)
 })
@@ -172,7 +183,8 @@ test('ask from a passage and see the answer on the paper', async ({ page }) => {
   await page.getByRole('button', { name: 'Start review' }).click()
 
   const bar = page.getByRole('region', { name: 'Chair' })
-  await expect(bar.getByRole('heading', { name: 'The independent assessments are in' })).toBeVisible({ timeout: 60_000 })
+  const ready = bar.getByRole('link', { name: 'Your agenda is ready' })
+  await expect(ready).toBeVisible({ timeout: 60_000 })
   await expect(page.getByRole('tab', { name: 'Paper', exact: true })).toHaveAttribute('aria-selected', 'true')
   const cited = page.locator('.span.marked').first()
   await expect(cited).toBeVisible({ timeout: 30_000 })
@@ -195,8 +207,11 @@ test('ask from a passage and see the answer on the paper', async ({ page }) => {
   await passage.getByRole('button', { name: 'Ask', exact: true }).click()
   await passage.getByRole('textbox').fill('Does this hold for the larger runs?')
   await passage.getByRole('button', { name: 'Send question' }).click()
-  await expect(passage.getByText('It goes to the panel when you continue.')).toBeVisible()
-  await bar.getByRole('button', { name: /Send to the panel|Continue to debate/ }).click()
+  await expect(passage.getByText('It goes to the panel when you send your agenda.')).toBeVisible()
+  await ready.click()
+  await page.getByRole('button', { name: 'Skip the debate' }).click()
+  await expect(page.getByRole('tablist', { name: 'Review views' }).getByRole('tab', { name: 'Panel', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('tab', { name: 'Paper', exact: true }).click()
 
   const inspector = page.locator('aside.inspect')
   await inspector.getByRole('tab', { name: 'Panel', exact: true }).click()

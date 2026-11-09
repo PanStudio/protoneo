@@ -10,6 +10,7 @@ import { roster } from '../../kernel/run/display'
 import InterviewPanel from '../../kernel/run/InterviewPanel.vue'
 import type { RunStore } from '../../kernel/stores/run'
 import type { Job } from './api'
+import AgendaPanel from './agenda/AgendaPanel.vue'
 import ReviewDesk from './desk/ReviewDesk.vue'
 import JobPanel from './JobPanel.vue'
 import ReportPanel from './report/ReportPanel.vue'
@@ -67,6 +68,7 @@ provideRecord({
     @watch="$emit('watch')"
     @status="$emit('status')"
   />
+  <div v-else-if="tab === 'agenda'" class="pad"><AgendaPanel :job="job" :run="run" @done="$emit('watch')" /></div>
   <div v-else-if="tab === 'panel'" class="pad"><JobPanel :job="job" :run="run" @status="$emit('status')" @citation="openCitation" /></div>
   <div v-else-if="tab === 'ask'" class="pad"><InterviewPanel :run-id="job.runId" @citation="openCitation" /></div>
 </template>

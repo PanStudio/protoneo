@@ -124,7 +124,7 @@ async function intervene(): Promise<void> {
     participantId: chair.value!.participantId,
     citations: citations.value,
   })
-  recordedTiming.value = atGate.value ? 'It goes to the panel when you continue.' : 'The panel sees it on its next step.'
+  recordedTiming.value = atGate.value ? 'It goes to the panel when you send your agenda.' : 'The panel sees it on its next step.'
   recorded.value = event
   text.value = ''
   emit('sent', event)
