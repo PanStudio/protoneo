@@ -1,0 +1,235 @@
+<script setup lang="ts">
+// The reviewer's document: the venue form on the left, the paper beside it. Any
+// citation opens its span in that pane. On a phone the paper sits behind a
+// toggle and a citation opens it.
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { provideRecord } from '../../../kernel/record/context'
+import type { LedgerCitation } from '../../../kernel/run/adapters'
+import { roster } from '../../../kernel/run/display'
+import SourceViewer from '../../../kernel/source/SourceViewer.vue'
+import type { RunStore } from '../../../kernel/stores/run'
+import PButton from '../../../kernel/ui/PButton.vue'
+import PConnector from '../../../kernel/ui/PConnector.vue'
+import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
+import PSplit from '../../../kernel/ui/PSplit.vue'
+import PStatus from '../../../kernel/ui/PStatus.vue'
+import { useToastsStore } from '../../../kernel/stores/toasts'
+import type { Job } from '../api'
+import type { Answer } from './api'
+import FormFilePrompt from './FormFilePrompt.vue'
+import { useWorksheet } from './useWorksheet'
+import WorksheetField from './WorksheetField.vue'
+
+const props = defineProps<{ job: Job; run: RunStore }>()
+const emit = defineEmits<{ 'no-form': [] }>()
+const router = useRouter()
+const toasts = useToastsStore()
+
+const ws = useWorksheet(props.job.jobId)
+const container = ref<HTMLElement | null>(null)
+const origin = ref<HTMLElement | null>(null)
+const focusSpan = ref<string | null>(null)
+const paperOpen = ref(false)
+const sourceId = computed(() => props.job.sourceIds[0] ?? '')
+
+const who = computed(() => roster(props.run.participants))
+const byId = computed(() => new Map(props.run.ledger.map((e) => [e.eventId, e])))
+const sheet = ws.sheet
+const STATUS: Record<string, [string, string]> = { draft: ['draft', 'Draft'], ready: ['completed', 'Ready to download'], exported: ['completed', 'Downloaded'] }
+const status = computed(() => STATUS[sheet.value?.status ?? 'draft'] ?? STATUS.draft!)
+const missingNames = computed(() => {
+  const s = sheet.value
+  return s ? s.missing.map((id) => s.fields.find((f) => f.fieldId === id)?.question ?? id) : []
+})
+const mine = computed(() => sheet.value?.fields.filter((f) => f.required && !sheet.value!.missing.includes(f.fieldId)).length ?? 0)
+const requiredCount = computed(() => sheet.value?.fields.filter((f) => f.required).length ?? 0)
+const reportDone = computed(() => props.job.reports.some((r) => r.roleReport && ['completed', 'partial', 'edited'].includes(r.status)))
+
+function openCitation(c: LedgerCitation, from?: HTMLElement | null): void {
+  if (!c.spanId) return
+  focusSpan.value = c.spanId
+  // On a phone the paper covers the form, so there is nothing to connect it to.
+  origin.value = window.matchMedia('(max-width: 960px)').matches ? null : (from ?? null)
+  paperOpen.value = true
+}
+
+provideRecord({
+  event: (id) => byId.value.get(id) ?? null,
+  get roster() {
+    return who.value
+  },
+  openCitation,
+  openEvent: (id) => void router.replace({ query: { tab: 'panel', view: 'record', event: id } }),
+  spanId: (seq) => (sourceId.value ? `${sourceId.value}:${String(seq).padStart(5, '0')}` : null),
+})
+
+function setField(fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }): void {
+  origin.value = null
+  void ws.setField(fieldId, body)
+}
+
+async function download(): Promise<void> {
+  await ws.exportForm()
+  if (!ws.error.value) toasts.push('The filled form is saved to your downloads.', 'ok')
+}
+
+watch(ws.noForm, (v) => v && emit('no-form'))
+
+// Report events reach the page through the run stream: reload for a new draft or suggestion.
+const reportEvents = computed(() => props.run.feed.events.filter((e) => e.type === 'report_section_done' || e.type === 'report_completed').length)
+watch(reportEvents, () => void ws.load())
+void ws.load()
+</script>
+
+<template>
+  <div ref="container" class="ws">
+    <PSplit storage-key="worksheet" :initial="720">
+      <template #left>
+        <div class="doc">
+          <PSkeleton v-if="!sheet && !ws.error.value" :lines="10" />
+          <PEmpty v-else-if="!sheet" title="Could not load the form" tone="bad" icon="alert">{{ ws.error.value }}</PEmpty>
+          <template v-else>
+            <header class="bar">
+              <PStatus :status="status[0]!" :label="status[1]" />
+              <span class="count">{{ mine }} of {{ requiredCount }} required answers are yours</span>
+              <PButton class="paper-toggle" size="sm" icon="document" @click="paperOpen = !paperOpen">{{ paperOpen ? 'Hide paper' : 'Show paper' }}</PButton>
+              <PButton variant="primary" icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Download form</PButton>
+              <p v-if="missingNames.length" class="missing" role="status">Not yet yours: {{ missingNames.join(', ') }}</p>
+            </header>
+            <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
+            <FormFilePrompt v-if="!sheet.packetKey" :blocks="ws.blocks.value" @file="(text, submission) => ws.setForm(text, submission)" />
+            <p v-if="!reportDone" class="pn-muted waiting">The text drafts arrive when the panel finishes and its report is written.</p>
+            <ol class="fields">
+              <WorksheetField
+                v-for="f in sheet.fields"
+                :key="f.fieldId"
+                :field="f"
+                :active-span="focusSpan"
+                @set="setField"
+                @revise="(id, note) => ws.revise(id, note)"
+              />
+            </ol>
+          </template>
+        </div>
+      </template>
+      <template #right>
+        <div class="source" :class="{ open: paperOpen }">
+          <button type="button" class="back" @click="paperOpen = false">Back to the form</button>
+          <SourceViewer v-if="sourceId" :source-id="sourceId" :focus-span-id="focusSpan" :rail="false" @span-click="focusSpan = $event" />
+        </div>
+      </template>
+    </PSplit>
+    <PConnector :container="container" :from="origin" :to-selector="focusSpan ? `.focused[data-span-id='${focusSpan}']` : null" />
+  </div>
+</template>
+
+<style scoped>
+.ws {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.doc {
+  padding: var(--pn-space-3) var(--pn-space-6) var(--pn-space-6);
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-2) var(--pn-space-3);
+  padding-block: var(--pn-space-2);
+  background: var(--pn-bg);
+  border-bottom: 2px solid var(--pn-text);
+  font-size: var(--pn-text-sm);
+}
+
+.count {
+  margin-right: auto;
+}
+
+.missing {
+  flex-basis: 100%;
+  color: var(--pn-text-muted);
+}
+
+.paper-toggle {
+  display: none;
+}
+
+.waiting,
+.err {
+  margin-top: var(--pn-space-2);
+  font-size: var(--pn-text-sm);
+}
+
+.err {
+  color: var(--pn-danger);
+}
+
+.fields {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.back {
+  display: none;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: calc(100% + 2 * var(--pn-space-4));
+  margin-inline: calc(-1 * var(--pn-space-4));
+  min-height: 44px;
+  padding: 0 var(--pn-space-4);
+  border: 0;
+  border-bottom: 1px solid var(--pn-border);
+  background: var(--pn-surface);
+  color: var(--pn-accent);
+  font: 500 var(--pn-text-sm) var(--pn-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.source {
+  min-height: 100%;
+  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-5);
+  background: var(--pn-surface);
+}
+
+@media (max-width: 960px) {
+  .ws {
+    flex: none;
+  }
+
+  .paper-toggle {
+    display: inline-flex;
+  }
+
+  .source:not(.open) {
+    display: none;
+  }
+
+  .source.open {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    overflow: auto;
+    padding-top: 0;
+  }
+
+  .source.open .back {
+    display: block;
+  }
+
+  .doc {
+    padding-inline: var(--pn-space-4);
+  }
+}
+</style>

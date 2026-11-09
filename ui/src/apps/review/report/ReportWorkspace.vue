@@ -70,7 +70,7 @@ provideRecord({
     return who.value
   },
   openCitation,
-  openEvent: (id) => void router.replace({ query: { tab: 'record', event: id } }),
+  openEvent: (id) => void router.replace({ query: { tab: 'panel', view: 'record', event: id } }),
   spanId: (seq) => (props.sourceIds[0] ? `${props.sourceIds[0]}:${String(seq).padStart(5, '0')}` : null),
 })
 

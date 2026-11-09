@@ -24,7 +24,7 @@ function add(): void {
   const n = panel.value.length + 1
   panel.value = [
     ...panel.value,
-    { role_id: `seat_${n}`, display_role: `Reviewer ${n}`, persona_file: 'technical.md', capabilities: ['assess', 'respond'], lineup_role: 'panel.technical', tools: [] },
+    { role_id: `seat_${n}`, display_role: `Reviewer ${n}`, persona_file: 'technical.md', capabilities: ['assess', 'respond'], lineup_role: 'panel.technical', tools: [], criteria: [] },
   ]
 }
 

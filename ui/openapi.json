@@ -19,6 +19,151 @@
         "title": "Accepted",
         "type": "object"
       },
+      "AddedItem": {
+        "properties": {
+          "addressed_to": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Addressed To",
+            "type": "array"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AddedItem",
+        "type": "object"
+      },
+      "AgendaItem": {
+        "properties": {
+          "ask": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Ask",
+            "type": "array"
+          },
+          "criterion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Id"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "event_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Event Ids",
+            "type": "array"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "contested",
+              "reject_case",
+              "weakness",
+              "unverified"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "quote": {
+            "default": "",
+            "title": "Quote",
+            "type": "string"
+          },
+          "selected": {
+            "default": false,
+            "title": "Selected",
+            "type": "boolean"
+          },
+          "span_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Span Id"
+          },
+          "speakers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Speakers",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "kind",
+          "title",
+          "detail"
+        ],
+        "title": "AgendaItem",
+        "type": "object"
+      },
+      "AgendaView": {
+        "properties": {
+          "gate_open": {
+            "title": "Gate Open",
+            "type": "boolean"
+          },
+          "gate_turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Turn Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgendaItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "gate_open",
+          "gate_turn_id",
+          "items"
+        ],
+        "title": "AgendaView",
+        "type": "object"
+      },
       "AnalysisCitation": {
         "additionalProperties": false,
         "properties": {
@@ -698,6 +843,7 @@
           "status": {
             "enum": [
               "pass",
+              "warn",
               "fail",
               "not_applicable"
             ],
@@ -786,6 +932,29 @@
           }
         },
         "title": "CitationStats",
+        "type": "object"
+      },
+      "CitationView": {
+        "properties": {
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          },
+          "verification": {
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "span_id",
+          "quote",
+          "verification"
+        ],
+        "title": "CitationView",
         "type": "object"
       },
       "CloneRequest": {
@@ -1077,6 +1246,36 @@
           "checks"
         ],
         "title": "ComplianceResult",
+        "type": "object"
+      },
+      "ContinueRequest": {
+        "properties": {
+          "added": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AddedItem"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Notes",
+            "type": "object"
+          },
+          "selected": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected",
+            "type": "array"
+          }
+        },
+        "title": "ContinueRequest",
         "type": "object"
       },
       "CreateSession": {
@@ -1570,75 +1769,23 @@
         "title": "EnsembleSpec",
         "type": "object"
       },
-      "FieldView": {
+      "FieldUpdate": {
         "properties": {
-          "field_id": {
-            "title": "Field Id",
-            "type": "string"
-          },
-          "instructions": {
-            "title": "Instructions",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "choice",
-              "text",
-              "confirm"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "options": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Options",
-            "type": "array"
-          },
-          "origin": {
+          "confirmed": {
             "anyOf": [
               {
-                "enum": [
-                  "ledger",
-                  "report",
-                  "human"
-                ],
-                "type": "string"
+                "type": "boolean"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Origin"
+            "title": "Confirmed"
           },
-          "question": {
-            "title": "Question",
-            "type": "string"
-          },
-          "ref": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ref"
-          },
-          "required": {
-            "title": "Required",
+          "discard_suggestion": {
+            "default": false,
+            "title": "Discard Suggestion",
             "type": "boolean"
-          },
-          "source": {
-            "enum": [
-              "criterion",
-              "section",
-              "human"
-            ],
-            "title": "Source",
-            "type": "string"
           },
           "value": {
             "anyOf": [
@@ -1655,26 +1802,14 @@
             "title": "Value"
           }
         },
-        "required": [
-          "field_id",
-          "question",
-          "instructions",
-          "kind",
-          "required",
-          "options",
-          "source",
-          "ref",
-          "value",
-          "origin"
-        ],
-        "title": "FieldView",
+        "title": "FieldUpdate",
         "type": "object"
       },
       "FilledForm": {
         "properties": {
           "fields": {
             "items": {
-              "$ref": "#/components/schemas/FieldView"
+              "$ref": "#/components/schemas/apps__review__api__forms__FieldView"
             },
             "title": "Fields",
             "type": "array"
@@ -1779,6 +1914,31 @@
         "title": "FormBlock",
         "type": "object"
       },
+      "FormBlockView": {
+        "properties": {
+          "submission": {
+            "title": "Submission",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "submission",
+          "title"
+        ],
+        "title": "FormBlockView",
+        "type": "object"
+      },
       "FormField": {
         "additionalProperties": false,
         "description": "One question of an external review form and where its answer comes from.\n\n``question`` is the exact title the form prints, so an exporter can find\nit. ``source`` says who answers: a ``criterion`` decided by the panel, a\nreport ``section`` the writer fills, or a ``human`` the panel never scores.\nFor a criterion choice, ``values[i]`` is the scale value of ``options[i]``.",
@@ -1871,6 +2031,32 @@
         "title": "FormField",
         "type": "object"
       },
+      "FormFileBody": {
+        "properties": {
+          "form_text": {
+            "maxLength": 2000000,
+            "minLength": 1,
+            "title": "Form Text",
+            "type": "string"
+          },
+          "submission": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission"
+          }
+        },
+        "required": [
+          "form_text"
+        ],
+        "title": "FormFileBody",
+        "type": "object"
+      },
       "FormPreview": {
         "properties": {
           "blocks": {
@@ -1882,7 +2068,7 @@
           },
           "fields": {
             "items": {
-              "$ref": "#/components/schemas/FieldView"
+              "$ref": "#/components/schemas/apps__review__api__forms__FieldView"
             },
             "title": "Fields",
             "type": "array"
@@ -3959,6 +4145,17 @@
       "PaperAnalysis": {
         "additionalProperties": false,
         "properties": {
+          "contract": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -4994,6 +5191,21 @@
         "title": "ReviewPreview",
         "type": "object"
       },
+      "ReviseBody": {
+        "properties": {
+          "note": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "ReviseBody",
+        "type": "object"
+      },
       "RoleTemplate": {
         "additionalProperties": false,
         "description": "One panel seat. Casting turns it into a ``ParticipantSpec``.\n\n``persona_file`` names a template under ``apps/review/policy/prompts``.\n``lineup_role`` is the lineup key that picks the model, such as\n``panel.technical`` or ``synthesizer``.",
@@ -5015,6 +5227,14 @@
             "title": "Capabilities",
             "type": "array",
             "uniqueItems": true
+          },
+          "criteria": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Criteria",
+            "type": "array"
           },
           "display_role": {
             "minLength": 1,
@@ -6373,6 +6593,33 @@
         "title": "SubmissionView",
         "type": "object"
       },
+      "Suggestion": {
+        "description": "A revised section the report writer returned. It never enters ``value`` by itself.",
+        "properties": {
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CitationView"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "requested_at": {
+            "title": "Requested At",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "requested_at"
+        ],
+        "title": "Suggestion",
+        "type": "object"
+      },
       "Turn": {
         "properties": {
           "changed_files": {
@@ -7031,6 +7278,19 @@
         "additionalProperties": false,
         "description": "What a call for papers states about submissions and what the PC assesses.\n\nIntake compliance reads the page limit, ``references_count_toward_limit``,\n``double_blind`` and the two reference requirements: ``references_need_link``\nflags a reference with no DOI or link, ``references_need_all_authors`` flags one\nthat abbreviates its author list with \"et al.\".",
         "properties": {
+          "accept_rate": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accept Rate"
+          },
           "assessment_aspects": {
             "default": [],
             "items": {
@@ -7302,6 +7562,60 @@
         "title": "Weakness",
         "type": "object"
       },
+      "WorksheetView": {
+        "properties": {
+          "blocks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FormBlockView"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/apps__review__worksheet__model__FieldView"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "packet_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packet Key"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "ready",
+              "exported"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "packet_key",
+          "fields",
+          "missing"
+        ],
+        "title": "WorksheetView",
+        "type": "object"
+      },
       "WriteEvent": {
         "properties": {
           "body": {
@@ -7329,6 +7643,262 @@
           "created_at"
         ],
         "title": "WriteEvent",
+        "type": "object"
+      },
+      "apps__review__api__forms__FieldView": {
+        "properties": {
+          "field_id": {
+            "title": "Field Id",
+            "type": "string"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "choice",
+              "text",
+              "confirm"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ledger",
+                  "report",
+                  "human"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "criterion",
+              "section",
+              "human"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field_id",
+          "question",
+          "instructions",
+          "kind",
+          "required",
+          "options",
+          "source",
+          "ref",
+          "value",
+          "origin"
+        ],
+        "title": "FieldView",
+        "type": "object"
+      },
+      "apps__review__worksheet__model__FieldView": {
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationView"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "field_id": {
+            "title": "Field Id",
+            "type": "string"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "choice",
+              "text",
+              "confirm"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "enum": [
+                  "panel",
+                  "you"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "panel_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panel Label"
+          },
+          "panel_spread": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panel Spread"
+          },
+          "panel_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panel Value"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "revise_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revise Error"
+          },
+          "revising": {
+            "default": false,
+            "title": "Revising",
+            "type": "boolean"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field_id",
+          "question",
+          "instructions",
+          "kind",
+          "required",
+          "options",
+          "value",
+          "origin",
+          "confirmed",
+          "panel_value",
+          "panel_spread",
+          "panel_label",
+          "citations",
+          "suggestion"
+        ],
+        "title": "FieldView",
         "type": "object"
       }
     }
@@ -7854,6 +8424,102 @@
         ]
       }
     },
+    "/api/v1/apps/review/jobs/{job_id}/agenda": {
+      "get": {
+        "operationId": "get_agenda_api_v1_apps_review_jobs__job_id__agenda_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendaView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Agenda",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/agenda/continue": {
+      "post": {
+        "operationId": "continue_gate_api_v1_apps_review_jobs__job_id__agenda_continue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContinueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendaView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Continue Gate",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
     "/api/v1/apps/review/jobs/{job_id}/form": {
       "post": {
         "operationId": "fill_api_v1_apps_review_jobs__job_id__form_post",
@@ -8016,6 +8682,267 @@
         "summary": "Build Report",
         "tags": [
           "ProtoNeo Review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/worksheet": {
+      "get": {
+        "operationId": "worksheet_api_v1_apps_review_jobs__job_id__worksheet_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorksheetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Worksheet",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/export": {
+      "post": {
+        "operationId": "export_api_v1_apps_review_jobs__job_id__worksheet_export_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/fields/{field_id}": {
+      "put": {
+        "operationId": "set_field_api_v1_apps_review_jobs__job_id__worksheet_fields__field_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "field_id",
+            "required": true,
+            "schema": {
+              "title": "Field Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorksheetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Field",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/fields/{field_id}/revise": {
+      "post": {
+        "operationId": "revise_api_v1_apps_review_jobs__job_id__worksheet_fields__field_id__revise_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "field_id",
+            "required": true,
+            "schema": {
+              "title": "Field Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorksheetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revise",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/form": {
+      "post": {
+        "operationId": "set_form_api_v1_apps_review_jobs__job_id__worksheet_form_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormFileBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorksheetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Form",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
         ]
       }
     },
