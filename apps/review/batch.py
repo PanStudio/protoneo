@@ -20,7 +20,7 @@ from apps.review.analysis import analysis_worker
 from apps.review.intake.submissions import SubmissionStore
 from apps.review.jobs import LaunchRequest, launch
 from apps.review.orchestrate import resume_run
-from apps.review.programs import JobRole, PolicyAck
+from apps.review.programs import JobRole
 from apps.review.programs.store import ProgramStore
 from protoneo.sdk import (
     Conflict,
@@ -56,7 +56,6 @@ class Batch:
     label: str
     role: JobRole
     seed: int
-    policy_ack: PolicyAck | None
     created_at: str
 
 
@@ -127,13 +126,12 @@ class BatchStore:
         self._tables = ctx.store.app(APP)
 
     async def insert(self, batch: Batch, items: list[BatchItem]) -> None:
-        ack = None if batch.policy_ack is None else batch.policy_ack.model_dump_json()
         async with self._ctx.store.tx() as tx:
             await self._tables.execute(
                 tx,
                 "INSERT INTO app_review_batches (batch_id, program_id, label, role, seed, "
-                "policy_ack, created_at) VALUES (?,?,?,?,?,?,?)",
-                (batch.batch_id, batch.program_id, batch.label, batch.role, batch.seed, ack,
+                "created_at) VALUES (?,?,?,?,?,?)",
+                (batch.batch_id, batch.program_id, batch.label, batch.role, batch.seed,
                  batch.created_at),
             )  # fmt: skip
             await self._tables.executemany(
@@ -150,8 +148,8 @@ class BatchStore:
         if row is None:
             raise NotFound(f"no review batch {batch_id!r}")
         data: dict[str, Any] = dict(row)
-        ack = data.pop("policy_ack")
-        return Batch(**data, policy_ack=None if ack is None else PolicyAck.model_validate_json(ack))
+        data.pop("policy_ack", None)
+        return Batch(**data)
 
     async def recent(self, limit: int = 50) -> list[Batch]:
         rows = await self._tables.fetchall(
@@ -185,14 +183,13 @@ async def create_batch(
     label: str = "",
     role: JobRole = "author",
     seed: int = 0,
-    policy_ack: PolicyAck | None = None,
 ) -> Batch:
     program = await ProgramStore(ctx).get(program_id)
     if program.status != "confirmed":
         raise Conflict(f"program {program_id!r} is a draft; confirm it before launching")
     batch = Batch(
         batch_id=f"batch_{uuid.uuid4().hex[:20]}", program_id=program_id,
-        label=label or program.name, role=role, seed=seed, policy_ack=policy_ack,
+        label=label or program.name, role=role, seed=seed,
         created_at=now_iso(),
     )  # fmt: skip
     items = [BatchItem(batch.batch_id, key, str(path)) for key, path in inputs]
@@ -262,9 +259,7 @@ async def _launch(
 ) -> BatchItem:  # fmt: skip
     path = Path(item.input_path)
     say(f"{item.item_key}: ingesting {path.name}")
-    program = await ProgramStore(ctx).get(batch.program_id)
-    confidential = program.confidentiality == "confidential"
-    options = IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm, confidential=confidential))
+    options = IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm))
     source = await ctx.sources.ingest_file(path, options)
     if source.status != "ready":
         raise ValidationFailed(f"ingest of {path.name} failed: {source.error}")
@@ -272,7 +267,7 @@ async def _launch(
     say(f"{item.item_key}: analysis {analysis.status}")
     req = LaunchRequest(
         source_ids=[source.source_id], program_id=batch.program_id, role=batch.role,
-        seed=batch.seed, policy_ack=batch.policy_ack,
+        seed=batch.seed,
     )  # fmt: skip
     meta = {"input": path.name, "submission": item.item_key, "batch_id": batch.batch_id}
     job = await launch(ctx, req, start=False, extra_meta=meta)

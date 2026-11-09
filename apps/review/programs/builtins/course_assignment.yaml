@@ -1,7 +1,6 @@
 program_id: course_assignment
 name: Course assignment rubric
 kind: course
-confidentiality: confidential
 min_model_families: 1
 reports: [author_report]
 

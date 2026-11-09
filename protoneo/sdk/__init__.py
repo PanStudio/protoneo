@@ -2,7 +2,6 @@
 
 from protoneo.core.clock import now_iso
 from protoneo.core.errors import (
-    ConfidentialityViolation,
     Conflict,
     ContextBudgetExceeded,
     ContractViolation,
@@ -15,7 +14,6 @@ from protoneo.core.spec import (
     Budget,
     Capability,
     Citation,
-    Confidentiality,
     Criterion,
     DecisionRule,
     InferenceParams,
@@ -68,8 +66,6 @@ __all__: list[str] = [
     "Capability",
     "ChatMessage",
     "Citation",
-    "Confidentiality",
-    "ConfidentialityViolation",
     "Conflict",
     "ContextBudgetExceeded",
     "ContractViolation",

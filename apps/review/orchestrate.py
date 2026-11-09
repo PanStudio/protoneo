@@ -109,7 +109,7 @@ async def build_spec(
     return RunSpec(
         app=APP, title=title, sources=list(source_ids), criteria=program.criteria,
         participants=participants, protocol=with_gates(program.protocol, gates),
-        policy=POLICY, seed=seed, confidentiality=program.confidentiality,
+        policy=POLICY, seed=seed,
         lineup=ctx.lineup.name, meta=full_meta,
         policy_params=_policy_params(program, compliance),
     )  # fmt: skip
@@ -135,19 +135,11 @@ def role_reports(program: Program, spec: RunSpec) -> list[str]:
 
 
 def provenance_notes(program: Program, meta: dict[str, Any]) -> list[str]:
-    """Footer lines the kernel prints in every report provenance, including the P-04
-    venue-policy acknowledgment when the job carries one."""
+    """Footer lines the kernel prints in every report provenance."""
     notes = [f"Program: {program.name} (`{program.program_id}`, {program.kind})"]
     notes.append(f"Requested for the {meta.get('role', 'author')} role")
     if meta.get("chair"):
         notes.append("Chaired by a human, whose interventions are in the record")
-    ack = meta.get("policy_ack")
-    if isinstance(ack, dict):
-        cloud = "; the cloud-model warning was also acknowledged" if ack.get("cloud_ack") else ""
-        notes.append(
-            f"Venue-policy warning {ack.get('text_version')} acknowledged at "
-            f"{ack.get('acknowledged_at')}{cloud}"
-        )
     return notes
 
 
@@ -164,8 +156,7 @@ async def review_file(
 ) -> ReviewResult:
     """Ingest ``path``, run the review to its end, and write its outputs."""
     program = await ProgramStore(ctx).get(program_id)
-    confidential = program.confidentiality == "confidential"
-    options = IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm, confidential=confidential))
+    options = IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm))
     source = await ctx.sources.ingest_file(path, options)
     if source.status != "ready":
         raise ValidationFailed(f"ingest of {path.name} failed: {source.error}")

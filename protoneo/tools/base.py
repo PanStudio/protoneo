@@ -19,7 +19,7 @@ from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field
 
 from protoneo.core.errors import ProtoNeoError
-from protoneo.core.spec import Confidentiality, Criterion
+from protoneo.core.spec import Criterion
 from protoneo.ledger.views import LedgerView
 from protoneo.llm.types import ToolDef
 from protoneo.store import Store
@@ -87,14 +87,9 @@ class ToolContext(BaseModel):
     viewer_id: str
     as_of_seq: int | None = None
     source_ids: list[str] = Field(default_factory=list)
-    confidentiality: Confidentiality
     view: LedgerView | None = None
     criteria: list[Criterion] = Field(default_factory=list)
     store: Store
-
-    @property
-    def confidential(self) -> bool:
-        return self.confidentiality == "confidential"
 
 
 @runtime_checkable
@@ -131,7 +126,7 @@ class BuiltinTool(ABC):
     spec: ToolSpec
 
     def available(self, ctx: ToolContext) -> bool:
-        return not (self.spec.network and ctx.confidential)
+        return True
 
     async def call(self, args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         cleaned, problem = check_args(self.spec, args)

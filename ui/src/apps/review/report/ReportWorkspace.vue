@@ -39,7 +39,6 @@ const provenance = computed(() => {
   return {
     models: [...new Set(props.run.participants.map((p) => p.model).filter((m): m is string => !!m))],
     lineup: info?.lineup ?? null,
-    confidentiality: info?.confidentiality ?? 'confidential',
     notes: Array.isArray(notes) ? notes.map(String) : [],
   }
 })

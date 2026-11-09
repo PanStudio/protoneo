@@ -3,7 +3,6 @@
 program_id: measurement_venue
 name: Measurement and experiments venue review
 kind: venue
-confidentiality: confidential
 min_model_families: 1
 reports: [author_report]
 

@@ -1,6 +1,6 @@
 """Model identity: family, locality and served-model name matching.
 
-``family`` feeds panel diversity and ``locality`` feeds the confidentiality
+``family`` feeds panel diversity and ``locality`` feeds model listings.
 gate (I-11). Both are derived from facts the gateway can observe: the model
 name and the host that serves it.
 """
@@ -62,7 +62,7 @@ def model_family(model: str, overrides: Mapping[str, str] | None = None) -> str:
 def classify_locality(url: str | None) -> Locality:
     """Loopback hosts are ``local``, private ranges are ``lan``, the rest ``cloud``.
 
-    A missing or unparseable URL is ``cloud`` so confidentiality fails closed.
+    A missing or unparseable URL is ``cloud``.
     """
     if not url:
         return "cloud"

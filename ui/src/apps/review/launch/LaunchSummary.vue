@@ -19,7 +19,6 @@ const props = defineProps<{
   analysisHold: boolean
   notes: string[]
   failure: string | null
-  ack: boolean
   launching: boolean
 }>()
 const title = defineModel<string>('title', { required: true })
@@ -65,7 +64,6 @@ const label = computed(() => (props.count > 1 ? `Start ${props.count} reviews` :
       <dd v-else class="pn-faint">No finished review yet to estimate from</dd>
     </dl>
     <p v-for="n in notes" :key="n" class="note pn-muted">{{ n }}</p>
-    <p v-if="ack" class="note pn-muted">You will confirm the venue-policy notice before the review starts.</p>
     <p v-if="blocker" class="note pn-faint">{{ blocker }}</p>
     <div v-else-if="analysisHold" class="note hold">
       <p class="pn-faint">The analysis of this submission is still running. Panelists query it during the review.</p>

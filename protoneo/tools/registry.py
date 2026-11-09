@@ -4,7 +4,7 @@ A registry instance is built once and passed through the kernel context. It
 holds one tool per canonical name and resolves both canonical (``source.read``)
 and wire (``source_read``) names. ``available`` applies three filters in
 order: the participant's allow-list, the tool's own availability check, and
-confidentiality, which removes every network tool from a confidential run.
+availability.
 """
 
 from __future__ import annotations
@@ -58,8 +58,6 @@ class ToolRegistry:
                 continue
             seen.add(canonical)
             tool = self._tools[canonical]
-            if tool.spec.network and ctx.confidential:
-                continue
             if tool.available(ctx):
                 out.append(tool)
         return out

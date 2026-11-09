@@ -74,8 +74,6 @@ onMounted(reload)
       </section>
       <section v-else-if="tab === 'privacy'" class="sec facts">
         <p><b>Where data lives.</b> Sources, runs, ledgers and reports are stored in a SQLite database and an artifact store under $PROTONEO_HOME. Nothing is sent anywhere except to the model routes a lineup names.</p>
-        <p><b>Confidential programs.</b> A run from a confidential program is refused at launch if any panelist is on a cloud model or has a network tool. The engine enforces this, not only this page.</p>
-        <p><b>Venue policy.</b> Venue programs used by a reviewer, or on cloud models, require an acknowledgment that is stored with the review and printed in its report.</p>
         <p><b>Access.</b> The server listens on this machine only unless started with --allow-remote, and every request needs the startup token or its session cookie.</p>
       </section>
     </div>

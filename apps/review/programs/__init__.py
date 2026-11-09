@@ -9,7 +9,6 @@ from apps.review.programs.loader import (
 from apps.review.programs.models import (
     FormField,
     JobRole,
-    PolicyAck,
     Program,
     ProgramKind,
     ProgramStatus,
@@ -24,7 +23,6 @@ from apps.review.programs.models import (
 __all__ = [
     "FormField",
     "JobRole",
-    "PolicyAck",
     "Program",
     "ProgramKind",
     "ProgramStatus",

@@ -1,6 +1,5 @@
 """Job routes, mounted at ``/api/v1/apps/review``.
 
-    GET  /policy-warning       the venue-policy warning to acknowledge (P-04)
     POST /jobs                 launch a review (201)
     GET  /jobs?limit=          jobs, newest first
     GET  /jobs/{id}            one job with its run status and reports
@@ -26,15 +25,13 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from apps.review.jobs import (
-    VENUE_POLICY,
     JobStore,
     LaunchRequest,
-    PolicyWarning,
     launch,
     reports_expected,
 )
 from apps.review.orchestrate import program_for_run, role_reports
-from apps.review.programs import JobRole, PolicyAck, Program, ReviewJob
+from apps.review.programs import JobRole, Program, ReviewJob
 from apps.review.report_worker import ReportWorker
 from apps.review.reports import TEMPLATES, template_for
 from protoneo.sdk import Conflict, KernelContext, NotFound, Report, RunSpec
@@ -105,7 +102,6 @@ class JobView(BaseModel):
     run_id: str
     title: str
     source_ids: list[str]
-    policy_ack: PolicyAck | None
     created_at: str
     status: str
     run_status: str
@@ -226,10 +222,6 @@ async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> 
 def jobs_router(ctx: KernelContext, worker: ReportWorker) -> APIRouter:
     router = APIRouter()
     ensembles: set[asyncio.Task[object]] = set()
-
-    @router.get("/policy-warning")
-    async def policy_warning() -> PolicyWarning:
-        return VENUE_POLICY
 
     @router.post("/jobs", status_code=201)
     async def create_job(body: LaunchRequest) -> JobView:

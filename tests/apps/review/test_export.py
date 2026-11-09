@@ -9,10 +9,9 @@ from typing import Any
 import pytest
 
 from apps.review.export import export_markdown, export_pdf
-from apps.review.jobs import VENUE_POLICY, LaunchRequest, launch
+from apps.review.jobs import LaunchRequest, launch
 from apps.review.manifest import ReviewApp
 from apps.review.orchestrate import finish_run
-from apps.review.programs import PolicyAck
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.llm.types import LLMRequest
 from protoneo.runtime.context import build_context
@@ -34,12 +33,9 @@ async def test_markdown_and_pdf_exports(
     )  # fmt: skip
     try:
         source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
-        ack = PolicyAck(
-            acknowledged_at="2026-09-25T10:00:00Z", text_version=VENUE_POLICY.text_version
-        )
         job = await launch(ctx, LaunchRequest(
             source_ids=[source.source_id], program_id="adaptive_venue", role="reviewer",
-            seed=2, policy_ack=ack,
+            seed=2,
         ))  # fmt: skip
         await ctx.runs.run_until_done(job.run_id)
         await finish_run(ctx, job.run_id)
@@ -51,7 +47,6 @@ async def test_markdown_and_pdf_exports(
         await ctx.close()
 
     assert report is not None and report.status == "completed"
-    assert "Venue-policy warning p04-2026-09-24 acknowledged at 2026-09-25T10:00:00Z" in report.body
     assert "Program: Adaptive venue review (`adaptive_venue`, venue)" in report.body
 
     text = data.decode("utf-8")

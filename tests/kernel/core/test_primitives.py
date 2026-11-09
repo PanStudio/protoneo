@@ -12,7 +12,6 @@ from protoneo.core import events
 from protoneo.core.canonical import canonical_json, sha256_hex
 from protoneo.core.clock import fixed_clock, now, now_iso, use_clock
 from protoneo.core.errors import (
-    ConfidentialityViolation,
     ContractViolation,
     NotFound,
     ProtoNeoError,
@@ -112,9 +111,9 @@ def test_errors_render_problem_json() -> None:
     assert cv.to_problem()["messages"] == cv.messages
     uris = {
         c.type_uri
-        for c in (ProtoNeoError, NotFound, ConfidentialityViolation, ContractViolation)
+        for c in (ProtoNeoError, NotFound, ContractViolation)
     }
-    assert len(uris) == 4
+    assert len(uris) == 3
 
 
 def test_durable_event_names_match_constants() -> None:

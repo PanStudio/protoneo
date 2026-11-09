@@ -42,7 +42,7 @@ def spec_for(program: Program) -> RunSpec:
     ]  # fmt: skip
     return RunSpec(
         app="review", criteria=program.criteria, participants=participants,
-        protocol=program.protocol, policy="review", confidentiality=program.confidentiality,
+        protocol=program.protocol, policy="review",
     )  # fmt: skip
 
 

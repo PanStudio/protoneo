@@ -54,9 +54,8 @@ class SubmissionView(BaseModel):
 async def _ingest(
     ctx: KernelContext, uploads: list[UploadFile], program_id: str, fast: bool
 ) -> list[str]:
-    program = await ProgramStore(ctx).get(program_id)
-    confidential = program.confidentiality == "confidential"
-    vlm = None if fast else vision_options(ctx.lineup, ctx.llm, confidential=confidential)
+    await ProgramStore(ctx).get(program_id)
+    vlm = None if fast else vision_options(ctx.lineup, ctx.llm)
     ids = []
     for i, upload in enumerate(uploads):
         suffix, title = client_name(upload.filename)

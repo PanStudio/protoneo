@@ -56,7 +56,6 @@ export interface RunInfo {
   participants: Participant[]
   usage: Record<string, unknown>
   summary: Record<string, unknown>
-  confidentiality: string
   lineup: string | null
   /** App-owned spec metadata, passed through unread by the kernel (rule 4). */
   meta: Record<string, unknown>
@@ -263,7 +262,6 @@ export function toRunInfo(body: unknown): RunInfo {
     participants: participantsFromSpec(o.spec),
     usage: obj(o.usage),
     summary: obj(o.summary),
-    confidentiality: str(obj(o.spec).confidentiality, 'confidential'),
     lineup: strOrNull(obj(o.spec).lineup),
     meta: obj(obj(o.spec).meta),
     protocolPhases: protocolPhases(o.spec),

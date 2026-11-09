@@ -79,14 +79,12 @@ class FigureDescriptionFailed(ProtoNeoError):
     status = 502
 
 
-def vision_options(lineup: Any, llm: Any, *, confidential: bool = False) -> dict[str, Any] | None:
-    """``IngestOptions.vlm`` from the lineup's ``vision`` role, or None with no lineup, no such
-    role, or a cloud route under ``confidential`` (rule 16)."""
+def vision_options(lineup: Any, llm: Any) -> dict[str, Any] | None:
+    """``IngestOptions.vlm`` from the lineup's ``vision`` role, or None with no lineup or no
+    such role."""
     if lineup is None or VISION_ROLE not in lineup.roles():
         return None
     binding = lineup.resolve(VISION_ROLE)
-    if confidential and llm.capabilities(binding.route).locality == "cloud":
-        return None
     inference = binding.inference.model_copy(
         update={
             "temperature": 0.0 if binding.inference.temperature is None

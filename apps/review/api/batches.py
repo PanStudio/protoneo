@@ -1,7 +1,7 @@
 """Batch routes, mounted at ``/api/v1/apps/review``.
 
     POST /batches               multipart: ``program_id``, ``role``, ``label``, ``seed``,
-                                ``concurrency`` (1 to 4), ``policy_ack`` (JSON), and ``files``
+                                ``concurrency`` (1 to 4), and ``files``
                                 named by their path inside the folder the user picked
                                 → the batch, already running (201)
     GET  /batches               batches, newest first
@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 
 from apps.review.api.programs import casting_preview
@@ -36,8 +36,7 @@ from apps.review.batch import (
     discover_inputs,
 )
 from apps.review.batch_runner import MAX_CONCURRENCY, BatchRunner, sync_items
-from apps.review.jobs import check_policy_ack
-from apps.review.programs import JobRole, PolicyAck
+from apps.review.programs import JobRole
 from apps.review.programs.store import ProgramStore
 from protoneo.sdk import KernelContext, ValidationFailed
 
@@ -63,7 +62,6 @@ class BatchView(BaseModel):
     label: str
     role: JobRole
     seed: int
-    policy_ack: PolicyAck | None
     created_at: str
     running: bool
     concurrency: int | None
@@ -81,7 +79,7 @@ async def batch_view(ctx: KernelContext, runner: BatchRunner, batch: Batch) -> B
     level = runner.running(batch.batch_id)
     return BatchView(
         batch_id=batch.batch_id, program_id=batch.program_id, label=batch.label,
-        role=batch.role, seed=batch.seed, policy_ack=batch.policy_ack,
+        role=batch.role, seed=batch.seed,
         created_at=batch.created_at, running=level is not None, concurrency=level,
         counts=dict(Counter(i.status for i in items)), items=[_item(i) for i in items],
     )  # fmt: skip
@@ -125,16 +123,6 @@ def _form_int(value: object, name: str, default: int, low: int, high: int) -> in
     return number
 
 
-def _ack(raw: object) -> PolicyAck | None:
-    if raw in (None, ""):
-        return None
-    try:
-        return PolicyAck.model_validate_json(str(raw))
-    except ValidationError as exc:
-        problems = [f"policy_ack: {e['msg']}" for e in exc.errors()]
-        raise ValidationFailed("policy_ack is not a valid acknowledgment", errors=problems) from exc
-
-
 async def _create(ctx: KernelContext, runner: BatchRunner, request: Request) -> BatchView:
     folder = ctx.home / "data" / "batches" / f"upload_{uuid.uuid4().hex[:20]}"
     async with request.form(max_files=_MAX_FILES, max_fields=16) as form:
@@ -144,10 +132,7 @@ async def _create(ctx: KernelContext, runner: BatchRunner, request: Request) -> 
             raise ValidationFailed(f"unknown role {raw_role!r}", errors=[f"role: one of {_ROLES}"])
         role: JobRole = raw_role
         program = await ProgramStore(ctx).get(program_id)
-        ack = _ack(form.get("policy_ack"))
-        seats = casting_preview(ctx, program).seats
-        cloud = sorted({s.route for s in seats if s.locality == "cloud"})
-        check_policy_ack(program, role, ack, cloud)
+        casting_preview(ctx, program)
         seed = _form_int(form.get("seed"), "seed", 0, 0, 2**31 - 1)
         level = _form_int(form.get("concurrency"), "concurrency", 1, 1, MAX_CONCURRENCY)
         uploads = [f for f in form.getlist("files") if isinstance(f, UploadFile)]
@@ -158,7 +143,7 @@ async def _create(ctx: KernelContext, runner: BatchRunner, request: Request) -> 
             root = await _store_files(uploads, folder)
             batch = await create_batch(
                 ctx, program_id, discover_inputs([root]), label=str(form.get("label") or ""),
-                role=role, seed=seed, policy_ack=ack,
+                role=role, seed=seed,
             )  # fmt: skip
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)

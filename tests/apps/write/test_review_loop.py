@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import shutil
 from pathlib import Path
 
@@ -13,7 +12,6 @@ import pytest
 from apps.review.jobs import LaunchRequest, launch
 from apps.review.manifest import ReviewApp
 from apps.write.manifest import WriteApp
-from apps.write.preflight import AgentPreflight
 from apps.write.verify import _archive_latex_project
 from protoneo.api.factory import create_app
 from protoneo.llm.testing import ScriptedLLM
@@ -114,74 +112,5 @@ async def test_review_write_verify_loop(tmp_path: Path, monkeypatch: pytest.Monk
                     f"{PREFIX}/sessions/{session_id}/verifications"
                 )).json()
                 assert records == [link]
-    finally:
-        await ctx.close()
-
-
-@pytest.mark.asyncio
-async def test_confidential_review_blocks_cloud_agent_before_launch(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("PROTONEO_HOME", str(tmp_path))
-    monkeypatch.setenv("PROTONEO_WRITE_ROOTS", str(tmp_path))
-    (tmp_path / "lineups").mkdir()
-    (tmp_path / "lineups" / "synthetic.yaml").write_text(LINEUP_YAML)
-    manuscript = tmp_path / "manuscript"
-    manuscript.mkdir()
-    target = manuscript / "paper.md"
-    target.write_bytes(FIXTURE.read_bytes())
-    review, write = ReviewApp(), WriteApp()
-    ctx = await build_context(
-        tmp_path, ScriptedLLM(default=review_respond),
-        manifests=[review.manifest(), write.manifest()], lineup="synthetic", parse_fn=parse,
-        db_path=tmp_path / "test.db",
-    )
-    runner = FakeRunner()
-    write.service(ctx).runner = runner
-    fake_agent = tmp_path / "fake-agent"
-    config = {"settings": [{"key": "chat", "value": {
-        "target": "hosted", "model": "hosted/model",
-    }}]}
-    targets = {"targets": [{
-        "target": {"id": "hosted", "url": "https://api.example/v1"},
-        "runtime": {"kind": "http", "tier": "cloud"}, "tier": "cloud",
-    }]}
-    fake_agent.write_text(
-        "#!/usr/bin/env python3\n"
-        "import sys\n"
-        f"print({json.dumps(json.dumps(config))} if sys.argv[1] == 'config' "
-        f"else {json.dumps(json.dumps(targets))})\n"
-    )
-    fake_agent.chmod(0o755)
-    write.service(ctx).preflight = AgentPreflight(str(fake_agent))
-    app = create_app(ctx, [], token="t", legacy=False, cors_origins=[])
-    try:
-        async with app.router.lifespan_context(app):
-            source = await ctx.sources.ingest_file(target)
-            first = await launch(ctx, LaunchRequest(
-                source_ids=[source.source_id], program_id="self_check"
-            ))
-            await ctx.runs.executor.wait(first.run_id)
-            assert (await ctx.runs.state(first.run_id)).spec.confidentiality == "confidential"
-            async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=app), base_url="http://test",
-                headers={"Authorization": "Bearer t"},
-            ) as client:
-                created = await client.post(f"{PREFIX}/sessions", json={
-                    "workspace_path": str(manuscript), "active_file": "paper.md",
-                    "origin_review_run_id": first.run_id,
-                })
-                assert created.status_code == 201, created.text
-                response = await client.post(f"{PREFIX}/turns", json={
-                    "session_id": created.json()["session_id"], "task": "Revise",
-                })
-                assert response.status_code == 403, response.text
-                assert response.headers["content-type"] == "application/problem+json"
-                assert response.json()["type"] == "urn:protoneo:error:write-cloud-model"
-                assert runner.calls == []
-                turns = await client.get(
-                    f"{PREFIX}/sessions/{created.json()['session_id']}/turns"
-                )
-                assert turns.json() == []
     finally:
         await ctx.close()

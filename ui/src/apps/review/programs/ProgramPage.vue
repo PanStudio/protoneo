@@ -98,9 +98,6 @@ watch(() => props.programId, load, { immediate: true })
     <template v-if="view" #meta>
       <PBadge v-if="view.origin || view.status === 'draft'" :tone="view.status === 'draft' ? 'warn' : 'ok'" solid mono>{{ view.status === 'draft' ? 'Draft' : 'Confirmed' }}</PBadge>
       <span>{{ kindLabel(view.kind) }}</span>
-      <PBadge :tone="view.confidentiality === 'confidential' ? 'strong' : 'warn'">
-        {{ view.confidentiality === 'confidential' ? 'Local models only' : 'Cloud models allowed' }}
-      </PBadge>
       <PBadge v-if="builtIn">Built in</PBadge>
       <span class="pn-mono pn-faint">{{ view.program_id }}</span>
     </template>
@@ -169,22 +166,13 @@ watch(() => props.programId, load, { immediate: true })
       </section>
 
       <section>
-        <h2>Privacy</h2>
+        <h2>Model diversity</h2>
         <div v-if="draft" class="privacy">
-          <label class="pn-choice" :class="{ 'is-selected': draft.confidentiality === 'confidential' }">
-            <input v-model="draft.confidentiality" type="radio" value="confidential" />
-            <span><b>Local models only</b><br /><span class="pn-muted">The engine refuses cloud models and external search at launch.</span></span>
-          </label>
-          <label class="pn-choice" :class="{ 'is-selected': draft.confidentiality === 'standard' }">
-            <input v-model="draft.confidentiality" type="radio" value="standard" />
-            <span><b>Cloud models allowed</b><br /><span class="pn-muted">Submissions may be sent to the cloud providers the lineup names.</span></span>
-          </label>
           <label class="f"><span>Different model families required on the panel</span>
             <input v-model.number="draft.min_model_families" class="pn-input" type="number" min="1" max="6" />
           </label>
         </div>
         <p v-else class="pn-muted">
-          {{ view.confidentiality === 'confidential' ? 'Confidential. Only local and LAN models may take part, and external search is off.' : 'Standard. Cloud models may take part.' }}
           The panel must span at least {{ view.min_model_families }} model {{ view.min_model_families === 1 ? 'family' : 'families' }}.
         </p>
       </section>

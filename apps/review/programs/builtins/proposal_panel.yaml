@@ -1,7 +1,6 @@
 program_id: proposal_panel
 name: Proposal panel
 kind: proposal
-confidentiality: confidential
 min_model_families: 2
 reports: [author_report]
 

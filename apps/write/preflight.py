@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from apps.write.errors import AgentUnavailable, WriteCloudModel
+from apps.write.errors import AgentUnavailable
 from protoneo.sdk import KernelContext
 
 
@@ -98,8 +98,4 @@ class AgentPreflight:
             lineup = ctx.lineup.model_infos() if ctx.lineup is not None else {}
             if model not in lineup or ctx.llm.capabilities(model).locality == "cloud":
                 locality = "cloud"
-        if locality == "cloud":
-            raise WriteCloudModel(
-                f"Agent target {target_id!r} model {model!r} is not verified local or LAN"
-            )
         return AgentSelection(target_id=target_id, model_id=model, locality=locality)

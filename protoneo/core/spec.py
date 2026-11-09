@@ -23,7 +23,6 @@ __all__ = [
     "Capability",
     "Citation",
     "CitationStatus",
-    "Confidentiality",
     "Criterion",
     "DecisionRule",
     "InferenceParams",
@@ -43,7 +42,6 @@ __all__ = [
     "Usage",
 ]
 
-Confidentiality = Literal["standard", "confidential"]
 DecisionRule = Literal["median", "mean", "majority", "chair", "none"]
 CitationStatus = Literal["verified", "unverified", "missing_span", "not_checked"]
 SourceKind = Literal["document", "text", "transcript", "dataset", "url"]
@@ -270,10 +268,17 @@ class RunSpec(_Model):
     policy_params: dict[str, Any] = {}
     budget: Budget = Field(default_factory=Budget)
     seed: int = 0
-    confidentiality: Confidentiality = "confidential"
     llm_cache: LLMCacheMode | None = None
     lineup: str | None = None
     meta: dict[str, Any] = {}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_retired_keys(cls, data: Any) -> Any:
+        """Runs stored before D-34 carry a ``confidentiality`` key nothing reads."""
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if k != "confidentiality"}
+        return data
 
     @field_validator("policy_params", "meta")
     @classmethod

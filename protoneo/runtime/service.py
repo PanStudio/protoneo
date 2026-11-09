@@ -17,7 +17,7 @@ from typing import Any
 
 from protoneo.core.canonical import to_plain
 from protoneo.core.clock import now, now_iso
-from protoneo.core.errors import ConfidentialityViolation, Conflict, NotFound, ValidationFailed
+from protoneo.core.errors import Conflict, ValidationFailed
 from protoneo.core.events import (
     RUN_CANCELLED,
     RUN_CREATED,
@@ -51,36 +51,13 @@ from protoneo.runtime.tokens import TokenHub
 from protoneo.store import RunRow, Store
 from protoneo.tools.registry import ToolRegistry
 
-__all__ = ["RunService", "check_confidentiality", "phase_routes"]
+__all__ = ["RunService", "phase_routes"]
 
 log = logging.getLogger(__name__)
 
 TERMINAL_RUN_STATUSES: frozenset[str] = frozenset({"completed", "failed", "cancelled"})
 _OPEN_TURNS = frozenset({"pending", "running", "awaiting_human"})
 _PHASE_CAPABILITY = {"independent": "assess", "vote": "assess", "moderated_debate": "respond"}
-
-
-def check_confidentiality(spec: RunSpec, llm: LLMGateway, tools: ToolRegistry) -> None:
-    """I-11: a confidential run uses no cloud model and no network tool."""
-    if spec.confidentiality != "confidential":
-        return
-    problems: list[str] = []
-    for p in spec.participants:
-        if p.kind == "ai" and p.model and llm.capabilities(p.model).locality == "cloud":
-            problems.append(f"participant {p.participant_id!r} uses cloud model {p.model!r}")
-        for name in p.tools:
-            try:
-                network = tools.get(name).spec.network
-            except NotFound:
-                continue
-            if network:
-                problems.append(f"participant {p.participant_id!r} has network tool {name!r}")
-    if problems:
-        raise ConfidentialityViolation(
-            "confidential runs use only local or LAN models and no network tools: "
-            + "; ".join(problems),
-            problems=problems,
-        )
 
 
 def phase_routes(spec: RunSpec) -> list[tuple[str, set[str]]]:
@@ -172,7 +149,6 @@ class RunService:
         ensemble_id: str | None = None,
     ) -> RunRow:
         """Validate and store a run in status ``created``."""
-        check_confidentiality(spec, self.llm, self.tools)
         if spec.policy not in self.policies:
             known = sorted(self.policies)
             raise ValidationFailed(f"unknown policy {spec.policy!r}; known: {known}")

@@ -1,7 +1,6 @@
 program_id: advisor_feedback
 name: Advisor feedback
 kind: advisor
-confidentiality: confidential
 min_model_families: 1
 reports: [author_report]
 

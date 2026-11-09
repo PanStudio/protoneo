@@ -112,7 +112,7 @@ onBeforeUnmount(stop)
       {{ sub.account ?? 'Account hidden' }}<template v-if="sub.plan"> · {{ sub.plan }}</template><template v-if="sub.expiresAt"> · token refreshes before {{ formatWhen(sub.expiresAt) }}</template>
     </p>
     <p v-else class="pn-muted">
-      Lineups can bind roles to <span class="pn-mono">codex/&lt;model&gt;</span> routes once you sign in. Confidential programs refuse these models.
+      Lineups can bind roles to <span class="pn-mono">codex/&lt;model&gt;</span> routes once you sign in.
     </p>
     <div v-if="flow" class="flow">
       <p>

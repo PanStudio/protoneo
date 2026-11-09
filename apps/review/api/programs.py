@@ -64,7 +64,6 @@ class SeatPreview(BaseModel):
 class CastingPreview(BaseModel):
     program_id: str
     lineup: str
-    confidentiality: str
     seats: list[SeatPreview]
     panel_families: list[str]
     min_model_families: int
@@ -97,12 +96,9 @@ def casting_preview(ctx: KernelContext, program: Program) -> CastingPreview:
             f"the panel uses {len(families)} model {noun} ({', '.join(families)}); "
             f"the program asks for at least {program.min_model_families}"
         )
-    cloud = sorted({s.route for s in seats if s.locality == "cloud"})
-    if cloud and program.confidentiality == "confidential":
-        warnings.append(f"confidential program, but these routes are cloud models: {cloud}")
     return CastingPreview(
         program_id=program.program_id, lineup=lineup.name,
-        confidentiality=program.confidentiality, seats=seats, panel_families=families,
+        seats=seats, panel_families=families,
         min_model_families=program.min_model_families, warnings=warnings,
     )  # fmt: skip
 

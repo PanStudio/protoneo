@@ -233,23 +233,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/apps/review/policy-warning": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Policy Warning */
-        get: operations["policy_warning_api_v1_apps_review_policy_warning_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/apps/review/programs": {
         parameters: {
             query?: never;
@@ -1597,7 +1580,6 @@ export interface components {
             items: components["schemas"]["BatchItemView"][];
             /** Label */
             label: string;
-            policy_ack: components["schemas"]["PolicyAck"] | null;
             /** Program Id */
             program_id: string;
             /**
@@ -1671,8 +1653,6 @@ export interface components {
         };
         /** CastingPreview */
         CastingPreview: {
-            /** Confidentiality */
-            confidentiality: string;
             /** Lineup */
             lineup: string;
             /** Min Model Families */
@@ -2442,7 +2422,6 @@ export interface components {
             ensemble_id: string | null;
             /** Job Id */
             job_id: string;
-            policy_ack: components["schemas"]["PolicyAck"] | null;
             /** Program Id */
             program_id: string;
             report: components["schemas"]["ReportRef"] | null;
@@ -2523,7 +2502,6 @@ export interface components {
              * @default 1
              */
             panels: number;
-            policy_ack?: components["schemas"]["PolicyAck"] | null;
             /** Program Id */
             program_id: string;
             /**
@@ -3018,36 +2996,6 @@ export interface components {
              */
             tools: string[];
         };
-        /**
-         * PolicyAck
-         * @description P-04: the user acknowledged the venue-policy warning before launch.
-         *
-         *     ``cloud_ack`` is the second acknowledgment a venue program needs before
-         *     it may run on cloud models.
-         */
-        PolicyAck: {
-            /** Acknowledged At */
-            acknowledged_at: string;
-            /**
-             * Cloud Ack
-             * @default false
-             */
-            cloud_ack: boolean;
-            /** Text Version */
-            text_version: string;
-        };
-        /**
-         * PolicyWarning
-         * @description The venue-policy warning a reviewer acknowledges before launch (P-04).
-         */
-        PolicyWarning: {
-            /** Cloud Text */
-            cloud_text: string;
-            /** Text */
-            text: string;
-            /** Text Version */
-            text_version: string;
-        };
         /** PreviewRequest */
         PreviewRequest: {
             /** Run Id */
@@ -3059,12 +3007,6 @@ export interface components {
         };
         /** Program */
         "Program-Input": {
-            /**
-             * Confidentiality
-             * @default confidential
-             * @enum {string}
-             */
-            confidentiality: "standard" | "confidential";
             /** Criteria */
             criteria: components["schemas"]["Criterion"][];
             /**
@@ -3107,12 +3049,6 @@ export interface components {
         };
         /** Program */
         "Program-Output": {
-            /**
-             * Confidentiality
-             * @default confidential
-             * @enum {string}
-             */
-            confidentiality: "standard" | "confidential";
             /** Criteria */
             criteria: components["schemas"]["Criterion"][];
             /**
@@ -3568,12 +3504,6 @@ export interface components {
             app: string;
             budget?: components["schemas"]["Budget"];
             /**
-             * Confidentiality
-             * @default confidential
-             * @enum {string}
-             */
-            confidentiality: "standard" | "confidential";
-            /**
              * Criteria
              * @default []
              */
@@ -3633,12 +3563,6 @@ export interface components {
             /** App */
             app: string;
             budget?: components["schemas"]["Budget"];
-            /**
-             * Confidentiality
-             * @default confidential
-             * @enum {string}
-             */
-            confidentiality: "standard" | "confidential";
             /**
              * Criteria
              * @default []
@@ -4825,26 +4749,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    policy_warning_api_v1_apps_review_policy_warning_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PolicyWarning"];
                 };
             };
         };

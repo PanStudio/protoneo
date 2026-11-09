@@ -1,15 +1,13 @@
 <script setup lang="ts">
 // Launch a batch: one program and role over every submission in a folder.
-// A venue program asks for the same policy acknowledgment as a single review.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PField from '../../../kernel/ui/PField.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
-import { needsPolicyAck, ROLES, type Casting, type JobRole, type PolicyAck, type PolicyWarning } from '../api'
+import { ROLES, type Casting, type JobRole } from '../api'
 import { kindLabel } from '../format'
-import PolicyAckDialog from '../launch/PolicyAckDialog.vue'
 import { useReviewStore } from '../store'
 import FolderPicker from './FolderPicker.vue'
 import { useBatchStore } from './store'
@@ -24,12 +22,10 @@ const concurrency = ref(1)
 const files = ref<{ file: File; path: string }[]>([])
 const skipped = ref(0)
 const casting = shallowRef<Casting | null>(null)
-const warning = shallowRef<PolicyWarning | null>(null)
 const sending = ref(false)
 const error = ref<string | null>(null)
 
 const program = computed(() => review.programs.find((p) => p.programId === programId.value) ?? null)
-const ack = computed(() => needsPolicyAck(program.value, role.value, casting.value))
 const ready = computed(() => !!program.value && files.value.length > 0 && !sending.value)
 
 watch(programId, async (id) => {
@@ -39,19 +35,10 @@ watch(programId, async (id) => {
 
 async function start(): Promise<void> {
   if (!ready.value) return
-  if (ack.value.needed) {
-    warning.value = await review.policyWarning()
-    return
-  }
-  await send(null)
-}
-
-async function send(policyAck: PolicyAck | null): Promise<void> {
-  warning.value = null
   sending.value = true
   error.value = null
   try {
-    const batch = await batches.launch({ programId: programId.value, role: role.value, label: label.value.trim(), concurrency: concurrency.value, policyAck, files: files.value })
+    const batch = await batches.launch({ programId: programId.value, role: role.value, label: label.value.trim(), concurrency: concurrency.value, files: files.value })
     void router.push({ name: 'review-batch', params: { batchId: batch.batchId } })
   } catch (cause) {
     if (!(cause instanceof ApiError)) throw cause
@@ -97,7 +84,6 @@ onMounted(() => {
         <span class="pn-label">Submissions</span>
         <FolderPicker v-model="files" v-model:skipped="skipped" />
       </div>
-      <p v-if="ack.needed" class="pn-muted note">You will confirm the venue-policy notice before the batch starts.</p>
       <p v-if="error" class="err" role="alert">{{ error }}</p>
       <div class="actions">
         <PButton type="submit" variant="primary" icon="play" :disabled="!ready" :loading="sending">
@@ -106,7 +92,6 @@ onMounted(() => {
         <span class="pn-faint note">Every submission runs a full panel. On local models a batch takes many minutes per submission.</span>
       </div>
     </form>
-    <PolicyAckDialog v-if="warning" :warning="warning" :cloud="ack.cloud" @confirm="send" @cancel="warning = null" />
   </PPage>
 </template>
 

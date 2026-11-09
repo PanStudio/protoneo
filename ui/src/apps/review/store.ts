@@ -7,15 +7,12 @@ import {
   items,
   toCasting,
   toJob,
-  toPolicyWarning,
   toProgram,
   type Casting,
   type GateId,
   type Job,
   type JobRole,
   type PaperAnalysis,
-  type PolicyAck,
-  type PolicyWarning,
   type ProgramSummary,
   type SourceRow,
   type SourceStructure,
@@ -28,7 +25,6 @@ export interface LaunchInput {
   programId: string
   role: JobRole
   title?: string
-  policyAck?: PolicyAck
   /** 1 runs one panel; 2 to 8 run an ensemble of that many varied panels. */
   panels?: number
   /** Seat the user as chair (D-31). An ensemble takes neither this nor gates. */
@@ -41,7 +37,6 @@ export const useReviewStore = defineStore('app-review', () => {
 
   const programs = shallowRef<ProgramSummary[]>([])
   const jobs = shallowRef<Job[]>([])
-  const warning = shallowRef<PolicyWarning | null>(null)
   const loading = ref(false)
   const error = shallowRef<ApiError | null>(null)
 
@@ -75,11 +70,6 @@ export const useReviewStore = defineStore('app-review', () => {
     return api.get('/api/v1/apps/review/programs/{program_id}/casting', { path: { program_id: programId } }).then(toCasting)
   }
 
-  async function policyWarning(): Promise<PolicyWarning> {
-    warning.value ??= toPolicyWarning(await api.get('/api/v1/apps/review/policy-warning'))
-    return warning.value
-  }
-
   async function launch(input: LaunchInput): Promise<Job> {
     const body = await api.post('/api/v1/apps/review/jobs', {
       body: {
@@ -92,7 +82,6 @@ export const useReviewStore = defineStore('app-review', () => {
         chair: input.chair ?? false,
         gates: input.gates ?? [],
         ...(input.title ? { title: input.title } : {}),
-        ...(input.policyAck ? { policy_ack: input.policyAck } : {}),
       },
     })
     const job = toJob(body)
@@ -128,5 +117,5 @@ export const useReviewStore = defineStore('app-review', () => {
     return api.get('/api/v1/sources/{id}/structure', { path: { id: sourceId } })
   }
 
-  return { programs, jobs, warning, loading, error, loadPrograms, loadJobs, casting, policyWarning, launch, getJob, rebuildReport, analysis, startAnalysis, source, structure }
+  return { programs, jobs, loading, error, loadPrograms, loadJobs, casting, launch, getJob, rebuildReport, analysis, startAnalysis, source, structure }
 })

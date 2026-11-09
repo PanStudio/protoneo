@@ -408,16 +408,6 @@
             "title": "Label",
             "type": "string"
           },
-          "policy_ack": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PolicyAck"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "program_id": {
             "title": "Program Id",
             "type": "string"
@@ -448,7 +438,6 @@
           "label",
           "role",
           "seed",
-          "policy_ack",
           "created_at",
           "running",
           "concurrency",
@@ -637,10 +626,6 @@
       },
       "CastingPreview": {
         "properties": {
-          "confidentiality": {
-            "title": "Confidentiality",
-            "type": "string"
-          },
           "lineup": {
             "title": "Lineup",
             "type": "string"
@@ -678,7 +663,6 @@
         "required": [
           "program_id",
           "lineup",
-          "confidentiality",
           "seats",
           "panel_families",
           "min_model_families",
@@ -2594,16 +2578,6 @@
             "title": "Job Id",
             "type": "string"
           },
-          "policy_ack": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PolicyAck"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "program_id": {
             "title": "Program Id",
             "type": "string"
@@ -2717,7 +2691,6 @@
           "run_id",
           "title",
           "source_ids",
-          "policy_ack",
           "created_at",
           "status",
           "run_status",
@@ -2819,16 +2792,6 @@
             "minimum": 1.0,
             "title": "Panels",
             "type": "integer"
-          },
-          "policy_ack": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PolicyAck"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "program_id": {
             "title": "Program Id",
@@ -4190,57 +4153,6 @@
         "title": "ParticipantSpec",
         "type": "object"
       },
-      "PolicyAck": {
-        "additionalProperties": false,
-        "description": "P-04: the user acknowledged the venue-policy warning before launch.\n\n``cloud_ack`` is the second acknowledgment a venue program needs before\nit may run on cloud models.",
-        "properties": {
-          "acknowledged_at": {
-            "minLength": 1,
-            "title": "Acknowledged At",
-            "type": "string"
-          },
-          "cloud_ack": {
-            "default": false,
-            "title": "Cloud Ack",
-            "type": "boolean"
-          },
-          "text_version": {
-            "minLength": 1,
-            "title": "Text Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "acknowledged_at",
-          "text_version"
-        ],
-        "title": "PolicyAck",
-        "type": "object"
-      },
-      "PolicyWarning": {
-        "description": "The venue-policy warning a reviewer acknowledges before launch (P-04).",
-        "properties": {
-          "cloud_text": {
-            "title": "Cloud Text",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          },
-          "text_version": {
-            "title": "Text Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text_version",
-          "text",
-          "cloud_text"
-        ],
-        "title": "PolicyWarning",
-        "type": "object"
-      },
       "PreviewRequest": {
         "properties": {
           "run_id": {
@@ -4272,15 +4184,6 @@
       "Program-Input": {
         "additionalProperties": false,
         "properties": {
-          "confidentiality": {
-            "default": "confidential",
-            "enum": [
-              "standard",
-              "confidential"
-            ],
-            "title": "Confidentiality",
-            "type": "string"
-          },
           "criteria": {
             "items": {
               "$ref": "#/components/schemas/Criterion"
@@ -4399,15 +4302,6 @@
       "Program-Output": {
         "additionalProperties": false,
         "properties": {
-          "confidentiality": {
-            "default": "confidential",
-            "enum": [
-              "standard",
-              "confidential"
-            ],
-            "title": "Confidentiality",
-            "type": "string"
-          },
           "criteria": {
             "items": {
               "$ref": "#/components/schemas/Criterion"
@@ -5579,15 +5473,6 @@
           "budget": {
             "$ref": "#/components/schemas/Budget"
           },
-          "confidentiality": {
-            "default": "confidential",
-            "enum": [
-              "standard",
-              "confidential"
-            ],
-            "title": "Confidentiality",
-            "type": "string"
-          },
           "criteria": {
             "default": [],
             "items": {
@@ -5696,15 +5581,6 @@
           },
           "budget": {
             "$ref": "#/components/schemas/Budget"
-          },
-          "confidentiality": {
-            "default": "confidential",
-            "enum": [
-              "standard",
-              "confidential"
-            ],
-            "title": "Confidentiality",
-            "type": "string"
           },
           "criteria": {
             "default": [],
@@ -8138,27 +8014,6 @@
           }
         },
         "summary": "Build Report",
-        "tags": [
-          "ProtoNeo Review"
-        ]
-      }
-    },
-    "/api/v1/apps/review/policy-warning": {
-      "get": {
-        "operationId": "policy_warning_api_v1_apps_review_policy_warning_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PolicyWarning"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Policy Warning",
         "tags": [
           "ProtoNeo Review"
         ]

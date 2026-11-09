@@ -34,7 +34,6 @@ def test_adaptive_venue_shape() -> None:
     assert [merit.label_for(v) for v in (1, 3, 5)] == ["Reject", "Borderline", "Strong accept"]
     assert program.role("synthesizer").capabilities == {"synthesize"}
     assert program.role("skeptic").lineup_role == "panel.skeptic"
-    assert program.confidentiality == "confidential"
     debate = program.protocol.params["phases"][1]
     assert debate["name"] == "moderated_debate"
     assert debate["params"]["max_steps"] == 4

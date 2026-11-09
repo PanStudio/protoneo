@@ -15,14 +15,13 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from protoneo.sdk import Capability, Citation, Confidentiality, Criterion, ProtocolSpec
+from protoneo.sdk import Capability, Citation, Criterion, ProtocolSpec
 
 __all__ = [
     "REPORT_TEMPLATES",
     "FormField",
     "ImportOrigin",
     "JobRole",
-    "PolicyAck",
     "Program",
     "ProgramKind",
     "ProgramSource",
@@ -151,7 +150,6 @@ class Program(_Model):
     criteria: list[Criterion] = Field(min_length=1)
     panel: list[RoleTemplate] = Field(min_length=1)
     protocol: ProtocolSpec
-    confidentiality: Confidentiality = "confidential"
     min_model_families: int = Field(default=1, ge=1)
     reports: list[str] = []
     source: ProgramSource = "custom"
@@ -159,6 +157,14 @@ class Program(_Model):
     venue: VenueProfile | None = None
     status: ProgramStatus = "confirmed"
     origin: ImportOrigin | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_retired_keys(cls, data: Any) -> Any:
+        """Programs stored before D-34 carry a ``confidentiality`` key nothing reads."""
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if k != "confidentiality"}
+        return data
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -207,18 +213,6 @@ class Submission(_Model):
     created_at: str
 
 
-class PolicyAck(_Model):
-    """P-04: the user acknowledged the venue-policy warning before launch.
-
-    ``cloud_ack`` is the second acknowledgment a venue program needs before
-    it may run on cloud models.
-    """
-
-    acknowledged_at: str = Field(min_length=1)
-    text_version: str = Field(min_length=1)
-    cloud_ack: bool = False
-
-
 class ReviewJob(_Model):
     """Links a submission to the run that reviews it, for one user role."""
 
@@ -227,7 +221,6 @@ class ReviewJob(_Model):
     program_id: str
     role: JobRole
     run_id: str
-    policy_ack: PolicyAck | None = None
     created_at: str
 
 

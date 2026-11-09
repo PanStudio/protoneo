@@ -21,7 +21,6 @@ from typing import Any
 
 from protoneo.core.canonical import canonical_json, sha256_hex
 from protoneo.core.errors import (
-    ConfidentialityViolation,
     ContextBudgetExceeded,
     ContractViolation,
 )
@@ -130,20 +129,8 @@ class TurnExecutor:
                 f"request is for {req.participant_id!r}, context for "
                 f"{ctx.participant.participant_id!r}"
             )
-        self._check_locality(ctx)
         return await _Turn(self._llm, req, ctx).run()
 
-    def _check_locality(self, ctx: TurnContext) -> None:
-        """I-11 at the call site: run creation checks the panel, but writers and probes
-        join later, so every turn of a confidential run re-checks its own model."""
-        model = ctx.participant.model
-        if ctx.spec.confidentiality != "confidential" or not model:
-            return
-        if self._llm.capabilities(model).locality == "cloud":
-            problem = f"participant {ctx.participant.participant_id!r} uses cloud model {model!r}"
-            raise ConfidentialityViolation(
-                f"confidential runs use only local or LAN models: {problem}", problems=[problem]
-            )
 
 
 def check_output(llm: LLMGateway, req: TurnRequest, ctx: TurnContext, output: Any) -> TurnOutcome:
@@ -277,7 +264,7 @@ class _Turn:
         tool_ctx = ToolContext(
             run_id=self.ctx.run_id, viewer_id=self.pid, as_of_seq=self.req.as_of_seq,
             source_ids=source_ids or list(self.ctx.spec.sources),
-            confidentiality=self.ctx.spec.confidentiality, view=self.view,
+            view=self.view,
             criteria=list(self.ctx.spec.criteria), store=self.ctx.store,
         )  # fmt: skip
         return self.ctx.tools.available(tool_ctx, allow), tool_ctx

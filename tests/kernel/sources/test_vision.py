@@ -13,7 +13,7 @@ from protoneo.llm.cache import cache_key
 from protoneo.llm.gateway_litellm import ServedModelMismatch, _wire_message
 from protoneo.llm.lineup import Lineup
 from protoneo.llm.testing import Rule, ScriptedLLM
-from protoneo.llm.types import ChatMessage, LLMRequest, ModelInfo
+from protoneo.llm.types import ChatMessage, LLMRequest
 from protoneo.llm.vision import image_describer
 from protoneo.sources.parsers import IngestOptions, ParseOutput, ParseRequest
 from protoneo.sources.segment import Segment, segment_docling
@@ -165,18 +165,15 @@ LINEUP = {
 }
 
 
-def test_vision_options_read_the_role_and_refuse_cloud_when_confidential() -> None:
+def test_vision_options_read_the_role() -> None:
     with_role = Lineup.model_validate({**LINEUP, "roles": {"vision": "m"}})
     without = Lineup.model_validate({**LINEUP, "roles": {"other": "m"}})
     local = ScriptedLLM()
-    cloud = ScriptedLLM(models={ROUTE: ModelInfo(model_id=ROUTE, provider="x", locality="cloud")})
-    options = vision_options(with_role, local, confidential=True)
+    options = vision_options(with_role, local)
     assert options is not None and options["route"] == ROUTE
     assert options["prompt_version"] == PROMPT_VERSION and options["inference"]["temperature"] == 0
     assert vision_options(None, local) is None
     assert vision_options(without, local) is None
-    assert vision_options(with_role, cloud, confidential=True) is None
-    assert vision_options(with_role, cloud) is not None
 
 
 def test_requests_without_images_serialize_as_before() -> None:

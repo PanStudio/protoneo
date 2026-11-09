@@ -23,7 +23,6 @@ export interface ProgramSummary {
   programId: string
   name: string
   kind: string
-  confidentiality: string
   criteria: number
   panel: number
   source: string
@@ -48,23 +47,10 @@ export interface Seat {
 export interface Casting {
   programId: string
   lineup: string
-  confidentiality: string
   seats: Seat[]
   panelFamilies: string[]
   minModelFamilies: number
   warnings: string[]
-}
-
-export interface PolicyWarning {
-  textVersion: string
-  text: string
-  cloudText: string
-}
-
-export interface PolicyAck {
-  acknowledged_at: string
-  text_version: string
-  cloud_ack: boolean
 }
 
 export interface ReportRef {
@@ -149,7 +135,6 @@ export function toProgram(raw: unknown): ProgramSummary {
     programId: str(o.program_id),
     name: str(o.name, str(o.program_id)),
     kind: str(o.kind),
-    confidentiality: str(o.confidentiality),
     criteria: list(o.criteria).length,
     panel: list(o.panel).length,
     source: str(o.source),
@@ -163,7 +148,6 @@ export function toCasting(body: unknown): Casting {
   return {
     programId: str(o.program_id),
     lineup: str(o.lineup),
-    confidentiality: str(o.confidentiality),
     seats: list(o.seats).map((raw) => {
       const s = obj(raw)
       return {
@@ -182,11 +166,6 @@ export function toCasting(body: unknown): Casting {
     minModelFamilies: typeof o.min_model_families === 'number' ? o.min_model_families : 1,
     warnings: list(o.warnings).map(String),
   }
-}
-
-export function toPolicyWarning(body: unknown): PolicyWarning {
-  const o = obj(body)
-  return { textVersion: str(o.text_version), text: str(o.text), cloudText: str(o.cloud_text) }
 }
 
 export function toJob(raw: unknown): Job {
@@ -242,9 +221,3 @@ function toReportState(raw: unknown): ReportState {
   }
 }
 
-/** P-04: a venue program needs the acknowledgment for the reviewer role or on cloud models. */
-export function needsPolicyAck(program: ProgramSummary | null, role: JobRole, casting: Casting | null): { needed: boolean; cloud: boolean } {
-  if (!program || program.kind !== 'venue') return { needed: false, cloud: false }
-  const cloud = (casting?.seats ?? []).some((s) => s.locality === 'cloud')
-  return { needed: role === 'reviewer' || cloud, cloud }
-}

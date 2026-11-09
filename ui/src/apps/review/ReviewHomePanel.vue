@@ -68,7 +68,6 @@ onMounted(() => {
           <span class="name">{{ p.name }}</span>
           <span class="pn-faint">{{ p.criteria }} criteria · {{ p.panel }} seats</span>
           <span class="tags">
-            <span class="tag">{{ p.confidentiality === 'confidential' ? 'Local models only' : 'Cloud allowed' }}</span>
             <span v-if="p.source === 'built_in'" class="tag">Built in</span>
           </span>
         </RouterLink>

@@ -14,7 +14,7 @@ from typing import Any
 import httpx
 import pytest
 
-from apps.review.jobs import VENUE_POLICY, LaunchRequest, launch
+from apps.review.jobs import LaunchRequest, launch
 from apps.review.manifest import ReviewApp
 from apps.review.programs import builtin_program_ids
 from apps.review.report_worker import ReportWorker
@@ -65,17 +65,9 @@ async def test_launch_gate_run_and_report(
                 source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
                 body = {"source_ids": [source.source_id], "program_id": "adaptive_venue",
                         "role": "reviewer", "seed": 3}  # fmt: skip
-                refused = await client.post(f"{PREFIX}/jobs", json=body)
-                assert refused.status_code == 422
-                assert "policy_ack" in refused.json()["detail"]
-                assert await ctx.store.runs.list(app="review") == []
-
-                ack = {"acknowledged_at": "2026-09-25T10:00:00Z",
-                       "text_version": VENUE_POLICY.text_version, "cloud_ack": False}  # fmt: skip
-                made = await client.post(f"{PREFIX}/jobs", json={**body, "policy_ack": ack})
+                made = await client.post(f"{PREFIX}/jobs", json=body)
                 assert made.status_code == 201, made.text
                 job = made.json()
-                assert job["policy_ack"] == ack
 
                 assert await _finish(ctx, job["run_id"]) == "completed"
                 await review.worker(ctx).idle()
@@ -91,8 +83,6 @@ async def test_launch_gate_run_and_report(
     assert decided == ["overall_merit", "soundness", "novelty", "presentation"]
     assert all(d["value"] is not None for d in got["decisions"])
     assert [j["job_id"] for j in listed] == [job["job_id"]]
-    report = lineup_home / "reports" / job["run_id"] / "author_report.md"
-    assert f"Venue-policy warning {VENUE_POLICY.text_version} acknowledged" in report.read_text()
     events = [e.type for e in await _events(lineup_home, review_responder, job["run_id"])]
     assert events.index("run_completed") < events.index("report_completed")
 

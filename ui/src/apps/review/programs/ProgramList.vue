@@ -74,11 +74,6 @@ onMounted(load)
                 <td class="crit">{{ p.criteria.map((c) => c.title).join(', ') }}</td>
                 <td>{{ p.panel.length }} seats</td>
                 <td class="pn-faint">{{ phases(p) }}</td>
-                <td>
-                  <PBadge :tone="p.confidentiality === 'confidential' ? 'strong' : 'warn'">
-                    {{ p.confidentiality === 'confidential' ? 'Local only' : 'Cloud allowed' }}
-                  </PBadge>
-                </td>
                 <td class="r"><PButton size="sm" variant="ghost" icon="copy" @click.stop="cloneFrom = p">Clone</PButton></td>
               </tr>
             </tbody>

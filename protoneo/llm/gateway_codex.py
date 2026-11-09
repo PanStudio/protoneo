@@ -6,8 +6,7 @@ Codex backend with the user's subscription login. It streams every call
 native tool calls (rule 12), sends ``response_format`` as a JSON-schema text
 format and validates the answer against it (rule 13), and rejects a response
 whose served model is another model (rule 11). Codex models run in the cloud,
-so ``capabilities`` reports locality ``cloud`` and confidential runs refuse
-them (I-11).
+so ``capabilities`` reports locality ``cloud``.
 """
 
 from __future__ import annotations

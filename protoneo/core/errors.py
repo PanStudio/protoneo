@@ -11,7 +11,6 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 __all__ = [
-    "ConfidentialityViolation",
     "Conflict",
     "ContextBudgetExceeded",
     "ContractViolation",
@@ -85,13 +84,6 @@ class ContextBudgetExceeded(ProtoNeoError):
     title = "Context budget exceeded"
     status = 422
 
-
-class ConfidentialityViolation(ProtoNeoError):
-    """A confidential run would reach a cloud model or a network tool (I-11)."""
-
-    type_uri = _URI + "confidentiality-violation"
-    title = "Confidentiality violation"
-    status = 403
 
 
 class ContractViolation(ProtoNeoError):

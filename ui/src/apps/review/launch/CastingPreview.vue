@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The panel a program will run on: each seat with its model, node, thinking
-// and locality, plus the diversity and confidentiality checks.
+// and locality, plus the diversity check.
 import { computed } from 'vue'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
@@ -8,8 +8,6 @@ import type { Casting } from '../api'
 
 const props = defineProps<{ casting: Casting | null; error: string | null; loading: boolean }>()
 
-const cloudSeats = computed(() => props.casting?.seats.filter((s) => s.locality === 'cloud') ?? [])
-const blocked = computed(() => props.casting?.confidentiality === 'confidential' && cloudSeats.value.length > 0)
 const nodes = computed(() => [...new Set(props.casting?.seats.map((s) => s.node).filter(Boolean) ?? [])])
 </script>
 
@@ -31,9 +29,6 @@ const nodes = computed(() => [...new Set(props.casting?.seats.map((s) => s.node)
         lineup <span class="pn-mono">{{ casting.lineup }}</span>
       </p>
       <p v-for="w in casting.warnings" :key="w" class="warn">{{ w }}</p>
-      <p v-if="blocked" class="bad" role="alert">
-        This program is confidential, and {{ cloudSeats.length }} seat{{ cloudSeats.length === 1 ? ' is' : 's are' }} cast on a cloud model. The engine will refuse to launch. Use a lineup with local models, or a non-confidential program.
-      </p>
     </template>
   </div>
 </template>

@@ -1,9 +1,7 @@
 <script setup lang="ts">
 // Start a review: the program first, then the submission uploaded under it and
 // checked for compliance, your role, and the panel it will run on. Sources
-// already in the library can still be reviewed without the check. Venue
-// programs used by a reviewer, or on cloud models, need the P-04
-// acknowledgment first. Draft programs cannot launch until confirmed.
+// already in the library can still be reviewed without the check. Draft programs cannot launch until confirmed.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
@@ -12,7 +10,7 @@ import { useSourcesStore } from '../../../kernel/stores/sources'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
-import { needsPolicyAck, ROLES, type Casting, type GateId, type JobRole, type PaperAnalysis, type PolicyAck, type PolicyWarning } from '../api'
+import { ROLES, type Casting, type GateId, type JobRole, type PaperAnalysis } from '../api'
 import ChairOptions from '../chair/ChairOptions.vue'
 import { kindLabel } from '../format'
 import SubmissionIntake from '../intake/SubmissionIntake.vue'
@@ -22,7 +20,6 @@ import CastingPreview from './CastingPreview.vue'
 import LaunchSummary from './LaunchSummary.vue'
 import LibraryPicker from './LibraryPicker.vue'
 import PanelCount from './PanelCount.vue'
-import PolicyAckDialog from './PolicyAckDialog.vue'
 
 const review = useReviewStore()
 const sources = useSourcesStore()
@@ -45,7 +42,6 @@ const skipAnalysis = ref(false)
 const casting = shallowRef<Casting | null>(null)
 const castingError = ref<string | null>(null)
 const castingLoading = ref(false)
-const warning = shallowRef<PolicyWarning | null>(null)
 const launching = ref(false)
 const failure = ref<string | null>(null)
 
@@ -53,8 +49,6 @@ const restoreId = typeof route.query.submission === 'string' ? route.query.submi
 const program = computed(() => review.programs.find((p) => p.programId === programId.value) ?? null)
 const draft = computed(() => program.value?.status === 'draft')
 const chosen = computed(() => sources.items.filter((s) => sourceIds.value.includes(s.sourceId)))
-const ack = computed(() => needsPolicyAck(program.value, role.value, casting.value))
-const castBlocked = computed(() => casting.value?.confidentiality === 'confidential' && casting.value.seats.some((s) => s.locality === 'cloud'))
 const ready = computed(() => !!submission.value && intakeState(submission.value).kind === 'ready' && submission.value.submission.program_id === programId.value)
 const count = computed(() => (mode.value === 'library' ? chosen.value.length : 1))
 
@@ -64,7 +58,6 @@ const blocker = computed(() => {
   if (mode.value === 'upload' && !ready.value) return 'Upload the submission and let the compliance check finish.'
   if (mode.value === 'library' && !chosen.value.length) return 'Choose at least one uploaded source.'
   if (!casting.value) return 'The panel for this program is not available.'
-  if (castBlocked.value) return 'The panel uses cloud models on a confidential program.'
   return null
 })
 
@@ -139,18 +132,13 @@ watch(
 
 async function start(): Promise<void> {
   if (blocker.value || analysisHold.value || launching.value) return
-  if (ack.value.needed) {
-    warning.value = await review.policyWarning()
-    return
-  }
   await launch()
 }
 
-async function launch(policyAck?: PolicyAck): Promise<void> {
-  warning.value = null
+async function launch(): Promise<void> {
   launching.value = true
   failure.value = null
-  const base = { programId: programId.value, role: role.value, policyAck, panels: panels.value, chair: chaired.value, gates: chaired.value ? gates.value : [] }
+  const base = { programId: programId.value, role: role.value, panels: panels.value, chair: chaired.value, gates: chaired.value ? gates.value : [] }
   const named = title.value.trim() || undefined
   try {
     if (mode.value === 'upload') {
@@ -185,7 +173,7 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
               <input v-model="programId" type="radio" :value="p.programId" name="program" />
               <span class="col">
                 <b>{{ p.name }} <PBadge v-if="p.status === 'draft'" tone="warn" mono>Draft</PBadge></b>
-                <span class="pn-faint">{{ kindLabel(p.kind) }} · {{ p.criteria }} criteria · {{ p.panel }} seats · {{ p.confidentiality === 'confidential' ? 'local only' : 'cloud allowed' }}</span>
+                <span class="pn-faint">{{ kindLabel(p.kind) }} · {{ p.criteria }} criteria · {{ p.panel }} seats</span>
               </span>
             </label>
           </div>
@@ -233,11 +221,10 @@ async function launch(policyAck?: PolicyAck): Promise<void> {
       <aside class="summary">
         <LaunchSummary
           v-model:title="title" :submission="summaryLine" :program="program?.name ?? 'None chosen'" :role="ROLES.find((r) => r.id === role)?.label ?? role"
-          :count="count" :panels="panels" :chair="chairLine" :default-title="defaultTitle" :blocker="blocker" :analysis-hold="analysisHold" :notes="notes" :failure="failure" :ack="ack.needed" :launching="launching" @start="start" @skip-analysis="skipAnalysis = true"
+          :count="count" :panels="panels" :chair="chairLine" :default-title="defaultTitle" :blocker="blocker" :analysis-hold="analysisHold" :notes="notes" :failure="failure" :launching="launching" @start="start" @skip-analysis="skipAnalysis = true"
         />
       </aside>
     </div>
-    <PolicyAckDialog v-if="warning" :warning="warning" :cloud="ack.cloud" @confirm="launch" @cancel="warning = null" />
   </PPage>
 </template>
 

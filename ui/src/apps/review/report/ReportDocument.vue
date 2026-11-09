@@ -27,7 +27,7 @@ const props = defineProps<{
   weaknesses: readonly EvidenceItem[]
   strengths: readonly EvidenceItem[]
   metrics: Metrics
-  provenance: { models: string[]; lineup: string | null; confidentiality: string; notes: string[] }
+  provenance: { models: string[]; lineup: string | null; notes: string[] }
   activeSpan: string | null
 }>()
 
@@ -113,7 +113,6 @@ defineExpose({ startEdit })
       <p>AI-assisted and advisory. The panel's output does not decide anything; a person does.</p>
       <p v-for="n in provenance.notes" :key="n">{{ n.replace(/`/g, '') }}</p>
       <p>
-        {{ provenance.confidentiality === 'confidential' ? 'Confidential: local models only.' : 'Standard: cloud models allowed.' }}
         Lineup <span class="pn-mono">{{ provenance.lineup ?? 'none' }}</span>. Models: <span class="pn-mono">{{ provenance.models.join(', ') }}</span>.
       </p>
       <p v-if="metrics.citationRate !== null">

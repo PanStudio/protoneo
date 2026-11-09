@@ -19,10 +19,8 @@ from pathlib import Path
 
 from apps.review.batch import create_batch, discover_inputs, run_batch
 from apps.review.cohort import build_cohort, render_cohort, to_csv
-from apps.review.jobs import VENUE_POLICY
 from apps.review.manifest import manifest
-from apps.review.programs import PolicyAck
-from protoneo.sdk import KernelContext, ProtoNeoError, now_iso, open_kernel
+from protoneo.sdk import KernelContext, ProtoNeoError, open_kernel
 
 __all__ = ["batch_command", "cohort_command"]
 
@@ -39,11 +37,6 @@ class BatchCommand:
             "--role",
             default="author",
             choices=["author", "advisor", "reviewer", "organizer", "instructor"],
-        )
-        parser.add_argument(
-            "--ack-venue-policy",
-            action="store_true",
-            help=f"acknowledge the venue-policy warning: {VENUE_POLICY.text}",
         )
         parser.add_argument("--seed", type=int, default=0)
         parser.add_argument("--concurrency", type=int, default=1)
@@ -86,12 +79,9 @@ async def _batch(args: argparse.Namespace) -> int:
         if args.resume:
             batch_id = args.resume
         else:
-            ack = None
-            if args.ack_venue_policy:
-                ack = PolicyAck(acknowledged_at=now_iso(), text_version=VENUE_POLICY.text_version)
             batch = await create_batch(
                 ctx, args.program, discover_inputs(args.inputs), label=args.label,
-                role=args.role, seed=args.seed, policy_ack=ack,
+                role=args.role, seed=args.seed,
             )  # fmt: skip
             batch_id = batch.batch_id
         _say(f"batch {batch_id}; resume with: protoneo review batch --resume {batch_id}")

@@ -15,7 +15,7 @@ from apps.review.analysis.store import AnalysisStore
 from apps.review.batch import create_batch, run_batch
 from apps.review.manifest import ReviewApp
 from apps.review.orchestrate import review_file
-from protoneo.llm.testing import Rule, ScriptedLLM, default_model_info
+from protoneo.llm.testing import Rule, ScriptedLLM
 from protoneo.llm.types import LLMRequest, ToolCall
 from protoneo.runtime.context import KernelContext, build_context
 from protoneo.sources.parsers import IngestOptions, parse
@@ -41,7 +41,7 @@ async def _source(ctx: KernelContext) -> str:
 
 async def _query(ctx: KernelContext, source_id: str, **args: Any) -> ToolResult:
     tool_ctx = ToolContext(
-        run_id="r", viewer_id="p", source_ids=[source_id], confidentiality="standard",
+        run_id="r", viewer_id="p", source_ids=[source_id],
         store=ctx.store,
     )  # fmt: skip
     return await ctx.tools.get("review.graph.query").call(args, tool_ctx)
@@ -204,23 +204,6 @@ async def test_restart_resumes_a_running_row_from_its_unfinished_stage(lineup_ho
 
 
 @pytest.mark.asyncio
-async def test_cloud_route_never_sees_a_confidential_source(lineup_home: Path) -> None:
-    cloud = default_model_info("dyn/fast-model").model_copy(update={"locality": "cloud"})
-    llm = ScriptedLLM(default=review_respond, models={"dyn/fast-model": cloud})
-    ctx = await _kernel(lineup_home, llm)
-    try:
-        source_id = await _source(ctx)
-        analysis = await analysis_worker(ctx).wait(source_id)  # no program cleared it
-        answer = await _query(ctx, source_id, query="overview")
-    finally:
-        await ctx.close()
-
-    assert llm.calls == [] and analysis.status == "done"
-    assert [s.status for s in analysis.stages] == ["skipped", "skipped"]
-    assert answer.data["available"] is False
-
-
-@pytest.mark.asyncio
 async def test_failed_source_ends_the_analysis_with_its_reason(lineup_home: Path) -> None:
     llm = ScriptedLLM(default=review_respond)
     ctx = await _kernel(lineup_home, llm)
@@ -246,7 +229,7 @@ async def test_batch_builds_the_analysis_before_its_panel(lineup_home: Path) -> 
         return "completed", None
 
     try:
-        batch = await create_batch(ctx, "adaptive_venue", [("p1", FIXTURE)], policy_ack=None,
+        batch = await create_batch(ctx, "adaptive_venue", [("p1", FIXTURE)],
                                    role="author")  # fmt: skip
         [item] = await run_batch(ctx, batch.batch_id, drive=drive)
     finally:

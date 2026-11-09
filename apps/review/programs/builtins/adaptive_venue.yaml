@@ -1,7 +1,6 @@
 program_id: adaptive_venue
 name: Adaptive venue review
 kind: venue
-confidentiality: confidential
 min_model_families: 1
 reports: [author_report]
 

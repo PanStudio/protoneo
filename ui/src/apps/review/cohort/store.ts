@@ -1,7 +1,6 @@
 // Batches: list, one batch's progress, its cohort, launch and resume.
 import { defineStore } from 'pinia'
 import { useKernelServices } from '../../../kernel/services'
-import type { PolicyAck } from '../api'
 import { toBatch, toCohort, toCriteria, type Batch, type Cohort, type CriterionInfo } from './model'
 
 export interface BatchLaunch {
@@ -9,7 +8,6 @@ export interface BatchLaunch {
   role: string
   label: string
   concurrency: number
-  policyAck: PolicyAck | null
   /** Each file with its path inside the picked folder. */
   files: { file: File; path: string }[]
 }
@@ -45,7 +43,6 @@ export const useBatchStore = defineStore('app-review-batches', () => {
     form.append('role', input.role)
     form.append('concurrency', String(input.concurrency))
     if (input.label) form.append('label', input.label)
-    if (input.policyAck) form.append('policy_ack', JSON.stringify(input.policyAck))
     // The file name carries the relative path so the server groups packet folders.
     for (const f of input.files) form.append('files', f.file, f.path)
     return toBatch(await api.upload(`${R}/batches`, form))

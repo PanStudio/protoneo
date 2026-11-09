@@ -75,7 +75,6 @@ class ModelInfo(BaseModel):
     tier: ModelTier = Field(default=ModelTier.LOCAL, description="Billing tier for cost/privacy decisions")
     display_name: str = Field(default="", description="Human-readable name for UI display")
     family: str = Field(default="other", description="Model family, for panel diversity")
-    # Unknown models count as cloud so a confidential run fails closed (I-11).
     locality: Locality = Field(default="cloud", description="local, lan or cloud")
 
     @property

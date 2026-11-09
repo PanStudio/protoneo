@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-from protoneo.core.spec import Confidentiality, ParticipantSpec
+from protoneo.core.spec import ParticipantSpec
 from protoneo.ledger.reducer import reduce
 from protoneo.ledger.types import LedgerEvent
 from protoneo.ledger.views import LedgerView, Visibility
@@ -58,7 +58,6 @@ def _events() -> list[LedgerEvent]:
 def _ctx(
     store: Store,
     *,
-    confidentiality: Confidentiality = "standard",
     source_ids: list[str] | None = None,
     visibility: Visibility | None = None,
 ) -> ToolContext:
@@ -70,7 +69,7 @@ def _ctx(
         )  # fmt: skip
     return ToolContext(
         run_id="r1", viewer_id="p_a", source_ids=source_ids or [],
-        confidentiality=confidentiality, view=view, store=store,
+        view=view, store=store,
     )  # fmt: skip
 
 
@@ -109,21 +108,6 @@ async def test_blind_ledger_query_returns_only_own_events(store: Store) -> None:
     anonymized = await tool.call({"limit": 2}, _ctx(store, visibility="anonymized"))
     assert anonymized.events == ["e4", "e5"] and "showing the latest 2" in anonymized.content
     assert "p_b" not in anonymized.content and "Panelist" in anonymized.content
-
-
-async def test_confidential_context_excludes_network_tools(store: Store) -> None:
-    registry = default_tool_registry()
-    registry.register(NetTool)
-    allow = ["dummy.net", "ledger_query", "source.search"]
-    standard = registry.available(_ctx(store, visibility="open", source_ids=["x"]), allow)
-    assert [t.spec.name for t in standard] == ["dummy.net", "ledger.query", "source.search"]
-    ctx = _ctx(store, confidentiality="confidential", visibility="open", source_ids=["x"])
-    assert [t.spec.name for t in registry.available(ctx, allow)] == [
-        "ledger.query",
-        "source.search",
-    ]
-    assert (await NetTool().call({}, ctx)).error
-    assert registry.available(_ctx(store), allow) == [registry.get("dummy.net")]
 
 
 async def test_source_tools_return_marked_citable_spans(store: Store) -> None:

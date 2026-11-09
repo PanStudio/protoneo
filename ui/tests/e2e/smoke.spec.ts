@@ -44,9 +44,8 @@ test('launch a review, read the report, export it', async ({ page }) => {
 })
 
 // The reviewer path (U3): a venue program with a Linklings review form and
-// the reviewer report. Launch in the reviewer role with the policy
-// acknowledgment, read the reviewer report, then fill the venue's offline
-// form and check the downloaded file carries the ledger's rating.
+// the reviewer report. Launch in the reviewer role and read the reviewer report, then fill the
+// venue's offline form and check the downloaded file carries the ledger's rating.
 const FORM = fileURLToPath(new URL('../../../tests/fixtures/forms/linklings_synthetic.txt', import.meta.url))
 const AUTH = { Authorization: 'Bearer smoke-token' }
 const MERIT = ['1. REJECT: The paper should not appear.', '2. BORDERLINE: The paper could go either way.', '3. ACCEPT: The paper should appear.']
@@ -81,8 +80,6 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   await submit(page)
   await page.getByLabel('Chair this review').uncheck()
   await page.getByRole('button', { name: 'Start review' }).click()
-  await page.getByText('I have read this').click()
-  await page.getByRole('button', { name: 'Acknowledge and start' }).click()
 
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
   await page.getByRole('tab', { name: 'Report', exact: true }).click()

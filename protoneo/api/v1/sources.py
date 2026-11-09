@@ -118,14 +118,10 @@ async def _save(upload: UploadFile, target: Path, limit: int) -> None:
 
 
 def _options(ctx: KernelContext, path: Path, fast: bool) -> IngestOptions:
-    """Figure description applies to Docling formats unless ``fast`` is set.
-
-    A bare upload names no program and may later join a confidential one, so it never
-    goes to a cloud route (rule 16).
-    """
+    """Figure description applies to Docling formats unless ``fast`` is set."""
     vlm = None
     if not fast and detect_format(path.name, path=path) in DOCLING_FORMATS:
-        vlm = vision_options(ctx.lineup, ctx.llm, confidential=True)
+        vlm = vision_options(ctx.lineup, ctx.llm)
     return IngestOptions(fast=fast, vlm=vlm)
 
 

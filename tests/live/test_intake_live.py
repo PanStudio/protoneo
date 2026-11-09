@@ -38,7 +38,7 @@ async def test_intake_analysis_live(live_inputs: Path) -> None:
     ctx = await build_context(protoneo_home(), None, manifests=[ReviewApp().manifest()])
     try:
         started = time.monotonic()
-        options = IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm, confidential=True))
+        options = IngestOptions(vlm=vision_options(ctx.lineup, ctx.llm))
         source = await ctx.sources.ingest_file(path, options)
         assert source.status == "ready", source.error
         vision = source.meta.get("vision", {})

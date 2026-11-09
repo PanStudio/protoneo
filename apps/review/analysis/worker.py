@@ -17,11 +17,9 @@ from apps.review.analysis.contracts import ORDER, STAGES, StageDef, render_stage
 from apps.review.analysis.extract import call_stage, interpret
 from apps.review.analysis.models import AnalysisStage, PaperAnalysis, StageId
 from apps.review.analysis.store import AnalysisStore, empty_analysis
-from apps.review.programs.store import ProgramStore
 from protoneo.sdk import (
     KernelContext,
     ModelBinding,
-    NotFound,
     Span,
     SpanLookup,
     ValidationFailed,
@@ -37,10 +35,6 @@ log = logging.getLogger(__name__)
 ANALYSIS_ROLE = "analysis"
 STATE_KEY = "review_analysis"
 _POLL_S = 0.1
-_SKIPPED = (
-    "Skipped: the analysis model is a cloud model and this source belongs to a confidential "
-    "program, so it was not sent."
-)
 
 
 def analysis_worker(ctx: KernelContext) -> AnalysisWorker:
@@ -91,7 +85,7 @@ class AnalysisWorker:
 
     async def ensure(self, source_id: str, *, program_id: str | None = None) -> None:
         """Start the build unless it is running or done. ``program_id`` names a program the
-        source is about to be submitted under, for the confidentiality check."""
+        source is about to be submitted under."""
         async with self._starting:
             if source_id in self._tasks:
                 return
@@ -160,13 +154,6 @@ class AnalysisWorker:
     async def _stages(self, analysis: PaperAnalysis, program_id: str | None) -> None:
         binding = self._binding()
         analysis = analysis.model_copy(update={"model": binding.route})
-        if await self._withheld(binding, analysis.source_id, program_id):
-            stages = [
-                AnalysisStage(id=s, label=STAGES[s].label, status="skipped", detail=_SKIPPED)
-                for s in ORDER
-            ]
-            await self._finish(analysis.model_copy(update={"stages": stages}), "done")
-            return
         spans = await self._ctx.sources.spans(analysis.source_id)
         for stage_id in ORDER:
             if next(s for s in analysis.stages if s.id == stage_id).status == "done":
@@ -180,27 +167,6 @@ class AnalysisWorker:
         if self._ctx.lineup is None:
             raise ValidationFailed("paper analysis needs a lineup: set PROTONEO_LINEUP or --lineup")
         return self._ctx.lineup.resolve(ANALYSIS_ROLE)
-
-    async def _withheld(
-        self, binding: ModelBinding, source_id: str, program_id: str | None
-    ) -> bool:
-        """Rule 16. A source with no known program counts as confidential, so a cloud route
-        never sees anything nobody cleared."""
-        if self._ctx.llm.capabilities(binding.route).locality != "cloud":
-            return False
-        programs = set(await self._store.programs_of(source_id))
-        if program_id is not None:
-            programs.add(program_id)
-        if not programs:
-            return True
-        for pid in sorted(programs):
-            try:
-                program = await ProgramStore(self._ctx).get(pid)
-            except NotFound:
-                return True
-            if program.confidentiality == "confidential":
-                return True
-        return False
 
     async def _stage(
         self, analysis: PaperAnalysis, stage: StageDef, binding: ModelBinding, spans: list[Span]

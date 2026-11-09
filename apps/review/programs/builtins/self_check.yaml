@@ -1,7 +1,6 @@
 program_id: self_check
 name: Pre-submission self-check
 kind: self_check
-confidentiality: confidential
 min_model_families: 1
 reports: [author_report]
 
