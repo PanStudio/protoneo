@@ -7,7 +7,6 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 __all__ = [
-    "GRAPH_TOOL",
     "AnalysisCitation",
     "AnalysisEdge",
     "AnalysisNode",
@@ -18,7 +17,6 @@ __all__ = [
     "StageId",
 ]
 
-GRAPH_TOOL = "review.graph.query"
 
 NodeType = Literal[
     "contribution", "claim", "method", "workload", "metric", "baseline", "result", "limitation",
@@ -71,6 +69,8 @@ class PaperAnalysis(_Model):
     status: Literal["none", "waiting", "running", "done", "failed"]
     version: int
     """How many builds this row has started: 0 before the first, up one per rebuild."""
+    contract: str | None = None
+    """``contract_version`` of the prompts and schemas this row was built under."""
     model: str | None
     stages: list[AnalysisStage]
     nodes: list[AnalysisNode]

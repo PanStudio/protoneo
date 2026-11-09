@@ -17,7 +17,7 @@ from pathlib import Path
 
 from fastapi import APIRouter
 
-from apps.review.analysis import AnalysisWorker, GraphQueryTool, analysis_worker
+from apps.review.analysis import AnalysisWorker, analysis_worker
 from apps.review.analysis.worker import STATE_KEY as ANALYSIS_KEY
 from apps.review.api import review_router
 from apps.review.batch_runner import BatchRunner
@@ -126,7 +126,6 @@ class ReviewApp:
             ui=UIPlugin(route_prefix="/review", nav_label="Review", icon="document"),
             on_startup=self.startup,
             on_shutdown=self.shutdown,
-            tools=[GraphQueryTool],
             exporters=[_markdown, _pdf],
             report_templates=report_templates,
         )

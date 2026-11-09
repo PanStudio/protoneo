@@ -1,14 +1,13 @@
 """The default turn prompt, the retry prompt and the context budget check (§8.2, §8.4).
 
-The user message puts the SOURCE section first and the criteria right after
-it. Both are the same for every turn of a run, so local servers with a prefix
-cache (llama.cpp, LM Studio) reuse them across a participant's turns. The
-parts that change per turn (task, ledger, agenda, open items, output schema)
-follow.
+The system message holds the policy's rules, and the user message opens with
+the SOURCE section and the criteria. Those parts are identical for every
+participant and every turn of a run, so servers with a prefix cache reuse them
+across seats. The persona comes next, then the parts that change per turn
+(task, ledger, agenda, open items, output schema).
 
 Rendered text never contains participant IDs or model names: the ledger view
-labels speakers (``You``, ``Panelist A``), and the system message holds only
-the persona and the policy's rules.
+labels speakers (``You``, ``Panelist A``).
 """
 
 from __future__ import annotations
@@ -44,9 +43,8 @@ def _section(title: str, body: str) -> str:
 
 
 def render_system(participant: ParticipantSpec, policy: Policy, spec: RunSpec) -> str:
-    """The persona followed by the policy's system rules."""
-    parts = [participant.persona.strip(), policy.system_rules(participant, spec).strip()]
-    return "\n\n".join(p for p in parts if p)
+    """The policy's system rules. The persona follows the source in the user message."""
+    return policy.system_rules(participant, spec).strip()
 
 
 def render_source(spans: Sequence[Span]) -> str:
@@ -133,6 +131,9 @@ def render_user(
     sections = [_section("SOURCE", source)]
     if spec.criteria:
         sections.append(_section("CRITERIA", "\n".join(_criterion(c) for c in spec.criteria)))
+    persona = spec.participant(req.participant_id).persona.strip()
+    if persona:
+        sections.append(_section("YOUR ROLE", persona))
     sections += [
         _section("TASK", _task(req, contract)),
         _section("LEDGER", _ledger(view, spec.criteria)),

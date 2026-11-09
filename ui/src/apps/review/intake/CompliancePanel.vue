@@ -11,6 +11,7 @@ const props = defineProps<{ result: ComplianceResult; sources: { source_id: stri
 
 const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   pass: { label: 'Pass', tone: 'ok' },
+  warn: { label: 'Check', tone: 'warn' },
   fail: { label: 'Fail', tone: 'bad' },
   not_applicable: { label: 'Not checked', tone: 'neutral' },
 }

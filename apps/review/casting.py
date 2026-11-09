@@ -9,9 +9,8 @@ Expertise slots and model diversity arrive with S3.04.
 
 from __future__ import annotations
 
-from apps.review.analysis.models import GRAPH_TOOL
 from apps.review.policy import load_prompt
-from apps.review.programs import Program, RoleTemplate
+from apps.review.programs import Program
 from protoneo.sdk import Lineup, ParticipantSpec
 
 __all__ = ["cast_from_lineup", "participant_id_for"]
@@ -19,12 +18,6 @@ __all__ = ["cast_from_lineup", "participant_id_for"]
 
 def participant_id_for(role_id: str) -> str:
     return f"p_{role_id}"
-
-
-def _seat_tools(role: RoleTemplate) -> list[str]:
-    """Panel seats reach the paper analysis through the tool only (D-33)."""
-    extra = [GRAPH_TOOL] if role.capabilities & {"assess", "respond"} else []
-    return list(dict.fromkeys([*role.tools, *extra]))
 
 
 def cast_from_lineup(program: Program, lineup: Lineup) -> list[ParticipantSpec]:
@@ -40,7 +33,7 @@ def cast_from_lineup(program: Program, lineup: Lineup) -> list[ParticipantSpec]:
                 persona=load_prompt(role.persona_file),
                 model=binding.route,
                 inference=binding.inference,
-                tools=_seat_tools(role),
+                tools=list(role.tools),
                 capabilities=set(role.capabilities),
                 tags={"role_id": role.role_id, "lineup_role": role.lineup_role},
             )

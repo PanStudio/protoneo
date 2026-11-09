@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -14,12 +13,10 @@ from apps.review.analysis.models import AnalysisNode, PaperAnalysis
 from apps.review.analysis.store import AnalysisStore
 from apps.review.batch import create_batch, run_batch
 from apps.review.manifest import ReviewApp
-from apps.review.orchestrate import review_file
 from protoneo.llm.testing import Rule, ScriptedLLM
-from protoneo.llm.types import LLMRequest, ToolCall
+from protoneo.llm.types import LLMRequest
 from protoneo.runtime.context import KernelContext, build_context
 from protoneo.sources.parsers import IngestOptions, parse
-from protoneo.tools.base import ToolContext, ToolResult
 from tests.apps.review.conftest import LINEUP_YAML, analysis_claims, review_respond
 
 FIXTURE = Path(__file__).parents[2] / "fixtures" / "sources" / "synthetic_systems_paper.md"
@@ -39,14 +36,6 @@ async def _source(ctx: KernelContext) -> str:
     return row.source_id
 
 
-async def _query(ctx: KernelContext, source_id: str, **args: Any) -> ToolResult:
-    tool_ctx = ToolContext(
-        run_id="r", viewer_id="p", source_ids=[source_id],
-        store=ctx.store,
-    )  # fmt: skip
-    return await ctx.tools.get("review.graph.query").call(args, tool_ctx)
-
-
 def _claims(transform: Callable[[dict[str, Any]], None]) -> Rule:
     def respond(req: LLMRequest) -> dict[str, Any]:
         out = analysis_claims(req)
@@ -61,7 +50,7 @@ def _by_label(analysis: PaperAnalysis) -> dict[str, AnalysisNode]:
 
 
 @pytest.mark.asyncio
-async def test_unverifiable_quote_is_flagged_and_the_tool_hides_it(lineup_home: Path) -> None:
+async def test_unverifiable_quote_is_flagged(lineup_home: Path) -> None:
     def falsify(out: dict[str, Any]) -> None:
         out["nodes"][1]["evidence"] = [{**out["nodes"][1]["evidence"][0], "quote": INVENTED}]
 
@@ -69,7 +58,6 @@ async def test_unverifiable_quote_is_flagged_and_the_tool_hides_it(lineup_home: 
     try:
         source_id = await _source(ctx)
         analysis = await analysis_worker(ctx).wait(source_id)
-        answer = await _query(ctx, source_id, query="overview")
     finally:
         await ctx.close()
 
@@ -78,11 +66,6 @@ async def test_unverifiable_quote_is_flagged_and_the_tool_hides_it(lineup_home: 
     claim = nodes["The headline claim"]
     assert not claim.verified and claim.citations[0].verification == "unverified"
     assert nodes["The main contribution"].verified
-    shown = {r["label"]: r for r in answer.data["results"]}
-    assert list(shown) == ["The main contribution"]
-    assert answer.data["hidden_unverified"] == 1
-    assert shown["The main contribution"]["evidence"][0]["span"].startswith("⟦s:")
-    assert answer.spans == [nodes["The main contribution"].citations[0].span_id]
 
 
 @pytest.mark.asyncio
@@ -237,39 +220,3 @@ async def test_batch_builds_the_analysis_before_its_panel(lineup_home: Path) -> 
 
     assert item.status == "completed", item.error
     assert seen == [1]
-
-
-@pytest.mark.asyncio
-async def test_panel_seats_get_the_tool_and_a_call_returns_span_markers(
-    lineup_home: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
-    call = ToolCall(id="c1", name="review_graph_query", arguments={"query": "claim_evidence"})
-    first = Rule(tags={"kind": "assess", "participant_id": "p_technical"}, tool_calls=[call],
-                 times=1)  # fmt: skip
-    llm = ScriptedLLM([first], default=review_respond)
-    ctx = await _kernel(lineup_home, llm)
-    try:
-        await analysis_worker(ctx).wait(await _source(ctx))
-        result = await review_file(ctx, FIXTURE, program_id="adaptive_venue", seed=3)
-    finally:
-        await ctx.close()
-
-    assert result.status == "completed"
-    offered = {
-        (r.tags["kind"], r.tags.get("participant_id")): [t.name for t in r.tools]
-        for r in llm.calls
-        if r.tags["kind"] in ("assess", "synthesize") and "participant_id" in r.tags
-        and (r.tools or r.tags["kind"] == "synthesize")
-    }  # fmt: skip
-    for pid in ("p_technical", "p_novelty", "p_clarity", "p_skeptic"):
-        assert "review_graph_query" in offered["assess", pid]
-    assert all("review_graph_query" not in tools for (kind, _), tools in offered.items()
-               if kind == "synthesize")  # fmt: skip
-
-    replies = [m.content for r in llm.calls for m in r.messages if m.role == "tool"]
-    answer = json.loads(replies[0])
-    assert answer["available"] is True and answer["count"] >= 1
-    row = answer["results"][0]
-    assert row["node"]["evidence"][0]["span"].startswith("⟦s")
-    assert [e["node"]["type"] for e in row["evidence"]] == ["result"]

@@ -14,6 +14,7 @@ the requested format; an item that arrives longer is still kept.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 from typing import Any, get_args
@@ -22,7 +23,15 @@ from apps.review.analysis.models import EdgeType, StageId
 from apps.review.policy import load_prompt
 from protoneo.sdk import OutputContract, RenderedPrompt, Span, render_source
 
-__all__ = ["ORDER", "STAGES", "StageDef", "edge_item_schema", "node_item_schema", "render_stage"]
+__all__ = [
+    "ORDER",
+    "STAGES",
+    "StageDef",
+    "contract_version",
+    "edge_item_schema",
+    "node_item_schema",
+    "render_stage",
+]
 
 _SYSTEM_PROMPT = "analysis_system.md"
 _ALL_EDGES = tuple(get_args(EdgeType))
@@ -72,6 +81,16 @@ STAGES: dict[StageId, StageDef] = {
     ),
 }  # fmt: skip
 ORDER: tuple[StageId, ...] = ("claims", "graph")
+
+
+def contract_version() -> str:
+    """A digest of every prompt and contract the analysis is built from. A finished analysis
+    built under another digest is rebuilt."""
+    parts = [load_prompt(_SYSTEM_PROMPT)]
+    for stage_id in ORDER:
+        stage = STAGES[stage_id]
+        parts += [load_prompt(stage.prompt), json.dumps(_schema(stage), sort_keys=True)]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:12]
 
 
 def _text(limit: int | None) -> dict[str, Any]:

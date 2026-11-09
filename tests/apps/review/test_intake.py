@@ -48,7 +48,7 @@ async def test_planted_acknowledgment_fails_anonymity_citing_its_span(lineup_hom
     assert verify_quote(finding.quote, span) == "verified"
     # Every reference in the fixture lacks a DOI or link, and each finding cites its entry.
     references = result.check("references")
-    assert references.status == "fail"
+    assert references.status == "warn"
     by_id = {s.span_id: s for s in spans}
     assert all(f.quote in by_id[str(f.span_id)].text for f in references.findings)
     # The reference check reads references_need_link: off, the check does not apply.

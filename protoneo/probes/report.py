@@ -62,9 +62,8 @@ from protoneo.sources.verify import event_verification
 from protoneo.store import EventRow, LedgerRow, ReportRow, Store, TurnRow, Tx
 from protoneo.tools.registry import ToolRegistry
 
-__all__ = ["DEFAULT_WRITER_TOOLS", "ReportBuilder", "ledger_event"]
+__all__ = ["ReportBuilder", "ledger_event"]
 
-DEFAULT_WRITER_TOOLS = ("ledger.query", "source.read")
 SECTION_PREFIX = "sections."
 _STATE_MARK = "<!-- protoneo:report-state {} -->"
 INTERRUPTED = "interrupted"
@@ -338,8 +337,6 @@ class ReportBuilder:
         on_token: TokenCallback | None,
     ) -> tuple[ReportSection, TurnOutcome]:
         writer = template.writer
-        if not writer.tools:
-            writer = writer.model_copy(update={"tools": list(DEFAULT_WRITER_TOOLS)})
         spec = _with_writer(record.spec, writer)
         turn_id = writer_turn_id(
             record.run_id, build_no, index, writer.participant_id, template.template_id

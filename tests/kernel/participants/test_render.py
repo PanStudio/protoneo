@@ -32,7 +32,9 @@ def test_default_prompt_has_every_part_and_no_ids(
         turn_request, view, ctx.spec, ctx.participant, policy, contract, ctx.spans
     )
 
-    assert prompt.system.startswith(ctx.participant.persona)
+    assert ctx.participant.persona not in prompt.system
+    role = prompt.user.index("=== YOUR ROLE ===")
+    assert prompt.user.index("=== CRITERIA ===") < role < prompt.user.index("=== TASK ===")
     user = prompt.user
     positions = [user.index(f"=== {name} ===") for name in SECTIONS]
     assert positions == sorted(positions) and positions[0] == 0

@@ -13,7 +13,13 @@ import logging
 import time
 from typing import Any
 
-from apps.review.analysis.contracts import ORDER, STAGES, StageDef, render_stage
+from apps.review.analysis.contracts import (
+    ORDER,
+    STAGES,
+    StageDef,
+    contract_version,
+    render_stage,
+)
 from apps.review.analysis.extract import call_stage, interpret
 from apps.review.analysis.models import AnalysisStage, PaperAnalysis, StageId
 from apps.review.analysis.store import AnalysisStore, empty_analysis
@@ -90,7 +96,7 @@ class AnalysisWorker:
             if source_id in self._tasks:
                 return
             existing = await self._store.get(source_id)
-            if existing is not None and existing.status == "done":
+            if existing is not None and existing.status == "done" and _current(existing):
                 return
             await self._store.save(self._opened(source_id, existing))
             task = asyncio.get_running_loop().create_task(self._build(source_id, program_id))
@@ -112,8 +118,14 @@ class AnalysisWorker:
     def _opened(self, source_id: str, existing: PaperAnalysis | None) -> PaperAnalysis:
         if existing is None:
             return empty_analysis(source_id).model_copy(
-                update={"status": "waiting", "version": 1, "created_at": now_iso()}
+                update={"status": "waiting", "version": 1, "created_at": now_iso(),
+                        "contract": contract_version()}
             )
+        if not _current(existing):
+            return empty_analysis(existing.source_id).model_copy(
+                update={"status": "waiting", "version": existing.version + 1,
+                        "created_at": now_iso(), "contract": contract_version()}
+            )  # fmt: skip
         rebuild = existing.status == "failed"
         return existing.model_copy(
             update={
@@ -213,6 +225,12 @@ class AnalysisWorker:
                 analysis, other, status="skipped", detail=f"Not run because {stage_id} failed."
             )
         await self._finish(analysis.model_copy(update={"error": error}), "failed")
+
+
+def _current(analysis: PaperAnalysis) -> bool:
+    """Built under the prompts and schemas in the code now. A row from before contract
+    versions has none and is rebuilt once."""
+    return analysis.contract == contract_version()
 
 
 def _known_lines(analysis: PaperAnalysis) -> list[str]:

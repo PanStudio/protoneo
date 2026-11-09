@@ -44,7 +44,7 @@ FLAGS = {
 }
 """The cohort flag each failed check raises."""
 
-CheckStatus = Literal["pass", "fail", "not_applicable"]
+CheckStatus = Literal["pass", "warn", "fail", "not_applicable"]
 
 _REQUIRED_SECTIONS = {
     "abstract": re.compile(r"\babstract\b", re.I),
@@ -167,7 +167,9 @@ def _finding(span: Span, note: str, match: re.Match[str] | None = None) -> Findi
     )  # fmt: skip
 
 
-def _result(check: str, detail: str, findings: list[Finding], fail: bool) -> CheckResult:
+def _result(
+    check: str, detail: str, findings: list[Finding], fail: bool, *, warn: bool = False
+) -> CheckResult:
     seen: set[tuple[str, str]] = set()
     unique = []
     for f in findings:
@@ -176,7 +178,7 @@ def _result(check: str, detail: str, findings: list[Finding], fail: bool) -> Che
             seen.add(key)
             unique.append(f)
     return CheckResult(
-        check=check, status="fail" if fail else "pass", detail=detail,
+        check=check, status="fail" if fail else "warn" if warn else "pass", detail=detail,
         findings=unique[:_FINDINGS_PER_CHECK],
         omitted=max(0, len(unique) - _FINDINGS_PER_CHECK),
     )  # fmt: skip
@@ -309,7 +311,10 @@ def _references(venue: VenueProfile | None, metas: list[tuple[str, PaperMetadata
             at = re.search(re.escape(ref.text[:60]), span.text)
             findings.append(_finding(span, "; ".join(missing), at))
     detail = f"{len(findings)} of {len(entries)} reference entries incomplete"
-    return _result("references", detail, findings, bool(findings))
+    # Vendor documents and many proceedings have no DOI, so a missing link is for a person to
+    # judge. Abbreviated author lists break a stated rule.
+    abbreviated = any("et al" in f.note for f in findings)
+    return _result("references", detail, findings, abbreviated, warn=bool(findings))
 
 
 # Sections
