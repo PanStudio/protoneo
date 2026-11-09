@@ -63,6 +63,8 @@ class RoleTemplate(_Model):
     capabilities: set[Capability] = Field(min_length=1)
     lineup_role: str = Field(min_length=1)
     tools: list[str] = []
+    criteria: list[str] = []
+    """The criteria this seat scores (D-38); empty means every criterion."""
 
 
 class FormField(_Model):
@@ -128,6 +130,8 @@ class VenueProfile(_Model):
     topics: list[str] = []
     assessment_aspects: list[str] = []
     submission_rules: list[str] = []
+    accept_rate: float | None = Field(default=None, gt=0, lt=1)
+    """The share of submissions the venue accepts, stated to every seat for calibration."""
 
 
 class ImportOrigin(_Model):

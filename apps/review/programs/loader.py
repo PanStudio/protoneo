@@ -61,4 +61,8 @@ def validate_program(data: Any, *, origin: str = "<program>") -> Program:
     missing = [r.persona_file for r in program.panel if not prompt_exists(r.persona_file)]
     if missing:
         raise ValidationFailed(f"{origin}: persona files not found: {missing}")
+    known = {c.criterion_id for c in program.criteria}
+    unknown = sorted({c for r in program.panel for c in r.criteria} - known)
+    if unknown:
+        raise ValidationFailed(f"{origin}: panel seats score unknown criteria: {unknown}")
     return program

@@ -14,6 +14,7 @@ the stance basis rule.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from apps.review.policy import contracts as c
 from protoneo.sdk import (
     Citation,
     ContractViolation,
+    Criterion,
     GenericPolicy,
     LedgerEventDraft,
     LedgerView,
@@ -58,6 +60,8 @@ LEGACY_DELTA_KEYS = frozenset(
     }
 )  # fmt: skip
 _ADDRESSED_KINDS = frozenset({"challenge", "correction"})
+REJECT_CASE = "reject_case"
+"""Tags the claim holding a seat's strongest case for rejection (D-38)."""
 
 
 def load_prompt(name: str) -> str:
@@ -89,11 +93,13 @@ class ReviewPolicy(Policy):
         self, req: TurnRequest, participant: ParticipantSpec, spec: RunSpec
     ) -> OutputContract:
         if req.kind is TurnKind.ASSESS:
-            schema, text = c.assess_schema(spec), c.assess_instructions(spec)
+            scored = c.scored_criteria(spec, participant.participant_id)
+            schema, text = c.assess_schema(scored), c.assess_instructions(scored)
         elif req.kind is TurnKind.RESPOND:
+            scored = c.scored_criteria(spec, participant.participant_id)
             concede = c.concedable(req.agenda)
-            schema = c.respond_schema(spec, concede)
-            text = c.respond_instructions(spec, concede)
+            schema = c.respond_schema(scored, concede)
+            text = c.respond_instructions(scored, concede)
         elif req.kind is TurnKind.SYNTHESIZE:
             schema, text = c.synthesize_schema(spec), c.synthesize_instructions(spec)
         else:
@@ -104,13 +110,14 @@ class ReviewPolicy(Policy):
         self, req: TurnRequest, output: dict[str, Any], view: LedgerView, spec: RunSpec
     ) -> list[LedgerEventDraft]:
         if req.kind is TurnKind.ASSESS:
-            _check_schema(c.assess_schema(spec), output)
-            return _interpret_assess(output, spec)
+            scored = c.scored_criteria(spec, req.participant_id)
+            _check_schema(c.assess_schema(scored), output)
+            return _interpret_assess(output, scored)
         if req.kind is TurnKind.RESPOND:
             _reject_legacy_delta(output)
             # The flat schema gives clear messages; the concession check adds what the
             # turn's response_format enforces with an enum of concedable events.
-            _check_schema(c.respond_schema(spec), output)
+            _check_schema(c.respond_schema(c.scored_criteria(spec, req.participant_id)), output)
             _check_concessions(output["actions"], c.concedable(req.agenda))
             return _interpret_respond(output, view, spec)
         if req.kind is TurnKind.SYNTHESIZE:
@@ -122,6 +129,15 @@ class ReviewPolicy(Policy):
 def venue_rules(venue: dict[str, Any]) -> str:
     """The venue section of the panel rules: what the call for papers asks the PC to assess."""
     parts = [f"\n\n# Venue: {venue.get('name', 'the target venue')}"]
+    rate = venue.get("accept_rate")
+    if isinstance(rate, int | float):
+        parts.append(
+            f"{venue.get('name', 'This venue')} accepts about {round(rate * 100)}% of its "
+            "submissions. Judge this work against that pool, not against an absolute bar: a "
+            "sound paper with an ordinary contribution is a borderline paper here. Give an "
+            "accept score only to work you can defend against the strongest reason to reject "
+            "it, and the top score only to work you would champion."
+        )
     sections = (
         ("The program committee assesses every submission on these aspects. Assess each "
          "of them, and say where the source leaves one unaddressed:", "assessment_aspects"),
@@ -255,7 +271,9 @@ def _check_concessions(actions: list[dict[str, Any]], concede: list[str]) -> Non
 # assess
 
 
-def _interpret_assess(output: dict[str, Any], spec: RunSpec) -> list[LedgerEventDraft]:
+def _interpret_assess(
+    output: dict[str, Any], scored: Sequence[Criterion]
+) -> list[LedgerEventDraft]:
     problems: list[str] = []
     summary = output["summary"].strip()
     if not summary:
@@ -263,6 +281,7 @@ def _interpret_assess(output: dict[str, Any], spec: RunSpec) -> list[LedgerEvent
     if not output["weaknesses"]:
         problems.append("output.weaknesses is empty; name at least one weakness with evidence")
     drafts = [LedgerEventDraft(local_id="n1", kind="note", text=summary, tags=["summary"])]
+    drafts.append(_reject_case(output["strongest_reason_to_reject"], problems))
     for i, item in enumerate(output["strengths"], start=1):
         where = f"strengths[{i - 1}]"
         drafts.append(
@@ -289,15 +308,26 @@ def _interpret_assess(output: dict[str, Any], spec: RunSpec) -> list[LedgerEvent
     for i, item in enumerate(output["questions"], start=1):
         text = _nonempty(item["text"], f"questions[{i - 1}]", problems)
         drafts.append(LedgerEventDraft(local_id=f"q{i}", kind="question", text=text))
-    drafts += _assess_stances(output["scores"], spec, problems)
+    drafts += _assess_stances(output["scores"], scored, problems)
     _raise(problems)
     return drafts
 
 
+def _reject_case(item: dict[str, Any], problems: list[str]) -> LedgerEventDraft:
+    where = "strongest_reason_to_reject"
+    citations = _citations(item["evidence"], where, problems)
+    if not citations:
+        problems.append(f"{where}.evidence is empty; quote the text the case rests on")
+    return LedgerEventDraft(
+        local_id="r1", kind="claim", tags=["weakness", REJECT_CASE],
+        text=_nonempty(item["text"], where, problems), citations=citations,
+    )  # fmt: skip
+
+
 def _assess_stances(
-    scores: list[dict[str, Any]], spec: RunSpec, problems: list[str]
+    scores: list[dict[str, Any]], scored: Sequence[Criterion], problems: list[str]
 ) -> list[LedgerEventDraft]:
-    wanted = [cr.criterion_id for cr in spec.criteria]
+    wanted = [cr.criterion_id for cr in scored]
     given = [s["criterion_id"] for s in scores]
     missing = [cid for cid in wanted if cid not in given]
     repeated = sorted({cid for cid in given if given.count(cid) > 1})

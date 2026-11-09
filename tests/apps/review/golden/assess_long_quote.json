@@ -35,7 +35,7 @@
         "section": "Introduction",
         "evidence": [
           {
-            "span": "\u27e6s:2\u27e7",
+            "span": "⟦s:2⟧",
             "quote": "scales to any size"
           }
         ]
@@ -71,7 +71,16 @@
         "confidence": 0.6,
         "reason": "Clear."
       }
-    ]
+    ],
+    "strongest_reason_to_reject": {
+      "text": "The evaluation may not generalize.",
+      "evidence": [
+        {
+          "span": "s:9",
+          "quote": "a 2.1x gain"
+        }
+      ]
+    }
   },
   "violations": [
     "strengths[0].evidence[0].quote has 929 characters; quote at most 600"

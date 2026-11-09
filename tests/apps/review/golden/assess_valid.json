@@ -71,7 +71,16 @@
         "confidence": 0.6,
         "reason": "Clear."
       }
-    ]
+    ],
+    "strongest_reason_to_reject": {
+      "text": "The evaluation may not generalize.",
+      "evidence": [
+        {
+          "span": "s:9",
+          "quote": "a 2.1x gain"
+        }
+      ]
+    }
   },
   "drafts": [
     {
@@ -80,6 +89,21 @@
       "text": "The work proposes a batching layer for a storage service and reports a speedup.",
       "tags": [
         "summary"
+      ]
+    },
+    {
+      "kind": "claim",
+      "citations": [
+        {
+          "span_id": "s:9",
+          "quote": "a 2.1x gain"
+        }
+      ],
+      "local_id": "r1",
+      "text": "The evaluation may not generalize.",
+      "tags": [
+        "weakness",
+        "reject_case"
       ]
     },
     {

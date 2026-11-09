@@ -71,7 +71,16 @@
         "confidence": 0.6,
         "reason": "Clear."
       }
-    ]
+    ],
+    "strongest_reason_to_reject": {
+      "text": "The evaluation may not generalize.",
+      "evidence": [
+        {
+          "span": "s:9",
+          "quote": "a 2.1x gain"
+        }
+      ]
+    }
   },
   "violations": [
     "output.summary is empty"

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from apps.review.casting import cast_from_lineup
+from apps.review.casting import cast_from_lineup, participant_id_for
 from apps.review.chair import GateId, chair_participant, with_gates
 from apps.review.intake.submissions import compute_compliance
 from apps.review.programs import Program, validate_program
@@ -119,6 +119,9 @@ def _policy_params(program: Program, compliance: dict[str, Any] | None) -> dict[
     """What ReviewPolicy renders into the panel's rules: the venue the program targets and
     the intake compliance result."""
     params: dict[str, Any] = {}
+    scoped = {participant_id_for(r.role_id): r.criteria for r in program.panel if r.criteria}
+    if scoped:
+        params["seat_criteria"] = scoped
     if program.venue:
         params["venue"] = program.venue.model_dump(mode="json")
     if compliance is not None:

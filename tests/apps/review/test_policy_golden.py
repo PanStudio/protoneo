@@ -112,8 +112,10 @@ def test_every_scale_level_is_expressible(
     program_id: str, criterion: Criterion, build_spec: Callable[..., RunSpec]
 ) -> None:
     spec = build_spec(load_program(program_id))
-    score = Draft202012Validator(c.assess_schema(spec)["properties"]["scores"]["items"])
-    update = Draft202012Validator(c.respond_schema(spec)["properties"]["score_updates"]["items"])
+    score = Draft202012Validator(c.assess_schema(spec.criteria)["properties"]["scores"]["items"])
+    update = Draft202012Validator(
+        c.respond_schema(spec.criteria)["properties"]["score_updates"]["items"]
+    )
     for value in _samples(criterion):
         item = {"criterion_id": criterion.criterion_id, "value": value}
         item |= {"confidence": 0.5, "reason": "r"}
@@ -145,3 +147,35 @@ def test_chair_criterion_gets_a_synthesizer_decision(
     assert validate_drafts(drafts, req, view, chair_spec, speaker="p_synthesizer") == []
     with pytest.raises(ContractViolation, match="exactly one decision"):
         policy.interpret(req, base["output"] | {"decisions": []}, view, chair_spec)
+
+
+def _assess(spec: RunSpec) -> tuple[dict[str, Any], str]:
+    case = json.loads((Path(__file__).parent / "golden" / "assess_valid.json").read_text())
+    return dict(case["output"]), case["speaker"]
+
+
+def test_a_scoped_seat_scores_only_its_criteria(
+    spec: RunSpec, make_view: Callable[..., LedgerView], make_req: Callable[..., TurnRequest]
+) -> None:
+    output, speaker = _assess(spec)
+    first = spec.criteria[0].criterion_id
+    scoped = spec.model_copy(update={"policy_params": {"seat_criteria": {speaker: [first]}}})
+    req = make_req(TurnKind.ASSESS, speaker, "open")
+    view = make_view(speaker, "open")
+    with pytest.raises(ContractViolation, match="is not one of"):
+        ReviewPolicy().interpret(req, output, view, scoped)
+    only = [s for s in output["scores"] if s["criterion_id"] == first]
+    drafts = ReviewPolicy().interpret(req, {**output, "scores": only}, view, scoped)
+    assert [d.criterion_id for d in drafts if d.kind == "stance"] == [first]
+
+
+def test_the_case_for_rejection_needs_a_quote(
+    spec: RunSpec, make_view: Callable[..., LedgerView], make_req: Callable[..., TurnRequest]
+) -> None:
+    output, speaker = _assess(spec)
+    bare = {"text": "It might not generalize.", "evidence": []}
+    with pytest.raises(ContractViolation, match="strongest_reason_to_reject"):
+        ReviewPolicy().interpret(
+            make_req(TurnKind.ASSESS, speaker, "open"),
+            {**output, "strongest_reason_to_reject": bare}, make_view(speaker, "open"), spec,
+        )  # fmt: skip

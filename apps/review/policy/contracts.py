@@ -25,6 +25,7 @@ __all__ = [
     "criteria_block",
     "respond_instructions",
     "respond_schema",
+    "scored_criteria",
     "synthesize_instructions",
     "synthesize_schema",
     "value_schema",
@@ -97,6 +98,12 @@ def _criterion_id(criteria: Sequence[Criterion]) -> dict[str, Any]:
     return {"type": "string", "enum": ids} if ids else dict(_STR)
 
 
+def scored_criteria(spec: RunSpec, participant_id: str) -> list[Criterion]:
+    """The criteria this participant scores: its seat's scope (D-38), or all when unscoped."""
+    scope = spec.policy_params.get("seat_criteria", {}).get(participant_id)
+    return [c for c in spec.criteria if scope is None or c.criterion_id in scope]
+
+
 def chair_criteria(spec: RunSpec) -> list[Criterion]:
     return [c for c in spec.criteria if c.decision_rule == "chair"]
 
@@ -104,11 +111,11 @@ def chair_criteria(spec: RunSpec) -> list[Criterion]:
 # Schemas
 
 
-def assess_schema(spec: RunSpec) -> dict[str, Any]:
+def assess_schema(criteria: Sequence[Criterion]) -> dict[str, Any]:
     score = _object(
         {
-            "criterion_id": _criterion_id(spec.criteria),
-            "value": value_schema(spec.criteria),
+            "criterion_id": _criterion_id(criteria),
+            "value": value_schema(criteria),
             "confidence": {"type": "number"},
             "reason": _STR,
         }
@@ -124,6 +131,7 @@ def assess_schema(spec: RunSpec) -> dict[str, Any]:
     )
     return _object(
         {
+            "strongest_reason_to_reject": _object({"text": _STR, "evidence": _EVIDENCE}),
             "summary": _STR,
             "strengths": _array(_object({"text": _STR, "evidence": _EVIDENCE})),
             "weaknesses": _array(weakness),
@@ -162,7 +170,9 @@ def _action(types: Sequence[str], targets: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def respond_schema(spec: RunSpec, concede: Sequence[str] | None = None) -> dict[str, Any]:
+def respond_schema(
+    criteria: Sequence[Criterion], concede: Sequence[str] | None = None
+) -> dict[str, Any]:
     """The respond contract. With ``concede``, a concession may target only those IDs.
 
     Constrained decoding then cannot produce a concession of another panelist's claim or
@@ -170,19 +180,19 @@ def respond_schema(spec: RunSpec, concede: Sequence[str] | None = None) -> dict[
     unconstrained schema that ``interpret`` validates against for clearer messages.
     """
     if concede is None:
-        return _respond_object(_action(ACTION_TYPES, _IDS), spec)
+        return _respond_object(_action(ACTION_TYPES, _IDS), criteria)
     action = _action(OPEN_ACTION_TYPES, _IDS)
     if concede:
         targets = {"type": "array", "items": {"type": "string", "enum": list(concede)}}
         action = {"anyOf": [action, _action(["concession"], targets | {"minItems": 1})]}
-    return _respond_object(action, spec)
+    return _respond_object(action, criteria)
 
 
-def _respond_object(action: dict[str, Any], spec: RunSpec) -> dict[str, Any]:
+def _respond_object(action: dict[str, Any], criteria: Sequence[Criterion]) -> dict[str, Any]:
     update = _object(
         {
-            "criterion_id": _criterion_id(spec.criteria),
-            "value": value_schema(spec.criteria),
+            "criterion_id": _criterion_id(criteria),
+            "value": value_schema(criteria),
             "confidence": {"type": "number"},
             "reason": _STR,
             "basis": _IDS,
@@ -247,16 +257,20 @@ def criteria_block(criteria: Sequence[Criterion]) -> str:
 
 _ASSESS = """\
 Task: assess the source independently. You cannot see the other panelists yet.
-Answer with one JSON object with these fields:
+Answer with one JSON object with these fields, in this order:
+- strongest_reason_to_reject: {{"text", "evidence"}}. Before anything else, make the strongest \
+case for rejecting this work, with at least one exact quote. A reason that fits any paper does \
+not count. If it fails to hold, your scores say so.
 - summary: two to four sentences on what the work claims and contributes.
 - strengths: [{{"text", "evidence"}}]. Real strengths only; do not fill a quota.
 - weaknesses: at least one, as [{{"text", "severity", "fixability", "section", "evidence"}}]. \
 severity is "minor", "major" or "critical"; fixability is "easy", "moderate" or "hard"; \
 section names the part of the source to revise, such as "Evaluation".
 - questions: [{{"text"}}], questions the authors should answer.
-- scores: exactly one entry per criterion, as {{"criterion_id", "value", "confidence", \
-"reason"}}. confidence is a number from 0 to 1. reason cites the weaknesses and strengths \
-that drive the score.
+- scores: exactly one entry per criterion listed below, and no others, as \
+{{"criterion_id", "value", "confidence", "reason"}}. confidence is a number from 0 to 1. \
+reason cites the weaknesses and strengths that drive the score. The other criteria belong \
+to other panelists.
 Every evidence list holds {{"span": "s:<n>", "quote": "<exact words copied from the source>"}}.
 
 Criteria:
@@ -311,8 +325,8 @@ _DECISIONS = """\
 """
 
 
-def assess_instructions(spec: RunSpec) -> str:
-    return _ASSESS.format(criteria=criteria_block(spec.criteria))
+def assess_instructions(criteria: Sequence[Criterion]) -> str:
+    return _ASSESS.format(criteria=criteria_block(criteria))
 
 
 _CONCEDE = """\
@@ -323,9 +337,9 @@ _NO_CONCEDE = """\
 your claims. To agree with another panelist's claim, use "support"."""
 
 
-def respond_instructions(spec: RunSpec, concede: Sequence[str] = ()) -> str:
+def respond_instructions(criteria: Sequence[Criterion], concede: Sequence[str] = ()) -> str:
     concession = _CONCEDE.format(ids=", ".join(concede)) if concede else _NO_CONCEDE
-    return _RESPOND.format(concession=concession, criteria=criteria_block(spec.criteria))
+    return _RESPOND.format(concession=concession, criteria=criteria_block(criteria))
 
 
 def synthesize_instructions(spec: RunSpec) -> str:

@@ -46,7 +46,16 @@
         "confidence": 0.6,
         "reason": "Clear."
       }
-    ]
+    ],
+    "strongest_reason_to_reject": {
+      "text": "The evaluation may not generalize.",
+      "evidence": [
+        {
+          "span": "s:4",
+          "quote": "we describe the design in three steps"
+        }
+      ]
+    }
   },
   "violations": [
     "output.weaknesses is empty"

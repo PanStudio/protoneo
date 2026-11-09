@@ -229,6 +229,8 @@ def _assess(req: LLMRequest, pid: str) -> dict[str, Any]:
                 "evidence": _evidence(req, 3)}  # fmt: skip
     return {
         "summary": "A client-side checkpoint aggregation layer.",
+        "strongest_reason_to_reject": {"text": "The evaluation may not generalize.",
+                                       "evidence": _evidence(req, 1)},
         "strengths": [{"text": "The design is clear.", "evidence": _evidence(req, 1)}],
         "weaknesses": [weakness], "questions": [], "scores": scores,
     }  # fmt: skip
