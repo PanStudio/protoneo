@@ -1,18 +1,30 @@
 <script setup lang="ts">
+// An empty or failed state in plain words: one sentence of fact (`title`), one
+// of reason (default slot), one action (`actions` slot) and an optional
+// secondary link (`secondary` slot). No placeholder boxes, no large icons.
 import PIcon from './PIcon.vue'
 
-withDefaults(defineProps<{ title: string; icon?: string; tone?: 'neutral' | 'bad' }>(), {
-  icon: undefined,
-  tone: 'neutral',
-})
+withDefaults(
+  defineProps<{
+    title: string
+    /** Accepted for v1 callers; only the failure state draws a small alert icon. */
+    icon?: string
+    tone?: 'neutral' | 'bad'
+  }>(),
+  { icon: undefined, tone: 'neutral' },
+)
 </script>
 
 <template>
   <div :class="['pn-empty', `tone-${tone}`]" :role="tone === 'bad' ? 'alert' : undefined">
-    <PIcon v-if="icon" :name="icon" :size="20" class="icon" />
-    <p class="title">{{ title }}</p>
+    <p class="title">
+      <PIcon v-if="tone === 'bad'" name="alert" :size="16" class="icon" />{{ title }}
+    </p>
     <div v-if="$slots.default" class="body"><slot /></div>
-    <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
+    <div v-if="$slots.actions || $slots.secondary" class="actions">
+      <slot name="actions" />
+      <span v-if="$slots.secondary" class="secondary"><slot name="secondary" /></span>
+    </div>
   </div>
 </template>
 
@@ -21,41 +33,44 @@ withDefaults(defineProps<{ title: string; icon?: string; tone?: 'neutral' | 'bad
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  padding: 28px 24px;
-  border: 1px dashed var(--pn-border);
+  gap: var(--pn-space-1);
+  padding: var(--pn-space-4) 0;
   color: var(--pn-text-muted);
 }
 
 .tone-bad {
-  border-style: solid;
-  border-color: var(--pn-danger);
+  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-3) calc(var(--pn-rule-own) + var(--pn-space-3));
+  border-left: var(--pn-rule-own) solid var(--pn-danger);
   background: var(--pn-danger-soft);
 }
 
-.icon {
-  color: var(--pn-text-faint);
-}
-
-.tone-bad .icon,
-.tone-bad .title {
-  color: var(--pn-danger);
-}
-
 .title {
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-2);
   font-weight: 600;
   color: var(--pn-text);
 }
 
+.icon {
+  flex: none;
+  color: var(--pn-danger);
+}
+
 .body {
   font-size: var(--pn-text-sm);
-  max-width: 60ch;
+  max-width: 64ch;
 }
 
 .actions {
   display: flex;
-  gap: 8px;
-  margin-top: 8px;
+  align-items: center;
+  gap: var(--pn-space-3);
+  margin-top: var(--pn-space-2);
   flex-wrap: wrap;
+}
+
+.secondary {
+  font-size: var(--pn-text-sm);
 }
 </style>

@@ -1,11 +1,24 @@
 <script setup lang="ts">
+// Modal dialog under a 2px ink rule. Its one primary action is a verb on the
+// right ("Export form", never "OK"): pass `primary` for the standard footer
+// (Cancel, then the verb) or fill the `footer` slot yourself.
 import { ref, watch, onMounted } from 'vue'
 import PButton from './PButton.vue'
 
-withDefaults(defineProps<{ title: string; width?: string; dismissible?: boolean }>(), {
-  width: '520px',
-  dismissible: true,
-})
+withDefaults(
+  defineProps<{
+    title: string
+    width?: string
+    dismissible?: boolean
+    /** Verb label of the primary action; emits `confirm`. */
+    primary?: string
+    primaryDisabled?: boolean
+    busy?: boolean
+    danger?: boolean
+  }>(),
+  { width: '520px', dismissible: true, primary: undefined },
+)
+defineEmits<{ confirm: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 const el = ref<HTMLDialogElement | null>(null)
 
@@ -34,6 +47,15 @@ onMounted(() => sync(open.value))
     </header>
     <div class="body"><slot /></div>
     <footer v-if="$slots.footer" class="foot"><slot name="footer" /></footer>
+    <footer v-else-if="primary" class="foot">
+      <PButton variant="ghost" :disabled="busy" @click="open = false">Cancel</PButton>
+      <PButton
+        :variant="danger ? 'danger' : 'primary'"
+        :disabled="primaryDisabled"
+        :loading="busy"
+        @click="$emit('confirm')"
+      >{{ primary }}</PButton>
+    </footer>
   </dialog>
 </template>
 
@@ -42,10 +64,11 @@ onMounted(() => sync(open.value))
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 48px);
   padding: 0;
-  border: 1px solid var(--pn-border-strong);
+  border: 1px solid var(--pn-border);
+  border-top: 2px solid var(--pn-text);
   background: var(--pn-surface-raised);
   color: var(--pn-text);
-  box-shadow: var(--pn-shadow);
+  box-shadow: var(--pn-shadow-float);
 }
 
 /* The body scrolls between a fixed header and footer, so actions stay reachable
@@ -56,15 +79,15 @@ onMounted(() => sync(open.value))
 }
 
 .pn-dialog::backdrop {
-  background: rgba(10, 10, 11, 0.45);
+  background: var(--pn-veil);
 }
 
 .head {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 24px 28px 0;
+  gap: var(--pn-space-3);
+  padding: var(--pn-space-5) var(--pn-space-5) 0;
 }
 
 .title {
@@ -75,7 +98,7 @@ onMounted(() => sync(open.value))
 .body {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 20px 28px 28px;
+  padding: var(--pn-space-4) var(--pn-space-5) var(--pn-space-5);
   overflow: auto;
 }
 
@@ -83,9 +106,9 @@ onMounted(() => sync(open.value))
   flex: none;
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 16px 28px;
+  align-items: center;
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-3) var(--pn-space-5);
   border-top: 1px solid var(--pn-border);
-  background: var(--pn-surface-muted);
 }
 </style>
