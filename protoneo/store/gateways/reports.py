@@ -159,3 +159,7 @@ class CacheGateway:
         """Store ``row`` unless the key exists. True if stored."""
         count = await tx.execute(insert_sql(CacheRow, "INSERT OR IGNORE"), to_db(row))
         return count == 1
+
+    async def upsert(self, tx: Tx, row: CacheRow) -> None:
+        """Store ``row``, replacing any response already held under its key."""
+        await tx.execute(insert_sql(CacheRow, "INSERT OR REPLACE"), to_db(row))

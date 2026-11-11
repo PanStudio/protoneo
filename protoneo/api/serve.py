@@ -144,7 +144,11 @@ async def _serve(args: argparse.Namespace) -> None:
     home = protoneo_home()
     manifests = discover_manifests(args.app)
     v2, _ = split_manifests(manifests)
-    ctx = await build_context(home, None, manifests=v2, lineup=args.lineup, degraded_ok=True)
+    # Served runs capture their LLM cassette unless PROTONEO_LLM_CACHE says otherwise (rule 14).
+    ctx = await build_context(
+        home, None, manifests=v2, lineup=args.lineup, degraded_ok=True,
+        default_llm_cache="capture",
+    )  # fmt: skip
     try:
         token = load_or_create_token(home)
         app = create_app(ctx, manifests, token=token)

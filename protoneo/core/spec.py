@@ -49,7 +49,7 @@ ParticipantKind = Literal["ai", "human"]
 Capability = Literal[
     "assess", "respond", "synthesize", "adjudicate", "moderate", "write", "clerk"
 ]
-LLMCacheMode = Literal["off", "record", "replay", "replay_strict"]
+LLMCacheMode = Literal["off", "capture", "record", "replay", "replay_strict"]
 
 RESERVED_PARTICIPANT_IDS: frozenset[str] = frozenset({"system"})
 """Speaker IDs the kernel keeps for itself (``system`` speaks for aggregate decisions)."""

@@ -3,6 +3,9 @@
 ``CachedGateway(inner, store, mode)`` wraps any ``LLMGateway``:
 
 - ``off`` passes every call through.
+- ``capture`` always calls ``inner``, so a re-run samples fresh, and upserts
+  every response. The latest response for a key wins, so the run that made it
+  can export its cassette by run ID and replay strictly.
 - ``record`` answers from the cache and stores each miss after calling ``inner``.
 - ``replay`` answers from the cache and calls ``inner`` on a miss without storing.
 - ``replay_strict`` answers from the cache and raises ``CacheMiss`` on a miss.
@@ -97,6 +100,10 @@ class CachedGateway:
         if self.mode == "off":
             return await self.inner.generate(req, on_token=on_token)
         key = cache_key(req)
+        if self.mode == "capture":
+            result = await self.inner.generate(req, on_token=on_token)
+            await self._put(key, req, result, replace=True)
+            return result
         # Identical concurrent requests share one inner call, so a recording holds
         # the answer every caller saw.
         async with self._locks.setdefault(key, asyncio.Lock()):
@@ -115,13 +122,18 @@ class CachedGateway:
                 await self._put(key, req, result)
             return result
 
-    async def _put(self, key: str, req: LLMRequest, result: LLMResult) -> None:
+    async def _put(
+        self, key: str, req: LLMRequest, result: LLMResult, *, replace: bool = False
+    ) -> None:
         row = CacheRow(
             cache_key=key, model=req.model, request=req.model_dump(mode="json"),
             response=result.model_dump(mode="json"), created_at=now_iso(),
         )  # fmt: skip
         async with self.store.tx() as tx:
-            await self.store.llm_cache.put(tx, row)
+            if replace:
+                await self.store.llm_cache.upsert(tx, row)
+            else:
+                await self.store.llm_cache.put(tx, row)
 
 
 def _replay(row: CacheRow, on_token: TokenCallback | None) -> LLMResult:

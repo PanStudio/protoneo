@@ -140,6 +140,7 @@ async def build_context(
     degraded_ok: bool = False,
     http_transport: httpx.AsyncBaseTransport | None = None,
     llm_cache: LLMCacheMode | None = None,
+    default_llm_cache: LLMCacheMode = "off",
 ) -> KernelContext:
     """Open the store with kernel migrations, then each app's, and wire the services.
 
@@ -149,9 +150,11 @@ async def build_context(
     names another one, so a run works with no app installed. ``degraded_ok``
     turns gateway startup failures into ``gateway_health`` instead of errors.
     ``http_transport`` replaces the network for subscription login and calls.
-    ``llm_cache`` (default ``PROTONEO_LLM_CACHE``, then ``off``) wraps the
-    gateway in a ``CachedGateway``. Under ``replay_strict`` no gateway is
-    contacted, so a replay runs offline with the lineup's declared models.
+    ``llm_cache`` (default ``PROTONEO_LLM_CACHE``, then ``default_llm_cache``)
+    wraps the gateway in a ``CachedGateway``. ``protoneo serve`` passes
+    ``capture`` as the default so every served run keeps its cassette. Under
+    ``replay_strict`` no gateway is contacted, so a replay runs offline with
+    the lineup's declared models.
     """
     auth = CodexAuth(AuthStore(home), transport=http_transport)
     codex = CodexGateway(auth, transport=http_transport)
@@ -159,7 +162,7 @@ async def build_context(
     declared = loaded.model_infos() if loaded is not None else {}
     claude_sdk = ClaudeSdkGateway(declared=declared)
     copilot_sdk = CopilotSdkGateway(declared=declared)
-    mode = parse_cache_mode(llm_cache or os.environ.get("PROTONEO_LLM_CACHE"))
+    mode = parse_cache_mode(llm_cache or os.environ.get("PROTONEO_LLM_CACHE") or default_llm_cache)
     gateway = llm
     if gateway is None:
         if mode == "replay_strict":

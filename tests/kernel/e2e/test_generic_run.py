@@ -10,10 +10,12 @@ import pytest
 
 from protoneo.api.v1.runner import run_spec
 from protoneo.cli import run_parser
+from protoneo.llm.cache import export_cassette
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.llm.types import LLMRequest
 from protoneo.sources.parsers import parse
 from protoneo.store import Store
+from tests.conftest import offline_llm
 
 SPEC = Path(__file__).parents[3] / "examples" / "specs" / "generic_debate.yaml"
 VALUES = {"p_methods": 2, "p_evidence": 3, "p_clarity": 3}
@@ -96,3 +98,39 @@ async def test_lineup_roles_need_a_lineup_or_a_model(home: Path) -> None:
     args = run_parser().parse_args([str(SPEC)])
     assert await run_spec(args, llm=ScriptedLLM(default=respond), out=out, parse_fn=parse) == 1
     assert "names lineup role 'dev' but no lineup is active" in out.getvalue()
+
+
+async def _turn_outputs(home: Path) -> tuple[str, list[tuple[str, Any]]]:
+    store = await Store.open(home / "data" / "protoneo.db")
+    try:
+        [run] = await store.runs.list()
+        turns = await store.turns.list_for_run(run.run_id)
+    finally:
+        await store.close()
+    return run.run_id, sorted((t.participant_id, t.output) for t in turns)
+
+
+async def test_capture_exports_a_cassette_that_replays_strictly(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PROTONEO_LLM_CACHE", "capture")
+    llm = ScriptedLLM(default=respond)
+    args = run_parser().parse_args([str(SPEC), "--model", "scripted/dev"])
+    assert await run_spec(args, llm=llm, out=io.StringIO(), parse_fn=parse) == 0
+    run_id, captured = await _turn_outputs(home)
+    store = await Store.open(home / "data" / "protoneo.db")
+    try:
+        cassette = tmp_path / "cassette.jsonl"
+        assert await export_cassette(store, cassette, run_id=run_id) == len(llm.calls)
+    finally:
+        await store.close()
+
+    replay_home = tmp_path / "replay"
+    monkeypatch.setenv("PROTONEO_HOME", str(replay_home))
+    argv = [str(SPEC), "--model", "scripted/dev", "--replay", str(cassette)]
+    out = io.StringIO()
+    replay_args = run_parser().parse_args(argv)
+    assert await run_spec(replay_args, llm=offline_llm(), out=out, parse_fn=parse) == 0, (
+        out.getvalue()
+    )
+    assert (await _turn_outputs(replay_home))[1] == captured
