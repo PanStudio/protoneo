@@ -12,6 +12,7 @@ from protoneo.sources.segment import assemble, segment_markdown
 from protoneo.sources.verify import (
     SpanLookup,
     event_verification,
+    unsupported_numbers,
     verify_citations,
     verify_quote,
 )
@@ -250,3 +251,10 @@ def test_ordered_alignment_and_critical_tokens(quote: str, expected: str) -> Non
 def test_substring_cannot_drop_a_negation_prefix() -> None:
     span = _span(0, "The scheduler never drains the buffer before the barrier completes.")
     assert verify_quote("ever drains the buffer before the barrier", span) == "unverified"
+
+
+def test_unsupported_numbers() -> None:
+    claim = "Section 4.2 and Table 3 show the cache cuts misses by 37% over 1,024 nodes."
+    assert unsupported_numbers(claim, ["misses fall by 37% on 1024 nodes"]) == []
+    assert unsupported_numbers(claim, ["misses fall by 27% on 1024 nodes"]) == ["37%"]
+    assert unsupported_numbers("a 3.0 ms stall in 2021", ["the stall is 3 ms"]) == []

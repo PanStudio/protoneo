@@ -9,6 +9,7 @@ from typing import Any, ClassVar
 
 import pytest
 
+from protoneo.core.spec import Span
 from protoneo.core.turns import TurnRequest
 from protoneo.ledger.views import LedgerView
 from protoneo.llm.testing import Rule, ScriptedLLM
@@ -170,6 +171,26 @@ async def test_source_search_then_verified_citation(
     assert tool_msg.tool_call_id == "call_1" and f"⟦s:{target.seq}⟧" in tool_msg.content
     tool_entry = next(e for e in json.loads(out.transcript) if e["type"] == "tool_call")
     assert tool_entry["spans"][0] == target.span_id
+
+
+@pytest.mark.parametrize(("measured", "expected"), [("37%", "verified"), ("27%", "partial")])
+async def test_claim_numbers_must_come_from_the_evidence(
+    make_ctx: Ctx, turn_request: TurnRequest, measured: str, expected: str
+) -> None:
+    span = Span(source_id="src1", span_id="sp_1", seq=1, kind="text",
+                text=f"Misses fall by {measured} with the cache.")  # fmt: skip
+    claim = event(
+        "c1", "claim", text="Per Section 4.2 and Table 3, the cache cuts misses by 37%.",
+        citations=[cite("s:1", "with the cache")],
+    )  # fmt: skip
+    llm = ScriptedLLM([Rule(content={"events": [claim]})])
+    out = await TurnExecutor(llm).execute(turn_request, make_ctx(spans=[span]))
+    (ev,) = out.events
+    if expected == "verified":
+        assert ev.verification == "verified" and "unsupported_numbers" not in ev.ext
+    else:
+        assert ev.verification == "partially_verified"
+        assert ev.ext["unsupported_numbers"] == ["37%"]
 
 
 class StrictPolicy(GenericPolicy):

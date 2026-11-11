@@ -44,7 +44,14 @@ from protoneo.participants.tool_loop import ToolLoop, Transcript
 from protoneo.policy.base import Policy, RenderedPrompt
 from protoneo.policy.validate import resolve_drafts, validate_drafts
 from protoneo.sources.render import estimate_tokens
-from protoneo.sources.verify import SpanLookup, event_verification, verify_citations
+from protoneo.sources.verify import (
+    SUBSTANTIVE_KINDS,
+    UNSUPPORTED_NUMBERS_KEY,
+    SpanLookup,
+    event_verification,
+    unsupported_numbers,
+    verify_citations,
+)
 from protoneo.store import Store
 from protoneo.tools.base import Tool, ToolContext
 from protoneo.tools.registry import ToolRegistry
@@ -130,7 +137,6 @@ class TurnExecutor:
                 f"{ctx.participant.participant_id!r}"
             )
         return await _Turn(self._llm, req, ctx).run()
-
 
 
 def check_output(llm: LLMGateway, req: TurnRequest, ctx: TurnContext, output: Any) -> TurnOutcome:
@@ -311,14 +317,30 @@ class _Turn:
         return checked, problems
 
     def _pending(self, d: LedgerEventDraft) -> PendingEvent:
+        verification = event_verification(d.kind, d.citations)
+        ext = dict(d.ext)
+        if d.kind in SUBSTANTIVE_KINDS:
+            missing = unsupported_numbers(d.text, self._evidence(d))
+            if missing:
+                ext[UNSUPPORTED_NUMBERS_KEY] = missing
+                # A number the evidence does not hold is not trusted on its own (rule 6).
+                if verification == "verified":
+                    verification = "partially_verified"
         return PendingEvent.model_validate(
             {
                 **d.model_dump(),
+                "ext": ext,
                 "speaker": self.pid,
-                "verification": event_verification(d.kind, d.citations),
+                "verification": verification,
                 "turn_id": self.req.turn_id,
             }
         )
+
+    def _evidence(self, d: LedgerEventDraft) -> list[str]:
+        """The cited quotes and the full text of each cited span."""
+        by_id = {s.span_id: s.text for s in self.ctx.spans}
+        spans = [by_id[c.span_id] for c in d.citations if c.span_id in by_id]
+        return [c.quote for c in d.citations] + spans
 
     # Outcome
 

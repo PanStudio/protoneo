@@ -25,6 +25,7 @@ import re
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
+from decimal import Decimal, InvalidOperation
 from typing import Literal
 
 from protoneo.core.spec import Citation, Span
@@ -38,10 +39,12 @@ __all__ = [
     "WINDOW_OVERLAP",
     "QuoteStatus",
     "SpanLookup",
+    "UNSUPPORTED_NUMBERS_KEY",
     "Verification",
     "event_verification",
     "normalize",
     "tokens",
+    "unsupported_numbers",
     "verify_citations",
     "verify_quote",
 ]
@@ -294,3 +297,88 @@ def event_verification(kind: str, citations: Sequence[Citation]) -> Verification
     if verified == len(citations):
         return "verified"
     return "partially_verified" if verified else "unverified"
+
+
+UNSUPPORTED_NUMBERS_KEY = "unsupported_numbers"
+
+_NUMBER = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+_NUMBER_RE = re.compile(_NUMBER)
+_CLAIM_NUMBER_RE = re.compile(rf"(?<![\w.,])(?:{_NUMBER})")
+_UNIT_RE = re.compile(
+    r"\s?(?:%|×|x(?![^\W\d_])|(?:[kmgtp]i?b|[kmg]bps|[kmg]hz|[mµun]?s|min|ms)(?![^\W\d_]))",
+    re.IGNORECASE,
+)
+# A reference keyword, then any list of earlier reference numbers ("Sections 4.2
+# and 4.3", "Eqs. (2)-(5)"), right before the number.
+_REFERENCE_BEFORE_RE = re.compile(
+    r"(?:\b(?:sections?|sec\.|secs\.|tables?|tab\.|figures?|figs?\.|eqs?\.|equations?"
+    r"|algorithms?|alg\.|listings?|appendix|appendices|refs?\.|lines?|pages?|pp?\.)|§|\[)"
+    r"\s*\(?(?:[\d.]+[a-z]?\)?\s*(?:,|;|and|or|to|-|\u2013)\s*\(?)*$",
+    re.IGNORECASE,
+)
+_REFERENCE_AFTER_RE = re.compile(r"\s*\]")
+
+
+def _canonical_number(raw: str) -> str | None:
+    try:
+        value = Decimal(raw.replace(",", ""))
+    except InvalidOperation:
+        return None
+    return format(value.normalize(), "f")
+
+
+def _quantities(text: str) -> list[tuple[str, str]]:
+    """(surface, canonical value) of each quantitative number in ``text``.
+
+    Quantitative means a decimal, a number with a unit or percent sign, or an
+    integer of three or more digits that is not a year. Numbers that name a
+    section, table, figure, equation, listing or reference are skipped.
+    """
+    found: list[tuple[str, str]] = []
+    for m in _CLAIM_NUMBER_RE.finditer(text):
+        raw, end = m.group(), m.end()
+        unit = _UNIT_RE.match(text, end)
+        if unit is None and end < len(text) and text[end].isalpha():
+            continue
+        if _REFERENCE_BEFORE_RE.search(
+            text, max(0, m.start() - 80), m.start()
+        ) or _REFERENCE_AFTER_RE.match(text, end):
+            continue
+        digits = raw.replace(",", "")
+        if unit is None and "." not in raw:
+            if len(digits) < 3 or (len(digits) == 4 and 1900 <= int(digits) <= 2099):
+                continue
+        value = _canonical_number(raw)
+        if value is not None:
+            found.append((text[m.start() : unit.end() if unit else end].strip(), value))
+    return found
+
+
+def _evidence_values(texts: Iterable[str]) -> set[str]:
+    values: set[str] = set()
+    for text in texts:
+        for raw in _NUMBER_RE.findall(unicodedata.normalize("NFKC", text)):
+            value = _canonical_number(raw)
+            if value is not None:
+                values.add(value)
+    return values
+
+
+def unsupported_numbers(text: str, evidence: Iterable[str]) -> list[str]:
+    """Quantitative numbers in ``text`` that occur in none of the ``evidence`` texts.
+
+    Values compare after dropping thousands separators and trailing zeros, so
+    "1,024" equals "1024" and "3.0" equals "3". A percentage is also supported
+    by its fraction, so "37%" is supported by "0.37". Units are not compared,
+    which keeps the check conservative.
+    """
+    have = _evidence_values(evidence)
+    missing: list[str] = []
+    for surface, value in _quantities(unicodedata.normalize("NFKC", text)):
+        if value in have:
+            continue
+        if surface.endswith("%") and format((Decimal(value) / 100).normalize(), "f") in have:
+            continue
+        if surface not in missing:
+            missing.append(surface)
+    return missing
