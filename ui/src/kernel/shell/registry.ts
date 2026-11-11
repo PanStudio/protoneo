@@ -5,11 +5,22 @@ import type { Component } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
 import type { AppManifest } from '../api/types'
 
-/** A page an app lists under its entry in the sidebar. */
+/** Count shown beside a sidebar link: items waiting for the human. Null hides it. */
+export type AppNavBadge = () => Promise<number | null>
+
+/** A place an app lists under its entry in the sidebar. Actions ("New …") live in page headers. */
 export interface AppNavLink {
   label: string
   to: string
   icon: string
+  badge?: AppNavBadge
+}
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** A full-width working surface: the sidebar collapses to its rail. */
+    workspace?: boolean
+  }
 }
 
 /** Lazily loaded panel an app contributes to the kernel home page. */
@@ -27,6 +38,8 @@ export interface AppUiEntry {
   links?: readonly AppNavLink[]
   /** Panel shown on the kernel home page while the app is served. */
   home?: AppHomePanel
+  /** How quote checks name this app's source ("Quote not in the …"). Defaults to "source". */
+  sourceNoun?: string
 }
 
 export type AppRegistry = readonly AppUiEntry[]
@@ -43,6 +56,7 @@ export interface NavApp {
   served: boolean
   links: readonly AppNavLink[]
   home: AppHomePanel | null
+  sourceNoun: string | null
 }
 
 function entryPath(entry: AppUiEntry | undefined): string | null {
@@ -74,6 +88,7 @@ export function mergeApps(manifests: readonly AppManifest[], registry: AppRegist
       served,
       links: served && entry ? (entry.links ?? []) : [],
       home: served && entry?.home ? entry.home : null,
+      sourceNoun: entry?.sourceNoun ?? null,
     }
   })
   for (const entry of byName.values()) {
@@ -87,6 +102,7 @@ export function mergeApps(manifests: readonly AppManifest[], registry: AppRegist
       served: false,
       links: [],
       home: null,
+      sourceNoun: entry.sourceNoun ?? null,
     })
   }
   return merged

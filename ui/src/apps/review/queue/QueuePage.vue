@@ -160,10 +160,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PPage title="Queue">
+  <PPage title="Papers">
     <template #meta>
       <span v-if="view">{{ view.program.name }} · {{ items.length }} paper{{ items.length === 1 ? '' : 's' }}<template v-if="needsYou"> · {{ needsYou }} need{{ needsYou === 1 ? 's' : '' }} you</template></span>
       <RouterLink :to="{ name: 'review-list' }">All reviews</RouterLink>
+      <RouterLink :to="{ name: 'review-new' }">Review one paper</RouterLink>
     </template>
     <template #actions>
       <select v-if="choices.length > 1 && programId" class="pn-input program" aria-label="Program" :value="programId" @change="pick">
