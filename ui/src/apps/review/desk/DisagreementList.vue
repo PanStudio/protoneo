@@ -50,7 +50,9 @@ const items = computed(() => props.inputs.cruxes.map((c) => ({ ...c, camps: crux
 }
 
 .text {
-  color: var(--pn-signal);
+  padding-left: var(--pn-space-3);
+  border-left: 2px solid var(--pn-signal);
+  color: var(--pn-text);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
