@@ -6,11 +6,12 @@ calls out of text.
 Structured output and tools do not mix well: some servers ignore tools when
 ``response_format`` is set, others ignore the format when tools are offered.
 So while tools are offered the loop sends no ``response_format``. When the
-model stops calling tools and its answer is not already a JSON object, or when
-the per-turn call limit is reached, the loop makes one final call with the
-``response_format``, ``tool_choice="none"`` and no tools. A model whose tool
-phase answer is already a JSON object skips that extra call; the contract
-check that follows validates it either way.
+model stops calling tools and its answer is not already a JSON object that
+validates against the turn's schema, or when the per-turn call limit is
+reached, the loop makes one final call with the ``response_format``,
+``tool_choice="none"`` and no tools. A tool phase answer that already
+satisfies the schema skips that extra call; any other JSON object gets the
+format-constrained call, since it would only fail the contract check.
 """
 
 from __future__ import annotations
@@ -19,6 +20,9 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
+
+from jsonschema import exceptions as schema_errors
+from jsonschema import validators
 
 from protoneo.core.canonical import canonical_json, sha256_hex
 from protoneo.llm.gateway import LLMGateway, TokenCallback
@@ -103,16 +107,23 @@ class Transcript:
         return canonical_json(self.entries).encode("utf-8")
 
 
-def _is_json_object(text: str) -> bool:
-    """Whether the answer is one JSON object, alone or inside one code fence, as the
-    contract check reads it. Many models fence their JSON when no format is set, and
-    calling the model again for the same object doubles the turn."""
+def _satisfies_schema(text: str, schema: dict[str, Any]) -> bool:
+    """Whether the answer is one JSON object, alone or inside one code fence, that
+    validates against ``schema``. Many models fence their JSON when no format is set,
+    and calling the model again for an object that already fits doubles the turn."""
     body = text.strip()
     if body.startswith("```") and body.endswith("```") and body.count("```") == 2:
         body = body[3:-3].removeprefix("json").strip()
     try:
-        return isinstance(json.loads(body), dict)
+        value = json.loads(body)
     except ValueError:
+        return False
+    if not isinstance(value, dict):
+        return False
+    try:
+        validator = validators.validator_for(schema)(schema)
+        return bool(validator.is_valid(value))
+    except schema_errors.SchemaError:
         return False
 
 
@@ -143,7 +154,8 @@ class ToolLoop:
             )  # fmt: skip
             result = await self._generate(req, attempt, transcript)
             if not result.tool_calls:
-                if self.response_format is None or _is_json_object(result.content):
+                fmt = self.response_format
+                if fmt is None or _satisfies_schema(result.content, fmt.json_schema):
                     return result
                 break
             messages.append(
