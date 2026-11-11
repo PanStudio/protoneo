@@ -1,17 +1,31 @@
 <script setup lang="ts">
-import { useToastsStore } from '../stores/toasts'
+// Bottom-right notices on a raised surface. The 4px left rule is the actor's
+// ink (solid: you did it; hatched: a machine finished it). Errors persist and
+// are announced as alerts.
+import { useToastsStore, type Toast } from '../stores/toasts'
 import PIcon from './PIcon.vue'
 
 const toasts = useToastsStore()
 const icons = { info: 'info', ok: 'check', bad: 'alert' } as const
+
+function act(t: Toast): void {
+  t.action?.run()
+  toasts.dismiss(t.id)
+}
 </script>
 
 <template>
   <div class="pn-toaster" aria-live="polite">
     <TransitionGroup name="toast">
-      <div v-for="t in toasts.items" :key="t.id" :class="['toast', `tone-${t.tone}`]" role="status">
-        <PIcon :name="icons[t.tone]" :size="16" />
+      <div
+        v-for="t in toasts.items"
+        :key="t.id"
+        :class="['toast', `tone-${t.tone}`, t.actor === 'machine' ? 'pn-own--panel' : 'pn-own--you']"
+        :role="t.tone === 'bad' ? 'alert' : 'status'"
+      >
+        <PIcon :name="icons[t.tone]" :size="16" class="icon" />
         <span class="text">{{ t.text }}</span>
+        <button v-if="t.action" type="button" class="act" @click="act(t)">{{ t.action.label }}</button>
         <button type="button" class="x" aria-label="Dismiss" @click="toasts.dismiss(t.id)">
           <PIcon name="close" :size="14" />
         </button>
@@ -23,55 +37,83 @@ const icons = { info: 'info', ok: 'check', bad: 'alert' } as const
 <style scoped>
 .pn-toaster {
   position: fixed;
-  right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  right: var(--pn-space-4);
+  bottom: calc(var(--pn-space-4) + env(safe-area-inset-bottom, 0px));
   z-index: 100;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-width: min(420px, calc(100vw - 32px));
+  gap: var(--pn-space-2);
+  width: min(420px, calc(100vw - 32px));
 }
 
 .toast {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 16px 18px;
-  background: var(--pn-text);
-  color: var(--pn-on-strong);
-  box-shadow: var(--pn-shadow);
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-3) var(--pn-space-2) var(--pn-space-3) calc(var(--pn-rule-own) + var(--pn-space-3));
+  border: 1px solid var(--pn-border);
+  background: var(--pn-surface-raised);
+  color: var(--pn-text);
+  box-shadow: var(--pn-shadow-float);
   font-size: var(--pn-text-sm);
 }
 
-.tone-ok :first-child {
+.icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--pn-text-muted);
+}
+
+.tone-ok .icon {
   color: var(--pn-ok);
 }
 
 .tone-bad {
-  background: var(--pn-danger);
-  color: var(--pn-on-strong);
+  border-color: var(--pn-danger);
+}
+
+.tone-bad .icon {
+  color: var(--pn-danger);
 }
 
 .text {
   flex: 1;
+  padding-top: 1px;
+}
+
+.act {
+  flex: none;
+  min-height: 28px;
+  padding: 0 var(--pn-space-2);
+  border: 0;
+  background: none;
+  color: var(--pn-accent);
+  font: 600 var(--pn-text-sm) var(--pn-font);
+  cursor: pointer;
 }
 
 .x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
   border: 0;
   background: none;
-  color: inherit;
-  opacity: 0.7;
+  color: var(--pn-text-muted);
   cursor: pointer;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 4px;
+}
+
+.x:hover {
+  color: var(--pn-text);
 }
 
 .toast-enter-active,
 .toast-leave-active {
   transition:
-    opacity 160ms var(--pn-ease),
-    transform 160ms var(--pn-ease);
+    opacity var(--pn-dur-2) var(--pn-ease),
+    transform var(--pn-dur-2) var(--pn-ease);
 }
 
 .toast-enter-from,

@@ -14,23 +14,22 @@ withDefaults(defineProps<{ tone?: BadgeTone; solid?: boolean; mono?: boolean }>(
 .pn-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 26px;
-  padding: 3px 8px;
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-pill);
+  gap: var(--pn-space-1);
+  min-height: 24px;
+  padding: 2px var(--pn-space-2);
+  border: 1px solid var(--pn-border-strong);
+  border-radius: var(--pn-radius);
   font-size: var(--pn-text-xs);
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.2;
   color: var(--pn-text-muted);
   white-space: nowrap;
 }
 
 .mono {
   font-family: var(--pn-font-mono);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: var(--pn-label-size);
+  letter-spacing: 0;
+  font-size: var(--pn-text-xs);
 }
 
 .tone-link {

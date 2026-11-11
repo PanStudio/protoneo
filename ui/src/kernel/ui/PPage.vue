@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// Standard page frame: optional breadcrumb, title, meta line and actions,
-// then the page body. `flush` removes body padding for split layouts. `compact`
-// gives a document surface the height: one line of title, no breadcrumb.
+// Standard page frame (spec 08, section 4): breadcrumb, title and one meta
+// line, secondary `actions` then the one ink-filled `primary` action at the top
+// right, an optional `rail` (PStageRail), `tabs`, then the body. `flush` removes
+// body padding for split layouts. `compact` gives a document surface the
+// height: one line of title, no breadcrumb.
 withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string }[]; flush?: boolean; wide?: boolean; compact?: boolean }>(), {
   title: undefined,
   crumbs: () => [],
@@ -23,8 +25,12 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
           <slot name="title"><h1 class="title">{{ title }}</h1></slot>
           <div v-if="$slots.meta" class="meta"><slot name="meta" /></div>
         </div>
-        <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
+        <div v-if="$slots.actions || $slots.primary" class="actions">
+          <slot name="actions" />
+          <slot name="primary" />
+        </div>
       </div>
+      <div v-if="$slots.rail" class="rail"><slot name="rail" /></div>
       <div v-if="$slots.tabs" class="tabs"><slot name="tabs" /></div>
     </header>
     <div class="body"><slot /></div>
@@ -40,19 +46,19 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 }
 
 .head {
-  padding: 32px var(--pn-space-6) 0;
+  padding: var(--pn-space-6) var(--pn-page-pad) 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--pn-space-2);
 }
 
 .head:not(:has(.tabs)) {
-  padding-bottom: 28px;
+  padding-bottom: var(--pn-space-5);
 }
 
 .crumbs {
   display: flex;
-  gap: 6px;
+  gap: var(--pn-space-1);
   font-size: var(--pn-text-sm);
   color: var(--pn-text-faint);
 }
@@ -68,7 +74,7 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 .row {
   display: flex;
   align-items: flex-start;
-  gap: 24px;
+  gap: var(--pn-space-5);
   flex-wrap: wrap;
 }
 
@@ -77,12 +83,12 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
   min-width: min(100%, 320px);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--pn-space-2);
 }
 
 .title {
   font-size: var(--pn-text-xl);
-  letter-spacing: -0.02em;
+  line-height: 1.15;
   text-wrap: balance;
 }
 
@@ -90,27 +96,32 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 18px;
-  row-gap: 8px;
+  column-gap: var(--pn-space-4);
+  row-gap: var(--pn-space-2);
   font-size: var(--pn-text-sm);
   color: var(--pn-text-muted);
 }
 
 .actions {
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: var(--pn-space-2);
   flex-wrap: wrap;
 }
 
+.rail {
+  margin-top: var(--pn-space-3);
+}
+
 .tabs {
-  margin-top: 14px;
+  margin-top: var(--pn-space-3);
   border-bottom: 1px solid var(--pn-border);
 }
 
 .body {
   flex: 1;
   min-height: 0;
-  padding: 16px var(--pn-space-6) 56px;
+  padding: var(--pn-space-4) var(--pn-page-pad) var(--pn-space-7);
 }
 
 .wide .body,
@@ -155,12 +166,16 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 }
 
 @media (max-width: 700px) {
+  .pn-page {
+    --pn-page-pad: var(--pn-space-4);
+  }
+
   .head {
-    padding: 20px 20px 0;
+    padding-top: var(--pn-space-5);
   }
 
   .body {
-    padding: 12px 20px 36px;
+    padding-bottom: var(--pn-space-6);
   }
 
   .flush .body {

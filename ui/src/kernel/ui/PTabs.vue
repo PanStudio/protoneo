@@ -54,7 +54,7 @@ function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
 <style scoped>
 .pn-tabs {
   display: flex;
-  gap: 30px;
+  gap: var(--pn-space-5);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -63,13 +63,14 @@ function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 48px;
-  padding: 12px 0;
+  gap: var(--pn-space-1);
+  min-height: var(--pn-control-height-lg);
+  padding: var(--pn-space-3) 0;
   border: 0;
   background: none;
   color: var(--pn-text-muted);
   font: 500 var(--pn-text-md) var(--pn-font);
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: inset 0 -2px 0 transparent;
 }
@@ -79,7 +80,7 @@ function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
 }
 
 .tab:disabled {
-  opacity: 0.4;
+  color: var(--pn-text-faint);
   cursor: not-allowed;
 }
 
@@ -87,6 +88,10 @@ function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
   color: var(--pn-text);
   font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--pn-text);
+}
+
+.tab:focus-visible {
+  outline-offset: -2px;
 }
 
 .count {

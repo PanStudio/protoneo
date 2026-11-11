@@ -68,6 +68,8 @@ export interface Roster {
   color(participantId: string): string
   /** Participant id for an id or a role name, since some payloads key by role. */
   resolve(idOrRole: string): string | null
+  /** The participant is a person (a human seat or your questions), not a model. */
+  human?(participantId: string): boolean
   ids: readonly string[]
 }
 
@@ -75,6 +77,7 @@ export function roster(participants: readonly Participant[]): Roster {
   const index = new Map(participants.map((p, i) => [p.participantId, i]))
   const roles = new Map(participants.map((p) => [p.participantId, p.role]))
   const byRole = new Map(participants.map((p) => [p.role, p.participantId]))
+  const kinds = new Map(participants.map((p) => [p.participantId, p.kind]))
   // Service participants outside the spec (report writer, interviewer) read
   // as words: "p_report_writer" becomes "Report writer".
   const plain = (id: string) => {
@@ -88,6 +91,7 @@ export function roster(participants: readonly Participant[]): Roster {
     short: (id) => (roles.has(id) ? shortRole(roles.get(id)!) : label(id)),
     color: (id) => (index.has(id) ? seriesColor(index.get(id)!) : 'var(--pn-text-faint)'),
     resolve: (key) => (index.has(key) ? key : (byRole.get(key) ?? null)),
+    human: (id) => kinds.get(id) === 'human' || id.startsWith('probe:'),
     ids: participants.map((p) => p.participantId),
   }
 }

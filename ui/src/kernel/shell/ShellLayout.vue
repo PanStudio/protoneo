@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { provideSourceNoun } from '../record/verify'
 import { useAppsStore } from '../stores/apps'
+import { useNavStore } from '../stores/nav'
 import PIcon from '../ui/PIcon.vue'
 import PToaster from '../ui/PToaster.vue'
 import SideNav from './SideNav.vue'
@@ -9,18 +11,27 @@ import ProtoNeoMark from './ProtoNeoMark.vue'
 
 const appsStore = useAppsStore()
 const route = useRoute()
+const nav = useNavStore()
 const drawer = ref(false)
+
+// Quote checks name the source the way the current app does (sourceNoun on its entry).
+provideSourceNoun(() => {
+  const app = appsStore.nav.find((a) => a.to && (route.path === a.to || route.path.startsWith(a.to + '/')))
+  return app?.sourceNoun ?? 'source'
+})
+const rail = computed(() => nav.rail)
 
 onMounted(() => {
   if (appsStore.status === 'idle') void appsStore.load()
 })
 watch(() => route.fullPath, () => (drawer.value = false))
+watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: true })
 </script>
 
 <template>
-  <div class="shell">
+  <div :class="['shell', { 'is-rail': rail }]">
     <aside :class="['sidebar', { open: drawer }]">
-      <SideNav :apps="appsStore.nav" @navigate="drawer = false" />
+      <SideNav :apps="appsStore.nav" :rail="rail" @navigate="drawer = false" @toggle-rail="nav.toggle()" />
     </aside>
     <div v-if="drawer" class="scrim" @click="drawer = false" />
     <div class="column">
@@ -43,6 +54,11 @@ watch(() => route.fullPath, () => (drawer.value = false))
   display: grid;
   grid-template-columns: var(--pn-sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
+  transition: grid-template-columns var(--pn-dur-2) var(--pn-ease);
+}
+
+.shell.is-rail {
+  grid-template-columns: var(--pn-rail-width) minmax(0, 1fr);
 }
 
 .sidebar {
@@ -75,7 +91,8 @@ watch(() => route.fullPath, () => (drawer.value = false))
 }
 
 @media (max-width: 900px) {
-  .shell {
+  .shell,
+  .shell.is-rail {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -92,7 +109,7 @@ watch(() => route.fullPath, () => (drawer.value = false))
 
   .sidebar.open {
     transform: none;
-    box-shadow: var(--pn-shadow);
+    box-shadow: var(--pn-shadow-float);
   }
 
   .scrim {
@@ -100,7 +117,7 @@ watch(() => route.fullPath, () => (drawer.value = false))
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgba(10, 10, 11, 0.4);
+    background: var(--pn-veil);
   }
 
   .mobilebar {

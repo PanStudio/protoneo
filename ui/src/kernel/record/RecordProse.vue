@@ -1,5 +1,7 @@
 <script setup lang="ts">
-// Writer prose with live event references, rendered as text nodes only.
+// Writer prose with live event and span references rendered as chips, as text
+// nodes only (never v-html). Writer prose is the panel's, so it is set in the
+// interface face; only the source's own words take the serif.
 import { computed, h, type VNode } from 'vue'
 import { useRecord } from './context'
 import EventRef from './EventRef.vue'
@@ -38,7 +40,7 @@ function Render(): VNode[] {
 </script>
 
 <template>
-  <div class="prose pn-read"><Render /></div>
+  <div class="prose pn-prose"><Render /></div>
 </template>
 
 <style scoped>
@@ -46,7 +48,6 @@ function Render(): VNode[] {
   display: flex;
   flex-direction: column;
   gap: 0.75em;
-  max-width: 68ch;
   text-wrap: pretty;
   hyphens: auto;
 }
@@ -69,14 +70,21 @@ function Render(): VNode[] {
 }
 
 .prose :deep(.span-ref) {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 0 4px;
   border: 0;
-  padding: 0 1px;
-  background: none;
+  background: var(--pn-accent-soft);
   color: var(--pn-accent);
-  font: 500 0.82em var(--pn-font-mono);
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
+  font: 500 max(13px, 0.8em) / 1.35 var(--pn-font-mono);
+  font-style: normal;
+  vertical-align: 0.05em;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.prose :deep(.span-ref:hover) {
+  box-shadow: inset 0 0 0 1px var(--pn-accent);
 }
 
 .prose :deep(strong) {

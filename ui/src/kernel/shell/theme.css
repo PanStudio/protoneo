@@ -1,7 +1,9 @@
-/* Kernel design tokens (D-26). App UIs use these variables, never literal
-   colors. Light is the base palette; dark applies under prefers-color-scheme
-   unless the user picked light, or whenever the user picked dark. The manual
-   choice is stamped as data-theme on <html> by the theme store. */
+/* Kernel design tokens, v2 "Three Inks" (spec 08). App UIs use these
+   variables, never literal colors. Light is the base palette; dark applies under
+   prefers-color-scheme unless the user picked light, or whenever the user picked
+   dark. The manual choice is stamped as data-theme on <html> by the theme store.
+   Three authors, three inks: serif is the source, hatched is the panel, solid is
+   yours (.pn-own--*). */
 @font-face {
   font-family: 'Geist';
   src: url('./fonts/geist.woff2') format('woff2');
@@ -32,46 +34,74 @@
 :root {
   color-scheme: light;
   --pn-font: 'Geist', 'Helvetica Neue', Arial, sans-serif;
-  --pn-font-read: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --pn-font-source: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --pn-font-read: var(--pn-font-source);
   --pn-font-display: 'Geist', 'Helvetica Neue', Arial, sans-serif;
   --pn-font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --pn-scale: 1;
-  --pn-text-xs: calc(13px * var(--pn-scale));
-  --pn-text-sm: calc(14px * var(--pn-scale));
+  --pn-text-xs: max(13px, calc(13px * var(--pn-scale)));
+  --pn-text-sm: max(13px, calc(14px * var(--pn-scale)));
   --pn-text-md: calc(16px * var(--pn-scale));
+  --pn-text-read: calc(17px * var(--pn-scale));
+  --pn-text-source: calc(19px * var(--pn-scale));
   --pn-text-lg: calc(20px * var(--pn-scale));
-  --pn-text-xl: calc(30px * var(--pn-scale));
-  --pn-text-2xl: calc(38px * var(--pn-scale));
-  --pn-label-size: calc(12px * var(--pn-scale));
-  --pn-read-size: calc(18px * var(--pn-scale));
-  --pn-read-lead: 1.65;
-  --pn-reading-measure: 72ch;
-  --pn-page-max: 1600px;
+  --pn-text-xl: calc(28px * var(--pn-scale));
+  --pn-text-2xl: calc(36px * var(--pn-scale));
+  --pn-label-size: var(--pn-text-xs);
+  --pn-read-lead: 1.6;
+  --pn-read-measure: 68ch;
+  --pn-source-lead: 1.55;
+  --pn-source-measure: 64ch;
+  /* v1 names kept for screens not yet restyled. */
+  --pn-read-size: var(--pn-text-source);
+  --pn-reading-measure: var(--pn-source-measure);
 
-  --pn-bg: #fafafa;
+  --pn-bg: #f5f6f7;
   --pn-surface: #ffffff;
-  --pn-surface-muted: #f4f4f4;
+  --pn-surface-muted: #eef0f2;
   --pn-surface-raised: #ffffff;
-  --pn-border: #dedede;
-  --pn-border-strong: #737373;
-  --pn-text: #0a0a0a;
-  --pn-text-muted: #525252;
-  --pn-text-faint: #626262;
-  --pn-accent: #1756a9;
-  --pn-accent-soft: #e8f0fb;
-  --pn-signal: #ae3023;
-  --pn-signal-soft: #fbe9e5;
-  --pn-ok: #176b40;
-  --pn-ok-soft: #e5f4e9;
-  --pn-warn: #805600;
-  --pn-warn-soft: #fff3d7;
-  --pn-danger: #ae2737;
-  --pn-danger-soft: #fce8ec;
-  --pn-hl: #dceaff;
-  --pn-hl-on: #bbd7ff;
-  --pn-shadow: 0 14px 36px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --pn-well: #e4e6e9;
+  --pn-border: #dcdee2;
+  --pn-border-strong: #6b7079;
+  --pn-text: #0c0d0f;
+  --pn-text-muted: #454a52;
+  --pn-text-faint: #5a5f68;
   --pn-on-strong: #ffffff;
+  --pn-veil: rgb(12 13 15 / 0.4);
+
+  --pn-accent: #1450a8;
+  --pn-accent-soft: #e6eefa;
+  --pn-signal: #b0281a;
+  --pn-signal-soft: #fcebe7;
+  --pn-ok: #11653a;
+  --pn-ok-soft: #e3f3e8;
+  --pn-warn: #7a5000;
+  --pn-warn-soft: #fdf1d8;
+  --pn-danger: #a6213a;
+  --pn-danger-soft: #fbe7eb;
+  --pn-hl: #d9e7fd;
+  --pn-hl-on: #b9d4fb;
+
+  --pn-own-you: #0c0d0f;
+  --pn-own-panel: #6b7079;
+  --pn-own-source: #0c0d0f;
+  --pn-rule-own: 4px;
+  --pn-rule-section: 2px;
+
+  /* The white page and what is painted on it, the same in both themes. */
   --pn-page-ground: #ffffff;
+  --pn-page-ink: #0c0d0f;
+  --pn-page-hl: #d9e7fd;
+  --pn-page-hl-on: #b9d4fb;
+  --pn-page-accent: #1450a8;
+  --pn-page-signal: #b0281a;
+  --pn-page-ok: #11653a;
+  --pn-page-warn: #7a5000;
+  --pn-page-danger: #a6213a;
+
+  --pn-shadow-float: 0 14px 36px rgb(12 13 15 / 0.12), 0 2px 6px rgb(12 13 15 / 0.06);
+  --pn-shadow-page: 0 1px 2px rgb(12 13 15 / 0.08), 0 8px 24px rgb(12 13 15 / 0.08);
+  --pn-shadow: var(--pn-shadow-float);
 
   /* Diverging stance scale, 1 (low) to 5 (high), with text colors for cells. */
   --pn-stance-1: #e6a59a;
@@ -85,7 +115,7 @@
   --pn-stance-ink-4: #1e3654;
   --pn-stance-ink-5: #142e50;
 
-  /* Participant series, assigned by panel position. */
+  /* Participant series, assigned by panel position. Markers only, never text. */
   --pn-series-1: #315f9d;
   --pn-series-2: #715296;
   --pn-series-3: #28796b;
@@ -96,16 +126,31 @@
 
   --pn-radius: 0px;
   --pn-radius-pill: 0px;
-  --pn-space-1: calc(5px * var(--pn-scale));
-  --pn-space-2: calc(10px * var(--pn-scale));
-  --pn-space-3: calc(15px * var(--pn-scale));
-  --pn-space-4: calc(20px * var(--pn-scale));
-  --pn-space-5: calc(30px * var(--pn-scale));
-  --pn-space-6: calc(40px * var(--pn-scale));
-  --pn-topbar-height: calc(60px * var(--pn-scale));
-  --pn-sidebar-width: calc(256px * var(--pn-scale));
+  --pn-space-1: calc(4px * var(--pn-scale));
+  --pn-space-2: calc(8px * var(--pn-scale));
+  --pn-space-3: calc(12px * var(--pn-scale));
+  --pn-space-4: calc(16px * var(--pn-scale));
+  --pn-space-5: calc(24px * var(--pn-scale));
+  --pn-space-6: calc(32px * var(--pn-scale));
+  --pn-space-7: calc(48px * var(--pn-scale));
   --pn-control-height: calc(40px * var(--pn-scale));
+  --pn-control-height-sm: calc(32px * var(--pn-scale));
+  --pn-control-height-lg: calc(48px * var(--pn-scale));
+  --pn-topbar-height: calc(60px * var(--pn-scale));
+  --pn-sidebar-width: 232px;
+  --pn-rail-width: 64px;
+  --pn-nav-width: clamp(240px, 15vw, 320px);
+  --pn-evidence-width: clamp(360px, 26vw, 560px);
+  --pn-page-max: 1440px;
+  --pn-page-pad: var(--pn-space-6);
+
   --pn-ease: cubic-bezier(0.2, 0, 0, 1);
+  --pn-dur-1: 120ms;
+  --pn-dur-2: 180ms;
+  --pn-dur-3: 280ms;
+  --pn-march: 900ms;
+  --pn-hatch: repeating-linear-gradient(135deg, var(--pn-own-panel) 0 2px, transparent 2px 5px);
+  --pn-hatch-soft: repeating-linear-gradient(135deg, var(--pn-border) 0 2px, transparent 2px 5px);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -113,27 +158,33 @@
     color-scheme: dark;
     --pn-bg: #000000;
     --pn-surface: #000000;
-    --pn-surface-muted: #0d0d0d;
-    --pn-surface-raised: #141414;
-    --pn-border: #292929;
-    --pn-border-strong: #595959;
-    --pn-text: #f5f5f5;
-    --pn-text-muted: #a1a1a1;
-    --pn-text-faint: #a1a1a1;
-    --pn-accent: #87b9ff;
-    --pn-accent-soft: #12233b;
-    --pn-signal: #ff8272;
-    --pn-signal-soft: #311711;
-    --pn-ok: #78d6a1;
-    --pn-ok-soft: #10281b;
-    --pn-warn: #efc471;
-    --pn-warn-soft: #2d220e;
-    --pn-danger: #ff8793;
-    --pn-danger-soft: #33141a;
-    --pn-hl: #14253a;
-    --pn-hl-on: #25466b;
+    --pn-surface-muted: #0f1012;
+    --pn-surface-raised: #16171a;
+    --pn-well: #1a1b1e;
+    --pn-border: #2a2c30;
+    --pn-border-strong: #5d626b;
+    --pn-text: #f2f3f5;
+    --pn-text-muted: #a9adb4;
+    --pn-text-faint: #9a9fa7;
     --pn-on-strong: #000000;
-    --pn-page-ground: #ffffff;
+    --pn-veil: rgb(0 0 0 / 0.6);
+    --pn-accent: #8dbdff;
+    --pn-accent-soft: #0f2138;
+    --pn-signal: #ff8b79;
+    --pn-signal-soft: #2e1511;
+    --pn-ok: #7cd9a5;
+    --pn-ok-soft: #0e2619;
+    --pn-warn: #f0c674;
+    --pn-warn-soft: #2b210d;
+    --pn-danger: #ff8c9a;
+    --pn-danger-soft: #311319;
+    --pn-hl: #13253c;
+    --pn-hl-on: #24466e;
+    --pn-own-you: #f2f3f5;
+    --pn-own-panel: #80858e;
+    --pn-own-source: #f2f3f5;
+    --pn-shadow-float: 0 18px 48px rgb(0 0 0 / 0.7);
+    --pn-shadow-page: none;
     --pn-stance-1: #69382f;
     --pn-stance-2: #3b2624;
     --pn-stance-3: #252525;
@@ -151,7 +202,8 @@
     --pn-series-5: #ed9fc9;
     --pn-series-6: #c0d681;
     --pn-series-0: #a1a1a1;
-    --pn-shadow: 0 18px 48px rgba(0, 0, 0, 0.7);
+    --pn-hatch: repeating-linear-gradient(135deg, var(--pn-own-panel) 0 2px, transparent 2px 5px);
+    --pn-hatch-soft: repeating-linear-gradient(135deg, var(--pn-border) 0 2px, transparent 2px 5px);
   }
 }
 
@@ -159,27 +211,33 @@
   color-scheme: dark;
   --pn-bg: #000000;
   --pn-surface: #000000;
-  --pn-surface-muted: #0d0d0d;
-  --pn-surface-raised: #141414;
-  --pn-border: #292929;
-  --pn-border-strong: #595959;
-  --pn-text: #f5f5f5;
-  --pn-text-muted: #a1a1a1;
-  --pn-text-faint: #a1a1a1;
-  --pn-accent: #87b9ff;
-  --pn-accent-soft: #12233b;
-  --pn-signal: #ff8272;
-  --pn-signal-soft: #311711;
-  --pn-ok: #78d6a1;
-  --pn-ok-soft: #10281b;
-  --pn-warn: #efc471;
-  --pn-warn-soft: #2d220e;
-  --pn-danger: #ff8793;
-  --pn-danger-soft: #33141a;
-  --pn-hl: #14253a;
-  --pn-hl-on: #25466b;
+  --pn-surface-muted: #0f1012;
+  --pn-surface-raised: #16171a;
+  --pn-well: #1a1b1e;
+  --pn-border: #2a2c30;
+  --pn-border-strong: #5d626b;
+  --pn-text: #f2f3f5;
+  --pn-text-muted: #a9adb4;
+  --pn-text-faint: #9a9fa7;
   --pn-on-strong: #000000;
-  --pn-page-ground: #ffffff;
+  --pn-veil: rgb(0 0 0 / 0.6);
+  --pn-accent: #8dbdff;
+  --pn-accent-soft: #0f2138;
+  --pn-signal: #ff8b79;
+  --pn-signal-soft: #2e1511;
+  --pn-ok: #7cd9a5;
+  --pn-ok-soft: #0e2619;
+  --pn-warn: #f0c674;
+  --pn-warn-soft: #2b210d;
+  --pn-danger: #ff8c9a;
+  --pn-danger-soft: #311319;
+  --pn-hl: #13253c;
+  --pn-hl-on: #24466e;
+  --pn-own-you: #f2f3f5;
+  --pn-own-panel: #80858e;
+  --pn-own-source: #f2f3f5;
+  --pn-shadow-float: 0 18px 48px rgb(0 0 0 / 0.7);
+  --pn-shadow-page: none;
   --pn-stance-1: #69382f;
   --pn-stance-2: #3b2624;
   --pn-stance-3: #252525;
@@ -197,23 +255,32 @@
   --pn-series-5: #ed9fc9;
   --pn-series-6: #c0d681;
   --pn-series-0: #a1a1a1;
-  --pn-shadow: 0 18px 48px rgba(0, 0, 0, 0.7);
+  --pn-hatch: repeating-linear-gradient(135deg, var(--pn-own-panel) 0 2px, transparent 2px 5px);
+  --pn-hatch-soft: repeating-linear-gradient(135deg, var(--pn-border) 0 2px, transparent 2px 5px);
 }
 
-/* A PDF page is white in every theme, so what is painted on it takes the light
+/* Touch targets grow to 44px. */
+@media (pointer: coarse) {
+  :root {
+    --pn-control-height: calc(44px * var(--pn-scale));
+  }
+}
+
+/* A PDF page is white in every theme, so what is painted on it takes the page
    values even on a dark screen. */
 .pn-pdf-island {
   color-scheme: light;
-  --pn-accent: #1756a9;
-  --pn-accent-soft: #e8f0fb;
-  --pn-signal: #ae3023;
-  --pn-signal-soft: #fbe9e5;
-  --pn-warn: #805600;
-  --pn-warn-soft: #fff3d7;
-  --pn-danger: #ae2737;
-  --pn-danger-soft: #fce8ec;
-  --pn-hl: #dceaff;
-  --pn-hl-on: #bbd7ff;
+  --pn-accent: var(--pn-page-accent);
+  --pn-accent-soft: #e6eefa;
+  --pn-signal: var(--pn-page-signal);
+  --pn-signal-soft: #fcebe7;
+  --pn-ok: var(--pn-page-ok);
+  --pn-warn: var(--pn-page-warn);
+  --pn-warn-soft: #fdf1d8;
+  --pn-danger: var(--pn-page-danger);
+  --pn-danger-soft: #fbe7eb;
+  --pn-hl: var(--pn-page-hl);
+  --pn-hl-on: var(--pn-page-hl-on);
 }
 
 *,
@@ -251,9 +318,8 @@ h4 {
 h1,
 h2 {
   font-family: var(--pn-font-display);
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  font-optical-sizing: auto;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 
 p {
@@ -287,20 +353,81 @@ code {
   padding: 1px 4px;
 }
 
+/* The source's own words: Newsreader, and nothing else is set in it. `.pn-read`
+   is the v1 name for the same thing. */
+.pn-source,
 .pn-read {
-  font-family: var(--pn-font-read);
-  font-size: var(--pn-read-size);
-  line-height: var(--pn-read-lead);
-  max-width: var(--pn-reading-measure);
+  font-family: var(--pn-font-source);
+  font-size: var(--pn-text-source);
+  line-height: var(--pn-source-lead);
+  max-width: var(--pn-source-measure);
   font-optical-sizing: auto;
+}
+
+/* Long prose written by the panel or by you: Geist at reading size. */
+.pn-prose {
+  font-family: var(--pn-font);
+  font-size: var(--pn-text-read);
+  line-height: var(--pn-read-lead);
+  max-width: var(--pn-read-measure);
 }
 
 .pn-label {
   font-size: var(--pn-label-size);
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.4;
   color: var(--pn-text-faint);
+}
+
+.pn-section-rule {
+  padding-bottom: var(--pn-space-2);
+  border-bottom: var(--pn-rule-section) solid var(--pn-text);
+}
+
+/* Authorship rules (spec section 0). POwn renders these; plain blocks may use
+   the classes directly. */
+.pn-own--source,
+.pn-own--panel,
+.pn-own--you {
+  position: relative;
+  padding-left: calc(var(--pn-rule-own) + var(--pn-space-3));
+}
+
+.pn-own--source::before,
+.pn-own--panel::before,
+.pn-own--you::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--pn-rule-own);
+}
+
+.pn-own--source::before {
+  width: 4px;
+  border-left: 1px solid var(--pn-own-source);
+  border-right: 1px solid var(--pn-own-source);
+}
+
+.pn-own--panel::before {
+  background: var(--pn-hatch);
+}
+
+.pn-own--you::before {
+  background: var(--pn-own-you);
+}
+
+/* The one looping animation: the hatch of a running stage moves. */
+.pn-march {
+  background-image: var(--pn-hatch);
+  background-size: 7.07px 7.07px;
+  animation: pn-march var(--pn-march) linear infinite;
+}
+
+@keyframes pn-march {
+  to {
+    background-position: 7.07px 0;
+  }
 }
 
 .pn-muted {
@@ -329,17 +456,16 @@ code {
 .pn-table th {
   text-align: left;
   font-size: var(--pn-label-size);
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--pn-text-faint);
-  padding: 12px 14px;
+  padding: var(--pn-space-3) var(--pn-space-3);
   border-bottom: 1px solid var(--pn-border-strong);
   white-space: nowrap;
 }
 
 .pn-table td {
-  padding: 14px;
+  padding: var(--pn-space-3);
   border-bottom: 1px solid var(--pn-border);
   vertical-align: top;
 }
@@ -350,6 +476,44 @@ code {
 
 .pn-table tr.is-link:hover td {
   background: var(--pn-surface-muted);
+}
+
+/* At phone width a stacked table shows one card per row; cells carry their
+   column name in data-label. */
+@media (max-width: 600px) {
+  .pn-table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .pn-table--stack,
+  .pn-table--stack tbody,
+  .pn-table--stack tr,
+  .pn-table--stack td {
+    display: block;
+    width: 100%;
+  }
+
+  .pn-table--stack tr {
+    padding: var(--pn-space-3) 0;
+    border-bottom: 1px solid var(--pn-border);
+  }
+
+  .pn-table--stack td {
+    padding: var(--pn-space-1) 0;
+    border: 0;
+  }
+
+  .pn-table--stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--pn-label-size);
+    font-weight: 600;
+    color: var(--pn-text-faint);
+  }
 }
 
 .pn-scroll-x {
@@ -366,6 +530,10 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pn-march {
+    animation: none;
+  }
+
   *,
   *::before,
   *::after {

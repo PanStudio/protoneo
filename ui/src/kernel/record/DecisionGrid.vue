@@ -84,8 +84,7 @@ td {
 thead th {
   font-size: var(--pn-text-xs);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--pn-text-faint);
   border-bottom: 1px solid var(--pn-border-strong);
 }

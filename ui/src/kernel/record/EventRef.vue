@@ -88,19 +88,28 @@ onBeforeUnmount(close)
   display: inline;
 }
 
+/* Event ids in prose read as chips, so references never look like body text. */
 .link {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 0 4px;
   border: 0;
-  padding: 0 1px;
-  background: none;
+  background: var(--pn-accent-soft);
   color: var(--pn-accent);
-  font: 500 0.82em var(--pn-font-mono);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
+  font: 500 max(13px, 0.8em) / 1.35 var(--pn-font-mono);
+  font-style: normal;
+  vertical-align: 0.05em;
+  white-space: nowrap;
   cursor: pointer;
 }
 
+.link:hover,
+.link[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1px var(--pn-accent);
+}
+
 .link.unknown {
+  background: var(--pn-surface-muted);
   color: var(--pn-text-faint);
 }
 
@@ -115,8 +124,8 @@ onBeforeUnmount(close)
   gap: 14px;
   padding: 14px;
   background: var(--pn-surface-raised);
-  border: 1px solid var(--pn-border-strong);
-  box-shadow: var(--pn-shadow);
+  border: 1px solid var(--pn-border);
+  box-shadow: var(--pn-shadow-float);
   font-family: var(--pn-font);
   font-size: var(--pn-text-sm);
   font-style: normal;

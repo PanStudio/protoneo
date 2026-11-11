@@ -81,7 +81,7 @@ onBeforeUnmount(() => timer && clearInterval(timer))
 .actions select { width: auto; }
 .links { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 16px; border: 1px solid var(--pn-border); background: var(--pn-surface); }
 .links div { display: flex; flex-direction: column; min-width: 0; }
-.links small { text-transform: uppercase; font: 500 var(--pn-text-xs) var(--pn-font-mono); color: var(--pn-text-faint); }
+.links small { font: 500 var(--pn-text-xs) var(--pn-font-mono); color: var(--pn-text-faint); }
 .links a, .links span { overflow-wrap: anywhere; }
 .score-head { border-bottom: 1px solid var(--pn-border); }
 .error { color: var(--pn-danger); }

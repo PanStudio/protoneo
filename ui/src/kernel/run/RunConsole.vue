@@ -233,7 +233,6 @@ function selectEvent(eventId: string): void {
 }
 
 .phase::first-letter {
-  text-transform: uppercase;
 }
 
 .grow {

@@ -96,7 +96,6 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
 
 .kind {
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--pn-text);
 }

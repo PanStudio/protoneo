@@ -49,9 +49,9 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--pn-space-2);
   height: var(--pn-control-height);
-  padding: 0 16px;
+  padding: 0 var(--pn-space-4);
   border: 1px solid var(--pn-border-strong);
   border-radius: var(--pn-radius);
   background: var(--pn-surface);
@@ -61,17 +61,22 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
   cursor: pointer;
   text-decoration: none;
   transition:
-    background 120ms var(--pn-ease),
-    color 120ms var(--pn-ease);
+    background var(--pn-dur-1) var(--pn-ease),
+    border-color var(--pn-dur-1) var(--pn-ease),
+    color var(--pn-dur-1) var(--pn-ease);
 }
 
 .pn-btn:hover:not(:disabled) {
+  border-color: var(--pn-text);
   background: var(--pn-surface-muted);
   text-decoration: none;
 }
 
+/* Disabled stays legible: say why next to the control, not by fading it out. */
 .pn-btn:disabled {
-  opacity: 0.45;
+  border-color: var(--pn-border);
+  background: var(--pn-surface-muted);
+  color: var(--pn-text-faint);
   cursor: not-allowed;
 }
 
@@ -86,6 +91,12 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
   border-color: var(--pn-text-muted);
 }
 
+.pn-btn--primary:disabled {
+  border-color: var(--pn-border);
+  background: var(--pn-surface-muted);
+  color: var(--pn-text-faint);
+}
+
 .pn-btn--ghost {
   border-color: transparent;
   background: transparent;
@@ -93,7 +104,13 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
 }
 
 .pn-btn--ghost:hover:not(:disabled) {
+  border-color: transparent;
   color: var(--pn-text);
+}
+
+.pn-btn--ghost:disabled {
+  border-color: transparent;
+  background: transparent;
 }
 
 .pn-btn--danger {
@@ -102,18 +119,19 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
 }
 
 .pn-btn--danger:hover:not(:disabled) {
+  border-color: var(--pn-danger);
   background: var(--pn-danger-soft);
 }
 
 .pn-btn--sm {
-  height: calc(34px * var(--pn-scale));
-  padding: 0 12px;
+  height: var(--pn-control-height-sm);
+  padding: 0 var(--pn-space-3);
   font-size: var(--pn-text-sm);
 }
 
 .pn-btn--lg {
-  height: calc(48px * var(--pn-scale));
-  padding: 0 22px;
+  height: var(--pn-control-height-lg);
+  padding: 0 var(--pn-space-5);
   font-size: var(--pn-text-lg);
 }
 

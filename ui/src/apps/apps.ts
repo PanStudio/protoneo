@@ -2,6 +2,7 @@
 // it with the manifests the server returns from GET /api/v1/apps; an app shows
 // in navigation only when the server serves it. Route components are lazy.
 import type { AppRegistry } from '../kernel/shell/registry'
+import { useQueueStore } from './review/queue/store'
 
 export const apps: AppRegistry = [
   {
@@ -9,10 +10,11 @@ export const apps: AppRegistry = [
     navLabel: 'Review',
     icon: 'document',
     links: [
-      { label: 'Queue', to: '/review', icon: 'runs' },
-      { label: 'New review', to: '/review/new', icon: 'plus' },
+      { label: 'Papers', to: '/review', icon: 'document', badge: async () => (await useQueueStore().overview()).needs_you.length },
       { label: 'Programs', to: '/review/programs', icon: 'program' },
+      { label: 'Batches', to: '/review/batches', icon: 'copy' },
     ],
+    sourceNoun: 'paper',
     home: () => import('./review/ReviewHomePanel.vue'),
     routes: [
       { path: '/review', name: 'review-queue', component: () => import('./review/queue/QueuePage.vue') },
@@ -48,8 +50,9 @@ export const apps: AppRegistry = [
         name: 'review-job',
         component: () => import('./review/JobPage.vue'),
         props: (route) => ({ jobId: String(route.params.jobId) }),
+        meta: { workspace: true },
       },
-      { path: '/review/submissions/:submissionId', name: 'review-submission', component: () => import('./review/desk/SubmissionPage.vue'), props: (route) => ({ submissionId: String(route.params.submissionId) }) },
+      { path: '/review/submissions/:submissionId', name: 'review-submission', component: () => import('./review/desk/SubmissionPage.vue'), props: (route) => ({ submissionId: String(route.params.submissionId) }), meta: { workspace: true } },
     ],
   },
   {
@@ -58,7 +61,6 @@ export const apps: AppRegistry = [
     icon: 'edit',
     links: [
       { label: 'Sessions', to: '/write', icon: 'edit' },
-      { label: 'New session', to: '/write/new', icon: 'plus' },
     ],
     home: () => import('./write/WriteHomePanel.vue'),
     routes: [
@@ -78,7 +80,6 @@ export const apps: AppRegistry = [
     icon: 'scale',
     links: [
       { label: 'Decisions', to: '/decision', icon: 'scale' },
-      { label: 'New decision', to: '/decision/new', icon: 'plus' },
     ],
     home: () => import('./decision/DecisionHomePanel.vue'),
     routes: [

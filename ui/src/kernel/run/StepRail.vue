@@ -89,7 +89,6 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
 }
 
 .head b::first-letter {
-  text-transform: uppercase;
 }
 
 .n {

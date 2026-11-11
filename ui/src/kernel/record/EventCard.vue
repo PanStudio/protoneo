@@ -1,9 +1,13 @@
 <script setup lang="ts">
 // One ledger event, readable: who said what, of what kind, with its quotes
-// and their verification. Quotes open their span in the source pane.
+// and their check. The block carries its writer's ink (hatched for a model,
+// solid for a person); the series dot marks the seat. Quotes open their span.
 import { computed } from 'vue'
 import type { LedgerEntry } from '../run/adapters'
+import POwn from '../ui/POwn.vue'
 import { useRecord } from './context'
+import PCite from './PCite.vue'
+import { unsupportedNumbers } from './verify'
 import VerifyMark from './VerifyMark.vue'
 
 const props = defineProps<{ entry: LedgerEntry; compact?: boolean }>()
@@ -26,39 +30,42 @@ const who = computed(() => record?.roster.label(props.entry.speaker) ?? props.en
 const color = computed(() => record?.roster.color(props.entry.speaker) ?? 'var(--pn-text-faint)')
 const tags = computed(() => props.entry.tags.filter((t) => t !== 'synthesis'))
 const value = computed(() => (props.entry.value === null || props.entry.value === undefined ? null : String(props.entry.value)))
+const human = computed(() => record?.roster.human?.(props.entry.speaker) ?? false)
+const numbers = computed(() => unsupportedNumbers(props.entry.ext))
 </script>
 
 <template>
-  <article :class="['event', { compact, invalid: entry.valid === false }]">
+  <POwn :by="human ? 'you' : 'panel'" :label="who" bare :class="['event', { compact, invalid: entry.valid === false }]">
     <header class="head">
-      <span class="dot" :style="{ background: color }" />
-      <b :style="{ color }">{{ who }}</b>
+      <span class="dot" :style="{ background: color }" aria-hidden="true" />
+      <b>{{ who }}</b>
       <span class="pn-faint">{{ kind }}<template v-if="entry.criterionId"> · {{ entry.criterionId.replace(/_/g, ' ') }}</template></span>
       <span v-if="value !== null" class="value pn-mono">{{ value }}</span>
       <span class="id pn-mono">{{ entry.eventId }}</span>
     </header>
     <p class="text">{{ entry.text }}</p>
-    <div v-if="tags.length || entry.valid === false" class="tags">
+    <div v-if="tags.length || entry.valid === false || numbers.length" class="tags">
+      <span v-if="entry.valid === false" class="tag bad">Withdrawn</span>
+      <VerifyMark v-if="numbers.length" status="partially_verified" :numbers="numbers" />
       <span v-for="t in tags" :key="t" class="tag">{{ t }}</span>
-      <span v-if="entry.valid === false" class="tag bad">withdrawn or superseded</span>
     </div>
     <ul v-if="entry.citations.length" class="cites">
       <li v-for="(c, i) in entry.citations" :key="i">
-        <button type="button" class="quote" :disabled="!c.spanId || !record" @click="record?.openCitation(c, $event.currentTarget as HTMLElement)">
-          “{{ c.quote }}”
-        </button>
-        <VerifyMark :status="c.status" />
+        <PCite :quote="c.quote" :status="c.status" :citation="c" :lines="compact ? 2 : 4" />
       </li>
     </ul>
-  </article>
+  </POwn>
 </template>
 
 <style scoped>
 .event {
+  font-size: var(--pn-text-sm);
+}
+
+.event :deep(.body) {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: var(--pn-text-sm);
 }
 
 .head {
@@ -91,7 +98,7 @@ const value = computed(() => (props.entry.value === null || props.entry.value ==
 }
 
 .invalid .text {
-  color: var(--pn-text-faint);
+  color: var(--pn-text-muted);
   text-decoration: line-through;
 }
 
@@ -122,32 +129,6 @@ const value = computed(() => (props.entry.value === null || props.entry.value ==
   gap: 4px;
 }
 
-.cites li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.quote {
-  flex: 1;
-  text-align: left;
-  border: 0;
-  border-left: 2px solid var(--pn-border);
-  padding: 1px 0 1px 8px;
-  background: none;
-  color: var(--pn-text);
-  font: italic 400 var(--pn-read-size)/1.5 var(--pn-font-read);
-  cursor: pointer;
-}
-
-.quote:hover:not(:disabled) {
-  border-left-color: var(--pn-accent);
-  color: var(--pn-accent);
-}
-
-.quote:disabled {
-  cursor: default;
-}
 
 .compact .text {
   display: -webkit-box;

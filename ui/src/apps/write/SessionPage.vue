@@ -135,6 +135,6 @@ onBeforeUnmount(() => write.stopFollowing())
 .turn-body small { color: var(--pn-text-faint); font-size: var(--pn-text-xs); }
 .turn-row :deep(.pn-status) { grid-column: 2; justify-self: start; }
 .origin { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-top: 1px solid var(--pn-border); overflow-wrap: anywhere; }
-.origin small { color: var(--pn-text-faint); text-transform: uppercase; font: var(--pn-text-xs) var(--pn-font-mono); }
+.origin small { color: var(--pn-text-faint); font: var(--pn-text-xs) var(--pn-font-mono); }
 @media (max-width: 960px) { .main { padding: 20px 16px 32px; } .history { border-left: 0; border-top: 1px solid var(--pn-border); } }
 </style>

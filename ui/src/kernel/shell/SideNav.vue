@@ -1,145 +1,121 @@
 <script setup lang="ts">
+// The sidebar lists places only (spec 08, section 4): Home, each app's places,
+// then the platform. "New …" actions live in page headers. One link may carry a
+// badge: the count of items waiting for you. The foot holds readiness and the
+// theme toggle. As a rail it shows icons only, with names in tooltips.
+import { computed, onMounted, shallowRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { nodesOf } from '../settings/adapters'
+import { useSystemStore } from '../stores/system'
 import { useThemeStore } from '../stores/theme'
 import PIcon from '../ui/PIcon.vue'
-import type { NavApp } from './registry'
+import type { AppNavLink, NavApp } from './registry'
 import ProtoNeoMark from './ProtoNeoMark.vue'
 
-defineProps<{ apps: readonly NavApp[] }>()
-defineEmits<{ navigate: [] }>()
+const props = defineProps<{ apps: readonly NavApp[]; rail?: boolean }>()
+defineEmits<{ navigate: []; toggleRail: [] }>()
 const theme = useThemeStore()
+const system = useSystemStore()
+const route = useRoute()
 
-const kernelLinks = [
+const platform: AppNavLink[] = [
   { label: 'Runs', to: '/runs', icon: 'runs' },
   { label: 'Sources', to: '/sources', icon: 'source' },
+  { label: 'Settings', to: '/settings', icon: 'settings' },
 ]
+const groups = computed(() => [
+  ...props.apps.map((a) => ({ key: a.name, label: a.label, links: a.links.length ? a.links : a.to ? [{ label: a.label, to: a.to, icon: a.icon }] : [] })),
+  { key: 'platform', label: 'Platform', links: platform },
+])
+
+const badges = shallowRef<Record<string, number | null>>({})
+let lastBadges = 0
+async function loadBadges(force = false): Promise<void> {
+  if (!force && Date.now() - lastBadges < 15000) return
+  lastBadges = Date.now()
+  const hooked = props.apps.flatMap((a) => a.links).filter((l) => l.badge)
+  const counts = await Promise.all(hooked.map((l) => l.badge!().catch(() => null)))
+  badges.value = Object.fromEntries(hooked.map((l, i) => [l.to, counts[i] ?? null]))
+}
+watch(() => props.apps, () => void loadBadges(true))
+watch(() => route.fullPath, () => void loadBadges())
+
+const ready = computed(() => {
+  if (system.status === 'idle' || system.status === 'loading') return { tone: 'idle', text: 'Checking setup' }
+  if (system.status === 'error') return { tone: 'bad', text: 'Setup not readable' }
+  const gateway = system.health?.gateway.state
+  if (gateway === 'unreachable' || !system.lineup) return { tone: 'bad', text: 'Needs attention' }
+  const n = nodesOf(system.lineup).length
+  return { tone: gateway === 'degraded' ? 'warn' : 'ok', text: `Ready · ${n} ${n === 1 ? 'node' : 'nodes'}` }
+})
+
+onMounted(() => {
+  if (system.status === 'idle') void system.load()
+  void loadBadges(true)
+})
+
+// The deepest link containing the current path is the active place.
+const active = computed(() => {
+  const path = route.path
+  let best = ''
+  for (const g of groups.value)
+    for (const l of g.links) if ((path === l.to || path.startsWith(l.to + '/')) && l.to.length > best.length) best = l.to
+  return best
+})
+
+const themeLabel = computed(() => (theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'))
+const compact = computed(() => props.rail === true)
 </script>
 
 <template>
-  <nav class="side" aria-label="Main">
-    <RouterLink to="/" class="brand" @click="$emit('navigate')">
-      <ProtoNeoMark />
-      <span>ProtoNeo</span>
-    </RouterLink>
-
-    <div class="group">
-      <RouterLink to="/" class="item" exact-active-class="is-active" @click="$emit('navigate')"><PIcon name="home" />Home</RouterLink>
+  <nav :class="['side', { rail: compact }]" aria-label="Main">
+    <div class="top">
+      <RouterLink to="/" class="brand" :title="compact ? 'ProtoNeo home' : undefined" @click="$emit('navigate')">
+        <ProtoNeoMark />
+        <span class="name">ProtoNeo</span>
+      </RouterLink>
+      <button
+        type="button"
+        class="collapse"
+        :aria-label="compact ? 'Expand the sidebar' : 'Collapse the sidebar'"
+        :title="compact ? 'Expand the sidebar' : 'Collapse the sidebar'"
+        @click="$emit('toggleRail')"
+      >
+        <PIcon :name="compact ? 'right' : 'left'" :size="16" />
+      </button>
     </div>
 
-    <template v-for="app in apps" :key="app.name">
-      <div class="group">
-        <div class="pn-label heading">{{ app.label }}</div>
-        <template v-if="app.links.length">
-          <RouterLink
-            v-for="link in app.links"
-            :key="link.to"
-            :to="link.to"
-            class="item"
-            active-class="is-active"
-            @click="$emit('navigate')"
-          >
-            <PIcon :name="link.icon" />{{ link.label }}
-          </RouterLink>
-        </template>
-        <RouterLink v-else-if="app.to" :to="app.to" class="item" active-class="is-active" @click="$emit('navigate')">
-          <PIcon :name="app.icon" />{{ app.label }}
-        </RouterLink>
-      </div>
-    </template>
-
     <div class="group">
-      <div class="pn-label heading">Platform</div>
+      <RouterLink to="/" class="item" exact-active-class="is-active" :title="compact ? 'Home' : undefined" @click="$emit('navigate')">
+        <PIcon name="home" /><span class="name">Home</span>
+      </RouterLink>
+    </div>
+
+    <div v-for="g in groups" :key="g.key" class="group">
+      <div class="pn-label heading">{{ g.label }}</div>
       <RouterLink
-        v-for="link in kernelLinks"
+        v-for="link in g.links"
         :key="link.to"
         :to="link.to"
-        class="item"
-        active-class="is-active"
+        :class="['item', { 'is-active': active === link.to }]"
+        :aria-current="active === link.to ? 'page' : undefined"
+        :title="compact ? link.label : undefined"
         @click="$emit('navigate')"
       >
-        <PIcon :name="link.icon" />{{ link.label }}
-      </RouterLink>
-      <RouterLink to="/settings" class="item" active-class="is-active" @click="$emit('navigate')">
-        <PIcon name="settings" />Settings
+        <PIcon :name="link.icon" /><span class="name">{{ link.label }}</span>
+        <span v-if="badges[link.to]" class="badge pn-num" :aria-label="`${badges[link.to]} waiting for you`">{{ badges[link.to] }}</span>
       </RouterLink>
     </div>
 
     <div class="foot">
-      <button type="button" class="item" @click="theme.toggle()">
-        <PIcon :name="theme.isDark() ? 'sun' : 'moon'" />{{ theme.isDark() ? 'Light theme' : 'Dark theme' }}
+      <RouterLink :to="{ name: 'settings' }" class="ready" :title="ready.text" :aria-label="`${ready.text}. Open settings`" @click="$emit('navigate')">
+        <span :class="['dot', `is-${ready.tone}`]" aria-hidden="true" /><span class="name">{{ ready.text }}</span>
+      </RouterLink>
+      <button type="button" class="theme" :aria-label="themeLabel" :title="themeLabel" @click="theme.toggle()">
+        <PIcon :name="theme.isDark() ? 'sun' : 'moon'" :size="16" />
       </button>
     </div>
   </nav>
 </template>
 
-<style scoped>
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  height: 100%;
-  padding: 24px 16px 18px;
-  overflow-y: auto;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 8px;
-  font-weight: 600;
-  font-size: var(--pn-text-lg);
-  letter-spacing: -0.01em;
-  color: var(--pn-text);
-  text-decoration: none;
-}
-
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.heading {
-  padding: 0 8px 6px;
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 42px;
-  padding: 0 12px;
-  border: 0;
-  background: none;
-  color: var(--pn-text-muted);
-  font: 400 var(--pn-text-md) var(--pn-font);
-  text-decoration: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.item:hover {
-  color: var(--pn-text);
-  background: var(--pn-surface-muted);
-  text-decoration: none;
-}
-
-.item.is-active {
-  color: var(--pn-text);
-  font-weight: 600;
-  background: var(--pn-surface-muted);
-  box-shadow: inset 2px 0 0 var(--pn-text);
-}
-
-.foot {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.faint {
-  color: var(--pn-text-faint);
-  font-size: var(--pn-text-sm);
-}
-</style>
+<style scoped src="./side-nav.css"></style>
