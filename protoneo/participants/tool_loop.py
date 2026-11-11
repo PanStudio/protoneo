@@ -91,6 +91,10 @@ class Transcript:
             }
         )
 
+    def record_source(self, coverage: dict[str, Any]) -> None:
+        """The source mode and how much of the source the prompt carried (§8.4)."""
+        self.entries.append({"type": "source", **coverage})
+
     def record_attempt(self, attempt: int, violations: Sequence[str], error: str | None) -> None:
         verdict = "error" if error else ("rejected" if violations else "accepted")
         self.entries.append(

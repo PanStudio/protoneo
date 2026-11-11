@@ -227,6 +227,7 @@ class _Turn:
             max_tokens=ctx.participant.inference.max_tokens,
             tool_calling=self.info.tool_calling and ctx.store is not None, model_info=self.info,
         )  # fmt: skip
+        self.transcript.record_source(self.source_plan.coverage())
         user = render_user(self.req, self.view, ctx.spec, self.contract, self.source_plan.text)
         return RenderedPrompt(system=system, user=user)
 

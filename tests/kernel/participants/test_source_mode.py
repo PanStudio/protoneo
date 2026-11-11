@@ -108,3 +108,22 @@ async def test_retrieval_turn_reads_and_cites_a_span_not_in_its_prompt(
     assert out.status == "accepted", out.violations
     assert out.events[0].verification == "verified"
     assert out.events[0].citations[0].span_id == target.span_id
+
+
+def test_pack_shows_tables_first_and_names_the_sections_left_out() -> None:
+    table = "| node | runtime |\n| --- | --- |\n| a | 12 |"
+    spans = [
+        *_spans(),
+        Span(source_id="src1", span_id="src1:00042", seq=42, kind="heading", text="# Results"),
+        Span(source_id="src1", span_id="src1:00043", seq=43, kind="table", text=table),
+    ]
+    plan = choose_source_mode(
+        spans, query="checkpoint latency burst buffer", context_window=2_000,
+        overhead_tokens=200, max_tokens=500, tool_calling=False,
+    )  # fmt: skip
+    assert plan.mode == "pack"
+    assert "⟦s:43⟧ | node | runtime |" in plan.text
+    assert "⟦s:22⟧ Checkpoint latency fell" in plan.text
+    assert "Sections with no span shown: Intro." in plan.text
+    assert plan.coverage()["sections_omitted"] == ["Intro"]
+    assert plan.spans_shown < plan.spans_total == 42

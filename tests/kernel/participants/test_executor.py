@@ -78,7 +78,7 @@ async def test_accepted_first_try(
     assert call.tags["participant_id"] == "p_a" and call.tags["turn_id"] == "t_1"
     assert out.usage["total_tokens"] > 0 and out.model_served == out.model_requested
     assert json.loads(out.prompt)[0]["role"] == "system"
-    assert [e["type"] for e in json.loads(out.transcript)] == ["llm_call", "attempt"]
+    assert [e["type"] for e in json.loads(out.transcript)] == ["source", "llm_call", "attempt"]
 
     rows = out.to_ledger_rows(start_seq=3, run_id="r1")
     assert [r.event_id for r in rows] == ["e3", "e4"]
