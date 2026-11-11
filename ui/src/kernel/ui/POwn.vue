@@ -9,7 +9,7 @@ export type OwnBy = 'source' | 'panel' | 'you'
 const props = withDefaults(
   defineProps<{
     by: OwnBy
-    /** Header text, e.g. "Panel draft" or "Yours · edited". Defaults per author. */
+    /** Header text, e.g. "Panel draft" or "Yours · edited". Defaults per owner. */
     label?: string
     /** Mono detail after the label: a span id, a model, a time. */
     meta?: string

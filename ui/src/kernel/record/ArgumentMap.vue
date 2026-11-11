@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// The ledger as an argument map. Shape says what an event is, color who said
-// it, a hollow mark that its quotes failed verification, a faded mark that
-// a later event withdrew or superseded it.
+// The ledger as an argument map. Shape says what an event is, the series
+// color who said it, a hollow mark that its quote is not in the source, a
+// struck mark that a later event withdrew or superseded it. The legend is
+// always shown.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { LedgerEntry } from '../run/adapters'
 import type { Roster } from '../run/display'
@@ -54,16 +55,30 @@ function hollow(n: MapNode): boolean {
 
 function tip(n: MapNode): string {
   const e = n.entry
-  return `${e.eventId} · ${props.roster.label(e.speaker)} · ${e.kind}${e.criterionId ? ` on ${e.criterionId}` : ''}\n${e.text.slice(0, 200)}`
+  const state = [e.valid === false ? 'Withdrawn' : null, hollow(n) ? 'Quote not in the source' : null].filter(Boolean).join(', ')
+  return `${e.eventId} · ${props.roster.label(e.speaker)} · ${e.kind}${e.criterionId ? ` on ${e.criterionId}` : ''}${state ? ` · ${state}` : ''}\n${e.text.slice(0, 200)}`
 }
+
+const LEGEND: { kind: string; label: string }[] = [
+  { kind: 'claim', label: 'Claim' },
+  { kind: 'stance', label: 'Score' },
+  { kind: 'challenge', label: 'Challenge' },
+  { kind: 'question', label: 'Question' },
+  { kind: 'answer', label: 'Answer' },
+  { kind: 'concession', label: 'Concession' },
+  { kind: 'decision', label: 'Decision or note' },
+]
+const glyph = (kind: string) => shape({ x: 9, y: 9, entry: { kind } } as unknown as MapNode)
 </script>
 
 <template>
-  <div ref="box" class="map pn-scroll-x">
+  <div ref="box" class="map">
+    <div class="pn-scroll-x">
     <svg :width="map.width" :height="map.height" role="img" aria-label="Argument map of the ledger">
       <g v-for="(lane, i) in map.lanes" :key="lane">
         <rect :x="0" :y="i * LANE_H" :width="map.width" :height="LANE_H" :class="['lane', { odd: i % 2 === 1 }]" />
-        <text :x="8" :y="i * LANE_H + LANE_H / 2" dominant-baseline="middle" class="lname" :fill="roster.color(lane)">{{ roster.short(lane) }}</text>
+        <circle :cx="11" :cy="i * LANE_H + LANE_H / 2" r="4" :fill="roster.color(lane)" />
+        <text :x="20" :y="i * LANE_H + LANE_H / 2" dominant-baseline="middle" class="lname">{{ roster.short(lane) }}</text>
       </g>
       <line :x1="LEFT" :x2="LEFT" :y1="0" :y2="map.height" class="rule" />
       <path
@@ -88,8 +103,22 @@ function tip(n: MapNode): string {
           :d="shape(n)"
           :style="{ fill: hollow(n) ? 'var(--pn-surface)' : roster.color(n.entry.speaker), stroke: roster.color(n.entry.speaker) }"
         />
+        <line v-if="n.entry.valid === false" :x1="n.x - 9" :y1="n.y + 9" :x2="n.x + 9" :y2="n.y - 9" class="strike" />
       </g>
     </svg>
+    </div>
+    <ul class="legend" aria-label="Legend">
+      <li v-for="l in LEGEND" :key="l.kind">
+        <svg width="18" height="18" aria-hidden="true"><path :d="glyph(l.kind)" class="g" /></svg>{{ l.label }}
+      </li>
+      <li><svg width="18" height="18" aria-hidden="true"><path :d="glyph('claim')" class="g hollow" /></svg>Quote not in the source</li>
+      <li>
+        <svg width="18" height="18" aria-hidden="true"><path :d="glyph('claim')" class="g off" /><line x1="0" y1="18" x2="18" y2="0" class="strike" /></svg>Withdrawn
+      </li>
+      <li><span class="ln" :style="{ background: 'var(--pn-signal)' }" />Disputes</li>
+      <li><span class="ln" :style="{ background: 'var(--pn-ok)' }" />Supports or concedes</li>
+      <li><span class="ln" :style="{ background: 'var(--pn-accent)' }" />Answers</li>
+    </ul>
   </div>
 </template>
 
@@ -113,6 +142,7 @@ svg {
 
 .lname {
   font: 600 var(--pn-text-xs) var(--pn-font);
+  fill: var(--pn-text);
 }
 
 .rule {
@@ -150,7 +180,50 @@ svg {
   stroke-width: 2.5;
 }
 
-.node.off {
-  opacity: 0.35;
+.node.off path {
+  opacity: 0.5;
+}
+
+.strike {
+  stroke: var(--pn-text);
+  stroke-width: 1.5;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pn-space-1) var(--pn-space-4);
+  margin: 0;
+  padding: var(--pn-space-2) var(--pn-space-3);
+  border-top: 1px solid var(--pn-border);
+  list-style: none;
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-muted);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pn-space-1);
+}
+
+.g {
+  fill: var(--pn-text-muted);
+  stroke: var(--pn-text-muted);
+  stroke-width: 1.5;
+}
+
+.g.hollow {
+  fill: var(--pn-surface);
+}
+
+.g.off {
+  opacity: 0.5;
+}
+
+.ln {
+  display: inline-block;
+  width: 16px;
+  height: 2px;
 }
 </style>
