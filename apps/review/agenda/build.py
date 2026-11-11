@@ -140,13 +140,35 @@ def build_agenda(
 def _lowest_case(
     ledger: LedgerState, criteria: Sequence[Criterion], rejections: Sequence[AgendaItem]
 ) -> str | None:
-    """The rejection case of the seat holding the lowest score on the first criterion it scored."""
-    if not rejections or not criteria:
+    """The rejection case of the seat whose current scores sit lowest on their scales.
+
+    Each seat scores only its own criteria (D-38), so seats compare by the mean of their
+    current stances, each placed in [0, 1] by its criterion's scale. Ties go to the lower
+    participant ID; a case from a seat with no ordered score is the fallback.
+    """
+    if not rejections:
         return None
-    rank = {r.speakers[0]: r for r in rejections}
-    held = [(ev.value, ev.speaker) for ev in ledger.events
-            if ev.kind == "stance" and ev.criterion_id == criteria[0].criterion_id
-            and ev.speaker in rank and isinstance(ev.value, int | float)]  # fmt: skip
-    if not held:
+    first_case: dict[str, str] = {}
+    for r in rejections:
+        first_case.setdefault(r.speakers[0], r.item_id)
+    means = []
+    for seat in sorted(first_case):
+        scores = _positions(ledger, criteria, seat)
+        if scores:
+            means.append((sum(scores) / len(scores), seat))
+    if not means:
         return rejections[0].item_id
-    return rank[min(held, key=lambda v: (v[0], v[1]))[1]].item_id
+    return first_case[min(means)[1]]
+
+
+def _positions(ledger: LedgerState, criteria: Sequence[Criterion], seat: str) -> list[float]:
+    out = []
+    for criterion in criteria:
+        stance = ledger.current_stance(seat, criterion.criterion_id)
+        if stance is None or stance.value is None or not criterion.scale.ordered:
+            continue
+        try:
+            out.append(criterion.scale.normalize(stance.value))
+        except ValueError:
+            continue
+    return out

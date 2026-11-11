@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,10 @@ from apps.review.agenda import build_agenda
 from apps.review.jobs import LaunchRequest, launch
 from apps.review.manifest import ReviewApp
 from protoneo.api.factory import create_app
+from protoneo.core.scale import Scale
+from protoneo.core.spec import Criterion
+from protoneo.ledger.reducer import reduce
+from protoneo.ledger.types import LedgerEvent
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.llm.types import LLMRequest
 from protoneo.runtime.context import build_context
@@ -69,3 +74,30 @@ async def test_agenda_comes_from_the_ledger_and_picks_scope_the_debate(
         await ctx.close()
     debated = {t.participant_id for t in turns if t.phase == "debate"}
     assert debated == set(reject.ask)
+
+
+def test_default_pick_is_the_seat_lowest_across_its_own_criteria() -> None:
+    def scale(hi: int) -> Scale:
+        return Scale(kind="numeric", min=1, max=hi, step=1)
+
+    criteria = [
+        Criterion(criterion_id="c_a", title="Novelty", description="", scale=scale(5)),
+        Criterion(criterion_id="c_b", title="Clarity", description="", scale=scale(10)),
+    ]
+    rows: list[tuple[str, str, str | None, int | None]] = [
+        ("p1", "claim", None, None), ("p2", "claim", None, None), ("p3", "claim", None, None),
+        ("p1", "stance", "c_a", 2), ("p2", "stance", "c_b", 3),
+        ("p3", "stance", "c_b", 1), ("p3", "stance", "c_b", 10),
+    ]  # fmt: skip
+    events = [
+        LedgerEvent(
+            run_id="r", seq=n, event_id=f"e{n}", local_id=f"l{n}", kind=kind, speaker=seat,
+            text="reason", tags=["reject_case"] if kind == "claim" else [],
+            criterion_id=crit, value=value, created_at=datetime(2026, 1, 1, tzinfo=UTC),
+            verification="verified" if kind == "claim" else "not_applicable",
+        )
+        for n, (seat, kind, crit, value) in enumerate(rows, start=1)
+    ]  # fmt: skip
+    built = build_agenda(reduce(events), criteria, ["p1", "p2", "p3"])
+    picked = [i.speakers[0] for i in built if i.kind == "reject_case" and i.selected]
+    assert picked == ["p2"]
