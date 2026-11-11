@@ -189,3 +189,64 @@ def test_fixture_truth_quotes_verify(truth_path: Path) -> None:
         if not any(verify_quote(q, s, lookup.neighbors(s)) == "verified" for s in spans)
     ]
     assert not missing
+
+
+CLAUSES = _span(
+    0,
+    "Under the mixed workload, the aggregation layer does not reduce tail latency, "
+    "and the 99th percentile stays at 412 ms for every stripe count we measured.",
+)
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        (
+            "the aggregation layer does not reduce tail latency, and the 99th percentile "
+            "stays at 412 ms for every stripe count",
+            "verified",
+        ),
+        (
+            "the aggregation layer does reduce tail latency, and the 99th percentile "
+            "stays at 412 ms for every stripe count",
+            "unverified",
+        ),
+        (
+            "the aggregation layer doesn't reduce tail latency, and the 99th percentile "
+            "stays at 412 ms for every stripe count",
+            "verified",
+        ),
+        (
+            "the aggregation layer does not reduce tail latency, and the 99th percentile "
+            "stays at 312 ms for every stripe count",
+            "unverified",
+        ),
+        (
+            "the 99th percentile stays at 412 ms for every stripe count, and the "
+            "aggregation layer does not reduce tail latency",
+            "unverified",
+        ),
+        (
+            "the aggre-\ngation layer does  not reduce tail latency, and the 99th\n"
+            "percentile stays at 412 ms for each stripe count",
+            "verified",
+        ),
+        ("the aggregation layer does not reduce ... stays at 412 ms", "verified"),
+    ],
+    ids=[
+        "exact",
+        "dropped negation",
+        "contracted negation",
+        "changed number",
+        "reordered clauses",
+        "hyphenation, whitespace and one word changed",
+        "ellipsis",
+    ],
+)
+def test_ordered_alignment_and_critical_tokens(quote: str, expected: str) -> None:
+    assert verify_quote(quote, CLAUSES) == expected
+
+
+def test_substring_cannot_drop_a_negation_prefix() -> None:
+    span = _span(0, "The scheduler never drains the buffer before the barrier completes.")
+    assert verify_quote("ever drains the buffer before the barrier", span) == "unverified"

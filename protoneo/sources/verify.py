@@ -1,8 +1,13 @@
 """Mechanical citation verification (architecture §8.7, decision D-06).
 
-A quote is verified when its normalized text occurs in the cited span, or when
-a window of span tokens the length of the quote shares at least 85% of the
-quote's tokens as a multiset. Windows also run over the span joined with its
+A quote is verified when its normalized text occurs in the cited span on word
+boundaries, or when at least 85% of the quote's tokens align IN ORDER with a
+bounded window of span tokens (a longest common subsequence). On the aligned
+stretch of the span, critical tokens must agree exactly: every number and every
+negation (not, no, never, without, cannot, nor, neither, none, and n't forms)
+in the quote must occur there, and a negation there that the quote lacks fails
+the quote. A quote that drops a "not", changes a number or reorders clauses
+therefore does not verify. Alignment also runs over the span joined with its
 neighbor, for quotes that cross a span boundary. Quotes shorter than four
 tokens, such as numbers and table cells, need an exact normalized match.
 
@@ -15,6 +20,7 @@ text.
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from collections import Counter
@@ -25,7 +31,9 @@ from protoneo.core.spec import Citation, Span
 from protoneo.sources.render import group_by_source, resolve_span_ref
 
 __all__ = [
+    "MAX_ALIGNED_WINDOWS",
     "MIN_WINDOW_TOKENS",
+    "NEGATIONS",
     "SUBSTANTIVE_KINDS",
     "WINDOW_OVERLAP",
     "QuoteStatus",
@@ -44,6 +52,10 @@ Verification = Literal["verified", "partially_verified", "unverified", "uncited"
 
 MIN_WINDOW_TOKENS = 4
 WINDOW_OVERLAP = 0.85
+MAX_ALIGNED_WINDOWS = 32
+NEGATIONS: frozenset[str] = frozenset(
+    {"not", "no", "never", "without", "cannot", "nor", "neither", "none"}
+)
 SUBSTANTIVE_KINDS: frozenset[str] = frozenset(
     {"claim", "evidence", "challenge", "correction", "answer"}
 )
@@ -61,6 +73,11 @@ _SPACE_RE = re.compile(r"\s+")
 _TOKEN_RE = re.compile(r"[^\W_]+(?:[.,][^\W_]+)*")
 _ELLIPSIS_RE = re.compile(r"\s*[\[(]?\s*\.{3,}\s*[\])]?\s*")
 _EDGE = " \"'"
+_CONTRACTIONS = (
+    (re.compile(r"\bcan't\b|\bcannot\b"), "can not"),
+    (re.compile(r"\bwon't\b"), "will not"),
+)
+_NT_RE = re.compile(r"n't\b")
 
 
 def normalize(text: str) -> str:
@@ -86,34 +103,96 @@ def _exact(fragment: str, text: str) -> bool:
     return re.search(pattern, text) is not None
 
 
-def _best_window_overlap(quote: list[str], text: list[str]) -> float:
-    """The best multiset overlap between ``quote`` and any same-length window of ``text``."""
+def _alignment_tokens(normalized: str) -> list[str]:
+    """Tokens for ordered alignment, with contracted negations spelled out as ``not``."""
+    for pattern, spelled in _CONTRACTIONS:
+        normalized = pattern.sub(spelled, normalized)
+    return tokens(_NT_RE.sub(" not", normalized))
+
+
+def _is_critical(token: str) -> bool:
+    return token in NEGATIONS or any(ch.isdigit() for ch in token)
+
+
+def _lcs_pairs(quote: list[str], window: list[str]) -> list[tuple[int, int]]:
+    """(quote index, window index) pairs of a longest in-order alignment."""
+    n, w = len(quote), len(window)
+    table = [[0] * (w + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        row, below = table[i], table[i + 1]
+        for j in range(w - 1, -1, -1):
+            row[j] = below[j + 1] + 1 if quote[i] == window[j] else max(below[j], row[j + 1])
+    pairs: list[tuple[int, int]] = []
+    i = j = 0
+    while i < n and j < w:
+        if quote[i] == window[j]:
+            pairs.append((i, j))
+            i, j = i + 1, j + 1
+        elif table[i + 1][j] >= table[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    return pairs
+
+
+def _candidate_starts(quote: list[str], text: list[str], size: int, need_hits: int) -> list[int]:
+    """Window starts whose multiset overlap could still reach ``need_hits`` in order.
+
+    The multiset overlap of a window bounds its in-order alignment from above, so
+    a single O(len(text)) pass prunes the windows the alignment must examine.
+    """
     need = Counter(quote)
-    size = min(len(quote), len(text))
     window = Counter(text[:size])
     hits = sum((need & window).values())
-    best = hits
+    scored = [(hits, 0)]
     for i in range(size, len(text)):
         out, into = text[i - size], text[i]
-        if out == into:
+        if out != into:
+            if window[out] <= need[out]:
+                hits -= 1
+            window[out] -= 1
+            window[into] += 1
+            if window[into] <= need[into]:
+                hits += 1
+        scored.append((hits, i - size + 1))
+    good = sorted((s for s in scored if s[0] >= need_hits), key=lambda s: (-s[0], s[1]))
+    return [start for _, start in good[:MAX_ALIGNED_WINDOWS]]
+
+
+def _critical_tokens_agree(quote: list[str], region: list[str]) -> bool:
+    """Numbers and negations in the quote occur in the region, and no extra negation does."""
+    have = Counter(t for t in region if _is_critical(t))
+    want = Counter(t for t in quote if _is_critical(t))
+    if want - have:
+        return False
+    return not any(have[t] > want[t] for t in have if t in NEGATIONS)
+
+
+def _ordered_match(quote: list[str], text: list[str]) -> bool:
+    """Whether enough quote tokens align in order with one bounded window of ``text``."""
+    need_hits = math.ceil(WINDOW_OVERLAP * len(quote))
+    size = min(len(text), 2 * len(quote) - need_hits + 2)
+    for start in _candidate_starts(quote, text, size, need_hits):
+        window = text[start : start + size]
+        pairs = _lcs_pairs(quote, window)
+        if len(pairs) < need_hits:
             continue
-        if window[out] <= need[out]:
-            hits -= 1
-        window[out] -= 1
-        window[into] += 1
-        if window[into] <= need[into]:
-            hits += 1
-        best = max(best, hits)
-    return best / len(quote)
+        # Unmatched quote tokens at either edge widen the region by as many span
+        # tokens, so a negation just outside the matched stretch is still seen.
+        first = max(0, start + pairs[0][1] - pairs[0][0])
+        last = start + pairs[-1][1] + len(quote) - pairs[-1][0]
+        if _critical_tokens_agree(quote, text[first:last]):
+            return True
+    return False
 
 
 def _fragment_matches(fragment: str, text: str, text_tokens: list[str]) -> bool:
     quote_tokens = tokens(fragment)
     if len(quote_tokens) < MIN_WINDOW_TOKENS:
         return bool(quote_tokens) and _exact(fragment, text)
-    if fragment in text:
+    if _exact(fragment, text):
         return True
-    return _best_window_overlap(quote_tokens, text_tokens) >= WINDOW_OVERLAP
+    return _ordered_match(_alignment_tokens(fragment), text_tokens)
 
 
 def _fragments(quote: str) -> list[str]:
@@ -140,7 +219,7 @@ def verify_quote(
         candidates.append(prev.text + "\n" + span.text)
     for candidate in candidates:
         text = normalize(candidate)
-        text_tokens = tokens(text)
+        text_tokens = _alignment_tokens(text)
         if all(_fragment_matches(f, text, text_tokens) for f in fragments):
             return "verified"
     return "unverified"
