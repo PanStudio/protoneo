@@ -3,23 +3,23 @@
 .pn-input {
   width: 100%;
   min-height: var(--pn-control-height);
-  padding: 8px 12px;
-  border: 1px solid var(--pn-border);
+  padding: var(--pn-space-2) var(--pn-space-3);
+  border: 1px solid var(--pn-border-strong);
   border-radius: var(--pn-radius);
   background: var(--pn-surface);
   color: var(--pn-text);
   font: 400 var(--pn-text-md) / 1.4 var(--pn-font);
-  transition: border-color 120ms var(--pn-ease);
+  transition: border-color var(--pn-dur-1) var(--pn-ease);
 }
 
 .pn-input:hover {
-  border-color: var(--pn-text-faint);
+  border-color: var(--pn-text-muted);
 }
 
 .pn-input:focus {
   outline: none;
-  border-color: var(--pn-text);
-  box-shadow: 0 0 0 1px var(--pn-text);
+  border-color: var(--pn-accent);
+  box-shadow: 0 0 0 1px var(--pn-accent);
 }
 
 .pn-input::placeholder {
@@ -27,7 +27,9 @@
 }
 
 .pn-input:disabled {
-  opacity: 0.55;
+  border-color: var(--pn-border);
+  background: var(--pn-surface-muted);
+  color: var(--pn-text-faint);
 }
 
 .pn-input[aria-invalid='true'] {
@@ -48,14 +50,14 @@ select.pn-input {
 
 textarea.pn-input {
   resize: vertical;
-  min-height: 112px;
+  min-height: calc(112px * var(--pn-scale));
   line-height: 1.5;
 }
 
 .pn-check {
   display: inline-flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--pn-space-2);
   cursor: pointer;
 }
 
@@ -68,16 +70,16 @@ textarea.pn-input {
 
 .pn-choice {
   display: flex;
-  gap: 10px;
+  gap: var(--pn-space-2);
   align-items: flex-start;
-  padding: 15px 16px;
+  padding: var(--pn-space-3) var(--pn-space-4);
   border: 1px solid var(--pn-border);
   cursor: pointer;
   background: var(--pn-surface);
 }
 
 .pn-choice:hover {
-  border-color: var(--pn-text-faint);
+  border-color: var(--pn-text-muted);
 }
 
 .pn-choice.is-selected {

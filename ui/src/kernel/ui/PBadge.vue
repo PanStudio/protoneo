@@ -29,7 +29,6 @@ withDefaults(defineProps<{ tone?: BadgeTone; solid?: boolean; mono?: boolean }>(
 .mono {
   font-family: var(--pn-font-mono);
   letter-spacing: 0.04em;
-  text-transform: uppercase;
   font-size: var(--pn-label-size);
 }
 

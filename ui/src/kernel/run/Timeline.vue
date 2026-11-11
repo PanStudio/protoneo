@@ -123,7 +123,6 @@ function tally(step: TimelineStep): string {
 }
 
 .phase::first-letter {
-  text-transform: uppercase;
 }
 
 .tally {

@@ -106,8 +106,7 @@ function options(meta: Record<string, unknown>): string {
 .programs h2 {
   font-size: var(--pn-text-xs);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--pn-text-faint);
 }
 
