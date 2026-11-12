@@ -2,6 +2,7 @@
 // Kernel home: each served app contributes its own panel (primary action,
 // recent work), the kernel adds readiness and runs that need attention.
 import { computed, defineAsyncComponent, onMounted } from 'vue'
+import SetupChecklist from '../setup/SetupChecklist.vue'
 import { useAppsStore } from '../stores/apps'
 import { useRunsStore } from '../stores/runs'
 import PEmpty from '../ui/PEmpty.vue'
@@ -37,7 +38,7 @@ onMounted(() => {
   <PPage title="Home">
     <div class="home">
       <div class="main">
-        <section id="setup-checklist"></section>
+        <div id="setup-checklist"><SetupChecklist /></div>
         <section v-if="attention.length" class="attention" aria-labelledby="att-h">
           <div class="section-head"><h2 id="att-h">Needs you</h2><RouterLink :to="{ name: 'runs' }">All activity</RouterLink></div>
           <RouterLink v-for="r in attention" :key="r.runId" :to="`/runs/${r.runId}`" class="att">
