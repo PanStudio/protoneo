@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
-import PButton from '../../../kernel/ui/PButton.vue'
 import PDialog from '../../../kernel/ui/PDialog.vue'
 import PField from '../../../kernel/ui/PField.vue'
 import { useProgramsStore, slugId, type Program } from './store'
@@ -18,6 +17,7 @@ const error = ref<string | null>(null)
 const id = computed(() => slugId(name.value, programs.all.map((p) => p.program_id)))
 
 async function submit(): Promise<void> {
+  if (saving.value || !name.value.trim()) return
   saving.value = true
   error.value = null
   try {
@@ -35,17 +35,13 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <PDialog v-model:open="open" :title="`Clone ${from.name}`" @update:open="(v) => !v && emit('close')">
+  <PDialog v-model:open="open" :title="`Clone ${from.name}`" primary="Clone program" :primary-disabled="!name.trim()" :busy="saving" @confirm="submit" @update:open="(v) => !v && emit('close')">
     <form id="clone-form" class="form" @submit.prevent="submit">
       <PField v-slot="{ id: fid }" label="Name" :hint="`Program id: ${id}`" :error="error">
         <input :id="fid" v-model="name" class="pn-input" required maxlength="120" />
       </PField>
-      <p class="pn-muted note">The copy keeps the criteria, panel, protocol and privacy setting. You can change any of them next.</p>
+      <p class="pn-muted note">The copy keeps the criteria, panel, form and deliberation. You can edit them next.</p>
     </form>
-    <template #footer>
-      <PButton @click="open = false">Cancel</PButton>
-      <PButton variant="primary" type="submit" form="clone-form" :loading="saving" :disabled="!name.trim()">Clone</PButton>
-    </template>
   </PDialog>
 </template>
 

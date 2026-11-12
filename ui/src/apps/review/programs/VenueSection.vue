@@ -2,6 +2,7 @@
 // What the venue's call for papers states: the rules intake compliance
 // checks, then topics, what the committee assesses, and the rules verbatim.
 import PBadge from '../../../kernel/ui/PBadge.vue'
+import POwn from '../../../kernel/ui/POwn.vue'
 import type { VenueProfile } from './store'
 
 defineProps<{ venue: VenueProfile }>()
@@ -31,7 +32,7 @@ defineProps<{ venue: VenueProfile }>()
 
     <details v-if="venue.topics.length" class="block">
       <summary><span class="pn-label">Topics</span> <span class="pn-faint">{{ venue.topics.length }}</span></summary>
-      <ul class="topics">
+      <ul class="topics pn-own--source">
         <li v-for="t in venue.topics" :key="t">
           <b>{{ t.split(':')[0] }}</b><span v-if="t.includes(':')" class="pn-muted">{{ t.slice(t.indexOf(':') + 1) }}</span>
         </li>
@@ -42,13 +43,13 @@ defineProps<{ venue: VenueProfile }>()
       <ul class="aspects">
         <li v-for="a in venue.assessment_aspects" :key="a">
           <PBadge mono>{{ a.split('.')[0] }}</PBadge>
-          <span class="pn-muted">{{ a.includes('.') ? a.slice(a.indexOf('.') + 1).trim() : '' }}</span>
+          <POwn by="source" inline>{{ a.includes('.') ? a.slice(a.indexOf('.') + 1).trim() : '' }}</POwn>
         </li>
       </ul>
     </div>
     <details v-if="venue.submission_rules.length" class="block">
       <summary><span class="pn-label">Submission rules, as the call states them</span> <span class="pn-faint">{{ venue.submission_rules.length }}</span></summary>
-      <ol class="rules">
+      <ol class="rules pn-own--source">
         <li v-for="r in venue.submission_rules" :key="r">{{ r }}</li>
       </ol>
     </details>
@@ -147,6 +148,7 @@ ol {
 .rules {
   padding-left: 20px;
 }
+.rules, .topics, .aspects :deep(q) { font-family: var(--pn-font-source); font-size: var(--pn-text-source); line-height: var(--pn-source-lead); }
 
 @media (max-width: 760px) {
   .facts {

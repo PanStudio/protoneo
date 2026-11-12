@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { intakeState, type SubmissionView } from './submissions'
+import { intakeRail, readingProgress } from './progress'
 
 const view = (statuses: string[], compliance: boolean): SubmissionView => ({
   submission: { submission_id: 's', program_id: 'p', title: 't', source_ids: statuses.map((_, i) => `src${i}`), created_at: '' },
@@ -16,5 +17,14 @@ describe('intakeState', () => {
 
   it('reports a failed file even while others parse', () => {
     expect(intakeState(view(['failed', 'parsing'], false))).toEqual({ kind: 'failed', titles: ['f0'] })
+  })
+
+  it('uses completed object counts and does not invent page progress while parsing', () => {
+    const pending = view(['parsing'], false)
+    expect(readingProgress({ status: 'parsing', progress: { stage: 'figures', done: 2, total: 5 } }, pending)).toEqual({ label: 'Describing figures', done: 2, total: 5 })
+    expect(readingProgress({ status: 'parsing', progress: { stage: 'parsing', done: 0, total: 0 } }, pending)).toMatchObject({ done: null, total: null })
+    expect(intakeRail(pending, null, null).map((s) => s.state)).toEqual(['done', 'running', 'queued'])
+    expect(intakeRail(view(['failed'], false), null, null)[1]!.state).toBe('failed')
+    expect(intakeRail(view(['ready'], true), null, null)[1]!.state).toBe('done')
   })
 })
