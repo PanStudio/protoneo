@@ -42,6 +42,8 @@ export function placeMarks(
   const bySpan = new Map<string, SpanMark[]>()
   for (const mark of marks) {
     const list = bySpan.get(mark.spanId) ?? []
+    // Two layers can say the same thing about one span (a quote not found): say it once.
+    if (list.some((m) => m.shape === mark.shape && m.label === mark.label)) continue
     list.push(mark)
     bySpan.set(mark.spanId, list)
   }

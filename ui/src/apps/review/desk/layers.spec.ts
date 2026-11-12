@@ -40,21 +40,20 @@ describe('desk marks', () => {
       event('e10', 'note', [{ spanId: null, eventId: 'e1', quote: '', status: 'verified' }]),
     ]
     const panel = by(buildMarks(inputs({ ledger })), 'panel')
-    expect(panel.map((m) => [m.id, m.shape])).toEqual([
-      ['panel:e1:0', 'claim'], ['panel:e1:1', 'claim'], ['panel:e2:0', 'claim'], ['panel:e3:0', 'question'],
-      ['panel:e4:0', 'challenge'], ['panel:e5:0', 'concession'], ['panel:e6:0', 'note'],
-    ])
+    expect(panel.map((m) => m.id)).toEqual(['panel:e1:0', 'panel:e1:1', 'panel:e2:0', 'panel:e3:0', 'panel:e4:0', 'panel:e5:0', 'panel:e6:0'])
+    expect(new Set(panel.map((m) => m.shape))).toEqual(new Set(['tick']))
     expect(panel[0]!.color).toBe('var(--pn-series-1)')
   })
 
-  it('keeps a failed quote painted whether the panel layer or the checks layer is on (rule 6)', () => {
+  it('marks a quote not in the paper on both layers and stays quiet on a matched one (rule 6)', () => {
     const ledger = [event('e1', 'claim', [cite(1, 'unverified'), cite(2), cite(3, 'not_checked')])]
     const marks = buildMarks(inputs({ ledger }))
     const [failed, verified, unchecked] = by(marks, 'panel')
-    expect(failed).toMatchObject({ hollow: true, tint: 'danger' })
-    expect(verified).toMatchObject({ hollow: false, tint: undefined })
-    expect(unchecked).toMatchObject({ hollow: true, tint: undefined })
-    expect(by(marks, 'checks').map((m) => [m.spanId, m.tint])).toEqual([[span(1), 'danger'], [span(2), undefined]])
+    expect(failed).toMatchObject({ shape: 'square', hollow: true, tint: 'warn' })
+    expect(verified).toMatchObject({ shape: 'tick', hollow: false })
+    expect(verified!.tint).toBeUndefined()
+    expect(unchecked).toMatchObject({ shape: 'tick', hollow: true })
+    expect(by(marks, 'checks').map((m) => [m.spanId, m.shape, m.label])).toEqual([[span(1), 'square', failed!.label]])
   })
 
   it('fades a withdrawn event and flags a fresh one', () => {
@@ -68,8 +67,8 @@ describe('desk marks', () => {
   it('paints a failed quote over a crux on the same span, because the surface takes the first tint', () => {
     const ledger = [event('e1', 'claim', [cite(1, 'unverified')])]
     const marks = buildMarks(inputs({ ledger, cruxes: [{ id: 'c', text: 't', criterionId: null, events: ['e1'], spanIds: [span(1)] }] }))
-    expect(marks.find((m) => m.tint)).toMatchObject({ layer: 'panel', tint: 'danger' })
-    expect(by(marks, 'cruxes')[0]).toMatchObject({ tint: 'signal', color: 'var(--pn-signal)' })
+    expect(marks.find((m) => m.tint)).toMatchObject({ layer: 'panel', tint: 'warn' })
+    expect(by(marks, 'cruxes')[0]).toMatchObject({ shape: 'diamond', tint: 'signal', color: 'var(--pn-signal)' })
   })
 
   it('tints compliance only for a failed check and drops findings with no span', () => {
@@ -134,6 +133,6 @@ describe('layer defaults', () => {
     expect(on(true)).toEqual(['panel', 'checks', 'cruxes'])
     expect(on(false)).toEqual(['compliance', 'objects'])
     const marks = buildMarks(inputs({ ledger: [event('e1', 'claim', [cite(1), cite(2)])] }))
-    expect(buildLayers(ids, marks, true).map((l) => l.count)).toEqual([2, 2, 0, 0, 0, 0])
+    expect(buildLayers(ids, marks, true).map((l) => l.count)).toEqual([2, 0, 0, 0, 0, 0])
   })
 })

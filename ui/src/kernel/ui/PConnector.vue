@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Draws a line from an element on the left of a container to the element
 // matching `toSelector` on the right, and keeps it attached while either
-// side scrolls. Used to tie a citation to its highlighted span.
+// side scrolls. Used to tie a citation to its highlighted span. The line draws
+// once for each new origin, then holds still.
 import { onBeforeUnmount, ref, watch } from 'vue'
 
 const props = defineProps<{ container: HTMLElement | null; from: HTMLElement | null; toSelector: string | null }>()
@@ -9,6 +10,7 @@ const props = defineProps<{ container: HTMLElement | null; from: HTMLElement | n
 const path = ref<string | null>(null)
 const ends = ref<[number, number, number, number] | null>(null)
 let frame = 0
+const drawn = ref(0)
 
 function measure(): void {
   frame = 0
@@ -48,7 +50,8 @@ function listen(c: HTMLElement | null, on: boolean): void {
 
 watch(
   () => [props.container, props.from, props.toSelector] as const,
-  ([c], old) => {
+  ([c, from], old) => {
+    if (from !== old?.[1]) drawn.value++
     listen(old?.[0] ?? null, false)
     listen(c, true)
     // The target may render a moment later (PDF pages, smooth scroll).
@@ -65,7 +68,7 @@ onBeforeUnmount(() => {
 
 <template>
   <svg v-if="path && ends" class="pn-connector" aria-hidden="true">
-    <path :d="path" class="line" />
+    <path :key="drawn" :d="path" class="line" pathLength="1" />
     <circle :cx="ends[0]" :cy="ends[1]" r="3" />
     <circle :cx="ends[2]" :cy="ends[3]" r="3" />
   </svg>
@@ -86,6 +89,24 @@ onBeforeUnmount(() => {
   fill: none;
   stroke: var(--pn-accent);
   stroke-width: 1.5;
+  stroke-dasharray: 1;
+  animation: pn-connector-draw 280ms var(--pn-ease) both;
+}
+
+@keyframes pn-connector-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line {
+    animation: none;
+  }
 }
 
 circle {

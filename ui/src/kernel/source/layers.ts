@@ -1,6 +1,9 @@
 // The source surface's layer and mark contract. An embedding view owns its
 // layers and marks; the surface only draws them and reports interaction.
-export type MarkShape = 'claim' | 'question' | 'challenge' | 'answer' | 'concession' | 'note' | 'object' | 'finding' | 'entity'
+export type MarkShape =
+  | 'claim' | 'question' | 'challenge' | 'answer' | 'concession' | 'note' | 'object' | 'finding' | 'entity'
+  // The margin's three: a hatched tick for a citation, a diamond for a crux, a square for a quote not found.
+  | 'tick' | 'diamond' | 'square'
 
 export interface SourceLayer {
   id: string

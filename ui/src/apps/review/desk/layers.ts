@@ -12,7 +12,7 @@ export type AnalysisNode = PaperAnalysis['nodes'][number]
 
 export const LAYER_LABELS: Record<string, string> = {
   panel: 'Panel marks',
-  checks: 'Quote checks',
+  checks: 'Quotes not in the paper',
   cruxes: 'Cruxes',
   compliance: 'Compliance findings',
   objects: 'Figures, tables and equations',
@@ -137,43 +137,36 @@ export interface MarkInputs {
 function panelMarks(input: MarkInputs): SpanMark[] {
   return input.ledger.filter(isPassageEvent).flatMap((event) =>
     spanCitations(event, input.sourceId).flatMap((c, i): SpanMark[] => {
-      const failed = isFailedQuote(c.status)
+      const fresh = input.fresh.has(event.eventId)
+      // A quote not in the paper stays painted with the checks layer off (rule 6).
+      if (isFailedQuote(c.status)) return [unmatched(`panel:${event.eventId}:${i}`, 'panel', c, fresh)]
       const speaker = input.who?.short(event.speaker) ?? event.speaker
-      const quote = c.status === 'verified' ? '' : failed ? ' The quote failed the check.' : ' The quote is not checked yet.'
+      const quote = c.status === 'verified' ? '' : ' The quote is not checked yet.'
       return [{
         id: `panel:${event.eventId}:${i}`,
         spanId: c.spanId,
         layer: 'panel',
-        shape: SHAPES[event.kind]!,
+        shape: 'tick',
         color: input.who?.color(event.speaker) ?? 'var(--pn-text-muted)',
         hollow: c.status !== 'verified',
         faded: event.valid === false,
-        fresh: input.fresh.has(event.eventId),
-        // A failed quote stays painted with the checks layer off (rule 6).
-        tint: failed ? 'danger' : undefined,
+        fresh,
         label: `${speaker}, ${event.kind}: ${clip(event.text)}${quote}`,
       }]
     }),
   )
 }
 
+function unmatched(id: string, layer: string, c: LedgerCitation & { spanId: string }, fresh: boolean): SpanMark {
+  return { id, spanId: c.spanId, layer, shape: 'square', color: 'var(--pn-warn)', hollow: true, fresh, tint: 'warn', label: `Quote not in the paper: ${clip(c.quote)}` }
+}
+
+/** Quiet when right: a matched quote has no mark, a quote not in the paper always has one. */
 function checkMarks(input: MarkInputs): SpanMark[] {
   return input.ledger.filter(isPassageEvent).flatMap((event) =>
-    spanCitations(event, input.sourceId).flatMap((c, i): SpanMark[] => {
-      if (c.status === 'not_checked') return []
-      const failed = isFailedQuote(c.status)
-      return [{
-        id: `checks:${event.eventId}:${i}`,
-        spanId: c.spanId,
-        layer: 'checks',
-        shape: 'finding',
-        color: failed ? 'var(--pn-danger)' : 'var(--pn-ok)',
-        hollow: failed,
-        fresh: input.fresh.has(event.eventId),
-        tint: failed ? 'danger' : undefined,
-        label: failed ? `Quote failed the check: ${clip(c.quote)}` : `Quote verified: ${clip(c.quote)}`,
-      }]
-    }),
+    spanCitations(event, input.sourceId).flatMap((c, i): SpanMark[] =>
+      isFailedQuote(c.status) ? [unmatched(`checks:${event.eventId}:${i}`, 'checks', c, input.fresh.has(event.eventId))] : [],
+    ),
   )
 }
 
@@ -187,11 +180,11 @@ function cruxMarks(input: MarkInputs): SpanMark[] {
         id: `cruxes:${spanId}`,
         spanId,
         layer: 'cruxes',
-        shape: 'challenge',
+        shape: 'diamond',
         color: 'var(--pn-signal)',
         fresh: crux.events.some((e) => input.fresh.has(e)),
         tint: 'signal',
-        label: `Open disagreement: ${clip(crux.text)}`,
+        label: `Open crux: ${clip(crux.text)}`,
       }]
     }),
   )

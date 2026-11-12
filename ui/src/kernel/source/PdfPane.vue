@@ -33,7 +33,7 @@ const emit = defineEmits<{
   section: [spanId: string | null]
 }>()
 
-const GUTTER = 60
+const GUTTER = 48
 const CELL = 20
 const TOUCH_CELL = 40
 
@@ -268,7 +268,7 @@ onBeforeUnmount(() => {
   height: 100%;
   overflow: auto;
   scrollbar-gutter: stable;
-  background: var(--pn-surface-muted);
+  background: var(--pn-well);
 }
 
 .stage {

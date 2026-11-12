@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The chair's place in a review, under the tabs on every tab while the panel
-// works: who is working and what panelists have asked. The stage rail and the
-// way to the agenda live in the page header. Read back from REST and
+// works: who is working, the way to an open agenda, and what panelists have
+// asked. The stage rail lives in the page header. Read back from REST and
 // the replayed stream, so a reload lands on the same gate.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
@@ -63,7 +63,10 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
   <section v-if="live" class="bar" :class="{ held: gate }" aria-label="Chair">
     <div class="top">
-      <p v-if="gate" class="ready">The panel is waiting for your agenda.</p>
+      <RouterLink v-if="gate" class="ready" :to="{ query: { ...$route.query, tab: 'agenda', span: undefined } }" replace>
+        Your agenda is ready
+        <PIcon name="right" :size="14" />
+      </RouterLink>
       <div v-else-if="live" class="work" role="status">
         <PStatus :status="run.runStatus === 'paused' ? 'paused' : 'running'" :label="workLine" />
       </div>
@@ -111,8 +114,22 @@ onBeforeUnmount(() => clearInterval(timer))
 }
 
 .ready {
-  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  color: var(--pn-text);
   font-weight: 600;
+  text-decoration: none;
+}
+
+.ready:hover {
+  text-decoration: underline;
+}
+
+.ready:focus-visible {
+  outline: 2px solid var(--pn-accent);
+  outline-offset: 2px;
 }
 
 .work :deep(.pn-status) {

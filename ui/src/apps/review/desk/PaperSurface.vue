@@ -9,6 +9,7 @@ import type { ObjectEntry, ReferenceEntry } from '../../../kernel/source/adapter
 import type { PassageSelection, SourceLayer, SpanMark } from '../../../kernel/source/layers'
 import SourceSurface from '../../../kernel/source/SourceSurface.vue'
 import { useSourceStore } from '../../../kernel/stores/source'
+import PConnector from '../../../kernel/ui/PConnector.vue'
 import PTabs from '../../../kernel/ui/PTabs.vue'
 import AnalysisNav from './AnalysisNav.vue'
 import type { AnalysisNode, PaperAnalysis } from './layers'
@@ -46,6 +47,9 @@ const reference = shallowRef<ReferenceEntry | null>(null)
 const node = shallowRef<AnalysisNode | null>(null)
 const tab = ref('passage')
 const top = ref<HTMLElement | null>(null)
+const frame = ref<HTMLElement | null>(null)
+// The span of the mark the reader clicked: the connector runs from it to the passage it opened.
+const origin = shallowRef<HTMLElement | null>(null)
 
 const tabList = computed(() => [{ id: 'passage', label: 'Passage' }, ...(props.tabs ?? [])])
 const facts = computed(() => passageFacts(passage.value?.spanIds ?? [], props.inputs))
@@ -56,6 +60,7 @@ function pageOf(spanId: string): number | null {
 }
 
 function hold(next: PassageSelection | null): void {
+  origin.value = null
   passage.value = next
   emit('passage', next)
 }
@@ -70,6 +75,11 @@ function onMark(mark: SpanMark): void {
   node.value = null
   hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
   tab.value = 'passage'
+  // The span's highlight renders a moment after the click; the line starts at its last line.
+  setTimeout(() => {
+    const lines = frame.value?.querySelectorAll<HTMLElement>(`.focused[data-span-id="${CSS.escape(mark.spanId)}"]`)
+    if (passage.value?.spanIds[0] === mark.spanId) origin.value = lines?.length ? lines[0]! : null
+  }, 150)
 }
 
 function onObject(entry: ObjectEntry | null): void {
@@ -130,6 +140,7 @@ defineExpose({ showSpan, showTab })
 </script>
 
 <template>
+  <div ref="frame" class="frame">
   <SourceSurface
     ref="surface"
     class="paper"
@@ -176,9 +187,25 @@ defineExpose({ showSpan, showTab })
       </template>
     </template>
   </SourceSurface>
+  <PConnector :container="frame" :from="tab === 'passage' ? origin : null" :to-selector="origin ? '.passage-panel' : null" />
+  </div>
 </template>
 
 <style scoped>
+.frame {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.paper {
+  flex: 1;
+  min-height: 0;
+}
+
 .tabs {
   position: sticky;
   z-index: 5;

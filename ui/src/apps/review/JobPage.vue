@@ -174,7 +174,7 @@ onBeforeUnmount(() => {
       <PStageRail :stages="stages" label="Stages of this paper" :selected="stageTab" @select="tab = STAGE_TABS[$event] ?? 'record'" />
     </template>
     <template v-if="job" #tabs>
-      <PTabs v-model="tab" label="Paper views" :tabs="tabs" />
+      <PTabs v-model="tab" label="Review views" :tabs="tabs" />
     </template>
 
     <PEmpty v-if="failure && !job" title="Could not load this review" tone="bad" icon="alert" class="pad">{{ failure }}</PEmpty>
