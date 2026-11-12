@@ -6,7 +6,7 @@ import json
 
 from apps.review.analysis.contracts import ORDER, STAGES
 from apps.review.analysis.models import AnalysisStage, PaperAnalysis
-from protoneo.sdk import KernelContext, now_iso
+from protoneo.sdk import KernelContext, Tx, now_iso
 
 __all__ = ["AnalysisStore", "empty_analysis", "pending_stages"]
 
@@ -53,6 +53,19 @@ class AnalysisStore:
             "ORDER BY created_at"
         )
         return [r["source_id"] for r in rows]
+
+    async def cache_aids(
+        self, tx: Tx, analysis: PaperAnalysis, key: str, artifact: str
+    ) -> None:
+        """A concurrent rebuild invalidates this pointer; never overwrite its analysis."""
+        await self._tables.execute(
+            tx,
+            "UPDATE app_review_analysis SET body = json_set(body, '$.aids_cache', json(?)) "
+            "WHERE source_id = ? AND status = 'done' AND json_extract(body, '$.version') = ? "
+            "AND json_extract(body, '$.finished_at') IS ?",
+            (json.dumps({"key": key, "artifact": artifact}), analysis.source_id,
+             analysis.version, analysis.finished_at),
+        )
 
     async def programs_of(self, source_id: str) -> list[str]:
         """The programs of every submission holding ``source_id``, in any position."""

@@ -54,9 +54,15 @@ from protoneo.runtime.manifest import AppManifest, UIPlugin
 from protoneo.runtime.record import RunRecord
 from protoneo.sources.parsers import IngestOptions
 from protoneo.sources.render import span_marker
-from protoneo.sources.verify import SpanLookup, verify_quote
+from protoneo.sources.verify import (
+    SpanLookup,
+    event_verification,
+    unsupported_numbers,
+    verify_citations,
+    verify_quote,
+)
 from protoneo.sources.vision import vision_options
-from protoneo.store import EventRow, TurnRow
+from protoneo.store import EventRow, TurnRow, Tx
 from protoneo.tools.base import BuiltinTool, Tool, ToolContext, ToolResult, ToolSpec
 
 __all__: list[str] = [
@@ -125,10 +131,12 @@ __all__: list[str] = [
     "TurnKind",
     "TurnRequest",
     "TurnRow",
+    "Tx",
     "UIPlugin",
     "ValidationFailed",
     "build_context",
     "check_context_budget",
+    "event_verification",
     "now_iso",
     "open_kernel",
     "render_metrics_markdown",
@@ -137,6 +145,8 @@ __all__: list[str] = [
     "render_source",
     "served_model_matches",
     "span_marker",
+    "unsupported_numbers",
+    "verify_citations",
     "verify_quote",
     "vision_options",
 ]

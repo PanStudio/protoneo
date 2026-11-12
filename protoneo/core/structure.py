@@ -58,6 +58,8 @@ class ObjectEntry(_Model):
     label: str
     """For a person: ``Fig. 3``, ``Table II``, ``Eq. (4)``, or ``Figure on page 5``."""
     caption_span_id: str | None = None
+    caption_span_ids: list[str] = []
+    """Every stored span contributing to the caption, including a separately parsed title."""
     caption: str = ""
     page: int | None = None
     bbox: tuple[float, float, float, float] | None = None
@@ -72,7 +74,11 @@ class ReferenceEntry(_Model):
     resolve to it; ``flags`` name what a reader should check."""
 
     span_id: str
+    span_ids: list[str] = []
+    """Every stored span contributing to this entry, in order."""
     number: int | None = None
+    number_inferred: bool = False
+    """True when list position supplied a number absent from the stored text."""
     text: str
     year: int | None = None
     doi: str | None = None

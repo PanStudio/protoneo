@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from protoneo.core.canonical import canonical_json
+from protoneo.core.errors import Conflict
 from protoneo.store.db import Database, Tx
 from protoneo.store.gateways.rows import (
     SourceRow,
@@ -81,6 +82,18 @@ class SourceGateway:
 
     async def update_title(self, tx: Tx, source_id: str, title: str) -> None:
         await update_row(tx, "sources", {"title": title}, "source_id = ?", [source_id])
+
+    async def set_aids_cache(
+        self, tx: Tx, source_id: str, key: str, artifact: str
+    ) -> None:
+        """Merge only the derived cache pointer, preserving concurrent metadata updates."""
+        changed = await tx.execute(
+            "UPDATE sources SET meta = json_set(meta, '$.aids_cache', json(?)) "
+            "WHERE source_id = ? AND status = 'ready'",
+            (canonical_json({"key": key, "artifact": artifact}), source_id),
+        )
+        if changed != 1:
+            raise Conflict(f"source {source_id} is no longer ready; aids were not saved")
 
     async def set_markdown_artifact(self, tx: Tx, source_id: str, artifact_id: str) -> None:
         sets = {"markdown_artifact": artifact_id}

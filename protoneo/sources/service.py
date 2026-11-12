@@ -29,12 +29,14 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, cast
 
+from protoneo.core.aids import SourceAids
 from protoneo.core.canonical import sha256_hex
 from protoneo.core.clock import now_iso
 from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.ids import encode_ulid
 from protoneo.core.spec import OutlineEntry, SourceKind, SourceSummary, Span
 from protoneo.core.structure import SourceProgress
+from protoneo.sources.aids.service import SourceAidsService
 from protoneo.sources.parsers import (
     DOCLING_FORMATS,
     IngestOptions,
@@ -80,6 +82,7 @@ class SourceService:
         workspace_id: str = "ws_local",
     ) -> None:
         self._store = store
+        self._aids = SourceAidsService(store)
         self._parse_fn = parse_fn
         self._describe = describe
         self._on_event = on_event
@@ -351,6 +354,9 @@ class SourceService:
 
     async def spans(self, source_id: str) -> list[Span]:
         return [row_to_span(r) for r in await self._store.spans.list(source_id)]
+
+    async def aids(self, source_id: str) -> SourceAids:
+        return await self._aids.get(source_id)
 
     async def markdown(self, source_id: str) -> str:
         """The source's Markdown: its span texts joined by blank lines."""

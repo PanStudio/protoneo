@@ -214,6 +214,11 @@ class _ObjectBuilder:
             number=number,
             label=_label(kind, number, anchor.locator.page),
             caption_span_id=caption.span.span_id if caption else None,
+            caption_span_ids=(
+                [caption.span.span_id]
+                + ([caption.title_span.span_id] if caption.title_span else [])
+                if caption else []
+            ),
             caption=caption.text if caption else "",
             page=anchor.locator.page,
             bbox=anchor.locator.bbox,

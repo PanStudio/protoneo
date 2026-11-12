@@ -81,3 +81,5 @@ class PaperAnalysis(_Model):
     error: str | None
     created_at: str | None
     finished_at: str | None
+    aids_cache: dict[str, str] | None = None
+    """Versioned artifact pointer for the rechecked claim-to-evidence view."""

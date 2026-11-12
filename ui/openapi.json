@@ -202,6 +202,173 @@
         "title": "AgendaView",
         "type": "object"
       },
+      "AidCitation": {
+        "additionalProperties": false,
+        "description": "Offsets address the stored span verbatim. Status checks text, not its interpretation.",
+        "properties": {
+          "end": {
+            "minimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "origin": {
+            "enum": [
+              "source",
+              "machine_description"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "span_id",
+          "quote",
+          "start",
+          "end",
+          "status",
+          "origin"
+        ],
+        "title": "AidCitation",
+        "type": "object"
+      },
+      "AidsPage": {
+        "additionalProperties": false,
+        "properties": {
+          "glossary": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DefinitionAid"
+            },
+            "title": "Glossary",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "limitations": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          },
+          "notation": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DefinitionAid"
+            },
+            "title": "Notation",
+            "type": "array"
+          },
+          "objects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ObjectAid"
+            },
+            "title": "Objects",
+            "type": "array"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "parsed_hash": {
+            "title": "Parsed Hash",
+            "type": "string"
+          },
+          "references": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReferenceAid"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "sections": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SectionAid"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "source_hash": {
+            "title": "Source Hash",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "totals": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Totals",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "source_hash",
+          "parsed_hash",
+          "version",
+          "totals",
+          "offset",
+          "limit"
+        ],
+        "title": "AidsPage",
+        "type": "object"
+      },
       "AnalysisCitation": {
         "additionalProperties": false,
         "properties": {
@@ -1074,6 +1241,133 @@
         "title": "CitationView",
         "type": "object"
       },
+      "ClaimEvidence": {
+        "properties": {
+          "claim": {
+            "$ref": "#/components/schemas/EvidenceNode"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimSupport"
+            },
+            "title": "Evidence",
+            "type": "array"
+          }
+        },
+        "required": [
+          "claim",
+          "evidence"
+        ],
+        "title": "ClaimEvidence",
+        "type": "object"
+      },
+      "ClaimEvidencePage": {
+        "properties": {
+          "analysis_version": {
+            "title": "Analysis Version",
+            "type": "integer"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimEvidence"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "none",
+              "waiting",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_id",
+          "analysis_version",
+          "status",
+          "claims",
+          "limitations",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "title": "ClaimEvidencePage",
+        "type": "object"
+      },
+      "ClaimSupport": {
+        "properties": {
+          "node": {
+            "$ref": "#/components/schemas/EvidenceNode"
+          },
+          "relation": {
+            "const": "supports",
+            "default": "supports",
+            "title": "Relation",
+            "type": "string"
+          },
+          "verification": {
+            "const": "unverified",
+            "default": "unverified",
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node"
+        ],
+        "title": "ClaimSupport",
+        "type": "object"
+      },
       "CloneRequest": {
         "properties": {
           "name": {
@@ -1853,6 +2147,45 @@
         "title": "DecisionBrief",
         "type": "object"
       },
+      "DefinitionAid": {
+        "additionalProperties": false,
+        "properties": {
+          "citation": {
+            "$ref": "#/components/schemas/AidCitation"
+          },
+          "interpretation": {
+            "const": "extractive",
+            "default": "extractive",
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "notation",
+              "definition",
+              "abbreviation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "meaning": {
+            "title": "Meaning",
+            "type": "string"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "meaning",
+          "kind",
+          "citation"
+        ],
+        "title": "DefinitionAid",
+        "type": "object"
+      },
       "DiffView": {
         "properties": {
           "changed_files": {
@@ -2025,6 +2358,80 @@
           "k"
         ],
         "title": "EnsembleSpec",
+        "type": "object"
+      },
+      "EvidenceNode": {
+        "additionalProperties": false,
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "interpretation": {
+            "const": "unverified",
+            "default": "unverified",
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "contribution",
+              "claim",
+              "method",
+              "workload",
+              "metric",
+              "baseline",
+              "result",
+              "limitation",
+              "assumption"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "unsupported_numbers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unsupported Numbers",
+            "type": "array"
+          },
+          "verification": {
+            "enum": [
+              "verified",
+              "partially_verified",
+              "unverified",
+              "uncited",
+              "not_applicable"
+            ],
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "type",
+          "label",
+          "detail",
+          "citations",
+          "verification",
+          "unsupported_numbers"
+        ],
+        "title": "EvidenceNode",
         "type": "object"
       },
       "FieldUpdate": {
@@ -4074,6 +4481,45 @@
         "title": "NoteUpdate",
         "type": "object"
       },
+      "ObjectAid": {
+        "additionalProperties": false,
+        "properties": {
+          "association": {
+            "enum": [
+              "heuristic",
+              "caption_only",
+              "none"
+            ],
+            "title": "Association",
+            "type": "string"
+          },
+          "caption": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AidCitation"
+            },
+            "title": "Caption",
+            "type": "array"
+          },
+          "content": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AidCitation"
+            },
+            "title": "Content",
+            "type": "array"
+          },
+          "object": {
+            "$ref": "#/components/schemas/ObjectEntry"
+          }
+        },
+        "required": [
+          "object",
+          "association"
+        ],
+        "title": "ObjectAid",
+        "type": "object"
+      },
       "ObjectEntry": {
         "additionalProperties": false,
         "description": "A figure, table or equation. ``span_id`` is None when only its caption was found\n(a source parsed before figures always got spans).",
@@ -4120,6 +4566,14 @@
               }
             ],
             "title": "Caption Span Id"
+          },
+          "caption_span_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Caption Span Ids",
+            "type": "array"
           },
           "has_crop": {
             "default": false,
@@ -4639,6 +5093,20 @@
       "PaperAnalysis": {
         "additionalProperties": false,
         "properties": {
+          "aids_cache": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aids Cache"
+          },
           "contract": {
             "anyOf": [
               {
@@ -5848,6 +6316,45 @@
         ],
         "title": "ReaderStreamEvent"
       },
+      "ReferenceAid": {
+        "additionalProperties": false,
+        "properties": {
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AidCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "mentions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AidCitation"
+            },
+            "title": "Mentions",
+            "type": "array"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ReferenceEntry"
+          },
+          "resolution": {
+            "enum": [
+              "explicit",
+              "inferred",
+              "ambiguous"
+            ],
+            "title": "Resolution",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "resolution"
+        ],
+        "title": "ReferenceAid",
+        "type": "object"
+      },
       "ReferenceEntry": {
         "additionalProperties": false,
         "description": "One entry of the source's reference list. ``cited_by`` lists the spans whose markers\nresolve to it; ``flags`` name what a reader should check.",
@@ -5896,9 +6403,22 @@
             ],
             "title": "Number"
           },
+          "number_inferred": {
+            "default": false,
+            "title": "Number Inferred",
+            "type": "boolean"
+          },
           "span_id": {
             "title": "Span Id",
             "type": "string"
+          },
+          "span_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Span Ids",
+            "type": "array"
           },
           "text": {
             "title": "Text",
@@ -7359,6 +7879,38 @@
           "locality"
         ],
         "title": "SeatPreview",
+        "type": "object"
+      },
+      "SectionAid": {
+        "additionalProperties": false,
+        "properties": {
+          "body_span_count": {
+            "title": "Body Span Count",
+            "type": "integer"
+          },
+          "citation": {
+            "$ref": "#/components/schemas/AidCitation"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AidCitation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heading": {
+            "$ref": "#/components/schemas/HeadingEntry"
+          }
+        },
+        "required": [
+          "heading",
+          "citation",
+          "body_span_count"
+        ],
+        "title": "SectionAid",
         "type": "object"
       },
       "SectionState": {
@@ -10955,6 +11507,72 @@
         ]
       }
     },
+    "/api/v1/apps/review/sources/{source_id}/aids/claims": {
+      "get": {
+        "operationId": "claims_api_v1_apps_review_sources__source_id__aids_claims_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimEvidencePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Claims",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
     "/api/v1/apps/review/sources/{source_id}/analysis": {
       "get": {
         "operationId": "get_analysis_api_v1_apps_review_sources__source_id__analysis_get",
@@ -13923,6 +14541,96 @@
           }
         },
         "summary": "Get Source",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/aids": {
+      "get": {
+        "operationId": "aids_api_v1_sources__id__aids_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "notation",
+                    "glossary",
+                    "sections",
+                    "objects",
+                    "references"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AidsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Aids",
         "tags": [
           "sources"
         ]

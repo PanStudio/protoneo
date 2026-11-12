@@ -17,7 +17,7 @@ from protoneo.core.spec import Span
 from protoneo.core.structure import DanglingMarker, ReferenceEntry, ReferenceFlag
 from protoneo.sources.segment import heading_title
 
-__all__ = ["build_references", "in_references"]
+__all__ = ["build_references", "in_references", "reference_markers"]
 
 _REF_HEADING = re.compile(
     r"^\s*(?:[\dIVXivx]+\.?\s+)?(?:references|bibliography|works cited|literature cited)\s*$",
@@ -63,13 +63,16 @@ class _Raw:
     span_id: str
     text: str
     number: int | None
+    span_ids: tuple[str, ...]
 
 
 def _piece(span_id: str, text: str) -> _Raw:
     match = _ENTRY_NUMBER.match(text)
     if match is None:
-        return _Raw(span_id, text.strip(), None)
-    return _Raw(span_id, text[match.end() :].strip(), int(match.group(1) or match.group(2)))
+        return _Raw(span_id, text.strip(), None, (span_id,))
+    return _Raw(
+        span_id, text[match.end() :].strip(), int(match.group(1) or match.group(2)), (span_id,)
+    )
 
 
 def _raw_entries(spans: Iterable[Span]) -> list[_Raw]:
@@ -86,7 +89,10 @@ def _raw_entries(spans: Iterable[Span]) -> list[_Raw]:
         last_kind, last_page = span.kind, span.locator.page
         loose = span.kind not in ("list", "reference")
         if out and (broken or (loose and not _STARTS_LIKE_ENTRY.match(text))):
-            out[-1] = replace(out[-1], text=f"{out[-1].text} {text}")
+            out[-1] = replace(
+                out[-1], text=f"{out[-1].text} {text}",
+                span_ids=(*out[-1].span_ids, span.span_id),
+            )
             continue
         for piece in _NUMBERED.split(text) if loose else [text]:
             raw = _piece(span.span_id, piece)
@@ -158,6 +164,11 @@ def _markers(spans: Iterable[Span]) -> list[tuple[str, int]]:
     return list(seen)
 
 
+def reference_markers(text: str, number: int) -> list[tuple[int, int]]:
+    """Exact ranges of numeric citation markers containing ``number``."""
+    return [(m.start(), m.end()) for m in _MARKER.finditer(text) if number in _marker_numbers(m)]
+
+
 def build_references(
     ordered: Sequence[Span],
 ) -> tuple[list[ReferenceEntry], list[DanglingMarker]]:
@@ -181,6 +192,7 @@ def build_references(
         entries.append(
             ReferenceEntry(
                 span_id=item.span_id, number=number, text=item.text, year=year, doi=doi, url=url,
+                span_ids=list(item.span_ids), number_inferred=item.number is None,
                 cited_by=cited.get(number, []), flags=flags,
             )
         )  # fmt: skip

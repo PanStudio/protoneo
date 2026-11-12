@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from apps.review.api.agenda import agenda_router
+from apps.review.api.aids import aids_router
 from apps.review.api.analysis import analysis_router
 from apps.review.api.batches import batches_router
 from apps.review.api.cohort import cohort_router
@@ -31,6 +32,7 @@ def review_router(
     router.include_router(cohort_router(ctx))
     router.include_router(submissions_router(ctx))
     router.include_router(analysis_router(ctx))
+    router.include_router(aids_router(ctx))
     router.include_router(agenda_router(ctx))
     router.include_router(worksheet_router(ctx, worker))
     router.include_router(queue_router(ctx, worker, queue))

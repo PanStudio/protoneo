@@ -581,6 +581,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/review/sources/{source_id}/aids/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Claims */
+        get: operations["claims_api_v1_apps_review_sources__source_id__aids_claims_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/sources/{source_id}/analysis": {
         parameters: {
             query?: never;
@@ -1599,6 +1616,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sources/{id}/aids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aids */
+        get: operations["aids_api_v1_sources__id__aids_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources/{id}/conversations": {
         parameters: {
             query?: never;
@@ -1871,6 +1905,83 @@ export interface components {
             gate_turn_id: string | null;
             /** Items */
             items: components["schemas"]["AgendaItem"][];
+        };
+        /**
+         * AidCitation
+         * @description Offsets address the stored span verbatim. Status checks text, not its interpretation.
+         */
+        AidCitation: {
+            /** End */
+            end: number;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "source" | "machine_description";
+            /** Page */
+            page?: number | null;
+            /** Quote */
+            quote: string;
+            /** Span Id */
+            span_id: string;
+            /** Start */
+            start: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "unverified";
+        };
+        /** AidsPage */
+        AidsPage: {
+            /**
+             * Glossary
+             * @default []
+             */
+            glossary: components["schemas"]["DefinitionAid"][];
+            /** Limit */
+            limit: number;
+            /**
+             * Limitations
+             * @default []
+             */
+            limitations: string[];
+            /** Next Offset */
+            next_offset?: number | null;
+            /**
+             * Notation
+             * @default []
+             */
+            notation: components["schemas"]["DefinitionAid"][];
+            /**
+             * Objects
+             * @default []
+             */
+            objects: components["schemas"]["ObjectAid"][];
+            /** Offset */
+            offset: number;
+            /** Parsed Hash */
+            parsed_hash: string;
+            /**
+             * References
+             * @default []
+             */
+            references: components["schemas"]["ReferenceAid"][];
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionAid"][];
+            /** Source Hash */
+            source_hash: string;
+            /** Source Id */
+            source_id: string;
+            /** Totals */
+            totals: {
+                [key: string]: number;
+            };
+            /** Version */
+            version: string;
         };
         /** AnalysisCitation */
         AnalysisCitation: {
@@ -2188,6 +2299,54 @@ export interface components {
             /** Verification */
             verification: string;
         };
+        /** ClaimEvidence */
+        ClaimEvidence: {
+            claim: components["schemas"]["EvidenceNode"];
+            /** Evidence */
+            evidence: components["schemas"]["ClaimSupport"][];
+        };
+        /** ClaimEvidencePage */
+        ClaimEvidencePage: {
+            /** Analysis Version */
+            analysis_version: number;
+            /** Claims */
+            claims: components["schemas"]["ClaimEvidence"][];
+            /** Error */
+            error?: string | null;
+            /** Limit */
+            limit: number;
+            /** Limitations */
+            limitations: string[];
+            /** Next Offset */
+            next_offset?: number | null;
+            /** Offset */
+            offset: number;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "waiting" | "running" | "done" | "failed";
+            /** Total */
+            total: number;
+        };
+        /** ClaimSupport */
+        ClaimSupport: {
+            node: components["schemas"]["EvidenceNode"];
+            /**
+             * Relation
+             * @default supports
+             * @constant
+             */
+            relation: "supports";
+            /**
+             * Verification
+             * @default unverified
+             * @constant
+             */
+            verification: "unverified";
+        };
         /** CloneRequest */
         CloneRequest: {
             /** Name */
@@ -2483,6 +2642,25 @@ export interface components {
             /** Value */
             value: boolean | number | string | null;
         };
+        /** DefinitionAid */
+        DefinitionAid: {
+            citation: components["schemas"]["AidCitation"];
+            /**
+             * Interpretation
+             * @default extractive
+             * @constant
+             */
+            interpretation: "extractive";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "notation" | "definition" | "abbreviation";
+            /** Meaning */
+            meaning: string;
+            /** Term */
+            term: string;
+        };
         /** DiffView */
         DiffView: {
             /** Changed Files */
@@ -2547,6 +2725,35 @@ export interface components {
              *     ]
              */
             vary: ("seed" | "models" | "order")[];
+        };
+        /** EvidenceNode */
+        EvidenceNode: {
+            /** Citations */
+            citations: components["schemas"]["Citation"][];
+            /** Detail */
+            detail: string;
+            /**
+             * Interpretation
+             * @default unverified
+             * @constant
+             */
+            interpretation: "unverified";
+            /** Label */
+            label: string;
+            /** Node Id */
+            node_id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "contribution" | "claim" | "method" | "workload" | "metric" | "baseline" | "result" | "limitation" | "assumption";
+            /** Unsupported Numbers */
+            unsupported_numbers: string[];
+            /**
+             * Verification
+             * @enum {string}
+             */
+            verification: "verified" | "partially_verified" | "unverified" | "uncited" | "not_applicable";
         };
         /** FieldUpdate */
         FieldUpdate: {
@@ -3359,6 +3566,25 @@ export interface components {
             /** Body */
             body: string;
         };
+        /** ObjectAid */
+        ObjectAid: {
+            /**
+             * Association
+             * @enum {string}
+             */
+            association: "heuristic" | "caption_only" | "none";
+            /**
+             * Caption
+             * @default []
+             */
+            caption: components["schemas"]["AidCitation"][];
+            /**
+             * Content
+             * @default []
+             */
+            content: components["schemas"]["AidCitation"][];
+            object: components["schemas"]["ObjectEntry"];
+        };
         /**
          * ObjectEntry
          * @description A figure, table or equation. ``span_id`` is None when only its caption was found
@@ -3379,6 +3605,11 @@ export interface components {
             caption: string;
             /** Caption Span Id */
             caption_span_id?: string | null;
+            /**
+             * Caption Span Ids
+             * @default []
+             */
+            caption_span_ids: string[];
             /**
              * Has Crop
              * @default false
@@ -3523,6 +3754,10 @@ export interface components {
         };
         /** PaperAnalysis */
         PaperAnalysis: {
+            /** Aids Cache */
+            aids_cache?: {
+                [key: string]: string;
+            } | null;
             /** Contract */
             contract?: string | null;
             /** Created At */
@@ -3992,6 +4227,25 @@ export interface components {
          * @description One event of the answer stream; ``event`` names its kind.
          */
         ReaderStreamEvent: components["schemas"]["ReaderStarted"] | components["schemas"]["ReaderStatus"] | components["schemas"]["ReaderDelta"] | components["schemas"]["ReaderRestart"] | components["schemas"]["ReaderDone"] | components["schemas"]["ReaderError"];
+        /** ReferenceAid */
+        ReferenceAid: {
+            /**
+             * Citations
+             * @default []
+             */
+            citations: components["schemas"]["AidCitation"][];
+            /**
+             * Mentions
+             * @default []
+             */
+            mentions: components["schemas"]["AidCitation"][];
+            reference: components["schemas"]["ReferenceEntry"];
+            /**
+             * Resolution
+             * @enum {string}
+             */
+            resolution: "explicit" | "inferred" | "ambiguous";
+        };
         /**
          * ReferenceEntry
          * @description One entry of the source's reference list. ``cited_by`` lists the spans whose markers
@@ -4012,8 +4266,18 @@ export interface components {
             flags: ("no_identifier" | "no_year" | "never_cited" | "unparsed")[];
             /** Number */
             number?: number | null;
+            /**
+             * Number Inferred
+             * @default false
+             */
+            number_inferred: boolean;
             /** Span Id */
             span_id: string;
+            /**
+             * Span Ids
+             * @default []
+             */
+            span_ids: string[];
             /** Text */
             text: string;
             /** Url */
@@ -4600,6 +4864,14 @@ export interface components {
             route: string;
             /** Thinking */
             thinking: boolean;
+        };
+        /** SectionAid */
+        SectionAid: {
+            /** Body Span Count */
+            body_span_count: number;
+            citation: components["schemas"]["AidCitation"];
+            excerpt?: components["schemas"]["AidCitation"] | null;
+            heading: components["schemas"]["HeadingEntry"];
         };
         /** SectionState */
         SectionState: {
@@ -6501,6 +6773,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueueOverview"];
+                };
+            };
+        };
+    };
+    claims_api_v1_apps_review_sources__source_id__aids_claims_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimEvidencePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8480,6 +8786,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    aids_api_v1_sources__id__aids_get: {
+        parameters: {
+            query?: {
+                kind?: ("notation" | "glossary" | "sections" | "objects" | "references") | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AidsPage"];
                 };
             };
             /** @description Validation Error */
