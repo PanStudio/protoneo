@@ -1,59 +1,71 @@
 <script setup lang="ts">
 // The review app's panel on the kernel home page: the papers across every
 // program's queue that are waiting for the human.
-import { onMounted, shallowRef } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
 import { ApiError } from '../../kernel/api/problem'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
-import { stageStatus, type QueueOverview } from './queue/format'
+import type { Job } from './api'
+import { type QueueOverview } from './queue/format'
+import { mergePapers, paperStatus, withPaperDetails } from './queue/papers'
 import QueueAction from './queue/QueueAction.vue'
 import { useQueueStore } from './queue/store'
+import { usePaperDetails } from './queue/usePaperDetails'
 
 const queue = useQueueStore()
 const overview = shallowRef<QueueOverview | null>(null)
+const jobs = shallowRef<Job[]>([])
 const error = shallowRef<string | null>(null)
+const records = computed(() => mergePapers(overview.value?.needs_you ?? [], jobs.value))
+const recent = computed(() => records.value.slice(0, 4))
+const { details } = usePaperDetails(recent)
+const papers = computed(() => records.value.map((i) => withPaperDetails(i, details.value[i.job_id ?? ''])))
+const needsYou = computed(() => papers.value.filter((p) => p.needs_you).length)
 
-onMounted(async () => {
+async function load(): Promise<void> {
   try {
-    overview.value = await queue.overview()
+    const [next, records] = await Promise.all([queue.overview(), queue.jobs()])
+    overview.value = next
+    jobs.value = records
+    error.value = null
   } catch (cause) {
     if (!(cause instanceof ApiError)) throw cause
     error.value = cause.detail ?? cause.message
   }
-})
+}
+onMounted(load)
 </script>
 
 <template>
   <section class="panel" aria-labelledby="rev-h">
     <div class="top">
       <div class="col">
-        <h1 id="rev-h">Reviews</h1>
-        <p class="pn-muted">A panel reads the work against the program's criteria, argues over evidence, and reports with every claim traced to the source.</p>
+        <h2 id="rev-h">Papers</h2>
+        <p v-if="overview" class="pn-muted">{{ papers.length }} papers<template v-if="needsYou"> · {{ needsYou }} need you</template></p>
       </div>
-      <PButton size="lg" icon="plus" :to="{ name: 'review-new' }">New review</PButton>
-      <PButton variant="primary" size="lg" :to="{ name: 'review-queue' }">Open queue</PButton>
+      <PButton v-if="papers.length" variant="primary" icon="plus" :to="{ name: 'review-new' }">Add papers</PButton>
     </div>
 
     <div>
       <div class="sub">
-        <h2>Needs you</h2>
-        <RouterLink :to="{ name: 'review-queue' }">Whole queue</RouterLink>
+        <h3>Recent papers</h3>
+        <RouterLink :to="{ name: 'review-queue' }">All papers</RouterLink>
       </div>
-      <PEmpty v-if="error" title="Could not load the queue" tone="bad" icon="alert">{{ error }}</PEmpty>
+      <PEmpty v-if="error" title="Could not load papers" tone="bad" icon="alert">{{ error }}<template #actions><PButton @click="load">Reload papers</PButton></template></PEmpty>
       <PSkeleton v-else-if="!overview" :lines="3" />
-      <PEmpty v-else-if="!overview.needs_you.length" title="Nothing is waiting for you" icon="document">
-        Papers land here when their agenda or your review is ready.
+      <PEmpty v-else-if="!papers.length" title="No papers yet" icon="document">
+        Add a paper to read it against a program's criteria.
+        <template #actions><PButton variant="primary" :to="{ name: 'review-new' }">Add papers</PButton></template>
       </PEmpty>
       <ul v-else class="rows">
-        <li v-for="item in overview.needs_you" :key="item.submission_id" class="row">
+        <li v-for="item in papers.slice(0, 4)" :key="item.submission_id" class="row">
           <div class="title">
             <span class="name">{{ item.title || item.packet_key }}</span>
-            <span class="pn-faint pn-mono">{{ item.packet_key }}</span>
           </div>
-          <PStatus v-bind="stageStatus(item.stage)" />
-          <QueueAction :item="item" />
+          <PStatus v-bind="paperStatus(item)" />
+          <QueueAction :item="item" :details="details[item.job_id ?? '']" />
         </li>
       </ul>
     </div>
@@ -82,9 +94,8 @@ onMounted(async () => {
   gap: 10px;
 }
 
-h1 {
-  font-size: var(--pn-text-2xl);
-  letter-spacing: -0.03em;
+h2 {
+  font-size: var(--pn-text-lg);
 }
 
 .sub {
@@ -95,8 +106,8 @@ h1 {
   border-bottom: 2px solid var(--pn-text);
 }
 
-.sub h2 {
-  font-size: var(--pn-text-lg);
+.sub h3 {
+  font-size: var(--pn-text-sm);
   flex: 1;
 }
 

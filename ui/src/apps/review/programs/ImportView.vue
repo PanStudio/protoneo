@@ -9,7 +9,7 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PField from '../../../kernel/ui/PField.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
-import PStatus from '../../../kernel/ui/PStatus.vue'
+import PProgress from '../../../kernel/ui/PProgress.vue'
 import { formatDuration } from '../../../kernel/ui/status'
 import { baseLine, cfpUrlProblem, importProblems, programIdProblem, type ImportProblems } from './importing'
 import { useProgramsStore } from './store'
@@ -41,9 +41,13 @@ async function readForm(e: Event): Promise<void> {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
-  formText.value = await file.text()
-  formFile.value = file.name
-  problems.value = { ...problems.value, fields: { ...problems.value.fields, form_text: undefined } }
+  try {
+    formText.value = await file.text()
+    formFile.value = file.name
+    problems.value = { ...problems.value, fields: { ...problems.value.fields, form_text: undefined } }
+  } catch (cause) {
+    problems.value = { ...problems.value, fields: { ...problems.value.fields, form_text: `Could not read ${file.name}: ${String(cause)}` } }
+  }
   input.value = ''
 }
 
@@ -76,7 +80,13 @@ async function submit(): Promise<void> {
   }
 }
 
-onMounted(() => void (programs.all.length ? null : programs.list()))
+onMounted(async () => {
+  try {
+    if (!programs.all.length) await programs.list()
+  } catch (cause) {
+    problems.value = { fields: {}, general: cause instanceof ApiError ? cause.detail ?? cause.message : String(cause) }
+  }
+})
 onBeforeUnmount(() => clearInterval(timer))
 </script>
 
@@ -107,7 +117,7 @@ onBeforeUnmount(() => clearInterval(timer))
           <span class="pn-faint">{{ formFile ? `Loaded ${formFile}` : 'or paste the form below' }}<template v-if="formText"> · {{ formText.length.toLocaleString() }} characters</template></span>
         </div>
         <PField v-slot="{ id }" label="Form text" :error="problems.fields.form_text ?? (touched && !formText.trim() ? 'Add the review form.' : null)">
-          <textarea :id="id" v-model="formText" class="pn-input mono-area" rows="10" spellcheck="false" :disabled="busy" />
+          <textarea :id="id" v-model="formText" class="pn-input source-text" rows="10" spellcheck="false" :disabled="busy" />
         </PField>
       </section>
 
@@ -119,7 +129,7 @@ onBeforeUnmount(() => clearInterval(timer))
           <label :class="['pn-choice', { 'is-selected': cfpMode === 'url' }]"><input v-model="cfpMode" type="radio" value="url" name="cfp" :disabled="busy" /><b>From a web address</b></label>
         </div>
         <PField v-if="cfpMode === 'text'" v-slot="{ id }" label="CFP text" optional :error="problems.fields.cfp_text ?? problems.fields.cfp_url">
-          <textarea :id="id" v-model="cfpText" class="pn-input" rows="8" :disabled="busy" />
+          <textarea :id="id" v-model="cfpText" class="pn-input source-text" rows="8" :disabled="busy" />
         </PField>
         <PField v-else v-slot="{ id }" label="CFP address" optional hint="The server fetches this page when you import." :error="problems.fields.cfp_url ?? problems.fields.cfp_text ?? urlProblem">
           <input :id="id" v-model="cfpUrl" class="pn-input" type="url" inputmode="url" placeholder="https://" spellcheck="false" autocomplete="off" :disabled="busy" />
@@ -139,11 +149,8 @@ onBeforeUnmount(() => clearInterval(timer))
       </section>
 
       <div class="go">
-        <PButton variant="primary" size="lg" type="submit" icon="upload" :loading="busy" :disabled="busy">Import as draft</PButton>
-        <p v-if="busy" class="progress" role="status">
-          <PStatus status="running" :label="`${cfpMode === 'url' && cfpUrl.trim() ? 'Fetching the call and reading' : 'Reading'} the form with a model, ${formatDuration(elapsed)}`" />
-          <span class="pn-faint">This usually takes under a minute. Keep this page open.</span>
-        </p>
+        <PButton variant="primary" size="lg" type="submit" icon="upload" :loading="busy" :disabled="!canSubmit">Import a draft</PButton>
+        <PProgress v-if="busy" class="progress" :label="`${cfpMode === 'url' && cfpUrl.trim() ? 'Fetching the call and reading' : 'Reading'} the form`" :elapsed="formatDuration(elapsed)" current="Keep this page open. You can check the draft next." />
       </div>
     </form>
   </PPage>
@@ -188,9 +195,10 @@ h2 {
   font-size: var(--pn-text-sm);
 }
 
-.mono-area {
-  font-family: var(--pn-font-mono);
-  font-size: var(--pn-text-sm);
+.source-text {
+  font-family: var(--pn-font-source);
+  font-size: var(--pn-text-source);
+  line-height: var(--pn-source-lead);
 }
 
 .modes {
@@ -234,6 +242,7 @@ h2 {
   flex-direction: column;
   gap: 2px;
   font-size: var(--pn-text-sm);
+  flex: 1 1 280px;
 }
 
 .bad {

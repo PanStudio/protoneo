@@ -2,11 +2,11 @@
 // Kernel home: each served app contributes its own panel (primary action,
 // recent work), the kernel adds readiness and runs that need attention.
 import { computed, defineAsyncComponent, onMounted } from 'vue'
-import ReadinessPanel from '../settings/ReadinessPanel.vue'
 import { useAppsStore } from '../stores/apps'
 import { useRunsStore } from '../stores/runs'
 import PEmpty from '../ui/PEmpty.vue'
 import PPage from '../ui/PPage.vue'
+import PProgress from '../ui/PProgress.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import PStatus from '../ui/PStatus.vue'
 import { formatWhen } from '../ui/status'
@@ -25,6 +25,7 @@ const attention = computed(() => {
   const others = runs.items.filter((r) => !ids.has(r.runId) && ['paused', 'failed', 'interrupted'].includes(r.status))
   return [...waiting, ...others].slice(0, 6)
 })
+const running = computed(() => runs.items.filter((r) => r.status === 'running').slice(0, 6))
 
 onMounted(() => {
   if (runs.status === 'idle') void runs.load({})
@@ -33,9 +34,17 @@ onMounted(() => {
 </script>
 
 <template>
-  <PPage wide>
+  <PPage title="Home">
     <div class="home">
       <div class="main">
+        <section id="setup-checklist"></section>
+        <section v-if="attention.length" class="attention" aria-labelledby="att-h">
+          <div class="section-head"><h2 id="att-h">Needs you</h2><RouterLink :to="{ name: 'runs' }">All activity</RouterLink></div>
+          <RouterLink v-for="r in attention" :key="r.runId" :to="`/runs/${r.runId}`" class="att">
+            <span class="t">{{ r.title || r.runId }}</span>
+            <span class="m"><PStatus :status="r.status" /><span class="pn-faint">{{ formatWhen(r.createdAt) }}</span></span>
+          </RouterLink>
+        </section>
         <PSkeleton v-if="appsStore.status === 'loading' || appsStore.status === 'idle'" :lines="6" />
         <PEmpty v-else-if="appsStore.status === 'error'" title="Could not load applications" tone="bad" icon="alert">
           {{ appsStore.error?.message }}
@@ -46,16 +55,13 @@ onMounted(() => {
         </PEmpty>
         <component :is="p.component" v-for="p in panels" :key="p.name" />
       </div>
-      <aside class="side">
-        <ReadinessPanel />
-        <section v-if="attention.length" class="attention" aria-labelledby="att-h">
-          <h2 id="att-h">Needs you</h2>
-          <RouterLink v-if="runs.waiting.length" :to="{ name: 'runs' }" class="pn-faint count">
-            {{ runs.waiting.length }}{{ runs.waitingMore ? '+' : '' }} waiting for your answer
-          </RouterLink>
-          <RouterLink v-for="r in attention" :key="r.runId" :to="`/runs/${r.runId}`" class="att">
+      <aside v-if="running.length || runs.error" class="side">
+        <PEmpty v-if="runs.error" title="Could not load activity" tone="bad">{{ runs.error.message }}</PEmpty>
+        <section v-if="running.length" class="attention" aria-labelledby="running-h">
+          <h2 id="running-h">Running</h2>
+          <RouterLink v-for="r in running" :key="r.runId" :to="`/runs/${r.runId}`" class="att">
             <span class="t">{{ r.title || r.runId }}</span>
-            <span class="m"><PStatus :status="r.status" /><span class="pn-faint">{{ formatWhen(r.createdAt) }}</span></span>
+            <PProgress label="In progress" :current="r.startedAt ? `Started ${formatWhen(r.startedAt)}` : undefined" />
           </RouterLink>
         </section>
       </aside>
@@ -66,15 +72,16 @@ onMounted(() => {
 <style scoped>
 .home {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 32px;
-  padding-top: 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+  gap: 48px;
 }
+.home:not(:has(.side)) { grid-template-columns: minmax(0, 1fr); max-width: 1000px; }
+#setup-checklist:empty { display: none; }
 
 .main {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 40px;
   min-width: 0;
 }
 
@@ -99,6 +106,8 @@ onMounted(() => {
   font-size: var(--pn-text-lg);
   margin-bottom: 6px;
 }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.section-head a { font-size: var(--pn-text-sm); }
 
 .att {
   display: flex;
@@ -121,6 +130,7 @@ onMounted(() => {
   gap: 10px;
   font-size: var(--pn-text-sm);
 }
+.att :deep(.pn-progress) { margin-top: 8px; }
 
 .retry {
   font: inherit;

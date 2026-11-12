@@ -1,0 +1,128 @@
+import type { LedgerSnapshot, RunInfo } from '../../../kernel/run/adapters'
+import type { Job } from '../api'
+import type { Worksheet } from '../worksheet/api'
+import { stageStatus, type QueueItem, type Stage } from './format'
+
+export interface PaperRow extends QueueItem {
+  packet: boolean
+  runId: string | null
+  runStatus: string | null
+}
+
+export interface PaperDetails {
+  run: RunInfo
+  state: LedgerSnapshot
+  worksheet: Worksheet | null
+}
+
+function jobStage(job: Job): Stage {
+  if (['failed', 'cancelled'].includes(job.runStatus) || job.reportError || job.report?.status === 'failed') return 'failed'
+  if (job.runStatus === 'awaiting_human') return 'agenda'
+  if (['created', 'queued'].includes(job.runStatus)) return 'queued'
+  if (job.runStatus !== 'completed') return 'panel'
+  return job.status === 'reporting' || job.report?.status === 'building' ? 'drafting' : 'your_review'
+}
+
+function fromJob(job: Job): PaperRow {
+  const stage = jobStage(job)
+  const href = `/review/jobs/${job.jobId}`
+  return {
+    submission_id: job.submissionId || job.sourceIds[0] || job.jobId,
+    program_id: job.programId, packet_key: '', title: job.title, track: null,
+    stage, needs_you: ['agenda', 'your_review'].includes(stage) || job.runStatus === 'paused',
+    next_action: { kind: 'open_paper', label: 'Open paper', href },
+    job_id: job.jobId, decisions: job.decisions.map((d) => ({
+      criterion_id: d.criterionId, title: d.title, value: d.value, label: d.label,
+      spread: null, decided: true, scale_min: null, scale_max: null,
+    })),
+    your_scores: [], started_at: job.createdAt, updated_at: job.createdAt ?? '',
+    error: job.runError || job.reportError, packet: false, runId: job.runId, runStatus: job.runStatus,
+  }
+}
+
+/** Packet queues omit ordinary intake jobs. Join by the paper, not by the run. */
+export function mergePapers(packets: readonly QueueItem[], jobs: readonly Job[]): PaperRow[] {
+  const identity = (job: Job) => `${job.programId}:${job.sourceIds[0] || job.submissionId || job.jobId}`
+  const latest = new Map<string, Job>()
+  for (const job of [...jobs].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))) {
+    const key = identity(job)
+    if (!latest.has(key)) latest.set(key, job)
+  }
+  const rows = new Map<string, PaperRow>()
+  for (const [key, job] of latest) rows.set(key, fromJob(job))
+  for (const packet of packets) {
+    const job = jobs.find((j) => j.jobId === packet.job_id) ?? jobs.find((j) => j.submissionId === packet.submission_id)
+    const key = job ? identity(job) : `${packet.program_id}:${packet.submission_id}`
+    if (job && rows.get(key)?.job_id !== packet.job_id) continue
+    rows.set(key, { ...packet, packet: true, runId: job?.runId ?? null, runStatus: job?.runStatus ?? null })
+  }
+  return [...rows.values()].sort((a, b) => Number(b.needs_you) - Number(a.needs_you) || b.updated_at.localeCompare(a.updated_at))
+}
+
+export function ownership(worksheet: Worksheet): { yours: number; total: number } {
+  const required = worksheet.fields.filter((f) => f.required)
+  return { yours: required.filter((f) => f.origin === 'you' && f.confirmed).length, total: required.length }
+}
+
+export function withPaperDetails(item: PaperRow, details?: PaperDetails): PaperRow {
+  if (!details) return item
+  if (details.worksheet?.status === 'exported') return { ...item, stage: 'exported', needs_you: false, runStatus: details.run.status }
+  return { ...item, runStatus: details.run.status, needs_you: item.needs_you || details.run.status === 'paused' }
+}
+
+export function paperAction(item: QueueItem, details?: PaperDetails): QueueItem['next_action'] {
+  const href = item.job_id ? `/review/jobs/${item.job_id}` : item.next_action.href
+  if (item.stage === 'agenda') return { kind: 'open_agenda', label: 'Pick the agenda', href: `${href}?tab=agenda` }
+  if (details?.worksheet) {
+    const remaining = details.worksheet.missing.length
+    if (['your_review', 'exported'].includes(item.stage)) return {
+      kind: remaining ? 'open_review' : 'download',
+      label: remaining ? `Confirm ${remaining} answer${remaining === 1 ? '' : 's'}` : 'Export the form',
+      href: `${href}?tab=review`,
+    }
+  }
+  if (item.stage === 'your_review') return { kind: 'open_review', label: 'Open your review', href: `${href}?tab=review` }
+  return item.next_action
+}
+
+export function scoreSummary(item: QueueItem, details?: PaperDetails) {
+  const decision = item.decisions[0]
+  const criterion = details?.run.criteria.find((c) => c.criterionId === decision?.criterion_id)
+    ?? details?.run.criteria.find((c) => c.scale.kind === 'ordinal' || c.scale.kind === 'numeric')
+  const criterionId = decision?.criterion_id ?? criterion?.criterionId
+  const min = criterion?.scale.min ?? decision?.scale_min
+  const max = criterion?.scale.max ?? decision?.scale_max
+  const values = Object.entries(details?.state.stances ?? {}).flatMap(([id, stances]) => {
+    const participant = details?.run.participants.find((p) => p.participantId === id)
+    const value = criterionId ? stances[criterionId]?.value : null
+    if (participant?.kind !== 'ai' || typeof value !== 'number' || !Number.isFinite(value)) return []
+    return [{ who: participant.role, value, series: details!.run.participants.indexOf(participant) + 1 }]
+  })
+  const mine = item.your_scores.find((s) => s.criterion_id === criterionId)?.value
+  return {
+    values, min, max, label: decision?.title ?? criterion?.title ?? 'Panel scores',
+    mine: typeof mine === 'number' ? mine : undefined,
+    available: min !== null && min !== undefined && max !== null && max !== undefined && max > min && values.length > 0,
+  }
+}
+
+const STAGE_NUMBER: Record<Stage, number> = {
+  preparing: 0, ready: 4, queued: 4, panel: 4, agenda: 5,
+  debate: 6, drafting: 7, your_review: 8, exported: 9, failed: 0,
+}
+
+export function paperStatus(item: PaperRow): { status: string; label: string } {
+  return item.runStatus === 'paused' ? { status: 'paused', label: 'Paused' } : stageStatus(item.stage)
+}
+
+export function stageSummary(item: QueueItem & { runStatus?: string | null; packet?: boolean }): string {
+  if (item.runStatus === 'paused') return 'Paused · Waiting for you'
+  if (item.stage === 'panel' && item.packet === false) return 'Panel in progress'
+  const n = STAGE_NUMBER[item.stage]
+  const label = {
+    preparing: 'Preparing the paper', ready: 'Ready for the panel', queued: 'Panel queued',
+    panel: 'Panel at work', agenda: 'Waiting for you', debate: 'Debate',
+    drafting: 'Synthesis', your_review: 'Your review', exported: 'Export', failed: 'Stopped',
+  }[item.stage]
+  return n ? `Stage ${n} of 9 · ${label}` : label
+}

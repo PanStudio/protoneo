@@ -92,12 +92,12 @@ function plural(n: number, one: string, many = `${one}s`): string {
 }
 
 /** One line of what intake found. A figure counts as described only if it was. */
-export function intakeCounts(structure: SourceStructure, analysis: PaperAnalysis): string {
+export function intakeCounts(structure: Pick<SourceStructure, 'objects' | 'references'>, analysis: Pick<PaperAnalysis, 'nodes' | 'stages' | 'status'>): string {
   const figures = structure.objects.filter((o) => o.kind === 'figure')
   const described = figures.filter((o) => o.status === 'described').length
   const flagged = structure.references.filter((r) => r.flags.length > 0).length
   const nodes = (type: string) => analysis.nodes.filter((n) => n.type === type).length
-  const built = analysis.stages.every((s) => s.status === 'done')
+  const built = analysis.status === 'done' && analysis.stages.length > 0 && analysis.stages.every((s) => s.status === 'done')
   return [
     figures.length ? `${described} of ${plural(figures.length, 'figure')} described` : 'No figures',
     plural(structure.objects.filter((o) => o.kind === 'table').length, 'table'),

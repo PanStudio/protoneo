@@ -4,11 +4,12 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import PButton from '../../../kernel/ui/PButton.vue'
-import PStatus from '../../../kernel/ui/PStatus.vue'
-import { formatDuration } from '../../../kernel/ui/status'
+import PProgress from '../../../kernel/ui/PProgress.vue'
+import PStageRail from '../../../kernel/ui/PStageRail.vue'
 import type { PaperAnalysis, SourceRow, SourceStructure } from '../api'
 import { useReviewStore } from '../store'
-import { analysisFailure, analysisOpen, intakeCounts, intakeStages, type SubmissionView } from './submissions'
+import { intakeRail, readingProgress } from './progress'
+import { analysisFailure, analysisOpen, intakeCounts, type SubmissionView } from './submissions'
 
 const props = defineProps<{ view: SubmissionView }>()
 const analysis = defineModel<PaperAnalysis | null>('analysis', { required: true })
@@ -24,7 +25,10 @@ let timer: ReturnType<typeof setTimeout> | null = null
 let generation = 0
 
 const mainId = computed(() => props.view.sources[0]?.source_id ?? null)
-const stages = computed(() => intakeStages(props.view, source.value, analysis.value))
+const stages = computed(() => intakeRail(props.view, source.value, analysis.value))
+const selected = ref<string | null>(null)
+const readProgress = computed(() => readingProgress(source.value, props.view))
+const reading = computed(() => stages.value.find((s) => s.id === 'read')?.state === 'running')
 const counts = computed(() => (structure.value && analysis.value ? intakeCounts(structure.value, analysis.value) : null))
 const failed = computed(() => analysisFailure(analysis.value, source.value))
 const notStarted = computed(() => analysis.value?.status === 'none')
@@ -94,14 +98,10 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="progress" aria-label="Intake progress">
-    <ol class="stages">
-      <li v-for="s in stages" :key="s.id" class="stage">
-        <span class="name">{{ s.label }}</span>
-        <PStatus :status="s.status" />
-        <span v-if="s.seconds !== null" class="pn-mono pn-faint secs">{{ s.seconds < 1 ? 'under 1 s' : formatDuration(s.seconds) }}</span>
-        <span v-if="s.detail" class="detail">{{ s.detail }}</span>
-      </li>
-    </ol>
+    <PStageRail :stages="stages" :selected="selected" label="Intake stages" @select="selected = $event" />
+    <p v-if="selected" class="pn-muted">{{ stages.find((s) => s.id === selected)?.detail }}</p>
+    <PProgress v-if="reading" v-bind="readProgress" />
+    <PProgress v-else-if="analysis?.status === 'running'" label="Analysing the paper" :current="analysis.stages.find((s) => s.status === 'running')?.id === 'graph' ? 'Building the graph' : 'Reading claims'" />
     <p v-if="counts" class="counts">{{ counts }}</p>
     <div v-if="failed" class="bad" role="alert">
       <p>{{ failed }}</p>
@@ -119,35 +119,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 8px;
   font-size: var(--pn-text-sm);
-}
-
-.stages {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.stage {
-  display: grid;
-  grid-template-columns: 100px auto minmax(0, 1fr);
-  gap: 2px 12px;
-  align-items: baseline;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--pn-border);
-}
-
-.name {
-  font-weight: 500;
-}
-
-.secs {
-  font-size: var(--pn-text-xs);
-}
-
-.detail {
-  grid-column: 2 / -1;
-  color: var(--pn-text-muted);
-  overflow-wrap: anywhere;
 }
 
 .counts {

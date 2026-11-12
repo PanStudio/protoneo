@@ -43,9 +43,9 @@ onMounted(load)
 
 <template>
   <PPage title="Programs">
-    <template #meta>A program sets the criteria and scales, the panel, how it deliberates, and where models may run.</template>
-    <template #actions>
-      <PButton icon="upload" :to="{ name: 'review-program-import' }">Import a venue program</PButton>
+    <template #meta>Criteria, panel, and form for each program.</template>
+    <template #primary>
+      <PButton variant="primary" icon="upload" :to="{ name: 'review-program-import' }">Import a program</PButton>
     </template>
 
     <PSkeleton v-if="status === 'loading'" :lines="6" />
@@ -58,23 +58,24 @@ onMounted(load)
         <h2>{{ group.title }}</h2>
         <PEmpty v-if="!group.list.length" title="No programs of your own yet" icon="program">
           Clone a built-in program to adjust its rubric, panel or protocol, or import a venue's review form and call for papers.
+          <template #actions><PButton :to="{ name: 'review-program-import' }">Import a program</PButton></template>
         </PEmpty>
         <div v-else class="pn-scroll-x">
-          <table class="pn-table">
+          <table class="pn-table pn-table--stack">
             <thead>
-              <tr><th>Program</th><th>Kind</th><th>Criteria</th><th>Panel</th><th>Deliberation</th><th>Models</th><th /></tr>
+              <tr><th>Program</th><th>Kind</th><th>Criteria</th><th>Panel</th><th>Deliberation</th><th>Action</th></tr>
             </thead>
             <tbody>
               <tr v-for="p in group.list" :key="p.program_id" class="is-link" @click="router.push({ name: 'review-program', params: { programId: p.program_id } })">
-                <td>
+                <td data-label="Program">
                   <RouterLink :to="{ name: 'review-program', params: { programId: p.program_id } }" class="name" @click.stop>{{ p.name }}</RouterLink>
                   <PBadge v-if="p.status === 'draft'" tone="warn" mono class="draft">Draft</PBadge>
                 </td>
-                <td>{{ kindLabel(p.kind) }}</td>
-                <td class="crit">{{ p.criteria.map((c) => c.title).join(', ') }}</td>
-                <td>{{ p.panel.length }} seats</td>
-                <td class="pn-faint">{{ phases(p) }}</td>
-                <td class="r"><PButton size="sm" variant="ghost" icon="copy" @click.stop="cloneFrom = p">Clone</PButton></td>
+                <td data-label="Kind">{{ kindLabel(p.kind) }}</td>
+                <td data-label="Criteria" class="crit">{{ p.criteria.map((c) => c.title).join(', ') }}</td>
+                <td data-label="Panel">{{ p.panel.length }} seats</td>
+                <td data-label="Deliberation" class="pn-faint">{{ phases(p) }}</td>
+                <td data-label="Action" class="r"><PButton size="sm" variant="ghost" icon="copy" @click.stop="cloneFrom = p">Clone program</PButton></td>
               </tr>
             </tbody>
           </table>
@@ -112,5 +113,9 @@ h2 {
 
 .r {
   text-align: right;
+}
+@media (max-width: 600px) {
+  .crit { max-width: none; }
+  .r { text-align: left; }
 }
 </style>

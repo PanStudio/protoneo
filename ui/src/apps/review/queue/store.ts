@@ -1,7 +1,12 @@
 // The program queue's server calls. Types come from the generated API schema.
 import { defineStore } from 'pinia'
+import { ApiError } from '../../../kernel/api/problem'
+import { toRunInfo, toSnapshot } from '../../../kernel/run/adapters'
 import { useKernelServices } from '../../../kernel/services'
+import { items, toJob, type Job } from '../api'
+import { toWorksheet } from '../worksheet/api'
 import type { QueueOverview, QueueView, ScanReport } from './format'
+import type { PaperDetails } from './papers'
 
 const R = '/api/v1/apps/review'
 
@@ -41,5 +46,26 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     })
   }
 
-  return { view, overview, scan, upload, start, retry }
+  async function jobs(): Promise<Job[]> {
+    return items(await api.get(`${R}/jobs`), toJob)
+  }
+
+  async function details(jobId: string, runId: string): Promise<PaperDetails> {
+    const worksheet = async () => {
+      try {
+        return toWorksheet(await api.get(`${R}/jobs/{job_id}/worksheet`, { path: { job_id: jobId } }))
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.status === 409) return null
+        throw cause
+      }
+    }
+    const [run, state, form] = await Promise.all([
+      api.get('/api/v1/runs/{id}', { path: { id: runId } }),
+      api.get('/api/v1/runs/{id}/state', { path: { id: runId } }),
+      worksheet(),
+    ])
+    return { run: toRunInfo(run), state: toSnapshot(state), worksheet: form }
+  }
+
+  return { view, overview, scan, upload, start, retry, jobs, details }
 })

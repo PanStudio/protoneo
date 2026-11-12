@@ -2,6 +2,8 @@
 // The decision app's panel on the kernel home page.
 import { onMounted } from 'vue'
 import PButton from '../../kernel/ui/PButton.vue'
+import PEmpty from '../../kernel/ui/PEmpty.vue'
+import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
 import { formatWhen } from '../../kernel/ui/status'
 import { useDecisionStore } from './store'
@@ -16,11 +18,13 @@ onMounted(() => {
   <section class="panel" aria-labelledby="dec-home-h">
     <div class="top">
       <div>
-        <h1 id="dec-home-h">Decisions</h1>
-        <p class="pn-muted">Assessors, one advocate per option and a judge test whether a decision record's evidence supports its choice.</p>
+        <h2 id="dec-home-h">Decisions</h2>
       </div>
-      <PButton size="lg" variant="primary" icon="plus" to="/decision/new">New decision</PButton>
+      <PButton icon="plus" to="/decision/new">Start a decision</PButton>
     </div>
+    <PEmpty v-if="store.error" title="Could not load decisions" tone="bad">{{ store.error.message }}<template #actions><PButton @click="store.load()">Reload decisions</PButton></template></PEmpty>
+    <PSkeleton v-else-if="store.status === 'loading'" :lines="3" />
+    <PEmpty v-else-if="!store.runs.length" title="No decisions yet" icon="scale">Start with a question and the options you want to compare.</PEmpty>
     <RouterLink v-for="r in store.runs.slice(0, 3)" :key="r.runId" :to="`/decision/runs/${r.runId}`" class="row">
       <span class="t">{{ r.title || r.runId }}</span>
       <PStatus :status="r.status" />
@@ -44,8 +48,8 @@ onMounted(() => {
   gap: 12px;
 }
 
-.top h1 {
-  font-size: var(--pn-text-2xl);
+.top h2 {
+  font-size: var(--pn-text-lg);
 }
 
 .top p {

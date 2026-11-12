@@ -21,7 +21,7 @@ const nodes = computed(() => [...new Set(props.casting?.seats.map((s) => s.node)
         <span class="role">{{ s.displayRole }}</span>
         <span class="model pn-mono">{{ s.route.split('/').slice(1).join('/') || s.route }}</span>
         <span class="pn-faint node">{{ s.node }}{{ s.thinking ? ' · thinking' : '' }}</span>
-        <PBadge :tone="s.locality === 'cloud' ? 'warn' : 'neutral'">{{ s.locality === 'cloud' ? 'Cloud' : 'Local' }}</PBadge>
+        <PBadge>{{ s.locality === 'cloud' ? 'Cloud' : 'Local' }}</PBadge>
       </div>
       <p class="pn-faint foot">
         {{ casting.seats.length }} seats on {{ nodes.length }} {{ nodes.length === 1 ? 'node' : 'nodes' }} ·
@@ -76,6 +76,7 @@ const nodes = computed(() => [...new Set(props.casting?.seats.map((s) => s.node)
   padding: 8px 12px;
   font-size: var(--pn-text-sm);
 }
+.pn-mono { font-size: var(--pn-text-xs); }
 
 .warn {
   border: 1px solid var(--pn-warn);

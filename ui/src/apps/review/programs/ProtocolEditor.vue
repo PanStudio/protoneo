@@ -16,7 +16,7 @@ defineProps<{ editing: boolean }>()
 const protocol = defineModel<Protocol>({ required: true })
 
 const PHASES: Record<string, { title: string; text: string }> = {
-  independent: { title: 'Independent assessment', text: 'Each panelist reads the work alone and scores every criterion with quoted evidence.' },
+  independent: { title: 'Independent assessment', text: 'Each panelist reads the work alone and scores their assigned criteria with quoted evidence.' },
   moderated_debate: { title: 'Moderated debate', text: 'Panelists who disagree answer each other. A change of score needs new evidence.' },
   synthesize: { title: 'Synthesis', text: 'The synthesizer records agreements, open cruxes and the decisions.' },
   vote: { title: 'Vote', text: 'Panelists vote once without discussion.' },
@@ -156,7 +156,8 @@ function num(v: unknown, d: number): number {
   font-size: var(--pn-text-xs);
   padding: 12px;
   background: var(--pn-surface-muted);
-  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 700px) {

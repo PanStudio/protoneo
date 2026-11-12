@@ -6,7 +6,7 @@ import { ref } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PDialog from '../../../kernel/ui/PDialog.vue'
-import PIcon from '../../../kernel/ui/PIcon.vue'
+import POwn from '../../../kernel/ui/POwn.vue'
 import { useProgramsStore, type Program } from './store'
 
 const props = defineProps<{ program: Program; editing: boolean; missing: number }>()
@@ -32,17 +32,16 @@ async function confirm(): Promise<void> {
 
 <template>
   <div class="banner" role="status">
-    <PIcon name="lock" :size="20" class="icon" />
-    <div class="text">
-      <p class="t">Draft. No review can start with this program until someone confirms it.</p>
+    <POwn by="panel" label="Program draft" class="text">
+      <p class="t">Check the draft before starting a panel.</p>
       <p class="pn-muted">
         A model drafted these criteria from the venue's form. Check each one against the quotes under <a href="#evidence">Evidence from the form</a>, edit what is wrong, then confirm.
         <template v-if="missing"> {{ missing }} {{ missing === 1 ? 'criterion has' : 'criteria have' }} no supporting quote.</template>
       </p>
-    </div>
-    <PButton variant="primary" icon="check" :disabled="editing" :title="editing ? 'Save or cancel your edits first' : undefined" @click="open = true">Confirm program</PButton>
+    </POwn>
+    <PButton :variant="editing ? 'secondary' : 'primary'" icon="check" :disabled="editing" :title="editing ? 'Save or cancel your edits first' : undefined" @click="open = true">Confirm program</PButton>
   </div>
-  <PDialog v-model:open="open" title="Confirm this program" width="560px">
+  <PDialog v-model:open="open" title="Confirm this program" width="560px" primary="Confirm program" :busy="busy" @confirm="confirm">
     <div class="body">
       <p>Confirming records that a person checked this draft. After you confirm:</p>
       <ul>
@@ -53,27 +52,18 @@ async function confirm(): Promise<void> {
       <p v-if="missing" class="warn">{{ missing }} {{ missing === 1 ? 'criterion has' : 'criteria have' }} no quote from the form. Make sure {{ missing === 1 ? 'it is' : 'they are' }} right before you confirm.</p>
       <p v-if="error" class="bad" role="alert">{{ error }}</p>
     </div>
-    <template #footer>
-      <PButton @click="open = false">Cancel</PButton>
-      <PButton variant="primary" icon="check" :loading="busy" @click="confirm">I checked it, confirm</PButton>
-    </template>
   </PDialog>
 </template>
 
 <style scoped>
 .banner {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 14px;
   align-items: center;
   padding: 16px 20px;
-  border: 1px solid var(--pn-warn);
-  border-left-width: 4px;
-  background: var(--pn-warn-soft);
-}
-
-.icon {
-  color: var(--pn-warn);
+  border: 1px solid var(--pn-border-strong);
+  background: var(--pn-surface);
 }
 
 .text {
@@ -121,7 +111,7 @@ ul {
 
 @media (max-width: 700px) {
   .banner {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .banner > :last-child {

@@ -10,6 +10,7 @@ import PBadge from '../../../kernel/ui/PBadge.vue'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
+import POwn from '../../../kernel/ui/POwn.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import type { Casting } from '../api'
 import { kindLabel, reportLabel } from '../format'
@@ -32,6 +33,7 @@ const router = useRouter()
 
 const program = shallowRef<Program | null>(null)
 const casting = shallowRef<Casting | null>(null)
+const castingError = ref<string | null>(null)
 const draft = ref<ProgramInput | null>(null)
 const error = ref<string | null>(null)
 const saveError = ref<string | null>(null)
@@ -48,10 +50,20 @@ async function load(): Promise<void> {
   error.value = null
   try {
     program.value = await programs.get(props.programId)
-    casting.value = await programs.casting(props.programId).catch(() => null)
+    await loadCasting()
     if (route.query.edit === '1' && !builtIn.value) startEdit()
   } catch (cause) {
     error.value = cause instanceof ApiError ? cause.message : String(cause)
+  }
+}
+
+async function loadCasting(): Promise<void> {
+  try {
+    casting.value = await programs.casting(props.programId)
+    castingError.value = null
+  } catch (cause) {
+    casting.value = null
+    castingError.value = cause instanceof ApiError ? cause.detail ?? cause.message : String(cause)
   }
 }
 
@@ -71,7 +83,7 @@ async function save(): Promise<void> {
   saveError.value = null
   try {
     program.value = await programs.update(draft.value)
-    casting.value = await programs.casting(props.programId).catch(() => null)
+    await loadCasting()
     draft.value = null
     toasts.push('Program saved', 'ok')
     void router.replace({ query: {} })
@@ -104,13 +116,15 @@ watch(() => props.programId, load, { immediate: true })
     <template v-if="program" #actions>
       <template v-if="draft">
         <PButton @click="cancel">Cancel</PButton>
-        <PButton variant="primary" icon="check" :loading="saving" @click="save">Save program</PButton>
       </template>
       <template v-else>
-        <PButton icon="copy" @click="cloning = true">Clone</PButton>
-        <PButton v-if="!builtIn" icon="edit" @click="startEdit">Edit</PButton>
-        <PButton v-if="!isDraft" variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: program.program_id } }">Review with this program</PButton>
+        <PButton icon="copy" @click="cloning = true">Clone program</PButton>
+        <PButton v-if="!builtIn" icon="edit" @click="startEdit">Edit program</PButton>
       </template>
+    </template>
+    <template v-if="program" #primary>
+      <PButton v-if="draft" variant="primary" icon="check" :loading="saving" @click="save">Save program</PButton>
+      <PButton v-else-if="!isDraft" variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: program.program_id } }">Add papers</PButton>
     </template>
 
     <PEmpty v-if="error" title="Could not load this program" tone="bad" icon="alert">{{ error }}</PEmpty>
@@ -120,20 +134,22 @@ watch(() => props.programId, load, { immediate: true })
       <DraftBanner v-if="isDraft && program" :program="program" :editing="!!draft" :missing="missingEvidence" @confirmed="(p) => { program = p; toasts.push('Program confirmed. Reviews can use it now.', 'ok') }" />
       <PEmpty v-if="saveError" title="The server did not accept these changes" tone="bad" icon="alert">{{ saveError }}</PEmpty>
 
+      <section v-if="view.venue">
+        <h2>Venue <span class="pn-faint">{{ view.venue.name }}</span></h2>
+        <VenueSection :venue="view.venue" />
+      </section>
+
       <section>
         <h2>Criteria <span class="pn-faint">{{ view.criteria.length }}</span></h2>
-        <CriteriaEditor v-if="draft" v-model="draft.criteria" editing />
-        <CriteriaEditor v-else :model-value="view.criteria" :editing="false" />
+        <POwn :by="isDraft && !draft ? 'panel' : 'you'" :label="draft ? 'Your edits' : isDraft ? 'Panel draft' : 'Program criteria'" class="criteria">
+          <CriteriaEditor v-if="draft" v-model="draft.criteria" editing />
+          <CriteriaEditor v-else :model-value="view.criteria" :editing="false" />
+        </POwn>
       </section>
 
       <section v-if="imported && isDraft" id="evidence">
         <h2>Evidence from the form <span class="pn-faint">{{ imported.criteria.length - missingEvidence }} of {{ imported.criteria.length }} criteria quoted</span></h2>
         <ImportEvidence :program="imported" />
-      </section>
-
-      <section v-if="view.venue">
-        <h2>Venue <span class="pn-faint">{{ view.venue.name }}</span></h2>
-        <VenueSection :venue="view.venue" />
       </section>
 
       <section v-if="view.review_form">
@@ -155,6 +171,7 @@ watch(() => props.programId, load, { immediate: true })
 
       <section>
         <h2>Panel <span class="pn-faint">{{ view.panel.length }} seats</span></h2>
+        <p v-if="castingError" class="casting-error" role="alert">Could not load the model routes: {{ castingError }}</p>
         <PanelEditor v-if="draft" v-model="draft.panel" editing :casting="casting" :lineup-roles="lineupRoles" :personas="programs.personas()" />
         <PanelEditor v-else :model-value="view.panel" :editing="false" :casting="casting" :lineup-roles="lineupRoles" :personas="[]" />
       </section>
@@ -217,6 +234,9 @@ section h2 .pn-faint {
 .note {
   font-size: var(--pn-text-sm);
 }
+.criteria { margin-top: 12px; }
+.casting-error { margin-top: 12px; color: var(--pn-danger); font-size: var(--pn-text-sm); }
+.pn-mono { font-size: var(--pn-text-xs); }
 
 .reports {
   display: grid;

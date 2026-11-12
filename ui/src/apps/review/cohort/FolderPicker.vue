@@ -109,4 +109,5 @@ function pick(event: Event): void {
 .err {
   color: var(--pn-danger);
 }
+.pn-mono { font-size: var(--pn-text-xs); overflow-wrap: anywhere; max-width: 100%; }
 </style>

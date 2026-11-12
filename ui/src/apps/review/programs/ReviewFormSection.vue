@@ -4,16 +4,16 @@
 // reviewer report, or the human reviewer answers it. The three sources are
 // drawn differently so the owner can scan how the form will be filled.
 import { computed } from 'vue'
-import PBadge from '../../../kernel/ui/PBadge.vue'
+import POwn from '../../../kernel/ui/POwn.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import type { Criterion, FormField } from './store'
 
 const props = defineProps<{ fields: FormField[]; criteria: Criterion[] }>()
 
 const SOURCES = {
-  criterion: { label: 'Panel decides', tone: 'link' },
-  section: { label: 'Report writes', tone: 'strong' },
-  human: { label: 'You answer', tone: 'neutral' },
+  criterion: { label: 'Panel decides', by: 'panel' },
+  section: { label: 'Panel drafts', by: 'panel' },
+  human: { label: 'You answer', by: 'you' },
 } as const
 const KINDS: Record<FormField['kind'], string> = { choice: 'Choice', text: 'Free text', confirm: 'Checkbox' }
 
@@ -32,19 +32,19 @@ function sectionName(ref: string | null | undefined): string {
 <template>
   <div class="form">
     <p class="legend">
-      <span class="key is-criterion"><PBadge tone="link" mono>Panel decides</PBadge> {{ counts.criterion }} from the ledger decisions</span>
-      <span class="key is-section"><PBadge tone="strong" mono>Report writes</PBadge> {{ counts.section }} as sections of the reviewer report</span>
-      <span class="key is-human"><PBadge mono>You answer</PBadge> {{ counts.human }} left to the human reviewer</span>
+      <POwn by="panel" inline>{{ counts.criterion }} panel decisions</POwn>
+      <POwn by="panel" inline>{{ counts.section }} panel drafts</POwn>
+      <POwn by="you" inline>{{ counts.human }} you answer</POwn>
     </p>
     <ol class="rows">
-      <li v-for="(f, i) in fields" :key="f.field_id" :class="['row', `is-${f.source}`]">
+      <li v-for="(f, i) in fields" :key="f.field_id" :class="['row', `pn-own--${SOURCES[f.source].by}`]">
         <span class="n pn-mono pn-faint">{{ i + 1 }}</span>
         <div class="q">
-          <p class="question">{{ f.question }}</p>
+          <POwn by="source" inline class="question">{{ f.question }}</POwn>
           <p class="pn-faint meta">{{ KINDS[f.kind] }}<template v-if="f.kind === 'choice'"> of {{ f.options.length }}</template> · {{ f.required ? 'Required' : 'Optional' }}</p>
         </div>
         <div class="who">
-          <PBadge :tone="SOURCES[f.source].tone" mono>{{ SOURCES[f.source].label }}</PBadge>
+          <POwn :by="SOURCES[f.source].by" inline>{{ SOURCES[f.source].label }}</POwn>
           <template v-if="f.source === 'criterion'">
             <a v-if="f.ref && byId.get(f.ref)" :href="`#criterion-${f.ref}`" class="target">{{ byId.get(f.ref)!.title }}</a>
             <span v-else class="target pn-faint">criterion {{ f.ref }}</span>
@@ -99,29 +99,16 @@ function sectionName(ref: string | null | undefined): string {
   gap: 16px;
   padding: 14px 16px 14px 12px;
   border-bottom: 1px solid var(--pn-border);
-  border-left: 4px solid transparent;
-}
-
-.row.is-criterion {
-  border-left-color: var(--pn-accent);
-}
-
-.row.is-section {
-  border-left-color: var(--pn-text);
-}
-
-.row.is-human {
-  border-left: 4px dashed var(--pn-border-strong);
-  background: var(--pn-surface-muted);
 }
 
 .question {
-  font-weight: 600;
+  font-size: var(--pn-text-source);
 }
 
 .meta {
   font-size: var(--pn-text-sm);
 }
+.n, .val { font-size: var(--pn-text-xs); }
 
 .who {
   display: flex;

@@ -7,6 +7,7 @@ import { ApiError } from '../../../kernel/api/problem'
 import { ACCEPTED_EXTENSIONS, isAccepted } from '../../../kernel/stores/sources'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PIcon from '../../../kernel/ui/PIcon.vue'
+import PProgress from '../../../kernel/ui/PProgress.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
 import type { PaperAnalysis } from '../api'
 import CompliancePanel from './CompliancePanel.vue'
@@ -48,6 +49,7 @@ function remove(i: number): void {
 
 function reset(): void {
   generation++
+  busy.value = false
   view.value = null
   analysis.value = null
   failure.value = null
@@ -109,7 +111,7 @@ onBeforeUnmount(() => generation++)
     </ol>
 
     <div v-if="files.length" class="go">
-      <PButton :variant="view && !stale ? 'secondary' : 'primary'" icon="check" :loading="busy" :disabled="!programId" @click="check">
+      <PButton icon="check" :loading="busy" :disabled="!programId" @click="check">
         {{ !programId ? 'Choose a program first' : view && stale ? `Check again for ${programName}` : view ? 'Check again' : 'Upload and check' }}
       </PButton>
     </div>
@@ -123,7 +125,7 @@ onBeforeUnmount(() => generation++)
 
     <template v-if="view && state">
       <div v-if="state.kind === 'parsing'" class="progress">
-        <PStatus status="parsing" :label="`Reading files, ${state.done} of ${state.total} ready`" />
+        <PProgress label="Files ready" :done="state.done" :total="state.total" />
         <ul class="srcs">
           <li v-for="s in view.sources" :key="s.source_id"><PStatus :status="s.status" /> <span>{{ s.title || s.source_id }}</span></li>
         </ul>
@@ -165,8 +167,8 @@ onBeforeUnmount(() => generation++)
 
 .zone.over,
 .zone:hover {
-  border-color: var(--pn-accent);
-  background: var(--pn-accent-soft);
+  border-color: var(--pn-text);
+  background: var(--pn-surface-muted);
 }
 
 .zone:focus-within {
@@ -180,7 +182,7 @@ onBeforeUnmount(() => generation++)
 }
 
 .link {
-  color: var(--pn-accent);
+  color: var(--pn-text);
   text-decoration: underline;
 }
 

@@ -6,10 +6,13 @@ import { ApiError } from '../../../kernel/api/problem'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PField from '../../../kernel/ui/PField.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
+import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import { ROLES, type Casting, type JobRole } from '../api'
 import { kindLabel } from '../format'
 import { useReviewStore } from '../store'
+import CastingPreview from '../launch/CastingPreview.vue'
 import FolderPicker from './FolderPicker.vue'
+import { planItems } from './model'
 import { useBatchStore } from './store'
 
 const review = useReviewStore()
@@ -22,15 +25,38 @@ const concurrency = ref(1)
 const files = ref<{ file: File; path: string }[]>([])
 const skipped = ref(0)
 const casting = shallowRef<Casting | null>(null)
+const castingError = ref<string | null>(null)
+const castingLoading = ref(false)
 const sending = ref(false)
 const error = ref<string | null>(null)
 
 const program = computed(() => review.programs.find((p) => p.programId === programId.value) ?? null)
-const ready = computed(() => !!program.value && files.value.length > 0 && !sending.value)
+const plan = computed(() => planItems(files.value.map((f) => f.path)))
+const blocker = computed(() => {
+  if (!program.value) return 'Choose a program.'
+  if (program.value.status === 'draft') return 'Confirm this program on its page before starting a panel.'
+  if (!casting.value) return 'The model routes for this program are not available yet.'
+  if (!plan.value.length) return 'Choose a folder containing papers.'
+  if (plan.value.some((i) => i.problem)) return 'Resolve the file grouping problems above before starting.'
+  return null
+})
+const ready = computed(() => !blocker.value && !sending.value)
 
-watch(programId, async (id) => {
+watch(programId, async (id, _, onCleanup) => {
+  let active = true
+  onCleanup(() => { active = false })
   casting.value = null
-  if (id) casting.value = await review.casting(id).catch(() => null)
+  castingError.value = null
+  if (!id) return
+  castingLoading.value = true
+  try {
+    const next = await review.casting(id)
+    if (active) casting.value = next
+  } catch (cause) {
+    if (active) castingError.value = cause instanceof ApiError ? cause.detail ?? cause.message : String(cause)
+  } finally {
+    if (active) castingLoading.value = false
+  }
 })
 
 async function start(): Promise<void> {
@@ -55,8 +81,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <PPage title="New batch" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: 'Batches', to: '/review/batches' }]">
-    <form class="form" @submit.prevent="start">
+  <PPage title="Start a batch" :crumbs="[{ label: 'Papers', to: '/review' }, { label: 'Batches', to: '/review/batches' }]">
+    <PEmpty v-if="review.error" title="Could not load programs" tone="bad">{{ review.error.message }}<template #actions><PButton @click="review.loadPrograms()">Reload programs</PButton></template></PEmpty>
+    <form class="form pn-own--you" @submit.prevent="start">
       <PField label="Program">
         <template #default="{ id }">
           <select :id="id" v-model="programId" class="pn-input" required>
@@ -65,6 +92,7 @@ onMounted(() => {
           </select>
         </template>
       </PField>
+      <CastingPreview v-if="programId" :casting="casting" :loading="castingLoading" :error="castingError" />
       <PField label="Your role" :hint="ROLES.find((r) => r.id === role)?.hint">
         <template #default="{ id }">
           <select :id="id" v-model="role" class="pn-input">
@@ -85,9 +113,10 @@ onMounted(() => {
         <FolderPicker v-model="files" v-model:skipped="skipped" />
       </div>
       <p v-if="error" class="err" role="alert">{{ error }}</p>
+      <p v-if="blocker" class="pn-faint note">{{ blocker }}</p>
       <div class="actions">
         <PButton type="submit" variant="primary" icon="play" :disabled="!ready" :loading="sending">
-          Start {{ files.length ? `reviewing ${files.length} document${files.length === 1 ? '' : 's'}` : 'batch' }}
+          Start {{ plan.length ? `${plan.length} panel${plan.length === 1 ? '' : 's'}` : 'the batch' }}
         </PButton>
         <span class="pn-faint note">Every submission runs a full panel. On local models a batch takes many minutes per submission.</span>
       </div>

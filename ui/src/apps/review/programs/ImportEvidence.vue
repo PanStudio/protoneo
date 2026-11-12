@@ -2,18 +2,21 @@
 // Where an imported program came from: the model that drafted it, the form
 // and the CFP, and for every criterion the quotes from the form that support
 // it, each checked against its span and one click from the source.
-import VerifyMark from '../../../kernel/record/VerifyMark.vue'
+import { useRouter } from 'vue-router'
+import PCite from '../../../kernel/record/PCite.vue'
+import POwn from '../../../kernel/ui/POwn.vue'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import type { Program } from './store'
 
 defineProps<{ program: Program & { origin: NonNullable<Program['origin']> } }>()
+const router = useRouter()
 </script>
 
 <template>
   <div class="origin">
     <dl class="meta">
       <dt>Drafted by</dt>
-      <dd class="pn-mono">{{ program.origin.model || 'unknown model' }}</dd>
+      <dd><POwn by="panel" inline><span class="pn-mono">{{ program.origin.model || 'Unknown model' }}</span></POwn></dd>
       <dt>Review form</dt>
       <dd><RouterLink :to="`/sources/${program.origin.form_source_id}`">Open the form as imported</RouterLink></dd>
       <dt>Call for papers</dt>
@@ -33,9 +36,8 @@ defineProps<{ program: Program & { origin: NonNullable<Program['origin']> } }>()
       <ul v-if="(program.origin.evidence[c.criterion_id] ?? []).length" class="quotes">
         <li v-for="(q, i) in program.origin.evidence[c.criterion_id]" :key="i">
           <PBadge v-if="q.status === 'missing_span'" tone="warn" mono>Span missing</PBadge>
-          <VerifyMark v-else :status="q.status" />
-          <RouterLink v-if="q.span_id" class="quote" :to="{ path: `/sources/${program.origin.form_source_id}`, query: { span: q.span_id } }">“{{ q.quote }}”</RouterLink>
-          <span v-else class="quote plain">“{{ q.quote }}”</span>
+          <PCite v-if="q.span_id" :quote="q.quote" :status="q.status" :span="q.span_id" @open="router.push({ path: `/sources/${program.origin.form_source_id}`, query: { span: q.span_id } })" />
+          <POwn v-else by="source" inline>{{ q.quote }}</POwn>
         </li>
       </ul>
       <p v-else class="pn-muted none">The import found no quote in the form for this criterion. Check its description and scale yourself.</p>
@@ -95,19 +97,16 @@ dd {
 }
 
 .quotes li {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   align-items: baseline;
 }
 
-.quote {
-  font-family: var(--pn-font-read);
-  font-style: italic;
-  font-size: var(--pn-text-md);
-  line-height: 1.45;
-  max-width: var(--pn-reading-measure);
-}
+.quotes :deep(.quote) { font-size: var(--pn-text-source); }
+.quotes :deep(.chip) { max-width: 100%; flex-wrap: wrap; }
+.quotes :deep(.loc) { white-space: normal; overflow-wrap: anywhere; }
+.pn-mono { font-size: var(--pn-text-xs); }
 
 .plain {
   color: var(--pn-text-muted);

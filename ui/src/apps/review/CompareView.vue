@@ -3,15 +3,21 @@
 // score cells, sortable by any criterion, exportable as CSV for a gradebook
 // or a lab sheet. Ranking with uncertainty and calibration need ensembles
 // (S3.10); this view states that rather than inventing a spread.
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ApiError } from '../../kernel/api/problem'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import PField from '../../kernel/ui/PField.vue'
 import PPage from '../../kernel/ui/PPage.vue'
+import POwn from '../../kernel/ui/POwn.vue'
 import PScoreCell from '../../kernel/ui/PScoreCell.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
+import PSkeleton from '../../kernel/ui/PSkeleton.vue'
+import { compareDecisions, decisionsCsv } from './cohort/comparison'
 import { jobStatus, roleLabel } from './format'
 import { useReviewStore } from './store'
+import { useProgramsStore } from './programs/store'
 
 const review = useReviewStore()
 const route = useRoute()
@@ -19,6 +25,10 @@ const router = useRouter()
 const programId = ref(typeof route.query.program === 'string' ? route.query.program : '')
 const sortBy = ref<string | null>(null)
 const csvUrl = ref<string | null>(null)
+const programs = useProgramsStore()
+const loading = ref(true)
+const error = ref<string | null>(null)
+const scale = (id: string) => programs.all.find((p) => p.program_id === programId.value)?.criteria.find((c) => c.criterion_id === id)?.scale
 
 const jobs = computed(() => review.jobs.filter((j) => j.programId === programId.value && j.decisions.length))
 const criteria = computed(() => {
@@ -30,67 +40,87 @@ const valueOf = (jobId: string, cid: string) => jobs.value.find((j) => j.jobId =
 const rows = computed(() => {
   const list = [...jobs.value]
   const key = sortBy.value
-  if (key) list.sort((a, b) => Number(valueOf(b.jobId, key) ?? -Infinity) - Number(valueOf(a.jobId, key) ?? -Infinity))
+  if (key) list.sort((a, b) => compareDecisions(valueOf(a.jobId, key), valueOf(b.jobId, key)))
   return list
 })
 const pending = computed(() => review.jobs.filter((j) => j.programId === programId.value && !j.decisions.length).length)
 
 function csv(): void {
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const head = ['title', 'role', ...criteria.value.map((c) => c.title), 'label', 'job_id']
-  const lines = rows.value.map((j) => [j.title, j.role, ...criteria.value.map((c) => valueOf(j.jobId, c.id)), j.decisions[0]?.label ?? '', j.jobId].map(esc).join(','))
+  clearCsv()
+  csvUrl.value = URL.createObjectURL(new Blob([decisionsCsv(rows.value, criteria.value)], { type: 'text/csv;charset=utf-8' }))
+}
+function clearCsv(): void {
   if (csvUrl.value) URL.revokeObjectURL(csvUrl.value)
-  csvUrl.value = URL.createObjectURL(new Blob([[head.map(esc).join(','), ...lines].join('\n')], { type: 'text/csv' }))
+  csvUrl.value = null
+}
+async function load(): Promise<void> {
+  loading.value = true
+  error.value = null
+  try {
+    await Promise.all([review.loadJobs(), programs.list()])
+    if (review.error) error.value = review.error.detail ?? review.error.message
+    if (!programId.value) programId.value = review.jobs.find((j) => j.decisions.length)?.programId ?? programs.all[0]?.program_id ?? ''
+  } catch (cause) {
+    error.value = cause instanceof ApiError ? cause.detail ?? cause.message : String(cause)
+  } finally {
+    loading.value = false
+  }
 }
 
 watch(programId, (p) => void router.replace({ query: p ? { program: p } : {} }))
-watch(rows, () => (csvUrl.value = null))
-onMounted(() => {
-  void review.loadJobs()
-  void review.loadPrograms()
-})
+watch(rows, clearCsv)
+onBeforeUnmount(clearCsv)
+onMounted(load)
 </script>
 
 <template>
-  <PPage title="Compare reviews" :crumbs="[{ label: 'Reviews', to: '/review' }]">
+  <PPage title="Compare papers" :crumbs="[{ label: 'Papers', to: '/review' }]">
     <template #meta>Decisions of every review under one program, side by side.</template>
-    <template #actions>
-      <PButton v-if="!csvUrl" icon="export" :disabled="!rows.length" @click="csv">Prepare CSV</PButton>
+    <template #primary>
+      <PButton v-if="!csvUrl" variant="primary" icon="export" :disabled="!rows.length || loading || !!error" @click="csv">Prepare CSV</PButton>
       <PButton v-else variant="primary" icon="export" :href="csvUrl" :download="`${programId}-decisions.csv`">Download CSV</PButton>
     </template>
     <div class="bar">
-      <select v-model="programId" class="pn-input" aria-label="Program">
-        <option value="" disabled>Choose a program</option>
-        <option v-for="p in review.programs" :key="p.programId" :value="p.programId">{{ p.name }}</option>
-      </select>
+      <PField v-slot="{ id }" label="Program">
+        <select :id="id" v-model="programId" class="pn-input">
+          <option value="" disabled>Choose a program</option>
+          <option v-for="p in programs.all" :key="p.program_id" :value="p.program_id">{{ p.name }}</option>
+        </select>
+      </PField>
+      <PField v-if="criteria.length" v-slot="{ id }" label="Sort decisions">
+        <select :id="id" v-model="sortBy" class="pn-input">
+          <option :value="null">Original order</option>
+          <option v-for="c in criteria" :key="c.id" :value="c.id">{{ c.title }} (descending)</option>
+        </select>
+      </PField>
       <span v-if="pending" class="pn-faint">{{ pending }} {{ pending === 1 ? 'review has' : 'reviews have' }} no decisions yet.</span>
     </div>
-    <PEmpty v-if="!programId" title="Choose a program" icon="program">Compare works within one program, where criteria and scales match.</PEmpty>
-    <PEmpty v-else-if="!rows.length" title="No decided reviews under this program" icon="document" />
+    <PEmpty v-if="error" title="Could not load decisions" tone="bad">{{ error }}<template #actions><PButton @click="load">Reload decisions</PButton></template></PEmpty>
+    <PSkeleton v-else-if="loading" :lines="6" />
+    <PEmpty v-else-if="!programId" title="No program selected" icon="program">Compare papers within one program, where criteria and scales match.</PEmpty>
+    <PEmpty v-else-if="!rows.length" title="No decisions under this program yet" icon="document">The panels have not recorded decisions for these papers.<template #actions><PButton :to="{ name: 'review-queue', query: { program: programId } }">Open papers</PButton></template></PEmpty>
     <div v-else class="pn-scroll-x">
-      <table class="pn-table">
+      <table class="pn-table pn-table--stack">
         <thead>
           <tr>
-            <th>Submission</th>
-            <th v-for="c in criteria" :key="c.id" class="c">
-              <button type="button" :class="['sort', { on: sortBy === c.id }]" @click="sortBy = sortBy === c.id ? null : c.id">{{ c.title }}</button>
-            </th>
+            <th>Paper</th>
+            <th v-for="c in criteria" :key="c.id" class="c" :aria-sort="sortBy === c.id ? 'descending' : 'none'">{{ c.title }}</th>
             <th>Role</th>
             <th>State</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="j in rows" :key="j.jobId" class="is-link" @click="router.push({ name: 'review-job', params: { jobId: j.jobId } })">
-            <td class="t"><RouterLink :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink></td>
-            <td v-for="c in criteria" :key="c.id" class="c"><PScoreCell :value="valueOf(j.jobId, c.id)" /></td>
-            <td>{{ roleLabel(j.role) }}</td>
-            <td><PStatus :status="jobStatus(j).status" :label="jobStatus(j).label" /></td>
+            <td data-label="Paper" class="t"><RouterLink :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink></td>
+            <td v-for="c in criteria" :key="c.id" :data-label="c.title" class="c"><POwn by="panel" label="Panel decision" inline><PScoreCell :value="valueOf(j.jobId, c.id)" :min="scale(c.id)?.min ?? undefined" :max="scale(c.id)?.max ?? undefined" /></POwn></td>
+            <td data-label="Role">{{ roleLabel(j.role) }}</td>
+            <td data-label="State"><PStatus :status="jobStatus(j).status" :label="jobStatus(j).label" /></td>
           </tr>
         </tbody>
       </table>
     </div>
     <p class="pn-faint note">
-      Ranking with uncertainty, calibration by criterion and disagreement flags across a cohort need ensemble runs (slice S3.10). Comparing versions of one submission needs submission versions (S3.12).
+      These are recorded panel decisions, not confidence intervals. Open a paper for its cruxes and evidence, or a batch for cohort spread and calibration.
     </p>
   </PPage>
 </template>
@@ -98,33 +128,22 @@ onMounted(() => {
 <style scoped>
 .bar {
   display: flex;
-  align-items: center;
+  align-items: end;
   gap: 12px;
   margin-bottom: 16px;
+  flex-wrap: wrap;
 }
 
 .bar .pn-input {
-  width: auto;
-  min-width: 260px;
+  width: 100%;
+}
+
+.bar .pn-field {
+  flex: 0 1 340px;
 }
 
 .c {
   text-align: center;
-}
-
-.sort {
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-transform: inherit;
-  letter-spacing: inherit;
-  cursor: pointer;
-}
-
-.sort.on {
-  color: var(--pn-text);
-  text-decoration: underline;
 }
 
 .t a {
@@ -136,5 +155,9 @@ onMounted(() => {
   margin-top: 20px;
   font-size: var(--pn-text-sm);
   max-width: 80ch;
+}
+@media (max-width: 600px) {
+  .bar .pn-field { flex-basis: 100%; }
+  .c { text-align: left; }
 }
 </style>

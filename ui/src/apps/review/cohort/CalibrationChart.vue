@@ -3,6 +3,7 @@
 // a chair sees whether the panel used the whole scale.
 import { computed } from 'vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
+import POwn from '../../../kernel/ui/POwn.vue'
 import { calibrationBars, type CriterionInfo } from './model'
 
 const props = defineProps<{ calibration: Record<string, Record<string, number>>; criteria: readonly CriterionInfo[] }>()
@@ -17,18 +18,18 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <div class="cal">
+  <POwn by="panel" label="Panel decisions"><div class="cal">
     <div v-for="r in rows" :key="r.c.criterionId" class="crit">
       <h3>{{ r.c.title }}</h3>
       <ul>
         <li v-for="b in r.bars" :key="String(b.value)" :title="b.label ?? undefined">
           <PScoreCell :value="b.value" :min="r.c.min" :max="r.c.max" size="sm" />
-          <span class="track"><span class="bar" :style="{ width: `${(b.count / r.top) * 100}%` }" /></span>
+          <span class="track" role="img" :aria-label="`${b.count} ${b.count === 1 ? 'paper' : 'papers'} received ${b.label ?? b.value}`"><span class="bar" :style="{ width: `${(b.count / r.top) * 100}%` }" /></span>
           <span class="n pn-mono">{{ b.count }}</span>
         </li>
       </ul>
     </div>
-  </div>
+  </div></POwn>
 </template>
 
 <style scoped>
@@ -68,12 +69,15 @@ li {
 .bar {
   display: block;
   height: 100%;
-  background: var(--pn-text-muted);
+  background: var(--pn-hatch);
 }
 
 .n {
   width: 2.5em;
   text-align: right;
   font-size: var(--pn-text-sm);
+}
+@media (max-width: 600px) {
+  .cal { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
