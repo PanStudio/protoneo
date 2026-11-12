@@ -17,13 +17,13 @@ import PSplit from '../../../kernel/ui/PSplit.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import type { Job } from '../api'
-import type { Answer } from './api'
+import type { Answer, Worksheet } from './api'
 import FormFilePrompt from './FormFilePrompt.vue'
 import { useWorksheet } from './useWorksheet'
 import WorksheetField from './WorksheetField.vue'
 
 const props = defineProps<{ job: Job; run: RunStore }>()
-const emit = defineEmits<{ 'no-form': [] }>()
+const emit = defineEmits<{ 'no-form': []; sheet: [sheet: Worksheet] }>()
 const router = useRouter()
 const toasts = useToastsStore()
 
@@ -61,7 +61,7 @@ provideRecord({
     return who.value
   },
   openCitation,
-  openEvent: (id) => void router.replace({ query: { tab: 'panel', view: 'record', event: id } }),
+  openEvent: (id) => void router.replace({ query: { tab: 'record', event: id } }),
   spanId: (seq) => (sourceId.value ? `${sourceId.value}:${String(seq).padStart(5, '0')}` : null),
 })
 
@@ -76,6 +76,7 @@ async function download(): Promise<void> {
 }
 
 watch(ws.noForm, (v) => v && emit('no-form'))
+watch(sheet, (s) => s && emit('sheet', s))
 
 // Report events reach the page through the run stream: reload for a new draft or suggestion.
 const reportEvents = computed(() => props.run.feed.events.filter((e) => e.type === 'report_section_done' || e.type === 'report_completed').length)

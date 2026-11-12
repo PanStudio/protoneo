@@ -1,23 +1,24 @@
 <script setup lang="ts">
-// The body of a review's tab: the paper, the reviewer's worksheet or the report,
-// the panel's work, and interviews. Every tab shares one record context, so event
+// The body of a review's tab: the paper, the panel's seats, the agenda, the
+// reviewer's worksheet or the report, and the record. Every tab shares one record context, so event
 // links work everywhere, and a cited span in the main document opens on the paper.
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { provideRecord } from '../../kernel/record/context'
 import type { CitationSelection, LedgerCitation } from '../../kernel/run/adapters'
 import { roster } from '../../kernel/run/display'
-import InterviewPanel from '../../kernel/run/InterviewPanel.vue'
 import type { RunStore } from '../../kernel/stores/run'
 import type { Job } from './api'
+import RecordExplorer from '../../kernel/record/RecordExplorer.vue'
 import AgendaPanel from './agenda/AgendaPanel.vue'
 import ReviewDesk from './desk/ReviewDesk.vue'
 import JobPanel from './JobPanel.vue'
 import ReportPanel from './report/ReportPanel.vue'
+import type { Worksheet } from './worksheet/api'
 import ReviewWorksheet from './worksheet/ReviewWorksheet.vue'
 
 const props = defineProps<{ tab: string; job: Job; run: RunStore; activeReport: string | null; starting: string | null }>()
-defineEmits<{ status: []; pick: [templateId: string]; build: [templateId: string]; watch: [] }>()
+defineEmits<{ status: []; pick: [templateId: string]; build: [templateId: string]; watch: []; sheet: [sheet: Worksheet] }>()
 const router = useRouter()
 const route = useRoute()
 const who = computed(() => roster(props.run.participants))
@@ -42,6 +43,9 @@ function openCitation(selection: CitationSelection): void {
 const paperOpened = ref(props.tab === 'paper')
 watch(() => props.tab, (t) => t === 'paper' && (paperOpened.value = true))
 const focusSpan = computed(() => (typeof route.query.span === 'string' ? route.query.span : null))
+// Old links to the Ask tab land on the paper with Ask open beside it.
+const evidence = computed(() => (route.query.tab === 'ask' ? 'ask' : typeof route.query.evidence === 'string' ? route.query.evidence : null))
+const focusEvent = computed(() => (typeof route.query.event === 'string' ? route.query.event : null))
 
 provideRecord({
   event: (id) => byId.value.get(id) ?? null,
@@ -49,14 +53,14 @@ provideRecord({
     return who.value
   },
   openCitation: openSpan,
-  openEvent: (id) => void router.replace({ query: { tab: 'panel', view: 'record', event: id } }),
+  openEvent: (id) => void router.replace({ query: { tab: 'record', event: id } }),
   spanId: (seq) => (props.job.sourceIds[0] ? `${props.job.sourceIds[0]}:${String(seq).padStart(5, '0')}` : null),
 })
 </script>
 
 <template>
-  <ReviewDesk v-if="paperOpened" v-show="tab === 'paper'" :job="job" :run="run" :focus-span="focusSpan" />
-  <ReviewWorksheet v-if="tab === 'review' && !noForm" :job="job" :run="run" @no-form="noForm = true" />
+  <ReviewDesk v-if="paperOpened" v-show="tab === 'paper'" :job="job" :run="run" :focus-span="focusSpan" :evidence="evidence" />
+  <ReviewWorksheet v-if="tab === 'review' && !noForm" :job="job" :run="run" @no-form="noForm = true" @sheet="$emit('sheet', $event)" />
   <ReportPanel
     v-else-if="tab === 'report' || tab === 'review'"
     :job="tab === 'review' ? roleJob : job"
@@ -70,7 +74,7 @@ provideRecord({
   />
   <div v-else-if="tab === 'agenda'" class="pad"><AgendaPanel :job="job" :run="run" @done="$emit('watch')" /></div>
   <div v-else-if="tab === 'panel'" class="pad"><JobPanel :job="job" :run="run" @status="$emit('status')" @citation="openCitation" /></div>
-  <div v-else-if="tab === 'ask'" class="pad"><InterviewPanel :run-id="job.runId" @citation="openCitation" /></div>
+  <div v-else-if="tab === 'record'" class="pad"><RecordExplorer :run="run" :focus="focusEvent" @citation="openCitation" /></div>
 </template>
 
 <style scoped>

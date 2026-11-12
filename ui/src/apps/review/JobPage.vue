@@ -1,26 +1,31 @@
 <script setup lang="ts">
-// One review: the paper with the panel's work on it, the reviewer's form or the
-// report, the panel's work behind it, and the panel to question. Report events on
-// the run stream refresh the job; a slow poll covers a dropped stream.
+// One review: the paper with the panel's work on it, the panel's seats, the
+// agenda, the reviewer's form or the report, and the record. The header carries
+// the nine stages and the one next action. Report events on the run stream
+// refresh the job; a slow poll covers a dropped stream.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
 import { stopReasonText } from '../../kernel/run/display'
+import { useKernelServices } from '../../kernel/services'
 import { useAppsStore } from '../../kernel/stores/apps'
 import { useRunStore, type RunStore } from '../../kernel/stores/run'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
+import PStageRail from '../../kernel/ui/PStageRail.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
 import PTabs from '../../kernel/ui/PTabs.vue'
 import { formatDuration, formatWhen } from '../../kernel/ui/status'
 import type { Job } from './api'
 import ChairBar from './chair/ChairBar.vue'
+import { jobStages, nextAction, type SheetState } from './desk/stages'
 import FormExportDialog from './export/FormExportDialog.vue'
 import JobTabs from './JobTabs.vue'
 import { jobStatus, roleLabel } from './format'
 import { useReviewStore } from './store'
+import { toWorksheet, type Worksheet } from './worksheet/api'
 
 const props = defineProps<{ jobId: string }>()
 const review = useReviewStore()
@@ -29,12 +34,14 @@ const apps = useAppsStore()
 const writeServed = computed(() => apps.nav.some((a) => a.name === 'write'))
 const route = useRoute()
 const router = useRouter()
+const { api } = useKernelServices()
 
 const job = shallowRef<Job | null>(null)
 const run = shallowRef<RunStore | null>(null)
 const failure = ref<string | null>(null)
 const starting = ref<string | null>(null)
 const exporting = ref(false)
+const sheet = shallowRef<SheetState | null>(null)
 let timer: ReturnType<typeof setTimeout> | null = null
 
 const state = computed(() => (job.value ? jobStatus(job.value) : null))
@@ -46,18 +53,36 @@ const tab = computed({
   // Old links name the tabs the Review and Panel tabs replaced.
   get: () => {
     const asked = typeof route.query.tab === 'string' ? route.query.tab : 'paper'
-    if (asked === 'run' || asked === 'record') return 'panel'
+    if (asked === 'ask') return 'paper'
+    if (asked === 'run') return 'panel'
+    if (asked === 'panel' && route.query.view === 'record') return 'record'
     return asked === 'report' || asked === 'review' ? docTab.value : asked
   },
   set: (id: string) => void router.replace({ query: { ...route.query, tab: id } }),
 })
 const tabs = computed(() => [
   { id: 'paper', label: 'Paper' },
-  ...(run.value?.awaitingHuman.some((t) => t.phase === 'gate') ? [{ id: 'agenda', label: 'Agenda' }] : []),
-  { id: docTab.value, label: reviewer.value ? 'Review' : 'Report' },
   { id: 'panel', label: 'Panel' },
-  { id: 'ask', label: 'Ask' },
+  { id: 'agenda', label: 'Agenda' },
+  { id: docTab.value, label: reviewer.value ? 'Your review' : 'Report' },
+  { id: 'record', label: 'Record' },
 ])
+const stages = computed(() =>
+  job.value && run.value
+    ? jobStages({
+        runStatus: run.value.runStatus ?? job.value.runStatus ?? null,
+        stopReason: job.value.stopReason ? stopReasonText(job.value.stopReason) : null,
+        turns: Object.values(run.value.feed.turns),
+        reportBuilding: building.value,
+        reportReady: job.value.reports.some((r) => r.roleReport && ['completed', 'partial', 'edited'].includes(r.status)),
+        reviewer: reviewer.value,
+        sheet: sheet.value,
+      })
+    : [],
+)
+const next = computed(() => nextAction(stages.value, sheet.value))
+const STAGE_TABS: Record<string, string> = { agenda: 'agenda', panel: 'panel', review: 'review', export: 'review', intake: 'paper', read: 'paper', analysis: 'paper' }
+const stageTab = computed(() => (tab.value === 'paper' ? null : (Object.entries(STAGE_TABS).find(([, t]) => t === tab.value)?.[0] ?? null)))
 const activeReport = computed({
   get: () => (typeof route.query.report === 'string' ? route.query.report : job.value?.reportTemplate ?? null),
   set: (id: string | null) => void router.replace({ query: { ...route.query, tab: docTab.value, report: id ?? undefined } }),
@@ -67,6 +92,20 @@ const program = computed(() => review.programs.find((p) => p.programId === job.v
 const canExport = computed(() => !reviewer.value && !!program.value?.hasForm && job.value?.runStatus === 'completed')
 const programName = computed(() => program.value?.name ?? job.value?.programId ?? '')
 const wall = computed(() => Number(run.value?.run?.usage.wall_seconds))
+
+function showSheet(next: Worksheet): void {
+  const required = next.fields.filter((f) => f.required)
+  sheet.value = { status: next.status, required: required.length, mine: required.filter((f) => !next.missing.includes(f.fieldId)).length }
+}
+
+async function loadSheet(): Promise<void> {
+  if (!reviewer.value || job.value?.runStatus !== 'completed') return
+  try {
+    showSheet(toWorksheet(await api.get('/api/v1/apps/review/jobs/{job_id}/worksheet', { path: { job_id: props.jobId } })))
+  } catch {
+    sheet.value = null
+  }
+}
 
 async function refresh(): Promise<void> {
   if (timer) clearTimeout(timer)
@@ -78,6 +117,7 @@ async function refresh(): Promise<void> {
       run.value = useRunStore(job.value.runId)
       run.value.attach()
     }
+    if (!sheet.value) void loadSheet()
   } catch (cause) {
     failure.value = cause instanceof ApiError ? cause.message : String(cause)
   }
@@ -127,12 +167,14 @@ onBeforeUnmount(() => {
         Revise with Write
       </PButton>
     </template>
+    <template v-if="job && next && next.tab !== tab" #primary>
+      <PButton variant="primary" :icon="next.tab === 'agenda' ? 'right' : 'check'" @click="tab = next.tab">{{ next.label }}</PButton>
+    </template>
+    <template v-if="job && stages.length" #rail>
+      <PStageRail :stages="stages" label="Stages of this paper" :selected="stageTab" @select="tab = STAGE_TABS[$event] ?? 'record'" />
+    </template>
     <template v-if="job" #tabs>
-      <PTabs
-        v-model="tab"
-        label="Review views"
-        :tabs="tabs"
-      />
+      <PTabs v-model="tab" label="Paper views" :tabs="tabs" />
     </template>
 
     <PEmpty v-if="failure && !job" title="Could not load this review" tone="bad" icon="alert" class="pad">{{ failure }}</PEmpty>
@@ -151,6 +193,7 @@ onBeforeUnmount(() => {
         @pick="activeReport = $event"
         @build="build"
         @watch="tab = 'panel'"
+        @sheet="showSheet"
       />
       <FormExportDialog v-if="exporting" :job="job" :program-id="job.programId" @close="exporting = false" />
     </template>

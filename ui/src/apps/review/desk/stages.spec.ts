@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest'
+import { jobStages, nextAction, type StageInput } from './stages'
+
+const turn = (phase: string, status: string, participantId = 'p_a') => ({ phase, status, participantId })
+const base: StageInput = { runStatus: 'running', stopReason: null, turns: [], reportBuilding: false, reportReady: false, reviewer: true, sheet: null }
+const state = (input: StageInput) => Object.fromEntries(jobStages(input).map((s) => [s.id, s.state]))
+
+describe('jobStages', () => {
+  it('counts seats while the panel reads', () => {
+    const stages = jobStages({ ...base, turns: [turn('independent', 'accepted', 'a'), turn('independent', 'running', 'b')] })
+    expect(stages.find((s) => s.id === 'panel')).toMatchObject({ state: 'running', detail: '1 of 2 seats' })
+    expect(stages.find((s) => s.id === 'agenda')!.state).toBe('queued')
+  })
+
+  it('waits for the reviewer at the gate and names the action', () => {
+    const input = { ...base, turns: [turn('independent', 'accepted'), turn('gate', 'awaiting_human')] }
+    expect(state(input).agenda).toBe('waiting')
+    expect(nextAction(jobStages(input), null)).toEqual({ label: 'Pick the agenda', tab: 'agenda' })
+  })
+
+  it('asks for the answers still missing, then for the export', () => {
+    const turns = [turn('independent', 'accepted'), turn('gate', 'accepted'), turn('debate', 'accepted'), turn('synthesize', 'accepted')]
+    const draft = { ...base, runStatus: 'completed', turns, sheet: { status: 'draft' as const, mine: 6, required: 10 } }
+    expect(state(draft).review).toBe('waiting')
+    expect(nextAction(jobStages(draft), draft.sheet)).toEqual({ label: 'Confirm 4 answers', tab: 'review' })
+    const ready = { ...draft, sheet: { status: 'ready' as const, mine: 10, required: 10 } }
+    expect(nextAction(jobStages(ready), ready.sheet)?.label).toBe('Export the form')
+    const done = { ...draft, sheet: { status: 'exported' as const, mine: 10, required: 10 } }
+    expect(state(done).export).toBe('done')
+    expect(nextAction(jobStages(done), done.sheet)).toBeNull()
+  })
+
+  it('marks a skipped gate and a stopped run', () => {
+    expect(state({ ...base, turns: [turn('independent', 'accepted'), turn('debate', 'running')] }).agenda).toBe('skipped')
+    const failed = jobStages({ ...base, runStatus: 'failed', stopReason: 'Budget spent', turns: [turn('debate', 'running')] })
+    expect(failed.find((s) => s.id === 'debate')).toMatchObject({ state: 'failed', detail: 'Budget spent' })
+  })
+})

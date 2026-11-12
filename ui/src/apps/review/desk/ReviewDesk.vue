@@ -22,7 +22,7 @@ import type { FactInputs } from './passage'
 import { usePaperAnalysis, useSubmission } from './useFacts'
 import { useDeskLayers } from './useLayers'
 
-const props = defineProps<{ job: Job; run: RunStore; focusSpan?: string | null }>()
+const props = defineProps<{ job: Job; run: RunStore; focusSpan?: string | null; evidence?: string | null }>()
 
 const LAYERS = ['panel', 'checks', 'cruxes', 'compliance', 'objects', 'graph']
 const FRESH_MS = 4000
@@ -39,8 +39,8 @@ const titles = computed(() => new Map(props.run.criteria.map((c) => [c.criterion
 const cruxes = computed(() => (sourceId.value ? openCruxes(props.run.ledger, props.run.snapshot, sourceId.value, (id) => titles.value.get(id) ?? id) : []))
 
 const tabs = computed(() => [
-  { id: 'panel', label: 'Panel' },
-  { id: 'disputes', label: cruxes.value.length ? `Disagreements ${cruxes.value.length}` : 'Disagreements' },
+  { id: 'cruxes', label: cruxes.value.length ? `Cruxes ${cruxes.value.length}` : 'Cruxes' },
+  { id: 'seats', label: 'Seats' },
   { id: 'ask', label: 'Ask' },
 ])
 
@@ -135,12 +135,17 @@ onBeforeUnmount(() => {
   if (noticeTimer) clearTimeout(noticeTimer)
 })
 
-// A gate asks the chair to check the disagreements, so it opens on them unless the
+// A gate asks the chair to check the cruxes, so it opens on them unless the
 // chair has a passage in hand.
 const gateId = computed(() => props.run.awaitingHuman.find((t) => t.phase === 'gate')?.turnId ?? null)
 watch(gateId, (id) => {
-  if (id && cruxes.value.length && !held.value) paper.value?.showTab('disputes')
+  if (id && cruxes.value.length && !held.value) paper.value?.showTab('cruxes')
 })
+watch(
+  () => [props.evidence, paper.value] as const,
+  ([id, surface]) => id && surface && tabs.value.some((t) => t.id === id) && surface.showTab(id),
+  { immediate: true },
+)
 
 function followNotice(): void {
   if (notice.value) paper.value?.showSpan(notice.value.spanId)
@@ -211,8 +216,8 @@ function openCitation(selection: CitationSelection): void {
           @cancel="composing = null"
         />
       </template>
-      <template #panel><PanelLive :run="run" @focus-event="focusEvent" /></template>
-      <template #disputes><DisagreementList :inputs="inputs" :who="who" @span="paper?.showSpan($event)" /></template>
+      <template #seats><PanelLive :run="run" @focus-event="focusEvent" /></template>
+      <template #cruxes><DisagreementList :inputs="inputs" :who="who" @span="paper?.showSpan($event)" /></template>
       <template #ask>
         <div class="ask">
           <ChairComposer :run="run" :passage="passage" :target="null" kind="question" @cancel="paper?.showTab('passage')" />

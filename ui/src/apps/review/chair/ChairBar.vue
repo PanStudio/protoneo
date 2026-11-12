@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// The chair's place in a review, under the tabs on every tab: the stage of the run,
-// the way to the open agenda, and what panelists have asked. Read back from REST and
+// The chair's place in a review, under the tabs on every tab while the panel
+// works: who is working and what panelists have asked. The stage rail and the
+// way to the agenda live in the page header. Read back from REST and
 // the replayed stream, so a reload lands on the same gate.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
@@ -12,8 +13,7 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import PIcon from '../../../kernel/ui/PIcon.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
 import ChairComposer from './ChairComposer.vue'
-import ChairRail from './ChairRail.vue'
-import { chairSeat, phaseRail, questionsForChair, reportState } from './model'
+import { chairSeat, questionsForChair } from './model'
 
 const props = defineProps<{ run: RunStore }>()
 
@@ -26,7 +26,6 @@ const lastAnswer = shallowRef<{ event: LedgerEntry; atGate: boolean } | null>(nu
 
 const chair = computed(() => chairSeat(props.run.participants))
 const people = computed(() => roster(props.run.participants))
-const stops = computed(() => phaseRail(props.run.run?.protocolPhases ?? [], props.run.steps, props.run.runStatus, reportState(Object.values(props.run.feed.reports))))
 const gate = computed(() => props.run.awaitingHuman.find((t) => t.phase === 'gate' && t.participantId === chair.value?.participantId) ?? null)
 const questions = computed(() => (chair.value ? questionsForChair(props.run.snapshot, props.run.ledger, chair.value.participantId) : []))
 const speaking = computed(() => speakingNow(props.run.steps, props.run.ledger))
@@ -64,11 +63,7 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
   <section v-if="live" class="bar" :class="{ held: gate }" aria-label="Chair">
     <div class="top">
-      <ChairRail :stops="stops" />
-      <RouterLink v-if="gate" class="ready" :to="{ query: { ...$route.query, tab: 'agenda', span: undefined } }" replace>
-        Your agenda is ready
-        <PIcon name="right" :size="14" />
-      </RouterLink>
+      <p v-if="gate" class="ready">The panel is waiting for your agenda.</p>
       <div v-else-if="live" class="work" role="status">
         <PStatus :status="run.runStatus === 'paused' ? 'paused' : 'running'" :label="workLine" />
       </div>
@@ -104,7 +99,7 @@ onBeforeUnmount(() => clearInterval(timer))
 }
 
 .bar.held {
-  border-bottom: 2px solid var(--pn-warn);
+  border-bottom: 2px solid var(--pn-own-you);
 }
 
 .top {
@@ -116,22 +111,8 @@ onBeforeUnmount(() => clearInterval(timer))
 }
 
 .ready {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  color: var(--pn-accent);
+  margin: 0;
   font-weight: 600;
-  text-decoration: none;
-}
-
-.ready:hover {
-  text-decoration: underline;
-}
-
-.ready:focus-visible {
-  outline: 2px solid var(--pn-accent);
-  outline-offset: 2px;
 }
 
 .work :deep(.pn-status) {
