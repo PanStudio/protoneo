@@ -1,0 +1,86 @@
+import { createPinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent } from 'vue'
+import type { ApiClient, StreamMessage } from '../api/client'
+import { ApiError } from '../api/problem'
+import { kernelServicesKey } from '../services'
+import { useNotesStore } from './notes'
+import { useReaderStore } from './reader'
+import type { ReaderExchange } from './types'
+
+const Empty = defineComponent({ render: () => null })
+
+const exchange = (over: Partial<ReaderExchange> = {}): ReaderExchange => ({
+  exchange_id: 'x1',
+  conversation_id: 'c1',
+  seq: 0,
+  question: 'What is W?',
+  anchor: { span_ids: ['s1'], quote: 'W' },
+  status: 'answering',
+  created_at: '2026-11-12T00:00:00Z',
+  ...over,
+})
+
+function setup(frames: object[], get: (path: string) => unknown = () => ({ items: [], next_cursor: null })) {
+  const calls: { path: string; body?: unknown }[] = []
+  async function* streamPost(path: string, opts: { body?: unknown }): AsyncGenerator<StreamMessage> {
+    calls.push({ path, body: opts.body })
+    for (const f of frames) yield { event: 'message', id: null, data: JSON.stringify(f) }
+  }
+  const api = {
+    get: vi.fn(async (path: string) => get(path)),
+    post: vi.fn(async (path: string, opts: { body?: unknown }) => {
+      calls.push({ path, body: opts.body })
+      return { conversation_id: 'c1', source_id: 'src', run_id: 'run1', title: 'What is W?', exchange_count: 0, created_at: '', updated_at: '' }
+    }),
+    patch: vi.fn(async () => {
+      throw new ApiError({ type: 'about:blank', title: 'Not Implemented', status: 501 })
+    }),
+    streamPost,
+  } as unknown as ApiClient
+  const app = createApp(Empty)
+  app.provide(kernelServicesKey, { api, apps: [] })
+  app.use(createPinia())
+  return { app, calls }
+}
+
+describe('reader store', () => {
+  it('opens a conversation bound to the run, streams, and keeps only the verified exchange', async () => {
+    const final = exchange({ status: 'complete' })
+    const { app, calls } = setup([
+      { event: 'started', exchange: exchange() },
+      { event: 'delta', exchange_id: 'x1', attempt: 1, paragraph: 0, text: 'draft' },
+      { event: 'done', exchange: final },
+    ])
+    const store = app.runWithContext(() => useReaderStore('src', 'run1'))
+    await store.ask('What is W?', { spanIds: ['s1'], quote: 'W', page: 2 })
+
+    expect(calls.map((c) => c.path)).toEqual(['/api/v1/sources/{id}/conversations', '/api/v1/conversations/{conversation_id}/exchanges'])
+    expect(calls[0]?.body).toMatchObject({ run_id: 'run1' })
+    expect(calls[1]?.body).toEqual({ question: 'What is W?', span_ids: ['s1'], quote: 'W' })
+    expect(store.live).toBeNull()
+    expect(store.current?.exchanges).toEqual([final])
+  })
+
+  it('reads back an exchange whose stream closed without a final event', async () => {
+    const { app } = setup([{ event: 'started', exchange: exchange() }], () => exchange({ status: 'interrupted' }))
+    const store = app.runWithContext(() => useReaderStore('src'))
+    await store.ask('What is W?', null)
+    expect(store.current?.exchanges.map((e) => e.status)).toEqual(['interrupted'])
+  })
+})
+
+describe('notes store', () => {
+  it('says a route that is not built yet is unavailable, and rolls back a refused edit', async () => {
+    const { app } = setup([], () => {
+      throw new ApiError({ type: 'about:blank', title: 'Not Implemented', status: 501 })
+    })
+    const store = app.runWithContext(() => useNotesStore('src'))
+    await store.load()
+    expect(store.status).toBe('unavailable')
+
+    store.notes = [{ note_id: 'n1', source_id: 'src', anchor: { span_ids: ['s1'] }, body: 'old', created_at: '', updated_at: '' }]
+    await expect(store.update('n1', 'new')).rejects.toBeInstanceOf(ApiError)
+    expect(store.notes[0]?.body).toBe('old')
+  })
+})

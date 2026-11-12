@@ -43,6 +43,14 @@ export interface ApiClient {
     path: P,
     ...args: OptionsArg<Op<'put', P>, JsonRequestOptions<Op<'put', P>>>
   ): Promise<SuccessBody<Op<'put', P>>>
+  patch<P extends PathsWith<'patch'>>(
+    path: P,
+    ...args: OptionsArg<Op<'patch', P>, JsonRequestOptions<Op<'patch', P>>>
+  ): Promise<SuccessBody<Op<'patch', P>>>
+  delete<P extends PathsWith<'delete'>>(
+    path: P,
+    ...args: OptionsArg<Op<'delete', P>, RequestOptions<Op<'delete', P>>>
+  ): Promise<SuccessBody<Op<'delete', P>>>
   /** Multipart POST. The browser sets the multipart boundary header. */
   upload<P extends PathsWith<'post'>>(
     path: P,
@@ -53,6 +61,8 @@ export interface ApiClient {
   url<P extends PathsWith<'get'>>(path: P, ...args: OptionsArg<Op<'get', P>, RequestOptions<Op<'get', P>>>): string
   /** Authenticated fetch stream for server sent events. Stores consume and decode messages. */
   stream<P extends PathsWith<'get'>>(path: P, options: RequestOptions<Op<'get', P>>): AsyncIterable<StreamMessage>
+  /** A POST whose response is a server sent event stream, such as an answer being written. */
+  streamPost<P extends PathsWith<'post'>>(path: P, options: JsonRequestOptions<Op<'post', P>>): AsyncIterable<StreamMessage>
 }
 
 interface LooseOptions {
@@ -136,14 +146,16 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
       request(method, path, opts, opts.body === undefined ? undefined : JSON.stringify(opts.body))
   }
 
-  async function* stream(template: string, opts: LooseOptions = {}): AsyncGenerator<StreamMessage> {
+  async function* stream(template: string, opts: LooseOptions = {}, method = 'GET'): AsyncGenerator<StreamMessage> {
     const headers = new Headers({ Accept: 'text/event-stream' })
+    const body = opts.body === undefined ? undefined : JSON.stringify(opts.body)
+    if (body !== undefined) headers.set('Content-Type', 'application/json')
     const token = options.auth?.bearer()
     if (token) headers.set('Authorization', `Bearer ${token}`)
     let res: Response
     try {
       res = await doFetch(buildUrl(baseUrl, template, opts), {
-        method: 'GET', headers, credentials: 'same-origin', signal: opts.signal,
+        method, headers, body, credentials: 'same-origin', signal: opts.signal,
       })
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
@@ -190,10 +202,13 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     get: (path: string, opts: LooseOptions = {}) => request('GET', path, opts),
     post: json('POST'),
     put: json('PUT'),
+    patch: json('PATCH'),
+    delete: (path: string, opts: LooseOptions = {}) => request('DELETE', path, opts),
     upload: (path: string, form: UploadForm, opts: LooseOptions = {}) =>
       request('POST', path, opts, toFormData(form)),
     url: (path: string, opts: LooseOptions = {}) => buildUrl(baseUrl, path, opts),
-    stream,
+    stream: (path: string, opts: LooseOptions = {}) => stream(path, opts),
+    streamPost: (path: string, opts: LooseOptions = {}) => stream(path, opts, 'POST'),
   }
   // The typed surface is enforced by the ApiClient signatures; the runtime
   // implementation is shared and untyped by design.

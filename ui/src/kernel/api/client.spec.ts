@@ -132,6 +132,26 @@ describe('createApiClient', () => {
     await expect(api.get('/api/v1/health')).rejects.toMatchObject({ status: 0, type: NETWORK_ERROR_TYPE })
   })
 
+  it('posts a JSON body and reads the answer as an event stream; deletes without a body', async () => {
+    const sse = new Response('data: {"event":"started"}\n\ndata: {"event":"done"}\n\n', { headers: { 'content-type': 'text/event-stream' } })
+    const { fetch, calls } = fakeFetch([sse, new Response(null, { status: 204 })])
+    const api = createApiClient({ fetch })
+
+    const events: string[] = []
+    for await (const m of api.streamPost('/api/v1/conversations/{conversation_id}/exchanges', {
+      path: { conversation_id: 'c1' },
+      body: { question: 'Why?', span_ids: [], quote: null },
+    })) events.push(m.data)
+    const gone = await api.delete('/api/v1/sources/{id}/notes/{note_id}', { path: { id: 's1', note_id: 'n1' } })
+
+    expect(calls[0]?.init.method).toBe('POST')
+    expect((calls[0]?.init.headers as Headers).get('content-type')).toBe('application/json')
+    expect(calls[0]?.init.body).toBe('{"question":"Why?","span_ids":[],"quote":null}')
+    expect(events).toEqual(['{"event":"started"}', '{"event":"done"}'])
+    expect(calls[1]?.init.method).toBe('DELETE')
+    expect(gone).toBeUndefined()
+  })
+
   it('builds URLs for elements that fetch by themselves', () => {
     const api = createApiClient({ fetch: vi.fn() as unknown as typeof fetch })
     expect(api.url('/api/v1/sources/{id}/file', { path: { id: 's 1' } })).toBe('/api/v1/sources/s%201/file')
