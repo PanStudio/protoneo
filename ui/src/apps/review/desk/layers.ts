@@ -57,12 +57,15 @@ export interface DeskCrux {
   events: string[]
   /** The spans its events cite, on this source. */
   spanIds: string[]
+  /** What would settle it, in the synthesizer's words. */
+  settle?: string | null
 }
 
 interface SynthesisCrux {
   text?: unknown
   events?: unknown
   status?: unknown
+  resolution?: unknown
 }
 
 function synthesisCruxes(ledger: readonly LedgerEntry[]): SynthesisCrux[] {
@@ -111,15 +114,29 @@ export function openCruxes(
     const events = raw.events.map(String)
     const text = typeof raw.text === 'string' ? raw.text : ''
     const criterionId = events.map((id) => byId.get(id)?.criterionId).find((c): c is string => !!c) ?? null
+    const settle = typeof raw.resolution === 'string' && raw.resolution ? raw.resolution : null
     const live = criterionId ? byCriterion.get(criterionId) : undefined
     if (live) {
       live.events = [...new Set([...live.events, ...events])]
       if (text) live.text = text
+      live.settle = settle
     } else {
-      out.push({ id: `synthesis:${i}`, text, criterionId, events, spanIds: [] })
+      out.push({ id: `synthesis:${i}`, text, criterionId, events, spanIds: [], settle })
     }
   })
   return out.map((c) => ({ ...c, spanIds: cruxSpans(c.events, byId, sourceId) }))
+}
+
+/** The cruxes the synthesis records as resolved in debate. */
+export function settledCruxes(ledger: readonly LedgerEntry[], sourceId: string): DeskCrux[] {
+  const byId = new Map(ledger.map((e) => [e.eventId, e]))
+  return synthesisCruxes(ledger).flatMap((raw, i): DeskCrux[] => {
+    if (raw.status !== 'resolved' || !Array.isArray(raw.events)) return []
+    const events = raw.events.map(String)
+    const text = typeof raw.text === 'string' ? raw.text : ''
+    const settle = typeof raw.resolution === 'string' && raw.resolution ? raw.resolution : null
+    return [{ id: `settled:${i}`, text, criterionId: null, events, spanIds: cruxSpans(events, byId, sourceId), settle }]
+  })
 }
 
 export interface MarkInputs {

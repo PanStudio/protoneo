@@ -50,7 +50,7 @@ function summary(eventId: string): string {
       <li v-for="(crux, i) in cruxes" :key="i" class="crux">
         <template v-if="crux.kind === 'criterion'">
           <div class="head">
-            <span class="pn-badge" data-tone="warn">criterion</span>
+            <span class="kind"><i class="diamond" aria-hidden="true" />Score</span>
             <strong>{{ titles.get(crux.criterionId ?? '') ?? crux.criterionId }}</strong>
             <span v-if="crux.spread !== null" class="spread">spread {{ Math.round(crux.spread * 100) }}%</span>
           </div>
@@ -63,7 +63,7 @@ function summary(eventId: string): string {
         </template>
         <template v-else>
           <div class="head">
-            <span class="pn-badge" data-tone="danger">claim</span>
+            <span class="kind"><i class="diamond" aria-hidden="true" />Claim</span>
             <button v-if="crux.eventId" type="button" class="event-link" @click="emit('select-event', crux.eventId)">
               {{ summary(crux.eventId) }}
             </button>
@@ -98,6 +98,21 @@ function summary(eventId: string): string {
 </template>
 
 <style scoped>
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
+}
+
+.diamond {
+  width: 7px;
+  height: 7px;
+  background: var(--pn-signal);
+  transform: rotate(45deg);
+}
+
 h3 {
   font-size: 13px;
   font-weight: 600;

@@ -13,9 +13,9 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import type { Job } from '../api'
 import ChairComposer from '../chair/ChairComposer.vue'
-import DisagreementList from './DisagreementList.vue'
+import CruxDeck from './CruxDeck.vue'
 import PanelLive from '../chair/PanelLive.vue'
-import { buildMarks, isPassageEvent, openCruxes, spanCitations } from './layers'
+import { buildMarks, isPassageEvent, openCruxes, settledCruxes, spanCitations } from './layers'
 import type { ComposeKind } from './PassagePanel.vue'
 import PaperSurface from './PaperSurface.vue'
 import type { FactInputs } from './passage'
@@ -37,6 +37,7 @@ const compliance = computed(() => submission.value?.compliance ?? null)
 const who = computed(() => roster(props.run.participants))
 const titles = computed(() => new Map(props.run.criteria.map((c) => [c.criterionId, c.title])))
 const cruxes = computed(() => (sourceId.value ? openCruxes(props.run.ledger, props.run.snapshot, sourceId.value, (id) => titles.value.get(id) ?? id) : []))
+const settled = computed(() => (sourceId.value ? settledCruxes(props.run.ledger, sourceId.value) : []))
 
 const tabs = computed(() => [
   { id: 'cruxes', label: cruxes.value.length ? `Cruxes ${cruxes.value.length}` : 'Cruxes' },
@@ -217,7 +218,7 @@ function openCitation(selection: CitationSelection): void {
         />
       </template>
       <template #seats><PanelLive :run="run" @focus-event="focusEvent" /></template>
-      <template #cruxes><DisagreementList :inputs="inputs" :who="who" @span="paper?.showSpan($event)" /></template>
+      <template #cruxes><CruxDeck :inputs="inputs" :settled="settled" :who="who" :closed="run.isTerminal" @span="paper?.showSpan($event)" /></template>
       <template #ask>
         <div class="ask">
           <ChairComposer :run="run" :passage="passage" :target="null" kind="question" @cancel="paper?.showTab('passage')" />
