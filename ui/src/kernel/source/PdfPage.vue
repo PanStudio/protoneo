@@ -1,12 +1,17 @@
 <script setup lang="ts">
-// One PDF page: a canvas and a selectable text layer, both rendered when the
-// page nears the view, with span boxes painted over them. Boxes never take the
-// pointer, so text selects underneath them; clicks find their span by hit test
-// and keyboard users still reach the boxes. Rects are in points, top-left origin.
+// One PDF page: a canvas and a selectable text layer, with span boxes painted
+// over them. The canvas draws, in turn with other pages (renderQueue), when the
+// page comes within a screen of the view;
+// the text layer, the costly part in DOM, only once the page is nearly in view,
+// and both go when the page leaves. Boxes never take the pointer, so text
+// selects underneath them; clicks find their span by hit test and keyboard users
+// still reach the boxes. Rects are in points, top-left origin.
 import type { TextLayer } from 'pdfjs-dist'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { PageRect, SpanBox } from './highlight'
 import type { PDFPageProxy } from './pdf'
+import { canvasRatio, usePixelRatio } from './pixelRatio'
+import { pageRenders, type RenderTicket } from './renderQueue'
 import { spanAtPoint, type PageBox } from './selection'
 
 const props = withDefaults(
@@ -25,29 +30,58 @@ const props = withDefaults(
   }>(),
   { boxes: () => [], highlight: () => [], scrollRoot: null, tabbable: true },
 )
-const emit = defineEmits<{ 'span-click': [spanId: string] }>()
+const emit = defineEmits<{ 'span-click': [spanId: string]; painted: [page: number] }>()
 
 const root = ref<HTMLElement | null>(null)
 const host = ref<HTMLElement | null>(null)
 const textHost = ref<HTMLElement | null>(null)
 const natural = props.page.getViewport({ scale: 1 })
 const size = computed(() => ({ width: natural.width * props.scale, height: natural.height * props.scale }))
+const device = usePixelRatio()
 
-let visible = false
-let rendered = -1
-let observer: IntersectionObserver | null = null
+let near = false
+let close = false
+let rendered = ''
+let painted = false
+const observers: IntersectionObserver[] = []
 let task: ReturnType<PDFPageProxy['render']> | null = null
+let ticket: RenderTicket | null = null
 let textLayer: TextLayer | null = null
 let settle: ReturnType<typeof setTimeout> | null = null
+let idle: number | null = null
+
+function canvasKey(): string {
+  const vp = props.page.getViewport({ scale: props.scale })
+  return `${props.scale}:${canvasRatio(vp.width, vp.height, device.value)}`
+}
+
+/** Pixels from the view, or minus the visible height for a page on screen. */
+function distance(): number {
+  const r = root.value?.getBoundingClientRect()
+  if (!r) return Infinity
+  const view = props.scrollRoot?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight }
+  if (r.bottom < view.top) return view.top - r.bottom
+  if (r.top > view.bottom) return r.top - view.bottom
+  return -(Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top))
+}
+
+function requestCanvas(): void {
+  if (ticket || !host.value || rendered === canvasKey()) return
+  ticket = pageRenders.enqueue(async () => {
+    ticket = null
+    if (near) await renderCanvas()
+  }, distance)
+}
 
 // Each render draws to a fresh canvas and swaps it in when done, so a zoom or a
 // pane resize stretches the old bitmap for a moment instead of flashing white.
 async function renderCanvas(): Promise<void> {
-  if (!host.value || rendered === props.scale) return
-  task?.cancel()
-  rendered = props.scale
   const vp = props.page.getViewport({ scale: props.scale })
-  const ratio = window.devicePixelRatio || 1
+  const ratio = canvasRatio(vp.width, vp.height, device.value)
+  const key = `${props.scale}:${ratio}`
+  if (!host.value || rendered === key) return
+  task?.cancel()
+  rendered = key
   const fresh = document.createElement('canvas')
   fresh.width = Math.floor(vp.width * ratio)
   fresh.height = Math.floor(vp.height * ratio)
@@ -56,6 +90,10 @@ async function renderCanvas(): Promise<void> {
   try {
     await current.promise
     host.value?.replaceChildren(fresh)
+    if (!painted) {
+      painted = true
+      emit('painted', props.page.pageNumber)
+    }
   } catch (cause) {
     // A cancelled render is expected when the scale changes mid-render.
     if ((cause as { name?: string }).name !== 'RenderingCancelledException') throw cause
@@ -68,23 +106,63 @@ async function renderCanvas(): Promise<void> {
 async function renderText(): Promise<void> {
   if (textLayer || !textHost.value) return
   const { TextLayer: Layer } = await import('pdfjs-dist')
-  if (textLayer || !textHost.value) return
+  if (textLayer || !textHost.value || !close) return
   const layer = new Layer({
     textContentSource: props.page.streamTextContent({ includeMarkedContent: true, disableNormalization: true }),
     container: textHost.value,
     viewport: props.page.getViewport({ scale: props.scale }),
   })
   textLayer = layer
-  await layer.render()
+  try {
+    await layer.render()
+  } catch {
+    // Cancelled because the page left the view first.
+    return
+  }
+  if (textLayer !== layer) return
   const end = document.createElement('div')
   end.className = 'endOfContent'
   textHost.value?.append(end)
 }
 
+// Text waits for a quiet moment, so a fast scroll past a page builds nothing.
+function scheduleText(): void {
+  if (textLayer || idle !== null) return
+  const run = () => {
+    idle = null
+    if (close) void renderText()
+  }
+  idle = typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(run, { timeout: 250 }) : window.setTimeout(run, 50)
+}
+
+function cancelText(): void {
+  if (idle === null) return
+  if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idle)
+  else window.clearTimeout(idle)
+  idle = null
+}
+
+/** A selection inside the page keeps its text, or the reader would lose it mid-drag. */
+function holdsSelection(): boolean {
+  const selection = document.getSelection()
+  return !!selection && selection.rangeCount > 0 && !selection.isCollapsed && !!textHost.value && selection.getRangeAt(0).intersectsNode(textHost.value)
+}
+
+function releaseText(): void {
+  cancelText()
+  if (!textLayer || holdsSelection()) return
+  textLayer.cancel()
+  textLayer = null
+  textHost.value?.replaceChildren()
+}
+
 function release(): void {
+  ticket?.cancel()
+  ticket = null
   task?.cancel()
-  rendered = -1
+  rendered = ''
   host.value?.replaceChildren()
+  releaseText()
 }
 
 function onClick(event: MouseEvent): void {
@@ -94,35 +172,40 @@ function onClick(event: MouseEvent): void {
   if (span) emit('span-click', span.spanId)
 }
 
-onMounted(() => {
-  observer = new IntersectionObserver(
-    (entries) => {
-      visible = entries.some((e) => e.isIntersecting)
-      if (visible) {
-        void renderCanvas()
-        void renderText()
-      } else if (props.scrollRoot) {
-        // Without a known scroller the margin cannot apply, and releasing would
-        // blank a page the moment it left the view.
-        release()
-      }
-    },
-    { root: props.scrollRoot, rootMargin: '800px' },
-  )
+function observe(margin: string, change: (inView: boolean) => void): void {
+  const observer = new IntersectionObserver((entries) => change(entries.some((e) => e.isIntersecting)), { root: props.scrollRoot, rootMargin: margin })
   if (root.value) observer.observe(root.value)
+  observers.push(observer)
+}
+
+onMounted(() => {
+  observe('800px', (inView) => {
+    near = inView
+    if (near) requestCanvas()
+    // Without a known scroller the margin cannot apply, and releasing would
+    // blank a page the moment it left the view.
+    else if (props.scrollRoot) release()
+  })
+  observe('120px', (inView) => {
+    close = inView
+    if (close) scheduleText()
+    else cancelText()
+  })
 })
 onBeforeUnmount(() => {
-  observer?.disconnect()
+  observers.forEach((o) => o.disconnect())
+  ticket?.cancel()
   task?.cancel()
   textLayer?.cancel()
+  cancelText()
   if (settle) clearTimeout(settle)
 })
 watch(
-  () => props.scale,
+  () => [props.scale, device.value],
   () => {
     if (settle) clearTimeout(settle)
     settle = setTimeout(() => {
-      if (visible) void renderCanvas()
+      if (near) requestCanvas()
     }, 120)
   },
 )

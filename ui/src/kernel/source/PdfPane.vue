@@ -1,60 +1,92 @@
 <script setup lang="ts">
-// The PDF column of the source surface: pages with gutter marks, selection
-// capture and scroll tracking. It reports what the reader does in page terms
-// and leaves meaning to its owner.
+// The PDF column of the source surface: pages with gutter marks, an optional
+// margin beside them, selection capture and scroll tracking. The first page
+// paints before the rest load, and only the pages near the view mount; the
+// others are blank sheets of the right size, so a long paper scrolls like a
+// short one. Positions come from page sizes, never from reading the DOM while
+// scrolling. It reports what the reader does in page terms and leaves meaning
+// to its owner.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useTextLayerSelection, textRects } from './textSelection'
 import type { HeadingEntry, Span } from './adapters'
-import { pageRects, spanBoxes, type Mark } from './highlight'
+import { pageRects, spanBoxes, type Mark, type SpanBox } from './highlight'
 import type { PassageSelection, SpanMark } from './layers'
+import { headingAt, headingTrack } from './navigator'
+import { pageAt, pageTops, pageWindow, type PageSize } from './pageLayout'
 import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
 import PdfPage from './PdfPage.vue'
 import GutterMarks from './GutterMarks.vue'
-import { currentHeading } from './navigator'
 import type { PdfZoom } from './pdfZoom'
 import { placeMarks } from './placement'
-import { passageFrom, type PageBox, type PageFrame } from './selection'
+import { usePdfSelection } from './pdfSelection'
 
-const props = defineProps<{
-  fileUrl: string
-  spans: readonly Span[]
-  origin: 'top_left' | 'bottom_left'
-  marks: readonly SpanMark[]
-  outline: readonly HeadingEntry[]
-  focusSpanId: string | null
-  zoom: PdfZoom
-  /** Narrow layout: full-width pages with marks over the margin. */
-  compact: boolean
-}>()
+export interface PdfPosition {
+  page: number
+  /** Points below the page's top. */
+  offset: number
+  /** How far through the document, 0 to 1. */
+  fraction: number
+}
+
+const props = withDefaults(
+  defineProps<{
+    fileUrl: string
+    spans: readonly Span[]
+    origin: 'top_left' | 'bottom_left'
+    marks: readonly SpanMark[]
+    outline: readonly HeadingEntry[]
+    focusSpanId: string | null
+    zoom: PdfZoom
+    /** Narrow layout: full-width pages with marks over the margin. */
+    compact: boolean
+    /** Width of a margin column beside the pages, filled by the `margin` slot; 0 for none. */
+    margin?: number
+  }>(),
+  { margin: 0 },
+)
 const emit = defineEmits<{
   passage: [selection: PassageSelection]
   'span-click': [spanId: string]
   'mark-click': [mark: SpanMark]
   section: [spanId: string | null]
+  position: [at: PdfPosition]
+  painted: []
 }>()
 
 const GUTTER = 48
+const GAP = 16
+const PAD = 16
+const MARGIN_GAP = 16
 const CELL = 20
 const TOUCH_CELL = 40
+/** Pages mounted past the ones in view, on each side. */
+const AHEAD = 1
 
 const scroller = ref<HTMLElement | null>(null)
 const stage = ref<HTMLElement | null>(null)
-const pages = shallowRef<PDFPageProxy[]>([])
+const sizes = shallowRef<PageSize[]>([])
+const proxies = shallowRef<Map<number, PDFPageProxy>>(new Map())
+const view = ref({ from: 1, to: 0 })
 const failure = ref<string | null>(null)
-const highlight = shallowRef<Map<number, PageBox[]>>(new Map())
 const coarse = ref(false)
 let doc: PDFDocumentProxy | null = null
 let resize: ResizeObserver | null = null
 let frame = 0
-let pointerDown = false
-let settle: ReturnType<typeof setTimeout> | null = null
-
-useTextLayerSelection(stage)
+let viewHeight = 0
+let painted = false
+let section: string | null | undefined
 
 const scale = computed(() => props.zoom.scale.value)
-const heights = computed(() => new Map(pages.value.map((p) => [p.pageNumber, p.getViewport({ scale: 1 }).height])))
-const widths = computed(() => new Map(pages.value.map((p) => [p.pageNumber, p.getViewport({ scale: 1 }).width])))
+const pad = computed(() => (props.compact ? 0 : PAD))
+const heights = computed(() => new Map(sizes.value.map((s, i) => [i + 1, s.height])))
+const tops = computed(() => pageTops(sizes.value, scale.value, GAP))
 const boxes = computed(() => spanBoxes(props.spans, heights.value, props.origin))
+const boxById = computed(() => {
+  const map = new Map<string, { page: number; box: SpanBox }>()
+  for (const [page, list] of boxes.value) for (const box of list) map.set(box.spanId, { page, box })
+  return map
+})
+const track = computed(() => headingTrack(props.outline, boxes.value))
+const pinned = computed(() => (props.focusSpanId ? (boxById.value.get(props.focusSpanId)?.page ?? 0) : 0))
 const markBySpan = computed(() => {
   const map = new Map<string, Mark>()
   for (const m of props.marks) {
@@ -65,130 +97,142 @@ const markBySpan = computed(() => {
   if (focus) map.set(focus, { spanId: focus, anchorIds: map.get(focus)?.anchorIds ?? [], status: null, focused: true })
   return map
 })
+const { highlight, onPointerDown, clear: clearPassage } = usePdfSelection(stage, boxes, scale, (selection) => emit('passage', selection))
 const rects = computed(() => pageRects(props.spans, markBySpan.value, heights.value, props.origin))
 const cell = computed(() => (props.compact || coarse.value ? TOUCH_CELL : CELL))
+const rows = computed(() => {
+  const opts = { scale: scale.value, rowHeight: cell.value, maxVisible: props.compact ? 1 : 3, stacked: props.compact }
+  return new Map(sizes.value.map((s, i) => [i + 1, placeMarks(props.marks, boxes.value.get(i + 1) ?? [], s.width, opts)]))
+})
 
-function rowsFor(page: number) {
-  return placeMarks(props.marks, boxes.value.get(page) ?? [], widths.value.get(page) ?? 0, {
-    scale: scale.value,
-    rowHeight: cell.value,
-    maxVisible: props.compact ? 1 : 3,
-    stacked: props.compact,
-  })
+function mounted(page: number): PDFPageProxy | null {
+  const proxy = proxies.value.get(page)
+  if (!proxy) return null
+  return (page >= view.value.from && page <= view.value.to) || page === pinned.value ? proxy : null
 }
-const rows = computed(() => new Map(pages.value.map((p) => [p.pageNumber, rowsFor(p.pageNumber)])))
+
+/** A span's top in CSS pixels from the first page's top, for whatever sits in the margin. */
+function spanTop(spanId: string): number | null {
+  const hit = boxById.value.get(spanId)
+  return hit ? (tops.value[hit.page - 1] ?? 0) + hit.box.top * scale.value : null
+}
 
 function measure(): void {
-  const first = pages.value[0]
-  if (!first || !scroller.value || scroller.value.clientWidth === 0) return
-  const room = scroller.value.clientWidth - (props.compact ? 0 : 2 * GUTTER + 8)
-  props.zoom.measure(room, first.getViewport({ scale: 1 }).width)
+  const first = sizes.value[0]
+  const el = scroller.value
+  if (!first || !el || el.clientWidth === 0) return
+  viewHeight = el.clientHeight
+  const room = el.clientWidth - (props.compact ? 0 : 2 * GUTTER + 8) - (props.margin ? props.margin + MARGIN_GAP : 0)
+  props.zoom.measure(room, first.width)
 }
 
+function size(page: PDFPageProxy): PageSize {
+  const vp = page.getViewport({ scale: 1 })
+  return { width: vp.width, height: vp.height }
+}
+
+// Page one paints as soon as it loads. The other pages stand in at its size
+// until their own sizes arrive, which for nearly every paper are the same.
 async function open(url: string): Promise<void> {
   failure.value = null
   void doc?.destroy()
-  pages.value = []
+  sizes.value = []
+  proxies.value = new Map()
+  painted = false
   try {
-    doc = await openPdf(url)
-    const loaded: PDFPageProxy[] = []
-    for (let n = 1; n <= doc.numPages; n++) loaded.push(await doc.getPage(n))
+    const opened = await openPdf(url)
+    doc = opened
+    performance.mark('pn:pdf-open')
+    const first = await opened.getPage(1)
+    if (doc !== opened) return
+    sizes.value = Array.from({ length: opened.numPages }, () => size(first))
+    proxies.value = new Map([[1, first]])
     measure()
-    pages.value = loaded
-    measure()
-    report()
+    await nextTick()
+    follow()
+    const rest = await Promise.all(Array.from({ length: opened.numPages - 1 }, (_, i) => opened.getPage(i + 2)))
+    if (doc !== opened) return
+    const all = [first, ...rest]
+    sizes.value = all.map(size)
+    proxies.value = new Map(all.map((p) => [p.pageNumber, p]))
+    await nextTick()
+    follow()
     if (props.focusSpanId) void reveal(props.focusSpanId, 'center', 'auto')
   } catch (cause) {
     failure.value = cause instanceof Error ? cause.message : String(cause)
   }
 }
 
-function frames(): PageFrame[] {
-  const list = stage.value?.querySelectorAll<HTMLElement>('[data-page]') ?? []
-  return Array.from(list, (el) => {
-    const r = el.getBoundingClientRect()
-    return { page: Number(el.dataset.page), left: r.left, top: r.top, right: r.right, bottom: r.bottom, scale: scale.value }
-  })
+function onPainted(): void {
+  if (painted) return
+  painted = true
+  performance.mark('pn:first-page')
+  emit('painted')
 }
 
-/** Reads the browser selection into a passage. A selection elsewhere on the screen is none of ours. */
-function capture(): void {
-  const selection = document.getSelection()
-  if (!selection || selection.isCollapsed || !stage.value) return
-  const range = selection.getRangeAt(0)
-  if (!stage.value.contains(range.commonAncestorContainer)) return
-  const mapped = passageFrom(selection.toString(), textRects(range, stage.value), frames(), boxes.value)
-  if (!mapped.selection.quote) return
-  highlight.value = mapped.highlight
-  emit('passage', mapped.selection)
-}
-
-// A press on the page starts over. Left selected, the text would turn the next
-// drag into a drag-and-drop of itself rather than a new selection.
-function onPointerDown(event: PointerEvent): void {
-  if (!(event.target as Element).closest('[data-page]')) return
-  pointerDown = true
-  highlight.value = new Map()
-  if (event.button === 0 && !event.shiftKey) document.getSelection()?.removeAllRanges()
-}
-
-function onPointerUp(): void {
-  if (!pointerDown) return
-  pointerDown = false
-  capture()
-}
-
-// Keyboard and touch selections end without a pointerup on the text.
-function onSelectionChange(): void {
-  if (pointerDown) return
-  if (settle) clearTimeout(settle)
-  settle = setTimeout(capture, 200)
-}
-
-function report(): void {
-  cancelAnimationFrame(frame)
+function onScroll(): void {
+  if (frame) return
   frame = requestAnimationFrame(() => {
-    if (!scroller.value) return
-    // Read just below the top edge, where a revealed heading lands.
-    const box = scroller.value.getBoundingClientRect()
-    const line = box.top + 40
-    const here = frames().find((f) => f.bottom > line)
-    if (here) emit('section', currentHeading(props.outline, boxes.value, here.page, Math.max(0, (line - here.top) / scale.value)))
+    frame = 0
+    follow()
   })
 }
 
-async function revealAt(page: number, y: number): Promise<void> {
-  await nextTick()
-  const el = stage.value?.querySelector<HTMLElement>(`[data-page="${page}"]`)
-  if (!el || !scroller.value) return
-  const delta = el.getBoundingClientRect().top - scroller.value.getBoundingClientRect().top
-  scroller.value.scrollBy({ top: delta + y * scale.value - 16, behavior: smooth() })
+/** Mounts the pages near the view and reports where the reader is. */
+function follow(): void {
+  const el = scroller.value
+  if (!el || !sizes.value.length) return
+  const y = el.scrollTop - pad.value
+  const next = pageWindow(tops.value, y, y + viewHeight, AHEAD)
+  if (next.from !== view.value.from || next.to !== view.value.to) view.value = next
+  // Read just below the top edge, where a revealed heading lands.
+  const line = y + 40
+  const page = pageAt(tops.value, line)
+  const offset = Math.max(0, (line - (tops.value[page - 1] ?? 0)) / scale.value)
+  const here = headingAt(track.value, props.outline[0]?.span_id ?? null, page, offset)
+  if (here !== section) emit('section', (section = here))
+  const room = el.scrollHeight - el.clientHeight
+  emit('position', { page, offset, fraction: room > 0 ? Math.min(1, el.scrollTop / room) : 1 })
 }
 
 function smooth(): ScrollBehavior {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
 }
 
+function sheet(page: number): HTMLElement | null {
+  return stage.value?.querySelector<HTMLElement>(`[data-sheet="${page}"]`) ?? null
+}
+
+async function revealAt(page: number, y: number, behavior = smooth()): Promise<void> {
+  await nextTick()
+  const el = sheet(page)
+  if (!el || !scroller.value) return
+  const delta = el.getBoundingClientRect().top - scroller.value.getBoundingClientRect().top
+  scroller.value.scrollBy({ top: delta + y * scale.value - 16, behavior })
+}
+
 // Moves only this pane. scrollIntoView would also nudge any scrolling ancestor,
 // which a parent placing the surface under its own chrome does not expect.
 async function reveal(spanId: string, block: 'center' | 'start' = 'center', behavior = smooth()): Promise<void> {
   await nextTick()
-  const el = stage.value?.querySelector(`[data-span-id="${CSS.escape(spanId)}"]`)
-  if (!el || !scroller.value) return
-  const r = el.getBoundingClientRect()
+  const hit = boxById.value.get(spanId)
+  const el = hit ? sheet(hit.page) : null
+  if (!hit || !el || !scroller.value) return
+  const page = el.getBoundingClientRect()
   const box = scroller.value.getBoundingClientRect()
+  const r = { top: page.top + hit.box.top * scale.value, height: hit.box.height * scale.value, left: page.left + GUTTER + hit.box.left * scale.value, width: hit.box.width * scale.value }
   const start = block === 'start' || r.height > box.height
   const top = r.top - box.top - (start ? 16 : (box.height - r.height) / 2)
-  const left = r.left < box.left || r.right > box.right ? r.left - box.left - GUTTER : 0
+  const left = r.left < box.left || r.left + r.width > box.right ? r.left - box.left - GUTTER : 0
   scroller.value.scrollBy({ top, left, behavior })
 }
 
-function clearPassage(): void {
-  highlight.value = new Map()
-  document.getSelection()?.removeAllRanges()
+/** Scrolls by a share of the view, for keyboard paging. */
+function page(direction: 1 | -1): void {
+  scroller.value?.scrollBy({ top: direction * viewHeight * 0.9, behavior: smooth() })
 }
 
-defineExpose({ reveal, revealAt, clearPassage })
+defineExpose({ reveal, revealAt, clearPassage, page })
 
 // A zoom keeps the reader at the same place in the document.
 watch(scale, () => {
@@ -197,29 +241,32 @@ watch(scale, () => {
   const at = el.scrollTop / el.scrollHeight
   void nextTick(() => {
     el.scrollTop = at * el.scrollHeight
+    follow()
   })
 }, { flush: 'pre' })
-watch(() => props.outline, report)
-watch(() => props.compact, measure, { flush: 'post' })
+watch(() => props.outline, () => {
+  section = undefined
+  follow()
+})
+watch(() => [props.compact, props.margin], measure, { flush: 'post' })
 watch(() => props.fileUrl, (url) => void open(url))
 
 onMounted(() => {
   coarse.value = window.matchMedia?.('(pointer: coarse)').matches ?? false
   if (scroller.value && 'ResizeObserver' in window) {
-    resize = new ResizeObserver(measure)
+    resize = new ResizeObserver(() => {
+      measure()
+      follow()
+    })
     resize.observe(scroller.value)
   }
-  document.addEventListener('pointerup', onPointerUp)
-  document.addEventListener('selectionchange', onSelectionChange)
   void open(props.fileUrl)
 })
 onBeforeUnmount(() => {
   resize?.disconnect()
   cancelAnimationFrame(frame)
-  if (settle) clearTimeout(settle)
-  document.removeEventListener('pointerup', onPointerUp)
-  document.removeEventListener('selectionchange', onSelectionChange)
   void doc?.destroy()
+  doc = null
 })
 </script>
 
@@ -227,37 +274,45 @@ onBeforeUnmount(() => {
   <div
     ref="scroller"
     class="pane"
+    data-pdf-scroller
     :class="{ compact, passage: highlight.size > 0 }"
     :style="{ '--pn-gutter': `${compact ? 0 : GUTTER}px`, '--pn-mark-cell': `${cell}px` }"
-    @scroll.passive="report"
+    @scroll.passive="onScroll"
   >
     <p v-if="failure" class="note err" role="alert">Could not render the PDF: {{ failure }}</p>
-    <p v-else-if="!pages.length" class="note">Rendering pages.</p>
-    <div ref="stage" class="stage" @pointerdown="onPointerDown">
-      <div v-for="page in pages" :key="page.pageNumber" class="sheet">
-        <GutterMarks
-          :class="{ overlay: compact }"
-          side="left"
-          :rows="(rows.get(page.pageNumber) ?? []).filter((r) => r.side === 'left')"
-          @mark-click="emit('mark-click', $event)"
-        />
-        <PdfPage
-          v-if="scroller"
-          :page="page"
-          :scale="scale"
-          :rects="rects.get(page.pageNumber) ?? []"
-          :boxes="boxes.get(page.pageNumber) ?? []"
-          :highlight="highlight.get(page.pageNumber) ?? []"
-          :scroll-root="scroller"
-          :tabbable="false"
-          @span-click="emit('span-click', $event)"
-        />
-        <GutterMarks
-          :class="{ overlay: compact }"
-          side="right"
-          :rows="(rows.get(page.pageNumber) ?? []).filter((r) => r.side === 'right')"
-          @mark-click="emit('mark-click', $event)"
-        />
+    <p v-else-if="!sizes.length" class="note">Rendering pages.</p>
+    <div ref="stage" class="stage" :style="{ paddingBlock: `${pad}px`, gap: `${MARGIN_GAP}px` }" @pointerdown="onPointerDown">
+      <div class="sheets" :style="{ gap: `${GAP}px` }">
+        <div v-for="(s, i) in sizes" :key="i" class="sheet" :data-sheet="i + 1">
+          <GutterMarks
+            :class="{ overlay: compact }"
+            side="left"
+            :rows="(rows.get(i + 1) ?? []).filter((r) => r.side === 'left')"
+            @mark-click="emit('mark-click', $event)"
+          />
+          <PdfPage
+            v-if="scroller && mounted(i + 1)"
+            :page="mounted(i + 1)!"
+            :scale="scale"
+            :rects="rects.get(i + 1) ?? []"
+            :boxes="boxes.get(i + 1) ?? []"
+            :highlight="highlight.get(i + 1) ?? []"
+            :scroll-root="scroller"
+            :tabbable="false"
+            @span-click="emit('span-click', $event)"
+            @painted="onPainted"
+          />
+          <div v-else class="blank" :style="{ width: `${s.width * scale}px`, height: `${s.height * scale}px` }" aria-hidden="true" />
+          <GutterMarks
+            :class="{ overlay: compact }"
+            side="right"
+            :rows="(rows.get(i + 1) ?? []).filter((r) => r.side === 'right')"
+            @mark-click="emit('mark-click', $event)"
+          />
+        </div>
+      </div>
+      <div v-if="margin && sizes.length" class="margin" :style="{ width: `${margin}px` }">
+        <slot name="margin" :top="spanTop" :scale="scale" />
       </div>
     </div>
   </div>
@@ -273,21 +328,33 @@ onBeforeUnmount(() => {
 
 .stage {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--pn-space-3);
+  justify-content: center;
+  align-items: flex-start;
   width: max-content;
   min-width: 100%;
-  padding-block: var(--pn-space-3);
 }
 
-.compact .stage {
-  padding-block: 0;
+.sheets {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .sheet {
   position: relative;
   display: flex;
+}
+
+.blank {
+  flex: none;
+  background: var(--pn-page-ground);
+  outline: 1px solid var(--pn-border);
+}
+
+.margin {
+  position: relative;
+  flex: none;
+  align-self: stretch;
 }
 
 .note {

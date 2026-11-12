@@ -18,6 +18,29 @@ export const REFERENCE_FLAG: Record<ReferenceEntry['flags'][number], string> = {
   unparsed: 'Could not be parsed',
 }
 
+export interface HeadingPlace {
+  spanId: string
+  page: number
+  top: number
+}
+
+/** Where each heading of the outline sits, in outline order, for repeated lookups while scrolling. */
+export function headingTrack(outline: readonly HeadingEntry[], boxes: ReadonlyMap<number, readonly SpanBox[]>): HeadingPlace[] {
+  const place = new Map<string, { page: number; top: number }>()
+  for (const [p, list] of boxes) for (const box of list) place.set(box.spanId, { page: p, top: box.top })
+  return outline.flatMap((h) => {
+    const at = place.get(h.span_id)
+    return at ? [{ spanId: h.span_id, ...at }] : []
+  })
+}
+
+/** The last heading of `track` at or above page `page`, `y` points down. Above them all, `first`. */
+export function headingAt(track: readonly HeadingPlace[], first: string | null, page: number, y: number): string | null {
+  let best = first
+  for (const at of track) if (at.page < page || (at.page === page && at.top <= y + 1)) best = at.spanId
+  return best
+}
+
 /** The last heading at or above a point in the document, as page and y in points. Above them all, the first. */
 export function currentHeading(
   outline: readonly HeadingEntry[],
@@ -25,14 +48,7 @@ export function currentHeading(
   page: number,
   y: number,
 ): string | null {
-  const place = new Map<string, { page: number; top: number }>()
-  for (const [p, list] of boxes) for (const box of list) place.set(box.spanId, { page: p, top: box.top })
-  let best = outline[0]?.span_id ?? null
-  for (const heading of outline) {
-    const at = place.get(heading.span_id)
-    if (at && (at.page < page || (at.page === page && at.top <= y + 1))) best = heading.span_id
-  }
-  return best
+  return headingAt(headingTrack(outline, boxes), outline[0]?.span_id ?? null, page, y)
 }
 
 /** A short name for a span: its number, then where it sits. */
