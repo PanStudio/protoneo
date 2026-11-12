@@ -34,6 +34,8 @@ const seats = computed(() => panelSeats(props.run.participants))
 const groups = computed(() => groupByKind(view.value?.items ?? []))
 const sent = computed(() => (view.value?.items ?? []).filter((i) => i.selected))
 const kept = computed(() => (view.value?.items ?? []).filter((i) => !i.selected))
+// A run without a chair never holds a gate, so nobody set its agenda.
+const chaired = computed(() => Object.values(props.run.feed.turns).some((t) => t.phase === 'gate'))
 const gateTurn = computed(() => props.run.awaitingHuman.find((t) => t.phase === 'gate')?.turnId ?? null)
 const roundsLeft = computed(() => debateRoundsLeft(phases.value, props.run.steps))
 const addedOut = computed(() => added.value.filter((q) => q.text.trim()))
@@ -113,6 +115,10 @@ async function pass(how: 'send' | 'skip'): Promise<void> {
     <PSkeleton v-else-if="!view" :lines="8" />
     <PEmpty v-else-if="!view.gate_open && !view.items.length" title="There is no open agenda" icon="check">
       The panel has moved past this decision.
+      <template #actions><PButton @click="emit('done')">See the panel</PButton></template>
+    </PEmpty>
+    <PEmpty v-else-if="!view.gate_open && !chaired" title="This review ran without a chair" icon="check">
+      Nobody held a gate, so the panel followed its protocol on its own. Chair a review when you start it to pick what the debate argues.
       <template #actions><PButton @click="emit('done')">See the panel</PButton></template>
     </PEmpty>
     <template v-else-if="!view.gate_open">

@@ -3,7 +3,7 @@ import { toRunInfo, toSnapshot } from '../../../kernel/run/adapters'
 import { toJob } from '../api'
 import { toWorksheet } from '../worksheet/api'
 import { spreadText, type QueueItem } from './format'
-import { mergePapers, ownership, paperAction, scoreSummary, withPaperDetails, type PaperDetails } from './papers'
+import { mergePapers, ownership, paperAction, paperStatus, scoreSummary, stageSummary, withPaperDetails, type PaperDetails } from './papers'
 
 const job = (id: string, submission: string, created: string, status = 'completed') => toJob({
   job_id: id, submission_id: submission, program_id: 'p', run_id: `run_${id}`,
@@ -59,6 +59,16 @@ describe('Papers records', () => {
       { field_id: 'd', required: false, origin: 'you', confirmed: true },
     ] })
     expect(ownership(worksheet)).toEqual({ yours: 2, total: 4 })
+  })
+
+  it('shows an author a ready report, not a review waiting for them', () => {
+    const author = mergePapers([], [job('j', 's', '')])[0]!
+    expect(paperStatus(author)).toEqual({ status: 'completed', label: 'Report ready' })
+    expect(stageSummary(author)).toBe('Stage 8 of 9 · Report ready')
+    expect(author.needs_you).toBe(false)
+    const reviewer = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed' })])[0]!
+    expect(paperStatus(reviewer)).toEqual({ status: 'awaiting_human', label: 'Your review' })
+    expect(reviewer.needs_you).toBe(true)
   })
 
   it('uses the worksheet for the next action and removes exported papers from Needs you', () => {

@@ -25,6 +25,7 @@ import { jobStages, nextAction, type SheetState } from './desk/stages'
 import FormExportDialog from './export/FormExportDialog.vue'
 import JobTabs from './JobTabs.vue'
 import { jobStatus, roleLabel } from './format'
+import { reportExported } from './report/exported'
 import { useReviewStore } from './store'
 import { toWorksheet, type Worksheet } from './worksheet/api'
 
@@ -78,6 +79,7 @@ const stages = computed(() =>
         reportReady: job.value.reports.some((r) => r.roleReport && ['completed', 'partial', 'edited'].includes(r.status)),
         reviewer: reviewer.value,
         sheet: sheet.value,
+        reportExported: reportExported(job.value.runId),
         gate: gateAt(phaseRail(run.value.run?.protocolPhases ?? [], run.value.steps, run.value.runStatus, 'none')),
       })
     : [],

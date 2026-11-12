@@ -7,6 +7,8 @@ export interface PaperRow extends QueueItem {
   packet: boolean
   runId: string | null
   runStatus: string | null
+  /** An author's row: the report is theirs to read, with no form to fill. */
+  author?: boolean
 }
 
 export interface PaperDetails {
@@ -31,14 +33,14 @@ function fromJob(job: Job): PaperRow {
   return {
     submission_id: job.submissionId || job.sourceIds[0] || job.jobId,
     program_id: job.programId, packet_key: '', title: job.title, track: null,
-    stage, needs_you: ['agenda', 'your_review'].includes(stage) || job.runStatus === 'paused',
+    stage, needs_you: stage === 'agenda' || (stage === 'your_review' && !reads) || job.runStatus === 'paused',
     next_action: reads ? { kind: 'open_review', label: 'Read the report', href: `${href}?tab=report` } : { kind: 'open_paper', label: 'Open paper', href },
     job_id: job.jobId, decisions: job.decisions.map((d) => ({
       criterion_id: d.criterionId, title: d.title, value: d.value, label: d.label,
       spread: null, decided: true, scale_min: null, scale_max: null,
     })),
     your_scores: [], started_at: job.createdAt, updated_at: job.createdAt ?? '',
-    error: job.runError || job.reportError, packet: false, runId: job.runId, runStatus: job.runStatus,
+    error: job.runError || job.reportError, packet: false, runId: job.runId, runStatus: job.runStatus, author: job.role !== 'reviewer',
   }
 }
 
@@ -117,11 +119,14 @@ const STAGE_NUMBER: Record<Stage, number> = {
 }
 
 export function paperStatus(item: PaperRow): { status: string; label: string } {
-  return item.runStatus === 'paused' ? { status: 'paused', label: 'Paused' } : stageStatus(item.stage)
+  if (item.runStatus === 'paused') return { status: 'paused', label: 'Paused' }
+  // The job page says the same: an author's stage 8 is a finished report, not a task.
+  return item.author && item.stage === 'your_review' ? { status: 'completed', label: 'Report ready' } : stageStatus(item.stage)
 }
 
-export function stageSummary(item: QueueItem & { runStatus?: string | null; packet?: boolean }): string {
+export function stageSummary(item: QueueItem & { runStatus?: string | null; packet?: boolean; author?: boolean }): string {
   if (item.runStatus === 'paused') return 'Paused · Waiting for you'
+  if (item.author && item.stage === 'your_review') return 'Stage 8 of 9 · Report ready'
   if (item.stage === 'panel' && item.packet === false) return 'Panel in progress'
   const n = STAGE_NUMBER[item.stage]
   const label = {

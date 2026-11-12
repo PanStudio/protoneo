@@ -22,6 +22,8 @@ export interface StageInput {
   reportReady: boolean
   reviewer: boolean
   sheet: SheetState | null
+  /** An author's report has been exported from this browser. */
+  reportExported?: boolean
   /** Which of the protocol's gates holds the run, when it has more than one. */
   gate?: { at: number; of: number } | null
 }
@@ -85,9 +87,10 @@ function reviewStages(input: StageInput, synthesisDone: boolean): [Stage, Stage]
   const sheet = input.sheet
   if (!input.reviewer) {
     const yours: StageState = input.reportReady ? 'done' : synthesisDone ? 'waiting' : 'queued'
+    const exported = yours === 'done' && !!input.reportExported
     return [
       { id: 'review', label: 'Your review', owner: 'human', state: yours },
-      { id: 'export', label: 'Export', owner: 'human', state: 'queued' },
+      { id: 'export', label: 'Export', owner: 'human', state: exported ? 'done' : 'queued', detail: exported ? 'File written' : null },
     ]
   }
   const ready = !!sheet && sheet.required > 0 && sheet.mine >= sheet.required

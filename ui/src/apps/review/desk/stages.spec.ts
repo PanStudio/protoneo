@@ -32,6 +32,23 @@ describe('jobStages', () => {
     expect(nextAction(jobStages(done), done.sheet)).toBeNull()
   })
 
+  it('marks an author export done once the report file is written', () => {
+    const turns = [turn('independent', 'accepted'), turn('synthesize', 'accepted')]
+    const author = { ...base, reviewer: false, runStatus: 'completed', turns, reportReady: true }
+    expect(state(author).export).toBe('queued')
+    const exported = jobStages({ ...author, reportExported: true }).find((s) => s.id === 'export')
+    expect(exported).toMatchObject({ state: 'done', detail: 'File written' })
+    expect(state({ ...author, reportReady: false, reportExported: true }).export).toBe('queued')
+  })
+
+  it('keeps an agenda the chair set, even when the chair skipped the debate', () => {
+    const turns = [turn('independent', 'accepted'), turn('gate', 'accepted', 'chair'), turn('synthesize', 'accepted')]
+    const run = state({ ...base, runStatus: 'completed', turns })
+    expect(run.agenda).toBe('done')
+    expect(run.debate).toBe('skipped')
+    expect(state({ ...base, runStatus: 'completed', turns: [turn('independent', 'accepted'), turn('synthesize', 'accepted')] }).agenda).toBe('skipped')
+  })
+
   it('marks a skipped gate and a stopped run', () => {
     expect(state({ ...base, turns: [turn('independent', 'accepted'), turn('debate', 'running')] }).agenda).toBe('skipped')
     const failed = jobStages({ ...base, runStatus: 'failed', stopReason: 'Budget spent', turns: [turn('debate', 'running')] })

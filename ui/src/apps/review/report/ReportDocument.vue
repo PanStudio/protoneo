@@ -17,6 +17,7 @@ import ReportCruxes from './ReportCruxes.vue'
 import ReportDecisions from './ReportDecisions.vue'
 import ReportEvidence from './ReportEvidence.vue'
 import ReportSection from './ReportSection.vue'
+import { markReportExported } from './exported'
 import type { CruxView, EvidenceItem, Metrics } from './model'
 
 const props = defineProps<{
@@ -83,7 +84,7 @@ defineExpose({ startEdit })
       <template v-if="!editing">
         <PButton size="sm" icon="edit" @click="startEdit">Edit</PButton>
         <PMenu label="Export" icon="export" variant="primary">
-          <a v-for="f in FORMATS" :key="f.id" :href="store.exportUrl(f.id)" download>{{ f.label }}<span class="hint">{{ f.hint }}</span></a>
+          <a v-for="f in FORMATS" :key="f.id" :href="store.exportUrl(f.id)" download @click="markReportExported(store.runId)">{{ f.label }}<span class="hint">{{ f.hint }}</span></a>
         </PMenu>
       </template>
       <template v-else>
