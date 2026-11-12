@@ -9,8 +9,8 @@ import type { CitationSelection, LedgerCitation } from '../../kernel/run/adapter
 import { roster } from '../../kernel/run/display'
 import type { RunStore } from '../../kernel/stores/run'
 import type { Job } from './api'
-import RecordExplorer from '../../kernel/record/RecordExplorer.vue'
 import AgendaPanel from './agenda/AgendaPanel.vue'
+import RecordTab from './desk/RecordTab.vue'
 import ReviewDesk from './desk/ReviewDesk.vue'
 import JobPanel from './JobPanel.vue'
 import ReportPanel from './report/ReportPanel.vue'
@@ -74,7 +74,7 @@ provideRecord({
   />
   <div v-else-if="tab === 'agenda'" class="pad"><AgendaPanel :job="job" :run="run" @done="$emit('watch')" /></div>
   <div v-else-if="tab === 'panel'" class="pad"><JobPanel :job="job" :run="run" @status="$emit('status')" @citation="openCitation" /></div>
-  <div v-else-if="tab === 'record'" class="pad"><RecordExplorer :run="run" :focus="focusEvent" @citation="openCitation" /></div>
+  <div v-else-if="tab === 'record'" class="pad"><RecordTab :run="run" :focus="focusEvent" @citation="openCitation" /></div>
 </template>
 
 <style scoped>

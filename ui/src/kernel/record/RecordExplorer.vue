@@ -11,7 +11,7 @@ import ArgumentMap from './ArgumentMap.vue'
 import { useRecord } from './context'
 import EventCard from './EventCard.vue'
 
-const props = defineProps<{ run: RunStore; focus?: string | null }>()
+const props = defineProps<{ run: RunStore; focus?: string | null; /** Show the record as it stood at this ledger seq. */ asOf?: number | null }>()
 const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
 const record = useRecord()
 
@@ -30,16 +30,17 @@ const KINDS = [
 const kinds = ref(new Set(['claim', 'question', 'challenge', 'answer', 'support', 'concession', 'correction', 'decision', 'note']))
 const view = ref('map')
 const selected = ref<string | null>(props.focus ?? null)
-const entry = computed(() => (selected.value ? (props.run.ledger.find((e) => e.eventId === selected.value) ?? null) : null))
+const ledger = computed(() => (props.asOf == null ? props.run.ledger : props.run.ledger.filter((e) => e.seq <= props.asOf!)))
+const entry = computed(() => (selected.value ? (ledger.value.find((e) => e.eventId === selected.value) ?? null) : null))
 const counts = computed(() => {
   const m = new Map<string, number>()
-  for (const e of props.run.ledger) m.set(e.kind, (m.get(e.kind) ?? 0) + 1)
+  for (const e of ledger.value) m.set(e.kind, (m.get(e.kind) ?? 0) + 1)
   return m
 })
 const related = computed(() => {
   const id = selected.value
   if (!id) return []
-  return props.run.ledger.filter((e) => e.targets.includes(id) || (entry.value?.targets ?? []).includes(e.eventId))
+  return ledger.value.filter((e) => e.targets.includes(id) || (entry.value?.targets ?? []).includes(e.eventId))
 })
 
 function toggle(kind: string): void {
@@ -54,8 +55,8 @@ watch(() => props.focus, (f) => f && (selected.value = f))
 
 <template>
   <div class="explorer">
-    <PTabs v-model="view" label="Record views" :tabs="[{ id: 'map', label: 'Argument map' }, { id: 'ledger', label: 'Ledger', count: run.ledger.length }]" />
-    <PEmpty v-if="!run.ledger.length" title="The ledger is empty" icon="graph">Events appear here as the panel speaks.</PEmpty>
+    <PTabs v-model="view" label="Record views" :tabs="[{ id: 'map', label: 'Argument map' }, { id: 'ledger', label: 'Ledger', count: ledger.length }]" />
+    <PEmpty v-if="!ledger.length" title="The ledger is empty" icon="graph">Events appear here as the panel speaks.</PEmpty>
     <template v-else-if="view === 'map'">
       <div class="filters">
         <button v-for="k in KINDS" :key="k.id" type="button" :class="['chip', { on: kinds.has(k.id) }]" :disabled="!counts.get(k.id)" @click="toggle(k.id)">
@@ -63,7 +64,7 @@ watch(() => props.focus, (f) => f && (selected.value = f))
         </button>
         <span class="legend pn-faint">● claim ▼ question ▲ challenge ■ answer ◆ concession ▮ decision · hollow: quote failed the check</span>
       </div>
-      <ArgumentMap v-if="record" :entries="run.ledger" :roster="record.roster" :kinds="kinds" :selected="selected" @select="selected = $event" />
+      <ArgumentMap v-if="record" :entries="ledger" :roster="record.roster" :kinds="kinds" :selected="selected" @select="selected = $event" />
       <div class="detail">
         <p v-if="!entry" class="pn-faint">Select an event to read it, its quotes, and what it answers or what answers it.</p>
         <template v-else>
@@ -80,7 +81,7 @@ watch(() => props.focus, (f) => f && (selected.value = f))
         </template>
       </div>
     </template>
-    <LedgerTable v-else-if="record" :entries="run.ledger" :roster="record.roster" :criteria="run.criteria" :highlight="selected" @citation="emit('citation', $event)" />
+    <LedgerTable v-else-if="record" :entries="ledger" :roster="record.roster" :criteria="run.criteria" :highlight="selected" @citation="emit('citation', $event)" />
   </div>
 </template>
 
