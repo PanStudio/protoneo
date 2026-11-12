@@ -19,8 +19,10 @@ const overview = shallowRef<QueueOverview | null>(null)
 const jobs = shallowRef<Job[]>([])
 const error = shallowRef<string | null>(null)
 const records = computed(() => mergePapers(overview.value?.needs_you ?? [], jobs.value))
-const recent = computed(() => records.value.slice(0, 4))
-const { details } = usePaperDetails(recent)
+const needingDetails = computed(() =>
+  records.value.slice(0, 4).filter((r) => !r.author && r.stage === 'your_review'),
+)
+const { details } = usePaperDetails(needingDetails)
 const papers = computed(() => records.value.map((i) => withPaperDetails(i, details.value[i.job_id ?? ''])))
 const needsYou = computed(() => papers.value.filter((p) => p.needs_you).length)
 

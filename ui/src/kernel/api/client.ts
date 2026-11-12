@@ -61,8 +61,11 @@ export interface ApiClient {
   url<P extends PathsWith<'get'>>(path: P, ...args: OptionsArg<Op<'get', P>, RequestOptions<Op<'get', P>>>): string
   /** Authenticated fetch stream for server sent events. Stores consume and decode messages. */
   stream<P extends PathsWith<'get'>>(path: P, options: RequestOptions<Op<'get', P>>): AsyncIterable<StreamMessage>
-  /** A POST whose response is a server sent event stream, such as an answer being written. */
-  streamPost<P extends PathsWith<'post'>>(path: P, options: JsonRequestOptions<Op<'post', P>>): AsyncIterable<StreamMessage>
+  /** Authenticated POST stream for server sent events, such as live reader exchanges. */
+  streamPost<P extends PathsWith<'post'>>(
+    path: P,
+    ...args: OptionsArg<Op<'post', P>, JsonRequestOptions<Op<'post', P>>>
+  ): AsyncIterable<StreamMessage>
 }
 
 interface LooseOptions {
@@ -111,8 +114,23 @@ async function readBody(res: Response): Promise<unknown> {
 export function createApiClient(options: ClientOptions = {}): ApiClient {
   const baseUrl = (options.baseUrl ?? '').replace(/\/$/, '')
   const doFetch = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init))
+  const inFlightGets = new Map<string, Promise<unknown>>()
 
   async function request(method: string, template: string, opts: LooseOptions, body?: BodyInit): Promise<unknown> {
+    const resolvedUrl = buildUrl(baseUrl, template, opts)
+    if (method === 'GET' && !opts.signal) {
+      const pending = inFlightGets.get(resolvedUrl)
+      if (pending) return pending
+      const created = perform(method, resolvedUrl, opts, body).finally(() => {
+        inFlightGets.delete(resolvedUrl)
+      })
+      inFlightGets.set(resolvedUrl, created)
+      return created
+    }
+    return perform(method, resolvedUrl, opts, body)
+  }
+
+  async function perform(method: string, resolvedUrl: string, opts: LooseOptions, body?: BodyInit): Promise<unknown> {
     const headers = new Headers({ Accept: 'application/json, application/problem+json' })
     if (typeof body === 'string') headers.set('Content-Type', 'application/json')
     const token = options.auth?.bearer()
@@ -120,7 +138,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
 
     let res: Response
     try {
-      res = await doFetch(buildUrl(baseUrl, template, opts), {
+      res = await doFetch(resolvedUrl, {
         method,
         headers,
         body,

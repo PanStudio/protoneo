@@ -2,7 +2,6 @@
 // it with the manifests the server returns from GET /api/v1/apps; an app shows
 // in navigation only when the server serves it. Route components are lazy.
 import type { AppRegistry } from '../kernel/shell/registry'
-import { useQueueStore } from './review/queue/store'
 
 export const apps: AppRegistry = [
   {
@@ -10,7 +9,12 @@ export const apps: AppRegistry = [
     navLabel: 'Review',
     icon: 'document',
     links: [
-      { label: 'Papers', to: '/review', icon: 'document', badge: async () => (await useQueueStore().overview()).needs_you.length },
+      {
+        label: 'Papers',
+        to: '/review',
+        icon: 'document',
+        badge: async () => (await (await import('./review/queue/store')).useQueueStore().overview()).needs_you.length,
+      },
       { label: 'Programs', to: '/review/programs', icon: 'program' },
       { label: 'Batches', to: '/review/batches', icon: 'copy' },
     ],

@@ -41,8 +41,9 @@ watch(() => props.apps, () => void loadBadges(true))
 watch(() => route.fullPath, () => void loadBadges())
 
 const ready = computed(() => {
-  if (system.status === 'idle' || system.status === 'loading') return { tone: 'idle', text: 'Checking setup' }
-  if (system.status === 'error') return { tone: 'bad', text: 'Setup not readable' }
+  const s = system.status === 'ready' ? 'ready' : system.summaryStatus
+  if (s === 'idle' || s === 'loading') return { tone: 'idle', text: 'Checking setup' }
+  if (s === 'error' || system.status === 'error') return { tone: 'bad', text: 'Setup not readable' }
   const gateway = system.health?.gateway.state
   if (gateway === 'unreachable' || !system.lineup) return { tone: 'bad', text: 'Needs attention' }
   const n = nodesOf(system.lineup).length
@@ -50,8 +51,8 @@ const ready = computed(() => {
 })
 
 onMounted(() => {
-  if (system.status === 'idle') void system.load()
-  void loadBadges(true)
+  if (system.status === 'idle' && system.summaryStatus === 'idle') void system.loadSummary()
+  if (props.apps.length) void loadBadges(true)
 })
 
 // The deepest link containing the current path is the active place.

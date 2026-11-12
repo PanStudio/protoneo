@@ -28,17 +28,25 @@ export const useSourcesStore = defineStore('sources', () => {
   const status = ref<LoadStatus>('idle')
   const error = shallowRef<ApiError | null>(null)
 
-  async function load(): Promise<void> {
+  let pending: Promise<void> | null = null
+
+  function load(): Promise<void> {
+    if (pending) return pending
     status.value = 'loading'
     error.value = null
-    try {
-      items.value = toItems(await api.get('/api/v1/sources'), toSourceInfo).items
-      status.value = 'ready'
-    } catch (cause) {
-      if (!(cause instanceof ApiError)) throw cause
-      error.value = cause
-      status.value = 'error'
-    }
+    pending = (async () => {
+      try {
+        items.value = toItems(await api.get('/api/v1/sources'), toSourceInfo).items
+        status.value = 'ready'
+      } catch (cause) {
+        if (!(cause instanceof ApiError)) throw cause
+        error.value = cause
+        status.value = 'error'
+      } finally {
+        pending = null
+      }
+    })()
+    return pending
   }
 
   /** Uploads a file and resolves with the source once it is ready or failed. */

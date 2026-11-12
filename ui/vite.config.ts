@@ -11,6 +11,23 @@ if (!version) throw new Error('Missing project version in pyproject.toml')
 export default defineConfig({
   plugins: [vue()],
   define: { __APP_VERSION__: JSON.stringify(version) },
+  build: {
+    modulePreload: {
+      polyfill: false,
+      resolveDependencies: (_filename, deps) => deps.filter((d) => !/^(assets\/)?pdf[-.]/.test(d)),
+    },
+    rollupOptions: {
+      treeshake: {
+        moduleSideEffects: (id) => !/\/node_modules\/d3(-|\/)/.test(id),
+      },
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/pdfjs-dist/')) return 'pdf'
+          return undefined
+        },
+      },
+    },
+  },
   server: {
     port: 3000,
     proxy: {

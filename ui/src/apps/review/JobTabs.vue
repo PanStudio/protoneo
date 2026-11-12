@@ -2,20 +2,21 @@
 // The body of a review's tab: the paper, the panel's seats, the agenda, the
 // reviewer's worksheet or the report, and the record. Every tab shares one record context, so event
 // links work everywhere, and a cited span in the main document opens on the paper.
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { provideRecord } from '../../kernel/record/context'
 import type { CitationSelection, LedgerCitation } from '../../kernel/run/adapters'
 import { roster } from '../../kernel/run/display'
 import type { RunStore } from '../../kernel/stores/run'
 import type { Job } from './api'
-import AgendaPanel from './agenda/AgendaPanel.vue'
-import RecordTab from './desk/RecordTab.vue'
-import ReviewDesk from './desk/ReviewDesk.vue'
-import JobPanel from './JobPanel.vue'
-import ReportPanel from './report/ReportPanel.vue'
 import type { Worksheet } from './worksheet/api'
-import ReviewWorksheet from './worksheet/ReviewWorksheet.vue'
+
+const AgendaPanel = defineAsyncComponent(() => import('./agenda/AgendaPanel.vue'))
+const RecordTab = defineAsyncComponent(() => import('./desk/RecordTab.vue'))
+const ReviewDesk = defineAsyncComponent(() => import('./desk/ReviewDesk.vue'))
+const JobPanel = defineAsyncComponent(() => import('./JobPanel.vue'))
+const ReportPanel = defineAsyncComponent(() => import('./report/ReportPanel.vue'))
+const ReviewWorksheet = defineAsyncComponent(() => import('./worksheet/ReviewWorksheet.vue'))
 
 const props = defineProps<{ tab: string; job: Job; run: RunStore; activeReport: string | null; starting: string | null }>()
 defineEmits<{ status: []; pick: [templateId: string]; build: [templateId: string]; watch: []; sheet: [sheet: Worksheet] }>()

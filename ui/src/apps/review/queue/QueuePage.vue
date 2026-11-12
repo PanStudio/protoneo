@@ -17,7 +17,9 @@ import PapersTable from './PapersTable.vue'
 import { useQueueStore } from './store'
 import { usePaperDetails } from './usePaperDetails'
 
-const POLL_MS = 3000
+const POLL_ACTIVE_MS = 3000
+const POLL_IDLE_MS = 15000
+const LIVE_STAGES = new Set(['preparing', 'queued', 'panel', 'debate', 'drafting'])
 
 const queue = useQueueStore()
 const review = useReviewStore()
@@ -60,15 +62,30 @@ function message(cause: unknown): string {
   throw cause
 }
 
-let timer: ReturnType<typeof setInterval> | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
 let inFlight = false
+let unmounted = false
 
-async function refresh(): Promise<void> {
+function scheduleNext(): void {
+  if (timer) clearTimeout(timer)
+  if (unmounted) return
+  const active = papers.value.some((p) => LIVE_STAGES.has(p.stage))
+  timer = setTimeout(() => {
+    if (document.visibilityState === 'hidden') scheduleNext()
+    else void refresh()
+  }, active ? POLL_ACTIVE_MS : POLL_IDLE_MS)
+}
+
+function onVisibilityChange(): void {
+  if (document.visibilityState === 'visible') void refresh()
+}
+
+async function refresh(forceOverview = false): Promise<void> {
   if (inFlight) return
   inFlight = true
   const selected = programId.value
   try {
-    const [next, records] = await Promise.all([queue.overview(), queue.jobs()])
+    const [next, records] = await Promise.all([queue.overview(forceOverview), queue.jobs()])
     const ids = next.programs.map((p) => p.program.program_id).filter((id) => !selected || id === selected)
     const views = await Promise.all(ids.map((id) => queue.view(id)))
     if (selected !== programId.value) return
@@ -80,7 +97,8 @@ async function refresh(): Promise<void> {
     error.value = message(cause)
   } finally {
     inFlight = false
-    if (selected !== programId.value) void refresh()
+    if (selected !== programId.value) void refresh(true)
+    else scheduleNext()
   }
 }
 
@@ -95,7 +113,7 @@ async function scan(): Promise<void> {
   scanning.value = true
   try {
     report(await queue.scan(programId.value))
-    await refresh()
+    await refresh(true)
   } catch (cause) {
     toasts.push(`Could not scan packets: ${message(cause)}`, 'bad')
   } finally {
@@ -111,7 +129,7 @@ async function upload(event: Event): Promise<void> {
   scanning.value = true
   try {
     report(await queue.upload(programId.value, files))
-    await refresh()
+    await refresh(true)
   } catch (cause) {
     toasts.push(`Could not upload packets: ${message(cause)}`, 'bad')
   } finally {
@@ -125,7 +143,7 @@ async function startAll(): Promise<void> {
     const groups = new Map<string, string[]>()
     for (const item of ready.value) groups.set(item.program_id, [...(groups.get(item.program_id) ?? []), item.submission_id])
     for (const [id, ids] of groups) await queue.start(id, ids)
-    await refresh()
+    await refresh(true)
   } catch (cause) {
     toasts.push(`Could not start the panels: ${message(cause)}`, 'bad')
   } finally {
@@ -137,7 +155,7 @@ async function act(item: QueueItem, work: () => Promise<unknown>): Promise<void>
   acting.value = item.submission_id
   try {
     await work()
-    await refresh()
+    await refresh(true)
   } catch (cause) {
     toasts.push(`Could not act on ${item.packet_key}: ${message(cause)}`, 'bad')
   } finally {
@@ -157,12 +175,14 @@ watch(needsYou, (n) => {
 
 onMounted(() => {
   document.title = 'Papers'
+  document.addEventListener('visibilitychange', onVisibilityChange)
   void review.loadPrograms()
   void refresh()
-  timer = setInterval(() => void refresh(), POLL_MS)
 })
 onBeforeUnmount(() => {
-  clearInterval(timer)
+  unmounted = true
+  if (timer) clearTimeout(timer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   document.title = baseTitle
 })
 </script>
@@ -186,7 +206,7 @@ onBeforeUnmount(() => {
     <PSkeleton v-if="loading" :lines="6" />
     <PEmpty v-else-if="error" title="Could not load papers" tone="bad" icon="alert">
       {{ error }}
-      <template #actions><PButton size="sm" @click="refresh">Retry</PButton></template>
+      <template #actions><PButton size="sm" @click="refresh(true)">Retry</PButton></template>
     </PEmpty>
     <PEmpty v-else-if="!papers.length" title="No papers yet" icon="document">
       Add a paper to read it against a program's criteria.

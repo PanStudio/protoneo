@@ -156,6 +156,54 @@ describe('createApiClient', () => {
     const api = createApiClient({ fetch: vi.fn() as unknown as typeof fetch })
     expect(api.url('/api/v1/sources/{id}/file', { path: { id: 's 1' } })).toBe('/api/v1/sources/s%201/file')
   })
+
+  it('deduplicates concurrent GET calls and supports patch, delete, and streamPost', async () => {
+    let resolveHealth!: (res: Response) => void
+    const pendingHealth = new Promise<Response>((r) => {
+      resolveHealth = r
+    })
+    const calls: Call[] = []
+    const sseStream = new ReadableStream({
+      start(ctrl) {
+        ctrl.enqueue(new TextEncoder().encode('event: delta\ndata: {"text":"hi"}\n\n'))
+        ctrl.close()
+      },
+    })
+    const fn = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init: init ?? {} })
+      if (String(input) === '/api/v1/health') return pendingHealth
+      if (init?.method === 'PATCH') return Promise.resolve(json({ note_id: 'n1', body: 'updated' }))
+      if (init?.method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }))
+      return Promise.resolve(new Response(sseStream, { status: 200, headers: { 'content-type': 'text/event-stream' } }))
+    })
+    const api = createApiClient({ fetch: fn as unknown as typeof fetch })
+
+    const p1 = api.get('/api/v1/health')
+    const p2 = api.get('/api/v1/health')
+    resolveHealth(json({ status: 'ok' }))
+    const [r1, r2] = await Promise.all([p1, p2])
+    expect(r1).toEqual({ status: 'ok' })
+    expect(r2).toEqual({ status: 'ok' })
+    expect(calls.filter((c) => c.url === '/api/v1/health')).toHaveLength(1)
+
+    await api.patch('/api/v1/sources/{id}/notes/{note_id}', {
+      path: { id: 's1', note_id: 'n1' },
+      body: { body: 'updated' },
+    })
+    expect(calls.find((c) => c.init.method === 'PATCH')?.url).toBe('/api/v1/sources/s1/notes/n1')
+
+    await api.delete('/api/v1/sources/{id}/notes/{note_id}', { path: { id: 's1', note_id: 'n1' } })
+    expect(calls.find((c) => c.init.method === 'DELETE')?.url).toBe('/api/v1/sources/s1/notes/n1')
+
+    const frames = []
+    for await (const frame of api.streamPost('/api/v1/conversations/{conversation_id}/exchanges', {
+      path: { conversation_id: 'c1' },
+      body: { question: 'What is measured?', span_ids: [] },
+    })) {
+      frames.push(frame)
+    }
+    expect(frames).toEqual([{ event: 'delta', id: null, data: '{"text":"hi"}' }])
+  })
 })
 
 describe('token bootstrap', () => {

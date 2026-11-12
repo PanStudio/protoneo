@@ -3,7 +3,7 @@
 // agenda, the reviewer's form or the report, and the record. The header carries
 // the nine stages and the one next action. Report events on the run stream
 // refresh the job; a slow poll covers a dropped stream.
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
 import { stopReasonText } from '../../kernel/run/display'
@@ -22,12 +22,13 @@ import type { Job } from './api'
 import ChairBar from './chair/ChairBar.vue'
 import { phaseRail } from './chair/model'
 import { jobStages, nextAction, type SheetState } from './desk/stages'
-import FormExportDialog from './export/FormExportDialog.vue'
 import JobTabs from './JobTabs.vue'
 import { jobStatus, roleLabel } from './format'
 import { reportExported } from './report/exported'
 import { useReviewStore } from './store'
 import { toWorksheet, type Worksheet } from './worksheet/api'
+
+const FormExportDialog = defineAsyncComponent(() => import('./export/FormExportDialog.vue'))
 
 const props = defineProps<{ jobId: string }>()
 const review = useReviewStore()

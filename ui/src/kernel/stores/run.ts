@@ -118,18 +118,26 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     }
   })
 
+  let loadTask: Promise<void> | null = null
+
   async function load(): Promise<void> {
+    if (loadTask) return loadTask
     status.value = 'loading'
     error.value = null
-    try {
-      await loadRun()
-    } catch (cause) {
-      error.value = asApiError(cause)
-      status.value = 'error'
-      return
-    }
-    status.value = 'ready'
-    await Promise.all([refreshTurns(), refreshLedger()])
+    loadTask = (async () => {
+      try {
+        await loadRun()
+      } catch (cause) {
+        error.value = asApiError(cause)
+        status.value = 'error'
+        return
+      }
+      status.value = 'ready'
+      await Promise.all([refreshTurns(), refreshLedger()])
+    })().finally(() => {
+      loadTask = null
+    })
+    return loadTask
   }
 
   function onFrame(raw: Parameters<RunEventsOptions['onEvent']>[0]): void {
@@ -143,9 +151,29 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
       return
     }
     if (result !== 'applied' || !('seq' in frame)) return
-    if (feed.ledgerVersion !== ledgerBefore) void refreshLedger()
-    if (frame.type === 'turn_accepted' || frame.type === 'turn_failed') void refreshTurns()
-    if (TERMINAL_RUN_STATUSES.has(feed.status ?? '') && frame.type.startsWith('run_')) void loadRun().catch(() => {})
+    if (feed.ledgerVersion !== ledgerBefore) {
+      const toSeq = typeof frame.data.to_seq === 'number' ? frame.data.to_seq : null
+      const heldSeq = ledger.value[ledger.value.length - 1]?.seq ?? 0
+      const snapSeq = snapshot.value?.seq ?? 0
+      if (!loadTask && (toSeq === null || heldSeq < toSeq || snapSeq < toSeq)) {
+        void refreshLedger()
+      }
+    }
+    if (frame.type === 'turn_accepted' || frame.type === 'turn_failed') {
+      const tid = typeof frame.data.turn_id === 'string' ? frame.data.turn_id : ''
+      const existing = tid ? feed.turns[tid] : undefined
+      if (!loadTask && (!existing || existing.modelServed === null)) {
+        void refreshTurns()
+      }
+    }
+    if (
+      TERMINAL_RUN_STATUSES.has(feed.status ?? '') &&
+      frame.type.startsWith('run_') &&
+      !loadTask &&
+      run.value?.status !== feed.status
+    ) {
+      void loadRun().catch(() => {})
+    }
   }
 
   function connect(): void {

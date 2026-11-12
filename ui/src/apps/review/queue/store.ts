@@ -9,16 +9,24 @@ import type { QueueOverview, QueueView, ScanReport } from './format'
 import type { PaperDetails } from './papers'
 
 const R = '/api/v1/apps/review'
+const OVERVIEW_TTL_MS = 1500
 
 export const useQueueStore = defineStore('app-review-queue', () => {
   const { api } = useKernelServices()
+  let cachedOverview: { at: number; value: QueueOverview } | null = null
+  const detailCache = new Map<string, PaperDetails>()
 
   async function view(programId: string): Promise<QueueView> {
     return api.get(`${R}/programs/{program_id}/queue`, { path: { program_id: programId } })
   }
 
-  async function overview(): Promise<QueueOverview> {
-    return api.get(`${R}/queue/overview`)
+  async function overview(force = false): Promise<QueueOverview> {
+    if (!force && cachedOverview && Date.now() - cachedOverview.at < OVERVIEW_TTL_MS) {
+      return cachedOverview.value
+    }
+    const value = await api.get(`${R}/queue/overview`)
+    cachedOverview = { at: Date.now(), value }
+    return value
   }
 
   async function scan(programId: string): Promise<ScanReport> {
@@ -50,7 +58,9 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     return items(await api.get(`${R}/jobs`), toJob)
   }
 
-  async function details(jobId: string, runId: string): Promise<PaperDetails> {
+  async function details(jobId: string, runId: string, version?: string): Promise<PaperDetails> {
+    const cacheKey = version ? `${jobId}:${version}` : ''
+    if (cacheKey && detailCache.has(cacheKey)) return detailCache.get(cacheKey)!
     const worksheet = async () => {
       try {
         return toWorksheet(await api.get(`${R}/jobs/{job_id}/worksheet`, { path: { job_id: jobId } }))
@@ -64,7 +74,9 @@ export const useQueueStore = defineStore('app-review-queue', () => {
       api.get('/api/v1/runs/{id}/state', { path: { id: runId } }),
       worksheet(),
     ])
-    return { run: toRunInfo(run), state: toSnapshot(state), worksheet: form }
+    const value = { run: toRunInfo(run), state: toSnapshot(state), worksheet: form }
+    if (cacheKey) detailCache.set(cacheKey, value)
+    return value
   }
 
   return { view, overview, scan, upload, start, retry, jobs, details }

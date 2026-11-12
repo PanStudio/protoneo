@@ -7,11 +7,18 @@ import {
   type RouterHistory,
 } from 'vue-router'
 import { TOKEN_PARAM } from './api/auth'
-import { hasVisitedSetup, isNothingConfigured, markSetupVisited } from './setup/setup'
 import type { AppRegistry } from './shell/registry'
-import { useSystemStore } from './stores/system'
 
 export const UNAUTHORIZED_ROUTE = 'unauthorized'
+const SETUP_VISITED_KEY = 'protoneo.setup.visited'
+
+function setupAlreadyVisited(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage?.getItem(SETUP_VISITED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 export function createKernelRouter(apps: AppRegistry, history: RouterHistory = createWebHistory()): Router {
   const routes: RouteRecordRaw[] = [
@@ -59,9 +66,16 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
 
   // Redirect to /setup on first visit only when readiness shows nothing is configured.
   router.beforeEach(async (to) => {
-    if (to.name !== 'home' || hasVisitedSetup() || !getActivePinia()) return undefined
+    if (to.name !== 'home' || setupAlreadyVisited() || !getActivePinia()) return undefined
     try {
+      const [{ hasVisitedSetup, isNothingConfigured, markSetupVisited }, { useSystemStore }] = await Promise.all([
+        import('./setup/setup'),
+        import('./stores/system'),
+      ])
+      if (hasVisitedSetup()) return undefined
       const system = useSystemStore()
+      await system.loadSummary()
+      if (system.health?.gateway.state === 'ok' || system.lineup !== null) return undefined
       if (system.status === 'idle') await system.load()
       if (
         system.status === 'ready' &&

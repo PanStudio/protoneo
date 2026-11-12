@@ -17,18 +17,26 @@ export const useAppsStore = defineStore('apps', () => {
   const all = computed(() => mergeApps(manifests.value, registry))
   const nav = computed(() => all.value.filter((app) => app.served && app.to !== null))
 
-  async function load(): Promise<void> {
+  let pending: Promise<void> | null = null
+
+  function load(): Promise<void> {
+    if (pending) return pending
     status.value = 'loading'
     error.value = null
-    try {
-      const body = await api.get('/api/v1/apps')
-      manifests.value = body.items
-      status.value = 'ready'
-    } catch (cause) {
-      if (!(cause instanceof ApiError)) throw cause
-      error.value = cause
-      status.value = 'error'
-    }
+    pending = (async () => {
+      try {
+        const body = await api.get('/api/v1/apps')
+        manifests.value = body.items
+        status.value = 'ready'
+      } catch (cause) {
+        if (!(cause instanceof ApiError)) throw cause
+        error.value = cause
+        status.value = 'error'
+      } finally {
+        pending = null
+      }
+    })()
+    return pending
   }
 
   return { manifests, status, error, all, nav, load }

@@ -25,6 +25,7 @@ export const useSystemStore = defineStore('system', () => {
   const endpoints = shallowRef<Endpoint[]>([])
   const subscriptions = shallowRef<Subscription[]>([])
   const status = ref<LoadStatus>('idle')
+  const summaryStatus = ref<LoadStatus>('idle')
   const error = shallowRef<ApiError | null>(null)
   const discovering = ref(false)
   const checkedAt = ref<string | null>(null)
@@ -33,6 +34,8 @@ export const useSystemStore = defineStore('system', () => {
     models: null,
     providers: null,
   })
+  let loadPromise: Promise<void> | null = null
+  let summaryPromise: Promise<void> | null = null
 
   async function timed<T>(fn: () => Promise<T>): Promise<[T, number]> {
     const start = performance.now()
@@ -40,30 +43,80 @@ export const useSystemStore = defineStore('system', () => {
     return [out, Math.max(1, Math.round(performance.now() - start))]
   }
 
-  async function load(): Promise<void> {
+  /** Fast shell readiness read (/health + /lineups) without spawning external CLI probes. */
+  function loadSummary(): Promise<void> {
+    if (status.value === 'ready' || summaryStatus.value === 'ready') return Promise.resolve()
+    if (loadPromise) return loadPromise
+    if (summaryPromise) return summaryPromise
+    summaryStatus.value = 'loading'
+    summaryPromise = (async () => {
+      try {
+        const [[h, hMs], ls] = await Promise.all([
+          timed(() => api.get('/api/v1/health')),
+          api.get('/api/v1/lineups').catch(() => ({ items: [] })),
+        ])
+        health.value = toHealth(h)
+        latencies.value = { ...latencies.value, health: hMs }
+        const items = Array.isArray((ls as { items?: unknown }).items) ? ls.items : []
+        const active = items.find((item) => item.active && item.valid)
+        if (active && !lineup.value) {
+          lineup.value = {
+            name: active.name,
+            roles: (active.roles ?? []).map((r) => ({
+              role: r.role,
+              modelKey: r.model_key,
+              route: r.route,
+              node: r.route.split('/')[0] || 'unknown',
+              family: '',
+              contextWindow: null,
+              thinking: r.thinking === true,
+              locality: /^(codex|claude|copilot)\//.test(r.route) ? 'cloud' : 'lan',
+            })),
+          }
+        }
+        summaryStatus.value = 'ready'
+      } catch (cause) {
+        if (!(cause instanceof ApiError)) throw cause
+        error.value = cause
+        summaryStatus.value = 'error'
+      } finally {
+        summaryPromise = null
+      }
+    })()
+    return summaryPromise
+  }
+
+  function load(): Promise<void> {
+    if (loadPromise) return loadPromise
     status.value = 'loading'
     error.value = null
-    try {
-      const [[h, hMs], [m, mMs], [p, pMs]] = await Promise.all([
-        timed(() => api.get('/api/v1/health')),
-        timed(() => api.get('/api/v1/models')),
-        timed(() => api.get('/api/v1/providers')),
-      ])
-      health.value = toHealth(h)
-      const models = toModels(m)
-      lineup.value = models.lineup
-      catalog.value = models.catalog
-      const providers = toProviders(p)
-      endpoints.value = providers.endpoints
-      subscriptions.value = providers.subscriptions
-      latencies.value = { health: hMs, models: mMs, providers: pMs }
-      checkedAt.value = new Date().toISOString()
-      status.value = 'ready'
-    } catch (cause) {
-      if (!(cause instanceof ApiError)) throw cause
-      error.value = cause
-      status.value = 'error'
-    }
+    loadPromise = (async () => {
+      try {
+        const [[h, hMs], [m, mMs], [p, pMs]] = await Promise.all([
+          timed(() => api.get('/api/v1/health')),
+          timed(() => api.get('/api/v1/models')),
+          timed(() => api.get('/api/v1/providers')),
+        ])
+        health.value = toHealth(h)
+        const models = toModels(m)
+        lineup.value = models.lineup
+        catalog.value = models.catalog
+        const providers = toProviders(p)
+        endpoints.value = providers.endpoints
+        subscriptions.value = providers.subscriptions
+        latencies.value = { health: hMs, models: mMs, providers: pMs }
+        checkedAt.value = new Date().toISOString()
+        summaryStatus.value = 'ready'
+        status.value = 'ready'
+      } catch (cause) {
+        if (!(cause instanceof ApiError)) throw cause
+        error.value = cause
+        status.value = 'error'
+      } finally {
+        loadPromise = null
+      }
+    })()
+    return loadPromise
   }
 
   async function discover(): Promise<void> {
@@ -76,5 +129,8 @@ export const useSystemStore = defineStore('system', () => {
     }
   }
 
-  return { health, lineup, catalog, endpoints, subscriptions, status, error, discovering, checkedAt, latencies, load, discover }
+  return {
+    health, lineup, catalog, endpoints, subscriptions, status, summaryStatus,
+    error, discovering, checkedAt, latencies, load, loadSummary, discover,
+  }
 })
