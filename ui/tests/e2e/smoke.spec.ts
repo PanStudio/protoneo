@@ -37,14 +37,14 @@ test('launch a review, read the report, export it', async ({ page }) => {
     await expect(page.locator('.focused[data-span-id]').first()).toBeVisible()
   }
 
-  await page.getByRole('button', { name: 'Export' }).click()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('menu').getByText('Markdown').click()
   const file = await download
   expect(file.suggestedFilename()).toMatch(/\.md$/)
 })
 
-// The reviewer path (D-37): a venue program with a Linklings review form. The Review tab is
+// The reviewer path (D-37): a venue program with a Linklings review form. The Your review tab is
 // the form: blank ratings with the panel's median, drafts until confirmed, and the download
 // carries only what the reviewer took.
 const FORM = fileURLToPath(new URL('../../../tests/fixtures/forms/linklings_synthetic.txt', import.meta.url))
@@ -115,13 +115,13 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   await page.getByRole('button', { name: 'Start panel' }).click()
 
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
-  await page.getByRole('tab', { name: 'Review', exact: true }).click()
+  await page.getByRole('tab', { name: 'Your review', exact: true }).click()
   const merit = page.locator('li.field', { hasText: 'Overall Merit' })
   await expect(merit.getByText('Panel median', { exact: true })).toBeVisible()
   await expect(merit.locator('input:checked')).toHaveCount(0)
   await expect(page.locator('li.field', { hasText: 'Strengths' }).getByText('Panel draft')).toBeVisible()
-  await expect(page.getByText('Not yet yours: Strengths, Overall Merit, Reviewer Expertise')).toBeVisible()
-  const download = page.getByRole('button', { name: 'Download form' })
+  await expect(page.locator('.missing').getByRole('link')).toHaveText(['Strengths', 'Overall Merit', 'Reviewer Expertise'])
+  const download = page.getByRole('button', { name: 'Export the form' })
   await expect(download).toBeDisabled()
 
   await page.locator('.prompt input[type=file]').setInputFiles(FORM)
@@ -131,7 +131,7 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   await merit.getByRole('button', { name: 'Use panel median' }).click()
   await expect(merit.locator('input:checked')).toHaveCount(1)
   await page.locator('li.field', { hasText: 'Reviewer Expertise' }).getByLabel('2. Expert').check()
-  await expect(page.getByText('Ready to download')).toBeVisible()
+  await expect(page.getByText('Ready to export')).toBeVisible()
 
   const saved = page.waitForEvent('download')
   await download.click()
@@ -143,7 +143,7 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   expect(lines.filter((l) => MERIT.includes(l))).toHaveLength(1)
   expect(lines).toContain('2. Expert')
   expect(text).not.toContain('ProtoNeo')
-  await expect(page.getByText('Downloaded', { exact: true })).toBeVisible()
+  await expect(page.getByText('Exported', { exact: true })).toBeVisible()
 })
 
 // The chaired path (D-36): the run holds at each gate with a prepared agenda, picks go
@@ -173,8 +173,9 @@ test('chair a review through its agendas', async ({ page }) => {
   await page.getByRole('button', { name: /^Send \d+ to the panel/ }).click()
   await expect(panelTab).toHaveAttribute('aria-selected', 'true')
 
-  const lastGate = bar.locator('.stop').nth(3)
-  await expect(lastGate).toHaveClass(/waiting/, { timeout: 60_000 })
+  // The stage rail names the gate that holds the run; the last of them sits before the synthesis.
+  const lastGate = page.getByRole('navigation', { name: 'Stages of this paper' }).locator('.stage.is-waiting', { hasText: /Agenda (\d+) of \1 · waiting for you/ })
+  await expect(lastGate).toBeVisible({ timeout: 60_000 })
   await bar.getByRole('button', { name: /1 panelist question is waiting/ }).click()
   await bar.getByRole('button', { name: 'Answer', exact: true }).click()
   await bar.getByRole('textbox', { name: 'Your answer' }).fill('Yes, that workload is in scope.')
@@ -183,7 +184,7 @@ test('chair a review through its agendas', async ({ page }) => {
   await expect(bar.getByRole('button', { name: /panelist question/ })).toHaveCount(0)
 
   await page.reload()
-  await expect(lastGate).toHaveClass(/waiting/, { timeout: 30_000 })
+  await expect(lastGate).toBeVisible({ timeout: 30_000 })
 
   await panelTab.click()
   const box = page.getByRole('region', { name: 'Intervene' })
@@ -249,7 +250,7 @@ test('ask from a passage and see the answer on the paper', async ({ page }) => {
   await page.getByRole('tab', { name: 'Paper', exact: true }).click()
 
   const inspector = page.locator('aside.inspect')
-  await inspector.getByRole('tab', { name: 'Panel', exact: true }).click()
+  await inspector.getByRole('tab', { name: 'Seats', exact: true }).click()
   const answer = inspector.locator('.entry', { hasText: "As the source states, on the chair's item." }).first()
   await expect(answer).toBeVisible({ timeout: 60_000 })
   await expect.poll(() => page.locator('.span.marked').count()).toBeGreaterThan(before)

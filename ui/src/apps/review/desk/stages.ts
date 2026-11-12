@@ -22,6 +22,8 @@ export interface StageInput {
   reportReady: boolean
   reviewer: boolean
   sheet: SheetState | null
+  /** Which of the protocol's gates holds the run, when it has more than one. */
+  gate?: { at: number; of: number } | null
 }
 
 export interface NextAction {
@@ -68,7 +70,7 @@ function machineStages(input: StageInput): Record<Group, Stage> {
       const done = new Set(turns.filter((t) => DONE.has(t.status)).map((t) => t.participantId))
       detail = state === 'running' ? `${done.size} of ${seats.size} seats` : plural(seats.size, 'seat')
     } else if (g === 'debate' && turns.length) detail = plural(turns.length, 'turn')
-    else if (g === 'agenda' && state === 'waiting') detail = 'Waiting for you'
+    else if (g === 'agenda' && state === 'waiting') detail = input.gate && input.gate.of > 1 ? `Agenda ${input.gate.at} of ${input.gate.of} · waiting for you` : 'Waiting for you'
     if (g === 'synthesis' && input.reportBuilding) {
       state = 'running'
       detail = 'Writing the draft'
@@ -84,7 +86,7 @@ function reviewStages(input: StageInput, synthesisDone: boolean): [Stage, Stage]
   if (!input.reviewer) {
     const yours: StageState = input.reportReady ? 'done' : synthesisDone ? 'waiting' : 'queued'
     return [
-      { id: 'review', label: 'Your review', owner: 'human', state: yours, detail: input.reportReady ? 'Report ready' : null },
+      { id: 'review', label: 'Your review', owner: 'human', state: yours },
       { id: 'export', label: 'Export', owner: 'human', state: 'queued' },
     ]
   }

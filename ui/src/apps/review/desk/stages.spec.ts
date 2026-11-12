@@ -16,6 +16,8 @@ describe('jobStages', () => {
     const input = { ...base, turns: [turn('independent', 'accepted'), turn('gate', 'awaiting_human')] }
     expect(state(input).agenda).toBe('waiting')
     expect(nextAction(jobStages(input), null)).toEqual({ label: 'Pick the agenda', tab: 'agenda' })
+    const second = jobStages({ ...input, gate: { at: 2, of: 2 } }).find((s) => s.id === 'agenda')
+    expect(second!.detail).toBe('Agenda 2 of 2 · waiting for you')
   })
 
   it('asks for the answers still missing, then for the export', () => {

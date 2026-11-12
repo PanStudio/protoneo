@@ -20,6 +20,7 @@ import PTabs from '../../kernel/ui/PTabs.vue'
 import { formatDuration, formatWhen } from '../../kernel/ui/status'
 import type { Job } from './api'
 import ChairBar from './chair/ChairBar.vue'
+import { phaseRail } from './chair/model'
 import { jobStages, nextAction, type SheetState } from './desk/stages'
 import FormExportDialog from './export/FormExportDialog.vue'
 import JobTabs from './JobTabs.vue'
@@ -77,9 +78,15 @@ const stages = computed(() =>
         reportReady: job.value.reports.some((r) => r.roleReport && ['completed', 'partial', 'edited'].includes(r.status)),
         reviewer: reviewer.value,
         sheet: sheet.value,
+        gate: gateAt(phaseRail(run.value.run?.protocolPhases ?? [], run.value.steps, run.value.runStatus, 'none')),
       })
     : [],
 )
+function gateAt(stops: { gate: boolean; state: string }[]): { at: number; of: number } | null {
+  const gates = stops.filter((s) => s.gate)
+  const at = gates.findIndex((s) => s.state === 'waiting')
+  return at < 0 ? null : { at: at + 1, of: gates.length }
+}
 const next = computed(() => nextAction(stages.value, sheet.value))
 const STAGE_TABS: Record<string, string> = { agenda: 'agenda', panel: 'panel', review: 'review', export: 'review', intake: 'paper', read: 'paper', analysis: 'paper' }
 const stageTab = computed(() => (tab.value === 'paper' ? null : (Object.entries(STAGE_TABS).find(([, t]) => t === tab.value)?.[0] ?? null)))
