@@ -37,11 +37,12 @@ const sourceId = computed(() => props.job.sourceIds[0] ?? '')
 const who = computed(() => roster(props.run.participants))
 const byId = computed(() => new Map(props.run.ledger.map((e) => [e.eventId, e])))
 const sheet = ws.sheet
-const STATUS: Record<string, [string, string]> = { draft: ['draft', 'Draft'], ready: ['completed', 'Ready to download'], exported: ['completed', 'Downloaded'] }
+const STATUS: Record<string, [string, string]> = { draft: ['draft', 'Draft'], ready: ['completed', 'Ready to export'], exported: ['completed', 'Exported'] }
 const status = computed(() => STATUS[sheet.value?.status ?? 'draft'] ?? STATUS.draft!)
 const missingNames = computed(() => {
   const s = sheet.value
-  return s ? s.missing.map((id) => s.fields.find((f) => f.fieldId === id)?.question ?? id) : []
+  const name = (id: string) => (s?.fields.find((f) => f.fieldId === id)?.question ?? id).replace(/\s*\(required\)\s*$/i, '')
+  return s ? s.missing.map((id) => ({ id, name: name(id) })) : []
 })
 const mine = computed(() => sheet.value?.fields.filter((f) => f.required && !sheet.value!.missing.includes(f.fieldId)).length ?? 0)
 const requiredCount = computed(() => sheet.value?.fields.filter((f) => f.required).length ?? 0)
@@ -70,9 +71,13 @@ function setField(fieldId: string, body: { value?: Answer | null; confirmed?: bo
   void ws.setField(fieldId, body)
 }
 
+function jump(fieldId: string): void {
+  container.value?.querySelector(`[data-field="${fieldId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 async function download(): Promise<void> {
   await ws.exportForm()
-  if (!ws.error.value) toasts.push('The filled form is saved to your downloads.', 'ok')
+  if (!ws.error.value) toasts.push('The form is exported to your downloads.', 'ok')
 }
 
 watch(ws.noForm, (v) => v && emit('no-form'))
@@ -94,10 +99,13 @@ void ws.load()
           <template v-else>
             <header class="bar">
               <PStatus :status="status[0]!" :label="status[1]" />
-              <span class="count">{{ mine }} of {{ requiredCount }} required answers are yours</span>
+              <span class="count"><b class="pn-num">{{ mine }} of {{ requiredCount }}</b> answers are yours</span>
               <PButton class="paper-toggle" size="sm" icon="document" @click="paperOpen = !paperOpen">{{ paperOpen ? 'Hide paper' : 'Show paper' }}</PButton>
-              <PButton variant="primary" icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Download form</PButton>
-              <p v-if="missingNames.length" class="missing" role="status">Not yet yours: {{ missingNames.join(', ') }}</p>
+              <PButton variant="primary" icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export the form</PButton>
+              <p v-if="missingNames.length" class="missing" role="status">
+                <span class="pn-label">Not yet yours</span>
+                <a v-for="m in missingNames" :key="m.id" :href="`#ws-${m.id}-q`" class="jump" @click.prevent="jump(m.id)">{{ m.name }}</a>
+              </p>
             </header>
             <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
             <FormFilePrompt v-if="!sheet.packetKey" :blocks="ws.blocks.value" @file="(text, submission) => ws.setForm(text, submission)" />
@@ -156,8 +164,24 @@ void ws.load()
 }
 
 .missing {
+  display: flex;
   flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--pn-space-3);
+  margin: 0;
   color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
+.jump {
+  color: var(--pn-text);
+  text-decoration: underline 1px var(--pn-border-strong);
+  text-underline-offset: 3px;
+}
+
+.jump:hover {
+  text-decoration-color: var(--pn-own-you);
 }
 
 .paper-toggle {

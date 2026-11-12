@@ -107,7 +107,7 @@ function close(): void {
     <template #footer>
       <p v-if="form.blocked.value.length" class="block" role="status">{{ form.blocked.value.join(' ') }}</p>
       <PButton @click="close">Close</PButton>
-      <PButton variant="primary" icon="export" :disabled="form.blocked.value.length > 0 || form.loading.value" :loading="saving" @click="download">Download filled file</PButton>
+      <PButton variant="primary" icon="export" :disabled="form.blocked.value.length > 0 || form.loading.value" :loading="saving" @click="download">Export the form</PButton>
     </template>
   </PDialog>
 </template>
@@ -117,7 +117,7 @@ function close(): void {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  /* Keeps the footer and its Download button on screen while fields scroll. */
+  /* Keeps the footer and its Export button on screen while fields scroll. */
   max-height: calc(100vh - 260px);
   overflow: auto;
   margin: -4px -8px;

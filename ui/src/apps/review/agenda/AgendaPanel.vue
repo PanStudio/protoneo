@@ -32,6 +32,8 @@ const failure = ref<string | null>(null)
 const people = computed(() => roster(props.run.participants))
 const seats = computed(() => panelSeats(props.run.participants))
 const groups = computed(() => groupByKind(view.value?.items ?? []))
+const sent = computed(() => (view.value?.items ?? []).filter((i) => i.selected))
+const kept = computed(() => (view.value?.items ?? []).filter((i) => !i.selected))
 const gateTurn = computed(() => props.run.awaitingHuman.find((t) => t.phase === 'gate')?.turnId ?? null)
 const roundsLeft = computed(() => debateRoundsLeft(phases.value, props.run.steps))
 const addedOut = computed(() => added.value.filter((q) => q.text.trim()))
@@ -109,12 +111,32 @@ async function pass(how: 'send' | 'skip'): Promise<void> {
       <template #actions><PButton @click="load">Try again</PButton></template>
     </PEmpty>
     <PSkeleton v-else-if="!view" :lines="8" />
-    <PEmpty v-else-if="!view.gate_open" title="There is no open agenda" icon="check">
+    <PEmpty v-else-if="!view.gate_open && !view.items.length" title="There is no open agenda" icon="check">
       The panel has moved past this decision.
       <template #actions><PButton @click="emit('done')">See the panel</PButton></template>
     </PEmpty>
+    <template v-else-if="!view.gate_open">
+      <header class="yours">
+        <span class="pn-label">Your decision</span>
+        <h2>The agenda you set</h2>
+        <p>{{ sent.length ? `You sent ${sent.length} of ${view.items.length} items to the debate.` : 'You skipped the debate.' }} The rest stayed in the record.</p>
+      </header>
+      <section v-if="sent.length" aria-label="Sent to the debate">
+        <h3>Sent to the debate<span class="n">{{ sent.length }}</span></h3>
+        <ul class="items">
+          <AgendaRow v-for="item in sent" :key="item.item_id" :item="item" picked settled disabled :people="people" :scores="item.kind === 'contested' ? contestedScores(item, people.ids, run.snapshot, run.criteria) : null" />
+        </ul>
+      </section>
+      <details v-if="kept.length" class="kept">
+        <summary>{{ kept.length }} {{ kept.length === 1 ? 'item' : 'items' }} stayed in the record</summary>
+        <ul class="items">
+          <AgendaRow v-for="item in kept" :key="item.item_id" :item="item" :picked="false" settled disabled :people="people" :scores="null" />
+        </ul>
+      </details>
+    </template>
     <template v-else>
-      <header>
+      <header class="yours">
+        <span class="pn-label">Waiting for you</span>
         <h2>Your agenda</h2>
         <p>The panel has finished its independent assessments. Pick what the debate argues. Everything else stays in the record.</p>
       </header>
@@ -179,6 +201,22 @@ h2 {
   letter-spacing: -0.015em;
 }
 
+/* The gate is the human's: a solid ink rule, not the panel's hatch. */
+header.yours {
+  padding-left: var(--pn-space-3);
+  border-left: 3px solid var(--pn-own-you);
+}
+
+.yours .pn-label {
+  color: var(--pn-text);
+  font-weight: 600;
+}
+
+.kept summary {
+  color: var(--pn-text-muted);
+  cursor: pointer;
+}
+
 header p,
 .plain {
   color: var(--pn-text-muted);
@@ -222,7 +260,7 @@ footer {
   justify-content: space-between;
   gap: var(--pn-space-2) var(--pn-space-4);
   padding: var(--pn-space-3) 0;
-  border-top: 1px solid var(--pn-border-strong);
+  border-top: 2px solid var(--pn-own-you);
   background: var(--pn-bg);
 }
 

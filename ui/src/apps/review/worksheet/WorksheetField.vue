@@ -3,10 +3,10 @@
 // beside it; a text field holds the panel's draft until the reviewer edits or
 // confirms it. Nothing the panel returns ever lands in the value by itself.
 import { computed, ref, watch } from 'vue'
-import { useRecord } from '../../../kernel/record/context'
-import VerifyMark from '../../../kernel/record/VerifyMark.vue'
+import PCite from '../../../kernel/record/PCite.vue'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import PButton from '../../../kernel/ui/PButton.vue'
+import POwn from '../../../kernel/ui/POwn.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import type { Answer, FieldCitation, WorksheetField } from './api'
 
@@ -15,7 +15,6 @@ const emit = defineEmits<{
   set: [fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }]
   revise: [fieldId: string, note: string]
 }>()
-const record = useRecord()
 
 const draft = ref(typeof props.field.value === 'string' ? props.field.value : '')
 const editing = ref(false)
@@ -26,13 +25,16 @@ const committeeOnly = computed(() => /\b(committee|confidential|chairs?|pc only)
 const inputId = computed(() => `ws-${props.field.fieldId}`)
 const median = computed(() => (props.field.kind === 'choice' && props.field.panelValue ? props.field.options.indexOf(String(props.field.panelValue)) + 1 : null))
 const usedMedian = computed(() => props.field.value !== null && props.field.value === props.field.panelValue)
-const state = computed(() => {
+// Who wrote the answer as it stands: the panel's draft is hatched until the
+// reviewer confirms or edits it, then it is theirs in solid ink.
+const own = computed(() => {
   const f = props.field
-  if (f.origin === 'you') return { label: 'Yours', tone: 'strong' as const }
-  if (f.origin === 'panel' && f.confirmed) return { label: 'Confirmed', tone: 'ok' as const }
-  if (f.origin === 'panel') return { label: 'Panel draft', tone: 'warn' as const }
-  return null
+  if (f.origin === 'panel' && !f.confirmed) return { by: 'panel' as const, label: 'Panel draft', meta: 'not yours yet' }
+  if (f.origin === 'panel') return { by: 'you' as const, label: 'Yours · from panel draft', meta: undefined }
+  return { by: 'you' as const, label: 'Yours', meta: f.origin === 'you' && typeof f.panelValue === 'string' ? 'edited' : undefined }
 })
+const panelDraft = computed(() => (typeof props.field.panelValue === 'string' && props.field.panelValue !== props.field.value ? props.field.panelValue : null))
+const comparing = ref(false)
 
 // A poll must not rewrite text the reviewer is typing.
 watch(
@@ -55,9 +57,7 @@ function sendBack(): void {
   sending.value = false
 }
 
-function open(c: FieldCitation, target: EventTarget | null): void {
-  record?.openCitation({ spanId: c.spanId, eventId: null, quote: c.quote, status: c.status }, target as HTMLElement | null)
-}
+const cite = (c: FieldCitation) => ({ spanId: c.spanId, eventId: null, quote: c.quote, status: c.status })
 </script>
 
 <template>
@@ -65,7 +65,6 @@ function open(c: FieldCitation, target: EventTarget | null): void {
     <header class="head">
       <h3 :id="`${inputId}-q`">{{ field.question }}</h3>
       <PBadge v-if="committeeOnly" tone="strong" mono>Committee only</PBadge>
-      <PBadge v-if="state" :tone="state.tone">{{ state.label }}</PBadge>
       <span v-if="field.required" class="req">Required</span>
       <span v-else class="opt">Optional</span>
     </header>
@@ -98,22 +97,28 @@ function open(c: FieldCitation, target: EventTarget | null): void {
 
     <!-- Text: the panel's draft until the reviewer edits or confirms it. -->
     <template v-else>
-      <textarea
-        :id="inputId"
-        v-model="draft"
-        class="pn-input text"
-        rows="7"
-        :aria-labelledby="`${inputId}-q`"
-        placeholder="Write your answer."
-        @focus="editing = true"
-        @blur="saveText"
-      />
+      <POwn :by="own.by" :label="own.label" :meta="own.meta" class="owned">
+        <textarea
+          :id="inputId"
+          v-model="draft"
+          class="pn-input text"
+          rows="7"
+          :aria-labelledby="`${inputId}-q`"
+          placeholder="Write your answer."
+          @focus="editing = true"
+          @blur="saveText"
+        />
+      </POwn>
       <div class="acts">
         <PButton v-if="field.origin === 'panel' && !field.confirmed" size="sm" variant="primary" icon="check" @click="emit('set', field.fieldId, { confirmed: true })">Confirm as mine</PButton>
         <PButton v-if="field.origin === 'panel' && field.confirmed" size="sm" variant="ghost" @click="emit('set', field.fieldId, { confirmed: false })">Undo confirm</PButton>
         <PButton v-if="field.origin && field.panelValue !== null" size="sm" :disabled="field.revising || sending" @click="sending = true">Send back to the writer</PButton>
+        <PButton v-if="own.by === 'you' && panelDraft" size="sm" variant="ghost" :aria-expanded="comparing" @click="comparing = !comparing">{{ comparing ? 'Hide the draft' : 'Compare with draft' }}</PButton>
         <span v-if="field.revising" class="writing" role="status">The writer is revising this section.</span>
       </div>
+      <POwn v-if="comparing && panelDraft" by="panel" label="Panel draft" meta="as the writer left it" class="owned">
+        <p class="text-body">{{ panelDraft }}</p>
+      </POwn>
       <p v-if="field.reviseError" class="err" role="alert">The writer could not revise it: {{ field.reviseError }}</p>
       <form v-if="sending" class="note" @submit.prevent="sendBack">
         <label :for="`${inputId}-note`">What should change?</label>
@@ -134,9 +139,8 @@ function open(c: FieldCitation, target: EventTarget | null): void {
     </template>
 
     <ol v-if="field.citations.length" class="cites" aria-label="Evidence behind this answer">
-      <li v-for="(c, i) in field.citations" :key="i" :class="{ active: activeSpan === c.spanId }">
-        <button type="button" class="q" :data-connect="activeSpan === c.spanId ? 'from' : undefined" @click="open(c, $event.currentTarget)">“{{ c.quote }}”</button>
-        <VerifyMark :status="c.status" />
+      <li v-for="(c, i) in field.citations" :key="i" :class="{ active: activeSpan === c.spanId }" :data-connect="activeSpan === c.spanId ? 'from' : undefined">
+        <PCite :quote="c.quote" :status="c.status" :citation="cite(c)" :lines="2" />
       </li>
     </ol>
   </li>
@@ -149,6 +153,7 @@ function open(c: FieldCitation, target: EventTarget | null): void {
   gap: var(--pn-space-2);
   padding: var(--pn-space-5) 0;
   border-bottom: 1px solid var(--pn-border);
+  scroll-margin-top: 9rem;
 }
 
 .field.private {
@@ -212,18 +217,23 @@ h3 {
 }
 
 .spread.hot {
-  color: var(--pn-signal);
+  color: var(--pn-text);
+  text-decoration: underline 2px var(--pn-signal);
+  text-underline-offset: 3px;
 }
 
 .spread {
   color: var(--pn-text-muted);
 }
 
-.text {
-  font-family: var(--pn-font-read);
-  font-size: var(--pn-read-size);
-  line-height: 1.55;
+.owned {
   max-width: var(--pn-reading-measure);
+}
+
+.text {
+  width: 100%;
+  font-size: var(--pn-text-md);
+  line-height: 1.6;
 }
 
 .acts {
@@ -262,45 +272,28 @@ h3 {
 }
 
 .text-body {
-  font-family: var(--pn-font-read);
-  font-size: var(--pn-read-size);
-  line-height: 1.55;
+  margin: 0;
+  font-size: var(--pn-text-md);
+  line-height: 1.6;
   white-space: pre-wrap;
 }
 
 .cites {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--pn-space-2);
   margin: 0;
-  padding-left: 1.6em;
+  padding: 0;
   max-width: var(--pn-reading-measure);
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-faint);
+  list-style: none;
 }
 
-.q {
-  margin-right: 6px;
-  padding: 1px 4px;
-  border: 0;
-  background: none;
-  color: var(--pn-accent);
-  font: italic 400 var(--pn-text-md) var(--pn-font-read);
-  text-align: left;
-  cursor: pointer;
+.cites li {
+  padding: 2px 4px;
 }
 
-.active .q {
+.cites li.active {
   background: var(--pn-hl-on);
-}
-
-.q:hover {
-  background: var(--pn-hl);
-}
-
-.q:focus-visible {
-  outline: 2px solid var(--pn-accent);
-  outline-offset: 1px;
 }
 
 @media (max-width: 700px) {

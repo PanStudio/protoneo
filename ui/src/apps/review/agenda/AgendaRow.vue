@@ -8,7 +8,7 @@ import type { Roster } from '../../../kernel/run/display'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import type { AgendaItem, ContestedScores } from './model'
 
-const props = defineProps<{ item: AgendaItem; picked: boolean; people: Roster; scores: ContestedScores | null; disabled: boolean }>()
+const props = defineProps<{ item: AgendaItem; picked: boolean; people: Roster; scores: ContestedScores | null; disabled: boolean; settled?: boolean }>()
 const note = defineModel<string>('note', { default: '' })
 const emit = defineEmits<{ toggle: [on: boolean] }>()
 
@@ -34,8 +34,13 @@ function openQuote(): void {
 </script>
 
 <template>
-  <li class="row" :class="{ picked }">
-    <label class="pn-check pick">
+  <li class="row" :class="{ picked, settled }">
+    <p v-if="settled" class="pick done">
+      <span :class="['box', { on: picked }]" aria-hidden="true" />
+      <span class="title">{{ item.title }}</span>
+      <span class="pn-sr-only">{{ picked ? 'Sent to the debate' : 'Stayed in the record' }}</span>
+    </p>
+    <label v-else class="pn-check pick">
       <input type="checkbox" :checked="picked" :disabled="disabled" @change="emit('toggle', ($event.target as HTMLInputElement).checked)" />
       <span class="title">{{ item.title }}</span>
     </label>
@@ -66,7 +71,7 @@ function openQuote(): void {
         </span>
       </p>
 
-      <input v-if="picked" v-model="note" class="pn-input note" type="text" :disabled="disabled" :aria-label="`Your own words for ${item.title}`" placeholder="Ask it your own way (optional)" title="Your words replace the default question to the panel" />
+      <input v-if="picked && !settled" v-model="note" class="pn-input note" type="text" :disabled="disabled" :aria-label="`Your own words for ${item.title}`" placeholder="Ask it your own way (optional)" title="Your words replace the default question to the panel" />
     </div>
   </li>
 </template>
@@ -82,6 +87,36 @@ function openQuote(): void {
 
 .row:first-child {
   border-top: 0;
+}
+
+/* The chair's pick is the human's mark on the agenda: a solid ink rule. */
+.row.picked {
+  margin-left: calc(-1 * var(--pn-space-3));
+  padding-left: calc(var(--pn-space-3) - 3px);
+  border-left: 3px solid var(--pn-own-you);
+}
+
+.row.picked .title {
+  font-weight: 600;
+}
+
+.done {
+  display: flex;
+  gap: var(--pn-space-2);
+  margin: 0;
+}
+
+.box {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 5px 4px 0 2px;
+  border: 1.5px solid var(--pn-text-faint);
+}
+
+.box.on {
+  border-color: var(--pn-own-you);
+  background: var(--pn-own-you);
 }
 
 .pick {
@@ -141,9 +176,11 @@ function openQuote(): void {
 }
 
 .spread {
-  color: var(--pn-signal);
+  color: var(--pn-text);
   font-size: var(--pn-text-sm);
   font-weight: 500;
+  text-decoration: underline 2px var(--pn-signal);
+  text-underline-offset: 3px;
 }
 
 .cited {
