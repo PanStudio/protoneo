@@ -5,6 +5,7 @@
 // renders the SVG.
 import { curveStepAfter, line, scaleLinear } from 'd3'
 import { computed } from 'vue'
+import { fullLabel, shortLabel } from '../record/label'
 import { formatValue } from './adapters'
 import type { Roster } from './display'
 import type { CriterionTrajectory, StancePoint } from './stances'
@@ -43,6 +44,18 @@ const legend = computed(() => {
 function keyed(t: CriterionTrajectory): boolean {
   return t.axis!.ticks.some((tick) => tick.label.length > AXIS_CHARS)
 }
+
+// Criteria usually share one rubric; its level key shows once, after the last
+// chart that uses it, rather than under every chart.
+const keySig = (t: CriterionTrajectory) => (keyed(t) ? t.axis!.ticks.map((k) => `${k.y}:${k.label}`).join('|') : '')
+const keyAfter = computed(() => {
+  const last = new Map<string, string>()
+  for (const t of charted.value) if (keySig(t)) last.set(keySig(t), t.criterion.criterionId)
+  return new Set(last.values())
+})
+
+// "1. Strong reject" next to its own "1" reads twice; the key shows the words.
+const levelWords = (label: string) => shortLabel(label).replace(/^\s*\d+\s*[.):-]\s*/, '')
 
 function left(t: CriterionTrajectory): number {
   if (keyed(t)) return NUMERIC_LEFT
@@ -142,10 +155,10 @@ function current(t: CriterionTrajectory): { label: string; value: string; color:
           </circle>
         </g>
       </svg>
-      <dl v-if="keyed(t)" class="levels" :aria-label="`Levels of ${t.criterion.title}`">
+      <dl v-if="keyAfter.has(t.criterion.criterionId)" class="levels" aria-label="Levels of the scale">
         <template v-for="tick in t.axis!.ticks" :key="tick.y">
           <dt>{{ formatValue(tick.y) }}</dt>
-          <dd>{{ tick.label }}</dd>
+          <dd :title="fullLabel(tick.label)">{{ levelWords(tick.label) }}</dd>
         </template>
       </dl>
       <p v-if="t.offScale > 0" class="pn-muted note">{{ t.offScale }} stance values were outside the scale and are not plotted.</p>
@@ -234,6 +247,9 @@ svg {
 
 .levels dd {
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .note {

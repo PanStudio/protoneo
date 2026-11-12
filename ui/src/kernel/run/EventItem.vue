@@ -5,6 +5,10 @@ import { computed } from 'vue'
 import { formatValue, type CitationSelection, type LedgerEntry } from './adapters'
 import { isFlagged, verificationLabel, verificationTone, type Roster } from './display'
 import EventRef from '../record/EventRef.vue'
+import PCite from '../record/PCite.vue'
+import SynthesisView from '../record/SynthesisView.vue'
+import { readSynthesis } from '../record/synthesis'
+import { unsupportedNumbers } from '../record/verify'
 
 const props = withDefaults(defineProps<{ event: LedgerEntry; roster: Roster; showSpeaker?: boolean }>(), {
   showSpeaker: false,
@@ -14,6 +18,9 @@ const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
 // of the source stay as buttons that open the span.
 const refIds = computed(() => props.event.citations.filter((c) => !c.quote && !c.spanId && c.eventId).map((c) => c.eventId!))
 const quoted = computed(() => props.event.citations.filter((c) => c.quote || c.spanId))
+const synthesis = computed(() => readSynthesis(props.event.ext))
+const numbers = computed(() => unsupportedNumbers(props.event.ext))
+const tags = computed(() => props.event.tags.filter((t) => !(synthesis.value && t === 'synthesis')))
 
 const flagged = computed(() => isFlagged(props.event.verification))
 const invalid = computed(() => props.event.valid === false)
@@ -33,7 +40,7 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
         <template v-if="event.confidence !== null"> ({{ Math.round(event.confidence * 100) }}%)</template>
       </span>
       <span v-if="addressed" class="to">to {{ addressed }}</span>
-      <span v-for="tag in event.tags" :key="tag" class="pn-badge">{{ tag }}</span>
+      <span v-for="tag in tags" :key="tag" class="pn-badge">{{ tag }}</span>
       <span v-if="verificationLabel(event.verification)" class="pn-badge" :data-tone="verificationTone(event.verification)">
         {{ verificationLabel(event.verification) }}
       </span>
@@ -41,25 +48,20 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
       <span class="seq">{{ event.eventId }}</span>
     </div>
     <p v-if="event.text" class="text">{{ event.text }}</p>
-    <p v-if="refIds.length" class="refs">
+    <SynthesisView v-if="synthesis" :synthesis="synthesis" compact />
+    <p v-else-if="refIds.length" class="refs">
       <span class="pn-faint">Draws on</span>
       <EventRef v-for="id in refIds" :key="id" :ids="[id]" :label="id" />
     </p>
     <ul v-if="quoted.length > 0" class="cites">
       <li v-for="(citation, i) in quoted" :key="i">
-        <button
-          type="button"
-          class="pn-cite"
-          :data-tone="citation.status === 'verified' ? 'ok' : citation.status === 'not_checked' ? '' : 'danger'"
-          :title="`${citation.spanId ?? citation.eventId ?? ''} (${citation.status.replace(/_/g, ' ')})`"
-          @click="emit('citation', { eventId: event.eventId, citation })"
-        >
-          <span v-if="citation.quote">"{{ citation.quote }}"</span>
-          <span v-else>{{ citation.spanId ?? citation.eventId }}</span>
-          <span v-if="citation.status !== 'verified' && citation.status !== 'not_checked'" class="cite-status">
-            {{ citation.status.replace(/_/g, ' ') }}
-          </span>
-        </button>
+        <PCite
+          :quote="citation.quote || (citation.spanId ?? '')"
+          :status="citation.status"
+          :numbers="numbers"
+          :lines="2"
+          @open="emit('citation', { eventId: event.eventId, citation })"
+        />
       </li>
     </ul>
   </div>
@@ -131,11 +133,6 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.cite-status {
-  margin-left: var(--pn-space-2);
-  color: var(--pn-danger);
+  gap: var(--pn-space-1);
 }
 </style>
