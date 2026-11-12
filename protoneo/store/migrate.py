@@ -1,9 +1,10 @@
 """Numbered SQL migrations per scope (§5.2).
 
-Files are named ``NNNN_<name>.sql``. The kernel scope is ``kernel``, and an
-app's scope is ``app:<name>``. Each file runs in its own transaction together
-with its ``schema_migrations`` row, so a failed file leaves no trace. App
-migrations may only create, alter or drop tables named ``app_<name>_*``.
+Files are named ``NNNN_<name>.sql``. The kernel scope is ``kernel``, the
+reading room's is ``kernel.reading``, and an app's scope is ``app:<name>``.
+Each file runs in its own transaction together with its ``schema_migrations``
+row, so a failed file leaves no trace. App migrations may only create, alter
+or drop tables named ``app_<name>_*``.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from protoneo.core.errors import ProtoNeoError
 
 __all__ = [
     "KERNEL_MIGRATIONS",
+    "READING_MIGRATIONS",
+    "READING_SCOPE",
     "AppSchemaViolation",
     "Migration",
     "app_scope",
@@ -28,6 +31,10 @@ __all__ = [
 ]
 
 KERNEL_MIGRATIONS = Path(__file__).parent / "migrations"
+# Reading room tables version separately: a server without them ignores this
+# scope, so a database that has them still opens in it.
+READING_MIGRATIONS = Path(__file__).parent / "migrations_reading"
+READING_SCOPE = "kernel.reading"
 
 _FILE_RE = re.compile(r"^(\d{4})_[a-z0-9_]+\.sql$")
 _APP_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")

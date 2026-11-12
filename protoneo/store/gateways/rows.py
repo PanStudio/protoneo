@@ -40,6 +40,7 @@ __all__ = [
     "update_row",
 ]
 
+
 class Row:
     """Base for row dataclasses. ``json_fields`` lists JSON-encoded columns."""
 
@@ -54,8 +55,7 @@ def columns(cls: type[Row]) -> list[str]:
 def insert_sql(cls: type[Row], verb: str = "INSERT") -> str:
     cols = columns(cls)
     return (
-        f"{verb} INTO {cls.table} ({', '.join(cols)}) "
-        f"VALUES ({', '.join(':' + c for c in cols)})"
+        f"{verb} INTO {cls.table} ({', '.join(cols)}) VALUES ({', '.join(':' + c for c in cols)})"
     )
 
 
@@ -90,9 +90,7 @@ def filters(**values: str | None) -> tuple[str, list[Any]]:
     return " WHERE " + " AND ".join(f"{k} = ?" for k in given), list(given.values())
 
 
-async def update_row(
-    tx: Tx, table: str, sets: dict[str, Any], where: str, keys: list[Any]
-) -> None:
+async def update_row(tx: Tx, table: str, sets: dict[str, Any], where: str, keys: list[Any]) -> None:
     """UPDATE one row or raise ``NotFound``. Column names come from code, never from data."""
     assignments = ", ".join(f"{col} = ?" for col in sets)
     count = await tx.execute(

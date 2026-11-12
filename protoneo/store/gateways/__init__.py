@@ -3,6 +3,12 @@
 from protoneo.store.gateways.apps import AppTables, check_app_statement
 from protoneo.store.gateways.jobs import JobGateway
 from protoneo.store.gateways.ledger import EventGateway, LedgerGateway
+from protoneo.store.gateways.reading import (
+    ConversationRow,
+    ExchangeRow,
+    NoteRow,
+    ReadingGateway,
+)
 from protoneo.store.gateways.reports import CacheGateway, EnsembleGateway, ReportGateway
 from protoneo.store.gateways.rows import (
     ArtifactRow,
@@ -28,14 +34,18 @@ __all__ = [
     "ArtifactRow",
     "CacheGateway",
     "CacheRow",
+    "ConversationRow",
     "EnsembleGateway",
     "EnsembleRow",
     "EventGateway",
     "EventRow",
+    "ExchangeRow",
     "JobGateway",
     "JobRow",
     "LedgerGateway",
     "LedgerRow",
+    "NoteRow",
+    "ReadingGateway",
     "ReportGateway",
     "ReportRow",
     "RunGateway",

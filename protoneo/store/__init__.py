@@ -8,6 +8,7 @@ artifacts and its ledger rows together (I-4).
 
 from __future__ import annotations
 
+import sqlite3
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 
@@ -18,14 +19,18 @@ from protoneo.store.gateways import (
     ArtifactRow,
     CacheGateway,
     CacheRow,
+    ConversationRow,
     EnsembleGateway,
     EnsembleRow,
     EventGateway,
     EventRow,
+    ExchangeRow,
     JobGateway,
     JobRow,
     LedgerGateway,
     LedgerRow,
+    NoteRow,
+    ReadingGateway,
     ReportGateway,
     ReportRow,
     RunGateway,
@@ -42,6 +47,8 @@ from protoneo.store.gateways import (
 )
 from protoneo.store.migrate import (
     KERNEL_MIGRATIONS,
+    READING_MIGRATIONS,
+    READING_SCOPE,
     AppSchemaViolation,
     app_scope,
     apply_migrations,
@@ -56,10 +63,13 @@ __all__ = [
     "ArtifactRow",
     "ArtifactStore",
     "CacheRow",
+    "ConversationRow",
     "EnsembleRow",
     "EventRow",
+    "ExchangeRow",
     "JobRow",
     "LedgerRow",
+    "NoteRow",
     "ReportRow",
     "RunRow",
     "SourceRow",
@@ -90,6 +100,7 @@ class Store:
         self.ensembles = EnsembleGateway(db)
         self.jobs = JobGateway(db)
         self.llm_cache = CacheGateway(db)
+        self.reading = ReadingGateway(db)
 
     @classmethod
     async def open(
@@ -119,9 +130,15 @@ class Store:
         return AppTables(self.db, app_name)
 
     async def migrate(self) -> list[int]:
-        """Apply pending kernel migrations. Returns the versions applied."""
-        migrations = load_migrations(KERNEL_MIGRATIONS)
-        return await self.db.raw_writer(lambda c: apply_migrations(c, "kernel", migrations))
+        """Apply pending kernel migrations, then the reading ones. Returns the versions applied."""
+        kernel = load_migrations(KERNEL_MIGRATIONS)
+        reading = load_migrations(READING_MIGRATIONS)
+
+        def apply(conn: sqlite3.Connection) -> list[int]:
+            done = apply_migrations(conn, "kernel", kernel)
+            return done + apply_migrations(conn, READING_SCOPE, reading)
+
+        return await self.db.raw_writer(apply)
 
     async def apply_app_migrations(self, app_name: str, directory: Path) -> list[int]:
         """Apply an app's migrations after checking every table is ``app_<name>_*``."""
@@ -130,4 +147,3 @@ class Store:
             check_app_sql(app_name, migration.sql)
         scope = app_scope(app_name)
         return await self.db.raw_writer(lambda c: apply_migrations(c, scope, migrations))
-

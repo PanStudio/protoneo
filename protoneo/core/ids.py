@@ -31,7 +31,7 @@ __all__ = [
     "use_id_generator",
 ]
 
-IdPrefix = Literal["run", "src", "rep", "ens", "job"]
+IdPrefix = Literal["run", "src", "rep", "ens", "job", "note", "cnv", "xch"]
 ID_PREFIXES: frozenset[str] = frozenset(get_args(IdPrefix))
 
 IdGenerator = Callable[[], str]
