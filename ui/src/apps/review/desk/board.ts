@@ -2,7 +2,7 @@
 // quotes checked out) and one score strip per criterion with every seat on it.
 import type { Criterion, LedgerCitation, LedgerEntry, LedgerSnapshot, Participant, TurnRow } from '../../../kernel/run/adapters'
 import type { Roster } from '../../../kernel/run/display'
-import { citationSummary, type CitationSummary } from '../../../kernel/record/verify'
+import { citationSummary, unsupportedNumbers, type CitationSummary } from '../../../kernel/record/verify'
 import type { StripValue } from '../../../kernel/ui/PScoreStrip.vue'
 
 export interface SeatRow {
@@ -13,7 +13,7 @@ export interface SeatRow {
   tokens: number
   quotes: CitationSummary
   /** Up to two quotes: any that did not match come first (rule 6). */
-  cites: { eventId: string; citation: LedgerCitation }[]
+  cites: { eventId: string; citation: LedgerCitation; numbers: string[] }[]
 }
 
 export interface CriterionStrip {
@@ -37,8 +37,8 @@ export function seatRows(seats: readonly Participant[], turns: readonly TurnRow[
     const own = turns.filter((t) => t.participantId === p.participantId)
     const quoted = ledger
       .filter((e) => e.speaker === p.participantId && e.valid !== false)
-      .flatMap((e) => e.citations.filter((c) => c.spanId && c.quote).map((citation) => ({ eventId: e.eventId, citation })))
-    const missed = quoted.filter((q) => q.citation.status !== 'verified' && q.citation.status !== 'not_checked')
+      .flatMap((e) => e.citations.filter((c) => c.spanId && c.quote).map((citation) => ({ eventId: e.eventId, citation, numbers: unsupportedNumbers(e.ext) })))
+    const missed = quoted.filter((q) => q.numbers.length || (q.citation.status !== 'verified' && q.citation.status !== 'not_checked'))
     return {
       id: p.participantId,
       role: p.role,

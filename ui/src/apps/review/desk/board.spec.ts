@@ -24,6 +24,13 @@ describe('panel board', () => {
     expect(b).toMatchObject({ model: 'm/requested', turns: 1, tokens: 7, cites: [] })
   })
 
+  it('raises a matched quote whose claim states numbers the quote lacks', () => {
+    const plain = event('e1', 'a', [cite(1, 'verified')])
+    const counted = { ...event('e2', 'a', [cite(2, 'verified')]), ext: { unsupported_numbers: ['42%'] } }
+    const [a] = seatRows([seat('a')], [], [plain, counted])
+    expect(a!.cites.map((c) => [c.citation.spanId, c.numbers])).toEqual([['s:2', ['42%']], ['s:1', []]])
+  })
+
   it('puts every seat on each scored criterion with median and spread, skipping unscored ones', () => {
     const scale = { kind: 'ordinal' as const, min: 1, max: 5, step: 1, labels: [], options: [] }
     const criteria = [{ criterionId: 'n', title: 'Novelty', scale }, { criterionId: 'c', title: 'Clarity', scale }]

@@ -53,7 +53,7 @@ const columns = computed(() => [
               <span class="dot" :style="{ background: who?.color(s.speaker) }" aria-hidden="true" />
               <b>{{ who?.short(s.speaker) ?? s.speaker }}</b> {{ s.text }}
             </p>
-            <PCite v-if="s.citation" :quote="s.citation.quote" :status="s.citation.status" :citation="s.citation" :lines="1" />
+            <PCite v-if="s.citation" :quote="s.citation.quote" :status="s.citation.status" :citation="s.citation" :numbers="s.numbers" :lines="1" />
           </li>
         </ul>
       </section>

@@ -2,6 +2,7 @@
 // camps on the criterion's scale, and the two sides with one reason each.
 import type { LedgerCitation, LedgerEntry } from '../../../kernel/run/adapters'
 import type { Roster } from '../../../kernel/run/display'
+import { unsupportedNumbers } from '../../../kernel/record/verify'
 import type { StripValue } from '../../../kernel/ui/PScoreStrip.vue'
 import type { DeskCrux } from './layers'
 import { cruxCamps, type FactInputs } from './passage'
@@ -13,6 +14,8 @@ export interface CruxSide {
   speaker: string
   text: string
   citation: LedgerCitation | null
+  /** Numbers the event states that its quotes do not contain. */
+  numbers: string[]
 }
 
 export interface CruxView {
@@ -43,7 +46,7 @@ function median(values: readonly number[]): number | null {
 
 function side(event: LedgerEntry): CruxSide {
   const citation = event.citations.find((c) => c.spanId && c.quote) ?? null
-  return { eventId: event.eventId, speaker: event.speaker, text: event.text, citation }
+  return { eventId: event.eventId, speaker: event.speaker, text: event.text, citation, numbers: unsupportedNumbers(event.ext) }
 }
 
 export function cruxView(crux: DeskCrux, input: FactInputs, who: Roster | null, state: CruxState): CruxView {

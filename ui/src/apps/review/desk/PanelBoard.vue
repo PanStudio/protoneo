@@ -46,7 +46,7 @@ function cell(seat: string, criterionId: string): number | null {
           </span>
           <p :class="['quotes', { miss: s.quotes.unmatched > 0 }]">{{ s.quotes.text }}</p>
           <div v-if="s.cites.length" class="cites">
-            <PCite v-for="q in s.cites" :key="q.eventId + q.citation.spanId" :quote="q.citation.quote" :status="q.citation.status" :citation="q.citation" :lines="1" />
+            <PCite v-for="q in s.cites" :key="q.eventId + q.citation.spanId" :quote="q.citation.quote" :status="q.citation.status" :citation="q.citation" :numbers="q.numbers" :lines="1" />
           </div>
         </li>
       </ul>
