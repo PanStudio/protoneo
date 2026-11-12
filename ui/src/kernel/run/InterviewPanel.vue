@@ -4,11 +4,12 @@
 // thread persists. Answers carry quotes with their verification (rule 6).
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../api/problem'
+import PCite from '../record/PCite.vue'
 import RecordProse from '../record/RecordProse.vue'
-import VerifyMark from '../record/VerifyMark.vue'
 import { useRunStore } from '../stores/run'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
+import POwn from '../ui/POwn.vue'
 import type { CitationSelection, InterviewAnswer, LedgerCitation } from './adapters'
 import { roster as makeRoster } from './display'
 import { phaseRanges } from './speaking'
@@ -104,11 +105,11 @@ async function ask(): Promise<void> {
 
 <template>
   <div class="ask">
-    <aside class="who" aria-label="Panelists">
-      <span class="pn-label">Ask</span>
+    <aside class="who" aria-label="Seats">
+      <span class="pn-label">Ask a seat</span>
       <label v-for="p in panelists" :key="p.participantId" :class="['p', { on: participantId === p.participantId }]">
         <input v-model="participantId" type="radio" name="panelist" :value="p.participantId" class="pn-sr-only" />
-        <span class="sw" :style="{ background: people.color(p.participantId) }" />
+        <span class="sw" :style="{ background: people.color(p.participantId) }" aria-hidden="true" />
         <span class="col">
           <b>{{ p.role }}</b>
           <span class="pn-faint pn-mono m">{{ p.model?.split('/').slice(1).join('/') || p.model }}</span>
@@ -117,46 +118,56 @@ async function ask(): Promise<void> {
     </aside>
 
     <section class="thread" aria-live="polite">
-      <PEmpty v-if="!thread.length" title="No questions yet" icon="chat">
-        Ask a panelist why a weakness matters, what would change their score, or what they made of a passage. Answers quote the source and are checked like every other claim.
+      <PEmpty v-if="!thread.length" title="No questions asked yet">
+        Ask a seat why an issue matters, what would change its position, or how it read a passage. Answers quote the source and undergo the quote check.
       </PEmpty>
       <article v-for="x in thread" :key="x.key" class="x">
-        <p class="q"><span class="pn-label">You</span>{{ x.question }}<span v-if="x.asOf" class="pn-faint asof"> · as of the end of {{ x.asOf }}</span></p>
-        <div class="a">
-          <span class="pn-label" :style="{ color: people.color(x.participantId) }">{{ people.label(x.participantId) }}</span>
+        <POwn by="you" label="Yours" :meta="x.asOf ? `as of the end of ${x.asOf}` : undefined">
+          <p class="pn-prose">{{ x.question }}</p>
+        </POwn>
+        <POwn by="panel" :label="people.label(x.participantId)">
           <p v-if="x.failed" class="err">{{ x.failed }}</p>
           <RecordProse v-if="x.text" :text="x.text" />
           <ul v-if="x.citations.length" class="cites">
             <li v-for="(c, i) in x.citations" :key="i">
-              <button type="button" class="quote" :disabled="!c.spanId" @click="emit('citation', { eventId: c.eventId ?? '', citation: c })">“{{ c.quote || c.spanId }}”</button>
-              <VerifyMark :status="c.status" />
+              <PCite
+                :quote="c.quote || c.spanId || ''"
+                :status="c.status"
+                :span="c.spanId ? `s:${c.spanId.split(':').pop()}` : null"
+                :citation="c"
+                @open="emit('citation', { eventId: c.eventId ?? '', citation: c })"
+              />
             </li>
           </ul>
-        </div>
+        </POwn>
       </article>
 
-      <form class="compose" @submit.prevent="ask">
-        <textarea
-          v-model="question"
-          class="pn-input"
-          rows="3"
-          :placeholder="participantId ? `Ask the ${people.label(participantId)}` : 'Choose a panelist on the left first'"
-          aria-label="Question"
-          :disabled="asking || !participantId"
-          @keydown.meta.enter="ask"
-          @keydown.ctrl.enter="ask"
-        />
-        <div class="bar">
-          <select v-model="asOf" class="pn-input when" aria-label="As of">
-            <option :value="null">As of the full record</option>
-            <option v-for="p in phases" :key="p.to" :value="p.to">As of the end of {{ p.label }}</option>
-          </select>
-          <span class="grow" />
-          <PButton type="submit" variant="primary" icon="chat" :loading="asking" :disabled="!participantId || !question.trim()">Ask</PButton>
-        </div>
-        <p v-if="failure" class="err" role="alert">{{ failure }}</p>
-        <p class="pn-faint note">Each question runs one model turn on the fleet. The answer joins the record.</p>
-      </form>
+      <POwn by="you" label="Yours · question" class="compose-wrap">
+        <form class="compose" @submit.prevent="ask">
+          <textarea
+            v-model="question"
+            class="pn-input"
+            rows="3"
+            :placeholder="participantId ? `Ask ${people.label(participantId)}` : 'Choose a seat on the left first'"
+            aria-label="Question"
+            :disabled="asking || !participantId"
+            @keydown.meta.enter="ask"
+            @keydown.ctrl.enter="ask"
+          />
+          <div class="bar">
+            <select v-model="asOf" class="pn-input when" aria-label="As of">
+              <option :value="null">As of the full record</option>
+              <option v-for="p in phases" :key="p.to" :value="p.to">As of the end of {{ p.label }}</option>
+            </select>
+            <span class="grow" />
+            <PButton type="submit" variant="primary" icon="chat" :loading="asking" :disabled="!participantId || !question.trim()">
+              Ask question
+            </PButton>
+          </div>
+          <p v-if="failure" class="err" role="alert">{{ failure }}</p>
+          <p class="pn-faint note">Each question runs one model turn and appends the answer to the record.</p>
+        </form>
+      </POwn>
     </section>
   </div>
 </template>
@@ -165,7 +176,7 @@ async function ask(): Promise<void> {
 .ask {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
-  gap: 28px;
+  gap: var(--pn-space-6);
   align-items: start;
 }
 
@@ -204,6 +215,7 @@ async function ask(): Promise<void> {
   width: 8px;
   height: 8px;
   margin-top: 5px;
+  border-radius: 50%;
   flex: none;
 }
 
@@ -223,77 +235,40 @@ async function ask(): Promise<void> {
 .thread {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: var(--pn-space-5);
   max-width: 820px;
 }
 
 .x {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.q {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  font-weight: 500;
-}
-
-.asof {
-  font-weight: 400;
-  font-size: var(--pn-text-sm);
-}
-
-.a {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-left: 14px;
-  border-left: 2px solid var(--pn-border);
+  gap: var(--pn-space-3);
 }
 
 .cites {
   list-style: none;
-  margin: 0;
+  margin: var(--pn-space-2) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--pn-space-2);
 }
 
-.cites li {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-}
-
-.quote {
-  flex: 1;
-  border: 0;
-  background: none;
-  padding: 0;
-  text-align: left;
-  color: var(--pn-text-muted);
-  font: italic 400 var(--pn-read-size)/1.5 var(--pn-font-read);
-  cursor: pointer;
-}
-
-.quote:hover:not(:disabled) {
-  color: var(--pn-accent);
+.compose-wrap {
+  padding-top: var(--pn-space-3);
+  border-top: 1px solid var(--pn-border);
 }
 
 .compose {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid var(--pn-border);
+  gap: var(--pn-space-2);
 }
 
 .bar {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: var(--pn-space-2);
   align-items: center;
 }
 
@@ -321,6 +296,10 @@ async function ask(): Promise<void> {
 
   .who {
     position: static;
+  }
+
+  .when {
+    width: 100%;
   }
 }
 </style>

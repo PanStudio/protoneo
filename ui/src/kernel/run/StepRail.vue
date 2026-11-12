@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The run at a glance: each protocol step with its turns as one-line rows,
-// and the citation check tally. Clicking a turn opens its detail.
+// The run at a glance: each protocol step with its PStageRail-style bar,
+// owner mark, one-line turn rows (series dots only, never series-colored text)
+// and the quote match tally. Clicking a turn opens its detail.
 import { computed } from 'vue'
-import PStatus from '../ui/PStatus.vue'
 import type { LedgerEntry } from './adapters'
 import type { Roster } from './display'
 import type { TimelineStep } from './feed'
@@ -23,18 +23,54 @@ function rows(step: TimelineStep): { turn: TimelineStep['turns'][number]; count:
   }
   return out
 }
-const total = computed(() => tally.value.verified + tally.value.unverified + tally.value.other)
-const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'responds', synthesize: 'synthesizes', vote: 'votes', moderate: 'moderates', write: 'writes', interview: 'answers a question' }
+
+function stepState(step: TimelineStep): 'done' | 'running' | 'waiting' | 'failed' | 'queued' {
+  if (step.turns.some((t) => t.status === 'awaiting_human')) return 'waiting'
+  if (step.status === 'running' || step.turns.some((t) => t.status === 'running')) return 'running'
+  if (step.status === 'failed' || step.turns.some((t) => t.status === 'failed')) return 'failed'
+  if (step.status === 'completed' || step.status === 'accepted') return 'done'
+  return 'queued'
+}
+
+function stepHuman(step: TimelineStep): boolean {
+  return step.turns.some((t) => props.roster.human?.(t.participantId) || t.status === 'awaiting_human')
+}
+
+const checkedQuotes = computed(() => tally.value.verified + tally.value.unverified)
+const totalQuotes = computed(() => checkedQuotes.value + tally.value.other)
+const TURN_KINDS: Record<string, string> = {
+  assess: 'assesses',
+  respond: 'responds',
+  synthesize: 'synthesizes',
+  vote: 'votes',
+  moderate: 'moderates',
+  write: 'writes',
+  interview: 'answers a question',
+}
 </script>
 
 <template>
   <nav class="rail pn-dense" aria-label="Steps and turns">
     <p v-if="!steps.length" class="pn-faint">Steps appear here once the run starts.</p>
-    <section v-for="step in steps" :key="step.stepIndex" class="step">
+    <section v-for="step in steps" :key="step.stepIndex" :class="['step', `is-${stepState(step)}`, { 'by-human': stepHuman(step) }]">
+      <span :class="['step-bar', { 'pn-march': stepState(step) === 'running' }]" aria-hidden="true" />
       <div class="head">
-        <span class="n pn-mono">{{ step.stepIndex + 1 }}</span>
+        <span class="owner" aria-hidden="true" />
+        <span class="n pn-mono pn-num">{{ step.stepIndex + 1 }}</span>
         <b>{{ phaseName(step) || 'Step' }}</b>
-        <PStatus class="st" :status="step.status" />
+        <span class="st pn-faint">
+          {{
+            stepState(step) === 'waiting'
+              ? 'Waiting for you'
+              : stepState(step) === 'running'
+                ? 'Running'
+                : stepState(step) === 'failed'
+                  ? 'Stopped'
+                  : stepState(step) === 'done'
+                    ? 'Done'
+                    : 'Queued'
+          }}
+        </span>
       </div>
       <button
         v-for="{ turn: t, count } in rows(step)"
@@ -43,26 +79,27 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
         :class="['turn', { on: selected === t.turnId, bad: t.status === 'failed' || t.status === 'rejected' }]"
         @click="$emit('open', t.turnId)"
       >
-        <span class="dot" :style="{ background: roster.color(t.participantId) }" />
-        <span class="who" :style="{ color: roster.color(t.participantId) }">{{ roster.short(t.participantId) }}</span>
+        <span class="dot" :style="{ background: roster.color(t.participantId) }" aria-hidden="true" />
+        <span class="who">{{ roster.short(t.participantId) }}</span>
         <span class="pn-faint kind">{{ TURN_KINDS[t.kind] ?? t.kind }}<template v-if="count > 1"> ×{{ count }}</template></span>
         <span v-if="t.status === 'running'" class="live">speaking</span>
-        <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="fail">{{ t.violations.length ? `${t.violations.length} violations` : 'failed' }}</span>
+        <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="fail">{{ t.violations.length ? `${t.violations.length} violations` : 'stopped' }}</span>
         <span v-else-if="t.status === 'accepted' || t.status === 'completed'" class="ok" aria-label="accepted">✓</span>
-        <span v-else-if="t.status === 'awaiting_human'" class="wait">your turn</span>
+        <span v-else-if="t.status === 'awaiting_human'" class="wait">Waiting for you</span>
         <span v-else class="pn-faint">{{ t.status.replace(/_/g, ' ') }}</span>
       </button>
     </section>
-    <section v-if="total" class="meter" aria-label="Citation checks">
-      <span class="pn-label">Quoted evidence</span>
+
+    <section v-if="totalQuotes" class="meter" aria-label="Quote checks">
+      <span class="pn-label">Quotes checked</span>
       <div class="bar">
         <span class="v" :style="{ flex: tally.verified }" />
         <span class="u" :style="{ flex: tally.unverified }" />
         <span class="o" :style="{ flex: tally.other }" />
       </div>
-      <div class="legend">
-        <span class="okc">{{ tally.verified }} verified</span>
-        <span v-if="tally.unverified" class="warnc">{{ tally.unverified }} failed the check</span>
+      <div class="legend pn-num">
+        <span v-if="checkedQuotes" class="okc">{{ tally.verified }} of {{ checkedQuotes }} quotes match</span>
+        <span v-if="tally.unverified" class="warnc">{{ tally.unverified }} not matched</span>
         <span v-if="tally.other" class="pn-faint">{{ tally.other }} not checked</span>
       </div>
     </section>
@@ -73,22 +110,56 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
 .rail {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--pn-space-2);
 }
 
 .step {
-  padding: 8px 0;
+  padding-bottom: var(--pn-space-2);
   border-bottom: 1px solid var(--pn-border);
+}
+
+.step-bar {
+  display: block;
+  height: 6px;
+  margin-bottom: var(--pn-space-1);
+  border: 1px solid var(--pn-border-strong);
+  background-color: var(--pn-surface);
+}
+
+.is-done .step-bar {
+  border-color: var(--pn-text);
+  background: var(--pn-text);
+}
+
+.is-running .step-bar {
+  border-color: var(--pn-own-panel);
+}
+
+.is-waiting .step-bar {
+  border: 2px solid var(--pn-text);
+}
+
+.is-failed .step-bar {
+  border-color: var(--pn-danger);
+  background: var(--pn-danger);
 }
 
 .head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 4px;
 }
 
-.head b::first-letter {
+.owner {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: var(--pn-hatch);
+}
+
+.by-human .owner {
+  background: var(--pn-own-you);
 }
 
 .n {
@@ -98,8 +169,12 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
 
 .st {
   margin-left: auto;
-  text-transform: none;
   font-size: var(--pn-text-xs);
+}
+
+.is-waiting .st {
+  color: var(--pn-text);
+  font-weight: 600;
 }
 
 .turn {
@@ -107,7 +182,8 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 4px 6px 4px 16px;
+  min-height: var(--pn-control-height-sm);
+  padding: 4px 6px 4px 14px;
   border: 0;
   background: none;
   font: inherit;
@@ -122,7 +198,7 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
 }
 
 .turn.on {
-  box-shadow: inset 2px 0 0 var(--pn-text);
+  box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you);
 }
 
 .dot {
@@ -134,6 +210,7 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
 
 .who {
   font-weight: 600;
+  color: var(--pn-text);
 }
 
 .kind {
@@ -163,13 +240,13 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-top: 12px;
+  padding-top: var(--pn-space-3);
 }
 
 .bar {
   display: flex;
   gap: 2px;
-  height: 7px;
+  height: 6px;
 }
 
 .v {
@@ -177,7 +254,7 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
 }
 
 .u {
-  background: var(--pn-danger);
+  background: var(--pn-warn);
 }
 
 .o {
@@ -187,7 +264,7 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--pn-space-2);
   font-size: var(--pn-text-xs);
 }
 
@@ -196,6 +273,6 @@ const TURN_KINDS: Record<string, string> = { assess: 'assesses', respond: 'respo
 }
 
 .warnc {
-  color: var(--pn-danger);
+  color: var(--pn-warn);
 }
 </style>

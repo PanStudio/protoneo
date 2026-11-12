@@ -2,8 +2,10 @@
 // The argument ledger as a filterable table. Rows expand to show the full
 // event with its citations. Flagged verification is marked on every row.
 import { computed, nextTick, reactive, ref, watch } from 'vue'
+import VerifyMark from '../record/VerifyMark.vue'
+import PEmpty from '../ui/PEmpty.vue'
 import { formatValue, type CitationSelection, type Criterion, type LedgerEntry } from './adapters'
-import { isFlagged, verificationLabel, verificationTone, type Roster } from './display'
+import { isFlagged, type Roster } from './display'
 import EventItem from './EventItem.vue'
 
 const props = defineProps<{
@@ -98,9 +100,12 @@ watch(
       <input v-model="filters.text" class="pn-input search" type="search" placeholder="Search text or event id" aria-label="Search" />
     </form>
 
-    <p v-if="entries.length === 0" class="pn-muted">The ledger is empty.</p>
+    <PEmpty v-if="entries.length === 0" title="No ledger events yet">
+      Events appear here as seats speak and stances commit.
+    </PEmpty>
+    <PEmpty v-else-if="rows.length === 0" title="No events match these filters" />
     <div v-else class="scroll">
-      <table>
+      <table class="pn-table pn-table--stack">
         <thead>
           <tr>
             <th scope="col">Event</th>
@@ -122,20 +127,21 @@ watch(
               @click="toggle(e.eventId)"
               @keydown.enter="toggle(e.eventId)"
             >
-              <td class="mono">{{ e.eventId }}</td>
-              <td>
-                <span class="pn-dot" :style="{ background: roster.color(e.speaker) }" /> {{ roster.label(e.speaker) }}
+              <td data-label="Event" class="mono">{{ e.eventId }}</td>
+              <td data-label="Speaker">
+                <span class="pn-dot" :style="{ background: roster.color(e.speaker) }" aria-hidden="true" /> {{ roster.label(e.speaker) }}
               </td>
-              <td>{{ e.kind }}</td>
-              <td>
+              <td data-label="Kind">{{ e.kind }}</td>
+              <td data-label="Criterion">
                 <template v-if="e.criterionId">{{ e.criterionId }}<template v-if="e.value !== null">: {{ formatValue(e.value) }}</template></template>
+                <span v-else class="pn-faint">–</span>
               </td>
-              <td class="text">{{ e.text }}</td>
-              <td>
-                <span v-if="verificationLabel(e.verification)" class="pn-badge" :data-tone="verificationTone(e.verification)">
-                  {{ verificationLabel(e.verification) }}
-                </span>
-                <span v-if="e.citations.length > 0" class="cites">{{ e.citations.length }} cited</span>
+              <td data-label="Text" class="text">
+                <span v-if="e.valid === false" class="withdrawn">Withdrawn · </span>{{ e.text }}
+              </td>
+              <td data-label="Evidence" class="ev">
+                <VerifyMark :status="e.verification === 'not_applicable' ? null : e.verification" />
+                <span v-if="e.citations.length > 0" class="cites pn-num">{{ e.citations.length }} cited</span>
               </td>
             </tr>
             <tr v-if="open.has(e.eventId)" class="detail">
@@ -151,12 +157,13 @@ watch(
 <style scoped>
 .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--pn-space-3);
 }
 
 .top h2 {
-  font-size: 14px;
+  font-size: var(--pn-text-md);
 }
 
 .count {
@@ -184,36 +191,13 @@ watch(
   max-height: 560px;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-th {
-  position: sticky;
-  top: 0;
-  background: var(--pn-surface);
-  text-align: left;
-  font-weight: 600;
-  color: var(--pn-text-muted);
-  border-bottom: 1px solid var(--pn-border-strong);
-  padding: var(--pn-space-1) var(--pn-space-2);
-}
-
-td {
-  padding: var(--pn-space-1) var(--pn-space-2);
-  border-bottom: 1px solid var(--pn-border);
-  vertical-align: top;
-}
-
 .row {
   cursor: pointer;
 }
 
 .row:hover,
 .row:focus {
-  background: var(--pn-bg);
+  background: var(--pn-surface-muted);
   outline: none;
 }
 
@@ -224,6 +208,12 @@ td {
 .row.invalid .text {
   text-decoration: line-through;
   color: var(--pn-text-faint);
+}
+
+.withdrawn {
+  display: inline-block;
+  text-decoration: none;
+  font-weight: 600;
 }
 
 .mono {
@@ -238,13 +228,30 @@ td {
   white-space: nowrap;
 }
 
+.ev {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-1);
+}
+
 .cites {
-  margin-left: var(--pn-space-1);
   font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 
 .detail td {
-  background: var(--pn-bg);
+  background: var(--pn-surface-muted);
+}
+
+@media (max-width: 600px) {
+  .filters .pn-input {
+    flex: 1 1 100%;
+  }
+
+  .text {
+    max-width: none;
+    white-space: normal;
+  }
 }
 </style>

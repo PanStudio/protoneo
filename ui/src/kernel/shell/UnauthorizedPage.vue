@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import PButton from '../ui/PButton.vue'
 
 const route = useRoute()
 // Only same-app paths are followed, so the query cannot redirect elsewhere.
@@ -12,44 +13,55 @@ const retryPath = computed(() => {
 
 <template>
   <main class="unauthorized">
-    <h1>Session token missing or expired</h1>
-    <p>
-      This page needs the access token that <code>protoneo serve</code> prints when it starts. Open the full URL
-      from the terminal where the server is running. It looks like
-      <code>http://127.0.0.1:5002/?token=…</code>.
+    <header class="pn-section-rule">
+      <p class="pn-label">Access required</p>
+      <h1>Session token missing or expired</h1>
+    </header>
+    <p class="pn-prose">
+      This server requires the startup access token that <code class="pn-mono">protoneo serve</code> prints when it
+      starts. Open the full URL from the terminal where the server is running, such as
+      <code class="pn-mono">http://127.0.0.1:5002/?token=…</code>.
     </p>
-    <p class="muted">
-      The token is stored in <code>$PROTONEO_HOME/token</code>. After opening the URL once, this browser keeps a
-      session cookie.
+    <p class="pn-muted detail">
+      The token is stored in <code class="pn-mono">$PROTONEO_HOME/token</code>. After opening the URL once, this
+      browser keeps a session cookie.
     </p>
-    <p>
-      <a :href="retryPath">Try again</a>
-    </p>
+    <div class="actions">
+      <PButton variant="primary" :href="retryPath">Retry page</PButton>
+    </div>
   </main>
 </template>
 
 <style scoped>
 .unauthorized {
   max-width: 640px;
-  margin: 12vh auto 0;
+  margin: 10vh auto 0;
   padding: var(--pn-space-6);
   background: var(--pn-surface);
   border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius);
+  border-top: var(--pn-rule-section) solid var(--pn-text);
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-3);
+  gap: var(--pn-space-4);
 }
 
 h1 {
-  font-size: 18px;
+  margin-top: var(--pn-space-1);
+  font-size: var(--pn-text-xl);
 }
 
-p {
-  margin: 0;
+.detail {
+  font-size: var(--pn-text-sm);
 }
 
-.muted {
-  color: var(--pn-text-muted);
+.actions {
+  display: flex;
+}
+
+@media (max-width: 680px) {
+  .unauthorized {
+    margin: var(--pn-space-4);
+    padding: var(--pn-space-4);
+  }
 }
 </style>

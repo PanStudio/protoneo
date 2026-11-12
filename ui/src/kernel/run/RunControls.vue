@@ -24,7 +24,7 @@ function cancel(): void {
 <template>
   <div v-if="!terminal && status !== null" class="controls" role="group" aria-label="Run controls">
     <button v-if="status === 'created'" type="button" class="pn-btn" data-variant="primary" :disabled="busy" @click="emit('action', 'start')">
-      {{ pending === 'start' ? 'Starting' : 'Start' }}
+      {{ pending === 'start' ? 'Starting run' : 'Start run' }}
     </button>
     <button
       v-if="status === 'running' || status === 'queued' || status === 'awaiting_human'"
@@ -33,13 +33,13 @@ function cancel(): void {
       :disabled="busy"
       @click="emit('action', 'pause')"
     >
-      {{ pending === 'pause' ? 'Pausing' : 'Pause' }}
+      {{ pending === 'pause' ? 'Pausing run' : 'Pause run' }}
     </button>
     <button v-if="status === 'paused'" type="button" class="pn-btn" data-variant="primary" :disabled="busy" @click="emit('action', 'resume')">
-      {{ pending === 'resume' ? 'Resuming' : 'Resume' }}
+      {{ pending === 'resume' ? 'Resuming run' : 'Resume run' }}
     </button>
     <button type="button" class="pn-btn" data-variant="danger" :disabled="busy" @click="cancel" @blur="confirming = false">
-      {{ pending === 'cancel' ? 'Cancelling' : confirming ? 'Confirm cancel' : 'Cancel run' }}
+      {{ pending === 'cancel' ? 'Cancelling run' : confirming ? 'Confirm cancel' : 'Cancel run' }}
     </button>
   </div>
 </template>
@@ -47,6 +47,7 @@ function cancel(): void {
 <style scoped>
 .controls {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--pn-space-2);
 }
 </style>
