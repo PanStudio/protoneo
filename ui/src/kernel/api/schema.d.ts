@@ -889,6 +889,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Conversation */
+        get: operations["get_conversation_api_v1_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Conversation */
+        delete: operations["delete_conversation_api_v1_conversations__conversation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{conversation_id}/exchanges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask */
+        post: operations["ask_api_v1_conversations__conversation_id__exchanges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{conversation_id}/exchanges/{exchange_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Exchange */
+        get: operations["get_exchange_api_v1_conversations__conversation_id__exchanges__exchange_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ensembles": {
         parameters: {
             query?: never;
@@ -1091,6 +1143,23 @@ export interface paths {
          * @description Delete the stored credentials of a subscription provider.
          */
         post: operations["logout_api_v1_providers__name__logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reader Info */
+        get: operations["reader_info_api_v1_reader_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1530,6 +1599,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sources/{id}/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Conversations */
+        get: operations["list_conversations_api_v1_sources__id__conversations_get"];
+        put?: never;
+        /** Create Conversation */
+        post: operations["create_conversation_api_v1_sources__id__conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources/{id}/figures/{span_id}/image": {
         parameters: {
             query?: never;
@@ -1608,6 +1695,42 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Notes */
+        get: operations["list_notes_api_v1_sources__id__notes_get"];
+        put?: never;
+        /** Create Note */
+        post: operations["create_note_api_v1_sources__id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{id}/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Note */
+        delete: operations["delete_note_api_v1_sources__id__notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Note */
+        patch: operations["update_note_api_v1_sources__id__notes__note_id__patch"];
         trace?: never;
     };
     "/api/v1/sources/{id}/search": {
@@ -1817,6 +1940,25 @@ export interface components {
              */
             status: "pending" | "running" | "done" | "failed" | "skipped";
         };
+        /**
+         * Anchor
+         * @description Where a note or a question points: spans and an optional exact selection.
+         *
+         *     No span ids means the whole source. ``quote`` is the selected text; the
+         *     kernel sets ``quote_status`` by matching it against the anchored spans and
+         *     their neighbors.
+         */
+        Anchor: {
+            /** Quote */
+            quote?: string | null;
+            /** Quote Status */
+            quote_status?: ("verified" | "unverified") | null;
+            /**
+             * Span Ids
+             * @default []
+             */
+            span_ids: string[];
+        };
         /** AppInfo */
         AppInfo: {
             /** Description */
@@ -1828,6 +1970,21 @@ export interface components {
             ui: components["schemas"]["UIPluginInfo"] | null;
             /** Version */
             version: string;
+        };
+        /**
+         * AskRequest
+         * @description A question, optionally about the spans ``span_ids`` and the exact selection ``quote``.
+         */
+        AskRequest: {
+            /** Question */
+            question: string;
+            /** Quote */
+            quote?: string | null;
+            /**
+             * Span Ids
+             * @default []
+             */
+            span_ids: string[];
         };
         /**
          * AuthStatus
@@ -2153,6 +2310,55 @@ export interface components {
              * @default []
              */
             selected: string[];
+        };
+        /**
+         * Conversation
+         * @description A conversation with one source, optionally bound to a run's record.
+         */
+        Conversation: {
+            /** Conversation Id */
+            conversation_id: string;
+            /** Created At */
+            created_at: string;
+            /** Exchange Count */
+            exchange_count: number;
+            /** Run Id */
+            run_id?: string | null;
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * ConversationCreate
+         * @description ``run_id`` binds the conversation to that run's record, which the reader may cite.
+         */
+        ConversationCreate: {
+            /** Run Id */
+            run_id?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** ConversationDetail */
+        ConversationDetail: {
+            /** Conversation Id */
+            conversation_id: string;
+            /** Created At */
+            created_at: string;
+            /** Exchange Count */
+            exchange_count: number;
+            /** Exchanges */
+            exchanges: components["schemas"]["ReaderExchange"][];
+            /** Run Id */
+            run_id?: string | null;
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
         };
         /** CreateSession */
         CreateSession: {
@@ -3119,6 +3325,40 @@ export interface components {
             /** Herfindahl */
             herfindahl?: number | null;
         };
+        /** Note */
+        Note: {
+            anchor: components["schemas"]["Anchor"];
+            /** Body */
+            body: string;
+            /** Created At */
+            created_at: string;
+            /** Note Id */
+            note_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * NoteCreate
+         * @description A note on the spans ``span_ids`` (none: the whole source) and an optional exact selection.
+         */
+        NoteCreate: {
+            /** Body */
+            body: string;
+            /** Quote */
+            quote?: string | null;
+            /**
+             * Span Ids
+             * @default []
+             */
+            span_ids: string[];
+        };
+        /** NoteUpdate */
+        NoteUpdate: {
+            /** Body */
+            body: string;
+        };
         /**
          * ObjectEntry
          * @description A figure, table or equation. ``span_id`` is None when only its caption was found
@@ -3185,6 +3425,13 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[Conversation] */
+        Page_Conversation_: {
+            /** Items */
+            items: components["schemas"]["Conversation"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[LatexFile] */
         Page_LatexFile_: {
             /** Items */
@@ -3203,6 +3450,13 @@ export interface components {
         Page_LineupSummary_: {
             /** Items */
             items: components["schemas"]["LineupSummary"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[Note] */
+        Page_Note_: {
+            /** Items */
+            items: components["schemas"]["Note"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -3527,6 +3781,217 @@ export interface components {
             items: components["schemas"]["QueueItem"][];
             program: components["schemas"]["ProgramRef"];
         };
+        /**
+         * ReaderAnswer
+         * @description The reader's final answer after verification.
+         *
+         *     ``coverage`` is the reader's own claim: the source answers the question,
+         *     answers part of it, or does not say. ``unstated`` names what the source
+         *     does not say. ``grounded`` holds when every paragraph is grounded.
+         *     ``attempts`` counts model calls; a second attempt means the first failed
+         *     verification and was repaired. ``source_coverage`` states how much of the
+         *     source the reader saw, and ``record_coverage`` how much of the bound run's
+         *     record, so nothing is cut silently.
+         */
+        ReaderAnswer: {
+            /** Attempts */
+            attempts: number;
+            /**
+             * Coverage
+             * @enum {string}
+             */
+            coverage: "answered" | "partial" | "not_stated";
+            /** Grounded */
+            grounded: boolean;
+            /** Paragraphs */
+            paragraphs: components["schemas"]["ReaderParagraph"][];
+            /** Record Coverage */
+            record_coverage?: string | null;
+            /** Source Coverage */
+            source_coverage: string;
+            /**
+             * Unstated
+             * @default
+             */
+            unstated: string;
+        };
+        /**
+         * ReaderDelta
+         * @description Text appended to paragraph ``paragraph`` of attempt ``attempt``.
+         */
+        ReaderDelta: {
+            /** Attempt */
+            attempt: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "delta";
+            /** Exchange Id */
+            exchange_id: string;
+            /** Paragraph */
+            paragraph: number;
+            /** Text */
+            text: string;
+        };
+        /**
+         * ReaderDone
+         * @description The verified, stored exchange. The last event of a successful stream.
+         */
+        ReaderDone: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "done";
+            exchange: components["schemas"]["ReaderExchange"];
+        };
+        /**
+         * ReaderError
+         * @description The exchange failed and is stored as ``failed``. The last event of the stream.
+         */
+        ReaderError: {
+            /** Detail */
+            detail: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "error";
+            /** Exchange Id */
+            exchange_id?: string | null;
+        };
+        /**
+         * ReaderExchange
+         * @description One question and its answer within a conversation.
+         *
+         *     ``answer`` is null while ``status`` is ``answering`` and when the exchange
+         *     failed; ``error`` then says why.
+         */
+        ReaderExchange: {
+            anchor: components["schemas"]["Anchor"];
+            answer?: components["schemas"]["ReaderAnswer"] | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Completion Tokens */
+            completion_tokens?: number | null;
+            /** Conversation Id */
+            conversation_id: string;
+            /** Created At */
+            created_at: string;
+            /** Error */
+            error?: string | null;
+            /** Exchange Id */
+            exchange_id: string;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Prompt Tokens */
+            prompt_tokens?: number | null;
+            /** Question */
+            question: string;
+            /** Seq */
+            seq: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answering" | "complete" | "failed" | "interrupted";
+        };
+        /**
+         * ReaderInfo
+         * @description Whether the lineup binds the ``reader`` role, and to what.
+         */
+        ReaderInfo: {
+            /** Available */
+            available: boolean;
+            /** Context Window */
+            context_window?: number | null;
+            /** Detail */
+            detail?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Role */
+            role: string;
+        };
+        /**
+         * ReaderParagraph
+         * @description One answer paragraph, its citations, and the kernel's verdict on them.
+         *
+         *     ``grounded`` is true when the paragraph cites at least once, every citation
+         *     is verified, and ``unsupported_numbers`` is empty.
+         */
+        ReaderParagraph: {
+            /** Citations */
+            citations: components["schemas"]["Citation"][];
+            /** Grounded */
+            grounded: boolean;
+            /** Text */
+            text: string;
+            /**
+             * Unsupported Numbers
+             * @default []
+             */
+            unsupported_numbers: string[];
+        };
+        /**
+         * ReaderRestart
+         * @description Attempt ``attempt`` starts over; drop every delta of earlier attempts.
+         */
+        ReaderRestart: {
+            /** Attempt */
+            attempt: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "restart";
+            /** Exchange Id */
+            exchange_id: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * ReaderStarted
+         * @description The question is stored; the exchange is ``answering``.
+         */
+        ReaderStarted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "started";
+            exchange: components["schemas"]["ReaderExchange"];
+        };
+        /**
+         * ReaderStatus
+         * @description Progress before text arrives, or while verifying it.
+         */
+        ReaderStatus: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "status";
+            /** Exchange Id */
+            exchange_id: string;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "reading" | "thinking" | "writing" | "verifying";
+        };
+        /**
+         * ReaderStreamEvent
+         * @description One event of the answer stream; ``event`` names its kind.
+         */
+        ReaderStreamEvent: components["schemas"]["ReaderStarted"] | components["schemas"]["ReaderStatus"] | components["schemas"]["ReaderDelta"] | components["schemas"]["ReaderRestart"] | components["schemas"]["ReaderDone"] | components["schemas"]["ReaderError"];
         /**
          * ReferenceEntry
          * @description One entry of the source's reference list. ``cited_by`` lists the spans whose markers
@@ -3942,7 +4407,7 @@ export interface components {
             /** Lineup */
             lineup?: string | null;
             /** Llm Cache */
-            llm_cache?: ("off" | "record" | "replay" | "replay_strict") | null;
+            llm_cache?: ("off" | "capture" | "record" | "replay" | "replay_strict") | null;
             /**
              * Meta
              * @default {}
@@ -4002,7 +4467,7 @@ export interface components {
             /** Lineup */
             lineup?: string | null;
             /** Llm Cache */
-            llm_cache?: ("off" | "record" | "replay" | "replay_strict") | null;
+            llm_cache?: ("off" | "capture" | "record" | "replay" | "replay_strict") | null;
             /**
              * Meta
              * @default {}
@@ -6688,6 +7153,137 @@ export interface operations {
             };
         };
     };
+    get_conversation_api_v1_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Conversation id */
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_conversation_api_v1_conversations__conversation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Conversation id */
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_v1_conversations__conversation_id__exchanges_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Conversation id */
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ReaderStreamEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_exchange_api_v1_conversations__conversation_id__exchanges__exchange_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Conversation id */
+                conversation_id: string;
+                exchange_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderExchange"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_ensemble_api_v1_ensembles_post: {
         parameters: {
             query?: never;
@@ -6986,6 +7582,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reader_info_api_v1_reader_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderInfo"];
                 };
             };
         };
@@ -7877,6 +8493,77 @@ export interface operations {
             };
         };
     };
+    list_conversations_api_v1_sources__id__conversations_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Conversation_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_conversation_api_v1_sources__id__conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     object_image_api_v1_sources__id__figures__span_id__image_get: {
         parameters: {
             query?: never;
@@ -7991,6 +8678,147 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notes_api_v1_sources__id__notes_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Note_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_note_api_v1_sources__id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_note_api_v1_sources__id__notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+                /** @description Note id */
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_note_api_v1_sources__id__notes__note_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+                /** @description Note id */
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
                 };
             };
             /** @description Validation Error */

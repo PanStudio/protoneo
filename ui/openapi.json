@@ -397,6 +397,48 @@
         "title": "AnalysisStage",
         "type": "object"
       },
+      "Anchor": {
+        "additionalProperties": false,
+        "description": "Where a note or a question points: spans and an optional exact selection.\n\nNo span ids means the whole source. ``quote`` is the selected text; the\nkernel sets ``quote_status`` by matching it against the anchored spans and\ntheir neighbors.",
+        "properties": {
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "quote_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "verified",
+                  "unverified"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Status"
+          },
+          "span_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Span Ids",
+            "type": "array"
+          }
+        },
+        "title": "Anchor",
+        "type": "object"
+      },
       "AppInfo": {
         "properties": {
           "description": {
@@ -434,6 +476,43 @@
           "ui"
         ],
         "title": "AppInfo",
+        "type": "object"
+      },
+      "AskRequest": {
+        "description": "A question, optionally about the spans ``span_ids`` and the exact selection ``quote``.",
+        "properties": {
+          "question": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "span_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Span Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AskRequest",
         "type": "object"
       },
       "AuthStatus": {
@@ -1314,6 +1393,147 @@
           }
         },
         "title": "ContinueRequest",
+        "type": "object"
+      },
+      "Conversation": {
+        "additionalProperties": false,
+        "description": "A conversation with one source, optionally bound to a run's record.",
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "exchange_count": {
+            "minimum": 0.0,
+            "title": "Exchange Count",
+            "type": "integer"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "source_id",
+          "title",
+          "exchange_count",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Conversation",
+        "type": "object"
+      },
+      "ConversationCreate": {
+        "description": "``run_id`` binds the conversation to that run's record, which the reader may cite.",
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ConversationCreate",
+        "type": "object"
+      },
+      "ConversationDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "exchange_count": {
+            "minimum": 0.0,
+            "title": "Exchange Count",
+            "type": "integer"
+          },
+          "exchanges": {
+            "items": {
+              "$ref": "#/components/schemas/ReaderExchange"
+            },
+            "title": "Exchanges",
+            "type": "array"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "source_id",
+          "title",
+          "exchange_count",
+          "created_at",
+          "updated_at",
+          "exchanges"
+        ],
+        "title": "ConversationDetail",
         "type": "object"
       },
       "CreateSession": {
@@ -3764,6 +3984,96 @@
         "title": "ModelDiversity",
         "type": "object"
       },
+      "Note": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "$ref": "#/components/schemas/Anchor"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "note_id": {
+            "title": "Note Id",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_id",
+          "source_id",
+          "anchor",
+          "body",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Note",
+        "type": "object"
+      },
+      "NoteCreate": {
+        "description": "A note on the spans ``span_ids`` (none: the whole source) and an optional exact selection.",
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "span_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Span Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "NoteCreate",
+        "type": "object"
+      },
+      "NoteUpdate": {
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "NoteUpdate",
+        "type": "object"
+      },
       "ObjectEntry": {
         "additionalProperties": false,
         "description": "A figure, table or equation. ``span_id`` is None when only its caption was found\n(a source parsed before figures always got spans).",
@@ -3937,6 +4247,33 @@
         "title": "Page[AppInfo]",
         "type": "object"
       },
+      "Page_Conversation_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Conversation"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[Conversation]",
+        "type": "object"
+      },
       "Page_LatexFile_": {
         "properties": {
           "items": {
@@ -4016,6 +4353,33 @@
           "items"
         ],
         "title": "Page[LineupSummary]",
+        "type": "object"
+      },
+      "Page_Note_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[Note]",
         "type": "object"
       },
       "Page_Report_": {
@@ -4993,6 +5357,496 @@
         ],
         "title": "QueueView",
         "type": "object"
+      },
+      "ReaderAnswer": {
+        "additionalProperties": false,
+        "description": "The reader's final answer after verification.\n\n``coverage`` is the reader's own claim: the source answers the question,\nanswers part of it, or does not say. ``unstated`` names what the source\ndoes not say. ``grounded`` holds when every paragraph is grounded.\n``attempts`` counts model calls; a second attempt means the first failed\nverification and was repaired. ``source_coverage`` states how much of the\nsource the reader saw, and ``record_coverage`` how much of the bound run's\nrecord, so nothing is cut silently.",
+        "properties": {
+          "attempts": {
+            "minimum": 1.0,
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "coverage": {
+            "enum": [
+              "answered",
+              "partial",
+              "not_stated"
+            ],
+            "title": "Coverage",
+            "type": "string"
+          },
+          "grounded": {
+            "title": "Grounded",
+            "type": "boolean"
+          },
+          "paragraphs": {
+            "items": {
+              "$ref": "#/components/schemas/ReaderParagraph"
+            },
+            "title": "Paragraphs",
+            "type": "array"
+          },
+          "record_coverage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Coverage"
+          },
+          "source_coverage": {
+            "title": "Source Coverage",
+            "type": "string"
+          },
+          "unstated": {
+            "default": "",
+            "title": "Unstated",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paragraphs",
+          "coverage",
+          "grounded",
+          "attempts",
+          "source_coverage"
+        ],
+        "title": "ReaderAnswer",
+        "type": "object"
+      },
+      "ReaderDelta": {
+        "additionalProperties": false,
+        "description": "Text appended to paragraph ``paragraph`` of attempt ``attempt``.",
+        "properties": {
+          "attempt": {
+            "minimum": 1.0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "event": {
+            "const": "delta",
+            "default": "delta",
+            "title": "Event",
+            "type": "string"
+          },
+          "exchange_id": {
+            "title": "Exchange Id",
+            "type": "string"
+          },
+          "paragraph": {
+            "minimum": 0.0,
+            "title": "Paragraph",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exchange_id",
+          "attempt",
+          "paragraph",
+          "text"
+        ],
+        "title": "ReaderDelta",
+        "type": "object"
+      },
+      "ReaderDone": {
+        "additionalProperties": false,
+        "description": "The verified, stored exchange. The last event of a successful stream.",
+        "properties": {
+          "event": {
+            "const": "done",
+            "default": "done",
+            "title": "Event",
+            "type": "string"
+          },
+          "exchange": {
+            "$ref": "#/components/schemas/ReaderExchange"
+          }
+        },
+        "required": [
+          "exchange"
+        ],
+        "title": "ReaderDone",
+        "type": "object"
+      },
+      "ReaderError": {
+        "additionalProperties": false,
+        "description": "The exchange failed and is stored as ``failed``. The last event of the stream.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "event": {
+            "const": "error",
+            "default": "error",
+            "title": "Event",
+            "type": "string"
+          },
+          "exchange_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange Id"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ReaderError",
+        "type": "object"
+      },
+      "ReaderExchange": {
+        "additionalProperties": false,
+        "description": "One question and its answer within a conversation.\n\n``answer`` is null while ``status`` is ``answering`` and when the exchange\nfailed; ``error`` then says why.",
+        "properties": {
+          "anchor": {
+            "$ref": "#/components/schemas/Anchor"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReaderAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "completion_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Tokens"
+          },
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "exchange_id": {
+            "title": "Exchange Id",
+            "type": "string"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Tokens"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "seq": {
+            "minimum": 0.0,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "answering",
+              "complete",
+              "failed",
+              "interrupted"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exchange_id",
+          "conversation_id",
+          "seq",
+          "question",
+          "anchor",
+          "status",
+          "created_at"
+        ],
+        "title": "ReaderExchange",
+        "type": "object"
+      },
+      "ReaderInfo": {
+        "additionalProperties": false,
+        "description": "Whether the lineup binds the ``reader`` role, and to what.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "context_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Window"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "role"
+        ],
+        "title": "ReaderInfo",
+        "type": "object"
+      },
+      "ReaderParagraph": {
+        "additionalProperties": false,
+        "description": "One answer paragraph, its citations, and the kernel's verdict on them.\n\n``grounded`` is true when the paragraph cites at least once, every citation\nis verified, and ``unsupported_numbers`` is empty.",
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "grounded": {
+            "title": "Grounded",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "unsupported_numbers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unsupported Numbers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "text",
+          "citations",
+          "grounded"
+        ],
+        "title": "ReaderParagraph",
+        "type": "object"
+      },
+      "ReaderRestart": {
+        "additionalProperties": false,
+        "description": "Attempt ``attempt`` starts over; drop every delta of earlier attempts.",
+        "properties": {
+          "attempt": {
+            "minimum": 2.0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "event": {
+            "const": "restart",
+            "default": "restart",
+            "title": "Event",
+            "type": "string"
+          },
+          "exchange_id": {
+            "title": "Exchange Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exchange_id",
+          "attempt",
+          "reason"
+        ],
+        "title": "ReaderRestart",
+        "type": "object"
+      },
+      "ReaderStarted": {
+        "additionalProperties": false,
+        "description": "The question is stored; the exchange is ``answering``.",
+        "properties": {
+          "event": {
+            "const": "started",
+            "default": "started",
+            "title": "Event",
+            "type": "string"
+          },
+          "exchange": {
+            "$ref": "#/components/schemas/ReaderExchange"
+          }
+        },
+        "required": [
+          "exchange"
+        ],
+        "title": "ReaderStarted",
+        "type": "object"
+      },
+      "ReaderStatus": {
+        "additionalProperties": false,
+        "description": "Progress before text arrives, or while verifying it.",
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "event": {
+            "const": "status",
+            "default": "status",
+            "title": "Event",
+            "type": "string"
+          },
+          "exchange_id": {
+            "title": "Exchange Id",
+            "type": "string"
+          },
+          "phase": {
+            "enum": [
+              "reading",
+              "thinking",
+              "writing",
+              "verifying"
+            ],
+            "title": "Phase",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exchange_id",
+          "phase"
+        ],
+        "title": "ReaderStatus",
+        "type": "object"
+      },
+      "ReaderStreamEvent": {
+        "description": "One event of the answer stream; ``event`` names its kind.",
+        "discriminator": {
+          "mapping": {
+            "delta": "#/components/schemas/ReaderDelta",
+            "done": "#/components/schemas/ReaderDone",
+            "error": "#/components/schemas/ReaderError",
+            "restart": "#/components/schemas/ReaderRestart",
+            "started": "#/components/schemas/ReaderStarted",
+            "status": "#/components/schemas/ReaderStatus"
+          },
+          "propertyName": "event"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ReaderStarted"
+          },
+          {
+            "$ref": "#/components/schemas/ReaderStatus"
+          },
+          {
+            "$ref": "#/components/schemas/ReaderDelta"
+          },
+          {
+            "$ref": "#/components/schemas/ReaderRestart"
+          },
+          {
+            "$ref": "#/components/schemas/ReaderDone"
+          },
+          {
+            "$ref": "#/components/schemas/ReaderError"
+          }
+        ],
+        "title": "ReaderStreamEvent"
       },
       "ReferenceEntry": {
         "additionalProperties": false,
@@ -6088,6 +6942,7 @@
               {
                 "enum": [
                   "off",
+                  "capture",
                   "record",
                   "replay",
                   "replay_strict"
@@ -6197,6 +7052,7 @@
               {
                 "enum": [
                   "off",
+                  "capture",
                   "record",
                   "replay",
                   "replay_strict"
@@ -11026,6 +11882,210 @@
         ]
       }
     },
+    "/api/v1/conversations/{conversation_id}": {
+      "delete": {
+        "operationId": "delete_conversation_api_v1_conversations__conversation_id__delete",
+        "parameters": [
+          {
+            "description": "Conversation id",
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "description": "Conversation id",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Conversation",
+        "tags": [
+          "reading"
+        ]
+      },
+      "get": {
+        "operationId": "get_conversation_api_v1_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "description": "Conversation id",
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "description": "Conversation id",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Conversation",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
+    "/api/v1/conversations/{conversation_id}/exchanges": {
+      "post": {
+        "operationId": "ask_api_v1_conversations__conversation_id__exchanges_post",
+        "parameters": [
+          {
+            "description": "Conversation id",
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "description": "Conversation id",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderStreamEvent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
+    "/api/v1/conversations/{conversation_id}/exchanges/{exchange_id}": {
+      "get": {
+        "operationId": "get_exchange_api_v1_conversations__conversation_id__exchanges__exchange_id__get",
+        "parameters": [
+          {
+            "description": "Conversation id",
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "description": "Conversation id",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "exchange_id",
+            "required": true,
+            "schema": {
+              "title": "Exchange Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderExchange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Exchange",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
     "/api/v1/ensembles": {
       "post": {
         "description": "Create the runs and start them in the background, ``concurrency`` at a time.",
@@ -11411,6 +12471,27 @@
         "summary": "Logout",
         "tags": [
           "providers"
+        ]
+      }
+    },
+    "/api/v1/reader": {
+      "get": {
+        "operationId": "reader_info_api_v1_reader_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reader Info",
+        "tags": [
+          "reading"
         ]
       }
     },
@@ -12847,6 +13928,130 @@
         ]
       }
     },
+    "/api/v1/sources/{id}/conversations": {
+      "get": {
+        "operationId": "list_conversations_api_v1_sources__id__conversations_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Conversation_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Conversations",
+        "tags": [
+          "reading"
+        ]
+      },
+      "post": {
+        "operationId": "create_conversation_api_v1_sources__id__conversations_post",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Conversation",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
     "/api/v1/sources/{id}/figures/{span_id}/image": {
       "get": {
         "description": "The stored crop of a figure, table or equation span.",
@@ -13022,6 +14227,241 @@
         "summary": "Markdown",
         "tags": [
           "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/notes": {
+      "get": {
+        "operationId": "list_notes_api_v1_sources__id__notes_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Note_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Notes",
+        "tags": [
+          "reading"
+        ]
+      },
+      "post": {
+        "operationId": "create_note_api_v1_sources__id__notes_post",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Note",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/notes/{note_id}": {
+      "delete": {
+        "operationId": "delete_note_api_v1_sources__id__notes__note_id__delete",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Note id",
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "description": "Note id",
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Note",
+        "tags": [
+          "reading"
+        ]
+      },
+      "patch": {
+        "operationId": "update_note_api_v1_sources__id__notes__note_id__patch",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Note id",
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "description": "Note id",
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Note",
+        "tags": [
+          "reading"
         ]
       }
     },
