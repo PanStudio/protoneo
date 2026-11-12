@@ -39,7 +39,7 @@ export function yourScore(item: QueueItem): number | string | boolean | null {
 
 export function spreadText(d: PanelDecision | null): string | null {
   if (d === null || d.spread === null || d.spread === undefined) return null
-  return `±${Number.isInteger(d.spread) ? d.spread : d.spread.toFixed(1)}`
+  return `${Number.isInteger(d.spread) ? d.spread : d.spread.toFixed(1)} points`
 }
 
 /** A spread of 2 or more scale points is a disagreement worth seeing in the list. */

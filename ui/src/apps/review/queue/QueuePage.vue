@@ -5,17 +5,17 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
 import { useToastsStore } from '../../../kernel/stores/toasts'
-import PBadge from '../../../kernel/ui/PBadge.vue'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
-import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
-import PStatus from '../../../kernel/ui/PStatus.vue'
+import type { Job } from '../api'
 import { useReviewStore } from '../store'
-import { contested, headline, spreadText, stageStatus, yourScore, type QueueItem, type QueueOverview, type QueueView, type ScanReport } from './format'
-import QueueAction from './QueueAction.vue'
+import { type QueueItem, type QueueOverview, type ScanReport } from './format'
+import { mergePapers, withPaperDetails } from './papers'
+import PapersTable from './PapersTable.vue'
 import { useQueueStore } from './store'
+import { usePaperDetails } from './usePaperDetails'
 
 const POLL_MS = 3000
 
@@ -26,7 +26,9 @@ const route = useRoute()
 const router = useRouter()
 
 const overview = shallowRef<QueueOverview | null>(null)
-const view = shallowRef<QueueView | null>(null)
+const packets = shallowRef<QueueItem[]>([])
+const jobs = shallowRef<Job[]>([])
+const onlyNeedsYou = ref(route.query.needs === '1')
 const error = ref<string | null>(null)
 const scanning = ref(false)
 const starting = ref(false)
@@ -37,14 +39,18 @@ const baseTitle = document.title
 const withPackets = computed(() => overview.value?.programs ?? [])
 const programId = computed(() => {
   const asked = route.query.program
-  return typeof asked === 'string' && asked ? asked : (withPackets.value[0]?.program.program_id ?? '')
+  return typeof asked === 'string' ? asked : ''
 })
-const items = computed<QueueItem[]>(() => view.value?.items ?? [])
-const ready = computed(() => items.value.filter((i) => i.stage === 'ready'))
-const needsYou = computed(() => view.value?.counts.needs_you ?? 0)
+const records = computed(() => mergePapers(packets.value, jobs.value.filter((j) => !programId.value || j.programId === programId.value)))
+const { details, detailErrors } = usePaperDetails(records)
+const papers = computed(() => records.value.map((i) => withPaperDetails(i, details.value[i.job_id ?? ''])).sort((a, b) => Number(b.needs_you) - Number(a.needs_you)))
+const items = computed(() => papers.value.filter((i) => !onlyNeedsYou.value || i.needs_you))
+const ready = computed(() => papers.value.filter((i) => i.stage === 'ready' && i.packet))
+const needsYou = computed(() => papers.value.filter((i) => i.needs_you).length)
 const choices = computed(() => {
   const known = new Map(review.programs.filter((p) => p.status === 'confirmed').map((p) => [p.programId, p.name]))
   for (const p of withPackets.value) known.set(p.program.program_id, p.program.name)
+  for (const j of jobs.value) if (!known.has(j.programId)) known.set(j.programId, j.programId)
   return [...known].map(([id, name]) => ({ id, name }))
 })
 const loading = computed(() => overview.value === null && error.value === null)
@@ -60,14 +66,21 @@ let inFlight = false
 async function refresh(): Promise<void> {
   if (inFlight) return
   inFlight = true
+  const selected = programId.value
   try {
-    overview.value = await queue.overview()
-    view.value = programId.value ? await queue.view(programId.value) : null
+    const [next, records] = await Promise.all([queue.overview(), queue.jobs()])
+    const ids = next.programs.map((p) => p.program.program_id).filter((id) => !selected || id === selected)
+    const views = await Promise.all(ids.map((id) => queue.view(id)))
+    if (selected !== programId.value) return
+    overview.value = next
+    jobs.value = records
+    packets.value = views.flatMap((v) => v.items)
     error.value = null
   } catch (cause) {
     error.value = message(cause)
   } finally {
     inFlight = false
+    if (selected !== programId.value) void refresh()
   }
 }
 
@@ -106,15 +119,13 @@ async function upload(event: Event): Promise<void> {
   }
 }
 
-async function start(ids: string[]): Promise<void> {
-  await queue.start(programId.value, ids)
-  await refresh()
-}
-
 async function startAll(): Promise<void> {
   starting.value = true
   try {
-    await start(ready.value.map((i) => i.submission_id))
+    const groups = new Map<string, string[]>()
+    for (const item of ready.value) groups.set(item.program_id, [...(groups.get(item.program_id) ?? []), item.submission_id])
+    for (const [id, ids] of groups) await queue.start(id, ids)
+    await refresh()
   } catch (cause) {
     toasts.push(`Could not start the panels: ${message(cause)}`, 'bad')
   } finally {
@@ -139,16 +150,13 @@ function pick(event: Event): void {
   void router.replace({ query: { ...route.query, program: id || undefined } })
 }
 
-watch(programId, () => {
-  view.value = null
-  void refresh()
-})
+watch(programId, () => void refresh())
 watch(needsYou, (n) => {
-  document.title = n ? `(${n}) Reviews` : 'Reviews'
+  document.title = n ? `(${n}) Papers` : 'Papers'
 })
 
 onMounted(() => {
-  document.title = 'Reviews'
+  document.title = 'Papers'
   void review.loadPrograms()
   void refresh()
   timer = setInterval(() => void refresh(), POLL_MS)
@@ -162,93 +170,45 @@ onBeforeUnmount(() => {
 <template>
   <PPage title="Papers">
     <template #meta>
-      <span v-if="view">{{ view.program.name }} · {{ items.length }} paper{{ items.length === 1 ? '' : 's' }}<template v-if="needsYou"> · {{ needsYou }} need{{ needsYou === 1 ? 's' : '' }} you</template></span>
+      <span v-if="overview">{{ papers.length }} paper{{ papers.length === 1 ? '' : 's' }}<template v-if="needsYou"> · {{ needsYou }} need{{ needsYou === 1 ? 's' : '' }} you</template></span>
       <RouterLink :to="{ name: 'review-list' }">All reviews</RouterLink>
-      <RouterLink :to="{ name: 'review-new' }">Review one paper</RouterLink>
+      <RouterLink :to="{ name: 'review-compare' }">Compare papers</RouterLink>
     </template>
     <template #actions>
-      <select v-if="choices.length > 1 && programId" class="pn-input program" aria-label="Program" :value="programId" @change="pick">
+      <select v-if="choices.length" class="pn-input program" aria-label="Program" :value="programId" @change="pick">
+        <option value="">All programs</option>
         <option v-for="p in choices" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
-      <PButton icon="upload" :disabled="!programId || scanning" @click="folder?.click()">Upload folder</PButton>
-      <PButton icon="runs" :disabled="!programId" :loading="scanning" @click="scan">Scan packets</PButton>
-      <PButton v-if="ready.length" variant="primary" icon="plus" :loading="starting" @click="startAll">Start all ({{ ready.length }})</PButton>
     </template>
+    <template v-if="papers.length" #primary><PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: programId || undefined } }">Add papers</PButton></template>
     <input ref="folder" class="pn-sr-only" type="file" webkitdirectory multiple tabindex="-1" aria-label="Folder of packets" @change="upload" />
 
     <PSkeleton v-if="loading" :lines="6" />
-    <PEmpty v-else-if="error" title="Could not load the queue" tone="bad" icon="alert">
+    <PEmpty v-else-if="error" title="Could not load papers" tone="bad" icon="alert">
       {{ error }}
       <template #actions><PButton size="sm" @click="refresh">Retry</PButton></template>
     </PEmpty>
-    <PEmpty v-else-if="!items.length" title="No packets in the queue yet" icon="document">
-      <p>
-        Put one folder per paper in
-        <code class="pn-mono">{{ view?.program.packets_dir ?? '$PROTONEO_HOME/inputs/<program id>/packets/' }}</code>,
-        each holding <code class="pn-mono">&lt;key&gt;.pdf</code>, <code class="pn-mono">&lt;key&gt;_details.pdf</code> and <code class="pn-mono">&lt;key&gt;_review.txt</code>, then scan.
-      </p>
-      <select v-if="choices.length > 1" class="pn-input" aria-label="Program" :value="programId" @change="pick">
-        <option value="">Choose a program</option>
-        <option v-for="p in choices" :key="p.id" :value="p.id">{{ p.name }}</option>
-      </select>
-      <template #actions>
-        <PButton :disabled="!programId" :loading="scanning" @click="scan">Scan packets</PButton>
-      </template>
+    <PEmpty v-else-if="!papers.length" title="No papers yet" icon="document">
+      Add a paper to read it against a program's criteria.
+      <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: programId || undefined } }">Add papers</PButton></template>
     </PEmpty>
-    <div v-else class="pn-scroll-x">
-      <table class="pn-table">
-        <thead>
-          <tr>
-            <th scope="col">Packet</th>
-            <th scope="col">Paper</th>
-            <th scope="col">Track</th>
-            <th scope="col">Stage</th>
-            <th scope="col">Panel</th>
-            <th scope="col">Spread</th>
-            <th scope="col">You</th>
-            <th scope="col" aria-label="Next action"></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="item in items" :key="item.submission_id" :class="{ waiting: item.needs_you }">
-            <td class="key pn-mono">{{ item.packet_key }}</td>
-            <td class="paper">
-              <span class="title">{{ item.title || item.packet_key }}</span>
-              <span v-if="item.error" class="err">{{ item.error }}</span>
-            </td>
-            <td><PBadge v-if="item.track" mono>{{ item.track }}</PBadge></td>
-            <td><PStatus v-bind="stageStatus(item.stage)" /></td>
-            <td>
-              <PScoreCell
-                :value="headline(item)?.value ?? null"
-                :min="headline(item)?.scale_min ?? undefined"
-                :max="headline(item)?.scale_max ?? undefined"
-                :title="headline(item)?.title ?? undefined"
-              />
-            </td>
-            <td :class="{ contested: contested(headline(item)) }">
-              <PScoreCell :value="spreadText(headline(item))" title="Spread of the panel's scores" />
-            </td>
-            <td>
-              <PScoreCell
-                :value="yourScore(item)"
-                :min="headline(item)?.scale_min ?? undefined"
-                :max="headline(item)?.scale_max ?? undefined"
-                title="Your score"
-              />
-            </td>
-            <td class="act">
-              <QueueAction
-                :item="item"
-                :busy="acting === item.submission_id"
-                @start="act(item, () => start([item.submission_id]))"
-                @retry="act(item, () => queue.retry(programId, item.submission_id))"
-              />
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-else>
+      <div class="filters">
+        <button type="button" class="filter" :aria-pressed="!onlyNeedsYou" @click="onlyNeedsYou = false">All papers <span class="pn-num">{{ papers.length }}</span></button>
+        <button type="button" class="filter" :aria-pressed="onlyNeedsYou" @click="onlyNeedsYou = true">Needs you <span class="pn-num">{{ needsYou }}</span></button>
+        <PButton v-if="ready.length" size="sm" :loading="starting" @click="startAll">Start {{ ready.length }} panel{{ ready.length === 1 ? '' : 's' }}</PButton>
+      </div>
+      <PapersTable v-if="items.length" :items="items" :details="details" :errors="detailErrors" :acting="acting" @start="(item) => act(item, () => queue.start(item.program_id, [item.submission_id]))" @retry="(item) => act(item, () => queue.retry(item.program_id, item.submission_id))" />
+      <PEmpty v-else title="No papers need you" icon="check">The other papers are still available in All papers.<template #actions><PButton @click="onlyNeedsYou = false">Show all papers</PButton></template></PEmpty>
+    </template>
+    <details class="folder-tools">
+      <summary>Folder tools</summary>
+      <p class="pn-muted">Choose a program above to import a folder of packets or scan its existing packet directory.</p>
+      <div class="filters">
+        <PButton icon="upload" :disabled="!programId || scanning" @click="folder?.click()">Upload folder</PButton>
+        <PButton icon="runs" :disabled="!programId" :loading="scanning" @click="scan">Scan packets</PButton>
+      </div>
+    </details>
   </PPage>
 </template>
 
@@ -258,40 +218,11 @@ onBeforeUnmount(() => {
   max-width: 100%;
 }
 
-.key {
-  white-space: nowrap;
-}
-
-.paper {
-  min-width: 260px;
-}
-
-.title,
-.err {
-  display: block;
-}
-
-.err {
-  margin-top: 4px;
-  font-size: var(--pn-text-xs);
-  color: var(--pn-danger);
-}
-
-.waiting .key {
-  font-weight: 600;
-}
-
-.contested :deep(.pn-score) {
-  color: var(--pn-signal);
-}
-
-.act {
-  text-align: right;
-  white-space: nowrap;
-}
-
-code {
-  font-size: var(--pn-text-xs);
-  overflow-wrap: anywhere;
-}
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
+.filter { border: 0; border-bottom: 2px solid transparent; padding: 8px 0; background: none; font: inherit; color: var(--pn-text-muted); cursor: pointer; }
+.filter[aria-pressed='true'] { border-bottom-color: var(--pn-text); color: var(--pn-text); }
+.filter span { margin-left: 8px; }
+.folder-tools { border-top: 1px solid var(--pn-border); margin-top: 32px; padding-top: 16px; font-size: var(--pn-text-sm); }
+.folder-tools summary { cursor: pointer; }
+.folder-tools p { margin: 12px 0; }
 </style>
