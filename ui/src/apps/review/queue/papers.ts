@@ -26,11 +26,13 @@ function jobStage(job: Job): Stage {
 function fromJob(job: Job): PaperRow {
   const stage = jobStage(job)
   const href = `/review/jobs/${job.jobId}`
+  // An author reads the report; the workspace calls that tab Report, not Your review.
+  const reads = stage === 'your_review' && job.role !== 'reviewer'
   return {
     submission_id: job.submissionId || job.sourceIds[0] || job.jobId,
     program_id: job.programId, packet_key: '', title: job.title, track: null,
     stage, needs_you: ['agenda', 'your_review'].includes(stage) || job.runStatus === 'paused',
-    next_action: { kind: 'open_paper', label: 'Open paper', href },
+    next_action: reads ? { kind: 'open_review', label: 'Read the report', href: `${href}?tab=report` } : { kind: 'open_paper', label: 'Open paper', href },
     job_id: job.jobId, decisions: job.decisions.map((d) => ({
       criterion_id: d.criterionId, title: d.title, value: d.value, label: d.label,
       spread: null, decided: true, scale_min: null, scale_max: null,
@@ -61,7 +63,8 @@ export function mergePapers(packets: readonly QueueItem[], jobs: readonly Job[])
 
 export function ownership(worksheet: Worksheet): { yours: number; total: number } {
   const required = worksheet.fields.filter((f) => f.required)
-  return { yours: required.filter((f) => f.origin === 'you' && f.confirmed).length, total: required.length }
+  // The workspace's count: a confirmed answer is yours, whether you typed it or took the panel's draft.
+  return { yours: required.filter((f) => f.confirmed).length, total: required.length }
 }
 
 export function withPaperDetails(item: PaperRow, details?: PaperDetails): PaperRow {
@@ -75,13 +78,15 @@ export function paperAction(item: QueueItem, details?: PaperDetails): QueueItem[
   if (item.stage === 'agenda') return { kind: 'open_agenda', label: 'Pick the agenda', href: `${href}?tab=agenda` }
   if (details?.worksheet) {
     const remaining = details.worksheet.missing.length
-    if (['your_review', 'exported'].includes(item.stage)) return {
+    // Once the form is exported the workspace asks nothing more, so neither does the row.
+    if (item.stage === 'exported') return { kind: 'open_review', label: 'Open your review', href: `${href}?tab=review` }
+    if (item.stage === 'your_review') return {
       kind: remaining ? 'open_review' : 'download',
       label: remaining ? `Confirm ${remaining} answer${remaining === 1 ? '' : 's'}` : 'Export the form',
       href: `${href}?tab=review`,
     }
   }
-  if (item.stage === 'your_review') return { kind: 'open_review', label: 'Open your review', href: `${href}?tab=review` }
+  if (item.stage === 'your_review' && !item.next_action.href?.endsWith('?tab=report')) return { kind: 'open_review', label: 'Open your review', href: `${href}?tab=review` }
   return item.next_action
 }
 

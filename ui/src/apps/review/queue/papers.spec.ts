@@ -50,25 +50,29 @@ describe('Papers records', () => {
     expect(item).toMatchObject({ runStatus: 'paused', needs_you: true })
   })
 
-  it('counts only required, confirmed human-owned answers', () => {
+  it('counts required, confirmed answers, as the workspace does', () => {
     const worksheet = toWorksheet({ fields: [
       { field_id: 'a', required: true, origin: 'you', confirmed: true },
       { field_id: 'b', required: true, origin: 'panel', confirmed: false, value: 'Draft' },
+      { field_id: 'e', required: true, origin: 'panel', confirmed: true, value: 'Taken' },
       { field_id: 'c', required: true, origin: 'you', confirmed: false },
       { field_id: 'd', required: false, origin: 'you', confirmed: true },
     ] })
-    expect(ownership(worksheet)).toEqual({ yours: 1, total: 3 })
+    expect(ownership(worksheet)).toEqual({ yours: 2, total: 4 })
   })
 
   it('uses the worksheet for the next action and removes exported papers from Needs you', () => {
     const item = mergePapers([], [job('j', 's', '')])[0]!
+    expect(paperAction(item)).toMatchObject({ label: 'Read the report', href: '/review/jobs/j?tab=report' })
     const record = details()
     record.worksheet = toWorksheet({ missing: ['a', 'b'] })
     expect(paperAction(item, record).label).toBe('Confirm 2 answers')
     record.worksheet = toWorksheet({ status: 'exported', missing: [] })
     const exported = withPaperDetails(item, record)
     expect(exported).toMatchObject({ stage: 'exported', needs_you: false })
-    expect(paperAction(exported, record)).toMatchObject({ label: 'Export the form', href: '/review/jobs/j?tab=review' })
+    expect(paperAction(exported, record)).toMatchObject({ label: 'Open your review', href: '/review/jobs/j?tab=review' })
+    record.worksheet = toWorksheet({ missing: [] })
+    expect(paperAction(item, record).label).toBe('Export the form')
   })
 
   it('plots actual numeric panel stances, never a distribution inferred from a spread', () => {
