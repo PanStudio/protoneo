@@ -2,18 +2,21 @@
 
 The model answers ``{"paragraphs": [{"text", "cites"}], "coverage", "unstated"}``.
 ``parse_answer`` validates that shape. ``check_answer`` resolves every
-citation, verifies each quote against its span (or record event), flags each
-paragraph's numbers that no verified evidence contains, and lists the problems
-a repair attempt should fix. Nothing here trusts the model's own claims about
-verification.
+citation, verifies each quote against its span (or record event), and checks
+each paragraph on its own evidence: every number in its text, small integers
+and years included, must occur in one of its verified quotes, and words it puts
+in quotation marks must occur in a span it cites. These match the checks of
+protoneo/eval/reading.py, so an answer the service calls grounded passes them.
+Nothing here trusts the model's own claims about verification.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -23,7 +26,10 @@ from protoneo.core.spec import Citation, CitationStatus, Span
 from protoneo.probes.report_writer import strip_markers
 from protoneo.sources.verify import SpanLookup, unsupported_numbers, verify_quote
 
-__all__ = ["ANSWER_SCHEMA", "FORMAT_RULES", "MAX_QUOTE", "Checked", "check_answer", "parse_answer"]
+__all__ = [
+    "ANSWER_SCHEMA", "FORMAT_RULES", "MAX_QUOTE", "Checked", "check_answer", "direct_quotes",
+    "number_gaps", "parse_answer",
+]  # fmt: skip
 
 MAX_QUOTE = 600
 _NULLABLE = {"type": ["string", "null"]}
@@ -68,7 +74,9 @@ without span or event markers. cites is the evidence for that paragraph, each \
 {"span_id", "event_id", "quote"}: for a source passage set span_id to its marker without \
 brackets (for example "s:12"), event_id to null, and quote the span word for word; for a \
 record event set event_id to its id (for example "e7"), span_id to null, and quote its text. \
-Every paragraph cites at least one passage.
+Every paragraph cites at least one passage. Every number in a paragraph's text, \
+including years, counts and section, figure or table numbers, must appear in one of that \
+paragraph's own quotes. Words in quotation marks must be copied exactly from a cited span.
 - coverage: "answered" when the evidence answers the whole question, "partial" when it \
 answers part of it, "not_stated" when it answers none of it (paragraphs may then be empty).
 - unstated: what the question asks that the evidence does not say, in a sentence or two; \
@@ -76,6 +84,41 @@ empty when nothing is missing. A refusal belongs here, not in a paragraph."""
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$")
 _VALIDATOR = Draft202012Validator(ANSWER_SCHEMA)
+_RECORD = "record"
+# The same number, list-prefix and quotation patterns as protoneo/eval/reading.py.
+_NUMBER = re.compile(r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
+_LIST_PREFIX = re.compile(r"^\s*\d+[.)]\s+", re.M)
+_DIRECT_QUOTE = re.compile(
+    r""""([^"\n]+)"|\u201c([^\u201d\n]+)\u201d|\u2018([^\u2019\n]+)\u2019"""
+    r"""|(?<!\w)'([^'\n]+)'(?!\w)|(?<!`)`([^`\n]+)`(?!`)"""
+)
+
+
+def _values(text: str) -> set[Decimal]:
+    return {Decimal(m.group().replace(",", "")) for m in _NUMBER.finditer(text)}
+
+
+def number_gaps(text: str, evidence: Sequence[str]) -> list[str]:
+    """Numbers in ``text`` that no ``evidence`` quote contains.
+
+    The quantitative check of ``unsupported_numbers`` plus every integer, year,
+    count and section number by value, ignoring list prefixes such as "2. ".
+    """
+    gaps = unsupported_numbers(text, evidence)
+    have, reported = _values("\n".join(evidence)), _values(" ".join(gaps))
+    for match in _NUMBER.finditer(_LIST_PREFIX.sub("", text)):
+        value = Decimal(match.group().replace(",", ""))
+        if value not in have and value not in reported:
+            gaps.append(match.group())
+            reported.add(value)
+    return gaps
+
+
+def direct_quotes(text: str) -> list[str]:
+    """Words ``text`` puts in straight, curly or back quotes."""
+    return [
+        next(g for g in m.groups() if g is not None).strip() for m in _DIRECT_QUOTE.finditer(text)
+    ]
 
 
 def parse_answer(content: str) -> tuple[dict[str, Any] | None, list[str]]:
@@ -131,26 +174,44 @@ def _paragraph(
     if not text:
         problems.append(f"paragraph {n} has no text")
     citations: list[Citation] = []
-    evidence: list[str] = []
+    targets: list[Span] = []
     for cite in raw["cites"]:
-        citation, support = _cite(n, cite, lookup, record, problems)
+        citation, target = _cite(n, cite, lookup, record, problems)
         citations.append(citation)
-        evidence.extend(support)
+        targets.extend([target] if target is not None else [])
     if not citations:
         problems.append(
             f"paragraph {n} cites nothing; cite the passage that supports it, "
             "or move what the evidence does not say to unstated"
         )
-    numbers = unsupported_numbers(text, evidence)
+    numbers = number_gaps(text, [c.quote for c in citations if c.status == "verified"])
     if numbers:
         problems.append(
-            f"paragraph {n} states {', '.join(numbers)}, which no verified quote or cited "
-            "span contains; quote the passage that reports it or leave the number out"
+            f"paragraph {n} states {', '.join(numbers)}, which none of its verified quotes "
+            "contains; quote the words that report each number or leave the number out"
         )
-    grounded = bool(citations) and not numbers and all(c.status == "verified" for c in citations)
+    unquoted = [q for q in direct_quotes(text) if not _quoted(q, targets, lookup)]
+    for words in unquoted:
+        problems.append(
+            f"paragraph {n} puts {words[:80]!r} in quotation marks, but no span it cites "
+            "contains those exact words; copy them exactly or drop the quotation marks"
+        )
+    grounded = (
+        bool(citations) and not numbers and not unquoted
+        and all(c.status == "verified" for c in citations)
+    )  # fmt: skip
     return ReaderParagraph(
-        text=text, citations=citations, unsupported_numbers=numbers, grounded=grounded
-    )
+        text=text, citations=citations, unsupported_numbers=numbers,
+        unverified_quotes=unquoted, grounded=grounded,
+    )  # fmt: skip
+
+
+def _quoted(words: str, targets: Sequence[Span], lookup: SpanLookup) -> bool:
+    for target in targets:
+        near = (None, None) if target.source_id == _RECORD else lookup.neighbors(target)
+        if verify_quote(words, target, near) == "verified":
+            return True
+    return False
 
 
 def _cite(
@@ -159,8 +220,8 @@ def _cite(
     lookup: SpanLookup,
     record: Mapping[str, str] | None,
     problems: list[str],
-) -> tuple[Citation, list[str]]:
-    """The checked citation and the evidence texts it contributes once verified."""
+) -> tuple[Citation, Span | None]:
+    """The checked citation and, once verified, the span or event it quotes."""
     quote = " ".join(str(cite.get("quote") or "").split())
     if len(quote) > MAX_QUOTE:
         problems.append(f"paragraph {n}: a quote is over {MAX_QUOTE} characters; quote less")
@@ -171,16 +232,16 @@ def _cite(
     if event_ref:
         return _event_cite(n, str(event_ref), quote, record, problems)
     problems.append(f"paragraph {n}: a citation names neither a span nor an event")
-    return Citation(quote=quote, status="missing_span"), []
+    return Citation(quote=quote, status="missing_span"), None
 
 
 def _span_cite(
     n: int, ref: str, quote: str, lookup: SpanLookup, problems: list[str]
-) -> tuple[Citation, list[str]]:
+) -> tuple[Citation, Span | None]:
     span = lookup.resolve(ref)
     if span is None:
         problems.append(f"paragraph {n}: span {ref} does not exist in the source")
-        return Citation(span_id=ref, quote=quote, status="missing_span"), []
+        return Citation(span_id=ref, quote=quote, status="missing_span"), None
     status: CitationStatus = (
         verify_quote(quote, span, lookup.neighbors(span)) if quote else "unverified"
     )
@@ -190,24 +251,25 @@ def _span_cite(
             "quote the span word for word"
         )
     citation = Citation(span_id=span.span_id, quote=quote, status=status)
-    return citation, ([quote, span.text] if status == "verified" else [])
+    return citation, (span if status == "verified" else None)
 
 
 def _event_cite(
     n: int, ref: str, quote: str, record: Mapping[str, str] | None, problems: list[str]
-) -> tuple[Citation, list[str]]:
+) -> tuple[Citation, Span | None]:
     if record is None:
         problems.append(f"paragraph {n}: no run record is attached; cite source spans only")
-        return Citation(event_id=ref, quote=quote, status="unverified"), []
+        return Citation(event_id=ref, quote=quote, status="unverified"), None
     text = record.get(ref)
     if text is None:
         problems.append(f"paragraph {n}: event {ref} is not in the record")
-        return Citation(event_id=ref, quote=quote, status="unverified"), []
-    status: CitationStatus = "verified"
-    if quote:
-        event = Span(source_id="record", span_id=ref, seq=0, kind="event", text=text)
-        status = verify_quote(quote, event)
+        return Citation(event_id=ref, quote=quote, status="unverified"), None
+    event = Span(source_id=_RECORD, span_id=ref, seq=0, kind="event", text=text)
+    status: CitationStatus = verify_quote(quote, event) if quote else "unverified"
     if status != "verified":
-        problems.append(f"paragraph {n}: the quote {quote[:80]!r} does not occur in event {ref}")
+        problems.append(
+            f"paragraph {n}: the quote {quote[:80]!r} does not occur in event {ref}; "
+            "quote the event word for word"
+        )
     citation = Citation(event_id=ref, quote=quote, status=status)
-    return citation, ([quote or text] if status == "verified" else [])
+    return citation, (event if status == "verified" else None)

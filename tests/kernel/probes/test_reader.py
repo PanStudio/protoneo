@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
+
+import pytest
 
 from protoneo.core.reading import Anchor
 from protoneo.core.spec import Span
+from protoneo.eval.reading import ReadingCase, ReadingSample, score_answer
 from protoneo.probes.reader.check import check_answer, parse_answer
 from protoneo.probes.reader.prompt import load_rules, named_spans, question_text
 from protoneo.probes.reader.stream import ParagraphStream
@@ -81,6 +85,45 @@ def test_check_flags_unverified_quotes_numbers_and_missing_spans() -> None:
     assert record.paragraphs[4].grounded
 
 
+@pytest.mark.parametrize(
+    ("text", "quote", "grounded"),
+    [
+        ("Throughput rose to 412 operations per second on eight nodes.",
+         "Throughput rose to 412 operations per second", True),
+        ("Section 3 reports 412 operations per second.", "rose to 412 operations", False),
+        ('Throughput "climbed sharply" to 412 operations.', "rose to 412 operations", False),
+        ('Throughput "rose to 412" on eight nodes.', "rose to 412 operations", True),
+        ("1. Throughput rose to 412 operations.", "rose to 412 operations", True),
+        ("Throughput rose 41% on 8 nodes.", "rose to 412 operations", False),
+    ],
+)  # fmt: skip
+def test_grounding_matches_the_reading_evaluation(text: str, quote: str, grounded: bool) -> None:
+    cites = [{"span_id": "s:1", "event_id": None, "quote": quote}]
+    data = {"paragraphs": [{"text": text, "cites": cites}], "coverage": "answered", "unstated": ""}
+    checked = check_answer(data, SpanLookup(SPANS), None)
+    [paragraph] = checked.paragraphs
+    assert paragraph.grounded is grounded and (checked.problems == []) is grounded
+    sample = ReadingSample(
+        text=paragraph.text, citations=paragraph.citations, paragraphs=[paragraph],
+        refused=False, latency_ms=0.0, first_token_ms=None,
+    )  # fmt: skip
+    case = ReadingCase(case_id="c", question="q", expectation="answer")
+    score = score_answer(case, sample, SPANS)
+    assert score.passed is grounded, score.failures
+
+
+def test_flags_name_small_numbers_and_unquoted_words() -> None:
+    data = {
+        "paragraphs": [{
+            "text": 'Section 3 says it "climbed" to 412.',
+            "cites": [{"span_id": "s:1", "event_id": None, "quote": "rose to 412 operations"}],
+        }],
+        "coverage": "answered", "unstated": "",
+    }  # fmt: skip
+    [paragraph] = check_answer(data, SpanLookup(SPANS), None).paragraphs
+    assert paragraph.unsupported_numbers == ["3"] and paragraph.unverified_quotes == ["climbed"]
+
+
 def test_parse_rejects_contract_breaks() -> None:
     assert parse_answer("not json")[0] is None
     data, problems = parse_answer('```json\n{"paragraphs": [], "coverage": "maybe"}\n```')
@@ -98,7 +141,7 @@ def test_named_spans_prefer_captions_and_headings() -> None:
     assert "⟦s:1⟧ Throughput rose" in text and 'Selected text: "412"' in text
 
 
-def test_rules_fall_back_when_no_file_exists(tmp_path: object) -> None:
-    from pathlib import Path
-
+def test_rules_load_from_the_prompt_file_with_a_fallback() -> None:
+    shipped = Path(__file__).resolve().parents[3] / "protoneo" / "prompts" / "reader.md"
+    assert load_rules() == shipped.read_text(encoding="utf-8").strip()
     assert "supplied source" in load_rules([Path("/nonexistent/reader.md")])

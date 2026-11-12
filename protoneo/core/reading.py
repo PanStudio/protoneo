@@ -83,12 +83,17 @@ class ReaderParagraph(_Model):
     """One answer paragraph, its citations, and the kernel's verdict on them.
 
     ``grounded`` is true when the paragraph cites at least once, every citation
-    is verified, and ``unsupported_numbers`` is empty.
+    is verified, and ``unsupported_numbers`` and ``unverified_quotes`` are empty.
+    ``unsupported_numbers`` lists every number in the text, small integers and
+    years included, that none of the paragraph's own verified quotes contains.
+    ``unverified_quotes`` lists words the text puts in quotation marks that none
+    of the paragraph's verified citations contains.
     """
 
     text: str
     citations: list[Citation]
     unsupported_numbers: list[str] = []
+    unverified_quotes: list[str] = []
     grounded: bool
 
 

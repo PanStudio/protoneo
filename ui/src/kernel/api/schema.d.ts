@@ -4176,7 +4176,11 @@ export interface components {
          * @description One answer paragraph, its citations, and the kernel's verdict on them.
          *
          *     ``grounded`` is true when the paragraph cites at least once, every citation
-         *     is verified, and ``unsupported_numbers`` is empty.
+         *     is verified, and ``unsupported_numbers`` and ``unverified_quotes`` are empty.
+         *     ``unsupported_numbers`` lists every number in the text, small integers and
+         *     years included, that none of the paragraph's own verified quotes contains.
+         *     ``unverified_quotes`` lists words the text puts in quotation marks that none
+         *     of the paragraph's verified citations contains.
          */
         ReaderParagraph: {
             /** Citations */
@@ -4190,6 +4194,11 @@ export interface components {
              * @default []
              */
             unsupported_numbers: string[];
+            /**
+             * Unverified Quotes
+             * @default []
+             */
+            unverified_quotes: string[];
         };
         /**
          * ReaderRestart

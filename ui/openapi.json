@@ -6158,7 +6158,7 @@
       },
       "ReaderParagraph": {
         "additionalProperties": false,
-        "description": "One answer paragraph, its citations, and the kernel's verdict on them.\n\n``grounded`` is true when the paragraph cites at least once, every citation\nis verified, and ``unsupported_numbers`` is empty.",
+        "description": "One answer paragraph, its citations, and the kernel's verdict on them.\n\n``grounded`` is true when the paragraph cites at least once, every citation\nis verified, and ``unsupported_numbers`` and ``unverified_quotes`` are empty.\n``unsupported_numbers`` lists every number in the text, small integers and\nyears included, that none of the paragraph's own verified quotes contains.\n``unverified_quotes`` lists words the text puts in quotation marks that none\nof the paragraph's verified citations contains.",
         "properties": {
           "citations": {
             "items": {
@@ -6181,6 +6181,14 @@
               "type": "string"
             },
             "title": "Unsupported Numbers",
+            "type": "array"
+          },
+          "unverified_quotes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unverified Quotes",
             "type": "array"
           }
         },
