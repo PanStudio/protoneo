@@ -184,3 +184,58 @@ export function nodesOf(lineup: Lineup | null): { node: string; models: { key: s
 export function modelName(route: string): string {
   return route.includes('/') ? route.slice(route.indexOf('/') + 1) : route
 }
+
+export type RoleGroupId = 'seats' | 'writers' | 'reading'
+
+export interface RoleGroup {
+  id: RoleGroupId
+  label: string
+  description: string
+  roles: LineupRole[]
+}
+
+const WRITER_ROLES = /^(synthesizer|report_writer|judge|clerk|moderator)$|(writer|synth)/i
+
+/** Human-readable name for a dotted or underscored role key ("panel.technical" → "Technical"). */
+export function roleLabel(role: string): string {
+  const leaf = role.includes('.') ? role.slice(role.lastIndexOf('.') + 1) : role
+  const words = leaf.replace(/_/g, ' ').trim()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : role
+}
+
+/** Classifies a lineup role key into Panel seats, Writers or Reading. */
+export function roleGroupOf(role: string): RoleGroupId {
+  if (role.startsWith('panel.') || role.startsWith('seat.')) return 'seats'
+  if (WRITER_ROLES.test(role)) return 'writers'
+  return 'reading'
+}
+
+/** Groups lineup roles data-driven by role prefix and responsibility (spec 08, section 8). */
+export function groupLineupRoles(roles: readonly LineupRole[]): RoleGroup[] {
+  const buckets: Record<RoleGroupId, LineupRole[]> = { seats: [], writers: [], reading: [] }
+  for (const r of roles) buckets[roleGroupOf(r.role)].push(r)
+  const meta: { id: RoleGroupId; label: string; description: string }[] = [
+    { id: 'seats', label: 'Panel seats', description: 'Independent seats that assess the source and debate.' },
+    { id: 'writers', label: 'Writers', description: 'Synthesis, report drafting and adjudication roles.' },
+    { id: 'reading', label: 'Reading', description: 'Figure description, structure analysis and fast extraction.' },
+  ]
+  return meta.filter((m) => buckets[m.id].length > 0).map((m) => ({ ...m, roles: buckets[m.id] }))
+}
+
+/** Notice when two or more panel seats share one underlying model route. */
+export function seatDiversityNotice(seats: readonly LineupRole[]): string | null {
+  if (seats.length < 2) return null
+  const counts = new Map<string, number>()
+  for (const s of seats) {
+    const name = modelName(s.route) || s.modelKey
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  if (counts.size === 1) {
+    const [only] = counts.keys()
+    return `All ${seats.length} panel seats share ${only}. Seat diversity comes from scoped mandates rather than separate models.`
+  }
+  const shared = [...counts.entries()].filter(([, n]) => n > 1)
+  if (!shared.length) return null
+  const parts = shared.map(([m, n]) => `${n} seats share ${m}`).join(', ')
+  return `${parts} (${counts.size} distinct models across ${seats.length} panel seats).`
+}

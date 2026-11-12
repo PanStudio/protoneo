@@ -27,15 +27,27 @@ export const useSystemStore = defineStore('system', () => {
   const status = ref<LoadStatus>('idle')
   const error = shallowRef<ApiError | null>(null)
   const discovering = ref(false)
+  const checkedAt = ref<string | null>(null)
+  const latencies = shallowRef<{ health: number | null; models: number | null; providers: number | null }>({
+    health: null,
+    models: null,
+    providers: null,
+  })
+
+  async function timed<T>(fn: () => Promise<T>): Promise<[T, number]> {
+    const start = performance.now()
+    const out = await fn()
+    return [out, Math.max(1, Math.round(performance.now() - start))]
+  }
 
   async function load(): Promise<void> {
     status.value = 'loading'
     error.value = null
     try {
-      const [h, m, p] = await Promise.all([
-        api.get('/api/v1/health'),
-        api.get('/api/v1/models'),
-        api.get('/api/v1/providers'),
+      const [[h, hMs], [m, mMs], [p, pMs]] = await Promise.all([
+        timed(() => api.get('/api/v1/health')),
+        timed(() => api.get('/api/v1/models')),
+        timed(() => api.get('/api/v1/providers')),
       ])
       health.value = toHealth(h)
       const models = toModels(m)
@@ -44,6 +56,8 @@ export const useSystemStore = defineStore('system', () => {
       const providers = toProviders(p)
       endpoints.value = providers.endpoints
       subscriptions.value = providers.subscriptions
+      latencies.value = { health: hMs, models: mMs, providers: pMs }
+      checkedAt.value = new Date().toISOString()
       status.value = 'ready'
     } catch (cause) {
       if (!(cause instanceof ApiError)) throw cause
@@ -62,5 +76,5 @@ export const useSystemStore = defineStore('system', () => {
     }
   }
 
-  return { health, lineup, catalog, endpoints, subscriptions, status, error, discovering, load, discover }
+  return { health, lineup, catalog, endpoints, subscriptions, status, error, discovering, checkedAt, latencies, load, discover }
 })

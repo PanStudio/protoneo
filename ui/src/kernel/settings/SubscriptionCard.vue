@@ -106,7 +106,7 @@ onBeforeUnmount(stop)
       <span class="grow" />
       <template v-if="sub.loginCommand" />
       <PButton v-else-if="sub.loggedIn" size="sm" :loading="busy" @click="signOut">Sign out</PButton>
-      <PButton v-else-if="!flow" size="sm" variant="primary" icon="link" :loading="busy" @click="start">Sign in</PButton>
+      <PButton v-else-if="!flow" size="sm" icon="link" :loading="busy" @click="start">Sign in to {{ sub.name }}</PButton>
       <PButton v-else size="sm" @click="finish(false, 'Sign-in cancelled.')">Cancel</PButton>
     </div>
     <p v-if="sub.loginCommand" class="pn-muted">
@@ -130,7 +130,7 @@ onBeforeUnmount(stop)
         <span>{{ flow.mode === 'callback' ? 'If the browser is on another machine, paste' : 'Paste' }} the address you land on after signing in:</span>
         <span class="row">
           <input v-model="pasted" class="pn-input pn-mono" placeholder="http://localhost:1455/auth/callback?code=…" @keydown.enter="submitPaste" />
-          <PButton size="sm" :disabled="!pasted.trim()" :loading="busy" @click="submitPaste">Finish</PButton>
+          <PButton size="sm" variant="primary" :disabled="!pasted.trim()" :loading="busy" @click="submitPaste">Complete sign-in</PButton>
         </span>
       </label>
     </div>

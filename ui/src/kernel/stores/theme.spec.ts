@@ -7,6 +7,7 @@ describe('theme store', () => {
   beforeEach(() => {
     window.localStorage.clear()
     document.documentElement.removeAttribute('data-theme')
+    document.documentElement.style.removeProperty('--pn-scale')
     setActivePinia(createPinia())
   })
 
@@ -30,5 +31,25 @@ describe('theme store', () => {
     window.localStorage.setItem('protoneo.theme', 'light')
     useThemeStore()
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+  })
+
+  it('wires Compact, Default and Large display size to --pn-scale', async () => {
+    const theme = useThemeStore()
+    expect(theme.size).toBe('default')
+    expect(document.documentElement.style.getPropertyValue('--pn-scale')).toBe('')
+
+    theme.size = 'large'
+    await nextTick()
+    expect(document.documentElement.style.getPropertyValue('--pn-scale')).toBe('1.15')
+    expect(window.localStorage.getItem('protoneo.size')).toBe('large')
+
+    theme.size = 'compact'
+    await nextTick()
+    expect(document.documentElement.style.getPropertyValue('--pn-scale')).toBe('0.9')
+
+    theme.size = 'default'
+    await nextTick()
+    expect(document.documentElement.style.getPropertyValue('--pn-scale')).toBe('')
+    expect(window.localStorage.getItem('protoneo.size')).toBeNull()
   })
 })

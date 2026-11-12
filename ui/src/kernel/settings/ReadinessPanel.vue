@@ -64,7 +64,7 @@ const gatewayText = computed(() => {
       <div class="foot">
         <span class="pn-faint">Lineup</span>
         <span class="pn-mono">{{ system.lineup?.name ?? 'none' }}</span>
-        <RouterLink to="/settings" class="more">Models and lineups</RouterLink>
+        <RouterLink to="/settings/models" class="more">Models</RouterLink>
       </div>
     </template>
   </section>

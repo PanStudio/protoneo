@@ -1,60 +1,104 @@
 <script setup lang="ts">
-// The lineup maps roles to model routes (D-24). The active one comes from
-// PROTONEO_LINEUP; every lineup file is listed with its validity.
+// Settings › Models: active lineup grouped into Panel seats, Writers and
+// Reading, with model in mono, role id secondary, and a diversity notice when
+// panel seats share one model.
 import { computed } from 'vue'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
 import PBadge from '../ui/PBadge.vue'
 import PEmpty from '../ui/PEmpty.vue'
-import { modelName } from './adapters'
+import POwn from '../ui/POwn.vue'
+import { groupLineupRoles, modelName, roleLabel, seatDiversityNotice } from './adapters'
 
 const settings = useSettingsStore()
 const system = useSystemStore()
 const active = computed(() => system.lineup)
+const groups = computed(() => (active.value ? groupLineupRoles(active.value.roles) : []))
+const seats = computed(() => groups.value.find((g) => g.id === 'seats')?.roles ?? [])
+const diversity = computed(() => seatDiversityNotice(seats.value))
 const others = computed(() => settings.lineups.filter((l) => !l.active))
 const gateway = computed(() => system.health?.gateway ?? null)
 </script>
 
 <template>
   <div class="lineups">
-    <p v-if="gateway && gateway.state !== 'ok' && gateway.state !== 'unknown'" class="bad" role="alert">
-      The model gateway is {{ gateway.state }}. {{ gateway.detail }} Runs that need it will fail until it answers.
-    </p>
-    <PEmpty v-if="!active" title="No lineup is active" icon="server">
-      Set PROTONEO_LINEUP to the name of a file in $PROTONEO_HOME/lineups and restart the server.
+    <PEmpty
+      v-if="gateway && gateway.state !== 'ok' && gateway.state !== 'unknown'"
+      :title="`The model gateway is ${gateway.state}`"
+      tone="bad"
+    >
+      {{ gateway.detail ?? 'Runs that route through the gateway will stop until it answers.' }}
+    </PEmpty>
+
+    <PEmpty v-if="!active" title="No lineup is active">
+      Set <code class="pn-mono">PROTONEO_LINEUP</code> to a profile in <code class="pn-mono">$PROTONEO_HOME/lineups</code> and restart the server.
     </PEmpty>
     <template v-else>
-      <div class="head">
-        <h3>{{ active.name }}</h3>
-        <PBadge tone="ok">Active</PBadge>
-        <span class="pn-faint">{{ active.roles.length }} roles</span>
+      <div class="head pn-section-rule">
+        <div class="title-line">
+          <h2>Models</h2>
+          <span class="pn-mono name">{{ active.name }}</span>
+          <PBadge tone="ok">Active</PBadge>
+        </div>
+        <span class="pn-faint pn-num">{{ active.roles.length }} roles bound</span>
       </div>
-      <div class="pn-scroll-x" tabindex="0" aria-label="Lineup roles, scroll horizontally for more columns">
-        <table class="pn-table">
-          <thead><tr><th>Role</th><th>Model</th><th>Node</th><th>Family</th><th class="r">Context</th><th>Thinking</th><th>Where</th></tr></thead>
+
+      <POwn v-if="diversity" by="panel" label="Seat model diversity" class="diversity">
+        <p class="pn-muted">{{ diversity }}</p>
+      </POwn>
+
+      <section v-for="g in groups" :key="g.id" class="group" :aria-labelledby="`grp-${g.id}`">
+        <div class="group-head">
+          <h3 :id="`grp-${g.id}`">{{ g.label }}</h3>
+          <p class="pn-muted desc">{{ g.description }}</p>
+        </div>
+        <table class="pn-table pn-table--stack">
+          <thead>
+            <tr>
+              <th scope="col">Role</th>
+              <th scope="col">Model</th>
+              <th scope="col" class="r">Context</th>
+              <th scope="col">Mode</th>
+            </tr>
+          </thead>
           <tbody>
-            <tr v-for="r in active.roles" :key="r.role">
-              <td class="pn-mono">{{ r.role }}</td>
-              <td class="pn-mono">{{ modelName(r.route) }}</td>
-              <td>{{ r.node }}</td>
-              <td>{{ r.family }}</td>
-              <td class="r pn-mono">{{ r.contextWindow ? `${Math.round(r.contextWindow / 1024)}K` : '' }}</td>
-              <td>{{ r.thinking ? 'On' : 'Off' }}</td>
-              <td><PBadge :tone="r.locality === 'cloud' ? 'warn' : 'neutral'">{{ r.locality === 'cloud' ? 'Cloud' : 'Local' }}</PBadge></td>
+            <tr v-for="r in g.roles" :key="r.role">
+              <td data-label="Role">
+                <b class="role-title">{{ roleLabel(r.role) }}</b>
+                <span class="pn-mono pn-faint role-id">{{ r.role }}</span>
+              </td>
+              <td data-label="Model">
+                <span class="pn-mono model">{{ modelName(r.route) }}</span>
+                <span v-if="r.node || r.family" class="pn-faint meta">
+                  {{ [r.node, r.family].filter(Boolean).join(' · ') }}
+                </span>
+              </td>
+              <td data-label="Context" class="r pn-mono pn-num">
+                {{ r.contextWindow ? `${Math.round(r.contextWindow / 1024)}K` : '–' }}
+              </td>
+              <td data-label="Mode">
+                <span class="posture">
+                  <span>{{ r.thinking ? 'Thinking on' : 'Thinking off' }}</span>
+                  <PBadge :tone="r.locality === 'cloud' ? 'warn' : 'neutral'">
+                    {{ r.locality === 'cloud' ? 'Cloud' : 'Local' }}
+                  </PBadge>
+                </span>
+              </td>
             </tr>
           </tbody>
         </table>
-      </div>
+      </section>
     </template>
-    <div v-if="others.length" class="others">
-      <span class="pn-label">Other lineups</span>
+
+    <section v-if="others.length" class="others" aria-labelledby="other-lu-h">
+      <h3 id="other-lu-h" class="pn-label">Other lineup files</h3>
       <div v-for="l in others" :key="l.name" class="other">
         <b class="pn-mono">{{ l.name }}</b>
         <PBadge :tone="l.valid ? 'neutral' : 'bad'">{{ l.valid ? `${l.roles.length} roles` : 'Invalid' }}</PBadge>
         <span v-if="l.error" class="err">{{ l.error }}</span>
       </div>
-      <p class="pn-faint note">Switch by setting PROTONEO_LINEUP and restarting. Lineup files live outside the repository because they name private infrastructure.</p>
-    </div>
+      <p class="pn-faint note">Switch profiles by setting <code class="pn-mono">PROTONEO_LINEUP</code> and restarting the server.</p>
+    </section>
   </div>
 </template>
 
@@ -62,43 +106,98 @@ const gateway = computed(() => system.health?.gateway ?? null)
 .lineups {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-}
-
-.pn-table {
-  min-width: 900px;
-}
-
-.pn-table td:nth-child(2) {
-  white-space: nowrap;
+  gap: var(--pn-space-5);
 }
 
 .head {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pn-space-3);
 }
 
-h3 {
-  font-family: var(--pn-font-mono);
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-2);
+}
+
+h2 {
+  font-size: var(--pn-text-lg);
+}
+
+.name {
+  font-size: var(--pn-text-sm);
+  color: var(--pn-text-muted);
+}
+
+.diversity {
+  padding-block: var(--pn-space-2);
+}
+
+.diversity p {
+  font-size: var(--pn-text-sm);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+}
+
+.group-head h3 {
   font-size: var(--pn-text-md);
+}
+
+.desc {
+  margin-top: 2px;
+  font-size: var(--pn-text-sm);
+}
+
+.role-title,
+.model {
+  display: block;
+}
+
+.model {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.role-id,
+.meta {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--pn-text-xs);
+}
+
+.posture {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-2);
 }
 
 .r {
   text-align: right;
+  white-space: nowrap;
 }
 
 .others {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
+  gap: var(--pn-space-2);
+  padding-top: var(--pn-space-3);
+  border-top: 1px solid var(--pn-border);
 }
 
 .other {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--pn-space-2);
   font-size: var(--pn-text-sm);
 }
 
@@ -110,11 +209,9 @@ h3 {
   font-size: var(--pn-text-xs);
 }
 
-.bad {
-  padding: 8px 12px;
-  border: 1px solid var(--pn-danger);
-  background: var(--pn-danger-soft);
-  color: var(--pn-danger);
-  font-size: var(--pn-text-sm);
+@media (max-width: 600px) {
+  .r {
+    text-align: left;
+  }
 }
 </style>
