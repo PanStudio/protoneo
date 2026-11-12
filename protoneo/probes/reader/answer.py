@@ -80,7 +80,7 @@ async def answer_question(
     if llm.capabilities(binding.route).json_schema:
         fmt = JsonSchemaFormat(name="reader", json_schema=ANSWER_SCHEMA)
     usage = _Usage()
-    best: tuple[Checked, int] | None = None
+    best: tuple[Checked, list[str]] | None = None
     problems: list[str] = []
     attempt = 0
     for attempt in range(1, ATTEMPTS + 1):
@@ -96,8 +96,8 @@ async def answer_question(
         usage.add(result)
         emit(ReaderStatus(exchange_id=exchange_id, phase="verifying"))
         checked, problems = _check(result, lookup, prompt)
-        if checked is not None and (best is None or len(problems) <= best[1]):
-            best = (checked, len(problems))
+        if checked is not None and (best is None or len(problems) <= len(best[1])):
+            best = (checked, problems)
         if not problems:
             break
     if best is None:
@@ -105,7 +105,8 @@ async def answer_question(
             f"the answer did not follow the answer format after {attempt} attempts: "
             + "; ".join(problems[:3])
         )
-    return Outcome(_final(best[0], attempt, prompt), binding.route, usage.prompt, usage.completion)
+    answer = _final(*best, attempt, prompt)
+    return Outcome(answer, binding.route, usage.prompt, usage.completion)
 
 
 def _check(
@@ -115,19 +116,17 @@ def _check(
     data, problems = parse_answer(result.content)
     if data is None:
         return None, [*cut, *problems]
-    checked = check_answer(data, lookup, prompt.events)
+    checked = check_answer(data, lookup, prompt.events, prompt.question)
     return checked, [*cut, *checked.problems]
 
 
-def _final(checked: Checked, attempts: int, prompt: Prompt) -> ReaderAnswer:
-    paragraphs = checked.paragraphs
-    grounded = all(p.grounded for p in paragraphs) and (
-        bool(paragraphs) or checked.coverage == "not_stated"
-    )
+def _final(checked: Checked, problems: list[str], attempts: int, prompt: Prompt) -> ReaderAnswer:
+    """The kept attempt; problems no repair resolved stay on it and keep it ungrounded."""
     return ReaderAnswer.model_validate(
         {
-            "paragraphs": paragraphs, "coverage": checked.coverage, "unstated": checked.unstated,
-            "grounded": grounded, "attempts": attempts,
+            "paragraphs": checked.paragraphs, "coverage": checked.coverage,
+            "unstated": checked.unstated, "grounded": checked.grounded and not problems,
+            "problems": problems, "attempts": attempts,
             "source_coverage": prompt.source_coverage, "record_coverage": prompt.record_coverage,
         }
     )  # fmt: skip

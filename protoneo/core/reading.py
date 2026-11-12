@@ -102,7 +102,11 @@ class ReaderAnswer(_Model):
 
     ``coverage`` is the reader's own claim: the source answers the question,
     answers part of it, or does not say. ``unstated`` names what the source
-    does not say. ``grounded`` holds when every paragraph is grounded.
+    does not say, and holds only refusals: no claims and no numbers beyond the
+    question's. ``problems`` lists what the checks still found wrong in the kept
+    attempt after the last repair, such as an ungrounded paragraph, a claim in
+    ``unstated``, an empty answer or a reply cut off at the token limit.
+    ``grounded`` holds when ``problems`` is empty and every paragraph is grounded.
     ``attempts`` counts model calls; a second attempt means the first failed
     verification and was repaired. ``source_coverage`` states how much of the
     source the reader saw, and ``record_coverage`` how much of the bound run's
@@ -113,6 +117,7 @@ class ReaderAnswer(_Model):
     coverage: AnswerCoverage
     unstated: str = ""
     grounded: bool
+    problems: list[str] = []
     attempts: int = Field(ge=1)
     source_coverage: str
     record_coverage: str | None = None

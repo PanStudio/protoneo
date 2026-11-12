@@ -244,6 +244,22 @@ async def test_failed_checks_get_one_repair(
     assert "rejected" in repair and "Batching cut latency by 45" not in repair
 
 
+async def test_problems_left_after_the_last_repair_stay_on_the_answer(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM
+) -> None:
+    sid = await _source(ctx)
+    latency = await _span(ctx, sid, "Latency")
+    _reader(llm, _answer(("", latency, "Latency fell by 38 percent")))
+    cid = await _conversation(api, sid)
+    events = await _ask(api, cid, question="How much did batching help?")
+    done = events[-1]["exchange"]
+    answer = done["answer"]
+    assert done["status"] == "complete" and answer["attempts"] == 2
+    assert answer["paragraphs"][0]["citations"][0]["status"] == "verified"
+    assert not answer["grounded"] and not answer["paragraphs"][0]["grounded"]
+    assert answer["problems"] == ["paragraph 1 has no text"]
+
+
 async def test_unparseable_answers_fail_the_exchange(
     api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM
 ) -> None:

@@ -68,6 +68,7 @@ class Prompt:
     record_coverage: str | None
     events: dict[str, str] | None
     """Event ids the reader may cite, with their text; ``None`` without a record."""
+    question: str = ""
 
 
 def build_prompt(
@@ -115,7 +116,7 @@ def build_prompt(
     messages.append(ChatMessage(role="user", content=user))
     return Prompt(
         messages, coverage, rendered.coverage if rendered else None,
-        rendered.events if rendered else None,
+        rendered.events if rendered else None, question,
     )  # fmt: skip
 
 

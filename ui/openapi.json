@@ -5828,7 +5828,7 @@
       },
       "ReaderAnswer": {
         "additionalProperties": false,
-        "description": "The reader's final answer after verification.\n\n``coverage`` is the reader's own claim: the source answers the question,\nanswers part of it, or does not say. ``unstated`` names what the source\ndoes not say. ``grounded`` holds when every paragraph is grounded.\n``attempts`` counts model calls; a second attempt means the first failed\nverification and was repaired. ``source_coverage`` states how much of the\nsource the reader saw, and ``record_coverage`` how much of the bound run's\nrecord, so nothing is cut silently.",
+        "description": "The reader's final answer after verification.\n\n``coverage`` is the reader's own claim: the source answers the question,\nanswers part of it, or does not say. ``unstated`` names what the source\ndoes not say, and holds only refusals: no claims and no numbers beyond the\nquestion's. ``problems`` lists what the checks still found wrong in the kept\nattempt after the last repair, such as an ungrounded paragraph, a claim in\n``unstated``, an empty answer or a reply cut off at the token limit.\n``grounded`` holds when ``problems`` is empty and every paragraph is grounded.\n``attempts`` counts model calls; a second attempt means the first failed\nverification and was repaired. ``source_coverage`` states how much of the\nsource the reader saw, and ``record_coverage`` how much of the bound run's\nrecord, so nothing is cut silently.",
         "properties": {
           "attempts": {
             "minimum": 1.0,
@@ -5853,6 +5853,14 @@
               "$ref": "#/components/schemas/ReaderParagraph"
             },
             "title": "Paragraphs",
+            "type": "array"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
             "type": "array"
           },
           "record_coverage": {

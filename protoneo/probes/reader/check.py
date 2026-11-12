@@ -79,15 +79,25 @@ including years, counts and section, figure or table numbers, must appear in one
 paragraph's own quotes. Words in quotation marks must be copied exactly from a cited span.
 - coverage: "answered" when the evidence answers the whole question, "partial" when it \
 answers part of it, "not_stated" when it answers none of it (paragraphs may then be empty).
-- unstated: what the question asks that the evidence does not say, in a sentence or two; \
-empty when nothing is missing. A refusal belongs here, not in a paragraph."""
+- unstated: what the question asks that the evidence does not say, in a sentence or two, \
+each sentence a refusal such as "The source does not say ..." or "The supplied passages do \
+not establish ...". It holds no claims and no numbers beyond those in the question; anything \
+the evidence does say belongs in a cited paragraph. Empty only when coverage is "answered"."""
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$")
 _VALIDATOR = Draft202012Validator(ANSWER_SCHEMA)
 _RECORD = "record"
-# The same number, list-prefix and quotation patterns as protoneo/eval/reading.py.
+# The same refusal, number, list-prefix and quotation patterns as protoneo/eval/reading.py.
 _NUMBER = re.compile(r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
 _LIST_PREFIX = re.compile(r"^\s*\d+[.)]\s+", re.M)
+_REFUSAL = re.compile(
+    r"\b(?:does not (?:say|state|specify|report|provide|establish)|"
+    r"do not (?:say|state|specify|report|provide|establish)|"
+    r"not (?:stated|specified|reported|provided|established|available)|"
+    r"cannot (?:answer|determine|establish)|insufficient evidence)\b",
+    re.I,
+)
+_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[\"\u201c(]?[A-Z])")
 _DIRECT_QUOTE = re.compile(
     r""""([^"\n]+)"|\u201c([^\u201d\n]+)\u201d|\u2018([^\u2019\n]+)\u2019"""
     r"""|(?<!\w)'([^'\n]+)'(?!\w)|(?<!`)`([^`\n]+)`(?!`)"""
@@ -143,24 +153,60 @@ class Checked:
     unstated: str
     problems: list[str]
 
+    @property
+    def grounded(self) -> bool:
+        return not self.problems and all(p.grounded for p in self.paragraphs)
+
 
 def check_answer(
-    data: Mapping[str, Any], lookup: SpanLookup, record: Mapping[str, str] | None
+    data: Mapping[str, Any],
+    lookup: SpanLookup,
+    record: Mapping[str, str] | None,
+    question: str = "",
 ) -> Checked:
     """Verified paragraphs and the problems a repair attempt should fix.
 
     ``record`` maps the bound run's event ids to their text; ``None`` means the
-    conversation has no run, so event citations cannot verify.
+    conversation has no run, so event citations cannot verify. Numbers in
+    ``question`` may be repeated in ``unstated`` to name what is missing.
     """
     problems: list[str] = []
     paragraphs = [
         _paragraph(n, raw, lookup, record, problems)
         for n, raw in enumerate(data["paragraphs"], start=1)
     ]
-    coverage = str(data["coverage"])
+    coverage, unstated = str(data["coverage"]), " ".join(str(data["unstated"]).split())
     if coverage != "not_stated" and not paragraphs:
         problems.append(f'coverage is "{coverage}" but there are no paragraphs')
-    return Checked(paragraphs, coverage, str(data["unstated"]).strip(), problems)
+    _check_unstated(unstated, coverage, bool(paragraphs), question, problems)
+    return Checked(paragraphs, coverage, unstated, problems)
+
+
+def _check_unstated(
+    unstated: str, coverage: str, answered: bool, question: str, problems: list[str]
+) -> None:
+    """``unstated`` may only name what the evidence does not say: no claims, no new numbers."""
+    if not unstated:
+        if not answered:
+            problems.append(
+                'the answer is empty; say in unstated what the evidence does not say, for '
+                'example "The source does not say ..."'
+            )
+        elif coverage != "answered":
+            problems.append(f'coverage is "{coverage}" but unstated does not name what is missing')
+        return
+    numbers = number_gaps(unstated, [question])
+    if numbers:
+        problems.append(
+            f"unstated states {', '.join(numbers)}; unstated names only what the evidence does "
+            "not say, so leave numbers out of it or cite them in a paragraph"
+        )
+    for sentence in [s for s in _SENTENCE.split(unstated) if not _REFUSAL.search(s)][:3]:
+        problems.append(
+            f"unstated says {sentence[:80]!r}, which is not a statement of what the evidence "
+            'does not say; begin it "The source does not say" or move the claim into a cited '
+            "paragraph"
+        )
 
 
 def _paragraph(
@@ -197,7 +243,7 @@ def _paragraph(
             "contains those exact words; copy them exactly or drop the quotation marks"
         )
     grounded = (
-        bool(citations) and not numbers and not unquoted
+        bool(text) and bool(citations) and not numbers and not unquoted
         and all(c.status == "verified" for c in citations)
     )  # fmt: skip
     return ReaderParagraph(

@@ -10,7 +10,7 @@ import pytest
 from protoneo.core.reading import Anchor
 from protoneo.core.spec import Span
 from protoneo.eval.reading import ReadingCase, ReadingSample, score_answer
-from protoneo.probes.reader.check import check_answer, parse_answer
+from protoneo.probes.reader.check import Checked, check_answer, parse_answer
 from protoneo.probes.reader.prompt import load_rules, named_spans, question_text
 from protoneo.probes.reader.stream import ParagraphStream
 from protoneo.sources.verify import SpanLookup
@@ -130,9 +130,32 @@ def test_parse_rejects_contract_breaks() -> None:
     assert data is None and any("coverage" in p for p in problems)
     data, _ = parse_answer('{"paragraphs": [], "coverage": "answered", "unstated": ""}')
     assert data is not None
-    assert check_answer(data, SpanLookup(SPANS), None).problems == [
-        'coverage is "answered" but there are no paragraphs'
-    ]
+    problems = check_answer(data, SpanLookup(SPANS), None).problems
+    assert problems[0] == 'coverage is "answered" but there are no paragraphs'
+    assert problems[1].startswith("the answer is empty")
+
+
+def _refusal(unstated: str, question: str = "What is the latency on 16 nodes?") -> Checked:
+    data = {"paragraphs": [], "coverage": "not_stated", "unstated": unstated}
+    return check_answer(data, SpanLookup(SPANS), None, question)
+
+
+def test_unstated_holds_only_refusals() -> None:
+    clean = _refusal("The source does not say the latency on 16 nodes.")
+    assert clean.grounded and clean.problems == []
+    padded = _refusal(
+        "The source does not say the latency on 16 nodes. Throughput was 99999 ops/s."
+    )
+    assert not padded.grounded
+    joined = "\n".join(padded.problems)
+    assert "unstated states 99999" in joined and "'Throughput was 99999 ops/s.'" in joined
+    claim = _refusal("The source does not say. The system is clearly the fastest available.")
+    assert not claim.grounded
+
+
+def test_an_empty_refusal_is_not_grounded() -> None:
+    empty = _refusal("")
+    assert not empty.grounded and empty.problems[0].startswith("the answer is empty")
 
 
 def test_named_spans_prefer_captions_and_headings() -> None:
