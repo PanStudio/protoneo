@@ -62,13 +62,13 @@ function submitText(): void {
 </script>
 
 <template>
-  <section class="human" :aria-labelledby="`human-${turnId}`">
+  <section class="human pn-own--you" :aria-labelledby="`human-${turnId}`">
     <header>
-      <span class="dot" :style="{ background: color }" />
-      <h2 :id="`human-${turnId}`">Your turn as {{ who }}</h2>
+      <span class="dot" :style="{ background: color }" aria-hidden="true" />
+      <h2 :id="`human-${turnId}`">Waiting for you · {{ who }}</h2>
       <span class="pn-faint">{{ kind }}</span>
     </header>
-    <p v-if="task?.instructions" class="pn-read lead">{{ task.instructions }}</p>
+    <p v-if="task?.instructions" class="pn-prose lead">{{ task.instructions }}</p>
     <details v-if="task?.contract" class="contract">
       <summary>What the answer must contain</summary>
       <pre>{{ task.contract }}</pre>
@@ -112,10 +112,9 @@ function submitText(): void {
 .human {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px 20px;
-  border: 1px solid var(--pn-warn);
-  border-left-width: 3px;
+  gap: var(--pn-space-3);
+  padding: var(--pn-space-4) var(--pn-space-5) var(--pn-space-4) calc(var(--pn-rule-own) + var(--pn-space-4));
+  border: 1px solid var(--pn-border-strong);
   background: var(--pn-surface);
 }
 

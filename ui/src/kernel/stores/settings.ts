@@ -12,6 +12,7 @@ import type { LoadStatus } from './apps'
 export type LineupSummary = components['schemas']['LineupSummary']
 export type LoginStart = components['schemas']['LoginStart']
 export type LoginStatus = components['schemas']['LoginStatus']
+export type VlmTestResult = components['schemas']['VlmTestResult']
 
 export interface EndpointSetting {
   id: string
@@ -20,6 +21,11 @@ export interface EndpointSetting {
   type: string
   enabled: boolean
   location: string
+}
+
+export interface PdfOptionsSetting {
+  do_ocr: boolean
+  do_formula_enrichment: boolean
 }
 
 type Json = Record<string, unknown>
@@ -63,6 +69,18 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
+  function pdfOptions(): PdfOptionsSetting {
+    const p = (raw.value.pdf_options ?? {}) as Record<string, unknown>
+    return {
+      do_ocr: p.do_ocr === true,
+      do_formula_enrichment: p.do_formula_enrichment === true,
+    }
+  }
+
+  function testVlm(body: { url?: string | null; model?: string | null; prompt?: string | null } = {}): Promise<VlmTestResult> {
+    return api.post('/api/v1/settings/vlm/test', { body })
+  }
+
   function startLogin(provider: string): Promise<LoginStart> {
     return api.post('/api/v1/providers/login', { body: { provider } })
   }
@@ -79,5 +97,20 @@ export const useSettingsStore = defineStore('settings', () => {
     await api.post('/api/v1/providers/{name}/logout', { path: { name: provider } })
   }
 
-  return { raw, lineups, status, error, saving, load, save, endpoints, startLogin, completeLogin, loginStatus, logout }
+  return {
+    raw,
+    lineups,
+    status,
+    error,
+    saving,
+    load,
+    save,
+    endpoints,
+    pdfOptions,
+    testVlm,
+    startLogin,
+    completeLogin,
+    loginStatus,
+    logout,
+  }
 })

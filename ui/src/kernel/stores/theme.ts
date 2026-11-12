@@ -1,10 +1,20 @@
-// Theme preference: follow the system, or force light or dark. The choice is
-// stamped on <html data-theme> (theme.css reads it) and kept per browser.
+// Theme and scale preference: follow the system, or force light or dark, and
+// choose Compact (0.9), Default (1) or Large (1.15) UI scale. Choices are
+// stamped on <html> (theme.css reads them) and kept per browser.
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
+export type SizeChoice = 'compact' | 'default' | 'large'
+
 const KEY = 'protoneo.theme'
+const SIZE_KEY = 'protoneo.size'
+
+export const SIZE_SCALES: Readonly<Record<SizeChoice, number>> = {
+  compact: 0.9,
+  default: 1,
+  large: 1.15,
+}
 
 function readChoice(): ThemeChoice {
   try {
@@ -15,9 +25,23 @@ function readChoice(): ThemeChoice {
   }
 }
 
+function readSize(): SizeChoice {
+  try {
+    const v = window.localStorage.getItem(SIZE_KEY)
+    return v === 'compact' || v === 'large' ? v : 'default'
+  } catch {
+    return 'default'
+  }
+}
+
 export function applyTheme(choice: ThemeChoice, root: HTMLElement = document.documentElement): void {
   if (choice === 'system') root.removeAttribute('data-theme')
   else root.setAttribute('data-theme', choice)
+}
+
+export function applySize(size: SizeChoice, root: HTMLElement = document.documentElement): void {
+  if (size === 'default') root.style.removeProperty('--pn-scale')
+  else root.style.setProperty('--pn-scale', String(SIZE_SCALES[size]))
 }
 
 function systemDark(): boolean {
@@ -26,7 +50,10 @@ function systemDark(): boolean {
 
 export const useThemeStore = defineStore('theme', () => {
   const choice = ref<ThemeChoice>(readChoice())
+  const size = ref<SizeChoice>(readSize())
   applyTheme(choice.value)
+  applySize(size.value)
+
   watch(choice, (c) => {
     applyTheme(c)
     try {
@@ -34,6 +61,16 @@ export const useThemeStore = defineStore('theme', () => {
       else window.localStorage.setItem(KEY, c)
     } catch {
       // Storage can be unavailable (private mode); the choice still applies this session.
+    }
+  })
+
+  watch(size, (s) => {
+    applySize(s)
+    try {
+      if (s === 'default') window.localStorage.removeItem(SIZE_KEY)
+      else window.localStorage.setItem(SIZE_KEY, s)
+    } catch {
+      // Storage can be unavailable; the scale still applies this session.
     }
   })
 
@@ -46,5 +83,5 @@ export const useThemeStore = defineStore('theme', () => {
     choice.value = isDark() ? 'light' : 'dark'
   }
 
-  return { choice, toggle, isDark }
+  return { choice, size, toggle, isDark }
 })

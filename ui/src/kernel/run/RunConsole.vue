@@ -18,6 +18,8 @@ import StanceChart from './StanceChart.vue'
 import Timeline from './Timeline.vue'
 import EventCard from '../record/EventCard.vue'
 import { provideRecord } from '../record/context'
+import PEmpty from '../ui/PEmpty.vue'
+import POwn from '../ui/POwn.vue'
 import PStatus from '../ui/PStatus.vue'
 import { formatDuration, formatTokens } from '../ui/status'
 import { phaseRanges, speakingNow } from './speaking'
@@ -79,6 +81,22 @@ const phaseNow = computed(() => {
 const usage = computed(() => s.value.run?.usage ?? {})
 const tokens = computed(() => Number(usage.value.total_tokens))
 const wall = computed(() => Number(usage.value.wall_seconds))
+const completedNote = computed(() => {
+  if (s.value.runStatus !== 'completed') return ''
+  const raw = s.value.feed.stopReason ?? s.value.run?.stopReason
+  return raw ? stopReasonText(raw).replace(/^Completed\.\s*/, '').trim() : ''
+})
+const peopleStatusLabel = computed(() => {
+  const st = s.value.runStatus
+  if (st === 'awaiting_human') return 'Waiting for you'
+  if (st === 'paused') return 'Paused by you'
+  if (st === 'failed') {
+    const why = s.value.run?.error || stopReasonText(s.value.feed.stopReason ?? s.value.run?.stopReason) || 'failed'
+    return `Stopped: ${why.replace(/\.$/, '')}`
+  }
+  if (st === 'cancelled') return 'Stopped: cancelled by you'
+  return undefined
+})
 
 provideRecord({
   event: (id) => eventsById.value[id] ?? null,
@@ -126,20 +144,22 @@ function selectEvent(eventId: string): void {
 
 <template>
   <div class="console">
-    <p v-if="s.status === 'error' && !s.run" class="pn-error">Could not load run {{ runId }}: {{ s.error?.message }}</p>
+    <PEmpty v-if="s.status === 'error' && !s.run" :title="`Could not load run ${runId}`" tone="bad">
+      {{ s.error?.message }}
+    </PEmpty>
 
     <header class="strip">
-      <PStatus :status="s.runStatus" />
-      <span v-if="phaseNow" class="phase">{{ phaseNow.name }} · step {{ phaseNow.index }} of {{ phaseNow.total }}</span>
-      <span v-if="Number.isFinite(wall) && wall > 0" class="pn-mono pn-faint">{{ formatDuration(wall) }}</span>
-      <span v-if="Number.isFinite(tokens) && tokens > 0" class="pn-mono pn-faint">{{ formatTokens(tokens) }} tokens</span>
+      <PStatus :status="s.runStatus" :label="peopleStatusLabel" />
+      <span v-if="phaseNow" class="phase pn-num">{{ phaseNow.name }} · step {{ phaseNow.index }} of {{ phaseNow.total }}</span>
+      <span v-if="Number.isFinite(wall) && wall > 0" class="pn-mono pn-faint pn-num">{{ formatDuration(wall) }}</span>
+      <span v-if="Number.isFinite(tokens) && tokens > 0" class="pn-mono pn-faint pn-num">{{ formatTokens(tokens) }} tokens</span>
       <span v-if="live && !s.isTerminal" class="conn" :data-state="s.connection">{{ s.connection === 'open' ? 'Live' : s.connection }}</span>
-      <span v-if="s.isTerminal && (s.feed.stopReason ?? s.run?.stopReason)" class="pn-faint">{{ stopReasonText(s.feed.stopReason ?? s.run?.stopReason) }}</span>
+      <span v-if="completedNote" class="pn-faint">{{ completedNote }}</span>
       <span class="grow" />
       <RunControls v-if="controls" :status="s.runStatus" :pending="s.pendingAction" @action="act" />
     </header>
-    <p v-if="s.run?.error" class="pn-error">{{ s.run.error }}</p>
-    <p v-if="s.actionError" class="pn-error" role="alert">{{ s.actionError.message }}</p>
+    <PEmpty v-if="s.run?.error" title="Stopped" tone="bad">{{ s.run.error }}</PEmpty>
+    <PEmpty v-if="s.actionError" title="Action failed" tone="bad">{{ s.actionError.message }}</PEmpty>
 
     <HumanTurnPanel
       v-for="turn in humanTurns"
@@ -157,18 +177,20 @@ function selectEvent(eventId: string): void {
     <div class="grid">
       <StepRail class="rail" :steps="s.steps" :roster="people" :ledger="s.ledger" :selected="detail.turnId" @open="openTurn" />
       <div class="main">
-        <section v-if="now && !waitingIds.has(now.turnId)" class="now" aria-label="Speaking now">
-          <div class="who">
-            <span class="dot" :style="{ background: people.color(now.participantId) }" />
-            <b :style="{ color: people.color(now.participantId) }">{{ people.label(now.participantId) }}</b>
-            <span class="pn-faint">{{ now.kind }} · {{ now.phase }}</span>
-          </div>
-          <p v-if="!now.addressed.length" class="pn-muted why">No open challenge is addressed to this panelist; this is their scheduled turn.</p>
+        <POwn
+          v-if="now && !waitingIds.has(now.turnId)"
+          by="panel"
+          :label="people.label(now.participantId)"
+          :meta="`${now.kind} · ${now.phase}`"
+          class="now"
+          aria-label="Speaking now"
+        >
+          <p v-if="!now.addressed.length" class="pn-muted why">No open challenge is addressed to this seat; this is its scheduled turn.</p>
           <template v-else>
-            <p class="pn-muted why">Answering {{ now.addressed.length }} open {{ now.addressed.length === 1 ? 'item' : 'items' }} addressed to them:</p>
+            <p class="pn-muted why">Answering <span class="pn-num">{{ now.addressed.length }}</span> open {{ now.addressed.length === 1 ? 'item' : 'items' }}:</p>
             <EventCard v-for="e in now.addressed.slice(0, 2)" :key="e.eventId" :entry="e" compact class="asked" />
           </template>
-        </section>
+        </POwn>
         <TurnDetailPanel
           v-if="detail.turnId"
           :detail="s.turnDetails[detail.turnId] ?? null"
@@ -282,24 +304,9 @@ function selectEvent(eventId: string): void {
 }
 
 .now {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 18px 20px;
-  border: 1px solid var(--pn-accent);
+  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-3) calc(var(--pn-rule-own) + var(--pn-space-3));
+  border: 1px solid var(--pn-border);
   background: var(--pn-surface);
-}
-
-.now .who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
 }
 
 .why {
@@ -307,7 +314,8 @@ function selectEvent(eventId: string): void {
 }
 
 .asked {
-  padding-left: 12px;
+  margin-top: var(--pn-space-2);
+  padding-left: var(--pn-space-3);
   border-left: 2px solid var(--pn-border);
 }
 

@@ -74,13 +74,24 @@ ol {
 }
 
 ol > li {
-  padding: 8px 10px;
-  border-left: 2px solid var(--pn-accent);
+  padding: 8px 10px 8px calc(var(--pn-rule-own) + 10px);
   background: var(--pn-surface-muted);
 }
 
+ol > li:not(.failed) {
+  position: relative;
+}
+
+ol > li:not(.failed)::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--pn-rule-own);
+  background: var(--pn-hatch);
+}
+
 ol > li.failed {
-  border-left-color: var(--pn-danger);
+  border-left: var(--pn-rule-own) solid var(--pn-danger);
 }
 
 .req {

@@ -80,8 +80,8 @@ onMounted(() => void open())
 .pad { padding: 16px; }
 .entries { max-height: 310px; overflow: auto; }
 .entry { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; width: 100%; align-items: center; gap: 8px; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--pn-border); background: transparent; color: var(--pn-text); text-align: left; cursor: pointer; font: inherit; }
-.entry:hover, .entry.selected { background: var(--pn-accent-soft); }
-.entry.selected { box-shadow: inset 3px 0 var(--pn-accent); }
+.entry:hover { background: var(--pn-surface-muted); }
+.entry.selected { background: var(--pn-surface-muted); box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you); font-weight: 500; }
 .entry span:nth-child(2) { overflow-wrap: anywhere; }
 .entry small { color: var(--pn-text-faint); font-size: var(--pn-text-xs); }
 .symbol { color: var(--pn-accent); }

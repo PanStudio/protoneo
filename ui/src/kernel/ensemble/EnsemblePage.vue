@@ -120,11 +120,13 @@ const tokens = (runId: string) => {
         <h2 id="ens-runs">Panels</h2>
         <ol class="runs">
           <li v-for="(id, i) in runIds" :key="id" :class="{ off: failed.has(id) }">
-            <span class="n">P{{ i + 1 }}</span>
+            <span class="n pn-mono">P{{ i + 1 }}</span>
             <RouterLink :to="{ name: 'run', params: { runId: id } }" class="pn-mono">{{ id }}</RouterLink>
-            <PStatus :status="s.runs[id]?.status" />
-            <span v-if="tokens(id)" class="pn-faint pn-mono">{{ tokens(id) }} tokens</span>
-            <span v-if="s.runs[id]?.error" class="pn-error err">{{ s.runs[id]!.error }}</span>
+            <PStatus
+              :status="s.runs[id]?.status"
+              :label="s.runs[id]?.status === 'failed' ? `Stopped: ${s.runs[id]?.error || 'panel failed'}` : undefined"
+            />
+            <span v-if="tokens(id)" class="pn-faint pn-mono pn-num">{{ tokens(id) }} tokens</span>
           </li>
         </ol>
       </section>
@@ -151,19 +153,26 @@ const tokens = (runId: string) => {
 .flags li {
   padding: 10px 14px;
   border: 1px solid var(--pn-border);
-  border-left-width: 3px;
+  border-left-width: var(--pn-rule-own);
+  color: var(--pn-text);
   font-size: var(--pn-text-sm);
 }
 
 .flags li[data-tone='signal'] {
-  border-color: var(--pn-signal);
+  border-left-color: var(--pn-signal);
   background: var(--pn-signal-soft);
+}
+
+.flags li[data-tone='signal'] b {
   color: var(--pn-signal);
 }
 
 .flags li[data-tone='bad'] {
-  border-color: var(--pn-danger);
+  border-left-color: var(--pn-danger);
   background: var(--pn-danger-soft);
+}
+
+.flags li[data-tone='bad'] b {
   color: var(--pn-danger);
 }
 

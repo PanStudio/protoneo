@@ -34,6 +34,14 @@ const labels = computed(() => optionLabels(s.value.run?.meta ?? {}))
 const people = computed(() => makeRoster(s.value.participants))
 const eventsById = computed(() => Object.fromEntries(s.value.ledger.map((e) => [e.eventId, e])))
 const finished = computed(() => s.value.runStatus === 'completed')
+const peopleStatusLabel = computed(() => {
+  const st = s.value.runStatus
+  if (st === 'awaiting_human') return 'Waiting for you'
+  if (st === 'paused') return 'Paused by you'
+  if (st === 'failed') return `Stopped: ${s.value.run?.error || 'failed'}`
+  if (st === 'cancelled') return 'Stopped: cancelled by you'
+  return undefined
+})
 const tab = ref(finished.value ? 'record' : 'deliberation')
 const tabs = computed(() => [
   { id: 'deliberation', label: 'Deliberation' },
@@ -61,7 +69,7 @@ provideRecord({
 <template>
   <PPage :crumbs="[{ label: 'Decisions', to: '/decision' }]" :title="s.run?.title || runId" wide>
     <template #meta>
-      <PStatus :status="s.runStatus" />
+      <PStatus :status="s.runStatus" :label="peopleStatusLabel" />
       <span v-for="(label, id) in labels" :key="id" class="opt"><b class="pn-mono">{{ id }}</b> {{ label }}</span>
       <span class="pn-mono pn-faint">{{ runId }}</span>
     </template>
@@ -76,8 +84,9 @@ provideRecord({
 </template>
 
 <style scoped>
-.opt {
-  font-size: 13px;
+.opt,
+.pn-mono {
+  font-size: var(--pn-text-xs);
 }
 
 .opt b {

@@ -9,6 +9,8 @@ import { rememberedLayers, saveLayers, type SourceLayer, type SpanMark } from '.
 import SourceSearch from './SourceSearch.vue'
 import SourceSurface from './SourceSurface.vue'
 
+import PStatus from '../ui/PStatus.vue'
+
 const LAYER_KEY = 'protoneo.source.layers'
 
 const props = defineProps<{ sourceId: string; focusSpanId: string | null }>()
@@ -42,10 +44,15 @@ watch(() => props.focusSpanId, (s) => (focus.value = s))
 </script>
 
 <template>
-  <PPage class="source-page" :crumbs="[{ label: 'Sources', to: '/sources' }]" flush wide>
+  <PPage class="source-page" :crumbs="[{ label: 'Sources', to: '/sources' }]" flush wide compact>
     <template #title><h1 class="name">{{ store.source?.title ?? 'Source' }}</h1></template>
     <template #meta>
-      <span v-if="store.source">{{ store.spans.length }} spans</span>
+      <PStatus
+        v-if="store.source"
+        :status="store.source.status"
+        :label="store.source.status === 'failed' ? `Stopped: ${store.source.error || 'parse failed'}` : undefined"
+      />
+      <span v-if="store.source" class="pn-num">{{ store.spans.length }} spans</span>
       <span class="pn-faint id">{{ sourceId }}</span>
     </template>
     <SourceSurface

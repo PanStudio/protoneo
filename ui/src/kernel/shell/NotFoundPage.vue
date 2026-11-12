@@ -1,25 +1,16 @@
+<script setup lang="ts">
+import PButton from '../ui/PButton.vue'
+import PEmpty from '../ui/PEmpty.vue'
+import PPage from '../ui/PPage.vue'
+</script>
+
 <template>
-  <section class="not-found">
-    <h1>Page not found</h1>
-    <p>
-      No page matches this address. <RouterLink to="/">Go to the start page</RouterLink>.
-    </p>
-  </section>
+  <PPage title="Page not found">
+    <PEmpty title="No page matches this address">
+      Check the URL or return to the home page.
+      <template #actions>
+        <PButton variant="primary" to="/">Open home</PButton>
+      </template>
+    </PEmpty>
+  </PPage>
 </template>
-
-<style scoped>
-.not-found {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-3);
-}
-
-h1 {
-  font-size: 18px;
-}
-
-p {
-  margin: 0;
-  color: var(--pn-text-muted);
-}
-</style>

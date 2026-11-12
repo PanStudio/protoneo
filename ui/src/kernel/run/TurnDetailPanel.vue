@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Full record of one turn: models, output, prompt and transcript.
+import POwn from '../ui/POwn.vue'
 import type { TurnDetail } from './adapters'
 import { formatMs, statusLabel, statusTone, type Roster } from './display'
 import ToolCallList from './ToolCallList.vue'
@@ -22,25 +23,29 @@ function show(value: unknown): string {
     <p v-if="loading" class="pn-muted">Loading turn.</p>
     <p v-else-if="error" class="pn-error">{{ error }}</p>
     <template v-else-if="detail">
-      <dl class="facts">
-        <dt>Participant</dt>
-        <dd>{{ roster.label(detail.participantId) }}</dd>
-        <dt>Turn</dt>
-        <dd class="mono">{{ detail.turnId }}</dd>
-        <dt>Status</dt>
-        <dd><span class="pn-badge" :data-tone="statusTone(detail.status)">{{ statusLabel(detail.status) }}</span></dd>
-        <dt>Model</dt>
-        <dd>
-          {{ detail.modelServed ?? detail.modelRequested ?? 'none' }}
-          <span v-if="detail.modelServed && detail.modelRequested && detail.modelServed !== detail.modelRequested" class="pn-error">
-            (requested {{ detail.modelRequested }})
-          </span>
-        </dd>
-        <dt v-if="detail.latencyMs !== null">Latency</dt>
-        <dd v-if="detail.latencyMs !== null">{{ formatMs(detail.latencyMs) }}</dd>
-        <dt>Attempts</dt>
-        <dd>{{ detail.attempts }}</dd>
-      </dl>
+      <POwn
+        :by="roster.human?.(detail.participantId) ? 'you' : 'panel'"
+        :label="roster.label(detail.participantId)"
+        :meta="detail.modelServed ?? detail.modelRequested ?? detail.turnId"
+      >
+        <dl class="facts">
+          <dt>Turn</dt>
+          <dd class="mono">{{ detail.turnId }}</dd>
+          <dt>State</dt>
+          <dd><span class="pn-badge" :data-tone="statusTone(detail.status)">{{ statusLabel(detail.status) }}</span></dd>
+          <dt>Model</dt>
+          <dd class="mono">
+            {{ detail.modelServed ?? detail.modelRequested ?? 'none' }}
+            <span v-if="detail.modelServed && detail.modelRequested && detail.modelServed !== detail.modelRequested" class="pn-error">
+              (requested {{ detail.modelRequested }})
+            </span>
+          </dd>
+          <dt v-if="detail.latencyMs !== null">Latency</dt>
+          <dd v-if="detail.latencyMs !== null" class="mono">{{ formatMs(detail.latencyMs) }}</dd>
+          <dt>Attempts</dt>
+          <dd class="pn-num">{{ detail.attempts }}</dd>
+        </dl>
+      </POwn>
       <section v-if="detail.violations.length || detail.error" class="why" role="alert">
         <b>Why this turn was rejected</b>
         <ul>

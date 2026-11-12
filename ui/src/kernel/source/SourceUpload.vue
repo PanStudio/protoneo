@@ -5,6 +5,7 @@ import { ref } from 'vue'
 import { ApiError } from '../api/problem'
 import { ACCEPTED_EXTENSIONS, isAccepted, useSourcesStore } from '../stores/sources'
 import PIcon from '../ui/PIcon.vue'
+import PProgress from '../ui/PProgress.vue'
 import PStatus from '../ui/PStatus.vue'
 import type { SourceInfo } from './adapters'
 
@@ -77,10 +78,19 @@ function onDrop(e: DragEvent): void {
     <ul v-if="items.length" class="files">
       <li v-for="i in items" :key="i.key" class="file">
         <span class="name">{{ i.source?.title || i.name }}</span>
-        <span class="pn-faint size">{{ size(i.size) }}</span>
-        <PStatus v-if="i.problem" status="failed" label="Failed" />
+        <span class="pn-faint pn-mono size">{{ size(i.size) }}</span>
+        <PStatus v-if="i.problem" status="failed" label="Stopped" />
         <PStatus v-else-if="!i.source" status="running" label="Uploading" />
-        <PStatus v-else :status="i.source.status === 'ready' ? 'ready' : i.source.status === 'failed' ? 'failed' : 'parsing'" :label="i.source.status === 'ready' ? 'Parsed' : i.source.status === 'failed' ? 'Failed' : 'Parsing'" />
+        <PStatus
+          v-else
+          :status="i.source.status === 'ready' ? 'ready' : i.source.status === 'failed' ? 'failed' : 'parsing'"
+          :label="i.source.status === 'ready' ? 'Ready' : i.source.status === 'failed' ? 'Stopped' : 'Reading document'"
+        />
+        <PProgress
+          v-if="!i.problem && (!i.source || (i.source.status !== 'ready' && i.source.status !== 'failed'))"
+          class="prog"
+          :label="!i.source ? 'Uploading file' : 'Reading pages and figures'"
+        />
         <p v-if="i.problem" class="problem" role="alert">{{ i.problem }}</p>
       </li>
     </ul>
@@ -158,8 +168,12 @@ function onDrop(e: DragEvent): void {
   font-weight: 500;
 }
 
-.problem {
+.problem,
+.prog {
   grid-column: 1 / -1;
+}
+
+.problem {
   color: var(--pn-danger);
 }
 </style>

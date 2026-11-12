@@ -90,11 +90,11 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <section class="pn-panel" aria-labelledby="intervention-heading">
+  <section class="pn-panel pn-own--you" aria-labelledby="intervention-heading">
     <h2 id="intervention-heading">Intervene</h2>
     <p v-if="!enabled" class="pn-muted">Interventions are turned off for this view.</p>
     <p v-else-if="!speakers.length" class="pn-muted">
-      This run has no human chair, so it takes no interventions. A run accepts them when its spec includes a human participant, ideally with the chair role.
+      This run has no human chair, so it takes no interventions. A run accepts them when its spec includes a human seat.
     </p>
     <form v-else class="box" @submit.prevent="submit">
       <div class="row">
@@ -104,7 +104,7 @@ async function submit(): Promise<void> {
             <option v-for="p in speakers" :key="p.participantId" :value="p.participantId">{{ p.role }}</option>
           </select>
         </label>
-        <span v-else class="pn-faint">Speaking as {{ speakers[0]!.role }}</span>
+        <span v-else class="pn-faint">Yours · speaking as {{ speakers[0]!.role }}</span>
       </div>
       <div class="kinds" role="radiogroup" aria-label="Kind">
         <label v-for="k in KINDS" :key="k.id" :class="{ on: kind === k.id }">
@@ -127,7 +127,8 @@ async function submit(): Promise<void> {
           <li v-for="e in candidates" :key="e.eventId">
             <button type="button" class="pick" @click="targets = [...targets, e.eventId]">
               <span class="pn-mono">{{ e.eventId }}</span>
-              <b :style="{ color: roster.color(e.speaker) }">{{ roster.short(e.speaker) }}</b>
+              <span class="pn-dot" :style="{ background: roster.color(e.speaker) }" aria-hidden="true" />
+              <b>{{ roster.short(e.speaker) }}</b>
               <span class="pn-faint">{{ e.kind }}</span>
               <span class="t">{{ clip(e.text) }}</span>
             </button>
@@ -141,7 +142,8 @@ async function submit(): Promise<void> {
         <legend>Address to (optional)</legend>
         <label v-for="p in addressable" :key="p.participantId">
           <input v-model="addressedTo" type="checkbox" :value="p.participantId" />
-          <span :style="{ color: roster.color(p.participantId) }">{{ p.role }}</span>
+          <span class="pn-dot" :style="{ background: roster.color(p.participantId) }" aria-hidden="true" />
+          <span>{{ p.role }}</span>
         </label>
       </fieldset>
 
@@ -274,6 +276,7 @@ textarea {
 
 .pick {
   display: flex;
+  align-items: center;
   gap: 6px;
   width: 100%;
   padding: 4px 2px;
@@ -300,8 +303,14 @@ textarea {
 .to {
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 6px 14px;
   font-size: 13px;
+}
+
+.to label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .actions {

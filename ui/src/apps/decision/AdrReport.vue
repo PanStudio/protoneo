@@ -5,8 +5,8 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../../kernel/api/problem'
 import EventCard from '../../kernel/record/EventCard.vue'
+import PCite from '../../kernel/record/PCite.vue'
 import RecordProse from '../../kernel/record/RecordProse.vue'
-import VerifyMark from '../../kernel/record/VerifyMark.vue'
 import { toReport, type Report } from '../../kernel/report/adapters'
 import type { LedgerCitation, LedgerEntry } from '../../kernel/run/adapters'
 import type { Roster } from '../../kernel/run/display'
@@ -14,6 +14,8 @@ import { useKernelServices } from '../../kernel/services'
 import { useReportStore } from '../../kernel/stores/report'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import POwn from '../../kernel/ui/POwn.vue'
+import PProgress from '../../kernel/ui/PProgress.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import { formatWhen } from '../../kernel/ui/status'
 import AdrDecisions from './AdrDecisions.vue'
@@ -102,36 +104,43 @@ const rate = computed(() => {
 
 <template>
   <div class="adr">
-    <PEmpty v-if="!finished" title="The record is written once the panel has decided" icon="document">
-      Follow the deliberation meanwhile. The report needs a finished run.
+    <PEmpty v-if="!finished" title="The record is written once the panel has decided">
+      Follow the deliberation meanwhile. The report requires a finished run.
     </PEmpty>
     <PSkeleton v-else-if="!checked" :lines="6" />
-    <PEmpty v-else-if="!latest && !building" title="No decision record yet" icon="document">
+    <PEmpty v-else-if="!latest && !building" title="No decision record yet">
       The writer drafts the prose; decisions, distributions and the cost list are copied from the ledger.
-      <template #actions><PButton variant="primary" size="sm" @click="build">Write the decision record</PButton></template>
+      <template #actions><PButton variant="primary" @click="build">Write decision record</PButton></template>
     </PEmpty>
-    <div v-else-if="building || latest?.status === 'building' || !store" class="pn-muted" role="status">Writing the decision record.</div>
+    <PProgress v-else-if="building || latest?.status === 'building' || !store" label="Writing decision record" />
     <PSkeleton v-else-if="!report" :lines="8" />
     <article v-else class="doc">
       <header class="head">
         <span class="pn-faint">Written {{ formatWhen(report.createdAt) }}</span>
-        <span v-if="rate !== null" class="pn-faint">{{ Math.round(rate * 100) }}% of citations verified</span>
+        <span v-if="rate !== null" class="pn-faint pn-num">{{ Math.round(rate * 100) }}% of quotes match</span>
         <span class="grow" />
-        <PButton size="sm" :href="store!.exportUrl('markdown')">Markdown</PButton>
-        <PButton size="sm" :href="store!.exportUrl('json')">JSON</PButton>
-        <PButton size="sm" variant="ghost" @click="build">Rewrite</PButton>
+        <PButton size="sm" :href="store!.exportUrl('markdown')">Export Markdown</PButton>
+        <PButton size="sm" :href="store!.exportUrl('json')">Export JSON</PButton>
+        <PButton size="sm" variant="ghost" @click="build">Rewrite record</PButton>
       </header>
 
       <AdrDecisions :structured="report.structured" :labels="labels" :roster="roster" />
 
       <section v-for="sec in report.sections" :key="sec.sectionId" class="sec">
-        <h2>{{ sec.title }}</h2>
+        <h2 class="pn-section-rule">{{ sec.title }}</h2>
         <p v-if="sec.error" class="pn-error">{{ sec.error }}</p>
-        <RecordProse v-else :text="sec.bodyMd" />
+        <POwn v-else by="panel" label="Panel draft">
+          <RecordProse :text="sec.bodyMd" />
+        </POwn>
         <ul v-if="sec.citations.length" class="quotes">
           <li v-for="(c, i) in sec.citations" :key="i">
-            <VerifyMark :status="c.status" />
-            <button type="button" class="quote" :disabled="!c.spanId" @click="emit('citation', c)">“{{ c.quote }}”</button>
+            <PCite
+              :quote="c.quote"
+              :status="c.status"
+              :span="c.spanId ? `s:${c.spanId.split(':').pop()}` : null"
+              :citation="c"
+              @open="emit('citation', c)"
+            />
           </li>
         </ul>
         <template v-if="sec.sectionId === 'costs' && lists.costs.length">
@@ -156,13 +165,13 @@ const rate = computed(() => {
 .adr {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--pn-space-4);
 }
 
 .doc {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: var(--pn-space-6);
   max-width: 920px;
 }
 
@@ -171,7 +180,7 @@ const rate = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  font-size: 13px;
+  font-size: var(--pn-text-xs);
 }
 
 .grow {
@@ -181,17 +190,15 @@ const rate = computed(() => {
 .sec {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--pn-space-3);
 }
 
 .sec h2 {
   font-size: var(--pn-text-lg);
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--pn-border-strong);
 }
 
 .sec h3 {
-  font-size: 13px;
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 
@@ -202,36 +209,15 @@ const rate = computed(() => {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-}
-
-.quotes li {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-}
-
-.quote {
-  border: 0;
-  padding: 0;
-  background: none;
-  color: var(--pn-text);
-  font-family: var(--pn-font-read);
-  font-style: italic;
-  text-align: left;
-  cursor: pointer;
-}
-
-.quote:hover:not(:disabled) {
-  color: var(--pn-accent);
+  gap: var(--pn-space-2);
+  font-size: var(--pn-text-xs);
 }
 
 .cruxes li {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
-  padding-left: 10px;
+  padding-left: var(--pn-space-3);
   border-left: 3px solid var(--pn-signal);
 }
 </style>

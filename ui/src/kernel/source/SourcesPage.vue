@@ -25,44 +25,56 @@ onMounted(() => void sources.load())
 <template>
   <PPage title="Sources">
     <template #meta>Every document parsed on this server. Files stay in the local artifact store.</template>
-    <template #actions>
+    <template #primary>
       <PButton :variant="uploading ? 'secondary' : 'primary'" :icon="uploading ? 'close' : 'upload'" @click="uploading = !uploading">
-        {{ uploading ? 'Close upload' : 'Upload' }}
+        {{ uploading ? 'Close upload' : 'Upload documents' }}
       </PButton>
     </template>
     <SourceUpload v-if="uploading" class="up" />
     <input v-if="sources.items.length > 6" v-model="q" class="pn-input filter" type="search" placeholder="Filter by title" aria-label="Filter by title" />
-    <PEmpty v-if="sources.status === 'error'" title="Could not list sources" tone="bad" icon="alert">{{ sources.error?.message }}</PEmpty>
+    <PEmpty v-if="sources.status === 'error'" title="Could not list sources" tone="bad">{{ sources.error?.message }}</PEmpty>
     <PSkeleton v-else-if="sources.status === 'loading' && !sources.items.length" :lines="5" />
-    <PEmpty v-else-if="!sources.items.length" title="No sources yet" icon="source">Upload a PDF, Markdown, text or LaTeX file to parse it into citable spans.</PEmpty>
-    <div v-else class="pn-scroll-x">
-      <table class="pn-table">
-        <thead><tr><th>Title</th><th>Kind</th><th>Parser</th><th>State</th><th class="r">Added</th></tr></thead>
-        <tbody>
-          <tr v-for="s in rows" :key="s.sourceId" class="is-link" @click="router.push({ name: 'source', params: { sourceId: s.sourceId } })">
-            <td class="t">
+    <PEmpty v-else-if="!sources.items.length" title="No sources yet">
+      Upload a PDF, Markdown, text or LaTeX file to parse it into citable spans.
+    </PEmpty>
+    <table v-else class="pn-table pn-table--stack">
+      <thead>
+        <tr>
+          <th scope="col">Title</th>
+          <th scope="col">Kind</th>
+          <th scope="col">Parser</th>
+          <th scope="col">State</th>
+          <th scope="col" class="r">Added</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="s in rows" :key="s.sourceId" class="is-link" @click="router.push({ name: 'source', params: { sourceId: s.sourceId } })">
+          <td data-label="Title">
+            <div class="t">
               <RouterLink :to="{ name: 'source', params: { sourceId: s.sourceId } }" @click.stop>{{ s.title }}</RouterLink>
               <span v-if="s.error" class="err">{{ s.error }}</span>
-            </td>
-            <td>{{ KIND[s.kind] ?? (s.kind || s.mime) }}</td>
-            <td class="pn-faint">{{ s.parser }}</td>
-            <td><PStatus :status="s.status" /></td>
-            <td class="r pn-faint">{{ formatWhen(s.createdAt) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+            </div>
+          </td>
+          <td data-label="Kind">{{ KIND[s.kind] ?? (s.kind || s.mime) }}</td>
+          <td data-label="Parser" class="pn-faint">{{ s.parser }}</td>
+          <td data-label="State">
+            <PStatus :status="s.status" :label="s.status === 'failed' ? `Stopped: ${s.error || 'parse failed'}` : undefined" />
+          </td>
+          <td data-label="Added" class="r pn-faint">{{ formatWhen(s.createdAt) }}</td>
+        </tr>
+      </tbody>
+    </table>
   </PPage>
 </template>
 
 <style scoped>
 .up {
-  margin-bottom: 20px;
+  margin-bottom: var(--pn-space-5);
 }
 
 .filter {
   max-width: 320px;
-  margin-bottom: 12px;
+  margin-bottom: var(--pn-space-3);
 }
 
 .t {
@@ -73,6 +85,7 @@ onMounted(() => void sources.load())
 .t a {
   color: var(--pn-text);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .err {
@@ -82,5 +95,13 @@ onMounted(() => void sources.load())
 
 .r {
   text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .r {
+    text-align: left;
+    white-space: normal;
+  }
 }
 </style>

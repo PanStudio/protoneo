@@ -8,6 +8,7 @@ import type { SourceInfo } from '../../kernel/source/adapters'
 import SourceUpload from '../../kernel/source/SourceUpload.vue'
 import { useSourcesStore } from '../../kernel/stores/sources'
 import PButton from '../../kernel/ui/PButton.vue'
+import POwn from '../../kernel/ui/POwn.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import { formatWhen } from '../../kernel/ui/status'
 import { checkOptions, type OptionDraft } from './api'
@@ -110,8 +111,7 @@ async function start(): Promise<void> {
         </section>
       </div>
       <aside class="summary">
-        <div class="card">
-          <span class="pn-label">Summary</span>
+        <POwn by="you" label="Yours · decision setup" class="card">
           <label class="f">
             <span>Title</span>
             <input v-model="title" class="pn-input" :placeholder="chosen?.title ?? 'The record title'" />
@@ -120,9 +120,9 @@ async function start(): Promise<void> {
             <dt>Record</dt>
             <dd>{{ chosen?.title ?? 'None chosen' }}</dd>
             <dt>Options</dt>
-            <dd>{{ options.filter((o) => o.optionId.trim()).map((o) => o.optionId.trim()).join(', ') || 'None' }}</dd>
+            <dd class="pn-mono">{{ options.filter((o) => o.optionId.trim()).map((o) => o.optionId.trim()).join(', ') || 'None' }}</dd>
             <dt>Panel</dt>
-            <dd v-if="program">{{ seats }} seats: {{ program.assessors.length }} assessors, {{ options.length }} advocates, 1 judge</dd>
+            <dd v-if="program" class="pn-num">{{ seats }} seats: {{ program.assessors.length }} assessors, {{ options.length }} advocates, 1 judge</dd>
             <dd v-else class="pn-faint">Choose a program</dd>
           </dl>
           <div v-if="failure" class="fail" role="alert">
@@ -131,8 +131,10 @@ async function start(): Promise<void> {
               <li v-for="(d, i) in failure.details" :key="i">{{ d }}</li>
             </ul>
           </div>
-          <PButton variant="primary" size="lg" icon="play" :disabled="!canLaunch" :loading="launching" @click="start">Start decision</PButton>
-        </div>
+          <PButton variant="primary" size="lg" icon="play" :disabled="!canLaunch" :loading="launching" @click="start">
+            Start decision
+          </PButton>
+        </POwn>
       </aside>
     </div>
   </PPage>
@@ -227,12 +229,15 @@ h2 {
 }
 
 .card {
+  padding: var(--pn-space-4) var(--pn-space-4) var(--pn-space-4) calc(var(--pn-rule-own) + var(--pn-space-3));
+  border: 1px solid var(--pn-border);
+  background: var(--pn-surface);
+}
+
+.card :deep(.body) {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 18px;
-  border: 1px solid var(--pn-border);
-  background: var(--pn-surface);
 }
 
 .f {
@@ -257,6 +262,10 @@ dt {
 dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.pn-mono {
+  font-size: var(--pn-text-xs);
 }
 
 .fail {

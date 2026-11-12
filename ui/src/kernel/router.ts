@@ -1,3 +1,4 @@
+import { getActivePinia } from 'pinia'
 import {
   createRouter,
   createWebHistory,
@@ -6,7 +7,9 @@ import {
   type RouterHistory,
 } from 'vue-router'
 import { TOKEN_PARAM } from './api/auth'
+import { hasVisitedSetup, isNothingConfigured, markSetupVisited } from './setup/setup'
 import type { AppRegistry } from './shell/registry'
+import { useSystemStore } from './stores/system'
 
 export const UNAUTHORIZED_ROUTE = 'unauthorized'
 
@@ -17,6 +20,7 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
       component: () => import('./shell/ShellLayout.vue'),
       children: [
         { path: '', name: 'home', component: () => import('./shell/HomePage.vue') },
+        { path: 'setup', name: 'setup', component: () => import('./setup/SetupPage.vue') },
         { path: 'runs', name: 'runs', component: () => import('./run/RunsPage.vue') },
         {
           path: 'runs/:runId',
@@ -30,7 +34,7 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
           component: () => import('./ensemble/EnsemblePage.vue'),
           props: (route) => ({ ensembleId: String(route.params.ensembleId) }),
         },
-        { path: 'settings', name: 'settings', component: () => import('./settings/SettingsPage.vue') },
+        { path: 'settings/:section?', name: 'settings', component: () => import('./settings/SettingsPage.vue') },
         { path: 'sources', name: 'sources', component: () => import('./source/SourcesPage.vue') },
         {
           path: 'sources/:sourceId',
@@ -51,7 +55,33 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
       component: () => import('./shell/UnauthorizedPage.vue'),
     },
   ]
-  return createRouter({ history, routes })
+  const router = createRouter({ history, routes })
+
+  // Redirect to /setup on first visit only when readiness shows nothing is configured.
+  router.beforeEach(async (to) => {
+    if (to.name !== 'home' || hasVisitedSetup() || !getActivePinia()) return undefined
+    try {
+      const system = useSystemStore()
+      if (system.status === 'idle') await system.load()
+      if (
+        system.status === 'ready' &&
+        isNothingConfigured({
+          health: system.health,
+          lineup: system.lineup,
+          subscriptions: system.subscriptions,
+          catalogCount: system.catalog.length,
+        })
+      ) {
+        markSetupVisited()
+        return { name: 'setup' }
+      }
+    } catch {
+      // Bare router in tests without provided kernel services stays on the requested route.
+    }
+    return undefined
+  })
+
+  return router
 }
 
 /** Routes to the 401 page, remembering where the user was. Safe to call repeatedly. */

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import PBadge from '../../kernel/ui/PBadge.vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import POwn from '../../kernel/ui/POwn.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PSplit from '../../kernel/ui/PSplit.vue'
@@ -84,27 +84,63 @@ onBeforeUnmount(() => write.stopFollowing())
 </script>
 
 <template>
-  <PPage :title="write.session?.session_id === sessionId ? write.session.active_file : 'Write session'" :crumbs="[{ label: 'Write', to: '/write' }, { label: 'Session' }]" wide flush>
-    <template v-if="write.session?.session_id === sessionId" #meta><span class="path">{{ write.session.workspace_path }}</span><PBadge :tone="write.session.origin_review_run_id ? 'signal' : 'neutral'">{{ write.session.origin_review_run_id ? 'Review handoff' : 'Author task' }}</PBadge><PStatus v-if="current" :status="current.status" /></template>
-    <template #actions><PButton icon="plus" :to="{ name: 'write-new' }">New session</PButton><PButton v-if="current && !settled" variant="danger" icon="stop" :loading="write.busy" @click="cancel">Cancel turn</PButton></template>
+  <PPage :title="write.session?.session_id === sessionId ? write.session.active_file : 'Write session'" :crumbs="[{ label: 'Write', to: '/write' }]" wide flush>
+    <template v-if="write.session?.session_id === sessionId" #meta>
+      <span class="path">{{ write.session.workspace_path }}</span>
+      <POwn :by="write.session.origin_review_run_id ? 'panel' : 'you'" inline>
+        {{ write.session.origin_review_run_id ? 'From review' : 'Your task' }}
+      </POwn>
+      <PStatus
+        v-if="current"
+        :status="current.status"
+        :label="current.status === 'failed' ? `Stopped: ${current.error || 'turn failed'}` : undefined"
+      />
+    </template>
+    <template #actions>
+      <PButton icon="plus" :to="{ name: 'write-new' }">Start a session</PButton>
+      <PButton v-if="current && !settled" variant="danger" icon="stop" :loading="write.busy" @click="cancel">Cancel turn</PButton>
+    </template>
     <template #tabs><PTabs v-model="tab" label="Write views" :tabs="tabs" /></template>
 
-    <PEmpty v-if="write.error && !write.session" title="Could not open this session" tone="bad" icon="alert" class="pad">{{ write.error }}<template #actions><PButton size="sm" @click="write.loadSession(sessionId)">Retry</PButton></template></PEmpty>
+    <PEmpty v-if="write.error && !write.session" title="Could not open this session" tone="bad" class="pad">
+      {{ write.error }}
+      <template #actions><PButton size="sm" variant="primary" @click="write.loadSession(sessionId)">Retry</PButton></template>
+    </PEmpty>
     <PSkeleton v-else-if="write.session?.session_id !== sessionId" :lines="8" class="pad" />
     <PSplit v-else :initial="300" :min="250" :max="440" storage-key="write-history" class="split">
       <template #left><div class="main">
-        <p v-if="failure" class="error" role="alert">{{ failure }}</p>
-        <p v-else-if="write.error && tab !== 'task'" class="error" role="alert">{{ write.error }}</p>
+        <PEmpty v-if="failure" title="Action failed" tone="bad" class="err-box">{{ failure }}</PEmpty>
+        <PEmpty v-else-if="write.error && tab !== 'task'" title="Could not load turn data" tone="bad" class="err-box">{{ write.error }}</PEmpty>
         <template v-if="tab === 'task'">
           <HandoffPanel v-if="write.session.origin_review_run_id" :session-id="sessionId" :run-id="write.session.origin_review_run_id" @launched="launched" />
-          <section v-else class="composer"><div class="section-head"><h2>Author task</h2><p>Describe the manuscript change. Agent can use local file tools in this workspace.</p></div><label for="write-task">Task for Agent</label><textarea id="write-task" v-model="task" class="pn-input" rows="11" maxlength="16000" placeholder="Describe the change, the relevant section, and any facts that must stay unchanged." /><div class="composer-foot"><span>{{ task.length }} / 16,000 characters</span><PButton variant="primary" icon="play" :disabled="!task.trim()" :loading="write.busy" @click="launchTask">Start turn</PButton></div></section>
+          <POwn v-else by="you" label="Yours · task" class="composer-own">
+            <section class="composer">
+              <div class="section-head pn-section-rule">
+                <h2>Task</h2>
+                <p>Describe the manuscript change. The writer uses local file tools in this workspace.</p>
+              </div>
+              <label for="write-task">Instructions</label>
+              <textarea
+                id="write-task"
+                v-model="task"
+                class="pn-input pn-prose"
+                rows="10"
+                maxlength="16000"
+                placeholder="Describe the change, the relevant section, and any facts that must stay unchanged."
+              />
+              <div class="composer-foot">
+                <span class="pn-num">{{ task.length }} / 16,000 characters</span>
+                <PButton variant="primary" icon="play" :disabled="!task.trim()" :loading="write.busy" @click="launchTask">Start turn</PButton>
+              </div>
+            </section>
+          </POwn>
         </template>
         <TurnActivity v-else-if="tab === 'activity' && current" :turn="current" :events="write.events" :following="write.following" />
         <DiffViewer v-else-if="tab === 'changes' && current" :view="write.diff" :settled="settled" />
         <VerificationPanel v-else-if="tab === 'verification' && current" :session="write.session" :turn="current" />
-        <PEmpty v-else title="Choose a turn" icon="history">Select a turn from the history to view its activity and changes.</PEmpty>
+        <PEmpty v-else title="Choose a turn">Select a turn from the history to inspect its activity and file changes.</PEmpty>
       </div></template>
-      <template #right><aside class="history"><div class="history-head"><h2>Turn history</h2><span>{{ write.turns.length }}</span></div><PEmpty v-if="!write.turns.length" title="No turns yet" icon="edit">Create a task to start editing.</PEmpty><ol v-else><li v-for="(item, index) in write.turns" :key="item.turn_id"><button type="button" :class="['turn-row', { chosen: selectedId === item.turn_id }]" @click="openTurn(item.turn_id)"><span class="ordinal">{{ String(write.turns.length - index).padStart(2, '0') }}</span><span class="turn-body"><strong>{{ item.task_prompt.split('\n')[0] }}</strong><small>{{ formatWhen(item.created_at) }}</small></span><PStatus :status="item.status" /></button></li></ol><div v-if="write.session.origin_review_run_id" class="origin"><small>Origin Review run</small><RouterLink :to="{ name: 'run', params: { runId: write.session.origin_review_run_id } }">{{ write.session.origin_review_run_id }}</RouterLink></div></aside></template>
+      <template #right><aside class="history"><div class="history-head"><h2>Turn history</h2><span class="pn-num">{{ write.turns.length }}</span></div><PEmpty v-if="!write.turns.length" title="No turns yet" class="hist-empty">Start a task on the left to record the first turn.</PEmpty><ol v-else><li v-for="(item, index) in write.turns" :key="item.turn_id"><button type="button" :class="['turn-row', { chosen: selectedId === item.turn_id }]" @click="openTurn(item.turn_id)"><span class="ordinal">{{ String(write.turns.length - index).padStart(2, '0') }}</span><span class="turn-body"><strong>{{ item.task_prompt.split('\n')[0] }}</strong><small>{{ formatWhen(item.created_at) }}</small></span><PStatus :status="item.status" :label="item.status === 'failed' ? 'Stopped' : undefined" /></button></li></ol><div v-if="write.session.origin_review_run_id" class="origin"><small>Origin Review run</small><RouterLink :to="{ name: 'run', params: { runId: write.session.origin_review_run_id } }" class="pn-mono">{{ write.session.origin_review_run_id }}</RouterLink></div></aside></template>
     </PSplit>
   </PPage>
 </template>
@@ -114,7 +150,8 @@ onBeforeUnmount(() => write.stopFollowing())
 .split { min-height: 560px; }
 .main { padding: 32px 40px 56px; max-width: 1040px; }
 .path { font-family: var(--pn-font-mono); overflow-wrap: anywhere; }
-.error { margin-bottom: 16px; padding: 10px 12px; color: var(--pn-danger); background: var(--pn-danger-soft); border-left: 3px solid var(--pn-danger); }
+.err-box { margin-bottom: var(--pn-space-4); }
+.hist-empty { padding-inline: var(--pn-space-4); }
 .composer { display: flex; flex-direction: column; gap: 20px; }
 .section-head { border-bottom: 2px solid var(--pn-text); padding-bottom: 10px; margin-bottom: 6px; }
 .section-head h2 { font-size: var(--pn-text-lg); }
@@ -129,7 +166,7 @@ onBeforeUnmount(() => write.stopFollowing())
 .history ol { margin: 0; padding: 0; list-style: none; }
 .turn-row { width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: 6px 10px; padding: 18px 20px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--pn-border); color: var(--pn-text); cursor: pointer; font: inherit; }
 .turn-row:hover, .turn-row.chosen { background: var(--pn-surface-muted); }
-.turn-row.chosen { box-shadow: inset 3px 0 var(--pn-accent); }
+.turn-row.chosen { box-shadow: inset var(--pn-rule-own) 0 var(--pn-own-you); }
 .turn-body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px; }
 .turn-body strong { font-size: var(--pn-text-sm); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .turn-body small { color: var(--pn-text-faint); font-size: var(--pn-text-xs); }
