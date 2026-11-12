@@ -19,7 +19,7 @@ function openCitation(selection: CitationSelection): void {
 </script>
 
 <template>
-  <PPage :crumbs="[{ label: 'Runs', to: '/runs' }]" :title="run.run?.title || runId" wide>
+  <PPage class="run-page" :crumbs="[{ label: 'Runs', to: '/runs' }]" :title="run.run?.title || runId" wide>
     <template #meta>
       <span class="pn-mono pn-faint">{{ runId }}</span>
       <span v-if="run.run?.app">{{ run.run.app }}</span>
@@ -29,3 +29,10 @@ function openCitation(selection: CitationSelection): void {
     <RunConsole :run-id="runId" ledger interventions @citation="openCitation" />
   </PPage>
 </template>
+
+<style scoped>
+.run-page :deep(.pn-mono),
+.run-page :deep(code) {
+  font-size: var(--pn-text-xs);
+}
+</style>

@@ -36,6 +36,11 @@ function stepHuman(step: TimelineStep): boolean {
   return step.turns.some((t) => props.roster.human?.(t.participantId) || t.status === 'awaiting_human')
 }
 
+function stepTitle(step: TimelineStep): string {
+  const raw = phaseName(step) || 'Step'
+  return raw.charAt(0).toUpperCase() + raw.slice(1)
+}
+
 const checkedQuotes = computed(() => tally.value.verified + tally.value.unverified)
 const totalQuotes = computed(() => checkedQuotes.value + tally.value.other)
 const TURN_KINDS: Record<string, string> = {
@@ -57,7 +62,7 @@ const TURN_KINDS: Record<string, string> = {
       <div class="head">
         <span class="owner" aria-hidden="true" />
         <span class="n pn-mono pn-num">{{ step.stepIndex + 1 }}</span>
-        <b>{{ phaseName(step) || 'Step' }}</b>
+        <b>{{ stepTitle(step) }}</b>
         <span class="st pn-faint">
           {{
             stepState(step) === 'waiting'

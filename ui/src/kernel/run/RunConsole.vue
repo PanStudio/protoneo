@@ -81,6 +81,11 @@ const phaseNow = computed(() => {
 const usage = computed(() => s.value.run?.usage ?? {})
 const tokens = computed(() => Number(usage.value.total_tokens))
 const wall = computed(() => Number(usage.value.wall_seconds))
+const completedNote = computed(() => {
+  if (s.value.runStatus !== 'completed') return ''
+  const raw = s.value.feed.stopReason ?? s.value.run?.stopReason
+  return raw ? stopReasonText(raw).replace(/^Completed\.\s*/, '').trim() : ''
+})
 const peopleStatusLabel = computed(() => {
   const st = s.value.runStatus
   if (st === 'awaiting_human') return 'Waiting for you'
@@ -149,9 +154,7 @@ function selectEvent(eventId: string): void {
       <span v-if="Number.isFinite(wall) && wall > 0" class="pn-mono pn-faint pn-num">{{ formatDuration(wall) }}</span>
       <span v-if="Number.isFinite(tokens) && tokens > 0" class="pn-mono pn-faint pn-num">{{ formatTokens(tokens) }} tokens</span>
       <span v-if="live && !s.isTerminal" class="conn" :data-state="s.connection">{{ s.connection === 'open' ? 'Live' : s.connection }}</span>
-      <span v-if="s.runStatus === 'completed' && (s.feed.stopReason ?? s.run?.stopReason)" class="pn-faint">
-        {{ stopReasonText(s.feed.stopReason ?? s.run?.stopReason) }}
-      </span>
+      <span v-if="completedNote" class="pn-faint">{{ completedNote }}</span>
       <span class="grow" />
       <RunControls v-if="controls" :status="s.runStatus" :pending="s.pendingAction" @action="act" />
     </header>

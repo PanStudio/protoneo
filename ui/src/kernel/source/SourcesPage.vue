@@ -49,9 +49,11 @@ onMounted(() => void sources.load())
       </thead>
       <tbody>
         <tr v-for="s in rows" :key="s.sourceId" class="is-link" @click="router.push({ name: 'source', params: { sourceId: s.sourceId } })">
-          <td data-label="Title" class="t">
-            <RouterLink :to="{ name: 'source', params: { sourceId: s.sourceId } }" @click.stop>{{ s.title }}</RouterLink>
-            <span v-if="s.error" class="err">{{ s.error }}</span>
+          <td data-label="Title">
+            <div class="t">
+              <RouterLink :to="{ name: 'source', params: { sourceId: s.sourceId } }" @click.stop>{{ s.title }}</RouterLink>
+              <span v-if="s.error" class="err">{{ s.error }}</span>
+            </div>
           </td>
           <td data-label="Kind">{{ KIND[s.kind] ?? (s.kind || s.mime) }}</td>
           <td data-label="Parser" class="pn-faint">{{ s.parser }}</td>

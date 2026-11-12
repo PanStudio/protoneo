@@ -84,8 +84,9 @@ provideRecord({
 </template>
 
 <style scoped>
-.opt {
-  font-size: 13px;
+.opt,
+.pn-mono {
+  font-size: var(--pn-text-xs);
 }
 
 .opt b {

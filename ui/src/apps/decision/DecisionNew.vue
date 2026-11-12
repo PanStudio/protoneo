@@ -264,6 +264,10 @@ dd {
   overflow-wrap: anywhere;
 }
 
+.pn-mono {
+  font-size: var(--pn-text-xs);
+}
+
 .fail {
   color: var(--pn-danger);
   font-size: 13px;

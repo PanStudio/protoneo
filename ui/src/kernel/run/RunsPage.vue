@@ -45,6 +45,11 @@ function peopleStatus(r: RunInfo): string | undefined {
   return undefined
 }
 
+function completedDetail(reason: string | null): string {
+  if (!reason) return ''
+  return stopReasonText(reason).replace(/^Completed\.\s*/, '').trim()
+}
+
 function apply(): void {
   void runs.load({ app: filters.app || undefined, status: filters.status || undefined })
   void runs.loadWaiting()
@@ -128,14 +133,18 @@ onMounted(() => {
           :class="['is-link', { wait: r.status === 'awaiting_human' }]"
           @click="router.push({ name: 'run', params: { runId: r.runId } })"
         >
-          <td data-label="Run" class="t">
-            <RouterLink :to="{ name: 'run', params: { runId: r.runId } }" @click.stop>{{ r.title || r.runId }}</RouterLink>
-            <span class="pn-mono pn-faint id">{{ r.runId }}</span>
+          <td data-label="Run">
+            <div class="t">
+              <RouterLink :to="{ name: 'run', params: { runId: r.runId } }" @click.stop>{{ r.title || r.runId }}</RouterLink>
+              <span class="pn-mono pn-faint id">{{ r.runId }}</span>
+            </div>
           </td>
           <td data-label="Application">{{ r.app }}</td>
           <td data-label="State">
             <PStatus :status="r.status" :label="peopleStatus(r)" />
-            <span v-if="r.stopReason && r.status === 'completed'" class="pn-faint reason">{{ stopReasonText(r.stopReason) }}</span>
+            <span v-if="r.status === 'completed' && completedDetail(r.stopReason)" class="pn-faint reason">
+              {{ completedDetail(r.stopReason) }}
+            </span>
           </td>
           <td data-label="Tokens" class="r pn-mono pn-num">{{ formatTokens(num(r.usage.total_tokens)) || '–' }}</td>
           <td data-label="Duration" class="r pn-mono pn-num">{{ formatDuration(num(r.usage.wall_seconds)) || '–' }}</td>
@@ -214,6 +223,10 @@ tr.wait td:first-child {
 .r {
   text-align: right;
   white-space: nowrap;
+}
+
+.pn-mono {
+  font-size: var(--pn-text-xs);
 }
 
 .more {

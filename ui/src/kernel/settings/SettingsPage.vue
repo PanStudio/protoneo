@@ -181,6 +181,11 @@ onMounted(() => {
   max-width: 880px;
 }
 
+.column :deep(.pn-mono),
+.column :deep(code) {
+  font-size: var(--pn-text-xs);
+}
+
 .subs {
   display: flex;
   flex-direction: column;

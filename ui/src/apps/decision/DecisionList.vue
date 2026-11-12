@@ -61,14 +61,21 @@ function peopleStatus(r: RunInfo): string | undefined {
       </thead>
       <tbody>
         <tr v-for="r in store.runs" :key="r.runId" class="is-link" @click="router.push(`/decision/runs/${r.runId}`)">
-          <td data-label="Record" class="t">
-            <RouterLink :to="`/decision/runs/${r.runId}`" @click.stop>{{ r.title || r.runId }}</RouterLink>
-            <span class="pn-mono pn-faint id">{{ r.runId }}</span>
+          <td data-label="Record">
+            <div class="t">
+              <RouterLink :to="`/decision/runs/${r.runId}`" @click.stop>{{ r.title || r.runId }}</RouterLink>
+              <span class="pn-mono pn-faint id">{{ r.runId }}</span>
+            </div>
           </td>
           <td data-label="Options" class="pn-mono">{{ options(r.meta) || '–' }}</td>
           <td data-label="State">
             <PStatus :status="r.status" :label="peopleStatus(r)" />
-            <span v-if="r.stopReason && r.status === 'completed'" class="pn-faint reason">{{ stopReasonText(r.stopReason) }}</span>
+            <span
+              v-if="r.status === 'completed' && r.stopReason && stopReasonText(r.stopReason) !== 'Completed.'"
+              class="pn-faint reason"
+            >
+              {{ stopReasonText(r.stopReason).replace(/^Completed\.\s*/, '') }}
+            </span>
           </td>
           <td data-label="Started" class="r pn-faint">{{ formatWhen(r.createdAt) }}</td>
         </tr>
@@ -104,7 +111,8 @@ function peopleStatus(r: RunInfo): string | undefined {
 }
 
 .id,
-.reason {
+.reason,
+.pn-mono {
   font-size: var(--pn-text-xs);
 }
 
