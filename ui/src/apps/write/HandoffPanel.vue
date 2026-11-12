@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import PBadge from '../../kernel/ui/PBadge.vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import POwn from '../../kernel/ui/POwn.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import { useWriteStore, type WriteTurn } from './store'
 
@@ -48,42 +49,77 @@ async function launch(): Promise<void> {
 
 <template>
   <div class="handoff">
-    <div class="intro"><h2>Review findings</h2><p>Select the standing weaknesses to address in this turn. The task preview includes their source quotes and suggested actions.</p><RouterLink :to="{ name: 'run', params: { runId } }">Open origin run</RouterLink></div>
-    <PEmpty v-if="write.error && !write.weaknesses.length" title="Could not load findings" tone="bad" icon="alert">{{ write.error }}<template #actions><PButton size="sm" @click="write.loadWeaknesses(runId)">Retry</PButton></template></PEmpty>
+    <div class="intro pn-section-rule">
+      <h2>Standing findings</h2>
+      <p>Select the panel weaknesses you want to address in this turn. The task preview carries their quoted passages.</p>
+      <RouterLink :to="{ name: 'run', params: { runId } }">Open origin run</RouterLink>
+    </div>
+    <PEmpty v-if="write.error && !write.weaknesses.length" title="Could not load findings" tone="bad">
+      {{ write.error }}
+      <template #actions><PButton size="sm" variant="primary" @click="write.loadWeaknesses(runId)">Retry</PButton></template>
+    </PEmpty>
     <PSkeleton v-else-if="write.loading" :lines="5" />
-    <PEmpty v-else-if="!write.weaknesses.length" title="No standing weaknesses" icon="check">This Review run has no current weakness to hand off. Start a separate session for an author task.</PEmpty>
+    <PEmpty v-else-if="!write.weaknesses.length" title="No standing weaknesses">
+      This Review run has no open weakness to hand off. Start a separate session for your own task.
+    </PEmpty>
     <div v-else class="findings">
-      <label v-for="item in write.weaknesses" :key="item.event_id" :class="['finding', { active: selected.includes(item.event_id) }]">
+      <label
+        v-for="item in write.weaknesses"
+        :key="item.event_id"
+        :class="['finding', selected.includes(item.event_id) ? 'pn-own--you active' : 'pn-own--panel']"
+      >
         <input type="checkbox" :checked="selected.includes(item.event_id)" @change="toggle(item.event_id)" />
-        <span class="body"><span class="heading"><strong>{{ item.text }}</strong><PBadge v-if="item.severity" tone="signal" mono>{{ item.severity }}</PBadge></span><span class="meta">{{ item.target_section || 'Section unspecified' }} · {{ item.verification }}</span><span v-if="item.quotes.length" class="quote">“{{ item.quotes[0] }}”</span></span>
+        <span class="body">
+          <span class="heading">
+            <strong>{{ item.text }}</strong>
+            <PBadge v-if="item.severity" tone="warn">{{ item.severity }}</PBadge>
+          </span>
+          <span class="meta">{{ item.target_section || 'Section unspecified' }} · {{ item.verification }}</span>
+          <POwn v-if="item.quotes.length" by="source" inline>{{ item.quotes[0] }}</POwn>
+        </span>
       </label>
     </div>
-    <div v-if="write.weaknesses.length" class="controls"><span>{{ selected.length }} selected</span><PButton icon="search" :disabled="!ready" :loading="write.busy" @click="preview">Preview exact task</PButton></div>
-    <section v-if="write.preview" class="preview" aria-labelledby="preview-title">
-      <div class="preview-head"><h3 id="preview-title">Task preview</h3><PBadge :tone="write.preview.source_match === true ? 'ok' : 'warn'">{{ write.preview.source_match === true ? 'Source matches' : write.preview.source_match === false ? 'Source differs' : 'Source not matched' }}</PBadge></div>
-      <p v-if="write.preview.source_match === false" class="warning">The selected file does not byte-match the ingested Review source. Confirm it is the editable version of this manuscript.</p>
-      <pre>{{ write.preview.task_prompt }}</pre>
-      <div class="preview-foot"><span>The file is checked again before Agent starts.</span><PButton variant="primary" icon="play" :loading="write.busy" @click="launch">Start turn</PButton></div>
-    </section>
+    <div v-if="write.weaknesses.length" class="controls">
+      <span class="pn-num">{{ selected.length }} selected</span>
+      <PButton :variant="write.preview ? 'secondary' : 'primary'" icon="search" :disabled="!ready" :loading="write.busy" @click="preview">
+        Preview task
+      </PButton>
+    </div>
+    <POwn v-if="write.preview" by="panel" label="Panel · task preview" class="preview-own">
+      <section class="preview" aria-labelledby="preview-title">
+        <div class="preview-head">
+          <h3 id="preview-title">Task preview</h3>
+          <PBadge :tone="write.preview.source_match === true ? 'ok' : 'warn'">
+            {{ write.preview.source_match === true ? 'Source matches' : write.preview.source_match === false ? 'Source differs' : 'Source not matched' }}
+          </PBadge>
+        </div>
+        <p v-if="write.preview.source_match === false" class="warning">
+          The selected file does not byte-match the ingested Review source. Confirm it is the editable version of this manuscript.
+        </p>
+        <pre>{{ write.preview.task_prompt }}</pre>
+        <div class="preview-foot">
+          <span>The file is checked again before the turn starts.</span>
+          <PButton variant="primary" icon="play" :loading="write.busy" @click="launch">Start turn</PButton>
+        </div>
+      </section>
+    </POwn>
     <p v-if="failure" class="error" role="alert">{{ failure }}</p>
   </div>
 </template>
 
 <style scoped>
-.handoff { display: flex; flex-direction: column; gap: 16px; }
+.handoff { display: flex; flex-direction: column; gap: var(--pn-space-4); }
 .intro h2 { font-size: var(--pn-text-lg); }
-.intro p { margin-top: 5px; color: var(--pn-text-muted); }
+.intro p { margin-top: 4px; color: var(--pn-text-muted); }
 .intro a { display: inline-block; margin-top: 8px; font-size: var(--pn-text-sm); }
 .findings { display: flex; flex-direction: column; border-top: 1px solid var(--pn-border); }
-.finding { display: flex; gap: 12px; align-items: flex-start; padding: 14px 10px; border-bottom: 1px solid var(--pn-border); cursor: pointer; }
+.finding { display: flex; gap: 12px; align-items: flex-start; padding: 14px 12px 14px calc(var(--pn-rule-own) + 12px); border-bottom: 1px solid var(--pn-border); cursor: pointer; }
 .finding:hover, .finding.active { background: var(--pn-surface-muted); }
-.finding.active { box-shadow: inset 3px 0 var(--pn-accent); }
-.finding input { margin-top: 3px; accent-color: var(--pn-accent); }
+.finding input { margin-top: 4px; accent-color: var(--pn-text); }
 .body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .heading { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .heading strong { font-weight: 600; }
-.meta { color: var(--pn-text-faint); font: var(--pn-text-sm) var(--pn-font-mono); }
-.quote { color: var(--pn-text-muted); font-family: var(--pn-font-read); font-style: italic; }
+.meta { color: var(--pn-text-faint); font: var(--pn-text-xs) var(--pn-font-mono); }
 .controls, .preview-foot, .preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .controls span, .preview-foot span { color: var(--pn-text-faint); font-size: var(--pn-text-sm); }
 .preview { border: 1px solid var(--pn-border-strong); background: var(--pn-surface); }

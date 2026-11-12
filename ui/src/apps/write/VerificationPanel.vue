@@ -54,18 +54,79 @@ onBeforeUnmount(() => timer && clearInterval(timer))
 
 <template>
   <section class="verification">
-    <div class="head"><div><h2>Verification</h2><p>Run Review again on the edited manuscript, then compare criteria shared by both runs.</p></div><PBadge v-if="link" tone="ok">Review linked</PBadge></div>
-    <p v-if="failure" class="error" role="alert">{{ failure }}</p>
-    <div v-if="canVerify" class="start"><div><strong>Review the revision</strong><p>This starts a new Review run and uses model inference.</p></div><div class="actions"><select v-model="program" class="pn-input" aria-label="Verification program"><option value="self_check">Self check</option><option value="advisor_feedback">Advisor feedback</option></select><PButton variant="primary" icon="play" :loading="write.busy" @click="verify">Start verification</PButton></div></div>
-    <PEmpty v-else-if="!link && turn.status !== 'completed'" title="Complete the turn first" icon="history">Verification is available after Agent finishes editing.</PEmpty>
-    <PEmpty v-else-if="!link" title="No changed manuscript" icon="document">A verification run needs a completed turn with manuscript changes.</PEmpty>
+    <div class="head pn-section-rule">
+      <div>
+        <h2>Verification</h2>
+        <p>Run Review again on the edited manuscript, then compare criteria shared by both runs.</p>
+      </div>
+      <PBadge v-if="link" tone="ok">Review linked</PBadge>
+    </div>
+    <PEmpty v-if="failure" title="Could not run verification" tone="bad">{{ failure }}</PEmpty>
+    <div v-if="canVerify" class="start pn-own--you">
+      <div>
+        <strong>Review the revision</strong>
+        <p>Starts a new Review run over the edited manuscript.</p>
+      </div>
+      <div class="actions">
+        <select v-model="program" class="pn-input" aria-label="Verification program">
+          <option value="self_check">Self check</option>
+          <option value="advisor_feedback">Advisor feedback</option>
+        </select>
+        <PButton variant="primary" icon="play" :loading="write.busy" @click="verify">Start verification</PButton>
+      </div>
+    </div>
+    <PEmpty v-else-if="!link && turn.status !== 'completed'" title="Complete the turn first">
+      Verification becomes available once the writer finishes editing.
+    </PEmpty>
+    <PEmpty v-else-if="!link" title="No changed manuscript">
+      A verification run requires a completed turn that modified the manuscript.
+    </PEmpty>
     <template v-else>
-      <div class="links"><div><small>Origin run</small><RouterLink v-if="origin" :to="{ name: 'review-job', params: { jobId: origin.job_id } }">{{ origin.title }}</RouterLink><span v-else>{{ session.origin_review_run_id || 'No linked Review run' }}</span></div><div><small>New run</small><RouterLink v-if="revised" :to="{ name: 'review-job', params: { jobId: revised.job_id } }">{{ revised.title }}</RouterLink><span v-else>{{ link.review_run_id }}</span></div><PStatus :status="revised?.run_status ?? 'queued'" /></div>
-      <div class="score-head"><h3>Matching criteria</h3><PButton size="sm" icon="refresh" @click="refresh">Refresh</PButton></div>
-      <PEmpty v-if="revised?.run_status === 'failed' || revised?.run_status === 'cancelled'" title="Verification run did not finish" tone="bad" icon="alert">Open the new Review job to see its failure details.</PEmpty>
-      <PEmpty v-else-if="!session.origin_review_run_id" title="No origin Review run" icon="info">This session began with an author task, so there is no earlier score to compare.</PEmpty>
-      <PEmpty v-else-if="!scores.length" title="Scores are not ready" icon="history">Both Review jobs need decisions on the same criteria. Refresh after the new report is ready.</PEmpty>
-      <div v-else class="pn-scroll-x"><table class="pn-table"><thead><tr><th>Criterion</th><th>Origin</th><th>After revision</th></tr></thead><tbody><tr v-for="row in scores" :key="row.criterionId"><td>{{ row.title }}</td><td><PScoreCell :value="row.before" :title="`${row.title} before revision`" /></td><td><PScoreCell :value="row.after" :title="`${row.title} after revision`" /></td></tr></tbody></table></div>
+      <div class="links pn-own--panel">
+        <div>
+          <small>Origin run</small>
+          <RouterLink v-if="origin" :to="{ name: 'review-job', params: { jobId: origin.job_id } }">{{ origin.title }}</RouterLink>
+          <span v-else class="pn-mono">{{ session.origin_review_run_id || 'No linked Review run' }}</span>
+        </div>
+        <div>
+          <small>Verification run</small>
+          <RouterLink v-if="revised" :to="{ name: 'review-job', params: { jobId: revised.job_id } }">{{ revised.title }}</RouterLink>
+          <span v-else class="pn-mono">{{ link.review_run_id }}</span>
+        </div>
+        <PStatus
+          :status="revised?.run_status ?? 'queued'"
+          :label="revised?.run_status === 'failed' ? 'Stopped' : undefined"
+        />
+      </div>
+      <div class="score-head">
+        <h3>Matching criteria</h3>
+        <PButton size="sm" icon="refresh" @click="refresh">Refresh scores</PButton>
+      </div>
+      <PEmpty v-if="revised?.run_status === 'failed' || revised?.run_status === 'cancelled'" title="Verification run stopped" tone="bad">
+        Open the new Review job to inspect its failure details.
+      </PEmpty>
+      <PEmpty v-else-if="!session.origin_review_run_id" title="No origin Review run">
+        This session began from your own task, so there is no earlier score to compare.
+      </PEmpty>
+      <PEmpty v-else-if="!scores.length" title="Scores are not ready yet">
+        Both Review jobs need decisions on shared criteria. Refresh once the new report finishes.
+      </PEmpty>
+      <table v-else class="pn-table pn-table--stack">
+        <thead>
+          <tr>
+            <th scope="col">Criterion</th>
+            <th scope="col">Origin</th>
+            <th scope="col">After revision</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in scores" :key="row.criterionId">
+            <td data-label="Criterion">{{ row.title }}</td>
+            <td data-label="Origin"><PScoreCell :value="row.before" :title="`${row.title} before revision`" /></td>
+            <td data-label="After revision"><PScoreCell :value="row.after" :title="`${row.title} after revision`" /></td>
+          </tr>
+        </tbody>
+      </table>
     </template>
   </section>
 </template>

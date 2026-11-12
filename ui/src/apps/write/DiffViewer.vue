@@ -15,17 +15,32 @@ const visible = (length: number) => showAll.value ? length : Math.min(limit, len
 
 <template>
   <div class="diff-view">
-    <div class="summary"><div><h2>Changed files</h2><p>{{ view?.changed_files.length ?? 0 }} files in this turn</p></div><PBadge v-if="view?.diff_text" tone="ok" mono>Unified diff</PBadge></div>
-    <PEmpty v-if="!view && !settled" title="Waiting for the turn" icon="history">The diff appears after Agent exits.</PEmpty>
-    <PEmpty v-else-if="!view?.changed_files.length" title="No text changes captured" icon="document">{{ settled ? 'This turn did not change a tracked manuscript file.' : 'The turn is still running.' }}</PEmpty>
-    <PEmpty v-else-if="!files.length" title="Diff unavailable" icon="alert">The changed file list is available, but the text diff could not be displayed.</PEmpty>
-    <div v-else class="files">
+    <div class="summary pn-section-rule">
+      <div>
+        <h2>Changed files</h2>
+        <p class="pn-num">{{ view?.changed_files.length ?? 0 }} files in this turn</p>
+      </div>
+      <PBadge v-if="view?.diff_text" tone="ok">Unified diff</PBadge>
+    </div>
+    <PEmpty v-if="!view && !settled" title="Waiting for the turn">The diff appears after the writer finishes.</PEmpty>
+    <PEmpty v-else-if="!view?.changed_files.length" title="No text changes captured">
+      {{ settled ? 'This turn did not change a tracked manuscript file.' : 'The turn is still running.' }}
+    </PEmpty>
+    <PEmpty v-else-if="!files.length" title="Diff unavailable" tone="bad">
+      The changed file list is recorded, and the text diff could not be rendered.
+    </PEmpty>
+    <div v-else class="files pn-own--panel">
       <section v-for="file in files" :key="file.path" class="file">
-        <header><strong>{{ file.path }}</strong><span>{{ file.lines.length }} lines</span></header>
+        <header><strong>{{ file.path }}</strong><span class="pn-num">{{ file.lines.length }} lines</span></header>
         <div class="code" role="region" :aria-label="`Changes in ${file.path}`" tabindex="0">
-          <div v-for="(line, index) in file.lines.slice(0, visible(file.lines.length))" :key="index" :class="['line', line.kind]"><span class="num" aria-hidden="true">{{ index + 1 }}</span><code>{{ line.text || ' ' }}</code></div>
+          <div v-for="(line, index) in file.lines.slice(0, visible(file.lines.length))" :key="index" :class="['line', line.kind]">
+            <span class="num pn-num" aria-hidden="true">{{ index + 1 }}</span><code>{{ line.text || ' ' }}</code>
+          </div>
         </div>
-        <div v-if="file.lines.length > limit && !showAll" class="more"><span>{{ file.lines.length - limit }} more lines</span><PButton size="sm" @click="showAll = true">Show all</PButton></div>
+        <div v-if="file.lines.length > limit && !showAll" class="more">
+          <span class="pn-num">{{ file.lines.length - limit }} more lines</span>
+          <PButton size="sm" @click="showAll = true">Show all lines</PButton>
+        </div>
       </section>
     </div>
   </div>

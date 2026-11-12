@@ -65,8 +65,8 @@ legend {
 
 .row {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) auto;
-  gap: 8px;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  gap: var(--pn-space-2);
   align-items: center;
 }
 

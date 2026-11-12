@@ -51,10 +51,11 @@ const rows = computed(() =>
       <ul class="seats" :aria-label="`${r.title} by assessor`">
         <li v-for="s in r.seats" :key="s.pid">
           <PScoreCell :value="s.value" size="sm" />
-          <span :style="{ color: roster.color(s.pid) }">{{ roster.short(s.pid) }}</span>
+          <span class="dot" :style="{ background: roster.color(s.pid) }" aria-hidden="true" />
+          <span>{{ roster.short(s.pid) }}</span>
         </li>
       </ul>
-      <p v-if="r.split" class="splitnote">The assessors did not agree; the decision follows the {{ r.method || 'decision rule' }}.</p>
+      <p v-if="r.split" class="splitnote">The assessors split; the outcome follows the {{ r.method || 'decision rule' }}.</p>
     </section>
   </div>
 </template>
@@ -63,20 +64,21 @@ const rows = computed(() =>
 .decisions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
+  gap: var(--pn-space-4);
 }
 
 .dec {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 16px 18px;
+  padding: var(--pn-space-4);
   border: 1px solid var(--pn-border);
-  border-top: 3px solid var(--pn-text);
+  border-top: var(--pn-rule-section) solid var(--pn-text);
   background: var(--pn-surface);
 }
 
 .dec.split {
+  border-top-width: 3px;
   border-top-color: var(--pn-signal);
 }
 
@@ -98,7 +100,7 @@ const rows = computed(() =>
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--pn-text-xs);
 }
 
 .seats li {
@@ -107,9 +109,18 @@ const rows = computed(() =>
   gap: 6px;
 }
 
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
 .splitnote {
-  margin: 0;
+  margin: var(--pn-space-1) 0 0;
+  padding-left: var(--pn-space-2);
+  border-left: 3px solid var(--pn-signal);
   font-size: var(--pn-text-xs);
-  color: var(--pn-signal);
+  color: var(--pn-text-muted);
 }
 </style>

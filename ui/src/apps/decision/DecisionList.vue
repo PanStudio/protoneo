@@ -1,9 +1,12 @@
 <script setup lang="ts">
 // Decision runs on this server, newest first, and the programs a new one can use.
 import { onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import type { RunInfo } from '../../kernel/run/adapters'
 import { stopReasonText } from '../../kernel/run/display'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import POwn from '../../kernel/ui/POwn.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
@@ -12,59 +15,77 @@ import { optionLabels } from './api'
 import { useDecisionStore } from './store'
 
 const store = useDecisionStore()
+const router = useRouter()
 onMounted(() => void store.load())
 
 function options(meta: Record<string, unknown>): string {
   return Object.keys(optionLabels(meta)).join(' · ')
 }
+
+function peopleStatus(r: RunInfo): string | undefined {
+  if (r.status === 'awaiting_human') return 'Waiting for you'
+  if (r.status === 'paused') return 'Paused by you'
+  if (r.status === 'failed') {
+    const why = r.error || (r.stopReason ? stopReasonText(r.stopReason) : '') || 'failed'
+    return `Stopped: ${why.replace(/\.$/, '')}`
+  }
+  if (r.status === 'cancelled') return 'Stopped: cancelled by you'
+  return undefined
+}
 </script>
 
 <template>
   <PPage title="Decisions">
-    <template #meta>A panel weighs a decision record: which option its evidence favors, and whether it supports the choice it made.</template>
-    <template #actions><PButton variant="primary" icon="plus" to="/decision/new">New decision</PButton></template>
+    <template #meta>A panel weighs a decision record: which option its evidence favors, and whether it supports the choice made.</template>
+    <template v-if="store.runs.length" #primary>
+      <PButton variant="primary" icon="plus" to="/decision/new">Start a decision</PButton>
+    </template>
 
-    <PEmpty v-if="store.status === 'error'" title="Could not load decisions" tone="bad" icon="alert">
+    <PEmpty v-if="store.status === 'error'" title="Could not load decisions" tone="bad">
       {{ store.error?.message }}
-      <template #actions><PButton size="sm" @click="store.load()">Retry</PButton></template>
+      <template #actions><PButton size="sm" variant="primary" @click="store.load()">Retry</PButton></template>
     </PEmpty>
     <PSkeleton v-else-if="store.status !== 'ready' && !store.runs.length" :lines="5" />
-    <PEmpty v-else-if="!store.runs.length" title="No decisions yet" icon="scale">
+    <PEmpty v-else-if="!store.runs.length" title="No decisions yet">
       Upload a decision record, list its options and start a panel.
-      <template #actions><PButton size="sm" variant="primary" to="/decision/new">New decision</PButton></template>
+      <template #actions><PButton variant="primary" icon="plus" to="/decision/new">Start a decision</PButton></template>
     </PEmpty>
-    <div v-else class="pn-scroll-x">
-      <table class="pn-table">
-        <thead>
-          <tr><th>Record</th><th>Options</th><th>State</th><th class="r">Started</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="r in store.runs" :key="r.runId">
-            <td class="t">
-              <RouterLink :to="`/decision/runs/${r.runId}`">{{ r.title || r.runId }}</RouterLink>
-              <span class="pn-mono pn-faint id">{{ r.runId }}</span>
-            </td>
-            <td class="pn-mono">{{ options(r.meta) }}</td>
-            <td>
-              <PStatus :status="r.status" />
-              <span v-if="r.stopReason && r.status !== 'completed'" class="pn-faint reason">{{ stopReasonText(r.stopReason) }}</span>
-            </td>
-            <td class="r pn-faint">{{ formatWhen(r.createdAt) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <table v-else class="pn-table pn-table--stack">
+      <thead>
+        <tr>
+          <th scope="col">Record</th>
+          <th scope="col">Options</th>
+          <th scope="col">State</th>
+          <th scope="col" class="r">Started</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="r in store.runs" :key="r.runId" class="is-link" @click="router.push(`/decision/runs/${r.runId}`)">
+          <td data-label="Record" class="t">
+            <RouterLink :to="`/decision/runs/${r.runId}`" @click.stop>{{ r.title || r.runId }}</RouterLink>
+            <span class="pn-mono pn-faint id">{{ r.runId }}</span>
+          </td>
+          <td data-label="Options" class="pn-mono">{{ options(r.meta) || '–' }}</td>
+          <td data-label="State">
+            <PStatus :status="r.status" :label="peopleStatus(r)" />
+            <span v-if="r.stopReason && r.status === 'completed'" class="pn-faint reason">{{ stopReasonText(r.stopReason) }}</span>
+          </td>
+          <td data-label="Started" class="r pn-faint">{{ formatWhen(r.createdAt) }}</td>
+        </tr>
+      </tbody>
+    </table>
 
     <section v-if="store.programs.length" class="programs" aria-labelledby="dp-h">
-      <h2 id="dp-h">Programs</h2>
-      <article v-for="p in store.programs" :key="p.programId" class="prog">
-        <h3>{{ p.name }} <span class="pn-mono pn-faint">{{ p.programId }}</span></h3>
+      <div class="pn-section-rule">
+        <h2 id="dp-h">Programs</h2>
+      </div>
+      <POwn v-for="p in store.programs" :key="p.programId" by="panel" :label="p.name" :meta="p.programId" class="prog">
         <p class="pn-muted">{{ p.description }}</p>
-        <p class="pn-faint seats">
+        <p class="pn-faint seats pn-num">
           {{ p.assessors.map((a) => a.displayRole).join(', ') }}, one advocate per option, {{ p.adjudicator?.displayRole ?? 'a judge' }} ·
           {{ p.rounds }} {{ p.rounds === 1 ? 'round' : 'rounds' }} of argument
         </p>
-      </article>
+      </POwn>
     </section>
   </PPage>
 </template>
@@ -79,6 +100,7 @@ function options(meta: Record<string, unknown>): string {
 .t a {
   color: var(--pn-text);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .id,
@@ -97,35 +119,35 @@ function options(meta: Record<string, unknown>): string {
 }
 
 .programs {
-  margin-top: 32px;
+  margin-top: var(--pn-space-6);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--pn-space-3);
 }
 
 .programs h2 {
-  font-size: var(--pn-text-xs);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--pn-text-faint);
+  font-size: var(--pn-text-lg);
 }
 
 .prog {
-  padding: 14px 16px;
+  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-3) calc(var(--pn-rule-own) + var(--pn-space-3));
   border: 1px solid var(--pn-border);
   background: var(--pn-surface);
 }
 
-.prog h3 {
-  font-size: 15px;
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  flex-wrap: wrap;
+.prog p {
+  font-size: var(--pn-text-sm);
 }
 
-.prog p {
-  margin: 4px 0 0;
-  font-size: 13px;
+@media (max-width: 600px) {
+  .t,
+  .reason {
+    max-width: none;
+  }
+
+  .r {
+    text-align: left;
+    white-space: normal;
+  }
 }
 </style>
