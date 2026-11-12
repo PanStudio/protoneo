@@ -38,6 +38,8 @@ def test_definitions_are_exact_and_undefined_symbols_are_not_filled() -> None:
         span(5, "[Equation] W = max(e_i) - min(s_i). (1)", "equation"),
         span(6, "The variable z appears without a definition."),
         span(7, "[Figure description] Let q be the capacity.", "figure"),
+        span(8, "The timeout is bounded, where I is the cadence, with a 100 ms floor."),
+        span(9, "In this scope, where z is not a defined variable."),
     ]
     aids = build_aids("src", "hash", inputs)
     assert [n.term for n in aids.notation].count("x") == 2
@@ -45,7 +47,10 @@ def test_definitions_are_exact_and_undefined_symbols_are_not_filled() -> None:
     assert "q" not in {n.term for n in aids.notation}
     assert aids.glossary[0].meaning == "delaying arrivals, not discarding them."
     assert aids.glossary[1].meaning == "remote direct memory access"
-    assert aids.notation[-1].citation.origin == "machine_description"
+    assert next(n for n in aids.notation if n.term == "W").citation.origin == "machine_description"
+    cadence = next(n for n in aids.notation if n.term == "I")
+    assert cadence.meaning == "the cadence"
+    assert cadence.citation.quote == inputs[8].text
     by_id = {s.span_id: s for s in inputs}
     for aid in [*aids.notation, *aids.glossary]:
         cite = aid.citation
@@ -89,6 +94,13 @@ def test_long_excerpts_are_lossless_and_duplicate_reference_numbers_are_ambiguou
         span(2, "[1] B. Name, A different long title, 2021.", "reference"),
     ]
     assert all(r.resolution == "ambiguous" for r in build_aids("src", "h", inputs).references)
+    numbered = [
+        span(0, "[1] A. Name, An entry with no final punctuation", "reference"),
+        span(1, "[2] B. Name, A distinct entry, 2021.", "paragraph", ["References"]),
+    ]
+    refs = build_aids("src", "h", numbered).references
+    assert [r.reference.number for r in refs] == [1, 2]
+    assert [r.reference.span_ids for r in refs] == [["src:00000"], ["src:00001"]]
 
 
 async def test_cache_survives_a_new_service_and_preserves_source_metadata(

@@ -14,7 +14,7 @@ from protoneo.sources.aids.excerpts import citation, excerpts, sentences
 from protoneo.sources.structure import build_structure
 from protoneo.sources.structure_refs import in_references, reference_markers
 
-VERSION = "extractive-1"
+VERSION = "extractive-2"
 
 
 def _sections(spans: Sequence[Span], structure: SourceStructure) -> list[SectionAid]:
@@ -106,6 +106,7 @@ def build_aids(
         "Definitions are conservative pattern matches; an empty list does not prove absence.",
         "Section excerpts select opening sentences; they are not comprehensive summaries.",
         "Quote matching checks stored text, not interpretation or visual accuracy.",
+        "Equation entries reproduce a relation, not a semantic definition of its symbols.",
         "Caption associations use proximity and remain unverified.",
         "Reference links cover numeric markers only; inferred numbering remains unverified.",
     ]

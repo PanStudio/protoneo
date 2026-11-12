@@ -2337,8 +2337,8 @@
           },
           "vary": {
             "default": [
-              "seed",
-              "models"
+              "models",
+              "seed"
             ],
             "items": {
               "enum": [

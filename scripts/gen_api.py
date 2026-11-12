@@ -22,6 +22,7 @@ def main() -> None:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     environment = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
+    environment["PYTHONHASHSEED"] = "0"
     result = subprocess.run(
         ["uv", "run", "--locked", "protoneo", "openapi"],
         cwd=ROOT,

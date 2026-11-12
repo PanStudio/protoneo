@@ -88,7 +88,9 @@ def _raw_entries(spans: Iterable[Span]) -> list[_Raw]:
         broken = bool(out) and moved and not _FINISHED.search(out[-1].text)
         last_kind, last_page = span.kind, span.locator.page
         loose = span.kind not in ("list", "reference")
-        if out and (broken or (loose and not _STARTS_LIKE_ENTRY.match(text))):
+        if out and not _ENTRY_NUMBER.match(text) and (
+            broken or (loose and not _STARTS_LIKE_ENTRY.match(text))
+        ):
             out[-1] = replace(
                 out[-1], text=f"{out[-1].text} {text}",
                 span_ids=(*out[-1].span_ids, span.span_id),

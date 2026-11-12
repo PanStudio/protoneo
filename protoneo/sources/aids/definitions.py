@@ -13,11 +13,11 @@ from protoneo.sources.structure_refs import in_references
 _SYMBOL = r"(?:\$[^$\n]{1,40}\$|\\\([^\n]{1,40}?\\\)|[A-Za-z\u0370-\u03ff](?:[_^][A-Za-z0-9{}]+)?)"
 _NOTATION = re.compile(
     rf"(?:\bwhere\s+|\blet\s+)(?P<term>{_SYMBOL})\s+"
-    r"(?:is|be|denotes?|represents?)\s+(?P<meaning>[^;]+)",
+    r"(?:is|be|denotes?|represents?)\s+(?P<meaning>[^;,]+)",
     re.I,
 )
 _DENOTES = re.compile(
-    rf"(?<!\w)(?P<term>{_SYMBOL})\s+(?:denotes?|is defined as)\s+(?P<meaning>[^;]+)"
+    rf"(?<!\w)(?P<term>{_SYMBOL})\s+(?:denotes?|is defined as)\s+(?P<meaning>[^;,]+)"
 )
 _DEFINE = re.compile(
     r"\b(?:[Ww]e define|[Tt]he term)\s+(?P<term>[\w -]{1,60}?)\s+"
@@ -103,9 +103,11 @@ def definitions(spans: Sequence[Span]) -> tuple[list[DefinitionAid], list[Defini
             text = span.text[start:end]
             for pattern in (_NOTATION, _DENOTES, _DEFINE, _QUOTED):
                 for match in pattern.finditer(text):
+                    if match.group("meaning").lstrip().lower().startswith("not "):
+                        continue
                     target = notation if pattern in (_NOTATION, _DENOTES) else glossary
                     kind = "notation" if target is notation else "definition"
-                    target.append(_entry(span, match, start + match.start(), end, kind))
+                    target.append(_entry(span, match, start, end, kind))
         glossary.extend(_abbreviations(span))
     return _unique(notation), _unique(glossary)
 

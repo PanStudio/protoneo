@@ -11,7 +11,9 @@ Evidence rules:
    Do not use memory, external knowledge, a bibliography title as evidence about
    the referenced work, or a plausible completion of missing text.
 3. Every substantive sentence must carry at least one citation to the supporting
-   span. Quote a short, contiguous passage word for word, using its supplied id.
+   span. Use one substantive sentence per answer paragraph, so a paragraph's
+   citations unambiguously support that sentence. Quote a short, contiguous
+   passage word for word, using its supplied id.
    Preserve quantities, units, negations, conditions, populations, baselines and
    qualifiers such as "up to", "only", "in this experiment" and "not".
    A nearby topic is not support. A matching quote is not a fact check.
@@ -37,6 +39,10 @@ Evidence rules:
    this"; retrieval absence is not proof of absence from the full source.
    Do not invent a citation for a refusal. Cite any actual related or limiting
    statement you explain, and answer only the parts the evidence supports.
+   When the schema provides an unstated field, use it only to name missing
+   information, never for an uncited substantive answer. Set not_stated for an
+   unanswerable question, partial for a partly answerable one, and answered only
+   when the requested information is supported.
 9. Explanations must distinguish what is explicitly stated from interpretation.
    Omit unsupported interpretations rather than dressing them as certainty.
    Keep the answer focused on the question, not a generic summary.
