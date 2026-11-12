@@ -42,6 +42,7 @@ from protoneo.llm.vision import image_describer
 from protoneo.policy.base import Policy
 from protoneo.policy.generic import GenericPolicy
 from protoneo.probes.interview import InterviewProbe
+from protoneo.probes.reader import Reader
 from protoneo.probes.report import ReportBuilder
 from protoneo.protocols.registry import ProtocolRegistry, default_registry
 from protoneo.runtime.events import EventService
@@ -91,6 +92,7 @@ class KernelContext:
     copilot_sdk: CopilotSdkGateway
     http_transport: httpx.AsyncBaseTransport | None
     notes: NoteBook
+    reader: Reader
     # Kernel-owned registries filled while apps register. ``policies`` is the
     # same dict the RunService reads, so policies built from manifest
     # factories (which need this context) reach runs without a module global.
@@ -102,12 +104,14 @@ class KernelContext:
     """Services an app builds for this context, keyed by app name (rule 3: no module globals)."""
 
     async def close(self) -> None:
-        """Stop run tasks (their runs stay resumable), the parser pool and the store."""
+        """Stop reader answers (stored as interrupted), run tasks (their runs stay
+        resumable), the parser pool and the store."""
         async with AsyncExitStack() as stack:
             stack.push_async_callback(self.store.close)
             stack.push_async_callback(self.sources.close)
             stack.push_async_callback(self.runs.close)
             stack.push_async_callback(self.logins.close)
+            stack.push_async_callback(self.reader.close)
 
 
 async def open_kernel(
@@ -314,4 +318,5 @@ def _wire(
         logins=LoginFlows(extras.auth), codex=extras.codex, claude_sdk=extras.claude_sdk,
         copilot_sdk=extras.copilot_sdk, http_transport=extras.transport,
         llm_cache=extras.llm_cache, notes=NoteBook(store, sources),
+        reader=Reader(store, sources, llm, lineup),
     )  # fmt: skip

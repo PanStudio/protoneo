@@ -917,7 +917,10 @@ export interface paths {
         get: operations["get_conversation_api_v1_conversations__conversation_id__get"];
         put?: never;
         post?: never;
-        /** Delete Conversation */
+        /**
+         * Delete Conversation
+         * @description 409 while the conversation is answering a question.
+         */
         delete: operations["delete_conversation_api_v1_conversations__conversation_id__delete"];
         options?: never;
         head?: never;
@@ -933,7 +936,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask */
+        /**
+         * Ask
+         * @description Ask a question. 404 for an unknown conversation, 409 while another question is
+         *     being answered or the source is not ready, 422 for span ids outside the source,
+         *     503 when the lineup binds no ``reader`` role. The answer continues and is stored
+         *     if the client disconnects.
+         */
         post: operations["ask_api_v1_conversations__conversation_id__exchanges_post"];
         delete?: never;
         options?: never;
@@ -1640,10 +1649,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Conversations */
+        /**
+         * List Conversations
+         * @description Conversations on the source, most recently active first.
+         */
         get: operations["list_conversations_api_v1_sources__id__conversations_get"];
         put?: never;
-        /** Create Conversation */
+        /**
+         * Create Conversation
+         * @description 422 when ``run_id`` names no run, or a run that did not read this source.
+         */
         post: operations["create_conversation_api_v1_sources__id__conversations_post"];
         delete?: never;
         options?: never;
@@ -1738,10 +1753,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Notes */
+        /**
+         * List Notes
+         * @description Notes in the order they were written. ``next_cursor`` continues the listing.
+         */
         get: operations["list_notes_api_v1_sources__id__notes_get"];
         put?: never;
-        /** Create Note */
+        /**
+         * Create Note
+         * @description 422 when a span id is not in this source; ``anchor.quote_status`` reports the match.
+         */
         post: operations["create_note_api_v1_sources__id__notes_post"];
         delete?: never;
         options?: never;

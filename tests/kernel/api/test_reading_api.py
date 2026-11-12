@@ -1,10 +1,40 @@
-"""Reading room API: notes anchored to spans, verified selections, ownership checks."""
+"""Reading room API: notes, conversations and the grounded answer stream.
+
+The reader runs on a ScriptedLLM behind a lineup that binds the ``reader`` role.
+"""
 
 from __future__ import annotations
 
-import httpx
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any
 
-from protoneo.runtime.context import KernelContext
+import httpx
+import pytest
+import yaml
+
+from protoneo.core.clock import now_iso
+from protoneo.llm.testing import Rule, ScriptedLLM
+from protoneo.llm.types import LLMRequest
+from protoneo.policy.generic import GenericPolicy
+from protoneo.runtime.context import KernelContext, build_context
+from protoneo.sources.parsers import parse
+from protoneo.store import LedgerRow, RunRow
+
+LINEUP = {
+    "name": "reading",
+    "gateway": {"base_url_env": "READING_URL", "api_key_env": "READING_KEY"},
+    "nodes": {"local": {"resident_models": 1}},
+    "models": {
+        "m": {
+            "route": "local/reader", "node": "local", "family": "fam", "context_window": 32768,
+            "capabilities": {"json_schema": True}, "max_tokens": 2048,
+        }
+    },
+    "roles": {"reader": "m"},
+}  # fmt: skip
 
 TEXT = """# Method
 
@@ -80,3 +110,238 @@ async def test_note_refuses_foreign_spans_and_sources(
     note = (await api.post(url, json={"body": "mine"})).json()
     moved = await api.patch(f"/api/v1/sources/{other}/notes/{note['note_id']}", json={"body": "y"})
     assert moved.status_code == 404
+
+
+# The reader
+
+
+@pytest.fixture
+def gated(llm: ScriptedLLM, kit: Any) -> Any:
+    return kit.Gated(llm, lambda req: False)
+
+
+@pytest.fixture
+async def ctx(isolated_env: Path, gated: Any) -> AsyncIterator[KernelContext]:
+    (isolated_env / "lineups").mkdir()
+    (isolated_env / "lineups" / "reading.yaml").write_text(yaml.safe_dump(LINEUP))
+    context = await build_context(
+        isolated_env, gated, policies={"generic": GenericPolicy()}, parse_fn=parse,
+        lineup="reading",
+    )  # fmt: skip
+    try:
+        yield context
+    finally:
+        await context.close()
+
+
+def _answer(*paragraphs: tuple[str, str, str], coverage: str = "answered") -> dict[str, Any]:
+    return {
+        "paragraphs": [
+            {"text": text, "cites": [{"span_id": span, "event_id": None, "quote": quote}]}
+            for text, span, quote in paragraphs
+        ],
+        "coverage": coverage,
+        "unstated": "",
+    }
+
+
+async def _ask(api: httpx.AsyncClient, cid: str, **body: Any) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    url = f"/api/v1/conversations/{cid}/exchanges"
+    async with api.stream("POST", url, json=body) as response:
+        assert response.status_code == 200, await response.aread()
+        assert response.headers["content-type"].startswith("text/event-stream")
+        data: list[str] = []
+        async for line in response.aiter_lines():
+            if line.startswith("data:"):
+                data.append(line[5:].lstrip())
+            elif not line and data:
+                events.append(json.loads("\n".join(data)))
+                data = []
+    return events
+
+
+async def _span(ctx: KernelContext, sid: str, needle: str) -> str:
+    return next(f"s:{s.seq}" for s in await ctx.sources.spans(sid) if needle in s.text)
+
+
+async def _conversation(api: httpx.AsyncClient, sid: str, **body: Any) -> str:
+    made = await api.post(f"/api/v1/sources/{sid}/conversations", json=body)
+    assert made.status_code == 201, made.text
+    cid: str = made.json()["conversation_id"]
+    return cid
+
+
+def _reader(llm: ScriptedLLM, content: Any, attempt: str | None = None, chunks: int = 7) -> None:
+    tags = {"kind": "reader"} | ({"attempt": attempt} if attempt else {})
+    llm.add(Rule(tags=tags, content=content, chunks=chunks))
+
+
+async def test_answer_streams_verifies_and_persists(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM
+) -> None:
+    sid = await _source(ctx)
+    spans = await ctx.sources.spans(sid)
+    latency = next(s for s in spans if "Latency" in s.text)
+    _reader(llm, _answer(("Batching cut latency by 38 percent.", f"s:{latency.seq}",
+                          "Latency fell by 38 percent with batching")))  # fmt: skip
+    assert (await api.get("/api/v1/reader")).json()["model"] == "local/reader"
+    cid = await _conversation(api, sid)
+
+    events = await _ask(api, cid, question="How much did batching help?",
+                        span_ids=[latency.span_id], quote="38 percent")  # fmt: skip
+    kinds = [e["event"] for e in events]
+    assert kinds[0] == "started" and kinds[-1] == "done"
+    assert {"reading", "thinking", "writing", "verifying"} <= {
+        e["phase"] for e in events if e["event"] == "status"
+    }
+    streamed = "".join(e["text"] for e in events if e["event"] == "delta")
+    assert streamed == "Batching cut latency by 38 percent."
+    done = events[-1]["exchange"]
+    answer = done["answer"]
+    assert done["status"] == "complete" and done["anchor"]["quote_status"] == "verified"
+    assert answer["grounded"] and answer["attempts"] == 1
+    assert answer["source_coverage"].startswith("the whole source")
+    assert answer["paragraphs"][0]["citations"][0] == {
+        "span_id": latency.span_id, "event_id": None, "status": "verified",
+        "quote": "Latency fell by 38 percent with batching",
+    }  # fmt: skip
+    saved = await api.get(f"/api/v1/conversations/{cid}/exchanges/{done['exchange_id']}")
+    assert saved.json() == done
+    detail = (await api.get(f"/api/v1/conversations/{cid}")).json()
+    assert detail["title"] == "How much did batching help?" and detail["exchange_count"] == 1
+
+    request = llm.calls[-1]
+    assert request.tags["conversation_id"] == cid and request.response_format is not None
+    assert "SOURCE" in request.messages[0].content
+    assert "The question is about this passage" in request.messages[-1].content
+
+    await _ask(api, cid, question="And the flush interval?")
+    follow = llm.calls[-1]
+    assert [m.role for m in follow.messages] == ["system", "user", "assistant", "user"]
+    assert "Latency fell by 38 percent" in follow.messages[2].content
+    assert follow.messages[0].content == request.messages[0].content
+
+
+async def test_failed_checks_get_one_repair(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM
+) -> None:
+    sid = await _source(ctx)
+    latency = await _span(ctx, sid, "Latency")
+    bad = _answer(("Batching cut latency by 45 percent.", latency, "fell by 45 percent"))
+    good = _answer(("Batching cut latency by 38 percent.", latency, "fell by 38 percent"))
+    _reader(llm, bad, attempt="1")
+    _reader(llm, good, attempt="2")
+    cid = await _conversation(api, sid)
+
+    events = await _ask(api, cid, question="How much did batching help?")
+    restart = next(e for e in events if e["event"] == "restart")
+    assert restart["attempt"] == 2 and "45" in restart["reason"]
+    assert {e["attempt"] for e in events if e["event"] == "delta"} == {1, 2}
+    answer = events[-1]["exchange"]["answer"]
+    assert answer["attempts"] == 2 and answer["grounded"]
+    repair = llm.calls[-1].messages[-1].content
+    assert "rejected" in repair and "Batching cut latency by 45" not in repair
+
+
+async def test_unparseable_answers_fail_the_exchange(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM
+) -> None:
+    sid = await _source(ctx)
+    _reader(llm, "I think it helped a lot.")
+    cid = await _conversation(api, sid)
+    events = await _ask(api, cid, question="Did it help?")
+    assert events[-1]["event"] == "error" and "answer format" in events[-1]["detail"]
+    stored = (await api.get(f"/api/v1/conversations/{cid}")).json()["exchanges"][0]
+    assert stored["status"] == "failed" and stored["answer"] is None
+    assert "answer format" in stored["error"]
+
+
+async def test_one_question_at_a_time(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM, gated: Any, kit: Any
+) -> None:
+    sid = await _source(ctx)
+    writers = await _span(ctx, sid, "Writers")
+    _reader(llm, _answer(("Writers batch records.", writers, "Writers batch 64 records")))
+    gated.block = lambda req: req.tags.get("kind") == "reader"
+    cid = await _conversation(api, sid)
+    first = asyncio.create_task(_ask(api, cid, question="What do writers do?"))
+    await kit.until(lambda: gated.waiting == 1)
+    again = await api.post(f"/api/v1/conversations/{cid}/exchanges", json={"question": "Q?"})
+    assert again.status_code == 409
+    assert (await api.delete(f"/api/v1/conversations/{cid}")).status_code == 409
+    foreign = await api.post(
+        f"/api/v1/conversations/{cid}/exchanges", json={"question": "Q?", "span_ids": ["s:99"]}
+    )
+    assert foreign.status_code == 409
+    gated.gate.set()
+    assert (await first)[-1]["event"] == "done"
+    foreign = await api.post(
+        f"/api/v1/conversations/{cid}/exchanges", json={"question": "Q?", "span_ids": ["s:99"]}
+    )
+    assert foreign.status_code == 422
+    assert (await api.delete(f"/api/v1/conversations/{cid}")).status_code == 204
+    assert (await api.get(f"/api/v1/conversations/{cid}")).status_code == 404
+
+
+async def test_answers_without_a_listener_and_interrupts_on_close(
+    ctx: KernelContext, llm: ScriptedLLM, gated: Any, kit: Any
+) -> None:
+    sid = await _source(ctx)
+    writers = await _span(ctx, sid, "Writers")
+    _reader(llm, _answer(("Writers batch records.", writers, "Writers batch 64 records")))
+    conversation = await ctx.reader.create(sid, None, "t")
+    session = await ctx.reader.ask(conversation.conversation_id, "What do writers do?", [], None)
+
+    async def complete() -> bool:
+        x = await ctx.reader.exchange(conversation.conversation_id, session.exchange.exchange_id)
+        return x.status == "complete"
+
+    await kit.until(complete)
+
+    gated.block = lambda req: req.tags.get("kind") == "reader"
+    held = await ctx.reader.ask(conversation.conversation_id, "Again?", [], None)
+    await kit.until(lambda: gated.waiting == 1)
+    await ctx.reader.close()
+    final = await ctx.reader.exchange(conversation.conversation_id, held.exchange.exchange_id)
+    assert final.status == "interrupted" and final.error
+
+
+async def test_run_bound_conversation_cites_record_events(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM, kit: Any
+) -> None:
+    sid = await _source(ctx)
+    other = (await ctx.sources.ingest_text("Another text.", title="Other")).source_id
+    run = RunRow(
+        run_id="run_r", app="generic", spec=kit.generic_spec(sid), spec_hash="h",
+        status="completed", created_at=now_iso(),
+    )  # fmt: skip
+    event = LedgerRow(
+        speaker="p_a", kind="stance", criterion_id="q1", value=3, verification="verified",
+        text="Batching looks sound given the latency drop.",
+        citations=[{"span_id": await _span(ctx, sid, "Latency"), "quote": "38"}],
+    )  # fmt: skip
+    async with ctx.store.tx() as tx:
+        await ctx.store.runs.insert(tx, run)
+        [stored] = await ctx.store.ledger.append(tx, "run_r", [event])
+    wrong = await api.post(f"/api/v1/sources/{other}/conversations", json={"run_id": "run_r"})
+    assert wrong.status_code == 422
+    cid = await _conversation(api, sid, run_id="run_r")
+
+    def reply(req: LLMRequest) -> dict[str, Any]:
+        return {
+            "paragraphs": [{
+                "text": "One participant judged batching sound.",
+                "cites": [{"span_id": None, "event_id": stored.event_id,
+                           "quote": "Batching looks sound"}],
+            }],
+            "coverage": "answered", "unstated": "",
+        }  # fmt: skip
+
+    _reader(llm, reply)
+    events = await _ask(api, cid, question="What did the panel think?")
+    answer = events[-1]["exchange"]["answer"]
+    assert answer["grounded"] and answer["record_coverage"] == "all 1 events"
+    assert answer["paragraphs"][0]["citations"][0]["status"] == "verified"
+    system = llm.calls[-1].messages[0].content
+    assert "RECORD" in system and f"{stored.event_id} | p_a (member) | stance q1=3" in system

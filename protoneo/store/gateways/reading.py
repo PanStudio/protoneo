@@ -131,6 +131,14 @@ class ReadingGateway:
         )
         return count == 1
 
+    async def name_conversation(self, tx: Tx, conversation_id: str, title: str) -> bool:
+        """Set the title of a conversation that has none; false when it already has one."""
+        count = await tx.execute(
+            "UPDATE conversations SET title = ? WHERE conversation_id = ? AND title = ''",
+            (title, conversation_id),
+        )
+        return count == 1
+
     # Exchanges
 
     async def insert_exchange(self, tx: Tx, row: ExchangeRow) -> ExchangeRow:

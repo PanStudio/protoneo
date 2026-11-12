@@ -14,7 +14,7 @@ discriminated by ``event``: ``started``, then ``status`` and ``delta`` (and
 from collections.abc import AsyncIterable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field
 
@@ -29,6 +29,7 @@ from protoneo.core.reading import (
     ReaderInfo,
     ReaderStreamEvent,
 )
+from protoneo.probes.reader import Session
 from protoneo.runtime.context import KernelContext
 
 __all__ = [
@@ -68,10 +69,6 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
     span_ids: list[str] = Field(default=[], max_length=50)
     quote: str | None = Field(default=None, max_length=4000)
-
-
-def _pending() -> HTTPException:
-    return HTTPException(501, "the reading room backend is not implemented yet")
 
 
 def _offset(cursor: str | None) -> int:
@@ -132,36 +129,45 @@ def reading_router(ctx: KernelContext) -> APIRouter:
         limit: int = Query(100, ge=1, le=500),
         cursor: str | None = None,
     ) -> Page[Conversation]:
-        raise _pending()
+        """Conversations on the source, most recently active first."""
+        offset = _offset(cursor)
+        items, more = await ctx.reader.conversations(source_id, limit, offset)
+        return Page(items=items, next_cursor=str(offset + len(items)) if more else None)
 
     @router.post("/sources/{id}/conversations", status_code=201)
     async def create_conversation(source_id: SourceId, body: ConversationCreate) -> Conversation:
-        raise _pending()
+        """422 when ``run_id`` names no run, or a run that did not read this source."""
+        return await ctx.reader.create(source_id, body.run_id, body.title)
 
     @router.get("/conversations/{conversation_id}")
     async def get_conversation(conversation_id: ConversationId) -> ConversationDetail:
-        raise _pending()
+        return await ctx.reader.detail(conversation_id)
 
     @router.delete("/conversations/{conversation_id}", status_code=204)
     async def delete_conversation(conversation_id: ConversationId) -> Response:
-        raise _pending()
+        """409 while the conversation is answering a question."""
+        await ctx.reader.delete(conversation_id)
+        return Response(status_code=204)
 
     @router.get("/conversations/{conversation_id}/exchanges/{exchange_id}")
     async def get_exchange(conversation_id: ConversationId, exchange_id: str) -> ReaderExchange:
-        raise _pending()
+        return await ctx.reader.exchange(conversation_id, exchange_id)
 
-    async def ready(conversation_id: ConversationId) -> Conversation:
-        raise _pending()
+    async def ready(conversation_id: ConversationId, body: AskRequest) -> Session:
+        # Runs before the stream opens, so these failures are plain HTTP errors.
+        return await ctx.reader.ask(conversation_id, body.question, body.span_ids, body.quote)
 
     @router.post(
         "/conversations/{conversation_id}/exchanges",
         response_class=EventSourceResponse,
         responses={200: {"model": ReaderStreamEvent}},
     )
-    async def ask(
-        body: AskRequest, conversation: Annotated[Conversation, Depends(ready)]
-    ) -> AsyncIterable[ServerSentEvent]:
-        raise _pending()
-        yield  # pragma: no cover
+    async def ask(session: Annotated[Session, Depends(ready)]) -> AsyncIterable[ServerSentEvent]:
+        """Ask a question. 404 for an unknown conversation, 409 while another question is
+        being answered or the source is not ready, 422 for span ids outside the source,
+        503 when the lineup binds no ``reader`` role. The answer continues and is stored
+        if the client disconnects."""
+        async for event in session.events():
+            yield ServerSentEvent(event=event.event, data=event)
 
     return router
