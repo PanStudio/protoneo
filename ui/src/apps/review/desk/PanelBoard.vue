@@ -12,13 +12,12 @@ import type { RunStore } from '../../../kernel/stores/run'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import PScoreStrip from '../../../kernel/ui/PScoreStrip.vue'
 import { formatTokens } from '../../../kernel/ui/status'
-import { panelSeats } from '../chair/model'
-import { criterionStrips, seatRows } from './board'
+import { boardSeats, criterionStrips, seatRows } from './board'
 
 const props = defineProps<{ run: RunStore }>()
 
 const who = computed(() => roster(props.run.participants))
-const seats = computed(() => seatRows(panelSeats(props.run.participants), Object.values(props.run.feed.turns), props.run.ledger))
+const seats = computed(() => seatRows(boardSeats(props.run.participants), Object.values(props.run.feed.turns), props.run.ledger))
 const strips = computed(() => criterionStrips(props.run.criteria, props.run.snapshot, who.value))
 const note = computed(() => [...props.run.ledger].reverse().find((e) => e.kind === 'note' && e.tags.includes('synthesis')) ?? null)
 const synthesis = computed(() => readSynthesis(note.value?.ext))

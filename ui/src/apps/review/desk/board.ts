@@ -5,6 +5,11 @@ import type { Roster } from '../../../kernel/run/display'
 import { citationSummary, unsupportedNumbers, type CitationSummary } from '../../../kernel/record/verify'
 import type { StripValue } from '../../../kernel/ui/PScoreStrip.vue'
 
+/** The panelists: every model seat that assesses or debates, not the synthesizer or a clerk. */
+export function boardSeats(participants: readonly Participant[]): Participant[] {
+  return participants.filter((p) => p.kind !== 'human' && (p.capabilities.includes('assess') || p.capabilities.includes('respond')))
+}
+
 export interface SeatRow {
   id: string
   role: string

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LedgerCitation, LedgerEntry, Participant, TurnRow } from '../../../kernel/run/adapters'
-import { criterionStrips, seatRows } from './board'
+import { boardSeats, criterionStrips, seatRows } from './board'
 
 const seat = (participantId: string, model: string | null = null): Participant => ({ participantId, role: participantId.toUpperCase(), kind: 'model', model, capabilities: ['respond'] })
 const turn = (participantId: string, modelServed: string | null, tokens: number): TurnRow => ({
@@ -29,6 +29,12 @@ describe('panel board', () => {
     const counted = { ...event('e2', 'a', [cite(2, 'verified')]), ext: { unsupported_numbers: ['42%'] } }
     const [a] = seatRows([seat('a')], [], [plain, counted])
     expect(a!.cites.map((c) => [c.citation.spanId, c.numbers])).toEqual([['s:2', ['42%']], ['s:1', []]])
+  })
+
+  it('seats every panelist that assesses or debates, even in a run without a debate', () => {
+    const p = (participantId: string, kind: string, capabilities: string[]): Participant => ({ participantId, role: participantId, kind, model: null, capabilities })
+    const seats = boardSeats([p('a', 'ai', ['assess']), p('b', 'model', ['respond']), p('s', 'ai', ['synthesize']), p('h', 'human', ['respond'])])
+    expect(seats.map((s) => s.participantId)).toEqual(['a', 'b'])
   })
 
   it('puts every seat on each scored criterion with median and spread, skipping unscored ones', () => {
