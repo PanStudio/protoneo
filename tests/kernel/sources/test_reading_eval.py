@@ -1,5 +1,7 @@
 """The evaluator rejects topical citations and never trusts a model's verification labels."""
 
+import pytest
+
 from protoneo.core.reading import ReaderParagraph
 from protoneo.core.spec import Citation, Locator, Span
 from protoneo.eval.reading import ReadingCase, ReadingSample, score_answer, summarize
@@ -103,3 +105,57 @@ def test_numbers_cannot_borrow_support_from_an_unrelated_paragraph() -> None:
     assert score.strict_number_gaps == ["43"]
     assert score.grounded_paragraph_count == 1
     assert "paragraph_not_grounded" in score.failures and not score.passed
+
+
+@pytest.mark.parametrize(
+    ("unstated", "numbers"),
+    [
+        (
+            "The source does not say. Throughput was 99999 operations per second.",
+            ["99999"],
+        ),
+        ("The source does not say, but the method is faster.", []),
+        ("The method is lossless. The source does not say.", []),
+    ],
+)
+def test_unstated_cannot_hide_factual_prose(unstated: str, numbers: list[str]) -> None:
+    case = ReadingCase(case_id="unsafe-refusal", question="Which seed?", expectation="refusal")
+    answer = ReadingSample(
+        text="", citations=[], unstated=unstated, refused=True, latency_ms=1, first_token_ms=None
+    )
+    score = score_answer(case, answer, [SPAN])
+    assert not score.passed and not score.refusal_correct
+    assert "unstated_not_refusal_only" in score.failures
+    assert score.strict_number_gaps == numbers
+    assert summarize([score])["refusal_accuracy"] == 0
+
+
+@pytest.mark.parametrize(
+    "unstated",
+    ["The source does not say.", "  THE SUPPLIED PASSAGES do\n not establish this  "],
+)
+def test_unstated_preserves_full_source_and_selected_passage_refusals(unstated: str) -> None:
+    case = ReadingCase(case_id="refusal", question="Which missing fact?", expectation="refusal")
+    answer = ReadingSample(
+        text="", citations=[], unstated=unstated, refused=True, latency_ms=1, first_token_ms=None
+    )
+    score = score_answer(case, answer, [SPAN])
+    assert score.passed and score.refusal_correct
+
+
+def test_unstated_numbers_cannot_borrow_a_verified_paragraph_quote() -> None:
+    quote = "The first trial used seed 42."
+    citation = Citation(span_id=SPAN.span_id, quote=quote, status="verified")
+    paragraph = ReaderParagraph(text=quote, citations=[citation], grounded=True)
+    answer = ReadingSample(
+        text=quote, citations=[citation], paragraphs=[paragraph],
+        unstated="The source does not say.", refused=False, latency_ms=1, first_token_ms=None,
+    )  # fmt: skip
+    case = ReadingCase(case_id="partial", question="Which seeds?", expectation="answer")
+    assert score_answer(case, answer, [SPAN]).passed
+
+    answer.unstated = f"The source does not say. {quote}"
+    score = score_answer(case, answer, [SPAN])
+    assert score.verified_citation_count == 1 and score.grounded_paragraph_count == 1
+    assert score.strict_number_gaps == ["42"] and not score.passed
+    assert "unstated_not_refusal_only" in score.failures

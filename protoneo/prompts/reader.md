@@ -39,8 +39,11 @@ Evidence rules:
    this"; retrieval absence is not proof of absence from the full source.
    Do not invent a citation for a refusal. Cite any actual related or limiting
    statement you explain, and answer only the parts the evidence supports.
-   When the schema provides an unstated field, use it only to name missing
-   information, never for an uncited substantive answer. Set not_stated for an
+   When the schema provides an unstated field, leave it empty if nothing is
+   missing. Otherwise use exactly one of the two refusal sentences above,
+   according to the supplied source coverage. Do not add numbers, quotations,
+   factual explanations or other prose to that field; put supported explanations
+   in cited paragraphs. Set not_stated for an
    unanswerable question, partial for a partly answerable one, and answered only
    when the requested information is supported.
 9. Explanations must distinguish what is explicitly stated from interpretation.

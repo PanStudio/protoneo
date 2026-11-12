@@ -3,6 +3,7 @@
 These scores measure quotation fidelity and explicit case expectations, not
 entailment, scientific correctness or the completeness of a retrieval pack.
 Refusals on answerable cases fail; a model cannot improve its score by abstaining.
+Uncited ``unstated`` text accepts only the prompt's stock refusal sentences.
 """
 
 from __future__ import annotations
@@ -33,6 +34,9 @@ _REFUSAL = re.compile(
     r"not (?:stated|specified|reported|provided|established|available)|"
     r"cannot (?:answer|determine|establish)|insufficient evidence)\b",
     re.I,
+)
+_UNSTATED_REFUSALS = frozenset(
+    {"the source does not say", "the supplied passages do not establish this"}
 )
 
 
@@ -110,6 +114,12 @@ def _strict_gaps(text: str, evidence: list[str]) -> list[str]:
     )
 
 
+def _safe_unstated(text: str) -> bool:
+    """Fail closed: a refusal keyword cannot certify arbitrary prose as claim-free."""
+    normalized = " ".join(text.split()).casefold().removesuffix(".")
+    return not text.strip() or normalized in _UNSTATED_REFUSALS
+
+
 def _direct_quotes(text: str, checked: list[Citation], lookup: SpanLookup) -> tuple[int, int]:
     quoted = [
         next(g for g in m.groups() if g is not None).strip() for m in _DIRECT_QUOTE.finditer(text)
@@ -162,9 +172,15 @@ def score_answer(case: ReadingCase, sample: ReadingSample, spans: Sequence[Span]
     numbers = unsupported_numbers(_MARKER.sub("", sample.text), evidence)
     strict = _strict_gaps(sample.text, evidence)
     grounded, para_numbers, para_strict = _paragraph_checks(sample.paragraphs, lookup)
-    numbers = list(dict.fromkeys([*numbers, *para_numbers]))
-    strict = list(dict.fromkeys([*strict, *para_strict]))
-    refusal = sample.refused and bool(_REFUSAL.search(full_text))
+    numbers = list(
+        dict.fromkeys([*numbers, *para_numbers, *unsupported_numbers(sample.unstated, [])])
+    )
+    unstated_numbers = [m.group() for m in _NUMBER.finditer(sample.unstated)]
+    strict = list(dict.fromkeys([*strict, *para_strict, *unstated_numbers]))
+    safe_unstated = _safe_unstated(sample.unstated)
+    refusal = (
+        sample.refused and safe_unstated and bool(_REFUSAL.search(" ".join(full_text.split())))
+    )
     correct = refusal if case.expectation == "refusal" else not sample.refused
     failures = _failures(
         case, sample, len(checked), len(verified), direct != direct_ok, numbers, strict,
@@ -172,6 +188,8 @@ def score_answer(case: ReadingCase, sample: ReadingSample, spans: Sequence[Span]
     )  # fmt: skip
     if grounded != len(sample.paragraphs):
         failures.append("paragraph_not_grounded")
+    if not safe_unstated:
+        failures.append("unstated_not_refusal_only")
     return ReadingScore(
         case_id=case.case_id,
         expectation=case.expectation,
@@ -272,5 +290,6 @@ def summarize(scores: Sequence[ReadingScore]) -> dict[str, object]:
             "Quote matching and numeric presence do not verify entailment, units or attribution.",
             "Expected span groups and content patterns audit only the specified facts.",
             "No sentence-level coverage score without sentence-to-citation associations.",
+            "Unstated accepts only the prompt's stock refusals; other wording fails closed.",
         ],
     }
