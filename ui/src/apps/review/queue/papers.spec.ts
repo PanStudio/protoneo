@@ -37,6 +37,19 @@ describe('Papers records', () => {
     expect(rows[0]).toMatchObject({ packet: true, runId: 'run_j', next_action: packet.next_action })
   })
 
+  it('keeps one current record for repeated uploads of the same source within a program', () => {
+    const old = { ...job('old', 's1', '2026-01-01'), sourceIds: ['source'] }
+    const latest = { ...job('new', 's2', '2026-02-01'), sourceIds: ['source'] }
+    const elsewhere = { ...latest, jobId: 'other', programId: 'another' }
+    const packet: QueueItem = { ...mergePapers([], [old])[0]!, next_action: { kind: 'open_paper', label: 'Open paper', href: '/review/jobs/old' } }
+    expect(mergePapers([packet], [old, latest, elsewhere]).map((r) => r.job_id)).toEqual(['new', 'other'])
+  })
+
+  it('surfaces a paused run as needing the human, without pretending it is actively progressing', () => {
+    const item = mergePapers([], [job('j', 's', '', 'paused')])[0]!
+    expect(item).toMatchObject({ runStatus: 'paused', needs_you: true })
+  })
+
   it('counts only required, confirmed human-owned answers', () => {
     const worksheet = toWorksheet({ fields: [
       { field_id: 'a', required: true, origin: 'you', confirmed: true },

@@ -56,7 +56,7 @@ function remove(i: number): void {
           <h3>{{ c.title }}</h3>
           <span class="pn-faint rule">{{ RULES.find((r) => r.id === c.decision_rule)?.label }}</span>
         </div>
-        <p v-if="c.description" class="pn-muted">{{ c.description }}</p>
+        <p v-if="c.description" class="pn-prose pn-muted">{{ c.description }}</p>
         <div v-if="steps(c).length" class="scale">
           <span v-for="(v, k) in steps(c)" :key="v" class="step">
             <PScoreCell :value="v" :min="c.scale.min ?? 1" :max="c.scale.max ?? 5" size="sm" />
@@ -112,6 +112,7 @@ function remove(i: number): void {
   display: flex;
   align-items: baseline;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 h3 {
@@ -157,6 +158,7 @@ h3 {
 .full {
   grid-column: 1 / -1;
 }
+.pn-mono { font-size: var(--pn-text-xs); }
 
 @media (max-width: 700px) {
   .grid {

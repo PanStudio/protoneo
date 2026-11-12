@@ -3,6 +3,9 @@
 // Several chosen sources start one review each.
 import { computed, onMounted, ref } from 'vue'
 import { useSourcesStore } from '../../../kernel/stores/sources'
+import PButton from '../../../kernel/ui/PButton.vue'
+import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import { formatWhen } from '../../../kernel/ui/status'
 
 const ids = defineModel<string[]>({ required: true })
@@ -21,7 +24,9 @@ onMounted(() => void sources.load())
       <span class="pn-faint">{{ library.length }} ready {{ library.length === 1 ? 'source' : 'sources' }}. Choose several to start one review for each.</span>
       <input v-model="filter" class="pn-input lib-filter" type="search" placeholder="Filter" aria-label="Filter uploaded sources" />
     </div>
-    <p v-if="!library.length" class="pn-faint">No uploaded sources{{ filter ? ' match' : ' yet' }}.</p>
+    <PEmpty v-if="sources.error" title="Could not load uploaded sources" tone="bad">{{ sources.error.message }}<template #actions><PButton @click="sources.load()">Reload sources</PButton></template></PEmpty>
+    <PSkeleton v-else-if="sources.status === 'loading'" :lines="3" />
+    <PEmpty v-else-if="!library.length" :title="filter ? 'No sources match this title' : 'No uploaded sources yet'">Choose Upload new files above<template v-if="filter"> or clear the title filter</template>.<template v-if="filter" #actions><PButton @click="filter = ''">Clear filter</PButton></template></PEmpty>
     <label v-for="s in library.slice(0, 12)" :key="s.sourceId" :class="['pn-choice', 'src', { 'is-selected': ids.includes(s.sourceId) }]">
       <input v-model="ids" type="checkbox" :value="s.sourceId" />
       <span class="src-t">{{ s.title }}</span>
@@ -63,5 +68,10 @@ onMounted(() => void sources.load())
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .lib-filter { width: 100%; margin-left: 0; }
+  .src { flex-wrap: wrap; }
+  .src > .pn-faint { flex-basis: 100%; padding-left: 24px; }
 }
 </style>

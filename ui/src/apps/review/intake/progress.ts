@@ -6,7 +6,7 @@ type SourceProgress = Pick<SourceRow, 'progress' | 'status'>
 
 export function readingProgress(source: SourceProgress | null, view: SubmissionView) {
   const progress = source?.progress
-  if (progress && progress.total > 0 && progress.stage !== 'parsing') return {
+  if (source?.status !== 'ready' && progress && progress.total > 0 && progress.stage !== 'parsing') return {
     label: progress.stage === 'figures' ? 'Describing figures' : 'Reading equations',
     done: progress.done, total: progress.total,
   }

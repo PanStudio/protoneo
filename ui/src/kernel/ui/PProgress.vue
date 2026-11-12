@@ -62,6 +62,10 @@ const pct = computed(() => (counted.value ? Math.min(100, Math.max(0, (props.don
   color: var(--pn-text);
 }
 
+.label .pn-num {
+  margin-inline-start: var(--pn-space-1);
+}
+
 .elapsed {
   font-family: var(--pn-font-mono);
   font-size: var(--pn-text-xs);

@@ -23,7 +23,7 @@ defineEmits<{ start: [item: QueueItem]; retry: [item: QueueItem] }>()
         </td>
         <td data-label="Stage" class="stage">
           <POwn :by="item.needs_you ? 'you' : 'panel'" inline>{{ stageSummary(item) }}</POwn>
-          <PProgress v-if="['panel', 'debate', 'drafting', 'preparing'].includes(item.stage)" :label="stageSummary(item).split(' · ').at(-1)!" />
+          <PProgress v-if="item.runStatus !== 'paused' && ['panel', 'debate', 'drafting', 'preparing'].includes(item.stage)" :label="stageSummary(item).split(' · ').at(-1)!" />
         </td>
         <td data-label="Panel scores">
           <PScoreStrip

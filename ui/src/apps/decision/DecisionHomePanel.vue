@@ -22,7 +22,7 @@ onMounted(() => {
       </div>
       <PButton icon="plus" to="/decision/new">Start a decision</PButton>
     </div>
-    <PEmpty v-if="store.error" title="Could not load decisions" tone="bad">{{ store.error.message }}</PEmpty>
+    <PEmpty v-if="store.error" title="Could not load decisions" tone="bad">{{ store.error.message }}<template #actions><PButton @click="store.load()">Reload decisions</PButton></template></PEmpty>
     <PSkeleton v-else-if="store.status === 'loading'" :lines="3" />
     <PEmpty v-else-if="!store.runs.length" title="No decisions yet" icon="scale">Start with a question and the options you want to compare.</PEmpty>
     <RouterLink v-for="r in store.runs.slice(0, 3)" :key="r.runId" :to="`/decision/runs/${r.runId}`" class="row">
@@ -49,7 +49,7 @@ onMounted(() => {
 }
 
 .top h2 {
-  font-size: var(--pn-text-xl);
+  font-size: var(--pn-text-lg);
 }
 
 .top p {

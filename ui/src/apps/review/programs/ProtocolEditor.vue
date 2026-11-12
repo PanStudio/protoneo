@@ -156,7 +156,8 @@ function num(v: unknown, d: number): number {
   font-size: var(--pn-text-xs);
   padding: 12px;
   background: var(--pn-surface-muted);
-  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 700px) {

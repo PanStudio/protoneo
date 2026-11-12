@@ -49,6 +49,7 @@ function remove(i: number): void {
 
 function reset(): void {
   generation++
+  busy.value = false
   view.value = null
   analysis.value = null
   failure.value = null

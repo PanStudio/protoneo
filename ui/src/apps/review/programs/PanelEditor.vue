@@ -50,7 +50,7 @@ function remove(i: number): void {
             <span class="pn-mono">{{ cast(seat.role_id)!.route.split('/').slice(1).join('/') || cast(seat.role_id)!.route }}</span>
             <span class="pn-faint">{{ cast(seat.role_id)!.node }} · {{ cast(seat.role_id)!.family }}{{ cast(seat.role_id)!.thinking ? ' · thinking' : '' }}</span>
           </div>
-          <PBadge :tone="cast(seat.role_id)!.locality === 'cloud' ? 'warn' : 'neutral'">{{ cast(seat.role_id)!.locality === 'cloud' ? 'Cloud' : 'Local' }}</PBadge>
+          <PBadge>{{ cast(seat.role_id)!.locality === 'cloud' ? 'Cloud' : 'Local' }}</PBadge>
         </template>
         <template v-else>
           <span />
@@ -170,6 +170,7 @@ function remove(i: number): void {
   margin-top: 10px;
   font-size: var(--pn-text-sm);
 }
+.pn-mono { font-size: var(--pn-text-xs); }
 
 @media (max-width: 700px) {
   .seat {

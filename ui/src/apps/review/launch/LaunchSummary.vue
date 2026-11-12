@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import { useRunsStore } from '../../../kernel/stores/runs'
 import PButton from '../../../kernel/ui/PButton.vue'
+import POwn from '../../../kernel/ui/POwn.vue'
 import { formatDuration } from '../../../kernel/ui/status'
 
 const props = defineProps<{
@@ -35,12 +36,11 @@ const estimate = computed(() => {
   secs.sort((a, b) => a - b)
   return { median: secs[Math.floor(secs.length / 2)]!, n: secs.length }
 })
-const label = computed(() => (props.count > 1 ? `Start ${props.count} reviews` : 'Start review'))
+const label = computed(() => (props.count > 1 ? `Start ${props.count} panels` : 'Start panel'))
 </script>
 
 <template>
-  <div class="card">
-    <span class="pn-label">Summary</span>
+  <POwn by="you" label="Your choices" class="card">
     <label v-if="defaultTitle !== null" class="f">
       <span>Title</span>
       <input v-model="title" class="pn-input" :placeholder="defaultTitle" />
@@ -71,7 +71,7 @@ const label = computed(() => (props.count > 1 ? `Start ${props.count} reviews` :
     </div>
     <p v-if="failure" class="fail" role="alert">{{ failure }}</p>
     <PButton variant="primary" size="lg" icon="play" :disabled="!!blocker || analysisHold" :loading="launching" @click="$emit('start')">{{ label }}</PButton>
-  </div>
+  </POwn>
 </template>
 
 <style scoped>
@@ -83,6 +83,7 @@ const label = computed(() => (props.count > 1 ? `Start ${props.count} reviews` :
   border: 1px solid var(--pn-border-strong);
   background: var(--pn-surface);
 }
+.card :deep(.body) { display: flex; flex-direction: column; gap: 12px; }
 
 .f {
   display: flex;

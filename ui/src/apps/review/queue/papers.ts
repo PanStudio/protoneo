@@ -1,11 +1,12 @@
 import type { LedgerSnapshot, RunInfo } from '../../../kernel/run/adapters'
 import type { Job } from '../api'
 import type { Worksheet } from '../worksheet/api'
-import type { QueueItem, Stage } from './format'
+import { stageStatus, type QueueItem, type Stage } from './format'
 
 export interface PaperRow extends QueueItem {
   packet: boolean
   runId: string | null
+  runStatus: string | null
 }
 
 export interface PaperDetails {
@@ -28,29 +29,32 @@ function fromJob(job: Job): PaperRow {
   return {
     submission_id: job.submissionId || job.sourceIds[0] || job.jobId,
     program_id: job.programId, packet_key: '', title: job.title, track: null,
-    stage, needs_you: ['agenda', 'your_review'].includes(stage),
+    stage, needs_you: ['agenda', 'your_review'].includes(stage) || job.runStatus === 'paused',
     next_action: { kind: 'open_paper', label: 'Open paper', href },
     job_id: job.jobId, decisions: job.decisions.map((d) => ({
       criterion_id: d.criterionId, title: d.title, value: d.value, label: d.label,
       spread: null, decided: true, scale_min: null, scale_max: null,
     })),
     your_scores: [], started_at: job.createdAt, updated_at: job.createdAt ?? '',
-    error: job.runError || job.reportError, packet: false, runId: job.runId,
+    error: job.runError || job.reportError, packet: false, runId: job.runId, runStatus: job.runStatus,
   }
 }
 
 /** Packet queues omit ordinary intake jobs. Join by the paper, not by the run. */
 export function mergePapers(packets: readonly QueueItem[], jobs: readonly Job[]): PaperRow[] {
+  const identity = (job: Job) => `${job.programId}:${job.sourceIds[0] || job.submissionId || job.jobId}`
   const latest = new Map<string, Job>()
   for (const job of [...jobs].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))) {
-    const key = job.submissionId || job.sourceIds[0] || job.jobId
+    const key = identity(job)
     if (!latest.has(key)) latest.set(key, job)
   }
   const rows = new Map<string, PaperRow>()
   for (const [key, job] of latest) rows.set(key, fromJob(job))
   for (const packet of packets) {
-    const job = jobs.find((j) => j.jobId === packet.job_id)
-    rows.set(packet.submission_id, { ...packet, packet: true, runId: job?.runId ?? null })
+    const job = jobs.find((j) => j.jobId === packet.job_id) ?? jobs.find((j) => j.submissionId === packet.submission_id)
+    const key = job ? identity(job) : `${packet.program_id}:${packet.submission_id}`
+    if (job && rows.get(key)?.job_id !== packet.job_id) continue
+    rows.set(key, { ...packet, packet: true, runId: job?.runId ?? null, runStatus: job?.runStatus ?? null })
   }
   return [...rows.values()].sort((a, b) => Number(b.needs_you) - Number(a.needs_you) || b.updated_at.localeCompare(a.updated_at))
 }
@@ -61,7 +65,9 @@ export function ownership(worksheet: Worksheet): { yours: number; total: number 
 }
 
 export function withPaperDetails(item: PaperRow, details?: PaperDetails): PaperRow {
-  return details?.worksheet?.status === 'exported' ? { ...item, stage: 'exported', needs_you: false } : item
+  if (!details) return item
+  if (details.worksheet?.status === 'exported') return { ...item, stage: 'exported', needs_you: false, runStatus: details.run.status }
+  return { ...item, runStatus: details.run.status, needs_you: item.needs_you || details.run.status === 'paused' }
 }
 
 export function paperAction(item: QueueItem, details?: PaperDetails): QueueItem['next_action'] {
@@ -105,7 +111,13 @@ const STAGE_NUMBER: Record<Stage, number> = {
   debate: 6, drafting: 7, your_review: 8, exported: 9, failed: 0,
 }
 
-export function stageSummary(item: QueueItem): string {
+export function paperStatus(item: PaperRow): { status: string; label: string } {
+  return item.runStatus === 'paused' ? { status: 'paused', label: 'Paused' } : stageStatus(item.stage)
+}
+
+export function stageSummary(item: QueueItem & { runStatus?: string | null; packet?: boolean }): string {
+  if (item.runStatus === 'paused') return 'Paused · Waiting for you'
+  if (item.stage === 'panel' && item.packet === false) return 'Panel in progress'
   const n = STAGE_NUMBER[item.stage]
   const label = {
     preparing: 'Preparing the paper', ready: 'Ready for the panel', queued: 'Panel queued',

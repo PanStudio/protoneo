@@ -10,6 +10,8 @@ import { useSourcesStore } from '../../../kernel/stores/sources'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
+import PButton from '../../../kernel/ui/PButton.vue'
+import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import { ROLES, type Casting, type GateId, type JobRole, type PaperAnalysis } from '../api'
 import ChairOptions from '../chair/ChairOptions.vue'
 import { kindLabel } from '../format'
@@ -32,6 +34,7 @@ const mode = ref<'upload' | 'library'>('upload')
 const submission = shallowRef<SubmissionView | null>(null)
 const sourceIds = ref<string[]>([])
 const programId = ref(typeof route.query.program === 'string' ? route.query.program : '')
+const choosingProgram = ref(!programId.value)
 const role = ref<JobRole>('author')
 const title = ref('')
 const panels = ref(1)
@@ -114,17 +117,20 @@ watch(() => submission.value?.submission.submission_id, () => (skipAnalysis.valu
 
 watch(
   programId,
-  async (id) => {
+  async (id, _, onCleanup) => {
+    let active = true
+    onCleanup(() => { active = false })
     casting.value = null
     castingError.value = null
     if (!id) return
     castingLoading.value = true
     try {
-      casting.value = await review.casting(id)
+      const next = await review.casting(id)
+      if (active) casting.value = next
     } catch (cause) {
-      castingError.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
+      if (active) castingError.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
     } finally {
-      castingLoading.value = false
+      if (active) castingLoading.value = false
     }
   },
   { immediate: true },
@@ -163,14 +169,19 @@ async function launch(): Promise<void> {
 </script>
 
 <template>
-  <PPage title="New review" :crumbs="[{ label: 'Reviews', to: '/review' }]">
+  <PPage title="Add papers" :crumbs="[{ label: 'Papers', to: '/review' }]">
+    <PEmpty v-if="review.error" title="Could not load programs" tone="bad">{{ review.error.message }}<template #actions><PButton @click="review.loadPrograms()">Reload programs</PButton></template></PEmpty>
     <div class="launch">
       <div class="steps">
         <section class="step">
           <h2><span class="n">1</span>Program</h2>
-          <div class="programs">
+          <div v-if="program && !choosingProgram" class="chosen-program">
+            <div class="col"><b>{{ program.name }}</b><span class="pn-faint">{{ program.criteria }} criteria · {{ program.panel }} seats</span></div>
+            <PButton size="sm" @click="choosingProgram = true">Change program</PButton>
+          </div>
+          <div v-else class="programs">
             <label v-for="p in review.programs" :key="p.programId" :class="['pn-choice', { 'is-selected': programId === p.programId }]">
-              <input v-model="programId" type="radio" :value="p.programId" name="program" />
+              <input v-model="programId" type="radio" :value="p.programId" name="program" @change="choosingProgram = false" />
               <span class="col">
                 <b>{{ p.name }} <PBadge v-if="p.status === 'draft'" tone="warn" mono>Draft</PBadge></b>
                 <span class="pn-faint">{{ kindLabel(p.kind) }} · {{ p.criteria }} criteria · {{ p.panel }} seats</span>
@@ -303,6 +314,7 @@ h2 {
   position: sticky;
   top: 16px;
 }
+.chosen-program { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--pn-border); }
 
 @media (max-width: 1000px) {
   .launch {
@@ -312,5 +324,9 @@ h2 {
   .summary {
     position: static;
   }
+}
+@media (max-width: 600px) {
+  .programs, .roles, .modes { grid-template-columns: minmax(0, 1fr); }
+  .chosen-program { flex-wrap: wrap; }
 }
 </style>

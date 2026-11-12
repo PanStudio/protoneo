@@ -8,8 +8,8 @@ import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
 import type { Job } from './api'
-import { stageStatus, type QueueOverview } from './queue/format'
-import { mergePapers, withPaperDetails } from './queue/papers'
+import { type QueueOverview } from './queue/format'
+import { mergePapers, paperStatus, withPaperDetails } from './queue/papers'
 import QueueAction from './queue/QueueAction.vue'
 import { useQueueStore } from './queue/store'
 import { usePaperDetails } from './queue/usePaperDetails'
@@ -64,7 +64,7 @@ onMounted(load)
           <div class="title">
             <span class="name">{{ item.title || item.packet_key }}</span>
           </div>
-          <PStatus v-bind="stageStatus(item.stage)" />
+          <PStatus v-bind="paperStatus(item)" />
           <QueueAction :item="item" :details="details[item.job_id ?? '']" />
         </li>
       </ul>
@@ -95,7 +95,7 @@ onMounted(load)
 }
 
 h2 {
-  font-size: var(--pn-text-xl);
+  font-size: var(--pn-text-lg);
 }
 
 .sub {

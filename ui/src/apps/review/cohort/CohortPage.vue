@@ -26,62 +26,90 @@ const batch = shallowRef<Batch | null>(null)
 const cohort = shallowRef<Cohort | null>(null)
 const criteria = shallowRef<CriterionInfo[]>([])
 const error = ref<string | null>(null)
+const cohortError = ref<string | null>(null)
 const resuming = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
+let generation = 0
+let cohortVersion = 0
 
 const rankBy = computed(() => (typeof route.query.rank_by === 'string' ? route.query.rank_by : null))
 const shown = computed(() => criteria.value.filter((c) => !cohort.value || cohort.value.criteria.includes(c.criterionId)))
 const programName = computed(() => review.programs.find((p) => p.programId === batch.value?.programId)?.name ?? batch.value?.programId ?? '')
 const jobs = computed(() => new Map((batch.value?.items ?? []).map((i) => [i.itemKey, i.jobId])))
 const doneCount = computed(() => batch.value?.counts.completed ?? 0)
+const resumable = computed(() => !!batch.value && !batch.value.running && batch.value.items.some((i) => i.status !== 'completed'))
 
 function message(cause: unknown): string {
   if (!(cause instanceof ApiError)) throw cause
   return cause.detail ?? cause.message
 }
 
-async function poll(): Promise<void> {
+async function poll(mine = generation): Promise<void> {
   if (timer) clearTimeout(timer)
   try {
     const next = await store.get(props.batchId)
-    if (!criteria.value.length) criteria.value = await store.criteria(next.programId)
+    if (mine !== generation) return
+    if (!criteria.value.length) {
+      const found = await store.criteria(next.programId)
+      if (mine !== generation) return
+      criteria.value = found
+    }
     batch.value = next
     error.value = null
   } catch (cause) {
-    error.value = message(cause)
+    if (mine === generation) error.value = message(cause)
   }
-  if (batch.value?.running) timer = setTimeout(() => void poll(), 3000)
+  if (mine === generation && batch.value?.running) timer = setTimeout(() => void poll(mine), 3000)
 }
 
 async function loadCohort(): Promise<void> {
+  if (!batch.value) return
+  const version = ++cohortVersion
   try {
-    cohort.value = await store.cohort(props.batchId, rankBy.value)
+    const next = await store.cohort(props.batchId, rankBy.value)
+    if (version === cohortVersion) {
+      cohort.value = next
+      cohortError.value = null
+    }
   } catch (cause) {
-    error.value = message(cause)
+    if (version === cohortVersion) cohortError.value = message(cause)
   }
 }
 
 async function resume(level: number): Promise<void> {
   resuming.value = true
+  const mine = generation
   try {
-    batch.value = await store.resume(props.batchId, level)
-    void poll()
+    const next = await store.resume(props.batchId, level)
+    if (mine !== generation) return
+    batch.value = next
+    void poll(mine)
   } catch (cause) {
-    error.value = message(cause)
+    if (mine === generation) error.value = message(cause)
   } finally {
-    resuming.value = false
+    if (mine === generation) resuming.value = false
   }
 }
 
-watch(() => props.batchId, () => void poll(), { immediate: true })
+watch(() => props.batchId, () => {
+  generation++
+  cohortVersion++
+  batch.value = null
+  cohort.value = null
+  criteria.value = []
+  error.value = null
+  cohortError.value = null
+  resuming.value = false
+  void poll()
+}, { immediate: true })
 // The cohort changes when an item finishes and when the ranking changes.
 watch([doneCount, rankBy, () => batch.value?.running], () => void loadCohort(), { immediate: true })
 if (!review.programs.length) void review.loadPrograms()
-onBeforeUnmount(() => timer && clearTimeout(timer))
+onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(timer) })
 </script>
 
 <template>
-  <PPage :crumbs="[{ label: 'Reviews', to: '/review' }, { label: 'Batches', to: '/review/batches' }]" :title="batch?.label ?? 'Batch'">
+  <PPage :crumbs="[{ label: 'Papers', to: '/review' }, { label: 'Batches', to: '/review/batches' }]" :title="batch?.label ?? 'Batch'">
     <template v-if="batch" #meta>
       <span>{{ programName }}</span>
       <span>{{ roleLabel(batch.role) }}</span>
@@ -96,11 +124,12 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
           <option v-for="c in shown" :key="c.criterionId" :value="c.criterionId">{{ c.title }}</option>
         </select>
       </label>
-      <PButton icon="export" :href="store.csvUrl(batchId, cohort.rankBy)">Download CSV</PButton>
+      <PButton v-if="resumable && doneCount" icon="export" :href="store.csvUrl(batchId, cohort.rankBy)">Export CSV</PButton>
     </template>
+    <template v-if="cohort && doneCount && !resumable" #primary><PButton variant="primary" icon="export" :href="store.csvUrl(batchId, cohort.rankBy)">Export CSV</PButton></template>
 
     <p v-if="error && batch" class="err" role="alert">{{ error }}</p>
-    <PEmpty v-if="error && !batch" title="Could not load this batch" tone="bad" icon="alert">{{ error }}</PEmpty>
+    <PEmpty v-if="error && !batch" title="Could not load this batch" tone="bad" icon="alert">{{ error }}<template #actions><PButton @click="poll()">Reload batch</PButton></template></PEmpty>
     <PSkeleton v-else-if="!batch" :lines="8" />
     <div v-else class="body">
       <BatchProgress v-if="batch.running || batch.items.some((i) => i.status !== 'completed')" :batch="batch" :resuming="resuming" @resume="resume" />
@@ -110,8 +139,9 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
           Ranked by {{ shown.find((c) => c.criterionId === cohort?.rankBy)?.title ?? 'the first criterion' }}, then by the other criteria. Every number comes from the run's ledger.
           Spread is how far the panel's final scores ended apart; a split names the criterion.
         </p>
-        <PSkeleton v-if="!cohort" :lines="4" />
-        <PEmpty v-else-if="!cohort.rows.length" title="No submissions in this batch" icon="runs" />
+        <PEmpty v-if="cohortError" title="Could not load the cohort" tone="bad">{{ cohortError }}<template #actions><PButton @click="loadCohort">Reload cohort</PButton></template></PEmpty>
+        <PSkeleton v-else-if="!cohort" :lines="4" />
+        <PEmpty v-else-if="!cohort.rows.length" title="No papers in this batch" icon="runs">Choose a folder of papers to start a new batch.<template #actions><PButton :to="{ name: 'review-batch-new' }">Start a batch</PButton></template></PEmpty>
         <CohortTable v-else :rows="cohort.rows" :criteria="shown" :rank-by="cohort.rankBy" :job-of="(k) => jobs.get(k) ?? null" @rank="(id) => router.replace({ query: { rank_by: id } })" />
       </section>
       <section v-if="cohort && Object.values(cohort.calibration).some((c) => Object.keys(c).length)" aria-labelledby="cal-h">
@@ -157,5 +187,10 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
 .err {
   color: var(--pn-danger);
   margin-bottom: 16px;
+}
+.pn-mono { font-size: var(--pn-text-xs); }
+@media (max-width: 600px) {
+  .rank { flex-wrap: wrap; max-width: 100%; }
+  .rank .pn-input { width: 100%; max-width: 100%; }
 }
 </style>

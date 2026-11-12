@@ -15,7 +15,7 @@ onMounted(() => void write.loadSessions())
   <section class="panel" aria-labelledby="write-home-title">
     <div class="head"><h2 id="write-home-title">Write</h2><PButton icon="plus" :to="{ name: 'write-new' }">Start a session</PButton></div>
     <div class="sub"><h3>Recent sessions</h3><RouterLink :to="{ name: 'write-list' }">All sessions</RouterLink></div>
-    <PEmpty v-if="write.error" title="Could not load sessions" tone="bad">{{ write.error }}</PEmpty>
+    <PEmpty v-if="write.error" title="Could not load sessions" tone="bad">{{ write.error }}<template #actions><PButton @click="write.loadSessions()">Reload sessions</PButton></template></PEmpty>
     <PSkeleton v-else-if="write.loading" :lines="3" />
     <PEmpty v-else-if="!recent.length" title="No Write sessions yet" icon="edit">Choose a text manuscript to start.</PEmpty>
     <ul v-else class="rows"><li v-for="s in recent" :key="s.session_id"><RouterLink :to="{ name: 'write-session', params: { sessionId: s.session_id } }"><strong>{{ s.active_file }}</strong><span>{{ s.origin_review_run_id ? 'Review handoff' : 'Author task' }}</span><small>{{ formatWhen(s.updated_at) }}</small></RouterLink></li></ul>
@@ -26,7 +26,7 @@ onMounted(() => void write.loadSessions())
 .panel { display: flex; flex-direction: column; gap: 24px; }
 .head { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 16px; }
 .head > div { flex: 1; min-width: 220px; }
-.head h2 { font-size: var(--pn-text-xl); flex: 1; }
+.head h2 { font-size: var(--pn-text-lg); flex: 1; }
 .head p { margin-top: 5px; color: var(--pn-text-muted); }
 .sub { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-bottom: 2px solid var(--pn-text); padding-bottom: 8px; }
 .sub h3 { font-size: var(--pn-text-sm); }

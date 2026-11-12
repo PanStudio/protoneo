@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { intakeState, type SubmissionView } from './submissions'
+import { intakeCounts, intakeState, type SubmissionView } from './submissions'
 import { intakeRail, readingProgress } from './progress'
 
 const view = (statuses: string[], compliance: boolean): SubmissionView => ({
@@ -26,5 +26,7 @@ describe('intakeState', () => {
     expect(intakeRail(pending, null, null).map((s) => s.state)).toEqual(['done', 'running', 'queued'])
     expect(intakeRail(view(['failed'], false), null, null)[1]!.state).toBe('failed')
     expect(intakeRail(view(['ready'], true), null, null)[1]!.state).toBe('done')
+    expect(readingProgress({ status: 'ready', progress: { stage: 'figures', done: 5, total: 5 } }, view(['ready'], false))).toMatchObject({ label: 'Checking the paper', done: null })
+    expect(intakeCounts({ objects: [], references: [] }, { status: 'none', stages: [], nodes: [] })).not.toContain('claims')
   })
 })

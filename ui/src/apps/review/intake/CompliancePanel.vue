@@ -38,7 +38,7 @@ const passed = computed(() => props.result.checks.filter((c) => c.status === 'pa
       <div class="row">
         <h3>{{ checkLabel(c.check) }}</h3>
         <PBadge :tone="STATUS[c.status]?.tone ?? 'neutral'" mono>{{ STATUS[c.status]?.label ?? c.status }}</PBadge>
-        <p class="detail pn-muted">{{ c.detail }}</p>
+        <p class="detail pn-prose pn-muted">{{ c.detail }}</p>
       </div>
       <ul v-if="c.findings.length || c.omitted" class="findings">
         <li v-for="(f, i) in c.findings" :key="i" class="finding">
@@ -91,7 +91,7 @@ h3 {
 }
 
 .detail {
-  font-size: var(--pn-text-sm);
+  font-size: var(--pn-text-read);
 }
 
 .findings {

@@ -4,6 +4,7 @@
 // export Markdown.
 import { expect, test, type Page } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
+import { readFile } from 'node:fs/promises'
 
 const PAPER = fileURLToPath(new URL('../../../tests/fixtures/sources/synthetic_systems_paper.md', import.meta.url))
 
@@ -11,19 +12,19 @@ const PAPER = fileURLToPath(new URL('../../../tests/fixtures/sources/synthetic_s
 async function submit(page: Page): Promise<void> {
   await page.locator('.intake input[type=file]').setInputFiles(PAPER)
   await page.getByRole('button', { name: 'Upload and check' }).click()
-  await expect(page.getByRole('button', { name: 'Start review' })).toBeEnabled({ timeout: 60_000 })
+  await expect(page.getByRole('button', { name: 'Start panel' })).toBeEnabled({ timeout: 60_000 })
 }
 
 test('launch a review, read the report, export it', async ({ page }) => {
   await page.goto('/?token=smoke-token')
-  await expect(page.getByRole('heading', { name: 'Reviews', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
 
-  await page.getByRole('link', { name: 'New review' }).first().click()
+  await page.getByRole('link', { name: 'Add papers' }).first().click()
   await page.getByText('Pre-submission self-check').click()
   await submit(page)
   await expect(page.locator('.cast .seat').first()).toBeVisible()
   await page.getByLabel('Chair this review').uncheck()
-  await page.getByRole('button', { name: 'Start review' }).click()
+  await page.getByRole('button', { name: 'Start panel' }).click()
 
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
   await page.getByRole('tab', { name: 'Report' }).click()
@@ -49,6 +50,38 @@ test('launch a review, read the report, export it', async ({ page }) => {
 const FORM = fileURLToPath(new URL('../../../tests/fixtures/forms/linklings_synthetic.txt', import.meta.url))
 const AUTH = { Authorization: 'Bearer smoke-token' }
 const MERIT = ['1. REJECT: The paper should not appear.', '2. BORDERLINE: The paper could go either way.', '3. ACCEPT: The paper should appear.']
+
+test('read a batch cohort and export its decisions at a narrow width', async ({ page, request }) => {
+  const form = new FormData()
+  form.set('program_id', 'self_check')
+  form.set('role', 'author')
+  form.set('label', 'Synthetic cohort')
+  form.set('concurrency', '1')
+  form.append('files', new File([await readFile(PAPER)], 'paper.md', { type: 'text/markdown' }))
+  const created = await request.post('/api/v1/apps/review/batches', { headers: AUTH, multipart: form })
+  expect(created.status()).toBe(201)
+  const batch = await created.json()
+
+  await page.goto(`/review/batches/${batch.batch_id}?token=smoke-token`)
+  await expect(page.getByRole('heading', { name: 'Cohort', exact: true })).toBeVisible()
+  await expect(page.locator('.cohort tbody tr').first().locator('[data-label="Rank"]')).toHaveText('1', { timeout: 120_000 })
+  await expect(page.getByRole('heading', { name: 'Calibration', exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 400, height: 860 })
+  expect(await page.locator('.cohort tbody tr').first().evaluate((el) => getComputedStyle(el).display)).toBe('block')
+  expect(await page.locator('.cohort').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  const saved = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Export CSV', exact: true }).click()
+  expect((await saved).suggestedFilename()).toMatch(/\.csv$/)
+
+  await page.goto('/review/compare?program=self_check')
+  const sort = page.getByRole('combobox', { name: 'Sort decisions', exact: true })
+  await expect(sort).toBeVisible()
+  await sort.selectOption({ index: 1 })
+  await page.getByRole('button', { name: 'Prepare CSV', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Download CSV', exact: true })).toBeVisible()
+  await sort.selectOption({ label: 'Original order' })
+  await expect(page.getByRole('button', { name: 'Prepare CSV', exact: true })).toBeVisible()
+})
 
 test('review as a reviewer and fill the venue form', async ({ page, request }) => {
   const base = await (await request.get('/api/v1/apps/review/programs/self_check', { headers: AUTH })).json()
@@ -79,7 +112,7 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   await page.locator('input[name=role][value=reviewer]').check()
   await submit(page)
   await page.getByLabel('Chair this review').uncheck()
-  await page.getByRole('button', { name: 'Start review' }).click()
+  await page.getByRole('button', { name: 'Start panel' }).click()
 
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
   await page.getByRole('tab', { name: 'Review', exact: true }).click()
@@ -120,11 +153,11 @@ test('chair a review through its agendas', async ({ page }) => {
   await page.goto('/review/new?token=smoke-token')
   await page.getByText('Adaptive venue', { exact: false }).first().click()
   await submit(page)
-  await expect(page.getByLabel('Intake progress').getByText('Graph')).toBeVisible()
+  await expect(page.getByLabel('Intake progress').getByRole('button', { name: /Analysis/ })).toBeVisible()
   await expect(page.getByLabel('Intake progress').getByText(/\d+ references?, \d+ flagged/)).toBeVisible()
   await expect(page.getByLabel('Chair this review')).toBeChecked()
   await page.getByLabel('Stop before the synthesis').check()
-  await page.getByRole('button', { name: 'Start review' }).click()
+  await page.getByRole('button', { name: 'Start panel' }).click()
 
   const bar = page.getByRole('region', { name: 'Chair' })
   const ready = bar.getByRole('link', { name: 'Your agenda is ready' })
@@ -181,7 +214,7 @@ test('ask from a passage and see the answer on the paper', async ({ page }) => {
   await page.goto('/review/new?token=smoke-token')
   await page.getByText('Adaptive venue', { exact: false }).first().click()
   await submit(page)
-  await page.getByRole('button', { name: 'Start review' }).click()
+  await page.getByRole('button', { name: 'Start panel' }).click()
 
   const bar = page.getByRole('region', { name: 'Chair' })
   const ready = bar.getByRole('link', { name: 'Your agenda is ready' })
@@ -203,7 +236,8 @@ test('ask from a passage and see the answer on the paper', async ({ page }) => {
   await page.mouse.up()
   const passage = page.locator('.passage-panel')
   await expect(passage.getByRole('region', { name: 'Who cited it' })).toContainText('claim')
-  await expect(passage.getByText('Verified').first()).toBeVisible()
+  await expect(passage.locator('.pn-verify.k-match').first()).toBeVisible()
+  await expect(passage.locator('.pn-verify.k-match').first()).toHaveAttribute('title', /quotation matches the stored span/)
 
   await passage.getByRole('button', { name: 'Ask', exact: true }).click()
   await passage.getByRole('textbox').fill('Does this hold for the larger runs?')
