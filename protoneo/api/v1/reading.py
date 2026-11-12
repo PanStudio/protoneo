@@ -19,7 +19,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field
 
 from protoneo.api.v1.schemas import Page, SourceId
-from protoneo.core.errors import NotFound
+from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.reading import (
     READER_ROLE,
     Conversation,
@@ -74,6 +74,15 @@ def _pending() -> HTTPException:
     return HTTPException(501, "the reading room backend is not implemented yet")
 
 
+def _offset(cursor: str | None) -> int:
+    """List cursors are offsets; a malformed one is a 422, not a silent restart."""
+    if cursor is None:
+        return 0
+    if not cursor.isdigit():
+        raise ValidationFailed(f"cursor {cursor!r} is not one this listing returned")
+    return int(cursor)
+
+
 def reading_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["reading"])
 
@@ -98,19 +107,24 @@ def reading_router(ctx: KernelContext) -> APIRouter:
         limit: int = Query(500, ge=1, le=1000),
         cursor: str | None = None,
     ) -> Page[Note]:
-        raise _pending()
+        """Notes in the order they were written. ``next_cursor`` continues the listing."""
+        offset = _offset(cursor)
+        items, more = await ctx.notes.list(source_id, limit, offset)
+        return Page(items=items, next_cursor=str(offset + len(items)) if more else None)
 
     @router.post("/sources/{id}/notes", status_code=201)
     async def create_note(source_id: SourceId, body: NoteCreate) -> Note:
-        raise _pending()
+        """422 when a span id is not in this source; ``anchor.quote_status`` reports the match."""
+        return await ctx.notes.create(source_id, body.span_ids, body.quote, body.body)
 
     @router.patch("/sources/{id}/notes/{note_id}")
     async def update_note(source_id: SourceId, note_id: NoteId, body: NoteUpdate) -> Note:
-        raise _pending()
+        return await ctx.notes.update(source_id, note_id, body.body)
 
     @router.delete("/sources/{id}/notes/{note_id}", status_code=204)
     async def delete_note(source_id: SourceId, note_id: NoteId) -> Response:
-        raise _pending()
+        await ctx.notes.delete(source_id, note_id)
+        return Response(status_code=204)
 
     @router.get("/sources/{id}/conversations")
     async def list_conversations(

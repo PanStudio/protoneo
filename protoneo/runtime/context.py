@@ -48,6 +48,7 @@ from protoneo.runtime.events import EventService
 from protoneo.runtime.manifest import AppManifest, migrate_app, register_app
 from protoneo.runtime.service import RunService
 from protoneo.runtime.tokens import TokenHub
+from protoneo.sources.notes import NoteBook
 from protoneo.sources.service import ParseFn, SourceService
 from protoneo.store import Store
 from protoneo.store.paths import db_path as default_db_path
@@ -89,6 +90,7 @@ class KernelContext:
     claude_sdk: ClaudeSdkGateway
     copilot_sdk: CopilotSdkGateway
     http_transport: httpx.AsyncBaseTransport | None
+    notes: NoteBook
     # Kernel-owned registries filled while apps register. ``policies`` is the
     # same dict the RunService reads, so policies built from manifest
     # factories (which need this context) reach runs without a module global.
@@ -311,5 +313,5 @@ def _wire(
         gateway_health=extras.health, subscriptions=extras.auth,
         logins=LoginFlows(extras.auth), codex=extras.codex, claude_sdk=extras.claude_sdk,
         copilot_sdk=extras.copilot_sdk, http_transport=extras.transport,
-        llm_cache=extras.llm_cache,
+        llm_cache=extras.llm_cache, notes=NoteBook(store, sources),
     )  # fmt: skip
