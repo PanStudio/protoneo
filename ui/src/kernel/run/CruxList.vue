@@ -5,6 +5,7 @@
 // response to.
 import { computed } from 'vue'
 import { formatValue, type Criterion, type Crux, type LedgerEntry, type LedgerSnapshot } from './adapters'
+import { spreadWords } from '../record/spread'
 import type { Roster } from './display'
 
 const props = defineProps<{
@@ -24,11 +25,16 @@ const openItems = computed(() =>
     .map(([participantId, ids]) => ({ participantId, ids })),
 )
 
-function stancesOn(crux: Crux): { participantId: string; value: string }[] {
+function stancesOn(crux: Crux): { participantId: string; value: string; raw: unknown }[] {
   if (!crux.criterionId) return []
   return Object.entries(props.snapshot?.stances ?? {})
     .filter(([, byCriterion]) => crux.criterionId! in byCriterion)
-    .map(([participantId, byCriterion]) => ({ participantId, value: formatValue(byCriterion[crux.criterionId!]!.value) }))
+    .map(([participantId, byCriterion]) => ({ participantId, value: formatValue(byCriterion[crux.criterionId!]!.value), raw: byCriterion[crux.criterionId!]!.value }))
+}
+
+/** Points apart on the scale, the same words the record uses; the server's normalized spread only ranks. */
+function spread(crux: Crux): string | null {
+  return spreadWords(stancesOn(crux).map((s) => s.raw))
 }
 
 function summary(eventId: string): string {
@@ -52,7 +58,7 @@ function summary(eventId: string): string {
           <div class="head">
             <span class="kind"><i class="diamond" aria-hidden="true" />Score</span>
             <strong>{{ titles.get(crux.criterionId ?? '') ?? crux.criterionId }}</strong>
-            <span v-if="crux.spread !== null" class="spread">spread {{ Math.round(crux.spread * 100) }}%</span>
+            <span v-if="spread(crux)" class="spread pn-num">{{ spread(crux) }}</span>
           </div>
           <ul class="stances">
             <li v-for="s in stancesOn(crux)" :key="s.participantId" :class="{ extreme: crux.extremes.includes(s.participantId) }">

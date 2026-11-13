@@ -3,6 +3,7 @@
 // which position. Disagreement is shown, never averaged away (rule 8).
 import { useRecord } from '../../../kernel/record/context'
 import EventRef from '../../../kernel/record/EventRef.vue'
+import { spreadWords } from '../../../kernel/record/spread'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import type { CruxView } from './model'
 
@@ -28,7 +29,7 @@ function camps(values: Record<string, number | boolean | null>): { value: number
       <h3>
         <span class="diamond" aria-hidden="true" />
         {{ c.title }}
-        <span v-if="c.spread !== null" class="pn-num spread">spread {{ c.spread }}</span>
+        <span v-if="spreadWords(Object.values(c.values))" class="pn-num spread">{{ spreadWords(Object.values(c.values)) }}</span>
         <EventRef v-if="c.eventId" :ids="[c.eventId]" :label="c.eventId" />
       </h3>
       <div class="camps">

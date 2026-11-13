@@ -4,6 +4,7 @@
 // is visible before anyone reads prose (rule 8).
 import PScoreCell from '../ui/PScoreCell.vue'
 import { useRecord } from './context'
+import { spreadWords } from './spread'
 import EventRef from './EventRef.vue'
 import type { GridRow } from './grid'
 import { fullLabel, shortLabel } from './label'
@@ -11,14 +12,6 @@ import { fullLabel, shortLabel } from './label'
 
 defineProps<{ rows: readonly GridRow[]; participants: readonly string[] }>()
 const record = useRecord()
-
-/** How far apart the panel's scores sit: points on a numeric scale, or a split on a boolean one. */
-function spread(values: Readonly<Record<string, number | boolean | null>>): string {
-  const all = Object.values(values)
-  if (all.some((x) => typeof x === 'boolean')) return new Set(all.filter((x) => typeof x === 'boolean')).size > 1 ? 'yes/no split' : 'no split'
-  const v = all.filter((x): x is number => typeof x === 'number')
-  return `${v.length > 1 ? Math.max(...v) - Math.min(...v) : 0} pt`
-}
 
 function label(row: GridRow): string | null {
   const d = row.decision
@@ -45,7 +38,7 @@ function label(row: GridRow): string | null {
         <tr v-for="r in rows" :key="r.criterionId" :class="{ contested: r.contested }">
           <th scope="row" class="crit">
             {{ r.title }}
-            <span v-if="r.contested" class="flag open" :title="`Unresolved: panel scores span ${spread(r.values)}`">Open · {{ spread(r.values) }}</span>
+            <span v-if="r.contested" class="flag open" title="The panel left this open">Open<template v-if="spreadWords(Object.values(r.values))"> · {{ spreadWords(Object.values(r.values)) }}</template></span>
             <span v-if="r.edited" class="flag edited">Edited</span>
           </th>
           <td v-for="p in participants" :key="p" class="cell">
