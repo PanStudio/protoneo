@@ -20,6 +20,8 @@ const props = defineProps<{
   passage: { spanIds: string[]; quote: string | null; page: number | null } | null
   target: LedgerEntry | null
   kind?: Kind
+  /** A thread beside this composer shows accepted answers, so they are not repeated here. */
+  threaded?: boolean
 }>()
 const emit = defineEmits<{ sent: [event: LedgerEntry]; cancel: [] }>()
 
@@ -206,7 +208,7 @@ async function submit(): Promise<void> {
       <span>{{ recordedTiming }}</span>
     </div>
 
-    <article v-if="answer" class="answer pn-own--panel" aria-live="polite">
+    <article v-if="answer && !(threaded && answer.status === 'accepted')" class="answer pn-own--panel" aria-live="polite">
       <span class="pn-label pn-who" :style="{ '--who': people.color(answer.participantId) }">{{ people.label(answer.participantId) }}</span>
       <p v-if="answer.status !== 'accepted'" class="bad">{{ answer.error ?? (answer.violations.join('; ') || 'The panelist could not answer.') }}</p>
       <p v-if="answer.text" class="pn-read">{{ answer.text }}</p>

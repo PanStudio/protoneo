@@ -226,8 +226,8 @@ function openCitation(selection: CitationSelection): void {
       <template #cruxes><CruxDeck :inputs="inputs" :settled="settled" :who="who" :closed="run.isTerminal" @span="paper?.showSpan($event)" /></template>
       <template #panel>
         <div class="ask">
-          <ChairComposer :run="run" :passage="passage" :target="null" kind="question" @cancel="paper?.showTab('passage')" />
-          <InterviewPanel v-if="run.isTerminal" :run-id="job.runId" @citation="openCitation" />
+          <ChairComposer :run="run" :passage="passage" :target="null" kind="question" :threaded="run.isTerminal" @cancel="paper?.showTab('passage')" />
+          <InterviewPanel v-if="run.isTerminal" :run-id="job.runId" :compose="false" @citation="openCitation" />
         </div>
       </template>
     </PaperSurface>

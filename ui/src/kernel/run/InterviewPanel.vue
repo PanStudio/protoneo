@@ -14,7 +14,14 @@ import type { CitationSelection, InterviewAnswer, LedgerCitation } from './adapt
 import { roster as makeRoster } from './display'
 import { phaseRanges } from './speaking'
 
-const props = defineProps<{ runId: string }>()
+const props = withDefaults(
+  defineProps<{
+    runId: string
+    /** Off shows only what was asked before, for a page that brings its own composer. */
+    compose?: boolean
+  }>(),
+  { compose: true },
+)
 const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
 
 const store = useRunStore(props.runId)
@@ -104,8 +111,8 @@ async function ask(): Promise<void> {
 </script>
 
 <template>
-  <div class="ask">
-    <aside class="who" aria-label="Seats">
+  <div :class="['ask', { bare: !compose }]">
+    <aside v-if="compose" class="who" aria-label="Seats">
       <span class="pn-label">Ask a seat</span>
       <label v-for="p in panelists" :key="p.participantId" :class="['p', { on: participantId === p.participantId }]">
         <input v-model="participantId" type="radio" name="panelist" :value="p.participantId" class="pn-sr-only" />
@@ -117,8 +124,9 @@ async function ask(): Promise<void> {
       </label>
     </aside>
 
-    <section class="thread" aria-live="polite">
-      <PEmpty v-if="!thread.length" title="No questions asked yet">
+    <section v-if="compose || thread.length" class="thread" aria-live="polite">
+      <span v-if="!compose && thread.length" class="pn-label">Asked so far</span>
+      <PEmpty v-if="compose && !thread.length" title="No questions asked yet">
         Ask a seat why an issue matters, what would change its position, or how it read a passage. Answers quote the source and undergo the quote check.
       </PEmpty>
       <article v-for="x in thread" :key="x.key" class="x">
@@ -142,7 +150,7 @@ async function ask(): Promise<void> {
         </POwn>
       </article>
 
-      <POwn by="you" label="Yours · question" class="compose-wrap">
+      <POwn v-if="compose" by="you" label="Yours · question" class="compose-wrap">
         <form class="compose" @submit.prevent="ask">
           <textarea
             v-model="question"
@@ -180,6 +188,16 @@ async function ask(): Promise<void> {
   align-items: start;
 }
 
+.ask.bare {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Beside a paper the thread is column text, not a page of prose. */
+.ask.bare .thread :deep(.pn-prose) {
+  font-size: var(--pn-text-md);
+  line-height: 1.55;
+}
+
 .who {
   display: flex;
   flex-direction: column;
@@ -194,6 +212,7 @@ async function ask(): Promise<void> {
   align-items: flex-start;
   padding: 8px 10px;
   border: 1px solid transparent;
+  border-radius: var(--pn-radius);
   cursor: pointer;
   font-size: var(--pn-text-sm);
 }
@@ -202,9 +221,11 @@ async function ask(): Promise<void> {
   background: var(--pn-surface-muted);
 }
 
+/* The seat in hand is lifted, like the current place in the nav. */
 .p.on {
-  border-color: var(--pn-text);
-  background: var(--pn-surface);
+  border-color: var(--pn-border);
+  background: var(--pn-surface-raised);
+  box-shadow: var(--pn-shadow-sheet);
 }
 
 .p:focus-within {
