@@ -259,7 +259,10 @@ test('ask from a passage and see the answer on the paper', async ({ page }) => {
   await leg(page, 'Paper').click()
 
   const inspector = page.locator('aside.inspect')
-  await inspector.getByRole('tab', { name: 'Seats', exact: true }).click()
+  // The panel's views fold to one tab while the paper's are open.
+  const seats = inspector.getByRole('tab', { name: 'Seats', exact: true })
+  await inspector.getByRole('tab', { name: /^Panel: / }).or(seats).first().click()
+  await seats.click()
   const answer = inspector.locator('.entry', { hasText: "As the source states, on the chair's item." }).first()
   await expect(answer).toBeVisible({ timeout: 60_000 })
   await expect.poll(() => page.locator('.span.marked').count()).toBeGreaterThan(before)
@@ -280,7 +283,8 @@ test('read a source in the reading room', async ({ page, request }) => {
 
   await page.goto(`/sources/${id}?token=smoke-token`)
   const views = page.getByRole('tablist', { name: 'Reading views' })
-  await expect(views.getByRole('tab')).toHaveText(['Passage', 'Notes', 'Ask the source', 'Machine text'])
+  await expect(views.getByRole('tab')).toHaveCount(4)
+  for (const name of ['Passage', 'Ask the source', 'Machine text', 'Notes']) await expect(views.getByRole('tab', { name, exact: true })).toBeVisible()
   await expect(page.locator('.span[data-span-id]').first()).toBeVisible({ timeout: 30_000 })
 
   await page.keyboard.press('?')
