@@ -97,7 +97,7 @@ const TURN_KINDS: Record<string, string> = {
         <span :class="['pip', { 'pn-waiting-ring': stepState(step) === 'waiting' }]" aria-hidden="true" />
         <div class="say">
           <p class="name">
-            <span class="n pn-num">{{ step.stepIndex + 1 }}</span>{{ stepTitle(step) }}
+            <span class="n pn-num">{{ step.stepIndex + 1 }}</span>{{ ' ' }}{{ stepTitle(step) }}
           </p>
           <p class="state">
             {{ STATE_WORDS[stepState(step)] }}<template v-if="stepFacts(step)"> · {{ stepFacts(step) }}</template>
