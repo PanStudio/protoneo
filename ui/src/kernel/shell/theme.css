@@ -65,31 +65,34 @@
     --pn-reading-measure: var(--pn-source-measure);
 
     /* The reading desk. The shell is a linen desk, the content a bone sheet on
-       it, panels are cards on the sheet. Light is warm paper; dark is a walnut
-       desk under a lamp, warm at every step and never true black or grey. */
-    --pn-desk: light-dark(oklch(0.918 0.014 78), oklch(0.155 0.01 55));
-    --pn-desk-hover: light-dark(oklch(0.888 0.016 78), oklch(0.215 0.012 58));
-    --pn-bg: light-dark(oklch(0.984 0.009 88), oklch(0.2 0.011 60));
-    --pn-surface: light-dark(oklch(0.994 0.005 88), oklch(0.225 0.011 62));
-    --pn-surface-muted: light-dark(oklch(0.958 0.009 84), oklch(0.25 0.011 62));
-    --pn-surface-raised: light-dark(oklch(1 0 0), oklch(0.27 0.011 62));
-    --pn-well: light-dark(oklch(0.93 0.012 80), oklch(0.14 0.009 55));
-    --pn-border: light-dark(oklch(0.9 0.01 80), oklch(0.31 0.012 62));
-    --pn-border-control: light-dark(oklch(0.8 0.012 80), oklch(0.4 0.012 65));
-    --pn-border-strong: light-dark(oklch(0.58 0.014 70), oklch(0.58 0.012 75));
-    --pn-text: light-dark(oklch(0.2 0.014 55), oklch(0.93 0.014 85));
-    --pn-text-muted: light-dark(oklch(0.42 0.014 60), oklch(0.78 0.014 80));
-    --pn-text-faint: light-dark(oklch(0.5 0.013 65), oklch(0.69 0.013 78));
-    --pn-on-strong: light-dark(oklch(0.99 0.006 88), oklch(0.2 0.011 60));
-    --pn-veil: light-dark(oklch(0.2 0.014 55 / 0.32), oklch(0.08 0.01 55 / 0.62));
+       it, panels are cards on the sheet. Light is warm paper; dark is ink on
+       dark-dyed stock: a walnut desk, a sheet of umber paper with real chroma,
+       cards cut from the same stock and parted by warm hairlines rather than
+       lifted as grey slabs. Never true black, never neutral grey. */
+    --pn-desk: light-dark(oklch(0.918 0.014 78), oklch(0.135 0.012 48));
+    --pn-desk-hover: light-dark(oklch(0.888 0.016 78), oklch(0.2 0.016 55));
+    --pn-bg: light-dark(oklch(0.984 0.009 88), oklch(0.205 0.017 60));
+    --pn-surface: light-dark(oklch(0.994 0.005 88), oklch(0.218 0.018 62));
+    --pn-surface-muted: light-dark(oklch(0.958 0.009 84), oklch(0.243 0.019 64));
+    --pn-surface-raised: light-dark(oklch(1 0 0), oklch(0.262 0.019 64));
+    --pn-well: light-dark(oklch(0.93 0.012 80), oklch(0.15 0.013 50));
+    --pn-border: light-dark(oklch(0.9 0.01 80), oklch(0.315 0.022 64));
+    --pn-border-control: light-dark(oklch(0.8 0.012 80), oklch(0.41 0.022 68));
+    --pn-border-strong: light-dark(oklch(0.58 0.014 70), oklch(0.6 0.022 74));
+    --pn-text: light-dark(oklch(0.2 0.014 55), oklch(0.925 0.024 84));
+    --pn-text-muted: light-dark(oklch(0.42 0.014 60), oklch(0.785 0.022 80));
+    --pn-text-faint: light-dark(oklch(0.5 0.013 65), oklch(0.7 0.02 76));
+    --pn-on-strong: light-dark(oklch(0.99 0.006 88), oklch(0.205 0.017 60));
+    --pn-veil: light-dark(oklch(0.2 0.014 55 / 0.32), oklch(0.07 0.012 48 / 0.66));
 
     /* Ink: the human's colour and the brand's only colour (spec 09). Copying
-       pencil violet: deep and flat in light, lamp-lit lilac in dark. Your words,
-       your actions, your focus. The panel never writes in it. */
-    --pn-ink: light-dark(oklch(0.45 0.18 297), oklch(0.79 0.11 300));
-    --pn-ink-soft: light-dark(oklch(0.95 0.028 300), oklch(0.27 0.06 300));
-    --pn-ink-deep: light-dark(oklch(0.37 0.16 295), oklch(0.87 0.075 300));
-    --pn-on-ink: light-dark(oklch(0.984 0.009 88), oklch(0.2 0.03 300));
+       pencil violet: deep and flat in light; in dark, wet lilac ink that sits on
+       the umber stock with more chroma than anything near it. Your words, your
+       actions, your focus. The panel never writes in it. */
+    --pn-ink: light-dark(oklch(0.45 0.18 297), oklch(0.8 0.125 301));
+    --pn-ink-soft: light-dark(oklch(0.95 0.028 300), oklch(0.28 0.07 302));
+    --pn-ink-deep: light-dark(oklch(0.37 0.16 295), oklch(0.885 0.08 301));
+    --pn-on-ink: light-dark(oklch(0.984 0.009 88), oklch(0.2 0.035 300));
     /* Lead: the panel's pencil, a cool grey against the warm stock. Drafts,
        hatching and machine activity. */
     --pn-graphite: light-dark(oklch(0.53 0.012 255), oklch(0.65 0.012 255));
@@ -115,7 +118,7 @@
        press black for the source, lead for the panel, ink for you. */
     --pn-own-you: var(--pn-ink);
     --pn-own-panel: var(--pn-graphite);
-    --pn-own-source: light-dark(oklch(0.2 0.014 55), oklch(0.93 0.014 85));
+    --pn-own-source: light-dark(oklch(0.2 0.014 55), oklch(0.925 0.024 84));
     --pn-rule-own: 4px;
     --pn-rule-section: 2px;
 
@@ -134,7 +137,7 @@
        Madder to verdigris: old pigments, both off the ink hue, so a panel score never reads as yours. */
     --pn-stance-1: light-dark(oklch(0.78 0.072 40), oklch(0.4 0.064 38));
     --pn-stance-2: light-dark(oklch(0.906 0.032 46), oklch(0.294 0.03 38));
-    --pn-stance-3: light-dark(oklch(0.928 0.004 80), oklch(0.2645 0.004 60));
+    --pn-stance-3: light-dark(oklch(0.928 0.004 80), oklch(0.265 0.012 62));
     --pn-stance-4: light-dark(oklch(0.918 0.028 168), oklch(0.3 0.036 168));
     --pn-stance-5: light-dark(oklch(0.81 0.06 168), oklch(0.415 0.058 168));
     --pn-stance-ink-1: light-dark(oklch(0.2856 0.066 38), oklch(0.9172 0.04 42));
@@ -163,13 +166,16 @@
 
     /* light-dark() resolves colors only, so shadows are composed from themed
        colors: an edge hairline plus soft, warm ambient layers. */
-    --pn-shade-edge: light-dark(oklch(0.3 0.03 55 / 0.1), oklch(1 0 0 / 0.07));
-    --pn-shade-1: light-dark(oklch(0.3 0.03 55 / 0.06), oklch(0 0 0 / 0.32));
-    --pn-shade-2: light-dark(oklch(0.3 0.03 55 / 0.11), oklch(0 0 0 / 0.46));
-    --pn-shade-3: light-dark(oklch(0.3 0.03 55 / 0.2), oklch(0 0 0 / 0.62));
-    --pn-shadow-float: 0 0 0 1px var(--pn-shade-edge), 0 4px 10px -2px var(--pn-shade-2), 0 18px 40px -8px var(--pn-shade-3);
-    --pn-shadow-page: 0 0 0 1px var(--pn-shade-edge), 0 1px 2px var(--pn-shade-1), 0 10px 28px -14px var(--pn-shade-3);
-    --pn-shadow-sheet: 0 0 0 1px var(--pn-shade-edge), 0 1px 2px var(--pn-shade-1), 0 16px 36px -24px var(--pn-shade-3);
+    /* In dark the edge is warm bone, not white, and a lamp catches the top
+       lip of every sheet; shadows are walnut-black, never neutral. */
+    --pn-shade-edge: light-dark(oklch(0.3 0.03 55 / 0.1), oklch(0.9 0.04 78 / 0.075));
+    --pn-shade-lamp: light-dark(oklch(1 0 0 / 0), oklch(0.95 0.045 80 / 0.07));
+    --pn-shade-1: light-dark(oklch(0.3 0.03 55 / 0.06), oklch(0.08 0.02 45 / 0.36));
+    --pn-shade-2: light-dark(oklch(0.3 0.03 55 / 0.11), oklch(0.08 0.02 45 / 0.5));
+    --pn-shade-3: light-dark(oklch(0.3 0.03 55 / 0.2), oklch(0.06 0.02 45 / 0.66));
+    --pn-shadow-float: inset 0 1px 0 var(--pn-shade-lamp), 0 0 0 1px var(--pn-shade-edge), 0 4px 10px -2px var(--pn-shade-2), 0 18px 40px -8px var(--pn-shade-3);
+    --pn-shadow-page: inset 0 1px 0 var(--pn-shade-lamp), 0 0 0 1px var(--pn-shade-edge), 0 1px 2px var(--pn-shade-1), 0 10px 28px -14px var(--pn-shade-3);
+    --pn-shadow-sheet: inset 0 1px 0 var(--pn-shade-lamp), 0 0 0 1px var(--pn-shade-edge), 0 1px 2px var(--pn-shade-1), 0 16px 36px -24px var(--pn-shade-3);
     --pn-shadow-control: 0 1px 0 var(--pn-shade-1);
     --pn-shadow: var(--pn-shadow-float);
     --pn-elevation-0: none;
@@ -179,7 +185,7 @@
     /* Grain: the tooth of the stock, on the desk and the sheet only, and so
        faint it is felt more than seen. A tile, so it costs one raster. */
     --pn-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .25 0 0 0 0 .16 .085 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-    --pn-grain-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .92 0 0 0 0 .8 .05 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    --pn-grain-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .74 .062 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 
     --pn-focus-ring-width: 2px;
     --pn-focus-ring-offset: 2px;

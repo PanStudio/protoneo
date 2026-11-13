@@ -222,7 +222,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
   display: flex;
   flex-direction: column;
   border-radius: var(--pn-radius-md);
-  background: var(--pn-bg);
+  background: var(--pn-grain) var(--pn-bg);
   box-shadow: var(--pn-shadow-sheet);
 }
 
