@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // One source on its own, in the reading room: one built-in layer marks the
 // document's figures, tables and equations, beside the reader's own notes.
-// Opened from a run, the room can send a note to that run's panel.
-import { computed, ref } from 'vue'
+// Opened from a run, the room can send a note to that run's panel; opened from a
+// citation, it lands on the cited words.
+import { computed, ref, watch } from 'vue'
 import ReadingRoom from '../reading/ReadingRoom.vue'
 import { useSourceStore } from '../stores/source'
 import PPage from '../ui/PPage.vue'
@@ -13,7 +14,13 @@ import { factsOf } from './sourcesList'
 
 const LAYER_KEY = 'protoneo.source.layers'
 
-const props = defineProps<{ sourceId: string; focusSpanId: string | null; runId?: string | null }>()
+const props = defineProps<{ sourceId: string; focusSpanId: string | null; focusQuote?: string | null; runId?: string | null }>()
+const room = ref<InstanceType<typeof ReadingRoom> | null>(null)
+watch(
+  () => [props.focusSpanId, props.focusQuote, room.value] as const,
+  ([span, quote, r]) => span && quote && r?.showSpan(span, quote),
+  { immediate: true },
+)
 const store = computed(() => useSourceStore(props.sourceId))
 const objectsOn = ref(rememberedLayers(LAYER_KEY, [{ id: 'objects', label: 'Objects', on: true, count: 0 }]))
 
@@ -50,6 +57,7 @@ function toggle(id: string): void {
       </RouterLink>
     </template>
     <ReadingRoom
+      ref="room"
       :source-id="sourceId"
       :run-id="runId"
       :layers="layers"

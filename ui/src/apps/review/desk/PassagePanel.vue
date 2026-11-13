@@ -5,6 +5,7 @@
 import { computed } from 'vue'
 import PassageHints from '../../../kernel/reading/PassageHints.vue'
 import EventRef from '../../../kernel/record/EventRef.vue'
+import PCite from '../../../kernel/record/PCite.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
 import type { Roster } from '../../../kernel/run/display'
@@ -114,10 +115,11 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
             <b class="pn-who" :style="{ '--who': who?.color(c.event.speaker) }">{{ who?.short(c.event.speaker) ?? c.event.speaker }}</b>
             <span v-if="!human(c.event.speaker) && modelOf(c.event.speaker)" class="model" :title="`Model ${modelOf(c.event.speaker)}`">{{ shortModel(c.event.speaker) }}</span>
             <span class="kind">{{ c.event.kind }}</span>
-            <VerifyMark :status="c.citation.status" />
+            <VerifyMark v-if="!c.citation.quote" :status="c.citation.status" />
             <EventRef :ids="[c.event.eventId]" :label="c.event.eventId" />
           </p>
           <p class="text">{{ c.event.text }}</p>
+          <PCite v-if="c.citation.quote" class="cited" :quote="c.citation.quote" :status="c.citation.status" :citation="c.citation" />
           <p v-if="c.event.valid === false" class="hint">Withdrawn.</p>
           <PButton v-if="actions && !closed" size="sm" variant="ghost" @click="emit('compose', 'challenge', c.event)">Challenge</PButton>
         </li>
@@ -216,6 +218,7 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
   flex-wrap: wrap;
   align-items: center;
   gap: 2px var(--pn-space-2);
+  font-size: var(--pn-text-sm);
 }
 
 .where {
@@ -230,7 +233,8 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
 }
 
 .loc,
-.n {
+.n,
+.model {
   font: 400 12px var(--pn-font-mono);
 }
 
@@ -322,15 +326,10 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
   box-shadow: inset 0 0 0 1px var(--pn-ink-line);
 }
 
-.meta {
-  font-size: var(--pn-text-sm);
-}
-
 .model {
   overflow: hidden;
   max-width: 16ch;
   color: var(--pn-text-faint);
-  font: 400 12px var(--pn-font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

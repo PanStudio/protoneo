@@ -23,7 +23,7 @@ import type { FactInputs } from './passage'
 import { usePaperAnalysis, useSubmission } from './useFacts'
 import { useDeskLayers } from './useLayers'
 
-const props = defineProps<{ job: Job; run: RunStore; focusSpan?: string | null; evidence?: string | null }>()
+const props = defineProps<{ job: Job; run: RunStore; focusSpan?: string | null; focusQuote?: string | null; evidence?: string | null }>()
 const record = useRecord()
 
 const LAYERS = ['panel', 'checks', 'cruxes', 'compliance', 'objects', 'graph']
@@ -78,7 +78,7 @@ const inputs = computed<FactInputs>(() => ({
 const held = shallowRef<PassageSelection | null>(null)
 const root = ref<HTMLElement | null>(null)
 const paper = ref<InstanceType<typeof PaperSurface> | null>(null)
-const notice = ref<{ spanId: string; page: number | null } | null>(null)
+const notice = ref<{ spanId: string; quote: string; page: number | null } | null>(null)
 const seen = new Set<string>()
 let baseline = false
 const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -109,7 +109,7 @@ async function announce(event: LedgerEntry): Promise<void> {
     root.value?.querySelector<HTMLElement>(`[data-gutter-span="${CSS.escape(citation.spanId)}"]`) ??
     root.value?.querySelector<HTMLElement>(`[data-page="${page}"]`)
   if (el && inView(el)) return
-  notice.value = { spanId: citation.spanId, page }
+  notice.value = { spanId: citation.spanId, quote: citation.quote, page }
   if (noticeTimer) clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => (notice.value = null), NOTICE_MS)
 }
@@ -153,7 +153,7 @@ watch(
 )
 
 function followNotice(): void {
-  if (notice.value) paper.value?.showSpan(notice.value.spanId)
+  if (notice.value) paper.value?.showSpan(notice.value.spanId, notice.value.quote || null)
   notice.value = null
 }
 
@@ -176,13 +176,19 @@ function onPassage(next: PassageSelection | null): void {
 }
 
 function focusEvent(event: LedgerEntry): void {
-  const spanId = sourceId.value ? spanCitations(event, sourceId.value)[0]?.spanId : null
-  if (spanId) paper.value?.showSpan(spanId)
+  const citation = sourceId.value ? spanCitations(event, sourceId.value)[0] : null
+  if (citation) paper.value?.showSpan(citation.spanId, citation.quote || null)
 }
 
 function openCitation(selection: CitationSelection): void {
-  if (selection.citation.spanId) paper.value?.showSpan(selection.citation.spanId)
+  ground(selection.citation.spanId, selection.citation.quote || null)
 }
+
+/** Opens a citation on the paper: its span in hand, its words painted where the page has them. */
+function ground(spanId: string | null | undefined, quote: string | null): void {
+  if (spanId) paper.value?.showSpan(spanId, quote)
+}
+defineExpose({ ground })
 </script>
 
 <template>
@@ -195,11 +201,13 @@ function openCitation(selection: CitationSelection): void {
       :layers="layers"
       :marks="marks"
       :inputs="inputs"
+      :landed="run.landed"
       :analysis="analysis"
       :analysis-error="analysisError"
       :who="who"
       :models="models"
       :focus-span-id="focusSpan"
+      :focus-quote="focusQuote ?? null"
       :run-id="job.runId"
       :tabs="tabs"
       actions
