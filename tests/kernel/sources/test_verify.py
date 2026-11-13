@@ -283,3 +283,13 @@ def test_unsupported_numbers() -> None:
     assert unsupported_numbers(claim, ["misses fall by 37% on 1024 nodes"]) == []
     assert unsupported_numbers(claim, ["misses fall by 27% on 1024 nodes"]) == ["37%"]
     assert unsupported_numbers("a 3.0 ms stall in 2021", ["the stall is 3 ms"]) == []
+
+
+def test_unsupported_numbers_reads_spaced_separators() -> None:
+    evidence = ["an excess of E = 67 , 878 messages; the ratio was 95 . 6% and 4 . 1 ×"]
+    claim = "The excess of 67,878 messages, a 95.6% ratio and a 4.1x gap"
+    assert unsupported_numbers(claim, evidence) == []
+    assert unsupported_numbers("an excess of 69,878 messages", evidence) == ["69,878"]
+    lists = ["sizes of 10, 100, and 500 nodes"]
+    assert unsupported_numbers("at 100 nodes", lists) == []
+    assert unsupported_numbers("at 10,100 nodes", lists) == ["10,100"]

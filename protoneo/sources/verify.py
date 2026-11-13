@@ -325,6 +325,9 @@ _REFERENCE_BEFORE_RE = re.compile(
     re.IGNORECASE,
 )
 _REFERENCE_AFTER_RE = re.compile(r"\s*\]")
+# PDF text extraction can space the separator inside a number ("67 , 878", "95 . 6%").
+# Prose never puts a space before a separator, so this closes up only that pattern.
+_SPACED_SEPARATOR_RE = re.compile(r"(?<=\d)\s+([.,])\s*(?=\d)")
 
 
 def _canonical_number(raw: str) -> str | None:
@@ -363,12 +366,15 @@ def _quantities(text: str) -> list[tuple[str, str]]:
 
 
 def _evidence_values(texts: Iterable[str]) -> set[str]:
+    """The values in ``texts``, read as written and with spaced separators closed up."""
     values: set[str] = set()
     for text in texts:
-        for raw in _NUMBER_RE.findall(unicodedata.normalize("NFKC", text)):
-            value = _canonical_number(raw)
-            if value is not None:
-                values.add(value)
+        text = unicodedata.normalize("NFKC", text)
+        for form in (text, _SPACED_SEPARATOR_RE.sub(r"\1", text)):
+            for raw in _NUMBER_RE.findall(form):
+                value = _canonical_number(raw)
+                if value is not None:
+                    values.add(value)
     return values
 
 
@@ -377,7 +383,8 @@ def unsupported_numbers(text: str, evidence: Iterable[str]) -> list[str]:
 
     Values compare after dropping thousands separators and trailing zeros, so
     "1,024" equals "1024" and "3.0" equals "3". A percentage is also supported
-    by its fraction, so "37%" is supported by "0.37". Units are not compared,
+    by its fraction, so "37%" is supported by "0.37". Evidence extracted as
+    "67 , 878" or "95 . 6" supports 67,878 and 95.6. Units are not compared,
     which keeps the check conservative.
     """
     have = _evidence_values(evidence)
