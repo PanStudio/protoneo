@@ -17,6 +17,11 @@ export type Block =
   | { type: 'ol'; start: number; items: Inline[][] }
 
 const STYLED = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`)/g
+// The writer wraps its references in brackets, "[e5, e23]" or "(s:12)". A chip
+// is its own bracket, so a group holding nothing but references loses them.
+const REF = String.raw`(?:e\d+(?:\s*[–-]\s*e\d+)?|s:\d{1,6}(?:\s*[–-]\s*(?:s:)?\d{1,6})?)`
+const REF_SEP = String.raw`\s*(?:,|;|\band\b|\bvs\.?)\s*`
+const REF_GROUP = new RegExp(String.raw`\[\s*(${REF}(?:${REF_SEP}${REF})*)\s*\]|\(\s*(${REF}(?:${REF_SEP}${REF})*)\s*\)`, 'g')
 
 function spans(text: string): Inline[] {
   const out: Inline[] = []
@@ -46,7 +51,8 @@ function events(text: string): Inline[] {
 
 export function inline(text: string): Inline[] {
   const out: Inline[] = []
-  for (const part of text.split(STYLED)) {
+  const bare = text.replace(REF_GROUP, (_, square?: string, round?: string) => square ?? round ?? '')
+  for (const part of bare.split(STYLED)) {
     if (!part) continue
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) out.push({ t: 'b', text: part.slice(2, -2) })
     else if (part.startsWith('`') && part.endsWith('`') && part.length > 2) out.push({ t: 'code', text: part.slice(1, -1) })

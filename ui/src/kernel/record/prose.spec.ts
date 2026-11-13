@@ -4,9 +4,9 @@ import { inline, parseProse } from './prose'
 describe('parseProse', () => {
   it('turns event ids and ranges into references', () => {
     expect(inline('medians of 3 (e75–e78), see e6, e37.')).toEqual([
-      { t: 'text', text: 'medians of 3 (' },
+      { t: 'text', text: 'medians of 3 ' },
       { t: 'ref', ids: ['e75', 'e76', 'e77', 'e78'], label: 'e75–e78' },
-      { t: 'text', text: '), see ' },
+      { t: 'text', text: ', see ' },
       { t: 'ref', ids: ['e6'], label: 'e6' },
       { t: 'text', text: ', ' },
       { t: 'ref', ids: ['e37'], label: 'e37' },
@@ -21,6 +21,22 @@ describe('parseProse', () => {
       { t: 'text', text: ') and ' },
       { t: 'span', seq: 127, label: 's:127-s:128' },
       { t: 'text', text: '.' },
+    ])
+  })
+
+  it('drops brackets that hold only references, and keeps any with words in them', () => {
+    expect(inline('Data Elevator [e16, e33] and (s:12; s:14), not (see e9).')).toEqual([
+      { t: 'text', text: 'Data Elevator ' },
+      { t: 'ref', ids: ['e16'], label: 'e16' },
+      { t: 'text', text: ', ' },
+      { t: 'ref', ids: ['e33'], label: 'e33' },
+      { t: 'text', text: ' and ' },
+      { t: 'span', seq: 12, label: 's:12' },
+      { t: 'text', text: '; ' },
+      { t: 'span', seq: 14, label: 's:14' },
+      { t: 'text', text: ', not (see ' },
+      { t: 'ref', ids: ['e9'], label: 'e9' },
+      { t: 'text', text: ').' },
     ])
   })
 
