@@ -57,6 +57,16 @@ export const useShortcutsStore = defineStore('shortcuts', () => {
     }
     const entries = Object.values(map.value)
     const inInput = isEditableTarget(event.target)
+    const modalOpen = Boolean(document.querySelector('[role="dialog"]'))
+    // Yield `?` to an active reading surface when one is visible so its contextual key sheet opens.
+    if (token === '?' && !modalOpen && (document.querySelector('.room')?.getClientRects().length ?? 0) > 0) {
+      clearChord()
+      return
+    }
+    if (modalOpen && !token.startsWith('mod+')) {
+      clearChord()
+      return
+    }
 
     if (chordPrefix && !inInput) {
       const candidate = `${chordPrefix} ${token}`

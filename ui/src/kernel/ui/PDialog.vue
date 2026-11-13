@@ -52,6 +52,7 @@ watch(open, async (isOpen) => {
       <DialogOverlay class="pn-dialog-backdrop" />
       <DialogContent
         class="pn-dialog-wrap"
+        aria-modal="true"
         :style="{ '--pn-dialog-width': width }"
         @escape-key-down="!dismissible && $event.preventDefault()"
         @pointer-down-outside="!dismissible && $event.preventDefault()"
