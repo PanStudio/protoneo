@@ -11,6 +11,7 @@ import PIcon from '../../kernel/ui/PIcon.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
+import { formatWhen } from '../../kernel/ui/status'
 import { byUrgency, decisionAsk, decisionChosen, decisionLane, type DecisionLane } from './lanes'
 import { useDecisionStore } from './store'
 
@@ -60,10 +61,13 @@ const count = computed(() => store.runs.length)
       <ul class="rows">
         <li v-for="r in recent" :key="r.runId" class="row pn-open-row">
           <RouterLink class="name pn-source-title pn-cover" :to="to(r)">{{ r.title || r.runId }}</RouterLink>
-          <span v-if="lane(r) === 'yours'" class="yours">{{ decisionAsk(r).say }}</span>
-          <PWorking v-else-if="lane(r) === 'work'" inline :state="r.status === 'running' ? 'working' : 'queued'" :label="r.status === 'running' ? 'The panel is arguing' : 'Waiting for a machine'" :since="r.startedAt" />
-          <span v-else-if="lane(r) === 'decided'" class="done">{{ decisionChosen(r, store.choiceOf(r.runId)) }}</span>
-          <PStatus v-else :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
+          <span class="m">
+            <span v-if="lane(r) === 'yours'" class="yours">{{ decisionAsk(r).say }}</span>
+            <PWorking v-else-if="lane(r) === 'work'" inline :state="r.status === 'running' ? 'working' : 'queued'" :label="r.status === 'running' ? 'The panel is arguing' : 'Waiting for a machine'" :since="r.startedAt" />
+            <span v-else-if="lane(r) === 'decided'" class="done">{{ decisionChosen(r, store.choiceOf(r.runId)) }}</span>
+            <PStatus v-else :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
+            <time v-if="r.createdAt" class="when pn-mono" :datetime="r.createdAt">{{ formatWhen(r.createdAt) }}</time>
+          </span>
           <PIcon class="pn-chev" name="right" :size="16" />
         </li>
       </ul>
@@ -124,6 +128,21 @@ const count = computed(() => store.runs.length)
   font-size: var(--pn-text-sm);
 }
 
+/* The state, then when: the same record put twice reads apart by its time. */
+.m {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pn-space-3);
+  min-width: 0;
+}
+
+.when {
+  flex: none;
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
 /* Record titles run long: under a narrow column the state goes under the title. */
 @container decision-home (max-width: 560px) {
   .row {
@@ -131,9 +150,10 @@ const count = computed(() => store.runs.length)
     gap: var(--pn-space-1) var(--pn-space-3);
   }
 
-  .row > :not(.name, .pn-chev) {
+  .row > .m {
     grid-column: 1;
     grid-row: 2;
+    justify-content: space-between;
   }
 
   .row .pn-chev {
