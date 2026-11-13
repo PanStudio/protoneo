@@ -4,17 +4,27 @@ import PEmpty from '../../kernel/ui/PEmpty.vue'
 import POwn from '../../kernel/ui/POwn.vue'
 import PProgress from '../../kernel/ui/PProgress.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
-import { formatWhen } from '../../kernel/ui/status'
+import { formatWhen, statusTone } from '../../kernel/ui/status'
 import type { WriteEvent, WriteTurn } from './store'
 
 const props = defineProps<{ turn: WriteTurn; events: WriteEvent[]; following: boolean }>()
 const shown = computed(() => props.events.slice(-250))
 const hidden = computed(() => Math.max(0, props.events.length - shown.value.length))
+// Only the newest status event of a turn still in that state may draw the live lamp; older ones are history.
+const liveStatusId = computed(() => {
+  const last = [...props.events].reverse().find((e) => e.body.type === 'write_status')
+  return last && String(last.body.status) === props.turn.status ? last.event_id : null
+})
+
+function logStatus(event: WriteEvent): string {
+  const status = String(event.body.status ?? 'pending')
+  return statusTone(status) === 'live' && event.event_id !== liveStatusId.value ? 'settled' : status
+}
 
 function label(event: WriteEvent): string {
   const body = event.body
   const type = typeof body.type === 'string' ? body.type : 'event'
-  if (type === 'write_status') return `Turn ${String(body.status ?? 'updated')}`
+  if (type === 'write_status') return logStatus(event) === 'settled' ? 'Turn started' : `Turn ${String(body.status ?? 'updated')}`
   if (type === 'tool_execution_start') return `Started ${String(body.toolName ?? 'tool')}`
   if (type === 'tool_execution_end') return `Finished ${String(body.toolName ?? 'tool')}`
   if (type === 'session') return 'Agent session opened'
@@ -58,7 +68,7 @@ function detail(event: WriteEvent): string {
           <div class="index pn-num">{{ event.event_id }}</div>
           <div class="content">
             <div class="event-head">
-              <PStatus v-if="event.body.type === 'write_status'" :status="String(event.body.status ?? 'pending')" :label="label(event)" />
+              <PStatus v-if="event.body.type === 'write_status'" :status="logStatus(event)" :label="label(event)" />
               <strong v-else>{{ label(event) }}</strong>
               <span>{{ formatWhen(event.created_at) }}</span>
             </div>
