@@ -133,6 +133,10 @@ kbd {
   box-shadow: inset 0 0 0 1px var(--pn-graphite);
 }
 
+.mach .short {
+  display: none;
+}
+
 .busy .nib {
   background: var(--pn-hatch-fine);
   background-size: 6px 6px;
@@ -452,6 +456,11 @@ kbd {
 
   .clear {
     display: block;
+  }
+
+  /* An empty nib alone reads as a checkbox; a stamp says what it counts. */
+  .mach .short {
+    display: inline;
   }
 
   .mach,

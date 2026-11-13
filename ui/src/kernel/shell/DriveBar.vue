@@ -58,6 +58,7 @@ const atWork = computed(() => [
   ...runs.held.map((h) => ({ id: h.id, title: h.title, since: h.since, to: h.to })),
 ])
 const machWord = computed(() => (connection.lost ? 'Out of touch' : atWork.value.length ? `${atWork.value.length} at work` : 'Machines idle'))
+const machShort = computed(() => (connection.lost ? 'Off' : atWork.value.length ? String(atWork.value.length) : 'Idle'))
 const themeLabel = computed(() => (theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'))
 const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
@@ -96,7 +97,7 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
       <PPopover v-model:open="machOpen" width="380px">
         <template #trigger>
           <button type="button" :class="['mach', { busy: atWork.length && !connection.lost, lost: connection.lost }]" :aria-label="`${machWord}. What the machines are doing`">
-            <span class="nib" aria-hidden="true" /><span class="word">{{ machWord }}</span>
+            <span class="nib" aria-hidden="true" /><span class="word">{{ machWord }}</span><span class="short" aria-hidden="true">{{ machShort }}</span>
           </button>
         </template>
         <div class="pop">
