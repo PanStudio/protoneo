@@ -41,7 +41,7 @@ function toggle(id: string): void {
       <span class="paper" :title="`Source ${sourceId}`">
         <span class="pn-sign pn-sign--paper" aria-hidden="true" />
         <span class="pn-sr-only">The paper, as given:</span>
-        <span v-for="f in facts" :key="f">{{ f }}</span>
+        <span v-for="f in facts" :key="f" class="fact">{{ f }}</span>
       </span>
       <PWorking v-if="status && status !== 'ready' && status !== 'failed'" inline label="Parsing the paper" />
       <PStatus v-else-if="status === 'failed'" status="failed" :label="`Could not parse: ${store.source?.error || 'the parser stopped without saying why'}`" />
@@ -90,6 +90,13 @@ function toggle(id: string): void {
 .paper .pn-sign {
   height: 12px;
   margin-right: calc(-1 * var(--pn-space-1));
+}
+
+/* Narrow: kind, pages and words; figures and tables wait for room rather than clip. */
+@container shell-main (max-width: 560px) {
+  .paper .fact:nth-child(n + 6) {
+    display: none;
+  }
 }
 
 .from-run {
