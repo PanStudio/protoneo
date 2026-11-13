@@ -2,7 +2,7 @@
 // The reader's notes on this source, in reading order, with the composer for a
 // new one on the passage in hand. Notes are private and never reach a model,
 // unless the reader sends one into the run the room was opened from.
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import { useSourceStore } from '../stores/source'
 import PButton from '../ui/PButton.vue'
@@ -12,7 +12,8 @@ import PIcon from '../ui/PIcon.vue'
 import POwn from '../ui/POwn.vue'
 import NoteCard from './NoteCard.vue'
 import NoteEditor from './NoteEditor.vue'
-import { download, exportName, notesMarkdown } from './export'
+import { download, exportName, notesDocument, notesMarkdown, type NotesDocument, type NotesExport } from './export'
+import NotesPrint from './NotesPrint.vue'
 import { problemText, type NotesStore } from './notes'
 import { inReadingOrder } from './room'
 import type { Note, Passage } from './types'
@@ -45,11 +46,30 @@ const source = computed(() => useSourceStore(props.store.sourceId))
 
 const notes = computed(() => inReadingOrder(props.store.notes, props.order))
 
-function exportNotes(): void {
+function exportContext(): NotesExport {
   const s = source.value
-  const title = s.source?.title || props.store.sourceId
-  const text = notesMarkdown(props.store.notes, { title, sourceId: props.store.sourceId, noun: noun(), spans: s.spans, outline: s.structure.outline, exportedAt: new Date() })
-  download(exportName(title, props.store.sourceId), text)
+  return { title: s.source?.title || props.store.sourceId, sourceId: props.store.sourceId, noun: noun(), spans: s.spans, outline: s.structure.outline, exportedAt: new Date() }
+}
+
+function exportNotes(): void {
+  const ctx = exportContext()
+  download(exportName(ctx.title, ctx.sourceId), notesMarkdown(props.store.notes, ctx))
+}
+
+// The print view exists only while the browser prints; the class lets its sheet hide the app.
+const printing = shallowRef<{ doc: NotesDocument; printed: string } | null>(null)
+async function printNotes(): Promise<void> {
+  const ctx = exportContext()
+  printing.value = { doc: notesDocument(props.store.notes, ctx), printed: ctx.exportedAt.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) }
+  await nextTick()
+  const html = document.documentElement
+  const done = () => {
+    html.classList.remove('pn-print-notes')
+    printing.value = null
+  }
+  html.classList.add('pn-print-notes')
+  window.addEventListener('afterprint', done, { once: true })
+  window.print()
 }
 
 /** j and k: the next or previous note in reading order, shown in the document. */
@@ -101,6 +121,7 @@ function excerpt(quote: string): string {
     <header class="top">
       <p class="lede"><PIcon name="lock" :size="14" /><span><b>Private to you.</b> {{ runId ? 'A note reaches the run only when you send it.' : 'Notes are never sent to a model.' }}</span></p>
       <span v-if="notes.length" class="count">{{ notes.length === 1 ? '1 note' : `${notes.length} notes` }}<span v-if="notes.length > 1" class="order">, in reading order</span></span>
+      <PButton v-if="store.notes.length" size="sm" variant="ghost" icon="document" title="Print your notes, or save them as a PDF" @click="printNotes">Print</PButton>
       <PButton v-if="store.notes.length" size="sm" variant="ghost" icon="export" title="Save your notes as a Markdown file" @click="exportNotes">Export</PButton>
       <PButton v-if="!composing && store.status === 'ready' && notes.length" size="sm" icon="plus" @click="composing = true">New note</PButton>
     </header>
@@ -155,6 +176,9 @@ function excerpt(quote: string): string {
       :send="store.send"
       @update:open="(on) => !on && (sending = null)"
     />
+    <Teleport to="body">
+      <NotesPrint v-if="printing" :doc="printing.doc" :noun="noun()" :printed="printing.printed" />
+    </Teleport>
   </section>
 </template>
 

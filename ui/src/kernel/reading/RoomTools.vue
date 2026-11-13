@@ -20,8 +20,8 @@ defineExpose({ focus: () => search.value?.focus() })
     <SourceSearch ref="search" class="find" :source-id="sourceId" :active-span-id="activeSpanId" @open="emit('open', $event)" />
     <ReadingProgress v-if="position" :position="position" :source-id="sourceId" />
     <span v-else-if="paged" class="hold" aria-hidden="true" />
-    <PButton class="keyed read" variant="ghost" :aria-pressed="alone" aria-keyshortcuts="F" title="Read the page alone (F)" @click="emit('alone')">
-      Read<kbd aria-hidden="true">F</kbd>
+    <PButton class="read" variant="ghost" icon="book" :aria-pressed="alone" aria-keyshortcuts="F" label="Read the page alone" title="Read the page alone (F)" @click="emit('alone')">
+      <span class="word">Read</span><kbd aria-hidden="true">F</kbd>
     </PButton>
     <PButton class="keyed" variant="ghost" label="Reading keys (?)" @click="emit('help')">?</PButton>
     <slot />
@@ -59,7 +59,7 @@ defineExpose({ focus: () => search.value?.focus() })
   box-shadow: inset 0 -2px 0 var(--pn-ink);
 }
 
-/* A phone has the search and the place; keys and focus need a keyboard and room. */
+/* A phone has the search, the place and Read as a book; the keys need a keyboard. */
 @container surface (max-width: 639px) {
   .find {
     flex: 1 1 auto;
@@ -67,7 +67,9 @@ defineExpose({ focus: () => search.value?.focus() })
   }
 
   .keyed,
-  .hold {
+  .hold,
+  .read .word,
+  .read kbd {
     display: none;
   }
 }
