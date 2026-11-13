@@ -289,6 +289,12 @@ onMounted(() => {
     overflow-x: auto;
     scrollbar-width: none;
     border-bottom: 1px solid var(--pn-border);
+    /* Sections cut at the edge fade into the margin, which says the line
+       scrolls; the fade is the page padding wide, so nothing at rest dims.
+       The second layer keeps the rule underneath whole. */
+    mask:
+      linear-gradient(to right, transparent, #000 var(--pn-page-pad), #000 calc(100% - var(--pn-page-pad)), transparent),
+      linear-gradient(#000 0 0) bottom / 100% 1px no-repeat;
   }
 
   .nav ol {
