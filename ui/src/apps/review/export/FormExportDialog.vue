@@ -6,9 +6,10 @@ import { computed, ref } from 'vue'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PDialog from '../../../kernel/ui/PDialog.vue'
+import PIcon from '../../../kernel/ui/PIcon.vue'
 import type { Job } from '../api'
 import FormFieldRow from './FormFieldRow.vue'
-import { lastForm, ORIGIN_LABEL } from './model'
+import { lastForm } from './model'
 import { saveText, useFormExport } from './useFormExport'
 
 const props = defineProps<{ job: Job; programId: string }>()
@@ -49,31 +50,33 @@ function close(): void {
   <PDialog v-model:open="open" title="Fill the venue's review form" width="880px" @update:open="(v) => !v && close()">
     <div class="body">
       <p class="advisory" role="note">
-        The filled file is an advisory draft. You are the reviewer of record: read every answer and change what you disagree with before you upload it to the venue.
+        <PIcon name="alert" :size="16" />
+        <span>The filled file is an advisory draft. You are the reviewer of record: read every answer and change what you disagree with before you upload it to the venue.</span>
       </p>
 
       <section class="step">
-        <span class="pn-label">Offline review file</span>
-        <p class="pn-muted">The file the venue lets you download for offline reviewing. It is read in this browser and sent only to this ProtoNeo server.</p>
+        <h3>Offline review file</h3>
+        <p class="hint">The file the venue lets you download for offline reviewing. It is read in this browser and sent only to this ProtoNeo server.</p>
         <div class="row">
           <label class="file">
             <input type="file" accept=".txt,text/plain" aria-label="Offline review file" @change="pickFile" />
+            <PIcon name="upload" :size="15" />
             <span>{{ form.fileName.value ? 'Choose another file' : 'Choose file' }}</span>
           </label>
-          <PButton v-if="previous && form.fileName.value !== previous.name" size="sm" icon="refresh" @click="form.useFile(previous.name, previous.text)">
+          <PButton v-if="previous && form.fileName.value !== previous.name" icon="refresh" @click="form.useFile(previous.name, previous.text)">
             Use {{ previous.name }} again
           </PButton>
+          <span v-if="form.fileName.value" class="using">Using <span class="pn-mono">{{ form.fileName.value }}</span></span>
         </div>
-        <p v-if="form.fileName.value" class="pn-faint">Using <span class="pn-mono">{{ form.fileName.value }}</span></p>
       </section>
 
       <p v-if="form.error.value" class="err" role="alert">{{ form.error.value }}</p>
 
       <template v-if="preview">
         <section class="step">
-          <span class="pn-label">Submission this review fills</span>
+          <h3>Submission this review fills</h3>
           <p v-if="suggested && !picking" class="row">
-            <span><span class="pn-mono">{{ suggested.submission }}</span> {{ suggested.title }}</span>
+            <span><span class="pn-mono sub">{{ suggested.submission }}</span> {{ suggested.title }}</span>
             <PButton v-if="preview.blocks.length > 1" size="sm" variant="ghost" @click="picking = true">Change</PButton>
           </p>
           <div v-else class="blocks" role="radiogroup" aria-label="Submission">
@@ -85,12 +88,13 @@ function close(): void {
         </section>
 
         <section class="step">
-          <span class="pn-label">Answers</span>
-          <ul class="legend" aria-label="Where answers come from">
-            <li class="ledger">{{ ORIGIN_LABEL.ledger }}</li>
-            <li class="report">{{ ORIGIN_LABEL.report }}</li>
-            <li class="human">{{ ORIGIN_LABEL.human }}</li>
-          </ul>
+          <div class="answers-head">
+            <h3>Answers</h3>
+            <ul class="legend" aria-label="Whose answer it is">
+              <li><span class="rule panel" aria-hidden="true" />The panel's, from its decisions and the report</li>
+              <li><span class="rule you" aria-hidden="true" />Yours</li>
+            </ul>
+          </div>
           <ol class="fields">
             <FormFieldRow
               v-for="f in preview.fields"
@@ -116,7 +120,7 @@ function close(): void {
 .body {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--pn-space-5);
   /* Keeps the footer and its Export button on screen while fields scroll. */
   max-height: calc(100vh - 260px);
   overflow: auto;
@@ -125,17 +129,37 @@ function close(): void {
 }
 
 .advisory {
+  display: flex;
+  gap: 10px;
   padding: 10px 14px;
-  border: 1px solid var(--pn-warn);
+  border-radius: var(--pn-radius);
   background: var(--pn-warn-soft);
-  color: var(--pn-warn);
   font-size: var(--pn-text-sm);
+  line-height: 1.45;
+}
+
+.advisory svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--pn-warn);
 }
 
 .step {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+h3 {
+  font-size: var(--pn-text-md);
+  font-weight: 600;
+}
+
+.hint {
+  max-width: 76ch;
+  font-size: var(--pn-text-sm);
+  line-height: 1.45;
+  color: var(--pn-text-muted);
 }
 
 .row {
@@ -145,14 +169,28 @@ function close(): void {
   flex-wrap: wrap;
 }
 
+.using {
+  font-size: var(--pn-text-sm);
+  color: var(--pn-text-muted);
+}
+
+.sub {
+  margin-right: 6px;
+  color: var(--pn-text-faint);
+}
+
+/* The file input drawn as a button. */
 .file {
   position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   min-height: var(--pn-control-height);
   padding: 0 14px;
-  border: 1px solid var(--pn-border-strong);
+  border: 1px solid var(--pn-border-control);
+  border-radius: var(--pn-radius);
   background: var(--pn-surface);
+  box-shadow: var(--pn-shadow-control);
   font-size: var(--pn-text-sm);
   font-weight: 500;
   cursor: pointer;
@@ -177,7 +215,15 @@ function close(): void {
 .blocks {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+}
+
+.answers-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  flex-wrap: wrap;
 }
 
 .legend {
@@ -187,41 +233,47 @@ function close(): void {
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: var(--pn-text-sm);
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
 
 .legend li {
-  padding-left: 10px;
-  border-left: 3px solid;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.legend .ledger {
-  border-color: var(--pn-accent);
+.rule {
+  width: var(--pn-rule-own);
+  height: 14px;
 }
 
-.legend .report {
-  border-color: var(--pn-border-strong);
+.rule.panel {
+  background: var(--pn-hatch);
 }
 
-.legend .human {
-  border-color: var(--pn-text);
+.rule.you {
+  background: var(--pn-own-you);
 }
 
 .fields {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-3);
 }
 
-.err,
-.block {
+.err {
   color: var(--pn-danger);
   font-size: var(--pn-text-sm);
 }
 
+/* Why the export is off: a reason, not an error. */
 .block {
   flex: 1 1 260px;
+  font-size: var(--pn-text-sm);
+  color: var(--pn-text-muted);
 }
-
 </style>
