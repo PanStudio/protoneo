@@ -37,7 +37,7 @@ function link(row: CohortRow) {
           <th>Paper</th>
           <th v-for="c in criteria" :key="c.criterionId" class="crit" :aria-sort="rankBy === c.criterionId ? 'descending' : 'none'">
             <button type="button" :class="{ on: rankBy === c.criterionId }" :title="`Rank by ${c.title}`" @click="emit('rank', c.criterionId)">
-              {{ c.title }}<span v-if="rankBy === c.criterionId" aria-hidden="true"> ▼</span>
+              {{ c.title.replaceAll('-', '\u2011') }}<span v-if="rankBy === c.criterionId" aria-hidden="true">&nbsp;▼</span>
             </button>
           </th>
           <th class="r">Spread</th>
@@ -99,6 +99,7 @@ function link(row: CohortRow) {
   min-height: 32px;
   text-align: left;
   white-space: normal;
+  text-wrap: balance;
 }
 
 .crit button:hover,
@@ -112,7 +113,7 @@ function link(row: CohortRow) {
 }
 
 .sub {
-  min-width: 220px;
+  min-width: 240px;
 }
 
 .sub a,
@@ -163,11 +164,11 @@ function link(row: CohortRow) {
 .pn-mono { font-size: var(--pn-text-xs); }
 
 .crit {
-  min-width: 9ch;
+  min-width: 10ch;
 }
 
 .flags {
-  min-width: 180px;
+  min-width: 150px;
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
