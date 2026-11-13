@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from protoneo.core.errors import Conflict
 from protoneo.core.scale import Scale
 from protoneo.core.spec import Criterion, ParticipantSpec, ProtocolSpec, RunSpec, Span
 from protoneo.core.turns import TurnRequest
@@ -188,6 +189,9 @@ async def test_interview_stance_is_rejected_by_contract(tmp_path: Path) -> None:
     assert any("stance" in v for v in ans.violations)
     assert await e.store.ledger.max_seq(e.run_id) == before
     assert [ev.type for ev in e.published] == ["turn_failed"]
+    with pytest.raises(Conflict):
+        await e.probe.check(e.run_id, "p_a", "Would you raise it?")
+    await e.probe.check(e.run_id, "p_a", "Would you raise it now?")
     await e.close()
 
 

@@ -3843,6 +3843,68 @@
         "title": "InterviewAnswer",
         "type": "object"
       },
+      "InterviewDone": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/InterviewAnswer"
+          },
+          "event": {
+            "const": "done",
+            "default": "done",
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "InterviewDone",
+        "type": "object"
+      },
+      "InterviewDraft": {
+        "description": "More text of the answer's ``index``-th event, unchecked until ``done``.",
+        "properties": {
+          "event": {
+            "const": "draft",
+            "default": "draft",
+            "title": "Event",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "text"
+        ],
+        "title": "InterviewDraft",
+        "type": "object"
+      },
+      "InterviewError": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "event": {
+            "const": "error",
+            "default": "error",
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "InterviewError",
+        "type": "object"
+      },
       "InterviewRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3894,6 +3956,46 @@
         ],
         "title": "InterviewRequest",
         "type": "object"
+      },
+      "InterviewRestart": {
+        "description": "The participant started its answer over; drop the drafts so far.",
+        "properties": {
+          "event": {
+            "const": "restart",
+            "default": "restart",
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "title": "InterviewRestart",
+        "type": "object"
+      },
+      "InterviewStreamEvent": {
+        "description": "One event of an interview stream; ``event`` names its kind.",
+        "discriminator": {
+          "mapping": {
+            "done": "#/components/schemas/InterviewDone",
+            "draft": "#/components/schemas/InterviewDraft",
+            "error": "#/components/schemas/InterviewError",
+            "restart": "#/components/schemas/InterviewRestart"
+          },
+          "propertyName": "event"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/InterviewDraft"
+          },
+          {
+            "$ref": "#/components/schemas/InterviewRestart"
+          },
+          {
+            "$ref": "#/components/schemas/InterviewDone"
+          },
+          {
+            "$ref": "#/components/schemas/InterviewError"
+          }
+        ],
+        "title": "InterviewStreamEvent"
       },
       "JobView": {
         "properties": {
@@ -15258,6 +15360,79 @@
           }
         },
         "summary": "Interview",
+        "tags": [
+          "probes"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/interviews/stream": {
+      "post": {
+        "description": "Ask one participant; ``draft`` events carry the answer's text as it is written,\nthen ``done`` the checked answer. 404 and 422 as for ``/interviews``, before the\nstream opens. The answer is stored if the client disconnects.",
+        "operationId": "interview_stream_api_v1_runs__id__interviews_stream_post",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewStreamEvent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Interview Stream",
         "tags": [
           "probes"
         ]
