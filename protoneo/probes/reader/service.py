@@ -4,8 +4,8 @@ A conversation belongs to a source and may be bound to a run whose record the
 reader can cite read-only; the record is reloaded for every question, so a
 live run's new events become citable. Model calls go through the context's
 gateway, so the LLM cache captures them as it captures runs (``protoneo serve``
-defaults to ``capture``). Their tags carry no run id, so
-``protoneo cassette export`` without a run id carries them and
+defaults to ``capture``). Their tags name the source, so
+``protoneo cassette export --source SOURCE_ID`` carries them and
 ``replay_strict`` answers them offline.
 
 ``ask`` stores the question as an ``answering`` exchange and

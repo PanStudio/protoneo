@@ -70,3 +70,23 @@ async def test_cassette_round_trip_preserves_keys(
         await export_cassette(llm.store, tmp_path / "again.jsonl.gz")
     first = (tmp_path / "all.jsonl.gz").read_bytes()
     assert (tmp_path / "again.jsonl.gz").read_bytes() == first
+
+
+async def test_cassette_export_selects_rows_by_source_or_run(tmp_path: Path) -> None:
+    store = await Store.open(tmp_path / "rec.db")
+    tagged = [_req("delta", source_id="src_a"), _req("epsilon", source_id="src_a", run_id="run_a"),
+              _req("zeta", source_id="src_b")]  # fmt: skip
+    try:
+        recorder = CachedGateway(ScriptedLLM(default=lambda r: "ok"), store, "record")
+        for r in [*REQUESTS, *tagged]:
+            await recorder.generate(r)
+
+        async def count(**only: str) -> int:
+            return await export_cassette(store, tmp_path / "out.jsonl", **only)
+
+        assert await count(source_id="src_a") == 2 and await count(source_id="src_c") == 0
+        assert await count(run_id="run_a") == 3
+        assert await count(run_id="run_a", source_id="src_a") == 4
+        assert await count() == 6
+    finally:
+        await store.close()

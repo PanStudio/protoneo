@@ -143,16 +143,17 @@ class CacheGateway:
         raw = await self._db.fetchone("SELECT * FROM llm_cache WHERE cache_key = ?", (cache_key,))
         return None if raw is None else from_db(CacheRow, raw)
 
-    async def rows(self, *, run_id: str | None = None) -> list[CacheRow]:
-        """Every row in key order, or the rows whose request is tagged with ``run_id``."""
-        if run_id is None:
-            raw = await self._db.fetchall("SELECT * FROM llm_cache ORDER BY cache_key")
-        else:
-            raw = await self._db.fetchall(
-                "SELECT * FROM llm_cache WHERE json_extract(request, '$.tags.run_id') = ? "
-                "ORDER BY cache_key",
-                (run_id,),
-            )
+    async def rows(
+        self, *, run_id: str | None = None, source_id: str | None = None
+    ) -> list[CacheRow]:
+        """Rows in key order: every row, or those whose request is tagged with
+        ``run_id`` or with ``source_id``."""
+        wanted = {k: v for k, v in (("run_id", run_id), ("source_id", source_id)) if v is not None}
+        where = " OR ".join(f"json_extract(request, '$.tags.{k}') = ?" for k in wanted)
+        raw = await self._db.fetchall(
+            f"SELECT * FROM llm_cache {'WHERE ' + where if where else ''} ORDER BY cache_key",
+            tuple(wanted.values()),
+        )
         return [from_db(CacheRow, r) for r in raw]
 
     async def put(self, tx: Tx, row: CacheRow) -> bool:

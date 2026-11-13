@@ -139,16 +139,22 @@ def data_main(argv: Sequence[str]) -> int:
 
 
 def cassette_main(argv: Sequence[str]) -> int:
-    """``protoneo cassette export [RUN_ID] -o FILE`` or ``protoneo cassette import FILE``.
+    """``protoneo cassette export [RUN_ID] [--source SOURCE_ID] -o FILE`` or
+    ``protoneo cassette import FILE``.
 
-    Export writes the LLM cache rows recorded by RUN_ID (all rows without one)
-    as JSONL, gzipped when FILE ends in ``.gz``. Import loads a cassette into
+    Export writes the LLM cache rows recorded by RUN_ID or tagged with
+    SOURCE_ID, such as reader exchanges on that source (all rows without
+    either), as JSONL, gzipped when FILE ends in ``.gz``. Import loads a cassette into
     the store's cache; keys already cached keep their response.
     """
     parser = argparse.ArgumentParser(prog="protoneo cassette", description=cassette_main.__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     export = sub.add_parser("export", help="Write cached LLM responses as a cassette")
-    export.add_argument("run_id", nargs="?", default=None, help="Only rows this run recorded")
+    export.add_argument("run_id", nargs="?", default=None, help="Rows this run recorded")
+    export.add_argument(
+        "--source", dest="source_id", default=None, metavar="SOURCE_ID",
+        help="Rows tagged with this source, such as reader exchanges on it",
+    )  # fmt: skip
     export.add_argument("-o", "--out", type=Path, required=True, metavar="FILE")
     load = sub.add_parser("import", help="Load a cassette into the LLM cache")
     load.add_argument("file", type=Path)
@@ -174,7 +180,9 @@ async def _cassette(args: argparse.Namespace) -> str:
     store = await Store.open(db_path())
     try:
         if args.action == "export":
-            count = await export_cassette(store, args.out, run_id=args.run_id)
+            count = await export_cassette(
+                store, args.out, run_id=args.run_id, source_id=args.source_id
+            )
             return f"exported {count} responses to {args.out}"
         count = await import_cassette(store, args.file)
         return f"imported {count} new responses from {args.file}"

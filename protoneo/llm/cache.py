@@ -159,9 +159,12 @@ def _read_text(path: Path) -> str:
     return (gzip.decompress(data) if path.suffix == ".gz" else data).decode("utf-8")
 
 
-async def export_cassette(store: Store, path: Path, *, run_id: str | None = None) -> int:
-    """Write the cached rows (those first recorded by ``run_id``, or all) as a cassette."""
-    rows = await store.llm_cache.rows(run_id=run_id)
+async def export_cassette(
+    store: Store, path: Path, *, run_id: str | None = None, source_id: str | None = None
+) -> int:
+    """Write cached rows as a cassette: those recorded by ``run_id`` or tagged with
+    ``source_id`` (reader exchanges on that source), or all rows without either."""
+    rows = await store.llm_cache.rows(run_id=run_id, source_id=source_id)
     lines = [
         json.dumps({"cache_key": r.cache_key, "model": r.model, "request": r.request,
                     "response": r.response}, sort_keys=True, ensure_ascii=False) + "\n"

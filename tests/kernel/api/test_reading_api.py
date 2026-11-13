@@ -470,7 +470,9 @@ async def test_reader_exchanges_replay_offline_from_a_cassette(
                           "Latency fell by 38 percent with batching")))  # fmt: skip
     live = await _ask(api, await _conversation(api, sid), question="How much did it help?")
     cassette = tmp_path / "reader.jsonl.gz"
-    assert await export_cassette(ctx.store, cassette) == llm.count(kind="reader") == 1
+    assert await export_cassette(ctx.store, cassette, source_id="src_other") == 0
+    assert await export_cassette(ctx.store, cassette, source_id=sid) == 1
+    assert llm.count(kind="reader") == 1
 
     home = tmp_path / "offline"
     _lineup(home)
