@@ -24,7 +24,7 @@ const error = ref<string | null>(null)
 const anchored = computed(() => props.note.anchor.span_ids[0] ?? null)
 const edited = computed(() => props.note.updated_at !== props.note.created_at)
 const day = computed(() => new Date(props.note.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))
-const where = computed(() => [anchored.value ? (props.place ?? 'a passage') : `whole ${noun()}`, day.value].join(' · '))
+const where = computed(() => [anchored.value ? (props.place ?? 'a passage') : `whole ${noun()}`, day.value, ...(edited.value ? ['edited'] : [])].join(' · '))
 
 function edit(): void {
   draft.value = props.note.body
@@ -57,8 +57,7 @@ const tick = (n: number) => act(() => props.store.update(props.note.note_id, tic
   <article class="card pn-yours" :class="{ active }" :data-note="note.note_id">
     <header class="head">
       <span class="pn-sign pn-sign--ink" aria-hidden="true" />
-      <span class="who">{{ edited ? 'Your note · edited' : 'Your note' }}</span>
-      <span class="meta">{{ where }}</span>
+      <span class="meta"><span class="pn-sr-only">Your note, </span>{{ where }}</span>
       <span v-if="!editing && !confirming" class="acts">
         <PButton v-if="sendable" class="send" size="sm" variant="ghost" icon="send" label="Send to the panel" title="Send a copy into the run" @click="emit('send')">Send</PButton>
         <PButton class="tool" size="sm" variant="ghost" icon="edit" label="Edit" title="Edit" @click="edit" />
@@ -113,11 +112,6 @@ const tick = (n: number) => act(() => props.store.update(props.note.note_id, tic
   align-items: center;
   column-gap: var(--pn-space-2);
   min-height: var(--pn-control-height-sm);
-}
-
-.who {
-  color: var(--pn-ink);
-  font: 600 var(--pn-label-size) / 1.2 var(--pn-font);
 }
 
 .meta {

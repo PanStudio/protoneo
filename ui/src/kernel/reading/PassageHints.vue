@@ -27,7 +27,11 @@ const noun = useSourceNoun()
         <kbd aria-label="Key A">A</kbd>
       </li>
     </ul>
-    <p class="more"><kbd>/</kbd> finds words in the {{ noun() }} <span aria-hidden="true">·</span> <kbd>D</kbd> defines a selected term <span aria-hidden="true">·</span> <kbd>?</kbd> lists every reading key</p>
+    <ul class="more" aria-label="More keys">
+      <li><kbd>/</kbd> finds words in the {{ noun() }}</li>
+      <li><kbd>D</kbd> defines a selected term</li>
+      <li><kbd>?</kbd> lists every reading key</li>
+    </ul>
   </div>
 </template>
 
@@ -86,9 +90,19 @@ strong {
 }
 
 .more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pn-space-1) var(--pn-space-3);
   margin: 0;
+  padding: 0;
+  list-style: none;
   color: var(--pn-text-faint);
   font-size: var(--pn-text-xs);
+}
+
+/* Each key keeps its words; a line breaks between keys, never inside one. */
+.more li {
+  white-space: nowrap;
 }
 
 @media (pointer: coarse) {
