@@ -18,6 +18,7 @@ import StanceChart from './StanceChart.vue'
 import Timeline from './Timeline.vue'
 import EventCard from '../record/EventCard.vue'
 import { provideRecord } from '../record/context'
+import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import POwn from '../ui/POwn.vue'
 import PStatus from '../ui/PStatus.vue'
@@ -86,6 +87,14 @@ const completedNote = computed(() => {
   const raw = s.value.feed.stopReason ?? s.value.run?.stopReason
   return raw ? stopReasonText(raw).replace(/^Completed\.\s*/, '').trim() : ''
 })
+// The stream's state in words: anything but "Live" means the page may be behind.
+const CONNECTION_WORDS: Record<string, string> = {
+  open: 'Live',
+  connecting: 'Connecting…',
+  reconnecting: 'Reconnecting · showing what arrived',
+  closed: 'Not live · showing what arrived',
+  unauthorized: 'Signed out · sign in to follow',
+}
 const words = computed(() => runWords(s.value.runStatus, s.value.run?.error, s.value.feed.stopReason ?? s.value.run?.stopReason))
 /** Where a stopped run was when it stopped: "step 2, moderated debate". */
 const stoppedAt = computed(() => {
@@ -139,95 +148,98 @@ function selectEvent(eventId: string): void {
 
 <template>
   <div class="console">
-    <PEmpty v-if="s.status === 'error' && !s.run" :title="`Could not load run ${runId}`" tone="bad">
+    <!-- A run that never loaded shows only why, not an empty console that looks live. -->
+    <PEmpty v-if="s.status === 'error' && !s.run" title="Could not load this run" tone="bad">
       {{ s.error?.message }}
+      <template #actions><PButton size="sm" icon="refresh" @click="s.load()">Try again</PButton></template>
     </PEmpty>
+    <template v-else>
+      <header class="strip">
+        <PStatus :status="s.runStatus" :label="!s.runStatus && !s.run ? 'Loading run…' : words.label" />
+        <span v-if="phaseNow" class="phase pn-num">{{ phaseNow.name }} · step {{ phaseNow.index }} of {{ phaseNow.total }}</span>
+        <span v-if="Number.isFinite(wall) && wall > 0" class="pn-mono pn-faint pn-num">{{ formatDuration(wall) }}</span>
+        <span v-if="Number.isFinite(tokens) && tokens > 0" class="pn-mono pn-faint pn-num">{{ formatTokens(tokens) }} tokens</span>
+        <span v-if="live && !s.isTerminal" class="conn" :data-state="s.connection">{{ CONNECTION_WORDS[s.connection] ?? s.connection }}</span>
+        <span v-if="completedNote" class="pn-faint">{{ completedNote }}</span>
+        <span class="grow" />
+        <RunControls v-if="controls" :status="s.runStatus" :pending="s.pendingAction" @action="act" />
+      </header>
+      <PEmpty v-if="s.run?.error" class="stopnote" :title="words.sentence ?? `The run stopped on an error${stoppedAt}`" tone="bad">
+        Everything recorded before it is kept below.
+        <code class="pn-mono raw">{{ s.run.error }}</code>
+      </PEmpty>
+      <PEmpty v-if="s.actionError" title="Action failed" tone="bad">{{ s.actionError.message }}</PEmpty>
 
-    <header class="strip">
-      <PStatus :status="s.runStatus" :label="words.label" />
-      <span v-if="phaseNow" class="phase pn-num">{{ phaseNow.name }} · step {{ phaseNow.index }} of {{ phaseNow.total }}</span>
-      <span v-if="Number.isFinite(wall) && wall > 0" class="pn-mono pn-faint pn-num">{{ formatDuration(wall) }}</span>
-      <span v-if="Number.isFinite(tokens) && tokens > 0" class="pn-mono pn-faint pn-num">{{ formatTokens(tokens) }} tokens</span>
-      <span v-if="live && !s.isTerminal" class="conn" :data-state="s.connection">{{ s.connection === 'open' ? 'Live' : s.connection }}</span>
-      <span v-if="completedNote" class="pn-faint">{{ completedNote }}</span>
-      <span class="grow" />
-      <RunControls v-if="controls" :status="s.runStatus" :pending="s.pendingAction" @action="act" />
-    </header>
-    <PEmpty v-if="s.run?.error" class="stopnote" :title="words.sentence ?? `The run stopped on an error${stoppedAt}`" tone="bad">
-      Everything recorded before it is kept below.
-      <code class="pn-mono raw">{{ s.run.error }}</code>
-    </PEmpty>
-    <PEmpty v-if="s.actionError" title="Action failed" tone="bad">{{ s.actionError.message }}</PEmpty>
+      <HumanTurnPanel
+        v-for="turn in humanTurns"
+        :key="turn.turnId"
+        :turn-id="turn.turnId"
+        :who="people.label(turn.participantId)"
+        :color="people.color(turn.participantId)"
+        :kind="turn.kind"
+        :task="s.feed.humanTasks[turn.turnId] ?? null"
+        :clerk="clerk"
+        :live="live"
+        :send="(payload) => s.respond(turn.turnId, payload)"
+      />
 
-    <HumanTurnPanel
-      v-for="turn in humanTurns"
-      :key="turn.turnId"
-      :turn-id="turn.turnId"
-      :who="people.label(turn.participantId)"
-      :color="people.color(turn.participantId)"
-      :kind="turn.kind"
-      :task="s.feed.humanTasks[turn.turnId] ?? null"
-      :clerk="clerk"
-      :live="live"
-      :send="(payload) => s.respond(turn.turnId, payload)"
-    />
-
-    <div class="grid">
-      <StepRail class="rail" :steps="s.steps" :roster="people" :ledger="s.ledger" :selected="detail.turnId" @open="openTurn" />
-      <div class="main">
-        <POwn
-          v-if="now && !waitingIds.has(now.turnId)"
-          by="panel"
-          :label="people.label(now.participantId)"
-          :meta="`${now.kind} · ${now.phase}`"
-          class="now"
-          aria-label="Speaking now"
-        >
-          <p v-if="!now.addressed.length" class="pn-muted why">No open challenge is addressed to this seat; this is its scheduled turn.</p>
-          <template v-else>
-            <p class="pn-muted why">Answering <span class="pn-num">{{ now.addressed.length }}</span> open {{ now.addressed.length === 1 ? 'item' : 'items' }}:</p>
-            <EventCard v-for="e in now.addressed.slice(0, 2)" :key="e.eventId" :entry="e" compact class="asked" />
-          </template>
-        </POwn>
-        <TurnDetailPanel
-          v-if="detail.turnId"
-          :detail="s.turnDetails[detail.turnId] ?? null"
-          :roster="people"
-          :loading="detail.loading"
-          :error="detail.error"
-          @close="detail.turnId = null"
-        />
-        <Timeline
-          :steps="s.steps"
-          :roster="people"
-          :events-by-turn="eventsByTurn"
-          :tokens="s.feed.tokens"
-          @citation="emit('citation', $event)"
-          @open-turn="openTurn"
-        />
+      <div class="grid">
+        <StepRail class="rail" :steps="s.steps" :roster="people" :ledger="s.ledger" :selected="detail.turnId" @open="openTurn" />
+        <div class="main">
+          <POwn
+            v-if="now && !waitingIds.has(now.turnId)"
+            by="panel"
+            :label="people.label(now.participantId)"
+            :meta="`${now.kind} · ${now.phase}`"
+            class="now"
+            aria-label="Speaking now"
+          >
+            <p v-if="!now.addressed.length" class="pn-muted why">No open challenge is addressed to this seat; this is its scheduled turn.</p>
+            <template v-else>
+              <p class="pn-muted why">Answering <span class="pn-num">{{ now.addressed.length }}</span> open {{ now.addressed.length === 1 ? 'item' : 'items' }}:</p>
+              <EventCard v-for="e in now.addressed.slice(0, 2)" :key="e.eventId" :entry="e" compact class="asked" />
+            </template>
+          </POwn>
+          <TurnDetailPanel
+            v-if="detail.turnId"
+            :detail="s.turnDetails[detail.turnId] ?? null"
+            :roster="people"
+            :loading="detail.loading"
+            :error="detail.error"
+            @close="detail.turnId = null"
+          />
+          <Timeline
+            :steps="s.steps"
+            :roster="people"
+            :events-by-turn="eventsByTurn"
+            :tokens="s.feed.tokens"
+            @citation="emit('citation', $event)"
+            @open-turn="openTurn"
+          />
+        </div>
+        <aside class="side" tabindex="0" aria-label="Positions and disagreements">
+          <StanceChart :trajectories="s.trajectories" :roster="people" :max-seq="maxLedgerSeq" :phases="phases" />
+          <CruxList
+            :snapshot="s.snapshot"
+            :criteria="s.criteria"
+            :roster="people"
+            :events-by-id="eventsById"
+            :unavailable="s.snapshotError?.message ?? null"
+            @select-event="selectEvent"
+          />
+          <InterventionBox
+            v-if="!s.isTerminal"
+            :participants="s.participants"
+            :ledger="s.ledger"
+            :roster="people"
+            :send="s.intervene"
+            :enabled="interventions"
+          />
+        </aside>
       </div>
-      <aside class="side" tabindex="0" aria-label="Positions and disagreements">
-        <StanceChart :trajectories="s.trajectories" :roster="people" :max-seq="maxLedgerSeq" :phases="phases" />
-        <CruxList
-          :snapshot="s.snapshot"
-          :criteria="s.criteria"
-          :roster="people"
-          :events-by-id="eventsById"
-          :unavailable="s.snapshotError?.message ?? null"
-          @select-event="selectEvent"
-        />
-        <InterventionBox
-          v-if="!s.isTerminal"
-          :participants="s.participants"
-          :ledger="s.ledger"
-          :roster="people"
-          :send="s.intervene"
-          :enabled="interventions"
-        />
-      </aside>
-    </div>
 
-    <LedgerTable v-if="ledger" :entries="s.ledger" :roster="people" :criteria="s.criteria" :highlight="highlight" :ended="s.isTerminal" @citation="emit('citation', $event)" />
+      <LedgerTable v-if="ledger" :entries="s.ledger" :roster="people" :criteria="s.criteria" :highlight="highlight" :ended="s.isTerminal" @citation="emit('citation', $event)" />
+    </template>
   </div>
 </template>
 
@@ -277,6 +289,7 @@ function selectEvent(eventId: string): void {
 }
 
 .conn[data-state='reconnecting'],
+.conn[data-state='closed'],
 .conn[data-state='unauthorized'] {
   color: var(--pn-warn);
 }

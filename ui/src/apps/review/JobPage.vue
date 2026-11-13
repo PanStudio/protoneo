@@ -199,7 +199,10 @@ onBeforeUnmount(() => {
       <PTabs v-model="tab" label="Review views" :tabs="tabs" />
     </template>
 
-    <PEmpty v-if="failure && !job" title="Could not load this review" tone="bad" icon="alert" class="pad">{{ failure }}</PEmpty>
+    <PEmpty v-if="failure && !job" title="Could not load this review" tone="bad" icon="alert" class="pad">
+      {{ failure }}
+      <template #actions><PButton size="sm" :to="{ name: 'review-queue' }">Open papers</PButton></template>
+    </PEmpty>
     <PSkeleton v-else-if="!job || !run" :lines="8" class="pad" />
     <template v-else>
       <ChairBar :run="run" />

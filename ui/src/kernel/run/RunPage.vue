@@ -21,9 +21,9 @@ function openCitation(selection: CitationSelection): void {
 <template>
   <PPage class="run-page" :crumbs="[{ label: 'Runs', to: '/runs' }]" :title="run.run?.title || runId" wide>
     <template #meta>
-      <span class="pn-mono pn-faint">{{ runId }}</span>
+      <span v-if="run.run?.title" class="pn-mono pn-faint">{{ runId }}</span>
       <span v-if="run.run?.app">{{ run.run.app }}</span>
-      <span class="pn-num">{{ run.participants.length }} {{ run.participants.length === 1 ? 'seat' : 'seats' }} · {{ run.criteria.length }} criteria</span>
+      <span v-if="run.run" class="pn-num">{{ run.participants.length }} {{ run.participants.length === 1 ? 'seat' : 'seats' }} · {{ run.criteria.length }} criteria</span>
       <span v-if="run.run?.lineup" class="pn-mono pn-faint">{{ run.run.lineup }}</span>
     </template>
     <RunConsole :run-id="runId" ledger interventions @citation="openCitation" />
