@@ -70,10 +70,12 @@ function open(event: MouseEvent, jobId: string): void {
       <tbody>
         <tr v-for="(j, i) in rows" :key="j.jobId" @click="open($event, j.jobId)">
           <th scope="row" class="paper">
-            <span class="n pn-num">{{ i + 1 }}</span>
-            <span class="who">
-              <RouterLink class="title pn-source-title" :to="{ name: 'review-job', params: { jobId: j.jobId } }">{{ j.title }}</RouterLink>
-              <span class="meta">{{ roleLabel(j.role) }}<PStatus :status="jobStatus(j).status" :label="jobStatus(j).label" /></span>
+            <span class="pc">
+              <span class="n pn-num">{{ i + 1 }}</span>
+              <span class="who">
+                <RouterLink class="title pn-source-title" :to="{ name: 'review-job', params: { jobId: j.jobId } }">{{ j.title }}</RouterLink>
+                <span class="meta">{{ roleLabel(j.role) }}<PStatus :status="jobStatus(j).status" :label="jobStatus(j).label" /></span>
+              </span>
             </span>
           </th>
           <td v-for="c in criteria" :key="c.id" :data-label="c.title" :class="['c', { sorted: sortBy === c.id }]">
@@ -127,7 +129,7 @@ function open(event: MouseEvent, jobId: string): void {
   z-index: 1;
   min-width: 280px;
   max-width: 440px;
-  background: var(--pn-bg);
+  background: var(--pn-grain) var(--pn-bg);
   padding-left: 0;
 }
 
@@ -137,9 +139,13 @@ function open(event: MouseEvent, jobId: string): void {
 }
 
 tbody .paper {
+  font-weight: 400;
+}
+
+/* Inside the cell, so the cell stays a table cell as wide as its column. */
+.pc {
   display: flex;
   gap: var(--pn-space-3);
-  font-weight: 400;
 }
 
 .n {

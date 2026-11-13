@@ -140,7 +140,7 @@ defineExpose({ scroller, scrollToIndex: (index: number) => virtualizer.value.scr
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--pn-bg);
+  background: var(--pn-grain) var(--pn-bg);
 }
 
 .spacer td {
