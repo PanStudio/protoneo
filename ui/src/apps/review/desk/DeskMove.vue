@@ -162,8 +162,9 @@ const short = computed(() => (props.move && !props.move.eyebrow && props.move.go
 .why {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  /* Two lines, unless the page has room beside a taller title. */
+  -webkit-line-clamp: var(--desk-why-lines, 2);
+  line-clamp: var(--desk-why-lines, 2);
   overflow: hidden;
   color: var(--pn-text-muted);
   font-size: var(--pn-text-xs);
