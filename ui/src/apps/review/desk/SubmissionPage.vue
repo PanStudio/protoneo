@@ -106,5 +106,21 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
   .submission-page :deep(.title) {
     font-size: var(--pn-text-md);
   }
+
+  /* The button says the decision; one line keeps the paper in view. */
+  .move {
+    flex-wrap: nowrap;
+    padding-block: var(--pn-space-2);
+  }
+
+  .move :deep(.why),
+  .move :deep(.title) {
+    display: none;
+  }
+
+  .move :deep(.say) {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
 }
 </style>

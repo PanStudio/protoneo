@@ -211,7 +211,7 @@ function openCitation(selection: CitationSelection): void {
       @event="record?.openEvent?.($event)"
     >
       <template v-if="notice" #toolbar>
-        <PButton class="notice" variant="ghost" icon="right" @click="followNotice">New on {{ notice.page === null ? 'the paper' : `page ${notice.page}` }}</PButton>
+        <PButton class="notice" variant="ghost" icon-right="right" @click="followNotice"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />A seat cited {{ notice.page === null ? 'the paper' : `page ${notice.page}` }}</PButton>
       </template>
       <template #composer>
         <ChairComposer
@@ -246,7 +246,9 @@ function openCitation(selection: CitationSelection): void {
 }
 
 .notice {
-  color: var(--pn-accent);
+  gap: var(--pn-space-2);
+  color: var(--pn-text-muted);
+  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) both;
 }
 
 .ask {
