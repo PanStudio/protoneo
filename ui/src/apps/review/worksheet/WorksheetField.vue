@@ -9,6 +9,7 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import POwn from '../../../kernel/ui/POwn.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import type { Answer, FieldCitation, WorksheetField } from './api'
+import { questionHint, questionTitle } from './words'
 
 const props = defineProps<{ field: WorksheetField; activeSpan: string | null }>()
 const emit = defineEmits<{
@@ -22,6 +23,8 @@ const sending = ref(false)
 const note = ref('')
 
 const committeeOnly = computed(() => /\b(committee|confidential|chairs?|pc only)\b/i.test(props.field.question))
+const title = computed(() => questionTitle(props.field.question))
+const hint = computed(() => questionHint(props.field.question, props.field.instructions))
 const inputId = computed(() => `ws-${props.field.fieldId}`)
 const median = computed(() => (props.field.kind === 'choice' && props.field.panelValue ? props.field.options.indexOf(String(props.field.panelValue)) + 1 : null))
 const usedMedian = computed(() => props.field.value !== null && props.field.value === props.field.panelValue)
@@ -63,12 +66,12 @@ const cite = (c: FieldCitation) => ({ spanId: c.spanId, eventId: null, quote: c.
 <template>
   <li :class="['field', { private: committeeOnly }]" :aria-labelledby="`${inputId}-q`" :data-field="field.fieldId">
     <header class="head">
-      <h3 :id="`${inputId}-q`">{{ field.question }}</h3>
+      <h3 :id="`${inputId}-q`">{{ title }}</h3>
       <PBadge v-if="committeeOnly" tone="strong" mono>Committee only</PBadge>
       <span v-if="field.required" class="req">Required</span>
       <span v-else class="opt">Optional</span>
     </header>
-    <p v-if="field.instructions" class="hint">{{ field.instructions }}</p>
+    <p v-if="hint" class="hint">{{ hint }}</p>
 
     <!-- A rating: blank until the reviewer sets it, the median beside it. -->
     <div v-if="field.kind === 'choice'" class="rate">
@@ -253,6 +256,10 @@ h3::before {
   background: var(--pn-bg);
   font-size: var(--pn-text-md);
   line-height: 1.6;
+  /* The draft is read before it is confirmed, so the box grows to hold it. */
+  field-sizing: content;
+  min-height: 7lh;
+  max-height: min(60vh, 34lh);
 }
 
 .acts {
@@ -320,10 +327,6 @@ h3::before {
 }
 
 @media (max-width: 700px) {
-  .field {
-    padding-block: var(--pn-space-4);
-  }
-
   .field {
     padding: var(--pn-space-4);
   }

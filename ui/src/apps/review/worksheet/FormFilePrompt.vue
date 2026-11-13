@@ -42,14 +42,19 @@ function pick(): void {
 <style scoped>
 .prompt {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-4);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-2) var(--pn-space-4);
+  padding: var(--pn-space-3) var(--pn-space-4);
   border: 1px dashed var(--pn-border-strong);
   border-radius: var(--pn-radius-md);
   background: var(--pn-surface-muted);
   font-size: var(--pn-text-sm);
+}
+
+.prompt > p {
+  flex: 1 1 280px;
+  margin: 0;
 }
 
 .file {
@@ -83,6 +88,7 @@ function pick(): void {
 }
 
 .blocks {
+  flex-basis: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;

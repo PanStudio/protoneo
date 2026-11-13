@@ -209,23 +209,35 @@ void ws.load()
 .missing {
   display: flex;
   flex-basis: 100%;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   margin: 0;
+  /* One row that scrolls sideways: ten open questions must not pin four rows of chips. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  padding-right: 32px;
   color: var(--pn-text-muted);
   font-size: 13px;
 }
 
 .missing .pn-label {
-  margin-right: 4px;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  padding-right: 10px;
+  background: var(--pn-bg);
 }
 
 .jump {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   padding: 2px 9px 2px 7px;
+  white-space: nowrap;
   border: 1px solid var(--pn-border);
   border-radius: var(--pn-radius-pill);
   background: var(--pn-surface);
