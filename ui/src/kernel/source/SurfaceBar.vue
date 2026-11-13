@@ -136,7 +136,7 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
 }
 
 /* A narrow page column keeps the search readable; the contents toggle keeps its icon. */
-@container doc (max-width: 760px) {
+@container doc (max-width: 840px) {
   .word {
     display: none;
   }
