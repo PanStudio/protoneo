@@ -57,6 +57,21 @@ export function selectionRect(): DOMRect | null {
   return rect && rect.width + rect.height > 0 ? rect : null
 }
 
+const TASK_LINE = /^(\s*[-*•]\s+\[)([ xX])(\]\s)/
+
+/** Ticks or unticks the nth "- [ ]" box of a note, counted in the note's own order. */
+export function tickTask(body: string, n: number): string {
+  let at = -1
+  return body
+    .split('\n')
+    .map((line) => {
+      const m = TASK_LINE.exec(line)
+      if (!m || ++at !== n) return line
+      return m[1] + (m[2] === ' ' ? 'x' : ' ') + line.slice(m[1]!.length + 1)
+    })
+    .join('\n')
+}
+
 export const NOTES_LAYER = 'notes'
 
 export function noteMarks(notes: readonly Note[]): SpanMark[] {

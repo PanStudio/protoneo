@@ -49,15 +49,22 @@ function events(text: string): Inline[] {
   return out
 }
 
-export function inline(text: string): Inline[] {
+export interface ProseOptions {
+  /** Keeps the writer's line breaks inside a paragraph, as a reader's own note has them. */
+  breaks?: boolean
+  /** Reads "e5" and "s:12" as references to the record; in a reader's note they are plain words. */
+  refs?: boolean
+}
+
+export function inline(text: string, refs = true): Inline[] {
   const out: Inline[] = []
-  const bare = text.replace(REF_GROUP, (_, square?: string, round?: string) => square ?? round ?? '')
+  const bare = refs ? text.replace(REF_GROUP, (_, square?: string, round?: string) => square ?? round ?? '') : text
   for (const part of bare.split(STYLED)) {
     if (!part) continue
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) out.push({ t: 'b', text: part.slice(2, -2) })
     else if (part.startsWith('`') && part.endsWith('`') && part.length > 2) out.push({ t: 'code', text: part.slice(1, -1) })
     else if (part.startsWith('*') && part.endsWith('*') && part.length > 2) out.push({ t: 'i', text: part.slice(1, -1) })
-    else out.push(...spans(part))
+    else out.push(...(refs ? spans(part) : [{ t: 'text' as const, text: part }]))
   }
   return out
 }
@@ -65,12 +72,13 @@ export function inline(text: string): Inline[] {
 const BULLET = /^\s*[-*•]\s+/
 const NUMBERED = /^\s*(\d+)[.)]\s+/
 
-export function parseProse(md: string): Block[] {
+export function parseProse(md: string, { breaks = false, refs = true }: ProseOptions = {}): Block[] {
   const blocks: Block[] = []
+  const read = (text: string) => inline(text, refs)
   const lines = md.replace(/\r\n/g, '\n').split('\n')
   let para: string[] = []
   const flush = () => {
-    if (para.length) blocks.push({ type: 'p', inline: inline(para.join(' ')) })
+    if (para.length) blocks.push({ type: 'p', inline: read(para.join(breaks ? '\n' : ' ')) })
     para = []
   }
   for (let i = 0; i < lines.length; i++) {
@@ -82,7 +90,7 @@ export function parseProse(md: string): Block[] {
     const h = /^(#{1,4})\s+(.*)$/.exec(line)
     if (h) {
       flush()
-      blocks.push({ type: 'h', level: h[1]!.length, inline: inline(h[2]!) })
+      blocks.push({ type: 'h', level: h[1]!.length, inline: read(h[2]!) })
       continue
     }
     const kind = BULLET.test(line) ? 'ul' : NUMBERED.test(line) ? 'ol' : null
@@ -91,7 +99,7 @@ export function parseProse(md: string): Block[] {
       const marker = kind === 'ul' ? BULLET : NUMBERED
       const items: Inline[][] = []
       while (i < lines.length && marker.test(lines[i]!)) {
-        items.push(inline(lines[i]!.replace(marker, '')))
+        items.push(read(lines[i]!.replace(marker, '')))
         let next = i + 1
         while (next < lines.length && !lines[next]!.trim()) next++
         if (next >= lines.length || !marker.test(lines[next]!)) break
