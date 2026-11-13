@@ -242,10 +242,15 @@ onBeforeUnmount(() => run.value?.detach())
   min-height: calc(var(--fact-h) + 3px + var(--title-lines) * var(--line-h));
 }
 
-/* Beside the move, a column this narrow sets most titles in three lines. */
+/* Beside the move, a column this narrow sets most titles in three lines, and the
+   move's narrower why may take the third line their height leaves it. */
 @container job-head (min-width: 880px) and (max-width: 1279px) {
   .job :deep(> .head .titles) {
     --title-lines: 3;
+  }
+
+  .job :deep(> .head .row) {
+    --desk-why-lines: 3;
   }
 }
 
