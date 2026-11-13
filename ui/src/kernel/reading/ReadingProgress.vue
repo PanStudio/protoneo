@@ -73,7 +73,14 @@ const summary = computed(() => {
   background: var(--pn-text);
 }
 
-/* A phone keeps the page and leaves the share read to the tooltip. */
+/* A narrow column keeps the page and leaves the share read to the tooltip. */
+@container doc (max-width: 600px) {
+  .read {
+    display: none;
+  }
+}
+
+/* A phone does the same. */
 @container surface (max-width: 639px) {
   .progress {
     width: auto;
