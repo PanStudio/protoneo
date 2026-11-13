@@ -59,6 +59,27 @@ defineExpose({ focus: () => search.value?.focus() })
   box-shadow: inset 0 -2px 0 var(--pn-ink);
 }
 
+/* A narrow page column sheds from the end of the line: Read's word, then its key
+   and the keys button (? still opens them), then the share read beside the page. */
+@container doc (max-width: 760px) {
+  .read .word {
+    display: none;
+  }
+}
+
+@container doc (max-width: 700px) {
+  .keyed,
+  .read kbd {
+    display: none;
+  }
+}
+
+@container doc (max-width: 600px) {
+  .tools {
+    --pn-place-w: 6.5em;
+  }
+}
+
 /* A phone has the search, the place and Read as a book; the keys need a keyboard. */
 @container surface (max-width: 639px) {
   .find {
