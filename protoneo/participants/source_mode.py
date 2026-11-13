@@ -23,6 +23,7 @@ from typing import Any, Literal
 from protoneo.core.errors import ContextBudgetExceeded
 from protoneo.core.spec import Span
 from protoneo.sources.render import estimate_tokens, group_by_source, render_full, render_pack
+from protoneo.sources.segment import EQUATION_DECODED, FIGURE_DESCRIBED
 
 __all__ = [
     "RETRIEVAL_TOOLS",
@@ -31,6 +32,7 @@ __all__ = [
     "SourceMode",
     "SourcePlan",
     "choose_source_mode",
+    "source_note",
 ]
 
 SOURCE_SHARE = 0.6
@@ -39,6 +41,10 @@ RETRIEVAL_TOOLS = ("source.search", "source.read")
 SOURCE_NOTE = (
     "Each span starts with a marker such as ⟦s:12⟧. To cite a span, set span_id to the "
     'marker text without brackets (for example "s:12") and quote the span word for word.'
+)
+_MACHINE_NOTES = (
+    (FIGURE_DESCRIBED, "a vision model's description of a figure"),
+    (EQUATION_DECODED, "a machine-decoded equation"),
 )
 _RETRIEVAL_NOTE = (
     "The source is too long to show in full. Its outline follows, with the marker of each "
@@ -79,6 +85,24 @@ class SourcePlan:
         }  # fmt: skip
 
 
+def source_note(spans: Sequence[Span]) -> str:
+    """The marker note, and what machine-described spans are when the source has any.
+
+    A figure description or decoded equation reads like source text but is not the
+    source's own words, so a participant must know to weigh it below the text it describes."""
+    present = [(m, w) for m, w in _MACHINE_NOTES if any(s.text.startswith(m) for s in spans)]
+    if not present:
+        return SOURCE_NOTE
+    marks = " or ".join(m for m, _ in present)
+    kinds = " or ".join(w for _, w in present)
+    return (
+        f"{SOURCE_NOTE} A span that starts with {marks} holds {kinds}, not the "
+        "source's own words. It is weaker evidence: a value read from a described figure is "
+        "approximate and may be wrong. Where the text, a caption or a table states the same "
+        "thing, cite that instead, and say so when a point rests on a description alone."
+    )
+
+
 def choose_source_mode(
     spans: Sequence[Span],
     *,
@@ -93,7 +117,7 @@ def choose_source_mode(
 
     A ``context_window`` of 0 means the window is unknown, so the source goes in full.
     """
-    full = f"{SOURCE_NOTE}\n\n{render_full(spans)}" if spans else "(no source)"
+    full = f"{source_note(spans)}\n\n{render_full(spans)}" if spans else "(no source)"
     body = sum(1 for s in spans if s.kind != "heading")
     if context_window <= 0 or not spans:
         return SourcePlan("full", full, spans_shown=body, spans_total=body)
@@ -104,7 +128,7 @@ def choose_source_mode(
         return SourcePlan("full", full, spans_shown=body, spans_total=body)
     note = _RETRIEVAL_NOTE if tool_calling else _PACK_NOTE
     headings = render_pack(spans, []).split("\n\nSelected spans:", 1)[0]
-    outline = f"{SOURCE_NOTE}\n\n{note}\n\n{headings}"
+    outline = f"{source_note(spans)}\n\n{note}\n\n{headings}"
     outline_tokens = estimate_tokens(outline, model_info)
     if outline_tokens > limit:
         raise ContextBudgetExceeded(
@@ -119,7 +143,7 @@ def choose_source_mode(
     budget = limit - outline_tokens - estimate_tokens(worst, model_info)
     chosen = _pack(spans, query, max(0, budget), model_info)
     line, plan = _coverage_line(spans, set(chosen))
-    text = f"{SOURCE_NOTE}\n\n{note} {line}\n\n{render_pack(spans, chosen)}"
+    text = f"{source_note(spans)}\n\n{note} {line}\n\n{render_pack(spans, chosen)}"
     return SourcePlan("pack", text, **plan)
 
 

@@ -127,3 +127,19 @@ def test_pack_shows_tables_first_and_names_the_sections_left_out() -> None:
     assert "Sections with no span shown: Intro." in plan.text
     assert plan.coverage()["sections_omitted"] == ["Intro"]
     assert plan.spans_shown < plan.spans_total == 42
+
+
+def test_machine_described_spans_are_explained_only_when_present() -> None:
+    plain = choose_source_mode(
+        _spans(), query="", context_window=0, overhead_tokens=0, max_tokens=0, tool_calling=False
+    )
+    assert "weaker evidence" not in plain.text
+    figure = Span(source_id="src1", span_id="src1:00099", seq=99, kind="figure",
+                  text="[Figure description] A bar chart; the second bar is near 40.")  # fmt: skip
+    plan = choose_source_mode(
+        [*_spans(), figure], query="", context_window=0, overhead_tokens=0, max_tokens=0,
+        tool_calling=False,
+    )  # fmt: skip
+    note = plan.text.split("\n\n", 1)[0]
+    assert "[Figure description] holds a vision model's description of a figure" in note
+    assert "weaker evidence" in note and "[Equation]" not in note

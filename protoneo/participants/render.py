@@ -20,7 +20,7 @@ from protoneo.core.scale import Scale
 from protoneo.core.spec import Criterion, ParticipantSpec, RunSpec, Span
 from protoneo.core.turns import AgendaItem, TurnRequest
 from protoneo.ledger.views import LedgerView
-from protoneo.participants.source_mode import SOURCE_NOTE, SOURCE_SHARE
+from protoneo.participants.source_mode import SOURCE_SHARE, source_note
 from protoneo.policy.base import OutputContract, Policy, RenderedPrompt
 from protoneo.sources.render import estimate_tokens, render_full
 
@@ -51,7 +51,7 @@ def render_source(spans: Sequence[Span]) -> str:
     """The SOURCE section body: the marker note and every span with its marker."""
     if not spans:
         return "(no source)"
-    return f"{SOURCE_NOTE}\n\n{render_full(spans)}"
+    return f"{source_note(spans)}\n\n{render_full(spans)}"
 
 
 def describe_scale(scale: Scale) -> str:
