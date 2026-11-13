@@ -49,30 +49,40 @@
     "scores": [
       {
         "criterion_id": "overall_merit",
+        "decisive_weakness": "w2",
+        "strongest_strength": "s1",
         "value": 2,
         "confidence": 0.7,
         "reason": "Evaluation gaps undermine the headline claim."
       },
       {
         "criterion_id": "soundness",
+        "decisive_weakness": "w1",
+        "strongest_strength": "s1",
         "value": 2,
         "confidence": 0.8,
         "reason": "No variance."
       },
       {
         "criterion_id": "novelty",
+        "decisive_weakness": "r1",
+        "strongest_strength": "s1",
         "value": 3,
         "confidence": 0.5,
         "reason": "Incremental."
       },
       {
         "criterion_id": "presentation",
+        "decisive_weakness": "w1",
+        "strongest_strength": "s1",
         "value": 4,
         "confidence": 0.6,
         "reason": "Clear."
       },
       {
         "criterion_id": "overall_merit",
+        "decisive_weakness": "w2",
+        "strongest_strength": "s1",
         "value": 2,
         "confidence": 0.7,
         "reason": "Evaluation gaps undermine the headline claim."

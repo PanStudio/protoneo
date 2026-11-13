@@ -220,8 +220,8 @@ def _evidence(req: LLMRequest, pick: int) -> list[dict[str, str]]:
 
 def _assess(req: LLMRequest, pid: str) -> dict[str, Any]:
     scores = [
-        {"criterion_id": c, "value": _score(levels, pid, i == 0), "confidence": 0.7,
-         "reason": f"{c} as read"}
+        {"criterion_id": c, "decisive_weakness": "w1", "strongest_strength": "s1",
+         "value": _score(levels, pid, i == 0), "confidence": 0.7, "reason": f"{c} as read"}
         for i, (c, levels) in enumerate(_levels(req).items())
     ]  # fmt: skip
     weakness = {"text": f"{pid} finds the evaluation thin.", "severity": "major",

@@ -132,10 +132,13 @@ def venue_rules(venue: dict[str, Any]) -> str:
     if isinstance(rate, int | float):
         parts.append(
             f"{venue.get('name', 'This venue')} accepts about {round(rate * 100)}% of its "
-            "submissions. Judge this work against that pool, not against an absolute bar: a "
-            "sound paper with an ordinary contribution is a borderline paper here. Give an "
-            "accept score only to work you can defend against the strongest reason to reject "
-            "it, and the top score only to work you would champion."
+            "submissions, so most of the work it receives falls below its bar. Neither an "
+            "accept score nor the borderline middle is a default: score each paper from its own "
+            "decisive weakness and strongest strength, so that papers that differ get different "
+            "scores. Give an accept score only to work whose strongest strength survives the "
+            "strongest reason to reject it, and the top score only to work you would champion. "
+            "Give a reject score when the decisive weakness cannot be fixed in a revision, "
+            "however sound the rest of the work is."
         )
     sections = (
         ("The program committee assesses every submission on these aspects. Assess each "
@@ -307,7 +310,7 @@ def _interpret_assess(
     for i, item in enumerate(output["questions"], start=1):
         text = _nonempty(item["text"], f"questions[{i - 1}]", problems)
         drafts.append(LedgerEventDraft(local_id=f"q{i}", kind="question", text=text))
-    drafts += _assess_stances(output["scores"], scored, problems)
+    drafts += _assess_stances(output, scored, problems)
     _raise(problems)
     return drafts
 
@@ -324,8 +327,9 @@ def _reject_case(item: dict[str, Any], problems: list[str]) -> LedgerEventDraft:
 
 
 def _assess_stances(
-    scores: list[dict[str, Any]], scored: Sequence[Criterion], problems: list[str]
+    output: dict[str, Any], scored: Sequence[Criterion], problems: list[str]
 ) -> list[LedgerEventDraft]:
+    scores = output["scores"]
     wanted = [cr.criterion_id for cr in scored]
     given = [s["criterion_id"] for s in scores]
     missing = [cid for cid in wanted if cid not in given]
@@ -334,10 +338,55 @@ def _assess_stances(
         problems.append(f"output.scores is missing criteria {missing}; score each exactly once")
     if repeated:
         problems.append(f"output.scores repeats criteria {repeated}; score each exactly once")
-    return [
-        _stance(f"v{i}", s, f"scores[{i - 1}]", problems, targets=[])
-        for i, s in enumerate(scores, start=1)
-    ]
+    weak = ["r1", *(f"w{i}" for i in range(1, len(output["weaknesses"]) + 1))]
+    strong = [f"s{i}" for i in range(1, len(output["strengths"]) + 1)]
+    by_id = {cr.criterion_id: cr for cr in scored}
+    stances = []
+    for i, s in enumerate(scores, start=1):
+        where = f"scores[{i - 1}]"
+        basis = _score_basis(s, by_id.get(s["criterion_id"]), weak, strong, where, problems)
+        stances.append(_stance(f"v{i}", s, where, problems, targets=basis))
+    return stances
+
+
+def _score_basis(
+    s: dict[str, Any],
+    criterion: Criterion | None,
+    weak: list[str],
+    strong: list[str],
+    where: str,
+    problems: list[str],
+) -> list[str]:
+    """The decisive weakness and strongest strength an assess score rests on, as targets.
+
+    A graded score below the top of its scale must name the weakness that keeps it from
+    the level above, and one above the bottom the strength that keeps it from the level
+    below, so every score points at the evidence that sets it."""
+    refs: dict[str, str | None] = {}
+    for field, allowed in (("decisive_weakness", weak), ("strongest_strength", strong)):
+        ref = (s.get(field) or "").strip().lower() or None
+        if ref is not None and ref not in allowed:
+            problems.append(
+                f"{where}.{field} {ref!r} is not one of your events; use one of {allowed}"
+            )
+            ref = None
+        refs[field] = ref
+    if criterion is not None and c.graded(criterion) and criterion.scale.contains(s["value"]):
+        position = criterion.scale.normalize(s["value"])
+        if position < 1 and s.get("decisive_weakness") in (None, ""):
+            problems.append(
+                f"{where} scores {s['value']!r}, below the top of the scale, but names no "
+                f"decisive_weakness; name the weakness that keeps it from the level above "
+                f"({', '.join(weak)})"
+            )
+        if position > 0 and s.get("strongest_strength") in (None, ""):
+            fix = f"({', '.join(strong)})" if strong else "(you listed no strengths)"
+            problems.append(
+                f"{where} scores {s['value']!r}, above the bottom of the scale, but names no "
+                f"strongest_strength; name the strength that keeps it from the level below "
+                f"{fix}"
+            )
+    return [r for r in refs.values() if r is not None]
 
 
 def _stance(

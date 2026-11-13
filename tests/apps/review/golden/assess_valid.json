@@ -49,24 +49,32 @@
     "scores": [
       {
         "criterion_id": "overall_merit",
+        "decisive_weakness": "w2",
+        "strongest_strength": "s1",
         "value": 2,
         "confidence": 0.7,
         "reason": "Evaluation gaps undermine the headline claim."
       },
       {
         "criterion_id": "soundness",
+        "decisive_weakness": "w1",
+        "strongest_strength": "s1",
         "value": 2,
         "confidence": 0.8,
         "reason": "No variance."
       },
       {
         "criterion_id": "novelty",
+        "decisive_weakness": "r1",
+        "strongest_strength": "s1",
         "value": 3,
         "confidence": 0.5,
         "reason": "Incremental."
       },
       {
         "criterion_id": "presentation",
+        "decisive_weakness": "w1",
+        "strongest_strength": "s1",
         "value": 4,
         "confidence": 0.6,
         "reason": "Clear."
@@ -173,7 +181,11 @@
       "criterion_id": "overall_merit",
       "text": "Evaluation gaps undermine the headline claim.",
       "value": 2,
-      "confidence": 0.7
+      "confidence": 0.7,
+      "targets": [
+        "w2",
+        "s1"
+      ]
     },
     {
       "local_id": "v2",
@@ -181,7 +193,11 @@
       "criterion_id": "soundness",
       "text": "No variance.",
       "value": 2,
-      "confidence": 0.8
+      "confidence": 0.8,
+      "targets": [
+        "w1",
+        "s1"
+      ]
     },
     {
       "local_id": "v3",
@@ -189,7 +205,11 @@
       "criterion_id": "novelty",
       "text": "Incremental.",
       "value": 3,
-      "confidence": 0.5
+      "confidence": 0.5,
+      "targets": [
+        "r1",
+        "s1"
+      ]
     },
     {
       "local_id": "v4",
@@ -197,7 +217,11 @@
       "criterion_id": "presentation",
       "text": "Clear.",
       "value": 4,
-      "confidence": 0.6
+      "confidence": 0.6,
+      "targets": [
+        "w1",
+        "s1"
+      ]
     }
   ]
 }

@@ -23,6 +23,7 @@ __all__ = [
     "chair_criteria",
     "concedable",
     "criteria_block",
+    "graded",
     "respond_instructions",
     "respond_schema",
     "scored_criteria",
@@ -111,10 +112,22 @@ def chair_criteria(spec: RunSpec) -> list[Criterion]:
 # Schemas
 
 
+def graded(criterion: Criterion) -> bool:
+    """True when a score on ``criterion`` sits between a level above and a level below.
+
+    Such a score must name the weakness that keeps it from the level above and the
+    strength that keeps it from the level below; a yes/no or unordered criterion needs neither.
+    """
+    return criterion.scale.kind in ("ordinal", "numeric")
+
+
 def assess_schema(criteria: Sequence[Criterion]) -> dict[str, Any]:
     score = _object(
         {
             "criterion_id": _criterion_id(criteria),
+            # Before the value, so a constrained decoder commits to the evidence first.
+            "decisive_weakness": {"type": ["string", "null"]},
+            "strongest_strength": {"type": ["string", "null"]},
             "value": value_schema(criteria),
             "confidence": {"type": "number"},
             "reason": _STR,
@@ -264,13 +277,27 @@ not count. If it fails to hold, your scores say so.
 - summary: two to four sentences on what the work claims and contributes.
 - strengths: [{{"text", "evidence"}}]. Real strengths only; do not fill a quota.
 - weaknesses: at least one, as [{{"text", "severity", "fixability", "section", "evidence"}}]. \
-severity is "minor", "major" or "critical"; fixability is "easy", "moderate" or "hard"; \
-section names the part of the source to revise, such as "Evaluation".
+severity is "minor", "major" or "critical", where critical means the weakness alone sinks a \
+central claim. fixability says what a fix takes: "easy" is text edits, "moderate" is new \
+analysis or experiments that would not change the conclusions, "hard" is new experiments, \
+baselines or a redesign that could change them. section names the part of the source to \
+revise, such as "Evaluation".
 - questions: [{{"text"}}], questions the authors should answer.
 - scores: exactly one entry per criterion listed below, and no others, as \
-{{"criterion_id", "value", "confidence", "reason"}}. confidence is a number from 0 to 1. \
-reason cites the weaknesses and strengths that drive the score. The other criteria belong \
-to other panelists.
+{{"criterion_id", "decisive_weakness", "strongest_strength", "value", "confidence", \
+"reason"}}. Your reject case is "r1", your weaknesses are "w1", "w2", ... and your strengths \
+"s1", "s2", ... in the order you listed them. The other criteria belong to other panelists.
+  - decisive_weakness: the reject case or weakness that most limits the work on this \
+criterion. strongest_strength: the strength that most supports it. Leave one null only for \
+a score at the top or the bottom of the scale, or on a yes/no criterion.
+  - value: read the level labels as conditions and take the level that these two events \
+meet. Where a label turns on whether concerns can be addressed in a revision, the decisive \
+weakness decides: a major or critical weakness that is hard to fix cannot be. Where a label \
+asks for new insights or contributions, the strongest strength must show one; careful \
+execution alone is not an insight. A middle level is a finding, not a default.
+  - confidence: a number from 0 to 1.
+  - reason: why the decisive weakness keeps the score below the next level up, and why the \
+strongest strength keeps it above the next level down.
 Every evidence list holds {{"span": "s:<n>", "quote": "<exact words copied from the source>"}}.
 
 Criteria:

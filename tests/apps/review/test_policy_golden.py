@@ -119,7 +119,8 @@ def test_every_scale_level_is_expressible(
     for value in _samples(criterion):
         item = {"criterion_id": criterion.criterion_id, "value": value}
         item |= {"confidence": 0.5, "reason": "r"}
-        assert list(score.iter_errors(item)) == [], value
+        basis = {"decisive_weakness": "w1", "strongest_strength": None}
+        assert list(score.iter_errors(item | basis)) == [], value
         assert list(update.iter_errors({**item, "basis": []})) == [], value
         assert criterion.scale.contains(value)
 
