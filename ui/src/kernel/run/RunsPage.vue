@@ -156,7 +156,7 @@ onMounted(() => {
       </ul>
     </section>
 
-    <PDecision v-else-if="!waiting.length && runs.status === 'ready' && !filtered" state="done" compact class="block" title="No run is at work">
+    <PDecision v-else-if="!waiting.length && runs.status === 'ready' && !filtered" state="done" eyebrow="Idle" compact class="block" title="No run is at work">
       Runs start when an application starts a deliberation. Every one so far is below.
     </PDecision>
 

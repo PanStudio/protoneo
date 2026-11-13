@@ -24,7 +24,7 @@ const props = withDefaults(
 const EYEBROW: Record<DecisionState, string> = {
   waiting: 'Your move',
   working: 'The machines have it',
-  done: 'Nothing waits on you',
+  done: 'Done',
   blocked: 'Stopped',
 }
 const eyebrowText = computed(() => props.eyebrow ?? EYEBROW[props.state])

@@ -160,7 +160,7 @@ onMounted(() => {
             <PButton v-else variant="primary" :to="nextStep.actionTo">{{ nextStep.actionLabel }}</PButton>
           </template>
         </PDecision>
-        <PDecision v-else title="You are set up" state="done" :step="`${steps.length} of ${steps.length} steps done`">
+        <PDecision v-else title="You are set up" state="done" eyebrow="Ready" :step="`${steps.length} of ${steps.length} steps done`">
           <p>The machines answer, the seats are filled, and work has started. Settings keeps the details.</p>
           <template #primary><PButton variant="primary" to="/">Open home</PButton></template>
         </PDecision>

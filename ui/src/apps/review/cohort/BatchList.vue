@@ -142,7 +142,7 @@ onMounted(() => {
           </li>
         </ul>
       </section>
-      <PDecision v-else-if="!stopped.length" class="block" state="done" compact title="No batch is at work">
+      <PDecision v-else-if="!stopped.length" class="block" state="done" eyebrow="Idle" compact title="No batch is at work">
         Start one to review a folder of papers under one program. Every batch so far is below.
       </PDecision>
 
