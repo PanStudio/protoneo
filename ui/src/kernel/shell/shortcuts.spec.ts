@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCommandsStore } from './commands'
-import { useShortcutsStore } from './shortcuts'
+import { GO_TO, navChords, useShortcutsStore } from './shortcuts'
 
 describe('shortcuts and command registries', () => {
   beforeEach(() => {
@@ -34,7 +34,7 @@ describe('shortcuts and command registries', () => {
     shortcuts.register({
       id: 'home',
       keys: 'g h',
-      display: 'G H',
+      display: 'g h',
       label: 'Go home',
       group: 'Nav',
       run: homeSpy,
@@ -74,5 +74,25 @@ describe('shortcuts and command registries', () => {
     stop()
     await commands.refresh()
     expect(commands.resolved).toEqual([])
+  })
+
+  it('numbers every sidebar link in order, and lists a page\'s own keys before General and Go to', () => {
+    const chords = navChords([
+      { label: 'Review', to: '/review', links: [{ label: 'Papers', to: '/review' }, { label: 'Programs', to: '/review/programs' }] },
+      { label: 'Decide', to: '/decision', links: [] },
+    ])
+    expect(chords.map((c) => `${c.keys} ${c.label}`)).toEqual(['g h Home', 'g 1 Papers', 'g 2 Programs', 'g 3 Decide', 'g r Runs', 'g s Sources', 'g , Settings'])
+
+    const shortcuts = useShortcutsStore()
+    const run = () => undefined
+    shortcuts.register({ id: 'b', keys: 'g 1', display: 'g 1', label: 'Papers', group: GO_TO, order: 1, run })
+    shortcuts.register({ id: 'a', keys: 'g h', display: 'g h', label: 'Home', group: GO_TO, order: 0, run })
+    shortcuts.register({ id: 'help', keys: '?', display: '?', label: 'Help', group: 'General', run })
+    shortcuts.register({ id: 'start', keys: 'mod+enter', display: 'Ctrl+Enter', label: 'Start', group: 'Add papers', run })
+    expect(shortcuts.groups.map((g) => [g.group, g.items.map((i) => i.id)])).toEqual([
+      ['Add papers', ['start']],
+      ['General', ['help']],
+      [GO_TO, ['a', 'b']],
+    ])
   })
 })

@@ -9,7 +9,7 @@ import PToaster from '../ui/PToaster.vue'
 import { useCommandsStore } from './commands'
 import ConnectionBanner from './ConnectionBanner.vue'
 import DriveBar from './DriveBar.vue'
-import { useShortcutsStore } from './shortcuts'
+import { GO_TO, navChords, useShortcutsStore } from './shortcuts'
 import SideNav from './SideNav.vue'
 
 const CommandPalette = defineAsyncComponent(() => import('./CommandPalette.vue'))
@@ -58,38 +58,6 @@ onMounted(() => {
         shortcuts.helpOpen = !shortcuts.helpOpen
       },
     }),
-    shortcuts.register({
-      id: 'nav:home',
-      keys: 'g h',
-      display: 'G H',
-      label: 'Go to Home',
-      group: 'Navigation',
-      run: () => void router.push('/'),
-    }),
-    shortcuts.register({
-      id: 'nav:runs',
-      keys: 'g r',
-      display: 'G R',
-      label: 'Go to Runs',
-      group: 'Navigation',
-      run: () => void router.push('/runs'),
-    }),
-    shortcuts.register({
-      id: 'nav:sources',
-      keys: 'g s',
-      display: 'G S',
-      label: 'Go to Sources',
-      group: 'Navigation',
-      run: () => void router.push('/sources'),
-    }),
-    shortcuts.register({
-      id: 'nav:settings',
-      keys: 'g ,',
-      display: 'G ,',
-      label: 'Go to Settings',
-      group: 'Navigation',
-      run: () => void router.push('/settings'),
-    }),
   )
 })
 
@@ -98,24 +66,14 @@ watch(
   (list) => {
     for (const fn of appCleanups) fn()
     appCleanups = []
-    list.forEach((app, idx) => {
+    for (const app of list) {
       const cmdProvider = appRegistry.find((e) => e.name === app.name)?.commands
-      if (cmdProvider) {
-        appCleanups.push(commands.register(`app:${app.name}`, cmdProvider))
-      }
-      if (app.to && idx < 9) {
-        const n = idx + 1
-        appCleanups.push(
-          shortcuts.register({
-            id: `app:nav:${app.name}`,
-            keys: `g ${n}`,
-            display: `G ${n}`,
-            label: `Go to ${app.links[0]?.label ?? app.label}`,
-            group: 'Navigation',
-            run: () => void router.push(app.to!),
-          }),
-        )
-      }
+      if (cmdProvider) appCleanups.push(commands.register(`app:${app.name}`, cmdProvider))
+    }
+    navChords(list).forEach((c, order) => {
+      appCleanups.push(
+        shortcuts.register({ id: `nav:${c.keys}`, keys: c.keys, display: c.keys, label: c.label, group: GO_TO, order, run: () => void router.push(c.to) }),
+      )
     })
   },
   { immediate: true },

@@ -12,7 +12,33 @@ export interface ShortcutEntry {
   label: string
   group: string
   allowInInputs?: boolean
+  /** Place within its group; lower first, unordered last. */
+  order?: number
   run: () => void
+}
+
+/** The group every "go to" chord shares; listed after a page's own keys and General. */
+export const GO_TO = 'Go to'
+
+export interface NavChord {
+  keys: string
+  label: string
+  to: string
+}
+
+/** Go-to chords in sidebar order: Home, each app's links as g 1 to g 9, then the workbench. */
+export function navChords(apps: readonly { label: string; to: string | null; links: readonly { label: string; to: string }[] }[]): NavChord[] {
+  const own = apps
+    .flatMap((a) => (a.links.length ? a.links : a.to ? [{ label: a.label, to: a.to }] : []))
+    .slice(0, 9)
+    .map((l, i) => ({ keys: `g ${i + 1}`, label: l.label, to: l.to }))
+  return [
+    { keys: 'g h', label: 'Home', to: '/' },
+    ...own,
+    { keys: 'g r', label: 'Runs', to: '/runs' },
+    { keys: 'g s', label: 'Sources', to: '/sources' },
+    { keys: 'g ,', label: 'Settings', to: '/settings' },
+  ]
 }
 
 const CHORD_TIMEOUT_MS = 900
@@ -110,6 +136,7 @@ export const useShortcutsStore = defineStore('shortcuts', () => {
     }
   }
 
+  // A page's own keys first, then General, then Go to.
   const groups = computed(() => {
     const byGroup = new Map<string, ShortcutEntry[]>()
     for (const item of Object.values(map.value)) {
@@ -117,7 +144,11 @@ export const useShortcutsStore = defineStore('shortcuts', () => {
       list.push(item)
       byGroup.set(item.group, list)
     }
-    return [...byGroup.entries()].map(([group, items]) => ({ group, items }))
+    const rank = (g: string) => (g === GO_TO ? 2 : g === 'General' ? 1 : 0)
+    const at = (e: ShortcutEntry) => e.order ?? Number.MAX_SAFE_INTEGER
+    return [...byGroup.entries()]
+      .sort(([a], [b]) => rank(a) - rank(b))
+      .map(([group, items]) => ({ group, items: [...items].sort((a, b) => at(a) - at(b)) }))
   })
 
   return { helpOpen, groups, register, onKeydown }

@@ -10,7 +10,7 @@ import { useThemeStore } from '../stores/theme'
 import PCombobox, { type ComboboxOption } from '../ui/PCombobox.vue'
 import PDialog from '../ui/PDialog.vue'
 import { useCommandsStore, type CommandEntry } from './commands'
-import { useShortcutsStore } from './shortcuts'
+import { navChords, useShortcutsStore } from './shortcuts'
 
 const commands = useCommandsStore()
 const shortcuts = useShortcutsStore()
@@ -35,8 +35,9 @@ watch(
 )
 
 const builtIns = computed<CommandEntry[]>(() => {
+  const chord = new Map(navChords(apps.nav).map((c) => [c.to, c.keys]))
   const places: CommandEntry[] = [
-    { id: 'nav:home', label: 'Home', group: 'Places', icon: 'home', shortcut: 'G H', to: '/' },
+    { id: 'nav:home', label: 'Home', group: 'Places', icon: 'home', shortcut: chord.get('/'), to: '/' },
     ...apps.nav.flatMap((a) =>
       a.links.map((l) => ({
         id: `nav:${l.to}`,
@@ -44,11 +45,12 @@ const builtIns = computed<CommandEntry[]>(() => {
         group: 'Places',
         detail: a.label,
         icon: l.icon,
+        shortcut: chord.get(l.to),
         to: l.to,
       })),
     ),
-    { id: 'nav:runs', label: 'Runs', group: 'Places', icon: 'runs', shortcut: 'G R', to: '/runs' },
-    { id: 'nav:sources', label: 'Sources', group: 'Places', icon: 'source', shortcut: 'G S', to: '/sources' },
+    { id: 'nav:runs', label: 'Runs', group: 'Places', icon: 'runs', shortcut: chord.get('/runs'), to: '/runs' },
+    { id: 'nav:sources', label: 'Sources', group: 'Places', icon: 'source', shortcut: chord.get('/sources'), to: '/sources' },
   ]
 
   const settingsSections: { slug: string; title: string }[] = [
@@ -65,6 +67,7 @@ const builtIns = computed<CommandEntry[]>(() => {
     label: `Settings · ${s.title}`,
     group: 'Settings',
     icon: 'settings',
+    shortcut: s.slug ? undefined : chord.get('/settings'),
     to: s.slug ? `/settings/${s.slug}` : '/settings',
   }))
 
@@ -78,7 +81,7 @@ const builtIns = computed<CommandEntry[]>(() => {
     },
     {
       id: 'act:density',
-      label: theme.density === 'compact' ? 'Use comfortable density' : 'Use compact density',
+      label: theme.density === 'compact' ? 'Use roomy rows' : 'Use dense rows',
       group: 'Actions',
       icon: 'sliders',
       run: () => {
