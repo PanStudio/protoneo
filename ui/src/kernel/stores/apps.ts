@@ -3,7 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
 import type { AppManifest } from '../api/types'
 import { useKernelServices } from '../services'
-import { mergeApps } from '../shell/registry'
+import { mergeApps, type AppRunPage, type AppRunRef } from '../shell/registry'
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -39,5 +39,10 @@ export const useAppsStore = defineStore('apps', () => {
     return pending
   }
 
-  return { manifests, status, error, all, nav, load }
+  /** The owning app's page for a run ("Open the review"), when the app is served and has one. */
+  function runPage(run: AppRunRef & { app: string }): AppRunPage | null {
+    return all.value.find((app) => app.name === run.app)?.runPage?.(run) ?? null
+  }
+
+  return { manifests, status, error, all, nav, load, runPage }
 })

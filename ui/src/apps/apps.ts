@@ -1,7 +1,17 @@
 // Static registry of app UIs, compiled into the build. The kernel shell merges
 // it with the manifests the server returns from GET /api/v1/apps; an app shows
 // in navigation only when the server serves it. Route components are lazy.
-import type { AppRegistry } from '../kernel/shell/registry'
+import type { AppRegistry, AppRunPage, AppRunRef } from '../kernel/shell/registry'
+
+const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null)
+
+/** A review run opens its job's page; a run started from a paper without a job opens the paper. */
+export function reviewRunPage({ meta }: AppRunRef): AppRunPage | null {
+  const job = text(meta.job_id)
+  if (job) return { to: `/review/jobs/${encodeURIComponent(job)}`, label: 'Open the review' }
+  const paper = text(meta.submission_id)
+  return paper ? { to: `/review/submissions/${encodeURIComponent(paper)}`, label: 'Open the paper' } : null
+}
 
 export const apps: AppRegistry = [
   {
@@ -20,6 +30,7 @@ export const apps: AppRegistry = [
     ],
     sourceNoun: 'paper',
     home: () => import('./review/ReviewHomePanel.vue'),
+    runPage: reviewRunPage,
     waiting: async () => {
       const [{ useQueueStore }, { paperAction }] = await Promise.all([import('./review/queue/store'), import('./review/queue/papers')])
       return (await useQueueStore().overview()).needs_you.map((item) => {
@@ -138,6 +149,7 @@ export const apps: AppRegistry = [
       { label: 'Decisions', to: '/decision', icon: 'scale' },
     ],
     home: () => import('./decision/DecisionHomePanel.vue'),
+    runPage: ({ id }) => ({ to: `/decision/runs/${encodeURIComponent(id)}`, label: 'Open the decision' }),
     commands: () => [
       { id: 'dec:new', label: 'Start a decision', group: 'Actions', detail: 'Decide', icon: 'scale', to: '/decision/new' },
     ],

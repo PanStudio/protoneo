@@ -45,6 +45,22 @@ export type AppWaiting = () => Promise<AppWaitingItem[]>
 /** Lazily loaded panel an app contributes to the kernel home page. */
 export type AppHomePanel = () => Promise<Component | { default: Component }>
 
+/** As much of a run as an app needs to find its own page for it. */
+export interface AppRunRef {
+  id: string
+  /** The run spec's meta, where an app keeps its own ids (a job, a session). */
+  meta: Readonly<Record<string, unknown>>
+}
+
+/** The app's own page for one of its runs, as a link: "Open the review". */
+export interface AppRunPage {
+  to: string
+  label: string
+}
+
+/** Where a run's page links back to its app. Null when the app has no page for this run. */
+export type AppRunPageHook = (run: AppRunRef) => AppRunPage | null
+
 export interface AppUiEntry {
   /** Matches the server manifest `name`. */
   name: string
@@ -63,6 +79,8 @@ export interface AppUiEntry {
   commands?: CommandProvider
   /** What this app has waiting on the human, for the drive bar. */
   waiting?: AppWaiting
+  /** The app's own page for one of its runs, linked from the run's page. */
+  runPage?: AppRunPageHook
 }
 
 export type AppRegistry = readonly AppUiEntry[]
@@ -81,6 +99,7 @@ export interface NavApp {
   home: AppHomePanel | null
   sourceNoun: string | null
   waiting: AppWaiting | null
+  runPage: AppRunPageHook | null
 }
 
 function entryPath(entry: AppUiEntry | undefined): string | null {
@@ -114,6 +133,7 @@ export function mergeApps(manifests: readonly AppManifest[], registry: AppRegist
       home: served && entry?.home ? entry.home : null,
       sourceNoun: entry?.sourceNoun ?? null,
       waiting: served && entry?.waiting ? entry.waiting : null,
+      runPage: served && entry?.runPage ? entry.runPage : null,
     }
   })
   for (const entry of byName.values()) {
@@ -129,6 +149,7 @@ export function mergeApps(manifests: readonly AppManifest[], registry: AppRegist
       home: null,
       sourceNoun: entry.sourceNoun ?? null,
       waiting: null,
+      runPage: null,
     })
   }
   return merged
