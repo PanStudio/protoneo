@@ -254,4 +254,30 @@ h2 {
   font-size: var(--pn-text-sm);
   line-height: 1.55;
 }
+
+/* A seat is narrow: its name on the first line beside its scores, what ran it
+   below, and no separator left to open a wrapped line. */
+.seats :deep(.pn-x .top) {
+  align-items: flex-start;
+}
+
+.seats :deep(.pn-prov::after) {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+}
+
+.seats :deep(.pn-prov > :not(.who, .pn-sign)) {
+  order: 2;
+}
+
+/* From zero, so a long name wraps beside its sign rather than under it. */
+.seats :deep(.pn-prov .who) {
+  flex: 1 1 0;
+}
+
+.seats :deep(.pn-prov .who + .model::before),
+.seats :deep(.pn-prov .where + .cost::before) {
+  content: none;
+}
 </style>
