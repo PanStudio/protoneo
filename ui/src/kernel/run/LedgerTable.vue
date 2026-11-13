@@ -14,6 +14,8 @@ const props = defineProps<{
   criteria: readonly Criterion[]
   /** Event to reveal and mark, for example from the crux list. */
   highlight?: string | null
+  /** The run has ended, so no more events will arrive. */
+  ended?: boolean
 }>()
 const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
 
@@ -100,7 +102,10 @@ watch(
       <input v-model="filters.text" class="pn-input search" type="search" placeholder="Search text or event id" aria-label="Search" />
     </form>
 
-    <PEmpty v-if="entries.length === 0" title="No ledger events yet">
+    <PEmpty v-if="entries.length === 0 && ended" title="No ledger events">
+      The run ended before any seat spoke.
+    </PEmpty>
+    <PEmpty v-else-if="entries.length === 0" title="No ledger events yet">
       Events appear here as seats speak and stances commit.
     </PEmpty>
     <PEmpty v-else-if="rows.length === 0" title="No events match these filters" />

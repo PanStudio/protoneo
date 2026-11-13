@@ -80,7 +80,7 @@ watch(() => props.focus, (f) => f && (selected.value = f))
         </template>
       </div>
     </template>
-    <LedgerTable v-else-if="record" :entries="ledger" :roster="record.roster" :criteria="run.criteria" :highlight="selected" @citation="emit('citation', $event)" />
+    <LedgerTable v-else-if="record" :entries="ledger" :roster="record.roster" :criteria="run.criteria" :highlight="selected" :ended="run.isTerminal" @citation="emit('citation', $event)" />
   </div>
 </template>
 

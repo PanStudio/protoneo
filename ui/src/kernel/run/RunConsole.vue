@@ -227,7 +227,7 @@ function selectEvent(eventId: string): void {
       </aside>
     </div>
 
-    <LedgerTable v-if="ledger" :entries="s.ledger" :roster="people" :criteria="s.criteria" :highlight="highlight" @citation="emit('citation', $event)" />
+    <LedgerTable v-if="ledger" :entries="s.ledger" :roster="people" :criteria="s.criteria" :highlight="highlight" :ended="s.isTerminal" @citation="emit('citation', $event)" />
   </div>
 </template>
 
