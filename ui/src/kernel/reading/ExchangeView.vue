@@ -31,7 +31,15 @@ const asked = computed(() => {
   const info = props.spanInfo(first)
   return info?.page !== null && info?.page !== undefined ? `on p. ${info.page}` : 'on a passage'
 })
-const unsaid = computed(() => `The ${noun()} does not say.`)
+// The reader refuses with one of two set sentences; "the supplied passages do
+// not establish this" is a weaker claim than "the source does not say", so the
+// room shows the reader's own words, naming the source the way the app does.
+const unsaid = computed(() => {
+  const said = answer.value?.unstated.trim()
+  if (!said) return `The ${noun()} does not say.`
+  const named = said.replace(/^the source\b/i, `The ${noun()}`)
+  return /[.!?]$/.test(named) ? named : `${named}.`
+})
 
 function cite(c: Citation) {
   const info = c.span_id ? props.spanInfo(c.span_id) : null
@@ -72,7 +80,6 @@ function open(c: Citation): void {
     <POwn v-else-if="answer" by="panel" label="Reader" :meta="exchange?.model ?? undefined">
       <div v-if="answer.coverage === 'not_stated'" class="unsaid">
         <strong>{{ unsaid }}</strong>
-        <ReadingText v-if="answer.unstated" :text="answer.unstated" />
       </div>
       <div v-for="(p, i) in answer.paragraphs" :key="i" class="para" :class="{ loose: !p.grounded }">
         <ReadingText class="words" :text="p.text" />
@@ -84,7 +91,6 @@ function open(c: Citation): void {
       </div>
       <div v-if="answer.coverage === 'partial'" class="unsaid">
         <strong>Partly answered.</strong> {{ unsaid }}
-        <ReadingText v-if="answer.unstated" :text="answer.unstated" />
       </div>
       <p v-if="!answer.grounded" class="loose-note">Some of this answer is not backed by a matching quote. Read the marked paragraphs against the {{ noun() }}.</p>
       <p class="pn-faint coverage">

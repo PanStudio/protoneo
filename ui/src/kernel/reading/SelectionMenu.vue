@@ -4,6 +4,7 @@
 // floats by the selection and goes away on Escape, a click elsewhere or a scroll.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import PCite from '../record/PCite.vue'
+import { useSourceNoun } from '../record/verify'
 import type { DefinitionAid } from './types'
 
 const props = defineProps<{
@@ -15,6 +16,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ note: []; ask: []; define: []; 'ask-meaning': []; span: [spanId: string]; close: [] }>()
 
+const noun = useSourceNoun()
 const root = ref<HTMLElement | null>(null)
 const copied = ref(false)
 const pos = ref({ left: 0, top: 0 })
@@ -63,7 +65,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDown, true))
   <div ref="root" class="menu" role="menu" aria-label="Selection" :style="{ left: `${pos.left}px`, top: `${pos.top}px` }" @keydown.esc="emit('close')">
     <div class="acts">
       <button type="button" role="menuitem" class="act" @click="emit('note')">Note <kbd>N</kbd></button>
-      <button type="button" role="menuitem" class="act" @click="emit('ask')">Ask <kbd>A</kbd></button>
+      <button type="button" role="menuitem" class="act" @click="emit('ask')">Ask the {{ noun() }} <kbd>A</kbd></button>
       <button v-if="definable" type="button" role="menuitem" class="act" :aria-pressed="!!definitions" @click="emit('define')">Define <kbd>D</kbd></button>
       <button v-if="quote" type="button" role="menuitem" class="act" @click="copy">{{ copied ? 'Copied' : 'Quote' }}</button>
     </div>
@@ -122,6 +124,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDown, true))
 kbd {
   font: 400 var(--pn-text-xs) var(--pn-font-mono);
   color: var(--pn-text-faint);
+}
+
+@media (pointer: coarse) {
+  kbd {
+    display: none;
+  }
 }
 
 .defs {

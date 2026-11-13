@@ -258,3 +258,52 @@ test('ask from a passage and see the answer on the paper', async ({ page }) => {
   await expect(passage.getByRole('region', { name: 'Who cited it' })).toContainText("As the source states, on the chair's item.")
   await expect(page.locator('.span.focused')).toBeVisible()
 })
+
+// The reading room (D-40): a source opens beside its notes and the reader, the reading keys
+// work, and selected text offers to note, ask or quote it.
+test('read a source in the reading room', async ({ page, request }) => {
+  const file = { name: 'paper.md', mimeType: 'text/markdown', buffer: await readFile(PAPER) }
+  const created = await request.post('/api/v1/sources', { headers: AUTH, multipart: { file } })
+  expect(created.status()).toBe(202)
+  const id = (await created.json()).source_id as string
+  const status = async () => (await (await request.get(`/api/v1/sources/${id}`, { headers: AUTH })).json()).status
+  await expect.poll(status, { timeout: 60_000 }).toBe('ready')
+
+  await page.goto(`/sources/${id}?token=smoke-token`)
+  const views = page.getByRole('tablist', { name: 'Reading views' })
+  await expect(views.getByRole('tab')).toHaveText(['Passage', 'Notes', 'Ask the source'])
+  await expect(page.locator('.span[data-span-id]').first()).toBeVisible({ timeout: 30_000 })
+
+  await page.keyboard.press('?')
+  const help = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Reading keys' }) })
+  await expect(help).toContainText('Ask about the selection or passage')
+  await page.keyboard.press('Escape')
+  await expect(help).toBeHidden()
+  await page.keyboard.press('f')
+  await expect(page.locator('.room.alone')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.room.alone')).toHaveCount(0)
+
+  await views.getByRole('tab', { name: /^Notes/ }).click()
+  await expect(page.getByText(/Private to you|Notes are not available yet/).first()).toBeVisible()
+
+  // Drag along one whole visible line of text.
+  const line = await page.locator('.span[data-span-id]').evaluateAll((els) => {
+    for (const el of els) {
+      const r = [...el.getClientRects()].find((c) => c.width > 200 && c.top > 120 && c.bottom < innerHeight - 40)
+      if (r) return { x: r.left, y: r.top + r.height / 2, width: r.width }
+    }
+    return null
+  })
+  expect(line).not.toBeNull()
+  await page.mouse.move(line!.x + 4, line!.y)
+  await page.mouse.down()
+  await page.mouse.move(line!.x + line!.width - 4, line!.y, { steps: 6 })
+  await page.mouse.up()
+  const menu = page.getByRole('menu', { name: 'Selection' })
+  await expect(menu.getByRole('menuitem', { name: /^Note/ })).toBeVisible()
+  await expect(menu.getByRole('menuitem', { name: 'Quote' })).toBeVisible()
+  await menu.getByRole('menuitem', { name: /^Ask the source/ }).click()
+  await expect(views.getByRole('tab', { name: 'Ask the source' })).toHaveAttribute('aria-selected', 'true')
+  await expect(menu).toBeHidden()
+})

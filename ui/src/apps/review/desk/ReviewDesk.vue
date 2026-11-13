@@ -2,6 +2,7 @@
 // A review's main surface: the paper at full size with the panel's work on it,
 // arriving live, and the chair's way into it from any passage.
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { useRecord } from '../../../kernel/record/context'
 import { roster } from '../../../kernel/run/display'
 import InterviewPanel from '../../../kernel/run/InterviewPanel.vue'
 import type { CitationSelection, LedgerEntry } from '../../../kernel/run/adapters'
@@ -23,6 +24,7 @@ import { usePaperAnalysis, useSubmission } from './useFacts'
 import { useDeskLayers } from './useLayers'
 
 const props = defineProps<{ job: Job; run: RunStore; focusSpan?: string | null; evidence?: string | null }>()
+const record = useRecord()
 
 const LAYERS = ['panel', 'checks', 'cruxes', 'compliance', 'objects', 'graph']
 const FRESH_MS = 4000
@@ -42,7 +44,7 @@ const settled = computed(() => (sourceId.value ? settledCruxes(props.run.ledger,
 const tabs = computed(() => [
   { id: 'cruxes', label: cruxes.value.length ? `Cruxes ${cruxes.value.length}` : 'Cruxes' },
   { id: 'seats', label: 'Seats' },
-  { id: 'ask', label: 'Ask' },
+  { id: 'panel', label: 'Ask the panel' },
 ])
 
 const fresh = reactive(new Set<string>())
@@ -142,9 +144,10 @@ const gateId = computed(() => props.run.awaitingHuman.find((t) => t.phase === 'g
 watch(gateId, (id) => {
   if (id && cruxes.value.length && !held.value) paper.value?.showTab('cruxes')
 })
+// Links from before the reading room name the panel's tab 'ask'.
 watch(
-  () => [props.evidence, paper.value] as const,
-  ([id, surface]) => id && surface && tabs.value.some((t) => t.id === id) && surface.showTab(id),
+  () => [props.evidence === 'ask' ? 'panel' : props.evidence, paper.value] as const,
+  ([id, surface]) => id && surface && (id === 'notes' || tabs.value.some((t) => t.id === id)) && surface.showTab(id),
   { immediate: true },
 )
 
@@ -195,6 +198,7 @@ function openCitation(selection: CitationSelection): void {
       :analysis-error="analysisError"
       :who="who"
       :focus-span-id="focusSpan"
+      :run-id="job.runId"
       :tabs="tabs"
       actions
       :closed="run.isTerminal"
@@ -202,6 +206,7 @@ function openCitation(selection: CitationSelection): void {
       @toggle-layer="toggle"
       @passage="onPassage"
       @compose="(kind, target) => (composing = { kind, target })"
+      @event="record?.openEvent?.($event)"
     >
       <template v-if="notice" #toolbar>
         <PButton class="notice" variant="ghost" icon="right" @click="followNotice">New on {{ notice.page === null ? 'the paper' : `page ${notice.page}` }}</PButton>
@@ -219,7 +224,7 @@ function openCitation(selection: CitationSelection): void {
       </template>
       <template #seats><PanelLive :run="run" @focus-event="focusEvent" /></template>
       <template #cruxes><CruxDeck :inputs="inputs" :settled="settled" :who="who" :closed="run.isTerminal" @span="paper?.showSpan($event)" /></template>
-      <template #ask>
+      <template #panel>
         <div class="ask">
           <ChairComposer :run="run" :passage="passage" :target="null" kind="question" @cancel="paper?.showTab('passage')" />
           <InterviewPanel v-if="run.isTerminal" :run-id="job.runId" @citation="openCitation" />

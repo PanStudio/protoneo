@@ -25,7 +25,9 @@ import { useNotesStore } from './notes'
 import NotesMargin from './NotesMargin.vue'
 import NotesPanel from './NotesPanel.vue'
 import { useReaderStore } from './reader'
-import { loadPlace, noteMarks, NOTES_LAYER, savePlace, stepHeading, stepObject } from './room'
+import { useReadingPlace } from './place'
+import ReadingProgress from './ReadingProgress.vue'
+import { noteMarks, NOTES_LAYER, stepHeading, stepObject } from './room'
 import SelectionMenu from './SelectionMenu.vue'
 import type { DefinitionAid } from './types'
 
@@ -53,6 +55,8 @@ const emit = defineEmits<{
   event: [eventId: string]
 }>()
 const tab = defineModel<string>('tab', { default: 'passage' })
+/** The passage in hand; an app may set it too, as its own lists open passages. */
+const passage = defineModel<PassageSelection | null>('passage', { default: null })
 
 const MARGIN = 232
 const NOTES_KEY = 'protoneo.reading.notes-layer'
@@ -69,9 +73,7 @@ const search = ref<InstanceType<typeof SourceSearch> | null>(null)
 const askPanel = ref<InstanceType<typeof AskPanel> | null>(null)
 const top = ref<HTMLElement | null>(null)
 
-const passage = shallowRef<PassageSelection | null>(null)
 const section = ref<string | null>(null)
-const position = shallowRef<PdfPosition | null>(null)
 const alone = ref(false)
 const help = ref(false)
 const composing = ref(false)
@@ -84,7 +86,7 @@ let lastObject = -1
 const { width, layout } = useSurfaceLayout(root)
 // The page keeps a comfortable size; the margin opens only when there is room beside it.
 const docWidth = computed(() => (alone.value || layout.value === 'tabs' || layout.value === 'stacked' ? width.value : width.value - (layout.value === 'wide' ? 680 : 420)))
-const margin = computed(() => (notesOn.value && notes.value.notes.length > 0 && store.value.mode === 'pdf' && docWidth.value >= 1140 ? MARGIN : 0))
+const margin = computed(() => (notesOn.value && notes.value.notes.length > 0 && store.value.mode === 'pdf' && docWidth.value >= 980 ? MARGIN : 0))
 
 const layers = computed<SourceLayer[]>(() => [...props.layers, { id: NOTES_LAYER, label: 'Your notes', on: notesOn.value, count: notes.value.notes.length }])
 const marks = computed(() => (margin.value ? props.marks : [...props.marks, ...noteMarks(notes.value.notes)]))
@@ -221,35 +223,23 @@ useRoomKeys(() => !!root.value?.offsetParent, (action) => {
   }
 })
 
-// The first report of a position means the pages are laid out: return to the saved place then.
-let placed = false
-let saving = 0
+const place = useReadingPlace(() => props.sourceId, () => !!props.focusSpanId, (page, offset) => void surface.value?.revealAt(page, offset))
+const position = place.position
 function onPosition(at: PdfPosition): void {
   const was = position.value
-  position.value = at
   if (menu.value && was && (was.page !== at.page || Math.abs(was.offset - at.offset) > 4)) menu.value = null
-  if (!placed) {
-    placed = true
-    const saved = props.focusSpanId ? null : loadPlace(props.sourceId)
-    if (saved && saved.page <= at.pages && (saved.page > 1 || saved.offset > 0)) void surface.value?.revealAt(saved.page, saved.offset)
-    return
-  }
-  clearTimeout(saving)
-  saving = window.setTimeout(() => savePlace(props.sourceId, { page: at.page, offset: at.offset }), 600)
+  place.follow(at)
 }
 
 function load(): void {
-  placed = false
-  position.value = null
+  place.reset()
   hold(null)
   void notes.value.load()
   void aids.value.load()
 }
 onMounted(load)
 watch(() => props.sourceId, load)
-watch(tab, (id) => {
-  if (id === 'ask') void reader.value.load()
-}, { immediate: true })
+watch(tab, (id) => id === 'ask' && void reader.value.load(), { immediate: true })
 
 // The inspector scrolls as one pane, so a new tab, or a new passage in the passage tab, starts at its top.
 watch([tab, passage], ([id], [was]) => {
@@ -280,14 +270,13 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       @position="onPosition"
     >
       <template #toolbar>
-        <SourceSearch ref="search" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" @open="showSpan" />
-        <span v-if="position" class="progress" :title="`${Math.round(position.fraction * 100)}% through`">
-          <span class="pn-num">p. {{ position.page }} of {{ position.pages }}</span>
-          <span class="rule" aria-hidden="true"><span :style="{ width: `${position.fraction * 100}%` }" /></span>
+        <span class="tools">
+          <SourceSearch ref="search" class="find" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" @open="showSpan" />
+          <ReadingProgress v-if="position" :position="position" />
+          <PButton class="keyed" variant="ghost" :aria-pressed="alone" title="Focus (F)" @click="alone = !alone">{{ alone ? 'Leave focus' : 'Focus' }}</PButton>
+          <PButton class="keyed" variant="ghost" label="Reading keys (?)" @click="help = true">?</PButton>
+          <slot name="toolbar" />
         </span>
-        <PButton variant="ghost" :aria-pressed="alone" title="Focus (F)" @click="alone = !alone">{{ alone ? 'Leave focus' : 'Focus' }}</PButton>
-        <PButton variant="ghost" label="Reading keys (?)" @click="help = true">?</PButton>
-        <slot name="toolbar" />
       </template>
       <template #navigator-extra>
         <slot name="navigator-extra" />
@@ -298,7 +287,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       </template>
       <template #inspector="{ selection, object, reference }">
         <span ref="top" hidden />
-        <PTabs v-model="tab" class="tabs" :tabs="tabList" label="Reading views" />
+        <PTabs v-model="tab" class="tabs" :class="{ split: tabs.length }" :tabs="tabList" label="Reading views" />
         <div v-show="tab === 'passage'">
           <slot name="passage" :passage="passage">
             <SourceInspector :selection="selection" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan" />
@@ -343,6 +332,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   flex: 1;
   display: flex;
   flex-direction: column;
+  height: 100%;
   min-height: 0;
   min-width: 0;
 }
@@ -361,29 +351,50 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   background: var(--pn-surface);
 }
 
+/* The app's tabs take a row of their own under the room's; six never fit one row. */
+.tabs.split {
+  flex-wrap: wrap;
+  row-gap: 0;
+  overflow: visible;
+}
+
+.tabs.split::before {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+  height: 1px;
+  background: var(--pn-border);
+}
+
+.tabs.split > :nth-child(n + 4) {
+  order: 2;
+}
+
 .pane {
   padding: var(--pn-space-3);
   min-width: 0;
 }
 
-.progress {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 96px;
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-muted);
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  min-width: 0;
 }
 
-.rule {
-  display: block;
-  height: 2px;
-  background: var(--pn-border);
+.find {
+  flex: 0 1 260px;
+  min-width: 120px;
 }
 
-.rule > span {
-  display: block;
-  height: 100%;
-  background: var(--pn-text-muted);
+/* A phone has the search and the place; keys and focus need a keyboard and room. */
+@container surface (max-width: 639px) {
+  .find {
+    flex: 1 1 auto;
+  }
+
+  .keyed {
+    display: none;
+  }
 }
 </style>
