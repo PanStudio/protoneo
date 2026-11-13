@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Settings › Readiness: one row per dependency with its state, last check,
-// measured latency and a "Check again" action.
+// Settings › Readiness: a status board. One verdict line, then a card per
+// dependency with its state, what it serves, and the measured latency.
 import { computed } from 'vue'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
@@ -99,6 +99,17 @@ const lastChecked = computed(() => {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 })
 
+const verdict = computed(() => {
+  const list = rows.value
+  const bad = list.filter((r) => r.status === 'failed').length
+  const soft = list.filter((r) => r.status === 'paused').length
+  const ok = list.filter((r) => r.status === 'ready').length
+  if (bad) return { tone: 'bad', title: `${bad} of ${list.length} dependencies stopped`, ok }
+  if (soft) return { tone: 'warn', title: `${soft} of ${list.length} dependencies degraded`, ok }
+  return { tone: 'ok', title: `${ok} of ${list.length} dependencies answer`, ok }
+})
+const slowest = computed(() => Math.max(1, ...rows.value.map((r) => r.latencyMs ?? 0)))
+
 async function checkAgain(): Promise<void> {
   await Promise.all([system.load(), settings.load()])
 }
@@ -106,43 +117,31 @@ async function checkAgain(): Promise<void> {
 
 <template>
   <section class="readiness" aria-labelledby="readiness-h">
-    <div class="head pn-section-rule">
-      <div>
-        <h2 id="readiness-h">Readiness</h2>
-        <p class="pn-muted sub">Live dependency checks for model routing, nodes, subscriptions and document reading.</p>
+    <header :class="['verdict', `is-${verdict.tone}`]">
+      <span class="lamp" aria-hidden="true" />
+      <div class="words">
+        <h2 id="readiness-h">{{ verdict.title }}</h2>
+        <p>Live checks of model routing, nodes, subscriptions and document reading. Last checked <span class="pn-mono">{{ lastChecked }}</span>.</p>
       </div>
       <RouterLink to="/setup" class="setup-link">Open setup guide</RouterLink>
-    </div>
+    </header>
 
-    <table class="pn-table pn-table--stack">
-      <thead>
-        <tr>
-          <th scope="col">Dependency</th>
-          <th scope="col">State</th>
-          <th scope="col" class="r">Last check</th>
-          <th scope="col" class="r">Latency</th>
-          <th scope="col" class="r"><span class="pn-sr-only">Action</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="row in rows" :key="row.id">
-          <td data-label="Dependency">
-            <b class="dep-name">{{ row.name }}</b>
-            <span class="dep-detail pn-muted">{{ row.detail }}</span>
-          </td>
-          <td data-label="State">
-            <PStatus :status="row.status" :label="row.statusLabel" />
-          </td>
-          <td data-label="Last check" class="r pn-mono pn-faint">{{ lastChecked }}</td>
-          <td data-label="Latency" class="r pn-mono pn-faint">
-            {{ row.latencyMs !== null ? `${row.latencyMs} ms` : '–' }}
-          </td>
-          <td class="r act">
-            <PButton size="sm" variant="secondary" :loading="checking" @click="checkAgain">Check again</PButton>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <ul class="board">
+      <li v-for="row in rows" :key="row.id" :class="['dep', 'pn-card', `is-${row.status}`]">
+        <div class="dep-head">
+          <b class="dep-name">{{ row.name }}</b>
+          <PStatus :status="row.status" :label="row.statusLabel" />
+        </div>
+        <p class="dep-detail">{{ row.detail }}</p>
+        <div class="dep-foot">
+          <span class="lat" :title="row.latencyMs !== null ? `Answered in ${row.latencyMs} ms` : 'No latency measured'">
+            <span class="lat-bar" aria-hidden="true"><span :style="{ width: `${row.latencyMs !== null ? Math.max(4, (row.latencyMs / slowest) * 100) : 0}%` }" /></span>
+            <span class="pn-mono">{{ row.latencyMs !== null ? `${row.latencyMs} ms` : '–' }}</span>
+          </span>
+          <PButton size="sm" variant="ghost" icon="refresh" :loading="checking" @click="checkAgain">Check again</PButton>
+        </div>
+      </li>
+    </ul>
   </section>
 </template>
 
@@ -150,54 +149,137 @@ async function checkAgain(): Promise<void> {
 .readiness {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-4);
+  gap: var(--pn-space-5);
 }
 
-.head {
+.verdict {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--pn-space-3);
+  align-items: center;
+  gap: var(--pn-space-4);
+  padding: var(--pn-space-4) var(--pn-space-5);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+}
+
+.lamp {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pn-ok);
+  box-shadow: 0 0 0 5px var(--pn-ok-soft);
+}
+
+.is-warn .lamp {
+  background: var(--pn-warn);
+  box-shadow: 0 0 0 5px var(--pn-warn-soft);
+}
+
+.is-bad .lamp {
+  background: var(--pn-danger);
+  box-shadow: 0 0 0 5px var(--pn-danger-soft);
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
 }
 
 h2 {
   font-size: var(--pn-text-lg);
 }
 
-.sub {
-  margin-top: var(--pn-space-1);
+.words p {
+  margin-top: 2px;
   font-size: var(--pn-text-sm);
+  color: var(--pn-text-muted);
 }
 
 .setup-link {
+  flex: none;
   font-size: var(--pn-text-sm);
 }
 
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--pn-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dep {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--pn-space-4) var(--pn-space-4) var(--pn-space-3);
+}
+
+.dep.is-failed {
+  border-color: color-mix(in oklch, var(--pn-danger) 50%, var(--pn-border));
+}
+
+.dep-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pn-space-3);
+}
+
 .dep-name {
-  display: block;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .dep-detail {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--pn-text-xs);
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--pn-text-muted);
   overflow-wrap: anywhere;
 }
 
-.r {
-  text-align: right;
-  white-space: nowrap;
+.dep-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pn-space-3);
+  margin-top: var(--pn-space-2);
+  padding-top: var(--pn-space-2);
+  border-top: 1px solid var(--pn-border);
+}
+
+.lat {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--pn-text-faint);
+}
+
+.lat .pn-mono {
+  font-size: 12px;
+}
+
+.lat-bar {
+  display: block;
+  width: 64px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--pn-border);
+  overflow: hidden;
+}
+
+.lat-bar span {
+  display: block;
+  height: 100%;
+  background: var(--pn-text-faint);
 }
 
 @media (max-width: 600px) {
-  .r {
-    text-align: left;
-  }
-
-  .act {
-    margin-top: var(--pn-space-1);
+  .verdict {
+    flex-wrap: wrap;
   }
 }
 </style>

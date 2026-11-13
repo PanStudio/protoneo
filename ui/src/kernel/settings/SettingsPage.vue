@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Settings (/settings/:section): left sub-navigation and one 880px column
-// covering Readiness, Models, Endpoints, Subscriptions, Documents, Appearance
-// and Storage (spec 08, section 8).
+// Settings (/settings/:section): one strip of sections under the title and one
+// centered column, covering Readiness, Models, Endpoints, Subscriptions,
+// Documents, Appearance and Storage (spec 08, section 8).
 import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSettingsStore } from '../stores/settings'
@@ -86,14 +86,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <PPage title="Settings" wide>
+  <PPage title="Settings">
     <template #meta>Stored under $PROTONEO_HOME on this machine. Secrets stay on the server.</template>
     <template v-if="section === 'readiness'" #primary>
       <PButton variant="primary" icon="refresh" :loading="checking" @click="reload">Check readiness</PButton>
     </template>
-
-    <div class="layout">
-      <nav class="subnav" aria-label="Settings sections">
+    <template #tabs>
+      <nav class="sections" aria-label="Settings sections">
         <RouterLink
           v-for="s in SECTIONS"
           :key="s.id"
@@ -104,81 +103,75 @@ onMounted(() => {
           {{ s.label }}
         </RouterLink>
       </nav>
+    </template>
 
-      <div class="column">
-        <AppearancePanel v-if="section === 'appearance'" />
-        <PEmpty
-          v-else-if="settings.status === 'error' || system.status === 'error'"
-          title="Could not read settings"
-          tone="bad"
-        >
-          {{ settings.error?.message ?? system.error?.message }}
-          <template #actions><PButton size="sm" variant="primary" @click="reload">Retry</PButton></template>
-        </PEmpty>
-        <PSkeleton v-else-if="!ready && !settings.lineups.length && !system.health" :lines="8" />
-        <ReadinessSection v-else-if="section === 'readiness'" />
-        <LineupPanel v-else-if="section === 'models'" />
-        <EndpointsPanel v-else-if="section === 'endpoints'" />
-        <section v-else-if="section === 'subscriptions'" class="subs" aria-labelledby="subs-h">
-          <div class="pn-section-rule">
+    <div class="column">
+      <AppearancePanel v-if="section === 'appearance'" />
+      <PEmpty
+        v-else-if="settings.status === 'error' || system.status === 'error'"
+        title="Could not read settings"
+        tone="bad"
+      >
+        {{ settings.error?.message ?? system.error?.message }}
+        <template #actions><PButton size="sm" variant="primary" @click="reload">Retry</PButton></template>
+      </PEmpty>
+      <PSkeleton v-else-if="!ready && !settings.lineups.length && !system.health" :lines="8" />
+      <ReadinessSection v-else-if="section === 'readiness'" />
+      <LineupPanel v-else-if="section === 'models'" />
+      <EndpointsPanel v-else-if="section === 'endpoints'" />
+      <section v-else-if="section === 'subscriptions'" class="subs" aria-labelledby="subs-h">
+        <div class="pn-section-head">
+          <div>
             <h2 id="subs-h">Subscriptions</h2>
-            <p class="pn-muted sub">Sign in with a provider subscription or local CLI login to route seats through cloud models.</p>
+            <p>Sign in with a provider subscription or local CLI login to route seats through cloud models.</p>
           </div>
-          <PEmpty v-if="!subs.length" title="No subscription providers registered" />
-          <SubscriptionCard v-for="s in subs" :key="s.provider" :sub="s" />
-          <p class="pn-faint api-note">
-            For API-key models, add the keys to the LiteLLM gateway and name the routes in a lineup file.
-          </p>
-        </section>
-        <DocumentsPanel v-else-if="section === 'documents'" />
-        <StoragePanel v-else-if="section === 'storage'" />
-      </div>
+        </div>
+        <PEmpty v-if="!subs.length" title="No subscription providers registered" />
+        <SubscriptionCard v-for="s in subs" :key="s.provider" :sub="s" />
+        <p class="pn-faint api-note">
+          For API-key models, add the keys to the LiteLLM gateway and name the routes in a lineup file.
+        </p>
+      </section>
+      <DocumentsPanel v-else-if="section === 'documents'" />
+      <StoragePanel v-else-if="section === 'storage'" />
     </div>
   </PPage>
 </template>
 
 <style scoped>
-.layout {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 880px);
-  gap: var(--pn-space-6);
-  align-items: start;
-}
-
-.subnav {
-  position: sticky;
-  top: var(--pn-space-4);
+.sections {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  gap: var(--pn-space-5);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .nav-item {
-  display: flex;
+  flex: none;
+  display: inline-flex;
   align-items: center;
-  min-height: var(--pn-control-height);
-  padding: 0 var(--pn-space-3);
+  min-height: calc(var(--pn-control-height) + 4px);
   color: var(--pn-text-muted);
-  font-size: var(--pn-text-md);
+  font: 500 var(--pn-text-sm) var(--pn-font);
   text-decoration: none;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color var(--pn-dur-1) var(--pn-ease);
 }
 
 .nav-item:hover {
-  background: var(--pn-surface-muted);
   color: var(--pn-text);
   text-decoration: none;
 }
 
 .nav-item.is-active {
-  background: var(--pn-surface-muted);
   color: var(--pn-text);
-  font-weight: 600;
-  box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you);
+  box-shadow: inset 0 -2px 0 var(--pn-text);
 }
 
 .column {
   min-width: 0;
-  max-width: 880px;
+  max-width: 1040px;
+  padding-top: var(--pn-space-4);
 }
 
 .column :deep(.pn-mono),
@@ -189,46 +182,11 @@ onMounted(() => {
 .subs {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
-}
-
-.subs h2 {
-  font-size: var(--pn-text-lg);
-}
-
-.sub {
-  margin-top: var(--pn-space-1);
-  font-size: var(--pn-text-sm);
+  gap: var(--pn-space-3);
 }
 
 .api-note {
   padding-top: var(--pn-space-3);
   font-size: var(--pn-text-sm);
-}
-
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pn-space-4);
-  }
-
-  .subnav {
-    position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: var(--pn-space-1);
-    padding-bottom: var(--pn-space-2);
-    border-bottom: 1px solid var(--pn-border);
-  }
-
-  .nav-item {
-    min-height: var(--pn-control-height-sm);
-    padding: 0 var(--pn-space-2);
-    font-size: var(--pn-text-sm);
-  }
-
-  .nav-item.is-active {
-    box-shadow: inset 0 -2px 0 var(--pn-own-you);
-  }
 }
 </style>
