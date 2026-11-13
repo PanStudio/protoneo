@@ -40,7 +40,10 @@ const setupWaits = computed(() => {
   const read = system.status === 'ready' || system.summaryStatus === 'ready'
   return read && !count.value && (!system.lineup || system.health?.gateway.state === 'unreachable')
 })
-const atWork = computed(() => runs.active)
+const atWork = computed(() => [
+  ...runs.active.map((r) => ({ id: r.runId, title: r.title, since: r.startedAt, to: { name: 'run', params: { runId: r.runId } } })),
+  ...runs.held.map((h) => ({ id: h.id, title: h.title, since: h.since, to: h.to })),
+])
 const machWord = computed(() => (atWork.value.length ? `${atWork.value.length} at work` : 'Machines idle'))
 const themeLabel = computed(() => (theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'))
 const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
@@ -86,8 +89,8 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
         <div class="pop">
           <p class="pop-h"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />What the machines are doing</p>
           <ul v-if="atWork.length" class="list">
-            <li v-for="r in atWork.slice(0, 6)" :key="r.runId">
-              <RouterLink :to="{ name: 'run', params: { runId: r.runId } }" class="row"><PWorking inline :label="r.title" :since="r.startedAt" /></RouterLink>
+            <li v-for="w in atWork.slice(0, 6)" :key="w.id">
+              <RouterLink :to="w.to" class="row"><PWorking inline :label="w.title" :since="w.since" /></RouterLink>
             </li>
           </ul>
           <p v-else class="none">Nothing is at work. A run you start shows here while it works, and you can leave the page.</p>

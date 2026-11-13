@@ -93,6 +93,23 @@ const chairLine = computed(() => {
 })
 const analysisHold = computed(() => mode.value === 'upload' && ready.value && !skipAnalysis.value && analysisOpen(analysis.value))
 
+// Reading the paper in is machine work, though not a run: the drive bar counts it while this page watches.
+const reading = computed(() => {
+  const s = submission.value
+  if (mode.value !== 'upload' || !s) return null
+  return intakeState(s).kind === 'parsing' || analysisOpen(analysis.value) ? `Reading ${s.submission.title}` : null
+})
+let readingSince = ''
+watch(reading, (title) => {
+  if (!title) {
+    readingSince = ''
+    return runs.release('intake')
+  }
+  readingSince ||= new Date().toISOString()
+  const query = { program: programId.value, submission: submission.value?.submission.submission_id }
+  runs.hold({ id: 'intake', title, since: readingSince, to: router.resolve({ name: 'review-new', query }).fullPath })
+})
+
 const summaryLine = computed(() => {
   if (mode.value === 'upload') {
     const s = submission.value
@@ -131,7 +148,10 @@ onMounted(() => {
   if (runs.status === 'idle') void runs.load({})
   unregister = shortcuts.register({ id: 'review-launch-start', keys: 'mod+enter', display: `${mod}+Enter`, label: 'Start the panel', group: 'Add papers', allowInInputs: true, run: () => void start() })
 })
-onBeforeUnmount(() => unregister?.())
+onBeforeUnmount(() => {
+  unregister?.()
+  runs.release('intake')
+})
 
 // Keep the program and submission in the URL so a finding opened in the
 // source viewer can come back to the same launch state.

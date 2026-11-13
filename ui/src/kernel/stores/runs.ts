@@ -13,6 +13,14 @@ export interface RunFilters {
 
 const PAGE_SIZE = 50
 
+/** Machine work outside a run that a page is watching: what it is, since when, and where to see it. */
+export interface HeldWork {
+  id: string
+  title: string
+  since: string
+  to: string
+}
+
 export const useRunsStore = defineStore('runs', () => {
   const { api } = useKernelServices()
 
@@ -79,9 +87,19 @@ export const useRunsStore = defineStore('runs', () => {
     }
   }
 
+  // Machine work a page watches that is not a run, such as reading a paper in.
+  // The page holds it while it lasts and lets go when it ends or the page closes.
+  const held = shallowRef<HeldWork[]>([])
+  function hold(work: HeldWork): void {
+    held.value = [...held.value.filter((h) => h.id !== work.id), work]
+  }
+  function release(id: string): void {
+    if (held.value.some((h) => h.id === id)) held.value = held.value.filter((h) => h.id !== id)
+  }
+
   function loadMore(): Promise<void> {
     return nextCursor.value ? fetchPage(nextCursor.value) : Promise.resolve()
   }
 
-  return { items, nextCursor, status, error, filters, waiting, waitingMore, active, load, loadMore, loadWaiting, loadActive }
+  return { items, nextCursor, status, error, filters, waiting, waitingMore, active, held, hold, release, load, loadMore, loadWaiting, loadActive }
 })
