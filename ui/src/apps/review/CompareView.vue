@@ -3,7 +3,7 @@
 // score cells, sortable by any criterion, exportable as CSV for a gradebook
 // or a lab sheet. Ranking with uncertainty and calibration need ensembles
 // (S3.10); this view states that rather than inventing a spread.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
 import PButton from '../../kernel/ui/PButton.vue'
@@ -15,13 +15,13 @@ import { compareDecisions, decisionsCsv } from './cohort/comparison'
 import CompareGrid from './CompareGrid.vue'
 import { useReviewStore } from './store'
 import { useProgramsStore } from './programs/store'
+import { saveFile } from './worksheet/saveFile'
 
 const review = useReviewStore()
 const route = useRoute()
 const router = useRouter()
 const programId = ref(typeof route.query.program === 'string' ? route.query.program : '')
 const sortBy = ref<string | null>(null)
-const csvUrl = ref<string | null>(null)
 const programs = useProgramsStore()
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -43,12 +43,7 @@ const rows = computed(() => {
 const pending = computed(() => review.jobs.filter((j) => j.programId === programId.value && !j.decisions.length).length)
 
 function csv(): void {
-  clearCsv()
-  csvUrl.value = URL.createObjectURL(new Blob([decisionsCsv(rows.value, criteria.value)], { type: 'text/csv;charset=utf-8' }))
-}
-function clearCsv(): void {
-  if (csvUrl.value) URL.revokeObjectURL(csvUrl.value)
-  csvUrl.value = null
+  saveFile(`${programId.value}-decisions.csv`, new Blob([decisionsCsv(rows.value, criteria.value)], { type: 'text/csv;charset=utf-8' }))
 }
 async function load(): Promise<void> {
   loading.value = true
@@ -65,8 +60,6 @@ async function load(): Promise<void> {
 }
 
 watch(programId, (p) => void router.replace({ query: p ? { program: p } : {} }))
-watch(rows, clearCsv)
-onBeforeUnmount(clearCsv)
 onMounted(load)
 </script>
 
@@ -74,8 +67,7 @@ onMounted(load)
   <PPage title="Compare papers" :crumbs="[{ label: 'Papers', to: '/review' }]">
     <template #meta>The panel's decisions on every paper under one program, side by side.</template>
     <template #primary>
-      <PButton v-if="!csvUrl && rows.length" variant="primary" icon="export" :disabled="loading || !!error" @click="csv">Prepare CSV</PButton>
-      <PButton v-else-if="csvUrl" variant="primary" icon="export" :href="csvUrl" :download="`${programId}-decisions.csv`">Download CSV</PButton>
+      <PButton v-if="rows.length" variant="primary" icon="export" :disabled="loading || !!error" @click="csv">Download CSV</PButton>
     </template>
 
     <div class="compare">
