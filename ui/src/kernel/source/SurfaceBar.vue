@@ -41,7 +41,6 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
 
 .capsule {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--pn-space-2);
   max-width: 100%;
@@ -53,6 +52,12 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
 
 .capsule :deep(.pn-btn) {
   box-shadow: none;
+}
+
+.capsule :deep(.search) {
+  flex: 1 1 150px;
+  width: auto;
+  min-width: 110px;
 }
 
 .capsule :deep(.pn-input) {
@@ -91,7 +96,7 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
 }
 
 .tools {
-  flex-wrap: wrap;
+  min-width: 0;
   justify-content: flex-end;
   gap: var(--pn-space-2);
   margin-left: auto;
@@ -120,6 +125,7 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
   }
 
   .capsule {
+    flex-wrap: wrap;
     width: 100%;
     border-radius: 0;
     box-shadow: 0 1px 0 var(--pn-border);

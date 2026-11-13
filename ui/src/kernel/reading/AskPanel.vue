@@ -212,9 +212,10 @@ defineExpose({ focus: () => editor.value?.focus(), step })
 }
 
 .start {
-  min-height: 40px;
-  padding: var(--pn-space-2) var(--pn-space-3);
+  min-height: 34px;
+  padding: 6px var(--pn-space-3);
   border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface);
   color: var(--pn-text);
   font: 400 var(--pn-text-sm) / 1.35 var(--pn-font);
@@ -224,6 +225,7 @@ defineExpose({ focus: () => editor.value?.focus(), step })
 
 .start:hover {
   border-color: var(--pn-border-strong);
+  background: var(--pn-surface-muted);
 }
 
 .err {

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 // Accessible horizontal tablist backed by reka-ui TabsRoot / TabsList / TabsTrigger.
+// The root renders as its list, so a class set on PTabs lands on the flex row of
+// tabs itself (a caller may wrap it, pad it, or make it sticky).
 import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { nextTick, ref, watch } from 'vue'
 
@@ -31,7 +33,7 @@ watch(
 </script>
 
 <template>
-  <TabsRoot v-model="model" activation-mode="automatic">
+  <TabsRoot v-model="model" activation-mode="automatic" as-child>
     <TabsList ref="listEl" class="pn-tabs" :aria-label="label">
       <TabsTrigger
         v-for="tab in tabs"
