@@ -284,7 +284,7 @@ test('read a source in the reading room', async ({ page, request }) => {
   await page.goto(`/sources/${id}?token=smoke-token`)
   const views = page.getByRole('tablist', { name: 'Reading views' })
   await expect(views.getByRole('tab')).toHaveCount(4)
-  for (const name of ['Passage', 'Ask the source', 'Machine text', 'Notes']) await expect(views.getByRole('tab', { name, exact: true })).toBeVisible()
+  for (const name of ['Passage', 'Ask the source', 'AI text estimate', 'Notes']) await expect(views.getByRole('tab', { name, exact: true })).toBeVisible()
   await expect(page.locator('.span[data-span-id]').first()).toBeVisible({ timeout: 30_000 })
 
   await page.keyboard.press('?')
