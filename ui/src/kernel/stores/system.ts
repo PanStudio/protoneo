@@ -57,11 +57,14 @@ export const useSystemStore = defineStore('system', () => {
     summaryStatus.value = 'loading'
     summaryPromise = (async () => {
       try {
-        const [[h, hMs], ls] = await Promise.all([
+        // Sign-ins too: a seat on one nobody holds is setup still waiting on you.
+        const [[h, hMs], ls, p] = await Promise.all([
           timed(() => api.get('/api/v1/health')),
           api.get('/api/v1/lineups').catch(() => ({ items: [] })),
+          api.get('/api/v1/providers').catch(() => null),
         ])
         health.value = toHealth(h)
+        if (p && !subscriptions.value.length) subscriptions.value = toProviders(p).subscriptions
         latencies.value = { ...latencies.value, health: hMs }
         const items = Array.isArray((ls as { items?: unknown }).items) ? ls.items : []
         const active = items.find((item) => item.active && item.valid)

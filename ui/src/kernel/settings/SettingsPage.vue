@@ -20,6 +20,7 @@ import ReadinessSection from './ReadinessSection.vue'
 import SettingsHead from './SettingsHead.vue'
 import StoragePanel from './StoragePanel.vue'
 import SubscriptionsPanel from './SubscriptionsPanel.vue'
+import { signInsWanted } from './adapters'
 import { LEGACY_TABS, SECTIONS, sectionPath, type SettingsSectionId } from './sections'
 
 export type { SettingsSectionId } from './sections'
@@ -75,6 +76,9 @@ const hints = computed<Record<SettingsSectionId, { text: string; tone: Tone }>>(
   const on = eps.filter((e) => e.enabled).length
   const pdf = settings.pdfOptions()
   const lineup = system.lineup
+  const wanted = signInsWanted(lineup?.roles.map((r) => r.route) ?? [], system.subscriptions)
+  const waits = wanted.reduce((n, w) => n + w.seats, 0)
+  const [firstWanted] = wanted
   return {
     readiness: !known.value
       ? { text: 'Not checked yet', tone: 'muted' }
@@ -84,10 +88,14 @@ const hints = computed<Record<SettingsSectionId, { text: string; tone: Tone }>>(
           ? { text: 'Gateway degraded', tone: 'warn' }
           : !lineup
             ? { text: 'No lineup in use', tone: 'warn' }
-            : { text: 'Everything answers', tone: 'ok' },
+            : waits
+              ? { text: `${waits} ${waits === 1 ? 'seat waits' : 'seats wait'} on a sign-in`, tone: 'warn' }
+              : { text: 'Everything answers', tone: 'ok' },
     models: lineup ? { text: `${lineup.name} · ${lineup.roles.length} seats`, tone: 'muted' } : { text: 'No lineup', tone: known.value ? 'warn' : 'muted' },
     endpoints: { text: eps.length ? `${eps.length} ${eps.length === 1 ? 'server' : 'servers'} · ${on} on` : 'None yet', tone: 'muted' },
-    subscriptions: { text: signedIn ? `${signedIn} signed in` : 'None signed in', tone: 'muted' },
+    subscriptions: firstWanted
+      ? { text: wanted.length === 1 ? `${firstWanted.name.replace(/\s+subscription\b/i, '')} needed` : `${wanted.length} sign-ins needed`, tone: 'warn' }
+      : { text: signedIn ? `${signedIn} signed in` : 'None signed in', tone: 'muted' },
     documents: { text: pdf.do_ocr ? 'Text recognition on' : 'Text recognition off', tone: 'muted' },
     appearance: {
       text: `${theme.choice === 'system' ? 'System' : theme.choice === 'dark' ? 'Dark' : 'Light'} · ${theme.density === 'compact' ? 'Dense' : 'Roomy'}${theme.size === 'default' ? '' : theme.size === 'large' ? ' · Large' : ' · Small'}`,

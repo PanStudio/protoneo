@@ -11,6 +11,7 @@ import { useAiTextStore } from '../../../kernel/reading/aitext'
 import type { AiTextReport } from '../../../kernel/reading/types'
 import { useRunsStore } from '../../../kernel/stores/runs'
 import { useSourcesStore } from '../../../kernel/stores/sources'
+import { useSystemStore } from '../../../kernel/stores/system'
 import { useShortcutsStore } from '../../../kernel/shell/shortcuts'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import PPage from '../../../kernel/ui/PPage.vue'
@@ -23,6 +24,7 @@ import SubmissionIntake from '../intake/SubmissionIntake.vue'
 import { aiSeatNote, analysisOpen, failedChecks, intakeState, type SubmissionView } from '../intake/submissions'
 import { useReviewStore } from '../store'
 import CastingPreview from './CastingPreview.vue'
+import { castSignIn } from './estimate'
 import LaunchSummary from './LaunchSummary.vue'
 import LibraryPicker from './LibraryPicker.vue'
 import PanelCount from './PanelCount.vue'
@@ -68,13 +70,15 @@ const open = computed(() => {
 })
 const castStatus = computed(() => (castingLoading.value ? 'Loading the cast' : castingError.value ? 'Not available' : casting.value ? 'Ready' : null))
 
+const system = useSystemStore()
+const signIn = computed(() => castSignIn(casting.value, system.subscriptions))
 const blocker = computed(() => {
   if (!program.value) return 'Choose a program.'
   if (draft.value) return 'This program is a draft. Confirm it on its page before a review can start.'
   if (mode.value === 'upload' && !ready.value) return 'Upload the submission and let the compliance check finish.'
   if (mode.value === 'library' && !chosen.value.length) return 'Choose at least one uploaded source.'
   if (!casting.value) return 'The panel for this program is not available.'
-  return null
+  return signIn.value?.line ?? null
 })
 
 // A program with a venue's offline review form is one you review for, so the role
@@ -146,6 +150,7 @@ let unregister: (() => void) | null = null
 onMounted(() => {
   void review.loadPrograms()
   if (runs.status === 'idle') void runs.load({})
+  if (system.status === 'idle') void system.load()
   unregister = shortcuts.register({ id: 'review-launch-start', keys: 'mod+enter', display: `${mod}+Enter`, label: 'Start the panel', group: 'Add papers', allowInInputs: true, run: () => void start() })
 })
 onBeforeUnmount(() => {
@@ -274,7 +279,7 @@ async function launch(): Promise<void> {
             </PStepHead>
             <div class="body">
               <p v-if="!programId" class="pn-faint">Choose a program in step 1 to see who sits on the panel and on which models.</p>
-              <CastingPreview v-else :casting="casting" :error="castingError" :loading="castingLoading" :ai-note="aiNote" />
+              <CastingPreview v-else :casting="casting" :error="castingError" :loading="castingLoading" :ai-note="aiNote" :signing="signIn?.seats ?? []" />
             </div>
           </li>
         </ol>
@@ -282,7 +287,7 @@ async function launch(): Promise<void> {
         <LaunchSummary
           v-model:title="title" class="side" :submission="summaryLine" :program="program?.name ?? 'None chosen'" :role="ROLES.find((r) => r.id === role)?.label ?? role"
           :count="count" :panels="panels" :chair="chairLine" :default-title="defaultTitle" :blocker="blocker" :analysis-hold="analysisHold" :notes="notes" :failure="failure" :launching="launching"
-          :casting="casting" :open="open" @start="start" @skip-analysis="skipAnalysis = true"
+          :casting="casting" :open="open" :fix="signIn && blocker === signIn.line ? { label: 'Open subscriptions', to: '/settings/subscriptions' } : null" @start="start" @skip-analysis="skipAnalysis = true"
         />
       </div>
     </div>

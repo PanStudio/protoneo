@@ -29,8 +29,10 @@ const props = withDefaults(
     casting?: Casting | null
     /** The first step that still needs you, or null when every step is set. */
     open?: number | null
+    /** Where to fix what blocks the start, when it is fixed elsewhere. */
+    fix?: { label: string; to: string } | null
   }>(),
-  { casting: null, open: null },
+  { casting: null, open: null, fix: null },
 )
 const title = defineModel<string>('title', { required: true })
 defineEmits<{ start: []; 'skip-analysis': [] }>()
@@ -97,8 +99,9 @@ const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
       <p v-else-if="analysisHold" class="need">Panelists query the analysis during the review, so the start waits for it unless you go without.</p>
       <p v-if="failure" class="fail" role="alert">{{ failure }}</p>
       <p v-if="ready && !launching" class="keys pn-faint"><kbd>{{ mod }}</kbd> <kbd>Enter</kbd> starts it from anywhere on this page.</p>
-      <template v-if="analysisHold && !blocker" #secondary>
-        <PButton variant="ghost" @click="$emit('skip-analysis')">Start without analysis</PButton>
+      <template v-if="(analysisHold && !blocker) || (blocker && fix)" #secondary>
+        <PButton v-if="blocker && fix" variant="ghost" :to="fix.to">{{ fix.label }}</PButton>
+        <PButton v-else variant="ghost" @click="$emit('skip-analysis')">Start without analysis</PButton>
       </template>
       <template #primary>
         <PButton variant="primary" size="lg" icon="play" :disabled="!!blocker || analysisHold" :loading="launching" @click="$emit('start')">{{ label }}</PButton>

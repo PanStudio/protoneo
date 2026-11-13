@@ -283,6 +283,25 @@ export function subscriptionFor(route: string, subs: readonly Subscription[]): S
   return head ? (live.find((s) => s.provider.toLowerCase().includes(head.toLowerCase())) ?? null) : null
 }
 
+/** A cloud sign-in that some of these routes run on but nobody has signed in to, and how many wait on it. */
+export interface SignInWanted {
+  provider: string
+  name: string
+  seats: number
+}
+
+export function signInsWanted(routes: readonly string[], subs: readonly Subscription[]): SignInWanted[] {
+  const out = new Map<string, SignInWanted>()
+  for (const route of routes) {
+    const sub = subscriptionFor(route, subs)
+    if (!sub || sub.loggedIn) continue
+    const m = out.get(sub.provider) ?? { provider: sub.provider, name: sub.name, seats: 0 }
+    m.seats += 1
+    out.set(sub.provider, m)
+  }
+  return [...out.values()]
+}
+
 export interface NodeModel {
   route: string
   name: string

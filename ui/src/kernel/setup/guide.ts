@@ -3,7 +3,7 @@
 // apart from setup.ts, which derives state, so the words can change freely.
 import type { GatewayHealth } from '../settings/adapters'
 import { gatewayFix } from '../settings/gateway'
-import type { SetupStepId } from './setup'
+import type { SetupStep, SetupStepId } from './setup'
 
 export interface StepGuide {
   /** The step as something to do. */
@@ -37,8 +37,12 @@ export const STEP_GUIDE: Readonly<Record<SetupStepId, StepGuide>> = {
   },
 }
 
-/** The guide for a step as it stands now: a chosen lineup whose gateway fails needs the gateway fixed, not a new lineup. */
-export function guideFor(id: SetupStepId, state: 'done' | 'attention' | 'pending', gateway: GatewayHealth | null | undefined): StepGuide {
-  const fix = id === 'seats' && state === 'attention' && gateway ? gatewayFix(gateway) : null
-  return fix ? { instruction: fix.title, why: fix.why, checked: true } : STEP_GUIDE[id]
+/**
+ * The guide for a step as it stands now: a chosen lineup whose gateway fails
+ * needs the gateway fixed, not a new lineup, and one whose seats wait on a
+ * sign-in needs the sign-in.
+ */
+export function guideFor(step: Pick<SetupStep, 'id' | 'state' | 'fix'>, gateway: GatewayHealth | null | undefined): StepGuide {
+  const fix = step.id === 'seats' && step.state === 'attention' ? ((gateway ? gatewayFix(gateway) : null) ?? step.fix) : null
+  return fix ? { instruction: fix.title, why: fix.why, checked: true } : STEP_GUIDE[step.id]
 }

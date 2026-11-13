@@ -5,6 +5,7 @@
 // store's, the same one Home leads with.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { signInsWanted } from '../settings/adapters'
 import { useAppsStore } from '../stores/apps'
 import { useRunsStore } from '../stores/runs'
 import { useSystemStore } from '../stores/system'
@@ -33,12 +34,19 @@ const tick = ref<'' | 'up' | 'down'>('')
 watch(count, (n, o) => (tick.value = n > o ? 'up' : 'down'))
 const known = computed(() => waiting.status === 'ready')
 const system = useSystemStore()
-// With nothing waiting from the machines, a server with no seated models still
-// waits on you: nothing can run until setup is done. Read from the summary the
-// side nav already loads.
+// With nothing waiting from the machines, a server with no seated models, or
+// seats on a sign-in nobody holds, still waits on you: nothing runs whole until
+// setup is done. Read from the summary the side nav already loads.
+const signIn = computed(() => signInsWanted(system.lineup?.roles.map((r) => r.route) ?? [], system.subscriptions)[0] ?? null)
 const setupWaits = computed(() => {
   const read = system.status === 'ready' || system.summaryStatus === 'ready'
-  return read && !count.value && (!system.lineup || system.health?.gateway.state === 'unreachable')
+  return read && !count.value && (!system.lineup || system.health?.gateway.state === 'unreachable' || !!signIn.value)
+})
+const setupLine = computed(() => {
+  if (!system.lineup) return 'nothing can run yet: no models are seated.'
+  if (system.health?.gateway.state === 'unreachable') return 'nothing can run yet: the model gateway does not answer.'
+  const n = signIn.value?.seats ?? 0
+  return `${n} ${n === 1 ? 'seat waits' : 'seats wait'} on your ${signIn.value?.name} sign-in, and a panel short of seats stops.`
 })
 const atWork = computed(() => [
   ...runs.active.map((r) => ({ id: r.runId, title: r.title, since: r.startedAt, to: { name: 'run', params: { runId: r.runId } } })),
@@ -125,8 +133,7 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
           </ol>
           <p v-else-if="!known" class="none">Checking what waits on you.</p>
           <p v-else-if="setupWaits" class="none">
-            No machine is waiting on a decision, but nothing can run yet:
-            {{ system.lineup ? 'the model gateway does not answer.' : 'no models are seated.' }}
+            No machine is waiting on a decision, but {{ setupLine }}
           </p>
           <p v-else class="none">Nothing waits on you. When a machine needs your decision, it shows here first.</p>
           <RouterLink v-if="setupWaits" to="/setup" class="all">Open the setup guide <PIcon name="right" :size="14" /></RouterLink>

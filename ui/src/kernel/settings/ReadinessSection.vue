@@ -10,7 +10,7 @@ import PDecision from '../ui/PDecision.vue'
 import PStatus from '../ui/PStatus.vue'
 import PWorking from '../ui/PWorking.vue'
 import { formatWhen } from '../ui/status'
-import { lineupNodes, modelName, subscriptionFor, whereOfRole, WHERE_LABEL } from './adapters'
+import { lineupNodes, modelName, signInsWanted, subscriptionFor, whereOfRole, WHERE_LABEL } from './adapters'
 import { GATEWAY_LABEL, gatewayFix, gatewaySays, gatewayWhere } from './gateway'
 import SettingsGroup from './SettingsGroup.vue'
 import SettingsHead from './SettingsHead.vue'
@@ -37,17 +37,7 @@ const nodes = computed(() => lineupNodes(system.lineup))
 const gatewaySeats = computed(() => !system.lineup || system.lineup.roles.some((r) => whereOfRole(r) !== 'cloud'))
 
 // Cloud sign-ins the lineup routes seats through but nobody has signed in to.
-const missingSignIns = computed(() => {
-  const out = new Map<string, { name: string; seats: number }>()
-  for (const r of system.lineup?.roles ?? []) {
-    const sub = subscriptionFor(r.route, system.subscriptions)
-    if (!sub || sub.loggedIn) continue
-    const m = out.get(sub.provider) ?? { name: sub.name, seats: 0 }
-    m.seats += 1
-    out.set(sub.provider, m)
-  }
-  return [...out.values()]
-})
+const missingSignIns = computed(() => signInsWanted(system.lineup?.roles.map((r) => r.route) ?? [], system.subscriptions))
 
 const checks = computed<Check[]>(() => {
   const g = gateway.value

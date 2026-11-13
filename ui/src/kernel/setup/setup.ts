@@ -1,6 +1,6 @@
 // Pure state derivation and persistence for first-run setup (/setup) and the
 // embeddable SetupChecklist card. Contains zero domain vocabulary (rule 2).
-import { groupLineupRoles, modelName, seatDiversityNotice, type Lineup, type Subscription, type SystemHealth } from '../settings/adapters'
+import { groupLineupRoles, modelName, seatDiversityNotice, signInsWanted, type Lineup, type Subscription, type SystemHealth } from '../settings/adapters'
 import type { AppRegistry } from '../shell/registry'
 
 export type SetupStepId = 'models' | 'seats' | 'program' | 'documents'
@@ -17,6 +17,8 @@ export interface SetupStep {
   actionTo: string
   secondaryLabel?: string
   secondaryTo?: string
+  /** What the step needs from you when it is not the usual thing, as a title and why. */
+  fix?: { title: string; why: string }
 }
 
 export interface SetupInputs {
@@ -166,7 +168,15 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
   // Cloud seats run on their subscription; only the others need the gateway to answer.
   const gatewaySeats = (input.lineup?.roles ?? []).filter((r) => r.locality !== 'cloud').length
   const gatewayStops = gwState === 'unreachable' && gatewaySeats > 0
-  const seatsReady = !!input.lineup && input.lineup.roles.length > 0 && !gatewayStops
+  // Seats on a cloud sign-in nobody holds fail their turns, and a panel short of its quorum stops.
+  const [signIn] = signInsWanted((input.lineup?.roles ?? []).map((r) => r.route), input.subscriptions)
+  const signInFix = !gatewayStops && signIn
+    ? {
+        title: `Sign in to ${signIn.name}`,
+        why: `${signIn.seats} ${signIn.seats === 1 ? 'seat runs' : 'seats run'} on its models. Without the sign-in ${signIn.seats === 1 ? 'that seat fails' : 'they fail'}, and a panel short of seats stops.`,
+      }
+    : undefined
+  const seatsReady = !!input.lineup && input.lineup.roles.length > 0 && !gatewayStops && !signIn
   const diversity = seatDiversityNotice(seats)
 
   const seatsStep: SetupStep = {
@@ -176,13 +186,15 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
     state: seatsReady ? 'done' : input.lineup ? 'attention' : 'pending',
     summary: input.lineup
       ? `${input.lineup.name}: ${seats.length} panel ${seats.length === 1 ? 'seat' : 'seats'}, ${writers.length} ${writers.length === 1 ? 'writer' : 'writers'}, ${reading.length} reading` +
-        (gatewayStops ? `. ${gatewaySeats} ${gatewaySeats === 1 ? 'seat needs' : 'seats need'} the gateway, and it does not answer.` : '')
+        (gatewayStops ? `. ${gatewaySeats} ${gatewaySeats === 1 ? 'seat needs' : 'seats need'} the gateway, and it does not answer.` : '') +
+        (signInFix && signIn ? `. ${signIn.seats} ${signIn.seats === 1 ? 'seat waits' : 'seats wait'} on your ${signIn.name} sign-in.` : '')
       : 'No lineup in use yet.',
     detail: input.lineup
       ? (diversity ?? (seats.length ? `Panel models: ${[...new Set(seats.map((s) => modelName(s.route)))].join(', ')}.` : null))
       : 'The server reads a lineup file from your data folder when it starts.',
-    actionLabel: seatsReady ? 'Inspect seats' : input.lineup ? 'Open models' : 'Put a lineup in use',
-    actionTo: '/settings/models',
+    actionLabel: seatsReady ? 'Inspect seats' : signInFix ? 'Open subscriptions' : input.lineup ? 'Open models' : 'Put a lineup in use',
+    actionTo: signInFix ? '/settings/subscriptions' : '/settings/models',
+    fix: signInFix,
   }
 
   const programDone = input.completedSteps.has('program') || input.runCount > 0

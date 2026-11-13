@@ -50,7 +50,7 @@ const steps = computed(() =>
 const doneCount = computed(() => steps.value.filter((s) => s.state === 'done').length)
 const nextStep = computed<SetupStep | null>(() => steps.value.find((s) => s.state !== 'done') ?? null)
 const lead = computed(() =>
-  nextStep.value ? guideFor(nextStep.value.id, nextStep.value.state, system.health?.gateway) : null,
+  nextStep.value ? guideFor(nextStep.value, system.health?.gateway) : null,
 )
 const gatewayLead = computed(() => !!nextStep.value && lead.value !== STEP_GUIDE[nextStep.value.id])
 // No lineup yet: the steps happen in a terminal, so the lead shows them and then asks to check again.

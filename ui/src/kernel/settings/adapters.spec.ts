@@ -5,6 +5,7 @@ import {
   lineupNodes,
   roleLabel,
   seatDiversityNotice,
+  signInsWanted,
   subscriptionFor,
   type LineupRole,
   type Subscription,
@@ -91,6 +92,13 @@ describe('where a model runs', () => {
     expect(subscriptionFor('claude/sonnet', subs)?.provider).toBe('claude_code')
     expect(subscriptionFor('codex/gpt', subs)?.provider).toBe('openai_codex')
     expect(subscriptionFor('edge/qwen', subs)).toBeNull()
+  })
+
+  it('counts the seats that wait on a sign-in nobody holds', () => {
+    const subs = [sub('openai_codex', null), { ...sub('claude_code', 'claude/'), loggedIn: true }]
+    expect(signInsWanted(['codex/gpt', 'edge/qwen', 'codex/gpt', 'claude/sonnet'], subs)).toEqual([
+      { provider: 'openai_codex', name: 'openai_codex', seats: 2 },
+    ])
   })
 })
 

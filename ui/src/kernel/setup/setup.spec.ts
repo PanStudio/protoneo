@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AppRegistry } from '../shell/registry'
 import { deriveSetupSteps, discoverAppRoutes, isNothingConfigured, setupNeedsChecklist } from './setup'
+import { guideFor } from './guide'
 
 const fakeApps: AppRegistry = [
   {
@@ -118,5 +119,22 @@ describe('first-run setup state', () => {
     const mixed = deriveSetupSteps({ ...base, lineup: { name: 'mix', roles: [seat('panel.a', 'claude/sonnet', 'cloud'), seat('reader', 'box/q', 'lan')] } })
     expect(mixed[1]!.state).toBe('attention')
     expect(mixed[1]!.summary).toContain('1 seat needs the gateway, and it does not answer.')
+  })
+
+  it('holds the seats step until a seat on a cloud sign-in nobody holds can run', () => {
+    const codex = {
+      provider: 'openai_codex', name: 'ChatGPT subscription (Codex)', loggedIn: false, account: null, plan: null, expiresAt: null,
+      legacy: false, enabled: true, experimental: false, hint: null, loginCommand: null, routePrefix: null,
+    }
+    const seat = (role: string, route: string) => ({ role, modelKey: role, route, node: route.split('/')[0]!, family: 'f', contextWindow: null, thinking: false, locality: route.startsWith('codex') ? 'cloud' : 'lan' })
+    const [, seats] = deriveSetupSteps({
+      health: { status: 'ok', version: '0.3.0', gateway: { state: 'ok', detail: null } },
+      lineup: { name: 'mix', roles: [seat('panel.a', 'box/q'), seat('panel.skeptic', 'codex/gpt')] },
+      subscriptions: [codex],
+      catalogCount: 1, sourceCount: 0, runCount: 0, completedSteps: new Set<never>(), apps: fakeApps,
+    })
+    expect(seats!.state).toBe('attention')
+    expect(seats!.actionTo).toBe('/settings/subscriptions')
+    expect(guideFor(seats!, null).instruction).toBe('Sign in to ChatGPT subscription (Codex)')
   })
 })

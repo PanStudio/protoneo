@@ -6,7 +6,7 @@ import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import type { Casting, Seat } from '../api'
 import { seatPlaces } from './estimate'
 
-const props = defineProps<{ casting: Casting | null; error: string | null; loading: boolean; aiNote?: string | null }>()
+const props = defineProps<{ casting: Casting | null; error: string | null; loading: boolean; aiNote?: string | null; signing?: Seat[] }>()
 
 const places = computed(() => seatPlaces(props.casting))
 const order = computed(() => new Map(props.casting?.seats.map((s, i) => [s.roleId, i]) ?? []))
@@ -38,7 +38,7 @@ function model(seat: Seat): string {
           <li v-for="s in g.seats" :key="s.roleId" class="seat">
             <span class="role pn-who" :style="{ '--who': who(s) }">{{ s.displayRole }}</span>
             <span class="model pn-mono">{{ model(s) }}</span>
-            <span class="node pn-faint">{{ g.id === 'local' ? s.node : s.family || s.node }}{{ s.thinking ? ' · thinking' : '' }}</span>
+            <span class="node pn-faint">{{ g.id === 'local' ? s.node : s.family || s.node }}{{ s.thinking ? ' · thinking' : '' }}<b v-if="signing?.includes(s)" class="sign-in"> · waits on your sign-in</b></span>
           </li>
         </ul>
       </section>
@@ -131,6 +131,11 @@ function model(seat: Seat): string {
   line-height: 1.5;
   color: var(--pn-text-muted);
   max-width: var(--pn-measure);
+}
+
+.sign-in {
+  font-weight: 500;
+  color: var(--pn-warn);
 }
 
 .warn,
