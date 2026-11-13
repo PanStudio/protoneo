@@ -22,6 +22,7 @@ import EventCard from '../record/EventCard.vue'
 import { provideRecord } from '../record/context'
 import PEmpty from '../ui/PEmpty.vue'
 import POwn from '../ui/POwn.vue'
+import PSkeleton from '../ui/PSkeleton.vue'
 import { phaseName, phaseRanges, phasesAhead, speakingNow } from './speaking'
 import StepRail from './StepRail.vue'
 import TurnDetailPanel from './TurnDetailPanel.vue'
@@ -151,6 +152,14 @@ function selectEvent(eventId: string): void {
     <PEmpty v-if="s.status === 'error' && !s.run" title="Could not load this run" tone="bad" :retry="() => s.load()">
       {{ s.error?.message }}
     </PEmpty>
+    <!-- The run lands once, whole: nothing before its record (the page head is still settling),
+         then a held shape until its ledger and the stream's replay are in. -->
+    <div v-else-if="!s.landed" class="landing">
+      <template v-if="s.run">
+        <PSkeleton height="132px" />
+        <PSkeleton :lines="7" />
+      </template>
+    </div>
     <template v-else>
       <RunHead :s="s" :live="live" :controls="controls" :phase-now="phaseNow" :decision="decision" :waiting="waiting" @action="act" @go="go" />
 
@@ -238,6 +247,12 @@ function selectEvent(eventId: string): void {
   flex-direction: column;
   gap: var(--pn-space-5);
   container-type: inline-size;
+}
+
+.landing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-5);
 }
 
 /* The route at the side, your move then the turns in the middle, positions to the right. */
