@@ -15,7 +15,9 @@ import httpx
 import pytest
 import yaml
 
+from protoneo.api.factory import create_app
 from protoneo.core.clock import now_iso
+from protoneo.llm.cache import export_cassette, import_cassette
 from protoneo.llm.testing import Rule, ScriptedLLM
 from protoneo.llm.types import LLMRequest
 from protoneo.policy.generic import GenericPolicy
@@ -122,13 +124,18 @@ def gated(llm: ScriptedLLM, kit: Any) -> Any:
     return kit.Gated(llm, lambda req: False)
 
 
+def _lineup(home: Path) -> None:
+    (home / "lineups").mkdir(parents=True)
+    (home / "lineups" / "reading.yaml").write_text(yaml.safe_dump(LINEUP))
+
+
 @pytest.fixture
 async def ctx(isolated_env: Path, gated: Any) -> AsyncIterator[KernelContext]:
-    (isolated_env / "lineups").mkdir()
-    (isolated_env / "lineups" / "reading.yaml").write_text(yaml.safe_dump(LINEUP))
+    """Captures every model call, as ``protoneo serve`` does by default."""
+    _lineup(isolated_env)
     context = await build_context(
         isolated_env, gated, policies={"generic": GenericPolicy()}, parse_fn=parse,
-        lineup="reading",
+        lineup="reading", llm_cache="capture",
     )  # fmt: skip
     try:
         yield context
@@ -347,14 +354,11 @@ async def test_answers_without_a_listener_and_interrupts_on_close(
     assert final.status == "interrupted" and final.error
 
 
-async def test_run_bound_conversation_cites_record_events(
-    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM, kit: Any
-) -> None:
-    sid = await _source(ctx)
-    other = (await ctx.sources.ingest_text("Another text.", title="Other")).source_id
+async def _bind_run(ctx: KernelContext, kit: Any, sid: str, status: str) -> LedgerRow:
+    """Run ``run_r`` over ``sid`` with one member's stance in its record."""
     run = RunRow(
         run_id="run_r", app="generic", spec=kit.generic_spec(sid), spec_hash="h",
-        status="completed", created_at=now_iso(),
+        status=status, created_at=now_iso(),
     )  # fmt: skip
     event = LedgerRow(
         speaker="p_a", kind="stance", criterion_id="q1", value=3, verification="verified",
@@ -364,6 +368,24 @@ async def test_run_bound_conversation_cites_record_events(
     async with ctx.store.tx() as tx:
         await ctx.store.runs.insert(tx, run)
         [stored] = await ctx.store.ledger.append(tx, "run_r", [event])
+    return stored
+
+
+async def _run_rows(ctx: KernelContext, run_id: str) -> dict[str, list[tuple[Any, ...]]]:
+    """Every row the run owns, to show the reader writes none of them."""
+    rows: dict[str, list[tuple[Any, ...]]] = {}
+    for table in ("runs", "steps", "turns", "ledger", "events"):
+        sql = f"SELECT * FROM {table} WHERE run_id = ?"
+        rows[table] = [tuple(r) for r in await ctx.store.db.fetchall(sql, (run_id,))]
+    return rows
+
+
+async def test_run_bound_conversation_cites_record_events(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM, kit: Any
+) -> None:
+    sid = await _source(ctx)
+    other = (await ctx.sources.ingest_text("Another text.", title="Other")).source_id
+    stored = await _bind_run(ctx, kit, sid, "completed")
     wrong = await api.post(f"/api/v1/sources/{other}/conversations", json={"run_id": "run_r"})
     assert wrong.status_code == 422
     cid = await _conversation(api, sid, run_id="run_r")
@@ -385,3 +407,94 @@ async def test_run_bound_conversation_cites_record_events(
     assert answer["paragraphs"][0]["citations"][0]["status"] == "verified"
     system = llm.calls[-1].messages[0].content
     assert "RECORD" in system and f"{stored.event_id} | p_a (member) | stance q1=3" in system
+
+
+async def test_record_is_read_only_and_reloaded_for_each_question_of_a_live_run(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM, kit: Any
+) -> None:
+    sid = await _source(ctx)
+    first = await _bind_run(ctx, kit, sid, "running")
+    cid = await _conversation(api, sid, run_id="run_r")
+    latency = await _span(ctx, sid, "Latency")
+    cite = {"event_id": first.event_id, "quote": "Batching looks sound"}
+
+    def reply(req: LLMRequest) -> dict[str, Any]:
+        return {
+            "paragraphs": [{
+                "text": "Latency fell by 38 percent, and one member weighed in.",
+                "cites": [{"span_id": latency, "event_id": None,
+                           "quote": "Latency fell by 38 percent"},
+                          {"span_id": None, **cite}],
+            }],
+            "coverage": "answered", "unstated": "",
+        }  # fmt: skip
+
+    _reader(llm, reply)
+    before = await _run_rows(ctx, "run_r")
+    done = (await _ask(api, cid, question="What did the panel think?"))[-1]["exchange"]
+    assert done["answer"]["grounded"] and done["answer"]["record_coverage"] == "all 1 events"
+    on_span, on_event = done["answer"]["paragraphs"][0]["citations"]
+    assert on_span["status"] == "verified" and on_span["event_id"] is None
+    assert on_event == {"span_id": None, "event_id": first.event_id,
+                        "quote": "Batching looks sound", "status": "verified"}  # fmt: skip
+    url = f"/api/v1/conversations/{cid}/exchanges/{done['exchange_id']}"
+    assert (await api.get(url)).json() == done
+    assert await _run_rows(ctx, "run_r") == before
+
+    late = LedgerRow(
+        speaker="p_b", kind="challenge", targets=[first.event_id],
+        verification="not_applicable", text="The flush interval was never varied.",
+    )  # fmt: skip
+    async with ctx.store.tx() as tx:
+        [late] = await ctx.store.ledger.append(tx, "run_r", [late])
+    before = await _run_rows(ctx, "run_r")
+    cite.update(event_id=late.event_id, quote="never varied")
+    again = (await _ask(api, cid, question="Any objection?"))[-1]["exchange"]["answer"]
+    assert again["grounded"] and again["record_coverage"] == "all 2 events"
+    assert again["paragraphs"][0]["citations"][1]["event_id"] == late.event_id
+    assert f"{late.event_id} | p_b (member) | challenge" in llm.calls[-1].messages[0].content
+
+    cite.update(event_id="e99")
+    missing = (await _ask(api, cid, question="And e99?"))[-1]["exchange"]["answer"]
+    assert not missing["grounded"]
+    assert any("event e99 is not in the record" in p for p in missing["problems"])
+    assert await _run_rows(ctx, "run_r") == before
+
+
+async def test_reader_exchanges_replay_offline_from_a_cassette(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM, tmp_path: Path
+) -> None:
+    sid = await _source(ctx)
+    latency = await _span(ctx, sid, "Latency")
+    _reader(llm, _answer(("Batching cut latency by 38 percent.", latency,
+                          "Latency fell by 38 percent with batching")))  # fmt: skip
+    live = await _ask(api, await _conversation(api, sid), question="How much did it help?")
+    cassette = tmp_path / "reader.jsonl.gz"
+    assert await export_cassette(ctx.store, cassette) == llm.count(kind="reader") == 1
+
+    home = tmp_path / "offline"
+    _lineup(home)
+    offline = await build_context(
+        home, None, parse_fn=parse, lineup="reading", db_path=home / "offline.db",
+        llm_cache="replay_strict",
+    )  # fmt: skip
+    try:
+        assert await import_cassette(offline.store, cassette) == 1
+        replayed = await _ask_offline(offline, question="How much did it help?")
+    finally:
+        await offline.close()
+    assert [e["event"] for e in replayed].count("delta") > 1
+    assert replayed[-1]["exchange"]["answer"] == live[-1]["exchange"]["answer"]
+    assert llm.count(kind="reader") == 1
+
+
+async def _ask_offline(ctx: KernelContext, question: str) -> list[dict[str, Any]]:
+    app = create_app(ctx, [], legacy=False, cors_origins=[])
+    async with app.router.lifespan_context(app):
+        headers = {"Authorization": f"Bearer {app.state.token}"}
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test", headers=headers
+        ) as api:
+            sid = await _source(ctx)
+            return await _ask(api, await _conversation(api, sid), question=question)

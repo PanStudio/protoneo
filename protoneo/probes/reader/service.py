@@ -1,7 +1,14 @@
 """Reader: grounded conversations with one source (D-40).
 
 A conversation belongs to a source and may be bound to a run whose record the
-reader can cite. ``ask`` stores the question as an ``answering`` exchange and
+reader can cite read-only; the record is reloaded for every question, so a
+live run's new events become citable. Model calls go through the context's
+gateway, so the LLM cache captures them as it captures runs (``protoneo serve``
+defaults to ``capture``). Their tags carry no run id, so
+``protoneo cassette export`` without a run id carries them and
+``replay_strict`` answers them offline.
+
+``ask`` stores the question as an ``answering`` exchange and
 answers it in a background task, so a client that disconnects does not stop
 the answer: it is stored and can be fetched. A conversation answers one
 question at a time. ``close`` interrupts unfinished answers and stores them
