@@ -646,6 +646,7 @@
         "type": "object"
       },
       "AskRequest": {
+        "additionalProperties": false,
         "description": "A question, optionally about the spans ``span_ids`` and the exact selection ``quote``.",
         "properties": {
           "question": {
@@ -1742,6 +1743,7 @@
         "type": "object"
       },
       "ConversationCreate": {
+        "additionalProperties": false,
         "description": "``run_id`` binds the conversation to that run's record, which the reader may cite.",
         "properties": {
           "run_id": {
@@ -4430,6 +4432,7 @@
         "type": "object"
       },
       "NoteCreate": {
+        "additionalProperties": false,
         "description": "A note on the spans ``span_ids`` (none: the whole source) and an optional exact selection.",
         "properties": {
           "body": {
@@ -4467,6 +4470,7 @@
         "type": "object"
       },
       "NoteUpdate": {
+        "additionalProperties": false,
         "properties": {
           "body": {
             "maxLength": 20000,

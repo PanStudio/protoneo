@@ -105,7 +105,9 @@ async def test_note_refuses_foreign_spans_and_sources(
     assert foreign.status_code == 422 and "s:999" in foreign.json()["detail"]
     assert (await api.get("/api/v1/sources/src_nope/notes")).status_code == 404
     assert (await api.get(url, params={"cursor": "abc"})).status_code == 422
-
+    nested = await api.post(url, json={"anchor": {"span_ids": ["s:1"]}, "body": "x"})
+    assert nested.status_code == 422 and "anchor" in nested.json()["detail"]
+    assert (await api.get(url)).json()["items"] == []
     other = (await ctx.sources.ingest_text("Another text.", title="Other")).source_id
     note = (await api.post(url, json={"body": "mine"})).json()
     moved = await api.patch(f"/api/v1/sources/{other}/notes/{note['note_id']}", json={"body": "y"})

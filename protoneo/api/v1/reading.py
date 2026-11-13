@@ -16,7 +16,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from protoneo.api.v1.schemas import Page, SourceId
 from protoneo.core.errors import NotFound, ValidationFailed
@@ -44,7 +44,13 @@ ConversationId = Annotated[str, Path(description="Conversation id")]
 NoteId = Annotated[str, Path(description="Note id")]
 
 
-class NoteCreate(BaseModel):
+class _Body(BaseModel):
+    """Unknown fields are a 422: a misplaced anchor must not become a whole-source note."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class NoteCreate(_Body):
     """A note on the spans ``span_ids`` (none: the whole source) and an optional exact selection."""
 
     span_ids: list[str] = Field(default=[], max_length=200)
@@ -52,18 +58,18 @@ class NoteCreate(BaseModel):
     body: str = Field(min_length=1, max_length=20000)
 
 
-class NoteUpdate(BaseModel):
+class NoteUpdate(_Body):
     body: str = Field(min_length=1, max_length=20000)
 
 
-class ConversationCreate(BaseModel):
+class ConversationCreate(_Body):
     """``run_id`` binds the conversation to that run's record, which the reader may cite."""
 
     run_id: str | None = None
     title: str | None = Field(default=None, max_length=200)
 
 
-class AskRequest(BaseModel):
+class AskRequest(_Body):
     """A question, optionally about the spans ``span_ids`` and the exact selection ``quote``."""
 
     question: str = Field(min_length=1, max_length=4000)
