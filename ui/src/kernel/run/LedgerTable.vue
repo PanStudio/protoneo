@@ -25,6 +25,15 @@ const rowEls = new Map<string, Element>()
 
 const kinds = computed(() => [...new Set(props.entries.map((e) => e.kind))].sort())
 const speakers = computed(() => [...new Set(props.entries.map((e) => e.speaker))].sort())
+// A filter shows only when it can narrow what is here, or is already set.
+const can = computed(() => ({
+  kind: kinds.value.length > 1 || !!filters.kind,
+  speaker: speakers.value.length > 1 || !!filters.speaker,
+  criterion: new Set(props.entries.map((e) => e.criterionId)).size > 1 || !!filters.criterion,
+  validity: props.entries.some((e) => e.valid === false) || !!filters.validity,
+  verification: new Set(props.entries.map((e) => e.verification)).size > 1 || !!filters.verification,
+  text: props.entries.length > 1 || !!filters.text,
+}))
 
 const rows = computed(() => {
   const text = filters.text.trim().toLowerCase()
@@ -75,31 +84,31 @@ watch(
       <span class="pn-muted count">{{ rows.length }} of {{ entries.length }} events</span>
       <span v-if="flaggedCount > 0" class="pn-badge" data-tone="warn">{{ flaggedCount }} flagged</span>
     </header>
-    <form class="filters" @submit.prevent>
-      <select v-model="filters.kind" class="pn-input" aria-label="Kind">
+    <form v-if="Object.values(can).some(Boolean)" class="filters" @submit.prevent>
+      <select v-if="can.kind" v-model="filters.kind" class="pn-input" aria-label="Kind">
         <option value="">All kinds</option>
         <option v-for="k in kinds" :key="k" :value="k">{{ k }}</option>
       </select>
-      <select v-model="filters.speaker" class="pn-input" aria-label="Speaker">
+      <select v-if="can.speaker" v-model="filters.speaker" class="pn-input" aria-label="Speaker">
         <option value="">All speakers</option>
         <option v-for="s in speakers" :key="s" :value="s">{{ roster.label(s) }}</option>
       </select>
-      <select v-model="filters.criterion" class="pn-input" aria-label="Criterion">
+      <select v-if="can.criterion" v-model="filters.criterion" class="pn-input" aria-label="Criterion">
         <option value="">All criteria</option>
         <option v-for="c in criteria" :key="c.criterionId" :value="c.criterionId">{{ c.title }}</option>
       </select>
-      <select v-model="filters.validity" class="pn-input" aria-label="Validity">
+      <select v-if="can.validity" v-model="filters.validity" class="pn-input" aria-label="Validity">
         <option value="">Any validity</option>
         <option value="valid">Valid only</option>
         <option value="invalid">Withdrawn only</option>
       </select>
-      <select v-model="filters.verification" class="pn-input" aria-label="Verification">
+      <select v-if="can.verification" v-model="filters.verification" class="pn-input" aria-label="Verification">
         <option value="">Any verification</option>
         <option value="flagged">Flagged</option>
         <option value="verified">Verified</option>
         <option value="not_applicable">Not applicable</option>
       </select>
-      <input v-model="filters.text" class="pn-input search" type="search" placeholder="Search text or event id" aria-label="Search" />
+      <input v-if="can.text" v-model="filters.text" class="pn-input search" type="search" placeholder="Search text or event id" aria-label="Search" />
     </form>
 
     <PEmpty v-if="entries.length === 0 && ended" title="No ledger events">
@@ -129,21 +138,21 @@ watch(
               :class="{ marked: e.eventId === highlight, invalid: e.valid === false, open: open.has(e.eventId) }"
               @click="toggle(e.eventId)"
             >
-              <td data-label="Event" class="mono">
+              <td data-label="Event" class="mono pn-cell-meta">
                 <button type="button" class="expand" :aria-expanded="open.has(e.eventId)" :aria-label="`Event ${e.eventId}, show details`" @click.stop="toggle(e.eventId)">{{ e.eventId }}</button>
               </td>
-              <td data-label="Speaker">
+              <td data-label="Speaker" class="pn-cell-meta">
                 <span class="pn-who" :style="{ '--who': roster.color(e.speaker) }" :title="roster.label(e.speaker)">{{ roster.short(e.speaker) }}</span>
               </td>
-              <td data-label="Kind">{{ e.kind }}</td>
-              <td data-label="Criterion" class="crit">
+              <td data-label="Kind" class="pn-cell-meta">{{ e.kind }}</td>
+              <td data-label="Criterion" :class="['crit pn-cell-meta', { 'pn-cell-empty': !e.criterionId }]">
                 <template v-if="e.criterionId">{{ criteria.find((c) => c.criterionId === e.criterionId)?.title ?? e.criterionId }}<template v-if="e.value !== null">: {{ formatValue(e.value) }}</template></template>
                 <span v-else class="pn-faint">–</span>
               </td>
-              <td data-label="Text" class="text">
+              <td data-label="Text" class="text pn-cell-bare">
                 <span class="clamp"><span v-if="e.valid === false" class="withdrawn">Withdrawn · </span>{{ e.text }}</span>
               </td>
-              <td data-label="Evidence" :class="['ev', { empty: e.verification === 'not_applicable' && !e.citations.length }]">
+              <td data-label="Evidence" :class="['ev pn-cell-bare', { empty: e.verification === 'not_applicable' && !e.citations.length }]">
                 <VerifyMark :status="e.verification === 'not_applicable' ? null : e.verification" />
                 <span v-if="e.citations.length > 0" class="cites pn-num">{{ e.citations.length }} cited</span>
               </td>
@@ -339,7 +348,11 @@ watch(
 
 @media (max-width: 600px) {
   .filters .pn-input {
-    flex: 1 1 100%;
+    flex: 1 1 calc(50% - var(--pn-space-2));
+  }
+
+  .filters .search {
+    flex-basis: 100%;
   }
 
   /* Stacked rows keep clear of the card's edge, and a row without evidence prints no empty label. */
