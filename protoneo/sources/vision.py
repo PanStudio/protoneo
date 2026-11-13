@@ -3,9 +3,9 @@
 ``vision_options`` reads the lineup's ``vision`` role into ``IngestOptions.vlm``, so
 the route and prompt version feed the parse options hash. ``describe_crops`` walks
 the crops the parser cut and replaces each placeholder through an injected describer
-(``protoneo.llm.vision``). A crop gets one retry. If every attempted crop fails the
-source fails with ``FigureDescriptionFailed``; if only some fail the source is ready
-with placeholders, and ``meta.vision`` counts them.
+(``protoneo.llm.vision``). A crop gets one retry with twice the token budget. If every
+attempted crop fails the source fails with ``FigureDescriptionFailed``; if only some
+fail the source is ready with placeholders, and ``meta.vision`` counts them.
 
 ``lineup`` and ``llm`` are duck-typed here because this layer may not import the llm
 layer.
@@ -127,16 +127,24 @@ class _Run:
         self.errors: list[str] = []
 
     async def answer(self, prompt: str, png: bytes, kind: str) -> str | None:
-        """The model's answer after up to two tries, or None when both failed."""
+        """The model's answer after up to two tries, or None when both failed.
+
+        The retry gets twice the token budget: at temperature 0 the same budget cuts a
+        figure with many panels off at the same place again.
+        """
+        inference = self.inference
         for attempt in range(1, _ATTEMPTS + 1):
             try:
-                text, usage = await self.describe(self.route, self.inference, prompt, png, kind)
+                text, usage = await self.describe(self.route, inference, prompt, png, kind)
             except Exception as exc:  # noqa: BLE001  (a failed crop must not stop the others)
                 log.warning("%s attempt %d on %s failed: %s", kind, attempt, self.route, exc)
                 if attempt == _ATTEMPTS:
                     self.failed += 1
                     if len(self.errors) < _MAX_ERRORS:
                         self.errors.append(str(exc))
+                inference = self.inference.model_copy(
+                    update={"max_tokens": 2 * self.inference.max_tokens}
+                )
                 continue
             self.usage.update(usage)
             return text

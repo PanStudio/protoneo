@@ -130,6 +130,22 @@ async def test_some_crops_failing_leaves_placeholders_and_a_count(
     assert texts == ["[Figure not described]", "[Figure description] A chart."]
 
 
+async def test_a_crop_cut_off_by_its_token_budget_retries_with_twice_the_budget(
+    store: Store, tmp_path: Path
+) -> None:
+    llm = ScriptedLLM(
+        [
+            Rule(when=lambda r: r.inference.max_tokens == 64, content="Twelve pan",
+                 finish_reason="length"),
+            Rule(when=lambda r: r.inference.max_tokens == 128, content="Twelve panels."),
+        ]
+    )  # fmt: skip
+    service, row = await _ingest(store, tmp_path, _output(1), llm)
+    assert row.status == "ready" and row.meta["undescribed"] == 0
+    texts = [s.text for s in await service.spans(row.source_id) if s.kind == "figure"]
+    assert texts == ["[Figure description] Twelve panels."]
+
+
 async def test_fast_mode_skips_description_but_keeps_spans_and_crops(
     store: Store, tmp_path: Path
 ) -> None:
