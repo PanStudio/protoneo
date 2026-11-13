@@ -50,6 +50,13 @@ export function readingPlace(order: ReadonlyMap<string, number>, spans: readonly
   return first >= 0 ? first - 0.5 : direction === 1 ? -0.5 : spans.length
 }
 
+/** Where the reader's dragged words sit on screen, for a menu beside them; null without any. */
+export function selectionRect(): DOMRect | null {
+  const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null
+  const rect = range?.getBoundingClientRect()
+  return rect && rect.width + rect.height > 0 ? rect : null
+}
+
 export const NOTES_LAYER = 'notes'
 
 export function noteMarks(notes: readonly Note[]): SpanMark[] {

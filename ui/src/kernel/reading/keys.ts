@@ -22,7 +22,7 @@ export const ROOM_KEYS: readonly { keys: string; action: RoomAction; label: stri
   { keys: 'f', action: 'alone', label: 'Read: the page alone' },
   { keys: 'o', action: 'outline', label: 'Open or fold the contents' },
   { keys: '?', action: 'help', label: 'These keys' },
-  { keys: 'Esc', action: 'leave', label: 'Close a menu, leave focus' },
+  { keys: 'Esc', action: 'leave', label: 'Close a menu, leave focus, fold the side pane' },
 ]
 
 const BY_KEY = new Map(ROOM_KEYS.map((k) => [k.keys === 'Esc' ? 'Escape' : k.keys, k.action]))

@@ -23,7 +23,8 @@ import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
 import RoomTabs, { type RoomTab } from './RoomTabs.vue'
 import RoomTools from './RoomTools.vue'
-import { noteMarks, NOTES_LAYER, notesLayerOn, readingPlace, roomGroups, saveNotesLayer, spanPlace, stepHeading, stepMarked, stepObject } from './room'
+import { noteMarks, NOTES_LAYER, notesLayerOn, readingPlace, roomGroups, saveNotesLayer, selectionRect, spanPlace, stepHeading, stepMarked, stepObject } from './room'
+import { useSheet } from './sheet'
 import { useGround } from './ground'
 import type { DefinitionAid } from './types'
 
@@ -81,6 +82,7 @@ const tools = ref<InstanceType<typeof RoomTools> | null>(null)
 const askPanel = ref<{ focus: () => void; step: (direction: 1 | -1) => boolean } | null>(null)
 const notesPanel = ref<{ step: (direction: 1 | -1) => boolean } | null>(null)
 const top = ref<HTMLElement | null>(null)
+const body = ref<HTMLElement | null>(null)
 
 const section = ref<string | null>(null)
 const alone = ref(false)
@@ -95,6 +97,8 @@ const aiTextOn = ref(false)
 let lastObject = -1
 
 const { layout } = useSurfaceLayout(root)
+// A tablet folds the side pane to its row of views until the reader asks for one; a link to a passage or a view asks.
+const sheet = useSheet(layout, tab, () => tab.value !== 'passage' || !!props.focusSpanId)
 // The page keeps a comfortable size; the margin opens only when there is room beside it.
 const docWidth = computed(() => (layout.value === 'tabs' ? 0 : (surface.value?.docWidth ?? 0)))
 // Only a note whose passage has a box on a page can sit in the margin; the rest live in the Notes tab.
@@ -135,6 +139,7 @@ const { unplaced, ground, dismiss, held } = useGround(() => store.value, () => s
 
 function show(id: string): void {
   alone.value = false
+  sheet.show()
   tab.value = id
   surface.value?.showInspectorTab()
 }
@@ -142,12 +147,6 @@ function show(id: string): void {
 function hold(next: PassageSelection | null): void {
   passage.value = next
   menu.value = null
-}
-
-function selectionRect(): DOMRect | null {
-  const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null
-  const rect = range?.getBoundingClientRect()
-  return rect && rect.width + rect.height > 0 ? rect : null
 }
 
 function onSelect(next: PassageSelection): void {
@@ -160,6 +159,7 @@ function onSelect(next: PassageSelection): void {
 }
 
 function onMark(mark: SpanMark): void {
+  sheet.show()
   if (mark.layer === NOTES_LAYER) return openNote(mark.id.slice('note:'.length), false)
   if (mark.quote) showSpan(mark.spanId, mark.quote)
   else hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
@@ -170,6 +170,7 @@ function onMark(mark: SpanMark): void {
 function onSpanOf(entry: { span_id?: string | null; caption_span_id?: string | null } | null): void {
   const spanId = entry ? (entry.span_id ?? entry.caption_span_id ?? null) : null
   if (spanId) hold({ spanIds: [spanId], quote: null, page: pageOf(spanId) })
+  if (entry) sheet.show()
 }
 
 /**
@@ -178,6 +179,7 @@ function onSpanOf(entry: { span_id?: string | null; caption_span_id?: string | n
  * holds them only when the source does, so a quote it lacks is never shown as its text.
  */
 function showSpan(spanId: string, quote: string | null = null): void {
+  sheet.show()
   const take = () => hold({ spanIds: [spanId], quote: held(spanId, quote), page: pageOf(spanId) })
   take()
   if (quote) return void ground(spanId, quote, take)
@@ -272,7 +274,7 @@ useRoomKeys(() => !!root.value?.getClientRects().length, (action) => {
     case 'leave':
       if (menu.value) return void (menu.value = null)
       if (alone.value) return void (alone.value = false)
-      return leaveField(root.value)
+      return leaveField(root.value) || sheet.fold(body.value)
     default: return step(action)
   }
 })
@@ -289,9 +291,7 @@ function load(): void {
   place.reset()
   dismiss()
   hold(null)
-  void notes.value.load()
-  void aids.value.load()
-  void aiText.value.load()
+  for (const s of [notes.value, aids.value, aiText.value]) void s.load()
 }
 // At setup, before anything the parent asks of the room once it is mounted.
 watch(() => props.sourceId, load, { immediate: true })
@@ -317,6 +317,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       :storage-key="storageKey"
       :margin="margin"
       :alone="alone"
+      :peek="sheet.peek.value"
       inspector-label="Notes and Ask"
       @select="onSelect"
       @mark-click="onMark"
@@ -341,19 +342,21 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       </template>
       <template #inspector="{ object, reference }">
         <span ref="top" hidden />
-        <RoomTabs v-model="tab" :groups="groups" />
-        <div v-show="tab === 'passage'">
-          <slot name="passage" :passage="passage">
-            <SourceInspector :selection="passage" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan">
-              <template #empty><PassageHints /></template>
-            </SourceInspector>
-          </slot>
+        <RoomTabs v-model="tab" :groups="groups" :folded="layout === 'stacked' ? sheet.peek.value : null" @open="sheet.show" @toggle="sheet.toggle" />
+        <div v-show="!sheet.peek.value" ref="body" class="sheet-body">
+          <div v-show="tab === 'passage'">
+            <slot name="passage" :passage="passage">
+              <SourceInspector :selection="passage" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan">
+                <template #empty><PassageHints /></template>
+              </SourceInspector>
+            </slot>
+          </div>
+          <NotesPanel v-show="tab === 'notes'" ref="notesPanel" v-model:composing="composing" v-model:active="activeNote" :store="notes" :passage="passage" :order="order" :place-of="placeOf"
+            :run-id="sendable ? runId : null" @span="(id, quote) => (quote ? void ground(id, quote) : surface?.reveal(id))" />
+          <AiTextPanel v-if="tab === 'ai-text'" :store="aiText" :marked="aiTextOn" @span="showSpan" @note="noteOn(null)" @mark="aiTextOn = !aiTextOn" />
+          <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" @note="noteOn" />
+          <div v-for="t in tabs" v-show="tab === t.id" :key="t.id" class="pane"><slot :name="t.id" :passage="passage" /></div>
         </div>
-        <NotesPanel v-show="tab === 'notes'" ref="notesPanel" v-model:composing="composing" v-model:active="activeNote" :store="notes" :passage="passage" :order="order" :place-of="placeOf"
-          :run-id="sendable ? runId : null" @span="(id, quote) => (quote ? void ground(id, quote) : surface?.reveal(id))" />
-        <AiTextPanel v-if="tab === 'ai-text'" :store="aiText" :marked="aiTextOn" @span="showSpan" @note="noteOn(null)" @mark="aiTextOn = !aiTextOn" />
-        <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" @note="noteOn" />
-        <div v-for="t in tabs" v-show="tab === t.id" :key="t.id" class="pane"><slot :name="t.id" :passage="passage" /></div>
       </template>
     </SourceSurface>
     <Teleport to="body">
@@ -393,8 +396,5 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   min-height: 0;
 }
 
-.pane {
-  padding: var(--pn-space-4);
-  min-width: 0;
-}
+.pane { padding: var(--pn-space-4); min-width: 0; }
 </style>
