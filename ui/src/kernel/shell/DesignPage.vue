@@ -264,8 +264,10 @@ const scale = [
   gap: var(--pn-space-4) var(--pn-space-6);
 }
 
+/* Each sample keeps its own width and wraps whole, so none is squeezed into
+   breaking its label. */
 .row > .pn-working {
-  flex: 1 1 260px;
+  flex: 0 1 auto;
 }
 
 .score {
