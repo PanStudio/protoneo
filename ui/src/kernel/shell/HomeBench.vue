@@ -20,7 +20,8 @@ const known = computed(() => runs.status === 'ready' || runs.items.length > 0)
 const count = (states: string[]) => runs.items.filter((r) => states.includes(r.status)).length
 const counts = computed(() => [
   { id: 'done', n: count(['completed']), label: 'finished', to: { name: 'runs', query: { status: 'completed' } } },
-  { id: 'stopped', n: count(['failed', 'interrupted']), label: 'stopped', to: { name: 'runs', query: { status: 'failed' } } },
+  { id: 'stopped', n: count(['failed']), label: 'stopped', to: { name: 'runs', query: { status: 'failed' } } },
+  { id: 'interrupted', n: count(['interrupted']), label: 'interrupted', to: { name: 'runs', query: { status: 'interrupted' } } },
   { id: 'paused', n: count(['paused']), label: 'paused by you', to: { name: 'runs', query: { status: 'paused' } } },
 ])
 
