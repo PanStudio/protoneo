@@ -43,9 +43,9 @@ const cruxes = computed(() => (sourceId.value ? openCruxes(props.run.ledger, pro
 const settled = computed(() => (sourceId.value ? settledCruxes(props.run.ledger, sourceId.value) : []))
 
 const tabs = computed(() => [
-  { id: 'cruxes', label: cruxes.value.length ? `Cruxes ${cruxes.value.length}` : 'Cruxes' },
+  { id: 'cruxes', label: 'Cruxes', count: cruxes.value.length || null },
   { id: 'seats', label: 'Seats' },
-  { id: 'panel', label: 'Ask the panel' },
+  { id: 'panel', label: 'Ask the panel', short: 'Panel' },
 ])
 
 const fresh = reactive(new Set<string>())

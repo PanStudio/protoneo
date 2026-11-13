@@ -4,6 +4,7 @@
 // in hand; the review and the pre-launch page differ only in marks and extra tabs.
 import { computed, ref, shallowRef, watch } from 'vue'
 import ReadingRoom from '../../../kernel/reading/ReadingRoom.vue'
+import type { RoomTab } from '../../../kernel/reading/RoomTabs.vue'
 import type { Roster } from '../../../kernel/run/display'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
 import type { ObjectEntry, ReferenceEntry } from '../../../kernel/source/adapters'
@@ -32,7 +33,7 @@ const props = defineProps<{
   closed?: boolean
   composing?: boolean
   /** Tabs after the room's own, each filled by a slot of the same id. */
-  tabs?: readonly { id: string; label: string }[]
+  tabs?: readonly RoomTab[]
 }>()
 const emit = defineEmits<{
   'toggle-layer': [id: string]
