@@ -50,7 +50,7 @@ onMounted(() => void open())
 
     <div class="browser">
       <div class="browser-head">
-        <strong>{{ current?.path ?? 'Allowed roots' }}</strong>
+        <strong :class="{ path: current?.path }">{{ current?.path ?? 'Allowed roots' }}</strong>
         <PButton v-if="current?.parent" size="sm" variant="ghost" icon="left" @click="open(current.parent!)">Up</PButton>
         <PButton v-else-if="current?.path" size="sm" variant="ghost" icon="left" @click="open()">Roots</PButton>
       </div>
@@ -77,7 +77,8 @@ onMounted(() => void open())
 .path-row input { flex: 1; min-width: 0; font-family: var(--pn-font-mono); font-size: var(--pn-text-sm); }
 .browser { overflow: hidden; border: 1px solid var(--pn-border); border-radius: var(--pn-radius-md); background: var(--pn-surface); min-height: 210px; }
 .browser-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--pn-border); background: var(--pn-bg); }
-.browser-head strong { font: 500 var(--pn-text-sm) var(--pn-font-mono); overflow-wrap: anywhere; }
+.browser-head strong { font: 600 var(--pn-text-sm) var(--pn-font); overflow-wrap: anywhere; }
+.browser-head strong.path { font: 500 var(--pn-text-sm) var(--pn-font-mono); }
 .pad { padding: 16px; }
 .entries { max-height: 310px; overflow: auto; }
 .entry { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; width: 100%; align-items: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 0; border-bottom: 1px solid var(--pn-border); background: transparent; color: var(--pn-text); text-align: left; cursor: pointer; font: inherit; }
