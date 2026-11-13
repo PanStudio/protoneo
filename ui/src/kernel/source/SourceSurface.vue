@@ -51,7 +51,7 @@ const root = ref<HTMLElement | null>(null)
 const docEl = ref<HTMLElement | null>(null)
 const pane = ref<InstanceType<typeof PdfPane> | null>(null)
 const textPane = ref<InstanceType<typeof TextPane> | null>(null)
-const zoom = usePdfZoom()
+const zoom = usePdfZoom(() => props.sourceId)
 
 const focus = ref<string | null>(props.focusSpanId)
 const selection = ref<PassageSelection | null>(null)

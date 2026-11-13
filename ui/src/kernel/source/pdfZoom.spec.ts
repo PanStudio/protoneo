@@ -34,3 +34,18 @@ describe('usePdfZoom', () => {
     expect(zoom.scale.value).toBeCloseTo(1)
   })
 })
+
+describe('a kept zoom', () => {
+  it('reopens a source at the zoom set by hand, and Fit forgets it', () => {
+    localStorage.clear()
+    const first = usePdfZoom(() => 'src_a')
+    first.measure(600, 600)
+    first.key('zoom-in')
+    const again = usePdfZoom(() => 'src_a')
+    again.measure(600, 600)
+    expect([again.scale.value, again.fitted.value]).toEqual([1.25, false])
+    expect(usePdfZoom(() => 'src_b').fitted.value).toBe(true)
+    again.key('fit')
+    expect(usePdfZoom(() => 'src_a').fitted.value).toBe(true)
+  })
+})
