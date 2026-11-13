@@ -31,7 +31,7 @@ test('launch a review, read the report, export it', async ({ page }) => {
   await expect(page.locator('#dec-h')).toBeVisible()
   await expect(page.locator('.grid tbody tr').first()).toBeVisible()
 
-  const quote = page.locator('.ev .q, .notes .q').first()
+  const quote = page.locator('.ev .q .quote, .doc .quotes .quote').first()
   if (await quote.count()) {
     await quote.click()
     await expect(page.locator('.focused[data-span-id]').first()).toBeVisible()
