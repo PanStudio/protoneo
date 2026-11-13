@@ -171,10 +171,10 @@ async function launch(): Promise<void> {
 <template>
   <PPage title="Add papers" :crumbs="[{ label: 'Papers', to: '/review' }]">
     <PEmpty v-if="review.error" title="Could not load programs" tone="bad">{{ review.error.message }}<template #actions><PButton @click="review.loadPrograms()">Reload programs</PButton></template></PEmpty>
-    <div class="launch">
-      <div class="steps">
-        <section class="step">
-          <h2><span class="n">1</span>Program</h2>
+    <div class="pn-flow">
+      <div class="pn-steps">
+        <section class="pn-step">
+          <h2><span class="pn-step-n">1</span>Program</h2>
           <div v-if="program && !choosingProgram" class="chosen-program">
             <div class="col"><b>{{ program.name }}</b><span class="pn-faint">{{ program.criteria }} criteria · {{ program.panel }} seats</span></div>
             <PButton size="sm" @click="choosingProgram = true">Change program</PButton>
@@ -194,8 +194,8 @@ async function launch(): Promise<void> {
           </p>
         </section>
 
-        <section class="step">
-          <h2><span class="n">2</span>Submission</h2>
+        <section class="pn-step">
+          <h2><span class="pn-step-n">2</span>Submission</h2>
           <div class="modes" role="radiogroup" aria-label="Where the submission comes from">
             <label :class="['pn-choice', 'mode', { 'is-selected': mode === 'upload' }]">
               <input v-model="mode" type="radio" value="upload" name="mode" />
@@ -210,8 +210,8 @@ async function launch(): Promise<void> {
           <LibraryPicker v-if="mode === 'library'" v-model="sourceIds" />
         </section>
 
-        <section class="step">
-          <h2><span class="n">3</span>Your role</h2>
+        <section class="pn-step">
+          <h2><span class="pn-step-n">3</span>Your role</h2>
           <div class="roles">
             <label v-for="r in ROLES" :key="r.id" :class="['pn-choice', { 'is-selected': role === r.id }]">
               <input v-model="role" type="radio" :value="r.id" name="role" @change="rolePicked = true" />
@@ -220,8 +220,8 @@ async function launch(): Promise<void> {
           </div>
         </section>
 
-        <section class="step">
-          <h2><span class="n">4</span>Panel</h2>
+        <section class="pn-step">
+          <h2><span class="pn-step-n">4</span>Panel</h2>
           <p v-if="!programId" class="pn-faint">Choose a program to see who will review and on which models.</p>
           <CastingPreview v-else :casting="casting" :error="castingError" :loading="castingLoading" />
           <PanelCount v-model="panels" />
@@ -229,80 +229,16 @@ async function launch(): Promise<void> {
         </section>
       </div>
 
-      <aside class="summary">
-        <LaunchSummary
-          v-model:title="title" :submission="summaryLine" :program="program?.name ?? 'None chosen'" :role="ROLES.find((r) => r.id === role)?.label ?? role"
-          :count="count" :panels="panels" :chair="chairLine" :default-title="defaultTitle" :blocker="blocker" :analysis-hold="analysisHold" :notes="notes" :failure="failure" :launching="launching" @start="start" @skip-analysis="skipAnalysis = true"
-        />
-      </aside>
+      <LaunchSummary
+        v-model:title="title" :submission="summaryLine" :program="program?.name ?? 'None chosen'" :role="ROLES.find((r) => r.id === role)?.label ?? role"
+        :count="count" :panels="panels" :chair="chairLine" :default-title="defaultTitle" :blocker="blocker" :analysis-hold="analysisHold" :notes="notes" :failure="failure" :launching="launching" @start="start" @skip-analysis="skipAnalysis = true"
+      />
     </div>
   </PPage>
 </template>
 
 <style scoped>
-/* Four steps down a numbered spine; your choices ride alongside as a slip. */
-.launch {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 372px;
-  gap: var(--pn-space-7);
-  align-items: start;
-  padding-top: var(--pn-space-3);
-}
-
-.steps {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.step {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-3);
-  padding: 0 0 var(--pn-space-7) 52px;
-}
-
-.step::before {
-  content: '';
-  position: absolute;
-  top: 38px;
-  bottom: 6px;
-  left: 15.5px;
-  width: 1px;
-  background: var(--pn-border);
-}
-
-.step:last-child {
-  padding-bottom: 0;
-}
-
-.step:last-child::before {
-  display: none;
-}
-
-h2 {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
-  font-size: var(--pn-text-lg);
-}
-
-.n {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--pn-text);
-  border-radius: 50%;
-  background: var(--pn-bg);
-  color: var(--pn-text);
-  font: 500 13px var(--pn-font-mono);
-}
-
+/* Four steps down the shared numbered spine (.pn-flow); your choices ride alongside on the slip. */
 .programs,
 .roles,
 .modes {
@@ -334,26 +270,10 @@ h2 {
   color: var(--pn-warn);
 }
 
-.summary {
-  position: sticky;
-  top: var(--pn-space-5);
-}
 .chosen-program { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px var(--pn-space-4); border: 1px solid var(--pn-border); border-radius: var(--pn-radius-md); background: var(--pn-surface); }
 
-@media (max-width: 1000px) {
-  .launch {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .summary {
-    position: static;
-  }
-}
 @media (max-width: 600px) {
   .programs, .roles, .modes { grid-template-columns: minmax(0, 1fr); }
-  .step { padding-left: 0; }
-  .step::before { display: none; }
-  .n { position: static; margin-right: 10px; width: 28px; height: 28px; }
   .chosen-program { flex-wrap: wrap; }
 }
 </style>

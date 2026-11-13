@@ -40,7 +40,7 @@ const label = computed(() => (props.count > 1 ? `Start ${props.count} panels` : 
 </script>
 
 <template>
-  <POwn by="you" label="Your choices" class="card">
+  <POwn by="you" label="Your choices" class="pn-slip">
     <label v-if="defaultTitle !== null" class="f">
       <span>Title</span>
       <input v-model="title" class="pn-input" :placeholder="defaultTitle" />
@@ -75,47 +75,13 @@ const label = computed(() => (props.count > 1 ? `Start ${props.count} panels` : 
 </template>
 
 <style scoped>
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: var(--pn-space-5) var(--pn-space-5) var(--pn-space-5) calc(var(--pn-space-5) + var(--pn-rule-own));
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
-  box-shadow: var(--pn-shadow-sheet);
-  overflow: hidden;
-}
-.card :deep(.body) { display: flex; flex-direction: column; gap: 12px; }
-
+/* The slip itself is the shared .pn-slip. */
 .f {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: var(--pn-text-sm);
   font-weight: 500;
-}
-
-dl {
-  margin: 0;
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  font-size: var(--pn-text-sm);
-}
-
-dt,
-dd {
-  padding: 8px 0;
-  border-top: 1px solid var(--pn-border);
-}
-
-dt {
-  color: var(--pn-text-faint);
-  font-stretch: 92%;
-}
-
-dd {
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 
 .note,
