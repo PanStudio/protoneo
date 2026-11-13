@@ -116,17 +116,17 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="viewer" :class="{ 'with-rail': rail }">
+    <header class="bar">
+      <strong class="title" :title="store.source?.title ?? sourceId">{{ store.source?.title ?? sourceId }}</strong>
+      <span v-if="store.mode === 'pdf' && pages.length" class="muted">{{ pages.length }} {{ pages.length === 1 ? 'page' : 'pages' }}</span>
+      <span v-if="store.mode === 'pdf' && pages.length" class="zoom">
+        <button type="button" class="z" aria-label="Zoom out" @click="zoom(-0.25)">−</button>
+        {{ Math.round(scale * 100) }}%
+        <button type="button" class="z" aria-label="Zoom in" @click="zoom(0.25)">+</button>
+        <button v-if="!fitted" type="button" class="z fitb" @click="fitted = true; fit()">Fit</button>
+      </span>
+    </header>
     <div ref="root" class="doc">
-      <header class="bar">
-        <strong class="title">{{ store.source?.title ?? sourceId }}</strong>
-        <span v-if="store.mode === 'pdf' && pages.length" class="muted">{{ pages.length }} {{ pages.length === 1 ? 'page' : 'pages' }}</span>
-        <span v-if="store.mode === 'pdf' && pages.length" class="zoom">
-          <button type="button" class="z" aria-label="Zoom out" @click="zoom(-0.25)">−</button>
-          {{ Math.round(scale * 100) }}%
-          <button type="button" class="z" aria-label="Zoom in" @click="zoom(0.25)">+</button>
-          <button v-if="!fitted" type="button" class="z fitb" @click="fitted = true; fit()">Fit</button>
-        </span>
-      </header>
       <p v-if="store.status === 'loading'" class="muted">Loading source.</p>
       <p v-else-if="store.status === 'error'" class="error">Could not load the source: {{ store.error?.message }}</p>
       <p v-else-if="store.source && store.source.status !== 'ready'" class="muted">
@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
 .viewer {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--pn-space-4);
+  gap: var(--pn-space-3) var(--pn-space-4);
   align-items: start;
 }
 
@@ -176,14 +176,28 @@ onBeforeUnmount(() => {
   overflow-x: auto;
 }
 
+/* The zoom stays in reach as the pages go by. Whoever holds the viewer names
+   the ground it scrolls over in --viewer-bg. */
 .bar {
+  grid-column: 1 / -1;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: var(--pn-space-3);
+  min-width: 0;
+  padding-block: var(--pn-space-2);
+  border-bottom: 1px solid var(--pn-border);
+  background: var(--viewer-bg, var(--pn-bg));
 }
 
 .title {
-  overflow-wrap: anywhere;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--pn-font-source);
   font-weight: 500;
   font-size: var(--pn-text-md);
