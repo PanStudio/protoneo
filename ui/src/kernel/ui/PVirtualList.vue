@@ -2,7 +2,7 @@
 // Virtualized list and table-body primitive built on @tanstack/vue-virtual.
 // Below `virtualizeAbove` items (or when `disabled`), renders every item directly
 // so short lists keep natural height and responsive stacked tables stay intact.
-import { useMediaQuery } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { computed, ref } from 'vue'
 
@@ -34,8 +34,12 @@ const props = withDefaults(
 
 const scroller = ref<HTMLElement | null>(null)
 const narrow = useMediaQuery('(max-width: 600px)')
+// Paper has no scroll: every row is laid out while printing.
+const printing = ref(false)
+useEventListener(window, 'beforeprint', () => (printing.value = true))
+useEventListener(window, 'afterprint', () => (printing.value = false))
 const active = computed(
-  () => !props.disabled && !(props.mode === 'table' && narrow.value) && props.items.length > props.virtualizeAbove,
+  () => !printing.value && !props.disabled && !(props.mode === 'table' && narrow.value) && props.items.length > props.virtualizeAbove,
 )
 
 const virtualizer = useVirtualizer(

@@ -242,6 +242,34 @@ watch(
   }
 }
 
+/* Paper: every row, and the words get the width. */
+@media print {
+  .scroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .c-id {
+    width: 44px;
+  }
+
+  .c-who {
+    width: 104px;
+  }
+
+  .c-kind {
+    width: 72px;
+  }
+
+  .c-crit {
+    width: 112px;
+  }
+
+  .c-ev {
+    width: 92px;
+  }
+}
+
 .row {
   cursor: pointer;
 }

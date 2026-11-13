@@ -7,6 +7,7 @@ import './shell/theme.css'
 import './shell/layout.css'
 import './shell/materials.css'
 import './ui/controls.css'
+import './shell/print.css'
 import { useThemeStore } from './stores/theme'
 
 // Applies stored theme, density, and scale choices before the first route renders.

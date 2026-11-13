@@ -64,7 +64,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PPage title="Compare papers" :crumbs="[{ label: 'Papers', to: '/review' }]">
+  <PPage class="pn-print-wide" title="Compare papers" :crumbs="[{ label: 'Papers', to: '/review' }]">
     <template #meta>The panel's decisions on every paper under one program, side by side.</template>
     <template #primary>
       <PButton v-if="rows.length" variant="primary" icon="export" :disabled="loading || !!error" @click="csv">Download CSV</PButton>

@@ -1,0 +1,134 @@
+/* Paper. On print every page drops the frame and becomes a sheet: light
+   whatever the theme, white ground, no controls, rows kept whole, tables
+   carrying their heads across pages. Component styles are unlayered, so
+   these overrides need !important even inside the layer. */
+@layer utilities {
+  @page {
+    margin: 14mm 13mm 16mm;
+  }
+
+  /* Wide ledgers go on their side. */
+  @page wide {
+    size: landscape;
+  }
+
+  @media print {
+    :root {
+      color-scheme: light !important;
+      --pn-grain: none;
+      --pn-above: 0px;
+      --pn-shell-gap: 0px;
+      print-color-adjust: exact;
+    }
+
+    html,
+    body,
+    .shell,
+    .main {
+      background: #fff !important;
+    }
+
+    /* A sheet's layout at about 820 px a portrait page, body text near 10 pt. */
+    html {
+      zoom: 0.85;
+    }
+
+    .shell {
+      display: block !important;
+      min-height: 0 !important;
+    }
+
+    .column {
+      display: block !important;
+      padding: 0 !important;
+    }
+
+    .main {
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    /* The frame and everything you can only click. */
+    .shell > .skip,
+    .shell > .sidebar,
+    .shell > .scrim,
+    header.drive,
+    .wire,
+    .pn-toaster,
+    [role='dialog'],
+    .pn-btn,
+    .pn-no-print {
+      display: none !important;
+    }
+
+    /* A filter prints as the words it was set to. */
+    .pn-input {
+      appearance: none !important;
+      height: auto !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      background: none !important;
+      box-shadow: none !important;
+      color: var(--pn-text) !important;
+    }
+
+    .pn-input::placeholder {
+      color: transparent !important;
+    }
+
+    /* An empty search says nothing on paper; a filled one prints its words. */
+    input[type='search']:placeholder-shown,
+    label:has(> input[type='search']:placeholder-shown) {
+      display: none !important;
+    }
+
+    .pn-scroll-x,
+    .pn-virtual-scroller {
+      overflow: visible !important;
+      max-height: none !important;
+    }
+
+    /* Paper cannot hover to show the rest: clamped titles print whole. */
+    * {
+      -webkit-line-clamp: unset !important;
+      line-clamp: none !important;
+    }
+
+    a {
+      color: inherit !important;
+      text-decoration: none !important;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      break-after: avoid;
+    }
+
+    tr,
+    li,
+    figure,
+    blockquote,
+    .pn-card,
+    .pn-decision {
+      break-inside: avoid;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    .pn-print-wide {
+      page: wide;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

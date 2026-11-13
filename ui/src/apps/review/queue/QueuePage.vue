@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PPage title="Papers">
+  <PPage class="pn-print-wide" title="Papers">
     <template #meta>
       <span v-if="overview">{{ papers.length }} paper{{ papers.length === 1 ? '' : 's' }}<template v-if="needsYou"> · {{ needsYou }} need{{ needsYou === 1 ? 's' : '' }} you</template></span>
       <span v-else-if="loading">Counting papers</span>

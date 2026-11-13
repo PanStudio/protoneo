@@ -314,6 +314,25 @@ function selectEvent(eventId: string): void {
   border-left: 2px solid var(--pn-border);
 }
 
+/* Paper: one column, nothing live, nothing scrolled out of sight. */
+@media print {
+  .grid {
+    display: block;
+  }
+
+  .rail,
+  .side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    margin-bottom: var(--pn-space-5);
+  }
+
+  .move {
+    display: none;
+  }
+}
+
 @container (max-width: 1060px) {
   .grid {
     grid-template-columns: 220px minmax(0, 1fr);

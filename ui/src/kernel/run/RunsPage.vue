@@ -105,7 +105,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <PPage title="Runs">
+  <PPage class="pn-print-wide" title="Runs">
     <template #lede>What the machines are doing, what waits on you, and every run before.</template>
     <template v-if="apps.all.length > 1" #actions>
       <select class="pn-input app" :value="appQ" aria-label="Application" @change="pickApp">

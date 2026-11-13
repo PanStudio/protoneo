@@ -76,7 +76,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PPage title="All reviews" :crumbs="[{ label: 'Papers', to: '/review' }]">
+  <PPage class="pn-print-wide" title="All reviews" :crumbs="[{ label: 'Papers', to: '/review' }]">
     <template #meta>
       <span v-if="review.jobs.length">{{ review.jobs.length }} reviews<template v-if="waiting.length"> · {{ waiting.length }} waiting for you</template></span>
       <RouterLink :to="{ name: 'review-compare' }">Compare papers</RouterLink>
