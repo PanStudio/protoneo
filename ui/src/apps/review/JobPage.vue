@@ -92,6 +92,8 @@ function gateAt(stops: { gate: boolean; state: string }[]): { at: number; of: nu
   return at < 0 ? null : { at: at + 1, of: gates.length }
 }
 const next = computed(() => nextAction(stages.value, sheet.value))
+/** On Your review the worksheet's own tally says how many answers are yours; the rail need not say it again. */
+const railStages = computed(() => (tab.value === 'review' ? stages.value.map((s) => (s.id === 'review' ? { ...s, detail: null } : s)) : stages.value))
 const STAGE_TABS: Record<string, string> = { agenda: 'agenda', panel: 'panel', review: 'review', export: 'review', intake: 'paper', read: 'paper', analysis: 'paper' }
 const stageTab = computed(() => (tab.value === 'paper' ? null : (Object.entries(STAGE_TABS).find(([, t]) => t === tab.value)?.[0] ?? null)))
 const activeReport = computed({
@@ -191,7 +193,7 @@ onBeforeUnmount(() => {
       <PButton variant="primary" :icon="next.tab === 'agenda' ? 'right' : 'check'" @click="tab = next.tab">{{ next.label }}</PButton>
     </template>
     <template v-if="job && stages.length" #rail>
-      <PStageRail compact :stages="stages" label="Stages of this paper" :selected="stageTab" @select="tab = STAGE_TABS[$event] ?? 'record'" />
+      <PStageRail compact :stages="railStages" label="Stages of this paper" :selected="stageTab" @select="tab = STAGE_TABS[$event] ?? 'record'" />
     </template>
     <template v-if="job" #tabs>
       <PTabs v-model="tab" label="Review views" :tabs="tabs" />
