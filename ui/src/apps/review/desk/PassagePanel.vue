@@ -3,6 +3,7 @@
 // quote held, what the panel disputes here, the analysis anchored here and any
 // compliance finding. Sections with nothing to say are absent.
 import { computed } from 'vue'
+import PassageHints from '../../../kernel/reading/PassageHints.vue'
 import EventRef from '../../../kernel/record/EventRef.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
@@ -12,7 +13,6 @@ import type { PassageSelection } from '../../../kernel/source/layers'
 import SourceInspector from '../../../kernel/source/SourceInspector.vue'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import PButton from '../../../kernel/ui/PButton.vue'
-import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import { checkLabel } from '../intake/submissions'
 import type { AnalysisNode, PaperAnalysis } from './layers'
@@ -56,7 +56,7 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
 
 <template>
   <div class="passage-panel">
-    <PEmpty v-if="empty" title="Nothing selected" icon="document">Select text on the page, or pick a mark or an item from the list.</PEmpty>
+    <PassageHints v-if="empty" />
 
     <SourceInspector
       v-if="detail"
@@ -68,19 +68,20 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
       :figure-url="figureUrl"
       @span-link="emit('span', $event)"
     />
-    <section v-else-if="quote && !composing" class="head">
-      <blockquote class="quote">“{{ quote }}”</blockquote>
+    <section v-else-if="quote && !composing" class="head pn-own--source">
       <p class="where">
-        <span v-if="page !== null">Page {{ page }}</span>
-        <span v-if="section">{{ section }}</span>
+        <span class="by">Paper</span>
+        <span v-if="page !== null" class="loc">p. {{ page }}</span>
+        <span v-if="section" class="sec">{{ section }}</span>
       </p>
+      <blockquote class="quote">{{ quote }}</blockquote>
     </section>
     <p v-else-if="passage && !composing" class="where">This text sits outside every parsed span.</p>
 
     <div v-if="actions && passage && !composing" class="actions">
-      <PButton @click="emit('compose', 'question', null)">Ask</PButton>
-      <PButton :disabled="closed" @click="emit('compose', 'challenge', soleTarget)">Challenge</PButton>
-      <PButton :disabled="closed" @click="emit('compose', 'note', null)">Note</PButton>
+      <PButton size="sm" icon="chat" @click="emit('compose', 'question', null)">Ask</PButton>
+      <PButton size="sm" :disabled="closed" @click="emit('compose', 'challenge', soleTarget)">Challenge</PButton>
+      <PButton size="sm" :disabled="closed" @click="emit('compose', 'note', null)">Note</PButton>
       <p v-if="closed" class="hint">The run has finished, so you can only ask.</p>
     </div>
     <slot name="composer" />
@@ -97,16 +98,16 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
           </p>
           <p class="text">{{ c.event.text }}</p>
           <p v-if="c.event.valid === false" class="hint">Withdrawn.</p>
-          <PButton v-if="actions && !closed" variant="ghost" @click="emit('compose', 'challenge', c.event)">Challenge</PButton>
+          <PButton v-if="actions && !closed" size="sm" variant="ghost" @click="emit('compose', 'challenge', c.event)">Challenge</PButton>
         </li>
       </ul>
     </section>
 
     <section v-if="facts.cruxes.length" class="block" aria-label="Disagreement">
-      <h3 class="pn-label signal">Disagreement</h3>
+      <h3 class="pn-label"><span class="diamond" aria-hidden="true">◆</span> Disagreement</h3>
       <ul class="list">
         <li v-for="c in facts.cruxes" :key="c.id" class="item crux">
-          <p class="text signal">{{ c.text }}</p>
+          <p class="text">{{ c.text }}</p>
           <ul v-if="c.camps.length" class="camps">
             <li v-for="camp in c.camps" :key="camp.participantId" class="camp">
               <span :style="{ color: who?.color(camp.participantId) }">{{ who?.short(camp.participantId) ?? camp.participantId }}</span>
@@ -155,7 +156,7 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-3);
-  padding: var(--pn-space-3);
+  padding: var(--pn-space-4);
   min-width: 0;
 }
 
@@ -169,24 +170,39 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
   gap: var(--pn-space-1);
 }
 
+/* The passage in hand is the paper's own words: roman serif behind its double hairline. */
 .quote {
   margin: 0;
-  max-height: 16em;
+  max-height: 13.5em;
   overflow-y: auto;
-  font-family: var(--pn-font-read);
-  font-style: italic;
-  font-size: var(--pn-read-size);
-  line-height: var(--pn-read-lead);
+  font-family: var(--pn-font-source);
+  font-size: var(--pn-text-read);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .where {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 2px var(--pn-space-2);
   color: var(--pn-text-faint);
-  font-size: var(--pn-text-sm);
+  font-size: var(--pn-text-xs);
   overflow-wrap: anywhere;
+}
+
+.by {
+  color: var(--pn-text-muted);
+  font-weight: 550;
+  font-stretch: 92%;
+}
+
+.loc {
+  font: 400 12px var(--pn-font-mono);
+}
+
+.sec {
+  flex-basis: 100%;
 }
 
 .actions {
@@ -205,13 +221,14 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
 .block {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-1);
+  gap: var(--pn-space-2);
   padding-top: var(--pn-space-2);
-  border-top: 1px solid var(--pn-border);
 }
 
-.signal {
-  color: var(--pn-signal);
+.block > .pn-label {
+  padding-bottom: var(--pn-space-1);
+  border-bottom: 1px solid var(--pn-border-strong);
+  color: var(--pn-text);
 }
 
 .list {
@@ -229,6 +246,14 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
   align-items: flex-start;
   gap: 4px;
   min-width: 0;
+  padding: var(--pn-space-3);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+}
+
+.item.crux {
+  border-left: 3px solid var(--pn-signal);
 }
 
 .item.gone .text {
@@ -237,8 +262,7 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
 }
 
 .item.active {
-  padding-left: var(--pn-space-2);
-  border-left: 2px solid var(--pn-accent);
+  border-color: var(--pn-accent);
 }
 
 .meta {
@@ -263,6 +287,10 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
   overflow-wrap: anywhere;
+}
+
+.diamond {
+  color: var(--pn-signal);
 }
 
 .camps {

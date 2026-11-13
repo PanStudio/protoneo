@@ -6,6 +6,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
+import PIcon from '../ui/PIcon.vue'
 import ExchangeView from './ExchangeView.vue'
 import NoteEditor from './NoteEditor.vue'
 import type { ReaderStore } from './reader'
@@ -85,7 +86,7 @@ defineExpose({ focus: () => editor.value?.focus(), step })
     <p v-if="store.status === 'loading' || store.status === 'idle'" class="state pn-faint">Loading.</p>
     <PEmpty v-else-if="store.status === 'unavailable'" class="state" title="Asking is not available yet">This server does not answer questions yet.</PEmpty>
     <PEmpty v-else-if="store.status === 'error'" class="state" title="Could not reach the reader" tone="bad">{{ store.error }}</PEmpty>
-    <PEmpty v-else-if="!store.info?.available" class="state" title="No reader is set up">
+    <PEmpty v-else-if="!store.info?.available" class="state" title="No reader is set up" icon="chat">
       Asking needs a model in the reader seat of the lineup.
       <span v-if="store.info?.detail" class="detail pn-faint">{{ store.info.detail }}</span>
       <template #actions><PButton to="/settings/models">Open model settings</PButton></template>
@@ -99,11 +100,8 @@ defineExpose({ focus: () => editor.value?.focus(), step })
             {{ c.title || 'Untitled' }} · {{ c.exchange_count }}
           </option>
         </select>
-        <PButton v-if="store.current" variant="ghost" icon="plus" :disabled="asking" @click="store.startOver()">New</PButton>
+        <PButton v-if="store.current" size="sm" variant="ghost" icon="plus" :disabled="asking" @click="store.startOver()">New</PButton>
       </header>
-      <p class="lede pn-faint">
-        Answers cite the {{ noun() }}, and every quote is checked against it.<template v-if="store.runId"> This conversation may also cite the run's record.</template>
-      </p>
 
       <!-- A long thread moves to a virtualized list once the kernel has one. -->
       <div ref="thread" class="thread">
@@ -123,29 +121,36 @@ defineExpose({ focus: () => editor.value?.focus(), step })
 
       <div v-if="!exchanges.length && !store.live" class="starts">
         <p class="pn-label">Start with</p>
-        <button v-for="s in suggestions" :key="s" type="button" class="start" @click="ask(s)">{{ s }}</button>
+        <button v-for="s in suggestions" :key="s" type="button" class="start" @click="ask(s)">
+          <span>{{ s }}</span><PIcon name="right" :size="14" />
+        </button>
       </div>
 
       <p v-if="store.askError" class="err" role="alert">{{ store.askError }}</p>
 
       <div class="compose">
         <p v-if="anchor" class="about">
-          <span class="pn-faint">About {{ anchor.page === null ? 'the passage' : `p. ${anchor.page}` }}</span>
+          <span class="where">About {{ anchor.page === null ? 'the passage' : `p. ${anchor.page}` }}</span>
           <q v-if="anchor.quote">{{ excerpt(anchor.quote) }}</q>
-          <button type="button" class="drop" :aria-label="`Ask about the whole ${noun()} instead`" @click="detached = true">×</button>
+          <button type="button" class="drop" :aria-label="`Ask about the whole ${noun()} instead`" @click="detached = true"><PIcon name="close" :size="14" /></button>
         </p>
         <NoteEditor
           ref="editor"
           v-model="question"
           verb="Ask"
+          icon="send"
           label="Question"
           :placeholder="`Ask the ${noun()} a question`"
-          :rows="3"
+          :rows="2"
           :max="4000"
           :busy="asking"
+          :cancel="false"
           @submit="ask"
           @cancel="question = ''"
         />
+        <p class="lede">
+          Answers cite the {{ noun() }}, and every quote is checked against it.<template v-if="store.runId"> This conversation may also cite the run's record.</template>
+        </p>
       </div>
       <!-- The end of the content: the composer sticks over the thread, so following scrolls here. -->
       <span ref="tail" aria-hidden="true" />
@@ -173,20 +178,16 @@ defineExpose({ focus: () => editor.value?.focus(), step })
 
 .top {
   display: flex;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-2) var(--pn-space-3) 0;
+  align-items: center;
+  gap: var(--pn-space-1);
+  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-2);
 }
 
 .pick {
   flex: 1;
   min-width: 0;
-}
-
-.lede {
-  margin: 0;
-  padding: var(--pn-space-2) var(--pn-space-3);
-  border-bottom: 1px solid var(--pn-border);
-  font-size: var(--pn-text-sm);
+  border-color: var(--pn-border-control);
+  font-weight: 500;
 }
 
 .thread {
@@ -196,24 +197,30 @@ defineExpose({ focus: () => editor.value?.focus(), step })
 
 /* j and k scroll answers clear of the sticky tabs, and mark the one they moved to. */
 .thread > [data-exchange] {
-  scroll-margin-top: 48px;
+  scroll-margin-top: 96px;
 }
 
 .thread > .current {
-  box-shadow: inset 2px 0 0 var(--pn-text);
+  background: var(--pn-surface-muted);
 }
 
 .starts {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--pn-space-1);
-  padding: var(--pn-space-3);
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-4);
+}
+
+.starts .pn-label {
+  padding-inline: var(--pn-space-1);
 }
 
 .start {
-  min-height: 34px;
-  padding: 6px var(--pn-space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  min-height: var(--pn-control-height-lg);
+  padding: var(--pn-space-2) var(--pn-space-3);
   border: 1px solid var(--pn-border);
   border-radius: var(--pn-radius-md);
   background: var(--pn-surface);
@@ -221,15 +228,28 @@ defineExpose({ focus: () => editor.value?.focus(), step })
   font: 400 var(--pn-text-sm) / 1.35 var(--pn-font);
   text-align: left;
   cursor: pointer;
+  transition: border-color var(--pn-dur-1) var(--pn-ease), box-shadow var(--pn-dur-1) var(--pn-ease);
+}
+
+.start span {
+  flex: 1;
+}
+
+.start :deep(.pn-icon) {
+  color: var(--pn-text-faint);
 }
 
 .start:hover {
-  border-color: var(--pn-border-strong);
-  background: var(--pn-surface-muted);
+  border-color: var(--pn-border-control);
+  box-shadow: var(--pn-shadow-control);
+}
+
+.start:hover :deep(.pn-icon) {
+  color: var(--pn-text);
 }
 
 .err {
-  margin: var(--pn-space-2) var(--pn-space-3);
+  margin: var(--pn-space-2) var(--pn-space-4);
   color: var(--pn-danger);
   font-size: var(--pn-text-sm);
 }
@@ -243,15 +263,32 @@ defineExpose({ focus: () => editor.value?.focus(), step })
   gap: var(--pn-space-2);
   padding: var(--pn-space-3);
   border-top: 1px solid var(--pn-border);
-  background: var(--pn-surface);
+  background: var(--pn-bg);
+}
+
+.lede {
+  margin: 0;
+  padding-inline: var(--pn-space-1);
+  color: var(--pn-text-faint);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .about {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--pn-space-2);
   margin: 0;
-  font-size: var(--pn-text-sm);
+  padding: 2px 2px 2px var(--pn-space-3);
+  border-radius: var(--pn-radius);
+  background: var(--pn-surface-muted);
+  font-size: var(--pn-text-xs);
+}
+
+.where {
+  flex: none;
+  color: var(--pn-text-muted);
+  font-weight: 500;
 }
 
 .about q {
@@ -264,13 +301,21 @@ defineExpose({ focus: () => editor.value?.focus(), step })
 }
 
 .drop {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
   margin-left: auto;
-  width: 32px;
-  height: 32px;
   border: 0;
+  border-radius: var(--pn-radius-sm);
   background: none;
   color: var(--pn-text-muted);
-  font-size: var(--pn-text-md);
   cursor: pointer;
+}
+
+.drop:hover {
+  background: var(--pn-surface);
+  color: var(--pn-text);
 }
 </style>

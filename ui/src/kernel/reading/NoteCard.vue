@@ -52,27 +52,27 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
 </script>
 
 <template>
-  <article class="card" :class="{ active }" :data-note="note.note_id">
+  <article class="card pn-card" :class="{ active }" :data-note="note.note_id">
     <POwn by="you" :label="edited ? 'Yours · edited' : 'Yours'" :meta="where">
+      <template v-if="!editing && !confirming" #actions>
+        <span class="acts">
+          <PButton v-if="sendable" class="send" size="sm" variant="ghost" icon="send" label="Send to the panel" title="Send a copy into the run" @click="emit('send')">Send</PButton>
+          <PButton class="tool" size="sm" variant="ghost" icon="edit" label="Edit" title="Edit" @click="edit" />
+          <PButton class="tool" size="sm" variant="ghost" icon="trash" label="Delete" title="Delete" @click="confirming = true" />
+        </span>
+      </template>
       <button v-if="anchored && note.anchor.quote" type="button" class="quote" title="Show in the document" @click="emit('span', anchored)">
         <POwn by="source" inline>{{ note.anchor.quote }}</POwn>
       </button>
+      <button v-else-if="anchored" type="button" class="quote plain" @click="emit('span', anchored)">Show the passage</button>
       <NoteEditor v-if="editing" v-model="draft" verb="Save" label="Edit note" :busy="busy" autofocus @submit="save" @cancel="editing = false" />
       <ReadingText v-else class="body" :text="note.body" />
     </POwn>
     <p v-if="error" class="err" role="alert">{{ error }}</p>
-    <div v-if="!editing" class="acts">
-      <template v-if="confirming">
-        <span class="ask">Delete this note?</span>
-        <PButton size="sm" variant="ghost" @click="confirming = false">Keep</PButton>
-        <PButton size="sm" variant="danger" :loading="busy" @click="remove">Delete</PButton>
-      </template>
-      <template v-else>
-        <PButton v-if="anchored && !note.anchor.quote" size="sm" variant="ghost" @click="emit('span', anchored)">Show</PButton>
-        <PButton size="sm" variant="ghost" @click="edit">Edit</PButton>
-        <PButton size="sm" variant="ghost" @click="confirming = true">Delete</PButton>
-        <PButton v-if="sendable" class="send" size="sm" variant="ghost" title="Send a copy into the run" @click="emit('send')">Send to the panel</PButton>
-      </template>
+    <div v-if="confirming" class="confirm">
+      <span class="ask">Delete this note?</span>
+      <PButton size="sm" variant="ghost" @click="confirming = false">Keep</PButton>
+      <PButton size="sm" variant="danger" :loading="busy" @click="remove">Delete</PButton>
     </div>
   </article>
 </template>
@@ -81,15 +81,38 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-1);
+  gap: var(--pn-space-2);
   /* Scrolled to by j and k, clear of the inspector's sticky tabs. */
-  scroll-margin-top: 48px;
+  scroll-margin-top: 96px;
   padding: var(--pn-space-3);
-  border-bottom: 1px solid var(--pn-border);
+  transition: border-color var(--pn-dur-1) var(--pn-ease), box-shadow var(--pn-dur-1) var(--pn-ease);
 }
 
 .card.active {
-  background: var(--pn-surface-muted);
+  border-color: var(--pn-border-strong);
+  box-shadow: var(--pn-shadow-sheet);
+}
+
+.acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-block: -4px;
+  opacity: 0.6;
+  transition: opacity var(--pn-dur-1) var(--pn-ease);
+}
+
+.card:hover .acts,
+.card:focus-within .acts,
+.card.active .acts {
+  opacity: 1;
+}
+
+.tool {
+  width: var(--pn-control-height-sm);
+  min-width: 0;
+  padding: 0;
+  justify-content: center;
 }
 
 .quote {
@@ -98,12 +121,13 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
   line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  margin-bottom: var(--pn-space-1);
   padding: 0;
   border: 0;
   background: none;
   color: var(--pn-text-muted);
   font-size: var(--pn-text-md);
-  line-height: 1.45;
+  line-height: 1.4;
   text-align: left;
   cursor: pointer;
 }
@@ -112,16 +136,28 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
   color: var(--pn-text);
 }
 
+.quote.plain {
+  color: var(--pn-accent);
+  font-size: var(--pn-text-xs);
+}
+
+.quote.plain:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .body {
   font-size: var(--pn-text-md);
   line-height: 1.5;
 }
 
-.acts {
+.confirm {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--pn-space-1);
+  padding-top: var(--pn-space-2);
+  border-top: 1px solid var(--pn-border);
 }
 
 .ask {
@@ -133,5 +169,11 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
   margin: 0;
   color: var(--pn-danger);
   font-size: var(--pn-text-sm);
+}
+
+@media (pointer: coarse) {
+  .acts {
+    opacity: 1;
+  }
 }
 </style>

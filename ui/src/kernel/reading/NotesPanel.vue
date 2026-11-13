@@ -2,18 +2,18 @@
 // The reader's notes on this source, in reading order, with the composer for a
 // new one on the passage in hand. Notes are private and never reach a model,
 // unless the reader sends one into the run the room was opened from.
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import { useSourceStore } from '../stores/source'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
+import PIcon from '../ui/PIcon.vue'
 import POwn from '../ui/POwn.vue'
 import NoteCard from './NoteCard.vue'
 import NoteEditor from './NoteEditor.vue'
 import { download, exportName, notesMarkdown } from './export'
 import { problemText, type NotesStore } from './notes'
 import { inReadingOrder } from './room'
-import SendNote from './SendNote.vue'
 import type { Note, Passage } from './types'
 
 const props = defineProps<{
@@ -27,6 +27,8 @@ const props = defineProps<{
   runId?: string | null
 }>()
 const emit = defineEmits<{ span: [spanId: string]; 'update:active': [noteId: string | null] }>()
+// A dialog opened on demand, so it stays out of the room's first load.
+const SendNote = defineAsyncComponent(() => import('./SendNote.vue'))
 const composing = defineModel<boolean>('composing', { default: false })
 const noun = useSourceNoun()
 
@@ -95,16 +97,17 @@ function excerpt(quote: string): string {
 <template>
   <section ref="root" class="notes" aria-label="Your notes">
     <header class="top">
-      <p class="pn-faint lede">{{ runId ? 'Private to you. A note reaches the run only when you send it.' : 'Private to you. Notes are never sent to a model.' }}</p>
-      <PButton v-if="store.notes.length" variant="ghost" icon="export" title="Save your notes as a Markdown file" @click="exportNotes">Export</PButton>
-      <PButton v-if="!composing && store.status === 'ready'" icon="plus" @click="composing = true">New note</PButton>
+      <p class="lede"><PIcon name="lock" :size="14" /><span><b>Private to you.</b> {{ runId ? 'A note reaches the run only when you send it.' : 'Notes are never sent to a model.' }}</span></p>
+      <span class="count">{{ notes.length === 1 ? '1 note' : `${notes.length} notes` }}<template v-if="notes.length > 1">, in reading order</template></span>
+      <PButton v-if="store.notes.length" size="sm" variant="ghost" icon="export" title="Save your notes as a Markdown file" @click="exportNotes">Export</PButton>
+      <PButton v-if="!composing && store.status === 'ready'" size="sm" icon="plus" @click="composing = true">New note</PButton>
     </header>
 
     <div v-if="composing" class="compose">
       <POwn by="you" label="New note" :meta="anchor ? (anchor.page === null ? undefined : `p. ${anchor.page}`) : `whole ${noun()}`">
         <p v-if="anchor?.quote" class="on"><POwn by="source" inline>{{ excerpt(anchor.quote) }}</POwn></p>
-        <p v-else-if="anchor" class="on pn-faint">On the passage in hand.</p>
-        <p v-else class="on pn-faint">On the whole {{ noun() }}. Select text first to note on a passage.</p>
+        <p v-else-if="anchor" class="on plain">On the passage in hand.</p>
+        <p v-else class="on plain">On the whole {{ noun() }}. Select text first to note on a passage.</p>
         <NoteEditor v-model="draft" verb="Save note" label="Note" placeholder="Your note" :busy="busy" autofocus @submit="save" @cancel="composing = false">
           <template v-if="anchor" #extra>
             <PButton size="sm" variant="ghost" @click="anchor = null">Whole {{ noun() }}</PButton>
@@ -120,21 +123,23 @@ function excerpt(quote: string): string {
       {{ store.error }}
       <template #actions><PButton @click="store.load()">Try again</PButton></template>
     </PEmpty>
-    <PEmpty v-else-if="!notes.length && !composing" class="state" title="No notes yet">
-      Select a passage and press N, or start one here.
+    <PEmpty v-else-if="!notes.length && !composing" class="state" title="No notes yet" icon="note">
+      Select a passage and press <kbd>N</kbd>, or start one here. Notes stay in the margin of the page they were written on.
     </PEmpty>
     <!-- A long list moves to a virtualized list once the kernel has one. -->
-    <NoteCard
-      v-for="n in notes"
-      :key="n.note_id"
-      :note="n"
-      :page="n.anchor.span_ids[0] ? pageOf(n.anchor.span_ids[0]) : null"
-      :active="n.note_id === active"
-      :store="store"
-      :sendable="!!runId"
-      @span="(id) => { emit('update:active', n.note_id); emit('span', id) }"
-      @send="sending = n"
-    />
+    <div v-if="notes.length" class="list">
+      <NoteCard
+        v-for="n in notes"
+        :key="n.note_id"
+        :note="n"
+        :page="n.anchor.span_ids[0] ? pageOf(n.anchor.span_ids[0]) : null"
+        :active="n.note_id === active"
+        :store="store"
+        :sendable="!!runId"
+        @span="(id) => { emit('update:active', n.note_id); emit('span', id) }"
+        @send="sending = n"
+      />
+    </div>
     <SendNote
       v-if="sending && runId"
       :open="true"
@@ -155,32 +160,69 @@ function excerpt(quote: string): string {
 
 .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-2) var(--pn-space-3);
-  border-bottom: 1px solid var(--pn-border);
+  justify-content: flex-end;
+  gap: var(--pn-space-1);
+  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-2) var(--pn-space-4);
 }
 
+.count {
+  margin-right: auto;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
+  font-weight: 500;
+}
+
+/* The privacy line sits under the actions, on one line of its own. */
 .lede {
-  flex: 1;
+  order: 1;
+  flex-basis: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pn-space-2);
   margin: 0;
-  font-size: var(--pn-text-sm);
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+  line-height: 1.4;
+}
+
+.lede b {
+  color: var(--pn-text-muted);
+  font-weight: 550;
+}
+
+.lede :deep(.pn-icon) {
+  margin-top: 2px;
 }
 
 .compose {
+  margin: 0 var(--pn-space-3) var(--pn-space-3);
   padding: var(--pn-space-3);
-  border-bottom: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface-muted);
 }
 
 .on {
   margin: 0 0 var(--pn-space-2);
+  color: var(--pn-text-muted);
   font-size: var(--pn-text-md);
-  line-height: 1.45;
+  line-height: 1.4;
+}
+
+.on.plain {
+  font-size: var(--pn-text-sm);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+  padding: 0 var(--pn-space-3) var(--pn-space-4);
 }
 
 .state {
-  margin: var(--pn-space-4) var(--pn-space-3);
+  margin: var(--pn-space-3) var(--pn-space-4);
 }
 
 .err {

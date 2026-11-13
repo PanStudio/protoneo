@@ -5,7 +5,7 @@
 // the margin when the page has room (gutter marks when not), and single keys
 // move through sections, figures, and the notes or answers on show. The room
 // reopens where the reader left off.
-import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import type { ObjectEntry, ReferenceEntry } from '../source/adapters'
 import type { PassageSelection, SourceLayer, SpanMark } from '../source/layers'
@@ -16,18 +16,18 @@ import SourceSurface from '../source/SourceSurface.vue'
 import { useSurfaceLayout } from '../source/surfaceLayout'
 import { useSourceStore } from '../stores/source'
 import PButton from '../ui/PButton.vue'
-import PTabs from '../ui/PTabs.vue'
 import { useAidsStore } from './aids'
 import AskPanel from './AskPanel.vue'
-import KeyHelp from './KeyHelp.vue'
 import { useRoomKeys, type RoomAction } from './keys'
 import NotationList from './NotationList.vue'
 import { useNotesStore } from './notes'
 import NotesMargin from './NotesMargin.vue'
 import NotesPanel from './NotesPanel.vue'
+import PassageHints from './PassageHints.vue'
 import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
 import ReadingProgress from './ReadingProgress.vue'
+import RoomTabs from './RoomTabs.vue'
 import { noteMarks, NOTES_LAYER, notesLayerOn, saveNotesLayer, stepHeading, stepObject } from './room'
 import SelectionMenu from './SelectionMenu.vue'
 import type { DefinitionAid } from './types'
@@ -43,8 +43,10 @@ const props = withDefaults(
     runId?: string | null
     /** App tabs after the room's own, each filled by a slot of the same id. */
     tabs?: readonly { id: string; label: string }[]
+    /** Names the app's row of tabs, beside the room's own row named for the source. */
+    tabsLabel?: string
   }>(),
-  { focusSpanId: null, storageKey: undefined, runId: null, tabs: () => [] },
+  { focusSpanId: null, storageKey: undefined, runId: null, tabs: () => [], tabsLabel: 'Run' },
 )
 const emit = defineEmits<{
   select: [selection: PassageSelection]
@@ -60,6 +62,8 @@ const tab = defineModel<string>('tab', { default: 'passage' })
 const passage = defineModel<PassageSelection | null>('passage', { default: null })
 
 const MARGIN = 232
+// Opened on demand, so it stays out of the room's first load.
+const KeyHelp = defineAsyncComponent(() => import('./KeyHelp.vue'))
 
 const noun = useSourceNoun()
 const store = computed(() => useSourceStore(props.sourceId))
@@ -97,6 +101,7 @@ const order = computed(() => new Map(store.value.spans.map((s, i) => [s.spanId, 
 const pageOf = (spanId: string) => spanById.value.get(spanId)?.locator.page ?? null
 const spanInfo = (id: string, s = spanById.value.get(id)) => (s ? { page: s.locator.page, label: `s:${String(s.seq).padStart(3, '0')}` } : null)
 
+const rowLabel = computed(() => noun().replace(/^./, (c) => c.toUpperCase()))
 const tabList = computed(() => [
   { id: 'passage', label: 'Passage' },
   { id: 'notes', label: 'Notes', count: notes.value.notes.length || null },
@@ -285,10 +290,12 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       </template>
       <template #inspector="{ selection, object, reference }">
         <span ref="top" hidden />
-        <PTabs v-model="tab" class="tabs" :class="{ split: tabs.length }" :tabs="tabList" label="Reading views" />
+        <RoomTabs v-model="tab" :tabs="tabList" :rows="tabs.length ? [rowLabel, tabsLabel] : null" />
         <div v-show="tab === 'passage'">
           <slot name="passage" :passage="passage">
-            <SourceInspector :selection="selection" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan" />
+            <SourceInspector :selection="selection" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan">
+              <template #empty><PassageHints /></template>
+            </SourceInspector>
           </slot>
         </div>
         <NotesPanel
@@ -322,7 +329,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
         @close="menu = null"
       />
     </Teleport>
-    <KeyHelp v-model:open="help" />
+    <KeyHelp v-if="help" v-model:open="help" />
   </div>
 </template>
 
@@ -340,35 +347,6 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
 .surface {
   flex: 1;
   min-height: 0;
-}
-
-.tabs {
-  position: sticky;
-  z-index: 5;
-  top: 0;
-  gap: var(--pn-space-4);
-  padding-inline: var(--pn-space-4);
-  border-bottom: 1px solid var(--pn-border);
-  background: var(--pn-bg);
-}
-
-/* The app's tabs take a row of their own under the room's; six never fit one row. */
-.tabs.split {
-  flex-wrap: wrap;
-  row-gap: 0;
-  overflow: visible;
-}
-
-.tabs.split::before {
-  content: '';
-  order: 1;
-  flex-basis: 100%;
-  height: 1px;
-  background: var(--pn-border);
-}
-
-.tabs.split > :nth-child(n + 4) {
-  order: 2;
 }
 
 .pane {

@@ -150,8 +150,11 @@ function open(c: Citation): void {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-3);
-  padding: var(--pn-space-3);
-  border-bottom: 1px solid var(--pn-border);
+  padding: var(--pn-space-4) var(--pn-space-4) var(--pn-space-4);
+}
+
+.exchange + .exchange {
+  border-top: 1px solid var(--pn-border);
 }
 
 .about {
@@ -166,8 +169,9 @@ function open(c: Citation): void {
 
 .question {
   font-size: var(--pn-text-md);
-  font-weight: 500;
-  line-height: 1.45;
+  font-weight: 550;
+  line-height: 1.4;
+  letter-spacing: -0.006em;
 }
 
 .live {
@@ -189,6 +193,7 @@ function open(c: Citation): void {
 .dot {
   width: 8px;
   height: 8px;
+  border-radius: 2px;
   background: var(--pn-own-panel);
   animation: pulse var(--pn-march) var(--pn-ease) infinite alternate;
 }
@@ -243,7 +248,7 @@ function open(c: Citation): void {
 
 .words {
   font-size: var(--pn-text-md);
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
 .cites {
@@ -253,10 +258,13 @@ function open(c: Citation): void {
 }
 
 .unsaid {
+  margin-top: var(--pn-space-1);
   padding: var(--pn-space-2) var(--pn-space-3);
-  border: 1px solid var(--pn-border-strong);
-  font-size: var(--pn-text-md);
-  line-height: 1.5;
+  border: 1px solid var(--pn-border-control);
+  border-radius: var(--pn-radius);
+  background: var(--pn-surface);
+  font-size: var(--pn-text-sm);
+  line-height: 1.45;
 }
 
 .unsaid strong {
@@ -268,11 +276,20 @@ function open(c: Citation): void {
   border-style: dashed;
 }
 
-.loose-note,
 .unquoted {
   margin: 0;
   color: var(--pn-warn);
   font-size: var(--pn-text-sm);
+}
+
+.loose-note {
+  margin-top: var(--pn-space-2);
+  padding: var(--pn-space-2) var(--pn-space-3);
+  border-radius: var(--pn-radius);
+  background: var(--pn-warn-soft);
+  color: var(--pn-text);
+  font-size: var(--pn-text-sm);
+  line-height: 1.45;
 }
 
 .loose-note p,
@@ -286,15 +303,22 @@ function open(c: Citation): void {
 }
 
 .coverage {
-  margin: 0;
-  font-size: var(--pn-text-sm);
+  margin: var(--pn-space-2) 0 0;
+  font: 400 12px / 1.45 var(--pn-font-mono);
 }
 
 .end {
   display: flex;
   align-items: center;
   gap: var(--pn-space-2);
+  padding: var(--pn-space-2) var(--pn-space-3);
+  border-radius: var(--pn-radius);
+  background: var(--pn-surface-muted);
   font-size: var(--pn-text-sm);
+}
+
+.end.bad {
+  background: var(--pn-danger-soft);
 }
 
 .end p {

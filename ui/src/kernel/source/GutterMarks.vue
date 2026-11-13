@@ -95,6 +95,7 @@ function pick(mark: SpanMark): void {
   place-items: center;
   min-width: 20px;
   height: 20px;
+  border-radius: var(--pn-radius-sm);
 }
 
 .more {
@@ -141,6 +142,10 @@ function pick(mark: SpanMark): void {
   color: var(--pn-text);
   font: 400 var(--pn-text-sm) var(--pn-font);
   cursor: pointer;
+}
+
+.item {
+  border-radius: var(--pn-radius);
 }
 
 .item:hover {

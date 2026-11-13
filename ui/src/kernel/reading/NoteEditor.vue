@@ -13,8 +13,11 @@ const props = withDefaults(
     max?: number
     autofocus?: boolean
     rows?: number
+    /** False where there is nothing to close: the second button then only clears the words. */
+    cancel?: boolean
+    icon?: string
   }>(),
-  { placeholder: '', busy: false, max: 20000, autofocus: false, rows: 4 },
+  { placeholder: '', busy: false, max: 20000, autofocus: false, rows: 4, cancel: true, icon: undefined },
 )
 const emit = defineEmits<{ submit: [text: string]; cancel: [] }>()
 const text = defineModel<string>({ default: '' })
@@ -46,7 +49,7 @@ defineExpose({ focus: () => field.value?.focus() })
     <textarea
       ref="field"
       v-model="text"
-      class="pn-input field"
+      class="field"
       :rows="rows"
       :aria-label="label"
       :placeholder="placeholder"
@@ -54,39 +57,67 @@ defineExpose({ focus: () => field.value?.focus() })
       @keydown="onKey"
     />
     <div class="row">
-      <span class="hint pn-faint">Ctrl+Enter</span>
+      <span class="hint" aria-hidden="true"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
       <slot name="extra" />
-      <PButton variant="ghost" @click="emit('cancel')">Cancel</PButton>
-      <PButton variant="primary" type="submit" :loading="busy" :disabled="!text.trim()">{{ verb }}</PButton>
+      <PButton v-if="cancel || text" size="sm" variant="ghost" @click="emit('cancel')">{{ cancel ? 'Cancel' : 'Clear' }}</PButton>
+      <PButton size="sm" variant="primary" type="submit" :icon="icon" :loading="busy" :disabled="!text.trim()">{{ verb }}</PButton>
     </div>
   </form>
 </template>
 
 <style scoped>
+/* One sheet: the words on top, the keys and the verb along its foot. */
 .editor {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
+  border: 1px solid var(--pn-border-strong);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+  box-shadow: var(--pn-shadow-control);
+  transition: border-color var(--pn-dur-1) var(--pn-ease);
+}
+
+.editor:focus-within {
+  border-color: var(--pn-accent);
+  outline: 2px solid color-mix(in oklch, var(--pn-accent) 28%, transparent);
+  outline-offset: 0;
 }
 
 .field {
   width: 100%;
   min-height: 0;
-  height: auto;
-  padding: var(--pn-space-2);
-  resize: vertical;
+  max-height: 40vh;
+  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-1);
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--pn-text);
+  resize: none;
+  field-sizing: content;
   font: 400 var(--pn-text-md) / 1.5 var(--pn-font);
+}
+
+.field::placeholder {
+  color: var(--pn-text-faint);
 }
 
 .row {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--pn-space-2);
+  gap: var(--pn-space-1);
+  padding: var(--pn-space-1) var(--pn-space-2) var(--pn-space-2) var(--pn-space-3);
 }
 
 .hint {
+  display: inline-flex;
+  gap: 3px;
   margin-right: auto;
-  font: 400 var(--pn-text-xs) var(--pn-font-mono);
+}
+
+@media (pointer: coarse) {
+  .hint {
+    visibility: hidden;
+  }
 }
 </style>

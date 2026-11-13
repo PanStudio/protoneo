@@ -78,7 +78,7 @@ const passageText = computed(() => props.selection?.quote ?? passageSpans.value[
     </template>
 
     <template v-else-if="selection">
-      <blockquote v-if="passageText" class="quote">“{{ passageText }}”</blockquote>
+      <blockquote v-if="passageText" class="quote pn-own--source">{{ passageText }}</blockquote>
       <section class="block">
         <h3 class="pn-label">Spans</h3>
         <p v-if="!passageSpans.length" class="pn-faint hint">This text sits outside every parsed span.</p>
@@ -86,7 +86,9 @@ const passageText = computed(() => props.selection?.quote ?? passageSpans.value[
       </section>
     </template>
 
-    <PEmpty v-else title="Nothing selected" icon="document">Select text on the page, or pick an object or reference from the list.</PEmpty>
+    <slot v-else name="empty">
+      <PEmpty title="Nothing selected" icon="mark">Select text on the page, or pick an object or reference from the list.</PEmpty>
+    </slot>
   </div>
 </template>
 
@@ -95,7 +97,7 @@ const passageText = computed(() => props.selection?.quote ?? passageSpans.value[
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-3);
-  padding: var(--pn-space-3);
+  padding: var(--pn-space-4);
 }
 
 .top {
@@ -106,7 +108,8 @@ const passageText = computed(() => props.selection?.quote ?? passageSpans.value[
 }
 
 h2 {
-  font-size: var(--pn-text-lg);
+  font-size: var(--pn-text-md);
+  font-weight: 600;
 }
 
 .where,
@@ -120,6 +123,7 @@ h2 {
   max-width: 100%;
   background: var(--pn-page-ground);
   border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius);
 }
 
 .caption {
@@ -129,10 +133,11 @@ h2 {
 
 .quote {
   margin: 0;
-  font-family: var(--pn-font-read);
-  font-style: italic;
-  font-size: var(--pn-read-size);
-  line-height: var(--pn-read-lead);
+  max-height: 13.5em;
+  overflow-y: auto;
+  font-family: var(--pn-font-source);
+  font-size: var(--pn-text-read);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 

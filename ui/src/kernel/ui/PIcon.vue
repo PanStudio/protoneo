@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import {
+  ArrowUp,
   BookOpen,
   Check,
   ChevronDown,
@@ -14,6 +15,7 @@ import {
   ExternalLink,
   FileText,
   GitFork,
+  Highlighter,
   History,
   House,
   Info,
@@ -39,6 +41,7 @@ import {
   Square,
   StickyNote,
   Sun,
+  Trash2,
   TriangleAlert,
   Upload,
   X,
@@ -89,6 +92,9 @@ const LUCIDE_BY_NAME: Readonly<Record<string, Component>> = {
   note: StickyNote,
   sliders: SlidersHorizontal,
   external: ExternalLink,
+  trash: Trash2,
+  send: ArrowUp,
+  mark: Highlighter,
 }
 
 const icon = computed(() => LUCIDE_BY_NAME[props.name] ?? LayoutGrid)

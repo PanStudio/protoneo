@@ -128,6 +128,7 @@ defineExpose({ showSpan, showTab })
       :storage-key="STORAGE"
       :run-id="runId ?? null"
       :tabs="tabs ?? []"
+      tabs-label="Panel"
       @mark-click="onMark"
       @object="onObject"
       @reference="onReference"

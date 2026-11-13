@@ -37,6 +37,7 @@ const showHead = computed(() => !props.bare && (props.label !== undefined || pro
     <div v-if="showHead" class="head">
       <span class="who">{{ heading }}</span>
       <span v-if="meta" class="meta">{{ meta }}</span>
+      <span v-if="$slots.actions" class="acts"><slot name="actions" /></span>
     </div>
     <span v-else class="pn-sr-only">{{ heading }}</span>
     <div class="body"><slot /></div>
@@ -58,6 +59,14 @@ const showHead = computed(() => !props.bare && (props.label !== undefined || pro
   column-gap: var(--pn-space-2);
   font-size: var(--pn-label-size);
   line-height: 1.4;
+}
+
+.acts {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 2px;
+  margin-left: auto;
 }
 
 .who {

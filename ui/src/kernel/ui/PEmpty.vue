@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // An empty or failed state in plain words: one sentence of fact (`title`), one
 // of reason (default slot), one action (`actions` slot) and an optional
-// secondary link (`secondary` slot). No placeholder boxes, no large icons.
+// secondary link (`secondary` slot). A neutral state may carry one small icon on
+// a tile; a failure draws the alert. No placeholder boxes, no illustrations.
 import PIcon from './PIcon.vue'
 
 withDefaults(
   defineProps<{
     title: string
-    /** Accepted for v1 callers; only the failure state draws a small alert icon. */
+    /** A registered icon name, drawn on a small tile above a neutral state. */
     icon?: string
     tone?: 'neutral' | 'bad'
   }>(),
@@ -17,6 +18,7 @@ withDefaults(
 
 <template>
   <div :class="['pn-empty', `tone-${tone}`]" :role="tone === 'bad' ? 'alert' : undefined">
+    <span v-if="icon && tone !== 'bad'" class="tile" aria-hidden="true"><PIcon :name="icon" :size="18" /></span>
     <p class="title">
       <PIcon v-if="tone === 'bad'" name="alert" :size="16" class="icon" />{{ title }}
     </p>
@@ -43,6 +45,19 @@ withDefaults(
   border-left: var(--pn-rule-own) solid var(--pn-danger);
   border-radius: var(--pn-radius);
   background: var(--pn-danger-soft);
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: var(--pn-space-2);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+  box-shadow: var(--pn-shadow-control);
+  color: var(--pn-text-muted);
 }
 
 .title {
