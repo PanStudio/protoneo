@@ -88,9 +88,14 @@ export function useWorksheet(jobId: string) {
     }
   }
 
+  // Your answers as a document; the server leaves the panel's drafts out.
+  function documentUrl(format: 'markdown' | 'pdf'): string {
+    return api.url(`${base}/document`, { path, query: { format } })
+  }
+
   onBeforeUnmount(() => {
     if (timer) clearTimeout(timer)
   })
 
-  return { sheet, error, noForm, saving, blocks, revising, load, setField, revise, setForm, exportForm }
+  return { sheet, error, noForm, saving, blocks, revising, load, setField, revise, setForm, exportForm, documentUrl }
 }

@@ -22,6 +22,7 @@ from apps.review.linklings import parse
 from apps.review.orchestrate import program_for_run
 from apps.review.programs import FormField, ReviewForm, ReviewJob
 from apps.review.reports.reviewer_report import REVIEWER_REPORT
+from apps.review.worksheet.document import document_stem, review_markdown
 from apps.review.worksheet.model import (
     CitationView,
     FieldState,
@@ -168,6 +169,14 @@ class Worksheets:
             await self._store.save(tx, job_id, current)
         safe = re.sub(r"[^A-Za-z0-9._-]", "_", filled.submission)[:80]
         return f"{safe}_offline_review.txt", filled.text
+
+    async def document(self, job_id: str) -> tuple[str, str]:
+        """``(file stem, Markdown)`` of the reviewer's own answers, at any stage."""
+        job = await self._jobs.get(job_id)
+        view = self._render(job, await self._panel(job), await self._sheet(job))
+        title = (await self._jobs.submission(job.submission_id)).title or "Untitled paper"
+        text = review_markdown(title, view.fields, when=now_iso()[:10])
+        return document_stem(title, job_id), text
 
     async def revise(self, job_id: str, field_id: str, note: str) -> WorksheetView:
         job = await self._jobs.get(job_id)
