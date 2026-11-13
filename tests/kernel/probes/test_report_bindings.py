@@ -220,6 +220,32 @@ async def test_section_events_and_failed_sections(env: Env) -> None:
     ]  # fmt: skip
 
 
+async def test_sections_are_written_at_once_and_committed_in_order(env: Env) -> None:
+    import asyncio
+
+    generate = env.llm.generate
+    active = peak = 0
+
+    async def overlapping(*args: Any, **kwargs: Any) -> Any:
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        try:
+            await asyncio.sleep(0.01)
+            return await generate(*args, **kwargs)
+        finally:
+            active -= 1
+
+    env.llm.generate = overlapping  # type: ignore[method-assign]
+
+    report = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
+
+    assert peak == 2
+    assert [s.section_id for s in report.sections] == ["summary", "details"]
+    events = await env.store.events.read_after(RUN)
+    assert [e.data.get("section_id") for e in events[:2]] == ["summary", "details"]
+
+
 async def test_cancelled_build_persists_terminal_state(env: Env) -> None:
     import asyncio
 

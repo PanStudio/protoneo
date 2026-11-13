@@ -1,12 +1,12 @@
 """Report builder: audience-specific reports whose numbers come from the record (§10.2, I-10).
 
 ``ReportBuilder.build`` loads a finished run, resolves every binding from the
-ledger and the metrics, then runs one ``write`` turn per section. Each section
-commits in one transaction with its turn row, its prompt and transcript
-artifacts, a new report revision (status ``building``) and a
-``report_section_done`` event. A last revision carries the final status and
-``report_completed``. A failed section stays in the report, marked ``failed``
-with an explanation.
+ledger and the metrics, then runs one ``write`` turn per section, all at once.
+Sections commit in template order, each in one transaction with its turn row,
+its prompt and transcript artifacts, a new report revision (status
+``building``) and a ``report_section_done`` event. A last revision carries the
+final status and ``report_completed``. A failed section stays in the report,
+marked ``failed`` with an explanation.
 
 Writer notes never enter the run ledger. The reports table has no column for
 sections, so each revision stores its template and sections as a JSON
@@ -148,7 +148,7 @@ class ReportBuilder:
         on_event: EventCallback | None = None,
         on_token: TokenCallback | None = None,
     ) -> Report:
-        """Resolve bindings, write every section in order, and return the final revision."""
+        """Resolve bindings, write the sections, and return the final revision."""
         record = await self._record(run_id)
         prev = await self._load(run_id, template.template_id)
         previous = prev[0] if prev is not None else None
@@ -229,27 +229,40 @@ class ReportBuilder:
 
         A section a person edited is always kept. After a ``failed`` or ``partial``
         revision, a section that finished is kept too, so a rebuild resumes the
-        report instead of paying for every section again.
+        report instead of paying for every section again. Sections read only the
+        record, so every section to write is written at once; they are committed in
+        template order, and a build that stops cancels the writes still running.
         """
         previous, protected, structured = prior
         on_event, on_token = sinks
         resume = previous is not None and previous.status in RESUMABLE
+        kept: dict[str, ReportSection] = {}
+        writes: dict[str, asyncio.Task[tuple[ReportSection, TurnOutcome]]] = {}
         for index, sec in enumerate(template.sections):
-            kept = previous.section(sec.section_id) if previous is not None else None
-            outcome: TurnOutcome | None = None
-            keep = kept is not None and (
-                SECTION_PREFIX + sec.section_id in protected or (resume and kept.status == "done")
-            )
-            if kept is not None and keep:
-                section = kept.model_copy(update={"title": sec.title})
+            old = previous.section(sec.section_id) if previous is not None else None
+            if old is not None and (
+                SECTION_PREFIX + sec.section_id in protected or (resume and old.status == "done")
+            ):
+                kept[sec.section_id] = old.model_copy(update={"title": sec.title})
             else:
-                section, outcome = await self._write(
-                    record, template, sec, index, build_no, spans, on_token
+                writes[sec.section_id] = asyncio.create_task(
+                    self._write(record, template, sec, index, build_no, spans, on_token)
                 )
-            sections.append(section)
-            rev = _Revision(template, "building", list(sections), structured, protected)
-            data = _section_event(template, section, index)
-            await self._commit(record, rev, outcome, [(REPORT_SECTION_DONE, data)], on_event)
+        try:
+            for index, sec in enumerate(template.sections):
+                outcome: TurnOutcome | None = None
+                if sec.section_id in kept:
+                    section = kept[sec.section_id]
+                else:
+                    section, outcome = await writes[sec.section_id]
+                sections.append(section)
+                rev = _Revision(template, "building", list(sections), structured, protected)
+                data = _section_event(template, section, index)
+                await self._commit(record, rev, outcome, [(REPORT_SECTION_DONE, data)], on_event)
+        finally:
+            for task in writes.values():
+                task.cancel()
+            await asyncio.gather(*writes.values(), return_exceptions=True)
 
     async def edit(
         self,
