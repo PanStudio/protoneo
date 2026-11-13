@@ -5,7 +5,7 @@
 import { computed } from 'vue'
 import DecisionGrid from '../../../kernel/record/DecisionGrid.vue'
 import type { GridRow } from '../../../kernel/record/grid'
-import { fullLabel, shortLabel } from '../../../kernel/record/label'
+import { besideCell, fullLabel, labelBody, shortLabel } from '../../../kernel/record/label'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 
 const props = defineProps<{ rows: readonly GridRow[]; participants: readonly string[]; editing: boolean; drafts: Readonly<Record<string, unknown>> }>()
@@ -21,7 +21,8 @@ const headLabel = computed(() => {
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
   return String(v)
 })
-const headShort = computed(() => shortLabel(headLabel.value))
+const headShort = computed(() => besideCell(shortLabel(headLabel.value), head.value?.decision?.value))
+const headBody = computed(() => labelBody(headLabel.value))
 /** The lowest and highest score, and the gap as a share of the scale; a yes/no split is the full scale. */
 function range(r: GridRow): { lo: string; hi: string; width: number } | null {
   const all = Object.values(r.values)
@@ -64,7 +65,7 @@ function onInput(row: GridRow, e: Event): void {
         <PScoreCell :value="head.decision?.value ?? null" :min="head.min" :max="head.max" />
         <h2 :class="{ long: headShort.length > 40 }" :title="headLabel">{{ headShort }}</h2>
       </div>
-      <p v-if="headShort !== headLabel" class="full">{{ headLabel }}</p>
+      <p v-if="headBody" class="full">{{ headBody }}</p>
       <p class="sum">
         {{ head.title }}<template v-if="typeof head.decision?.value === 'number'">, {{ head.decision.value }} of {{ head.max }}</template>,
         {{ head.decision?.method || 'no method recorded' }} of {{ participants.length }} panelists. {{ agreement }}

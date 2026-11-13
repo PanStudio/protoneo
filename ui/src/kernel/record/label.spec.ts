@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fullLabel, shortLabel } from './label'
+import { besideCell, fullLabel, labelBody, shortLabel } from './label'
 
 describe('scale label heads', () => {
   it('keeps the head before the first colon', () => {
@@ -10,5 +10,13 @@ describe('scale label heads', () => {
     expect(shortLabel('1.  Needs   work')).toBe('1. Needs work')
     expect(shortLabel(': starts with a colon')).toBe(': starts with a colon')
     expect(fullLabel(' a \n b ')).toBe('a b')
+  })
+
+  it('drops the number a score cell already shows, and keeps the body after the head', () => {
+    expect(besideCell('4. WEAK ACCEPT', 4)).toBe('WEAK ACCEPT')
+    expect(besideCell('4. WEAK ACCEPT', 3)).toBe('4. WEAK ACCEPT')
+    expect(besideCell('2023 results', 2023)).toBe('2023 results')
+    expect(labelBody('4. WEAK ACCEPT: New insights: minor revision.')).toBe('New insights: minor revision.')
+    expect(labelBody('Accept')).toBe('')
   })
 })

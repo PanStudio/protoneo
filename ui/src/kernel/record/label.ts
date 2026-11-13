@@ -14,3 +14,16 @@ export function shortLabel(label: string): string {
   const head = cut > 0 ? full.slice(0, cut).trim() : ''
   return head || full
 }
+
+/** The text after the first colon, or '' when the label has none. */
+export function labelBody(label: string): string {
+  const full = fullLabel(label)
+  const cut = full.indexOf(':')
+  return cut > 0 ? full.slice(cut + 1).trim() : ''
+}
+
+/** The label less a leading "4." when the score cell beside it already shows 4. */
+export function besideCell(label: string, value: unknown): string {
+  const m = /^(\d+(?:\.\d+)?)\s*[.)]\s+/.exec(label)
+  return m && Number(m[1]) === value && label.length > m[0].length ? label.slice(m[0].length) : label
+}
