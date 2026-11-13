@@ -17,7 +17,18 @@ describe('intakeState', () => {
   })
 
   it('reports a failed file even while others parse', () => {
-    expect(intakeState(view(['failed', 'parsing'], false))).toEqual({ kind: 'failed', titles: ['f0'] })
+    expect(intakeState(view(['failed', 'parsing'], false))).toEqual({ kind: 'failed', files: [{ title: 'f0', why: 'The parser stopped without saying why.' }] })
+    const broken = view(['failed'], false)
+    broken.sources[0]!.error = 'PdfReadError: EOF marker not found'
+    expect(intakeState(broken)).toEqual({ kind: 'failed', files: [{ title: 'f0', why: 'EOF marker not found.' }] })
+    broken.sources[0]!.error = 'ConversionError: Input document /tmp/protoneo-submission-p__mh1hl/upload0.pdf is not valid.'
+    expect(intakeState(broken)).toMatchObject({ files: [{ why: 'The file is not a valid document, or it is damaged.' }] })
+    broken.sources[0]!.error = 'OSError: cannot open /tmp/x/y/upload0.pdf'
+    expect(intakeState(broken)).toMatchObject({ files: [{ why: 'Cannot open upload0.pdf.' }] })
+    broken.sources[0]!.error = 'ValueError: tables and/or figures missing'
+    expect(intakeState(broken)).toMatchObject({ files: [{ why: 'Tables and/or figures missing.' }] })
+    broken.sources[0]!.error = '_Interrupted: the server stopped during parsing'
+    expect(intakeState(broken)).toMatchObject({ files: [{ why: 'The server stopped during parsing.' }] })
   })
 
   it('uses completed object counts and does not invent page progress while parsing', () => {

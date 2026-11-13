@@ -121,7 +121,7 @@ onBeforeUnmount(() => generation++)
     <p v-if="view && stale" class="warn">These files were checked against another program. {{ files.length ? `Check them again for ${programName}` : 'Upload them again for this program' }} before you start.</p>
 
     <IntakeProgress v-if="view" v-model:analysis="analysis" :view="view" />
-    <RouterLink v-if="view" class="open-paper" :to="{ name: 'review-submission', params: { submissionId: view.submission.submission_id } }">Open the paper</RouterLink>
+    <RouterLink v-if="view && state?.kind !== 'failed'" class="open-paper" :to="{ name: 'review-submission', params: { submissionId: view.submission.submission_id } }">Open the paper</RouterLink>
 
     <template v-if="view && state">
       <div v-if="state.kind === 'parsing'" class="progress">
@@ -131,9 +131,8 @@ onBeforeUnmount(() => generation++)
         </ul>
       </div>
       <p v-else-if="state.kind === 'failed'" class="bad" role="alert">
-        Could not read {{ state.titles.join(', ') }}.
-        <template v-for="s in view.sources.filter((x) => x.error)" :key="s.source_id"> {{ s.error }}</template>
-        Remove or replace the file and check again.
+        <template v-for="f in state.files" :key="f.title">Could not read {{ f.title }}. {{ f.why }} </template>
+        Remove or replace {{ state.files.length === 1 ? 'the file' : 'those files' }} and check again.
       </p>
       <CompliancePanel v-else-if="view.compliance" :result="view.compliance" :sources="view.sources" />
     </template>

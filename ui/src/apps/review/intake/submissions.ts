@@ -4,6 +4,7 @@ import { defineStore } from 'pinia'
 import type { components } from '../../../kernel/api/schema'
 import type { AiTextReport } from '../../../kernel/reading/types'
 import { useKernelServices } from '../../../kernel/services'
+import { parseTrouble } from '../../../kernel/ui/status'
 import type { PaperAnalysis, SourceRow, SourceStructure } from '../api'
 
 export type SubmissionView = components['schemas']['SubmissionView']
@@ -14,12 +15,12 @@ export type Finding = components['schemas']['Finding']
 const POLL_MS = 1000
 const POLL_LIMIT = 900
 
-export type IntakeState = { kind: 'parsing'; done: number; total: number } | { kind: 'failed'; titles: string[] } | { kind: 'ready' }
+export type IntakeState = { kind: 'parsing'; done: number; total: number } | { kind: 'failed'; files: { title: string; why: string }[] } | { kind: 'ready' }
 
 /** Where an upload stands: still parsing, failed on some file, or ready for the panel. */
 export function intakeState(view: SubmissionView): IntakeState {
   const failed = view.sources.filter((s) => s.status === 'failed')
-  if (failed.length) return { kind: 'failed', titles: failed.map((s) => s.title || s.source_id) }
+  if (failed.length) return { kind: 'failed', files: failed.map((s) => ({ title: s.title || s.source_id, why: parseTrouble(s.error) })) }
   const done = view.sources.filter((s) => s.status === 'ready').length
   if (done < view.sources.length || !view.compliance) return { kind: 'parsing', done, total: view.sources.length }
   return { kind: 'ready' }
@@ -127,7 +128,8 @@ export function intakeCounts(structure: Pick<SourceStructure, 'objects' | 'refer
 /** Why the analysis failed, in plain words: the stage it stopped at and the cause without its exception name. */
 export function analysisFailure(analysis: PaperAnalysis | null, source: SourceRow | null): string | null {
   if (analysis?.status !== 'failed') return null
-  if (source?.status === 'failed') return 'The analysis could not run because the file could not be read.'
+  // The unread file says why on its own, below the rail; a second alert would only repeat it.
+  if (source?.status === 'failed') return null
   const stage = analysis.stages.find((s) => s.status === 'failed')
   const cause = (stage?.detail ?? analysis.error ?? '').replace(/^\w+: (?:[A-Z]\w+: )?/, '')
   const what = stage?.id === 'graph' ? 'The graph could not be built' : 'The claims could not be read'

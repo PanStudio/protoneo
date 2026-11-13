@@ -58,6 +58,7 @@ const restoreId = typeof route.query.submission === 'string' ? route.query.submi
 const program = computed(() => review.programs.find((p) => p.programId === programId.value) ?? null)
 const draft = computed(() => program.value?.status === 'draft')
 const chosen = computed(() => sources.items.filter((s) => sourceIds.value.includes(s.sourceId)))
+const intake = computed(() => (mode.value === 'upload' && submission.value ? intakeState(submission.value) : null))
 const ready = computed(() => !!submission.value && intakeState(submission.value).kind === 'ready' && submission.value.submission.program_id === programId.value)
 const count = computed(() => (mode.value === 'library' ? chosen.value.length : 1))
 
@@ -74,6 +75,7 @@ const signIn = computed(() => castSignIn(casting.value, system.subscriptions))
 const blocker = computed(() => {
   if (!program.value) return 'Choose a program.'
   if (draft.value) return 'This program is a draft. Confirm it on its page before a review can start.'
+  if (intake.value?.kind === 'failed') return `${intake.value.files.map((f) => f.title).join(', ')} could not be read. Replace ${intake.value.files.length === 1 ? 'it' : 'them'}, then check again.`
   if (mode.value === 'upload' && !ready.value) return 'Upload the submission and let the compliance check finish.'
   if (mode.value === 'library' && !chosen.value.length) return 'Choose at least one uploaded source.'
   if (!casting.value) return 'The panel for this program is not available.'
@@ -97,11 +99,7 @@ const chairLine = computed(() => {
 const analysisHold = computed(() => mode.value === 'upload' && ready.value && !skipAnalysis.value && analysisOpen(analysis.value))
 
 // Reading the paper in is machine work, though not a run: the drive bar counts it while this page watches.
-const reading = computed(() => {
-  const s = submission.value
-  if (mode.value !== 'upload' || !s) return null
-  return intakeState(s).kind === 'parsing' || analysisOpen(analysis.value) ? `Reading ${s.submission.title}` : null
-})
+const reading = computed(() => (intake.value?.kind === 'parsing' || (intake.value && analysisOpen(analysis.value)) ? `Reading ${submission.value!.submission.title}` : null))
 let readingSince = ''
 watch(reading, (title) => {
   if (!title) {

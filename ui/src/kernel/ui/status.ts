@@ -57,6 +57,23 @@ export function formatTokens(n: number | null | undefined): string {
   return `${(n / 1_000_000).toFixed(1)}M`
 }
 
+/**
+ * Why a file could not be read, as a sentence. The server stores the parser's
+ * exception as 'ConversionError: Input document /tmp/…/upload0.pdf is not valid.';
+ * the class and the server's temp path are for the log.
+ */
+export function parseTrouble(error: string | null | undefined): string {
+  const said = (error ?? '')
+    .trim()
+    .split(/\r?\n/)[0]!
+    .replace(/^[A-Za-z_][\w.]*:\s+(?=\S)/, '')
+    .replace(/^Input document \S+ is not valid\.?$/i, 'The file is not a valid document, or it is damaged.')
+    .replace(/(?<=^|\s)(?:\/[\w.-]+)+\/([\w.-]+)/g, '$1')
+    .trim()
+  if (!said) return 'The parser stopped without saying why.'
+  return `${said.charAt(0).toUpperCase()}${said.slice(1)}${/[.!?]$/.test(said) ? '' : '.'}`
+}
+
 /** "Today 14:02", "Yesterday", "22 Sep", for list columns. */
 export function formatWhen(iso: string | null | undefined, now: Date = new Date()): string {
   if (!iso) return ''
