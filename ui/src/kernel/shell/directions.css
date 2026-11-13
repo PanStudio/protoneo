@@ -315,6 +315,11 @@
   color: var(--pn-text-faint);
 }
 
+/* The stamp sits on the desk, and B's desk is slate in both schemes. */
+.pn-directions .pn-dir--b .scheme {
+  color: var(--dir-chrome-text);
+}
+
 .pn-directions .foot {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
