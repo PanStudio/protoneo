@@ -7,7 +7,8 @@ One ``Scale`` model covers five kinds:
   with optional ``labels`` (one per level), or labels alone, in which case the
   values are the label strings in their listed order.
 - ``categorical``: one of ``options``. Unordered.
-- ``boolean``: ``True`` or ``False``. Ordered, with ``False`` below ``True``.
+- ``boolean``: ``True`` or ``False``. Ordered, with ``False`` below ``True``. Optional
+  ``labels`` name the two values, the label for ``False`` first.
 - ``text``: any string. Unordered.
 
 ``contains`` checks that a value is on-scale. For ordered kinds, ``normalize``
@@ -108,9 +109,11 @@ class Scale(BaseModel):
         return self._level_value(math.floor(t * (self._level_count() - 1) + 0.5))
 
     def label_for(self, value: ScaleValue) -> str | None:
-        """The display label of an ordinal value, if the scale has labels."""
-        if self.kind != "ordinal" or not self.labels or not self.contains(value):
+        """The display label of an ordinal or boolean value, if the scale has labels."""
+        if self.kind not in ("ordinal", "boolean") or not self.labels or not self.contains(value):
             return None
+        if self.kind == "boolean":
+            return self.labels[int(bool(value))]
         if self.is_label_ordinal:
             return str(value)
         return self.labels[self._level_index(float(value))]
@@ -152,7 +155,13 @@ class Scale(BaseModel):
 
 def _check(scale: Scale) -> list[str]:
     has_range = scale.min is not None or scale.max is not None or scale.step is not None
-    if scale.kind in ("boolean", "text"):
+    if scale.kind == "boolean":
+        if has_range or scale.options:
+            return ["takes no min, max, step or options"]
+        if scale.labels and len(scale.labels) != 2:
+            return [f"{len(scale.labels)} labels for 2 values; give the false label, then the true"]
+        return _check_labels(scale.labels) if scale.labels else []
+    if scale.kind == "text":
         if has_range or scale.labels or scale.options:
             return ["takes no min, max, step, labels or options"]
         return []
@@ -161,9 +170,9 @@ def _check(scale: Scale) -> list[str]:
     if scale.options:
         return ["options apply only to categorical scales"]
     if scale.kind == "numeric":
-        return (
-            ["labels apply only to ordinal scales"] if scale.labels else []
-        ) + _check_range(scale, step_required=False)
+        return (["labels apply only to ordinal scales"] if scale.labels else []) + _check_range(
+            scale, step_required=False
+        )
     if not has_range:
         return _check_labels(scale.labels)
     problems = _check_range(scale, step_required=True)
@@ -181,9 +190,7 @@ def _check_categorical(scale: Scale, has_range: bool) -> list[str]:
         problems.append("takes options only")
     if len(scale.options) < 2:
         problems.append("needs at least two options")
-    if len(set(scale.options)) != len(scale.options) or any(
-        not o for o in scale.options
-    ):
+    if len(set(scale.options)) != len(scale.options) or any(not o for o in scale.options):
         problems.append("options must be unique and non-empty")
     return problems
 

@@ -49,6 +49,8 @@ def _decision_text(item: Mapping[str, Any], spec: RunSpec) -> str:
         label = spec.criterion(str(item.get("criterion_id"))).scale.label_for(value)
     except (NotFound, ValueError):
         label = None
+    if isinstance(value, bool) and label:
+        return label
     return f"{value} ({label})" if label and label != str(value) else str(value)
 
 

@@ -11,11 +11,12 @@ fills ``review_form`` and intake compliance reads the page limit and anonymity.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Sequence
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from protoneo.sdk import Capability, Citation, Criterion, ProtocolSpec
+from protoneo.sdk import Capability, Citation, Criterion, ProtocolSpec, Scale
 
 __all__ = [
     "REPORT_TEMPLATES",
@@ -32,6 +33,7 @@ __all__ = [
     "Submission",
     "VenueProfile",
     "protocol_names",
+    "yes_no_labels",
 ]
 
 ProgramKind = Literal["venue", "self_check", "advisor", "course", "proposal", "internal"]
@@ -170,6 +172,32 @@ class Program(_Model):
             return {k: v for k, v in data.items() if k != "confidentiality"}
         return data
 
+    @model_validator(mode="before")
+    @classmethod
+    def _label_yes_no(cls, data: Any) -> Any:
+        """Programs imported before boolean scales took labels name their values only in
+        the form, so a yes/no decision showed as ``True``; give the scale the form's words."""
+        if not isinstance(data, dict) or not data.get("review_form"):
+            return data
+        try:
+            form = ReviewForm.model_validate(data["review_form"])
+            criteria = [Criterion.model_validate(c) for c in data.get("criteria", [])]
+        except ValueError:
+            return data
+        words = {
+            f.ref: yes_no_labels(f.options, f.values)
+            for f in form.fields
+            if f.source == "criterion" and f.kind == "choice"
+            and sorted(f.values, key=str) == [False, True]
+        }  # fmt: skip
+        labelled = [
+            c.model_copy(update={"scale": Scale(kind="boolean", labels=words[c.criterion_id])})
+            if c.scale.kind == "boolean" and not c.scale.labels and c.criterion_id in words
+            else c
+            for c in criteria
+        ]
+        return data | {"criteria": labelled}
+
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         problems = _unique("criterion_id", [c.criterion_id for c in self.criteria])
@@ -226,6 +254,12 @@ class ReviewJob(_Model):
     role: JobRole
     run_id: str
     created_at: str
+
+
+def yes_no_labels(options: Sequence[str], values: Sequence[Any]) -> list[str]:
+    """The option texts of a yes/no form question as boolean scale labels, false first."""
+    by_value = {bool(v): o for v, o in zip(values, options, strict=True)}
+    return [by_value[False], by_value[True]]
 
 
 def protocol_names(spec: ProtocolSpec | dict[str, Any]) -> set[str]:

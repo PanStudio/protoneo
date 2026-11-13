@@ -16,6 +16,7 @@ from apps.review.manifest import ReviewApp
 from apps.review.orchestrate import build_spec
 from apps.review.policy import ReviewPolicy
 from apps.review.programs.cfp import extract_venue, html_to_text
+from apps.review.programs.models import Program
 from apps.review.programs.store import ProgramStore
 from protoneo.api.factory import create_app
 from protoneo.llm.testing import Rule, ScriptedLLM
@@ -183,6 +184,10 @@ async def test_form_import_is_a_cited_draft_that_launch_refuses(
     assert merit.scale.labels == ["1. REJECT: flawed", "2. MAYBE: fixable", "3. ACCEPT: sound"]
     assert (merit.scale.min, merit.scale.max, merit.decision_rule) == (1, 3, "median")
     assert (artifact.scale.kind, artifact.decision_rule) == ("boolean", "majority")
+    assert artifact.scale.labels == ["No (no measurements)", "Yes (reports measurements)"]
+    legacy = program.model_dump(mode="json")
+    legacy["criteria"][1]["scale"]["labels"] = []
+    assert Program.model_validate(legacy).criteria[1].scale.labels == artifact.scale.labels
     assert program.review_form is not None
     fields = {f.field_id: f for f in program.review_form.fields}
     assert list(fields) == ["strengths", "merit", "expertise", "artifact", "email_me_a_copy"]

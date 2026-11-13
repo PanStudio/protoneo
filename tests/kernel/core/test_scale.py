@@ -47,6 +47,15 @@ def test_boolean() -> None:
     assert s.contains(False) and not s.contains(0)
     assert s.normalize(True) == 1.0
     assert s.denormalize(0.5) is True
+    assert s.label_for(True) is None
+
+
+def test_boolean_labels_name_false_then_true() -> None:
+    s = Scale(kind="boolean", labels=["No (theory only)", "Yes (has results)"])
+    assert s.label_for(False) == "No (theory only)" and s.label_for(True) == "Yes (has results)"
+    assert s.label_for(1) is None
+    with pytest.raises(ValueError, match="3 labels for 2 values"):
+        Scale(kind="boolean", labels=["no", "maybe", "yes"])
 
 
 @pytest.mark.parametrize(

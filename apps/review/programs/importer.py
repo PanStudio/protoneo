@@ -25,7 +25,14 @@ from typing import Any
 from apps.review.linklings import FormQuestion, LinklingsTemplate, parse_linklings, slug
 from apps.review.policy.policy import load_prompt
 from apps.review.programs.cfp import extract_venue
-from apps.review.programs.models import FormField, ImportOrigin, Program, ReviewForm, VenueProfile
+from apps.review.programs.models import (
+    FormField,
+    ImportOrigin,
+    Program,
+    ReviewForm,
+    VenueProfile,
+    yes_no_labels,
+)
 from apps.review.programs.store import ProgramStore
 from protoneo.sdk import (
     ChatMessage,
@@ -363,12 +370,11 @@ def _criterion(q: FormQuestion, m: _Mapping) -> Criterion:
             labels=[label for _, label in ranked],
         )  # fmt: skip
         rule: DecisionRule = "median"
+    elif m.scale == "boolean":
+        scale = Scale(kind="boolean", labels=yes_no_labels(q.options, m.values))
+        rule = "majority"
     else:
-        scale = (
-            Scale(kind="boolean")
-            if m.scale == "boolean"
-            else Scale(kind="categorical", options=list(q.options))
-        )
+        scale = Scale(kind="categorical", options=list(q.options))
         rule = "majority"
     return Criterion(
         criterion_id=slug(q.title), title=q.title, description=m.description,

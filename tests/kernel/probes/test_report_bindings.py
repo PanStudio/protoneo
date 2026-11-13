@@ -26,6 +26,7 @@ RUN = "run_rep"
 DOC = "# Intro\n\nThe cache stores checkpoints every ten minutes.\n\n## Method\n\nWe run.\n"
 QUOTE = "stores checkpoints every ten minutes"
 FIVE = Scale(kind="ordinal", min=1, max=5, step=1, labels=["poor", "weak", "fair", "good", "top"])
+YES_NO = Scale(kind="boolean", labels=["No (no measurements)", "Yes (reports measurements)"])
 
 
 def ai(pid: str, role: str, caps: set[str]) -> ParticipantSpec:
@@ -55,6 +56,7 @@ TEMPLATE = ReportTemplate(
     ],
     bindings=[
         FieldBinding(field="decisions.overall", source="decision", ref="overall"),
+        FieldBinding(field="decisions.artifact", source="decision", ref="artifact"),
         FieldBinding(field="distributions.overall", source="distribution", ref="overall"),
         FieldBinding(field="metrics.changes", source="metric", ref="total_changes"),
         FieldBinding(field="weaknesses", source="event_list", ref="claims:tag=weakness"),
@@ -86,7 +88,8 @@ def writer_reply(spans: list[Span]) -> dict[str, Any]:
 async def seed_run(store: Store, source_id: str) -> None:
     spec = RunSpec(
         app="test_app", sources=[source_id],
-        criteria=[Criterion(criterion_id="overall", title="Overall", scale=FIVE)],
+        criteria=[Criterion(criterion_id="overall", title="Overall", scale=FIVE),
+                  Criterion(criterion_id="artifact", title="Artifact", scale=YES_NO)],
         participants=[ai("a", "Technical", {"assess"}), ai("b", "Skeptic", {"assess"})],
         protocol=ProtocolSpec(name="independent"), policy="generic",
     )  # fmt: skip
@@ -123,6 +126,14 @@ async def seed_run(store: Store, source_id: str) -> None:
             targets=["e2", "e3"],
             verification="not_applicable",
             ext={"method": "median", "distribution": {"a": 2, "b": 3}},
+        ),  # fmt: skip
+        LedgerRow(
+            speaker="system",
+            kind="decision",
+            criterion_id="artifact",
+            value=True,
+            verification="not_applicable",
+            ext={"method": "majority"},
         ),  # fmt: skip
     ]
     run = RunRow(run_id=RUN, app="test_app", spec=spec.model_dump(mode="json"),
@@ -161,13 +172,15 @@ async def test_structured_fields_come_from_the_ledger_not_the_writer(env: Env) -
     assert [c.status for c in summary.citations] == ["verified", "unverified", "verified"]
     assert summary.verification == "partially_verified"
     assert "| Overall | 2 (weak) | median | Technical: 2, Skeptic: 3 |" in report.body
+    assert report.structured["decisions"]["artifact"]["label"] == "Yes (reports measurements)"
+    assert "| Artifact | Yes (reports measurements) | majority |" in report.body
     assert "5/5" not in report.body.split("## Summary")[0]
     assert "**Unverified citations**" in report.body and "the cache never fails" in report.body
     assert "Machine-generated and advisory." in report.body
 
     prompt = next(m.content for m in env.llm.calls[0].messages if m.role == "user")
     assert NO_NUMBERS_RULE in prompt and "Checkpoints are too rare." in prompt
-    assert await env.store.ledger.max_seq(RUN) == 4
+    assert await env.store.ledger.max_seq(RUN) == 5
     turns = await env.store.turns.list_for_run(RUN)
     assert {(t.phase, t.kind, t.status, t.step_index) for t in turns} == {
         ("report", "write", "accepted", None)
