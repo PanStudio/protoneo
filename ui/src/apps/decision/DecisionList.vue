@@ -10,6 +10,7 @@ import { runWords, seriesColor } from '../../kernel/run/display'
 import PButton from '../../kernel/ui/PButton.vue'
 import PDecision from '../../kernel/ui/PDecision.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import PFirstTime, { type FirstStop } from '../../kernel/ui/PFirstTime.vue'
 import PIcon from '../../kernel/ui/PIcon.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
@@ -21,6 +22,11 @@ import { optionLabels } from './api'
 import { byUrgency, decisionAsk, decisionChosen, decisionLane, type DecisionLane } from './lanes'
 import { useDecisionStore } from './store'
 
+const FIRST_DECISION: FirstStop[] = [
+  { who: 'you', label: 'Bring a decision record', body: 'The record and the options it weighed: an architecture decision, a design review, any choice with evidence.' },
+  { who: 'machines', label: 'The panel argues it', body: 'Assessors read the record, an advocate argues for each option, and a judge weighs what they found.' },
+  { who: 'you', label: 'Choose', body: 'The panel proposes an option and says whether the record supports the choice it made.' },
+]
 const store = useDecisionStore()
 const route = useRoute()
 onMounted(() => void store.load())
@@ -69,10 +75,11 @@ function facts(r: RunInfo): string[] {
       {{ store.error?.message }}
     </PEmpty>
     <PSkeleton v-else-if="store.status !== 'ready' && !store.runs.length" :lines="5" />
-    <PEmpty v-else-if="!store.runs.length" title="No decisions yet." icon="scale">
-      Put a decision record to a panel: assessors read it, an advocate argues each option, and a judge weighs them. The choice stays yours.
-      <template #actions><PButton variant="primary" icon="plus" to="/decision/new">Start a decision</PButton></template>
-    </PEmpty>
+    <PFirstTime v-else-if="!store.runs.length" eyebrow="Your first decision" :stops="FIRST_DECISION" route-label="The route a decision walks">
+      <template #title>Every option <em>argued</em>, the choice yours.</template>
+      Put a decision record to a panel. It tells you which option the evidence favors and where the record falls short.
+      <template #actions><PButton variant="primary" size="lg" icon="plus" to="/decision/new">Start a decision</PButton></template>
+    </PFirstTime>
     <template v-else>
       <PDecision v-if="yours.length === 1" :title="`${ask(yours[0]!).verb}: ${yours[0]!.title || yours[0]!.runId}`" class="block">
         <template v-if="yours[0]!.status === 'awaiting_human'">A seat on this panel is yours; it holds until you answer.</template>

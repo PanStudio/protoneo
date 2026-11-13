@@ -7,6 +7,7 @@ import { useRoute } from 'vue-router'
 import PButton from '../../kernel/ui/PButton.vue'
 import PDecision from '../../kernel/ui/PDecision.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import PFirstTime, { type FirstStop } from '../../kernel/ui/PFirstTime.vue'
 import PIcon from '../../kernel/ui/PIcon.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
@@ -17,6 +18,11 @@ import { formatWhen } from '../../kernel/ui/status'
 import { byUrgency, plural, sessionAsk as ask, sessionStanding, type SessionLane, type SessionStanding } from './progress'
 import { useWriteStore, type WriteSessionSummary } from './store'
 
+const FIRST_SESSION: FirstStop[] = [
+  { who: 'you', label: 'Choose a manuscript and the work', body: 'One file from a workspace, and either your own instruction or the findings of a review you pick.' },
+  { who: 'machines', label: 'The writer proposes edits', body: 'It reads the file and your instruction, and each change comes back as a diff you can read line by line.' },
+  { who: 'you', label: 'Keep or set aside each edit', body: 'Nothing counts until you keep it. A review panel can then score the new version beside the old.' },
+]
 const write = useWriteStore()
 const route = useRoute()
 
@@ -80,10 +86,11 @@ onMounted(() => write.loadSessions())
       {{ write.error }}
     </PEmpty>
     <PSkeleton v-else-if="write.loading && !write.sessions.length" :lines="5" />
-    <PEmpty v-else-if="!write.sessions.length" title="No sessions yet." icon="edit">
-      A session pairs one manuscript file with the writer. You say what to change; it proposes edits, and none is kept until you keep it.
-      <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'write-new' }">Start a session</PButton></template>
-    </PEmpty>
+    <PFirstTime v-else-if="!write.sessions.length" eyebrow="Your first session" :stops="FIRST_SESSION" route-label="The route a session walks">
+      <template #title>Your manuscript, <em>edited</em> on your word.</template>
+      Tell the writer what to change, or hand it what a review found. It proposes; you keep what helps and set aside the rest.
+      <template #actions><PButton variant="primary" size="lg" icon="plus" :to="{ name: 'write-new' }">Start a session</PButton></template>
+    </PFirstTime>
     <template v-else>
       <PDecision v-if="yours.length === 1" :title="lead(yours[0]!)" class="block">
         <template v-if="yours[0]!.p.stopped">{{ yours[0]!.p.stopped.error || 'The last turn ended without an edit.' }}</template>
