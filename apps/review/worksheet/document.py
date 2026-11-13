@@ -1,0 +1,48 @@
+"""The reviewer's own review as a document: their answers, question by question.
+
+Only what the human owns is written. A field that still holds the panel's draft says so
+and shows none of it, so the file never passes the panel's words off as the reviewer's.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+
+from apps.review.worksheet.model import FieldView
+
+__all__ = ["document_stem", "review_markdown"]
+
+
+def _question(text: str) -> str:
+    return re.sub(r"\s*\(required\)\s*$", "", text, flags=re.IGNORECASE).strip()
+
+
+def _answer(f: FieldView) -> str:
+    if not f.confirmed:
+        if f.origin == "panel":
+            return "_Not yours yet: the panel's draft is still on the worksheet._"
+        return "_Not answered yet._"
+    if isinstance(f.value, bool):
+        return "Yes" if f.value else "No"
+    text = str(f.value or "").strip()
+    return text or "_Left blank._"
+
+
+def review_markdown(title: str, fields: Sequence[FieldView], *, when: str) -> str:
+    """Markdown of the reviewer's answers to ``fields``, in form order."""
+    open_ = [_question(f.question) for f in fields if f.required and not f.confirmed]
+    out = [f"# Your review: {title}", "", f"_Your answers as of {when}._", ""]
+    if open_:
+        n = len(open_)
+        out += [f"> {n} required {'answer needs' if n == 1 else 'answers need'} you: "
+                + "; ".join(open_) + ".", ""]  # fmt: skip
+    for f in fields:
+        out += [f"## {_question(f.question)}", "", _answer(f), ""]
+    return "\n".join(out).rstrip() + "\n"
+
+
+def document_stem(title: str, fallback: str) -> str:
+    """A file name stem from the paper's title."""
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", title).strip("._")[:60]
+    return f"{stem or fallback}_your_review"

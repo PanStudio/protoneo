@@ -37,6 +37,7 @@ const router = useRouter()
 const toasts = useToastsStore()
 
 const ws = useWorksheet(props.job.jobId)
+const documents = { markdown: ws.documentUrl('markdown'), pdf: ws.documentUrl('pdf') }
 const container = ref<HTMLElement | null>(null)
 const origin = ref<HTMLElement | null>(null)
 const focusSpan = ref<string | null>(null)
@@ -164,7 +165,7 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
           <PSkeleton v-if="!sheet && !ws.error.value" :lines="10" />
           <PEmpty v-else-if="!sheet" title="Could not load the form" tone="bad" icon="alert">{{ ws.error.value }}</PEmpty>
           <template v-else>
-            <WorksheetBar :sheet="sheet" :saving="ws.saving.value" :paper-open="paperOpen" @paper="paperOpen = !paperOpen" @export="download" @sign="review.goTo('ws-sign')" @jump="jump" />
+            <WorksheetBar :sheet="sheet" :saving="ws.saving.value" :paper-open="paperOpen" :documents="documents" @paper="paperOpen = !paperOpen" @export="download" @sign="review.goTo('ws-sign')" @jump="jump" />
             <p class="pn-sr-only" role="status">{{ said }}</p>
             <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
             <FormFilePrompt v-if="!sheet.packetKey" :blocks="ws.blocks.value" @file="(text, submission) => ws.setForm(text, submission)" />

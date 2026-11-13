@@ -12102,6 +12102,57 @@
         ]
       }
     },
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/document": {
+      "get": {
+        "description": "The reviewer's own answers, question by question. Panel drafts stay out.",
+        "operationId": "document_api_v1_apps_review_jobs__job_id__worksheet_document_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "markdown",
+              "enum": [
+                "markdown",
+                "pdf"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Document",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
     "/api/v1/apps/review/jobs/{job_id}/worksheet/export": {
       "post": {
         "operationId": "export_api_v1_apps_review_jobs__job_id__worksheet_export_post",

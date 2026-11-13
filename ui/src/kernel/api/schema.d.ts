@@ -378,6 +378,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document
+         * @description The reviewer's own answers, question by question. Panel drafts stay out.
+         */
+        get: operations["document_api_v1_apps_review_jobs__job_id__worksheet_document_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/jobs/{job_id}/worksheet/export": {
         parameters: {
             query?: never;
@@ -7058,6 +7078,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorksheetView"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    document_api_v1_apps_review_jobs__job_id__worksheet_document_get: {
+        parameters: {
+            query?: {
+                format?: "markdown" | "pdf";
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

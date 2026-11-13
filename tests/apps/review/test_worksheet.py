@@ -132,6 +132,14 @@ async def test_form_is_the_reviewers_until_export(
                 assert refused.status_code == 422
                 assert "Overall Merit" in refused.json()["detail"]
 
+                # Your review as a document, at any stage: the panel's draft stays out of it.
+                early = await client.get(f"{url}/document")
+                assert early.status_code == 200, early.text
+                assert early.headers["content-type"].startswith("text/markdown")
+                assert "_your_review.md" in early.headers["content-disposition"]
+                assert strengths["value"] not in early.text
+                assert "3 required answers need you" in early.text
+
                 # A send-back returns a suggestion and leaves the value alone.
                 sent = await client.post(
                     f"{url}/fields/strengths/revise", json={"note": "Name the design."}
@@ -159,6 +167,14 @@ async def test_form_is_the_reviewers_until_export(
                 await client.put(f"{url}/fields/overall_merit", json={"value": MERIT[2]})
                 almost = await client.put(f"{url}/fields/expertise", json={"value": "2. Expert"})
                 assert almost.json()["status"] == "ready" and almost.json()["missing"] == []
+
+                review = (await client.get(f"{url}/document")).text
+                assert "Revised strengths, as asked." in review and MERIT[2] in review
+                assert "need you" not in review and "## Comments for the Committee" in review
+                pdf = await client.get(f"{url}/document", params={"format": "pdf"})
+                assert pdf.headers["content-type"] == "application/pdf"
+                assert pdf.content.startswith(b"%PDF")
+                assert (await client.get(url)).json()["status"] == "ready"
 
                 form_text = FORM.read_text(encoding="utf-8")
                 await client.post(
