@@ -250,4 +250,41 @@ describe('run event store', () => {
     expect(api.post).toHaveBeenCalledWith('/api/v1/runs/{id}/pause', { path: { id: 'r1' } })
     expect(store.pendingAction).toBeNull()
   })
+
+  it('lands the replay of an ended run at once, never showing it live', async () => {
+    const { store, last, get } = setup()
+    const base = get.getMockImplementation()!
+    get.mockImplementation(async (path: string) => (path === '/api/v1/runs/{id}' ? { run_id: 'r1', status: 'completed', spec: {} } : base(path)))
+    store.attach()
+    last().open()
+    last().send(durable(1, 'run_started'))
+    last().send(durable(2, 'turn_started', { turn_id: 't1', participant_id: 'p_a', kind: 'assess', step_index: 0 }))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(store.runStatus).toBe('completed')
+    expect(store.landed).toBe(false)
+    last().send(durable(3, 'turn_accepted', { turn_id: 't1' }))
+    last().send(durable(4, 'run_completed'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(seqs(store)).toEqual([])
+    expect(store.runStatus).toBe('completed')
+
+    await vi.advanceTimersByTimeAsync(150)
+    expect(seqs(store)).toEqual([1, 2, 3, 4])
+    expect(store.landed).toBe(true)
+    expect(store.steps[0]!.turns.map((t) => t.status)).toEqual(['accepted'])
+  })
+
+  it('applies a live run’s held frames as soon as its record says it is live', async () => {
+    const { store, last } = setup()
+    store.attach()
+    last().open()
+    last().send(durable(1, 'run_started'))
+    expect(seqs(store)).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(seqs(store)).toEqual([1])
+    last().send(durable(2, 'note'))
+    expect(seqs(store)).toEqual([1, 2])
+  })
 })

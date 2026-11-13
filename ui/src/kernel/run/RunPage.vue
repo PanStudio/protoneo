@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A run on its own, for runs of any app: what it means for you now (the
 // decision bar), then the live console and its ledger.
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppsStore } from '../stores/apps'
 import { useRunStore } from '../stores/run'
@@ -26,6 +26,18 @@ const home = computed(() => {
 })
 const seats = computed(() => run.value.participants.length)
 const criteria = computed(() => run.value.criteria.length)
+// The page waits for the run's record and then sets in whole, so its head never
+// pushes the console down. The console owns the stream; the page only loads.
+const known = computed(() => !!run.value.run || run.value.status === 'error')
+watch(
+  run,
+  (next, prev) => {
+    prev?.detach()
+    next.attach(false)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => run.value.detach())
 
 function openCitation(selection: CitationSelection): void {
   const span = selection.citation.spanId
@@ -35,7 +47,8 @@ function openCitation(selection: CitationSelection): void {
 </script>
 
 <template>
-  <PPage class="run-page" :crumbs="[{ label: 'Runs', to: '/runs' }]" :title="run.run?.title || runId" wide>
+  <div v-if="!known" class="run-wait" role="status" aria-label="Loading the run" />
+  <PPage v-else class="run-page" :crumbs="[{ label: 'Runs', to: '/runs' }]" :title="run.run?.title || runId" wide>
     <template #meta>
       <span v-if="appLabel" class="sign"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />{{ appLabel }} run</span>
       <span v-if="run.run?.startedAt || run.run?.createdAt">Started {{ formatWhen(run.run.startedAt ?? run.run.createdAt) }}</span>
@@ -51,6 +64,10 @@ function openCitation(selection: CitationSelection): void {
 </template>
 
 <style scoped>
+.run-wait {
+  flex: 1;
+}
+
 .sign {
   display: inline-flex;
   align-items: center;
