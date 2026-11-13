@@ -8,7 +8,7 @@ import { useSystemStore } from '../stores/system'
 import PButton from '../ui/PButton.vue'
 import PIcon from '../ui/PIcon.vue'
 import PStatus from '../ui/PStatus.vue'
-import { groupLineupRoles, lineupNodes, roleLabel, seatDiversityNotice, subscriptionFor, WHERE_LABEL, type LineupNode } from './adapters'
+import { groupLineupRoles, lineupChanges, lineupNodes, roleLabel, seatDiversityNotice, subscriptionFor, WHERE_LABEL, type LineupNode } from './adapters'
 import CopyCommand from './CopyCommand.vue'
 import LineupHowTo from './LineupHowTo.vue'
 import LineupSeats from './LineupSeats.vue'
@@ -21,7 +21,9 @@ const active = computed(() => system.lineup)
 const nodes = computed(() => lineupNodes(active.value))
 const seats = computed(() => (active.value ? (groupLineupRoles(active.value.roles).find((g) => g.id === 'seats')?.roles ?? []) : []))
 const diversity = computed(() => seatDiversityNotice(seats.value))
-const others = computed(() => settings.lineups.filter((l) => !l.active))
+const others = computed(() =>
+  settings.lineups.filter((l) => !l.active).map((l) => ({ ...l, changes: active.value && l.valid ? lineupChanges(active.value.roles, l.roles) : [] })),
+)
 const gateway = computed(() => system.health?.gateway.state ?? 'unknown')
 
 // Cloud seats run on their subscription, not through the gateway, so only the others stop when it fails.
@@ -113,8 +115,29 @@ function seatNames(roles: readonly { role: string }[]): string {
         <li v-for="l in others" :key="l.name" class="other">
           <b class="pn-mono">{{ l.name }}</b>
           <template v-if="l.valid">
-            <span class="pn-muted">{{ l.roles.length }} seats</span>
+            <span class="pn-muted">
+              <span class="pn-num">{{ l.roles.length }}</span> seats ·
+              <template v-if="l.changes.length">switching changes <span class="pn-num">{{ l.changes.length }}</span></template>
+              <template v-else>the same models as {{ active.name }}</template>
+            </span>
             <CopyCommand class="cmd" :command="`protoneo serve --lineup ${l.name}`" :label="`the command for ${l.name}`" />
+            <details v-if="l.changes.length" class="diff">
+              <summary>Seat by seat, {{ active.name }} to {{ l.name }}</summary>
+              <ul class="changes">
+                <li v-for="c in l.changes" :key="c.role" class="change">
+                  <span class="seat">{{ roleLabel(c.role) }}</span>
+                  <template v-if="c.thinking">
+                    <span class="same">same model</span>
+                    <span class="to"><span class="pn-mono">{{ c.to }}</span>, {{ l.roles.find((x) => x.role === c.role)?.thinking ? 'now thinks first' : 'stops thinking first' }}</span>
+                  </template>
+                  <template v-else>
+                    <span :class="['pn-mono', 'from', { none: !c.from }]">{{ c.from ?? 'no seat' }}</span>
+                    <PIcon class="arrow" name="right" :size="12" />
+                    <span :class="['pn-mono', 'to', { none: !c.to }]">{{ c.to ?? 'no seat' }}</span>
+                  </template>
+                </li>
+              </ul>
+            </details>
           </template>
           <span v-else class="err">Cannot be used: {{ l.error ?? 'the file does not parse' }}</span>
         </li>
@@ -219,6 +242,99 @@ function seatNames(roles: readonly { role: string }[]): string {
 
 .err {
   color: var(--pn-danger);
+}
+
+.diff {
+  flex-basis: 100%;
+}
+
+.diff summary {
+  width: fit-content;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+  cursor: pointer;
+}
+
+.diff summary:hover {
+  color: var(--pn-text);
+}
+
+.changes {
+  display: grid;
+  grid-template-columns: max-content max-content max-content 1fr;
+  gap: var(--pn-space-1) var(--pn-space-3);
+  margin: var(--pn-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pn-text-sm);
+}
+
+.change {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+.seat {
+  padding-right: var(--pn-space-2);
+}
+
+.same {
+  grid-column: 2 / 4;
+  color: var(--pn-text-faint);
+  font-style: italic;
+}
+
+.to {
+  grid-column: 4;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.seat {
+  color: var(--pn-text);
+  font-weight: 550;
+}
+
+@container shell-main (max-width: 640px) {
+  .changes {
+    grid-template-columns: max-content 1fr;
+  }
+
+  .from,
+  .same {
+    grid-column: 2;
+  }
+
+  .arrow {
+    display: none;
+  }
+
+  .to {
+    grid-column: 2;
+  }
+}
+
+.from {
+  color: var(--pn-text-faint);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--pn-text-faint) 60%, transparent);
+}
+
+.to {
+  color: var(--pn-text);
+}
+
+.none {
+  font-family: inherit;
+  font-style: italic;
+  text-decoration: none;
+}
+
+.arrow {
+  align-self: center;
+  color: var(--pn-text-faint);
 }
 
 .cmd {

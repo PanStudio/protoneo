@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  lineupChanges,
   groupLineupRoles,
   lineupNodes,
   roleLabel,
@@ -90,5 +91,20 @@ describe('where a model runs', () => {
     expect(subscriptionFor('claude/sonnet', subs)?.provider).toBe('claude_code')
     expect(subscriptionFor('codex/gpt', subs)?.provider).toBe('openai_codex')
     expect(subscriptionFor('edge/qwen', subs)).toBeNull()
+  })
+})
+
+describe('switching lineups', () => {
+  const seat = (role: string, route: string, thinking = false) => ({ role, route, thinking })
+  it('lists only the seats whose model, route or thinking changes, panel seats first', () => {
+    const mix = [seat('judge', 'claude/sonnet'), seat('panel.skeptic', 'codex/terra', true), seat('reader', 'gpu/qwopus'), seat('dev', 'edge/qwen')]
+    const dev = [seat('judge', 'gpu/qwopus', true), seat('panel.skeptic', 'edge/qwen'), seat('reader', 'gpu/qwopus'), seat('dev', 'edge/qwen', true), seat('vision', 'gpu/qwopus')]
+    expect(lineupChanges(mix, dev)).toEqual([
+      { role: 'panel.skeptic', from: 'codex/terra', to: 'edge/qwen', thinking: false },
+      { role: 'judge', from: 'claude/sonnet', to: 'gpu/qwopus', thinking: false },
+      { role: 'dev', from: 'edge/qwen', to: 'edge/qwen', thinking: true },
+      { role: 'vision', from: null, to: 'gpu/qwopus', thinking: false },
+    ])
+    expect(lineupChanges(mix, mix)).toEqual([])
   })
 })

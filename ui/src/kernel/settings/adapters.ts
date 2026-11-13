@@ -311,3 +311,26 @@ export function lineupNodes(lineup: Lineup | null): LineupNode[] {
   const order: Record<Where, number> = { machine: 0, network: 1, cloud: 2 }
   return [...nodes.values()].sort((a, b) => order[a.where] - order[b.where])
 }
+
+type SeatRoute = Pick<LineupRole, 'role' | 'route' | 'thinking'>
+
+export interface SeatChange {
+  role: string
+  /** Route in the lineup in use; null when that lineup has no such seat. */
+  from: string | null
+  to: string | null
+  /** The model stays but starts or stops thinking first. */
+  thinking: boolean
+}
+
+/** The seats that would change if the server started with `next` instead of `current`, panel seats first. */
+export function lineupChanges(current: readonly SeatRoute[], next: readonly SeatRoute[]): SeatChange[] {
+  const was = new Map(current.map((r) => [r.role, r]))
+  const now = new Map(next.map((r) => [r.role, r]))
+  const order: Record<RoleGroupId, number> = { seats: 0, writers: 1, reading: 2 }
+  return [...new Set([...was.keys(), ...now.keys()])]
+    .map((role) => ({ role, a: was.get(role), b: now.get(role) }))
+    .filter(({ a, b }) => a?.route !== b?.route || a?.thinking !== b?.thinking)
+    .map(({ role, a, b }) => ({ role, from: a?.route ?? null, to: b?.route ?? null, thinking: !!a && !!b && a.route === b.route }))
+    .sort((x, y) => order[roleGroupOf(x.role)] - order[roleGroupOf(y.role)])
+}
