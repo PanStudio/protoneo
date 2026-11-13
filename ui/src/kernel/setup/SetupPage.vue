@@ -202,9 +202,9 @@ onMounted(() => {
         </ol>
       </div>
 
-      <aside class="pn-slip" aria-labelledby="stand-h">
+      <aside class="pn-slip pn-note" aria-labelledby="stand-h">
         <div class="body">
-          <p id="stand-h" class="pn-eyebrow">Where you stand</p>
+          <h2 id="stand-h" class="pn-note-head">Where you stand</h2>
           <dl>
             <template v-for="row in stand" :key="row.k">
               <dt>{{ row.k }}</dt>

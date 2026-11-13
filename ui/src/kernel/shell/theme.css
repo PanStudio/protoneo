@@ -586,14 +586,11 @@
     font: 500 13px var(--pn-font-mono);
   }
 
+  /* The flow's side slip is a note in its margin (with .pn-note): no ground, a pencil rule. */
   .pn-slip {
     position: sticky;
     top: calc(var(--pn-above, 0px) + var(--pn-space-5));
-    padding: var(--pn-space-5) var(--pn-space-5) var(--pn-space-5) calc(var(--pn-space-5) + var(--pn-rule-own));
-    border-radius: var(--pn-radius-md);
-    background: var(--pn-surface);
-    box-shadow: var(--pn-shadow-sheet);
-    overflow: hidden;
+    padding-block: 2px var(--pn-space-2);
   }
 
   .pn-slip > .body {
@@ -604,7 +601,7 @@
 
   .pn-slip dl {
     display: grid;
-    grid-template-columns: 92px minmax(0, 1fr);
+    grid-template-columns: minmax(92px, max-content) minmax(0, 1fr);
     margin: 0;
     font-size: var(--pn-text-sm);
   }
@@ -618,6 +615,7 @@
   }
 
   .pn-slip dt {
+    padding-right: var(--pn-space-4);
     color: var(--pn-text-faint);
   }
 
