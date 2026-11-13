@@ -144,7 +144,7 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
           .filter(Boolean)
           .join(' · ')
       : input.health?.gateway.detail ?? 'Connect a model gateway or sign in to a subscription.',
-    detail: 'Every turn enforces the served-model identity check so responses from an unexpected model are rejected.',
+    detail: 'Every reply is checked against the model you chose; a reply from any other model is rejected.',
     actionLabel: modelsReady ? 'Inspect readiness' : 'Configure models',
     actionTo: '/settings',
     secondaryLabel: 'Subscriptions',

@@ -123,7 +123,7 @@ onMounted(() => {
               <p class="summary">{{ step.summary }}</p>
               <p v-if="step.detail" class="pn-muted detail">{{ step.detail }}</p>
               <div class="step-actions">
-                <PButton size="sm" :variant="nextStep?.id === step.id ? 'primary' : 'secondary'" :to="step.actionTo">{{ step.actionLabel }}</PButton>
+                <PButton size="sm" :to="step.actionTo">{{ step.actionLabel }}</PButton>
                 <RouterLink v-if="step.secondaryTo && step.secondaryLabel" :to="step.secondaryTo" class="sec-link">
                   {{ step.secondaryLabel }}
                 </RouterLink>

@@ -53,7 +53,11 @@ onMounted(() => {
           :status="s.state === 'done' ? 'ready' : s.state === 'attention' ? 'failed' : 'pending'"
           :label="s.title"
         />
-        <RouterLink :to="s.actionTo" class="summary">{{ s.summary }}</RouterLink>
+        <RouterLink v-if="s.state === 'done'" :to="s.actionTo" class="summary">{{ s.summary }}</RouterLink>
+        <span v-else class="side">
+          <span class="summary">{{ s.summary }}</span>
+          <RouterLink :to="s.actionTo" class="act">{{ s.actionLabel }}</RouterLink>
+        </span>
       </li>
     </ul>
   </section>
@@ -73,5 +77,20 @@ onMounted(() => {
 .summary {
   color: var(--pn-text-muted);
   font-size: var(--pn-text-xs);
+}
+
+/* A step still to do names its next action beside what it needs. */
+.side {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px 12px;
+}
+
+.act {
+  font-size: var(--pn-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
 }
 </style>

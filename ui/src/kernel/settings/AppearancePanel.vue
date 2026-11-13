@@ -252,5 +252,14 @@ const sizes: { id: SizeChoice; label: string; scale: string; detail: string }[] 
   .choices {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* The swatch says what a theme looks like, so on a phone the three sit in a row with their names only. */
+  .choices:has(> .themed) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .themed .detail {
+    display: none;
+  }
 }
 </style>

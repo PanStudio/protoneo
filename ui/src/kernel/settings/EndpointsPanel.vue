@@ -83,13 +83,15 @@ async function discover(): Promise<void> {
           <b>{{ e.display_name }}</b>
           <span class="pn-mono addr">{{ e.url }}</span>
         </div>
-        <span class="kind">{{ e.type === 'ollama' ? 'Ollama' : 'OpenAI-compatible' }}</span>
-        <PBadge>{{ e.location === 'localhost' ? 'This machine' : 'LAN' }}</PBadge>
-        <label class="probe">
-          <input class="pn-switch" type="checkbox" :checked="e.enabled" @change="toggle(e)" />
-          <span>{{ e.enabled ? 'Enabled' : 'Paused' }}</span>
-        </label>
-        <PButton size="sm" variant="ghost" icon="close" :label="`Remove ${e.display_name}`" @click="remove(e)" />
+        <span class="meta">
+          <span class="kind">{{ e.type === 'ollama' ? 'Ollama' : 'OpenAI-compatible' }}</span>
+          <PBadge>{{ e.location === 'localhost' ? 'This machine' : 'LAN' }}</PBadge>
+          <label class="probe">
+            <input class="pn-switch" type="checkbox" :checked="e.enabled" @change="toggle(e)" />
+            <span>{{ e.enabled ? 'Enabled' : 'Paused' }}</span>
+          </label>
+        </span>
+        <PButton class="rm" size="sm" variant="ghost" icon="close" :label="`Remove ${e.display_name}`" @click="remove(e)" />
       </li>
     </ul>
 
@@ -219,9 +221,33 @@ async function discover(): Promise<void> {
   font-size: var(--pn-text-sm);
 }
 
+/* Wide, the facts sit in the row; on a phone they drop under the name and the remove button stays top right. */
+.meta {
+  display: contents;
+}
+
 @media (max-width: 700px) {
   .add {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .server {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--pn-space-2) var(--pn-space-3);
+  }
+
+  .rm {
+    grid-area: 1 / 3;
+  }
+
+  .meta {
+    grid-area: 2 / 2 / auto / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pn-space-2) var(--pn-space-3);
   }
 }
 </style>
