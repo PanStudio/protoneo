@@ -54,9 +54,12 @@ function pick(event: Event): void {
   display: inline-flex;
   align-items: center;
   min-height: var(--pn-control-height);
-  padding: 0 16px;
-  border: 1px solid var(--pn-border-strong);
+  padding: 0 14px;
+  border: 1px solid var(--pn-border-control);
+  border-radius: var(--pn-radius);
   background: var(--pn-surface);
+  box-shadow: var(--pn-shadow-control);
+  font-size: var(--pn-text-sm);
   font-weight: 500;
   cursor: pointer;
 }
@@ -89,7 +92,9 @@ function pick(event: Event): void {
   width: 100%;
   max-height: 320px;
   overflow: auto;
-  border-top: 1px solid var(--pn-border);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
 }
 
 .plan li {
@@ -97,9 +102,13 @@ function pick(event: Event): void {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--pn-border);
+  padding: 8px var(--pn-space-3);
+  border-top: 1px solid var(--pn-border);
   font-size: var(--pn-text-sm);
+}
+
+.plan li:first-child {
+  border-top: 0;
 }
 
 .key {

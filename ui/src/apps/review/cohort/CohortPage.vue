@@ -113,7 +113,7 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
     <template v-if="batch" #meta>
       <span>{{ programName }}</span>
       <span>{{ roleLabel(batch.role) }}</span>
-      <span>{{ batch.items.length }} submissions</span>
+      <span>{{ batch.items.length }} {{ batch.items.length === 1 ? 'paper' : 'papers' }}</span>
       <span>{{ formatWhen(batch.createdAt) }}</span>
       <span class="pn-mono pn-faint">{{ batch.batchId }}</span>
     </template>
@@ -134,19 +134,25 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
     <div v-else class="body">
       <BatchProgress v-if="batch.running || batch.items.some((i) => i.status !== 'completed')" :batch="batch" :resuming="resuming" @resume="resume" />
       <section aria-labelledby="cohort-h">
-        <h2 id="cohort-h" class="rule">Cohort</h2>
-        <p class="pn-muted note">
-          Ranked by {{ shown.find((c) => c.criterionId === cohort?.rankBy)?.title ?? 'the first criterion' }}, then by the other criteria. Every number comes from the run's ledger.
-          Spread is how far the panel's final scores ended apart; a split names the criterion.
-        </p>
+        <div class="pn-section-head">
+          <div>
+            <h2 id="cohort-h">Cohort</h2>
+            <p>Ranked by {{ shown.find((c) => c.criterionId === cohort?.rankBy)?.title ?? 'the first criterion' }}, then by the other criteria.</p>
+          </div>
+        </div>
+        <p class="pn-faint note">Every number comes from the run's ledger. Spread is how far the panel's final scores ended apart; a split names the criterion.</p>
         <PEmpty v-if="cohortError" title="Could not load the cohort" tone="bad">{{ cohortError }}<template #actions><PButton @click="loadCohort">Reload cohort</PButton></template></PEmpty>
         <PSkeleton v-else-if="!cohort" :lines="4" />
         <PEmpty v-else-if="!cohort.rows.length" title="No papers in this batch" icon="runs">Choose a folder of papers to start a new batch.<template #actions><PButton :to="{ name: 'review-batch-new' }">Start a batch</PButton></template></PEmpty>
         <CohortTable v-else :rows="cohort.rows" :criteria="shown" :rank-by="cohort.rankBy" :job-of="(k) => jobs.get(k) ?? null" @rank="(id) => router.replace({ query: { rank_by: id } })" />
       </section>
       <section v-if="cohort && Object.values(cohort.calibration).some((c) => Object.keys(c).length)" aria-labelledby="cal-h">
-        <h2 id="cal-h" class="rule">Calibration</h2>
-        <p class="pn-muted note">How many completed submissions received each decision value.</p>
+        <div class="pn-section-head">
+          <div>
+            <h2 id="cal-h">Calibration</h2>
+            <p>How many completed papers received each decision value.</p>
+          </div>
+        </div>
         <CalibrationChart :calibration="cohort.calibration" :criteria="shown" />
       </section>
     </div>
@@ -160,16 +166,9 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
   gap: 40px;
 }
 
-.rule {
-  font-size: var(--pn-text-lg);
-  padding-top: 10px;
-  border-top: 1px solid var(--pn-border-strong);
-  margin-bottom: 6px;
-}
-
 .note {
-  font-size: var(--pn-text-sm);
-  margin-bottom: 16px;
+  font-size: var(--pn-text-xs);
+  margin: var(--pn-space-2) 0 var(--pn-space-3);
   max-width: var(--pn-reading-measure);
 }
 

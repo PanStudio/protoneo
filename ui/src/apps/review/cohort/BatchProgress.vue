@@ -18,10 +18,11 @@ const TONE: Record<string, string> = { pending: 'pending', running: 'running', c
 
 <template>
   <section class="prog" aria-labelledby="prog-h">
-    <div class="head">
-      <h2 id="prog-h">Progress</h2>
-      <span v-if="batch.running" class="pn-faint">{{ batch.concurrency ?? 1 }} at a time</span>
-      <span class="grow" />
+    <div class="pn-section-head">
+      <div>
+        <h2 id="prog-h">Progress</h2>
+        <p v-if="batch.running" class="pn-num">{{ batch.concurrency ?? 1 }} at a time</p>
+      </div>
       <template v-if="!batch.running && unfinished">
         <label class="lvl">
           At a time
@@ -31,7 +32,7 @@ const TONE: Record<string, string> = { pending: 'pending', running: 'running', c
       </template>
     </div>
     <PProgress label="Papers completed" :done="done" :total="total" />
-    <ul class="items">
+    <ul class="items pn-card">
       <li v-for="i in batch.items" :key="i.itemKey">
         <PProgress v-if="i.status === 'running'" label="Panel at work" class="item-progress" />
         <PStatus v-else :status="TONE[i.status] ?? i.status" :label="ITEM_STATUS[i.status] ?? i.status" />
@@ -53,23 +54,6 @@ const TONE: Record<string, string> = { pending: 'pending', running: 'running', c
   gap: 12px;
 }
 
-.head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding-top: 10px;
-  border-top: 1px solid var(--pn-border-strong);
-}
-
-h2 {
-  font-size: var(--pn-text-lg);
-}
-
-.grow {
-  flex: 1;
-}
-
 .lvl {
   display: inline-flex;
   align-items: center;
@@ -84,18 +68,21 @@ h2 {
 .items {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 var(--pn-space-4);
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 0 32px;
+  overflow: hidden;
 }
 
+/* The grid hides each row's top rule behind the card's edge for the first row. */
 .items li {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  padding: 8px 0;
+  margin-top: -1px;
+  padding: 10px 0;
   border-top: 1px solid var(--pn-border);
   font-size: var(--pn-text-sm);
 }

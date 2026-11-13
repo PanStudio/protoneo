@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PField from '../../../kernel/ui/PField.vue'
+import POwn from '../../../kernel/ui/POwn.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import { ROLES, type Casting, type JobRole } from '../api'
@@ -82,65 +83,97 @@ onMounted(() => {
 
 <template>
   <PPage title="Start a batch" :crumbs="[{ label: 'Papers', to: '/review' }, { label: 'Batches', to: '/review/batches' }]">
+    <template #meta>One program and one role over every paper in a folder.</template>
     <PEmpty v-if="review.error" title="Could not load programs" tone="bad">{{ review.error.message }}<template #actions><PButton @click="review.loadPrograms()">Reload programs</PButton></template></PEmpty>
-    <form class="form pn-own--you" @submit.prevent="start">
-      <PField label="Program">
-        <template #default="{ id }">
-          <select :id="id" v-model="programId" class="pn-input" required>
-            <option value="" disabled>Choose a program</option>
-            <option v-for="p in review.programs" :key="p.programId" :value="p.programId">{{ p.name }} ({{ kindLabel(p.kind) }})</option>
-          </select>
-        </template>
-      </PField>
-      <CastingPreview v-if="programId" :casting="casting" :loading="castingLoading" :error="castingError" />
-      <PField label="Your role" :hint="ROLES.find((r) => r.id === role)?.hint">
-        <template #default="{ id }">
-          <select :id="id" v-model="role" class="pn-input">
-            <option v-for="r in ROLES" :key="r.id" :value="r.id">{{ r.label }}</option>
-          </select>
-        </template>
-      </PField>
-      <PField label="Label" optional hint="Shown in the batch list. The program name is used when empty.">
-        <template #default="{ id }"><input :id="id" v-model="label" class="pn-input" type="text" maxlength="120" /></template>
-      </PField>
-      <PField label="Reviews at a time" hint="More at once finishes sooner but loads the model servers harder. Local fleets do best with 1 or 2.">
-        <template #default="{ id }">
-          <select :id="id" v-model.number="concurrency" class="pn-input narrow"><option v-for="n in 4" :key="n" :value="n">{{ n }}</option></select>
-        </template>
-      </PField>
-      <div class="folder">
-        <span class="pn-label">Submissions</span>
-        <FolderPicker v-model="files" v-model:skipped="skipped" />
+    <form class="pn-flow" @submit.prevent="start">
+      <div class="pn-steps">
+        <section class="pn-step">
+          <h2><span class="pn-step-n">1</span>Program and role</h2>
+          <PField label="Program">
+            <template #default="{ id }">
+              <select :id="id" v-model="programId" class="pn-input" required>
+                <option value="" disabled>Choose a program</option>
+                <option v-for="p in review.programs" :key="p.programId" :value="p.programId">{{ p.name }} ({{ kindLabel(p.kind) }})</option>
+              </select>
+            </template>
+          </PField>
+          <CastingPreview v-if="programId" :casting="casting" :loading="castingLoading" :error="castingError" />
+          <div class="f">
+            <span class="pn-label">Your role</span>
+            <div class="pn-seg" role="radiogroup" aria-label="Your role">
+              <label v-for="r in ROLES" :key="r.id" :class="{ on: role === r.id }">
+                <input v-model="role" type="radio" name="batch-role" :value="r.id" />
+                {{ r.label }}
+              </label>
+            </div>
+            <p class="pn-faint note">{{ ROLES.find((r) => r.id === role)?.hint }}</p>
+          </div>
+        </section>
+        <section class="pn-step">
+          <h2><span class="pn-step-n">2</span>Papers</h2>
+          <FolderPicker v-model="files" v-model:skipped="skipped" />
+        </section>
+        <section class="pn-step">
+          <h2><span class="pn-step-n">3</span>Pace</h2>
+          <div class="f">
+            <span class="pn-label">Reviews at a time</span>
+            <div class="pn-seg pace" role="radiogroup" aria-label="Reviews at a time">
+              <label v-for="n in 4" :key="n" :class="{ on: concurrency === n }">
+                <input v-model.number="concurrency" type="radio" name="batch-pace" :value="n" />
+                {{ n }}
+              </label>
+            </div>
+            <p class="pn-faint note">More at once finishes sooner but loads the model servers harder. Local fleets do best with 1 or 2.</p>
+          </div>
+        </section>
       </div>
-      <p v-if="error" class="err" role="alert">{{ error }}</p>
-      <p v-if="blocker" class="pn-faint note">{{ blocker }}</p>
-      <div class="actions">
-        <PButton type="submit" variant="primary" icon="play" :disabled="!ready" :loading="sending">
-          Start {{ plan.length ? `${plan.length} panel${plan.length === 1 ? '' : 's'}` : 'the batch' }}
+      <POwn by="you" label="Your choices" class="pn-slip">
+        <label class="f">
+          <span>Label</span>
+          <input v-model="label" class="pn-input" type="text" maxlength="120" :placeholder="program?.name ?? 'The program name'" />
+        </label>
+        <dl>
+          <dt>Program</dt>
+          <dd :class="{ 'pn-faint': !program }">{{ program?.name ?? 'None chosen' }}</dd>
+          <dt>Role</dt>
+          <dd>{{ ROLES.find((r) => r.id === role)?.label }}</dd>
+          <dt>Papers</dt>
+          <dd :class="['pn-num', { 'pn-faint': !plan.length }]">{{ plan.length ? `${plan.length} from ${files.length} ${files.length === 1 ? 'file' : 'files'}` : 'No folder chosen' }}</dd>
+          <dt>At a time</dt>
+          <dd class="pn-num">{{ concurrency }}</dd>
+        </dl>
+        <p v-if="error" class="err" role="alert">{{ error }}</p>
+        <p v-if="blocker" class="pn-muted note">{{ blocker }}</p>
+        <PButton type="submit" variant="primary" size="lg" icon="play" :disabled="!ready" :loading="sending">
+          Start {{ plan.length ? `${plan.length} ${plan.length === 1 ? 'panel' : 'panels'}` : 'the batch' }}
         </PButton>
-        <span class="pn-faint note">Every submission runs a full panel. On local models a batch takes many minutes per submission.</span>
-      </div>
+        <p class="pn-faint note">Every paper runs a full panel. On local models a batch takes many minutes per paper.</p>
+      </POwn>
     </form>
   </PPage>
 </template>
 
 <style scoped>
-.form {
+.f {
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  max-width: 720px;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--pn-text-sm);
 }
 
-.narrow {
-  width: auto;
-  min-width: 100px;
+label.f {
+  align-items: stretch;
 }
 
-.folder {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* Five roles do not fit a phone on one line. */
+.f .pn-seg {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.pace label {
+  min-width: 44px;
 }
 
 .note {
@@ -150,12 +183,5 @@ onMounted(() => {
 .err {
   color: var(--pn-danger);
   font-size: var(--pn-text-sm);
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
 }
 </style>
