@@ -16,19 +16,17 @@ import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
-import PStatus from '../../kernel/ui/PStatus.vue'
-import { formatDuration, formatWhen } from '../../kernel/ui/status'
 import type { Job } from './api'
 import ChairBar from './chair/ChairBar.vue'
-import { phaseRail, scoringSeats } from './chair/model'
+import { phaseRail } from './chair/model'
 import DeskMove from './desk/DeskMove.vue'
 import DeskRoute from './desk/DeskRoute.vue'
-import { deskMove, ranFor, routeLegs } from './desk/route'
+import JobFacts from './desk/JobFacts.vue'
+import { deskMove, routeLegs } from './desk/route'
 import { jobStages, nextAction } from './desk/stages'
 import { useJob } from './desk/useJob'
 import GoneState from './GoneState.vue'
 import JobTabs from './JobTabs.vue'
-import { jobStatus, roleLabel } from './format'
 import { reportExported } from './report/exported'
 import { useReviewStore } from './store'
 import { toWorksheet } from './worksheet/api'
@@ -56,7 +54,6 @@ const { job, failure, missing, sheet, sheetRead, building, settled, refresh, sho
   { loaded: warm, reset: forgetRun },
 )
 
-const state = computed(() => (job.value ? jobStatus(job.value) : null))
 const reviewer = computed(() => job.value?.role === 'reviewer')
 const docTab = computed(() => (reviewer.value ? 'review' : 'report'))
 const tab = computed({
@@ -105,13 +102,6 @@ const program = computed(() => review.programs.find((p) => p.programId === job.v
 // The reviewer completes the form on the Review tab; other roles keep the one-off fill.
 const canExport = computed(() => !reviewer.value && !!program.value?.hasForm && job.value?.runStatus === 'completed')
 const programName = computed(() => program.value?.name ?? job.value?.programId ?? '')
-const took = computed(() => ranFor(run.value?.run))
-const tookTitle = computed(() => {
-  const model = Number(run.value?.run?.usage.wall_seconds)
-  return Number.isFinite(model) && model > 0 ? `From start to finish. The panel's turns took ${formatDuration(model)} between them.` : 'From start to finish'
-})
-// The seats that score, as the Seats tab counts them; the chair and the synthesizer are not seats.
-const seats = computed(() => (run.value ? scoringSeats(run.value.participants).length : 0))
 
 function forgetRun(): void {
   run.value?.detach()
@@ -161,18 +151,7 @@ onBeforeUnmount(() => run.value?.detach())
 <template>
   <PPage :class="['job', { 'on-paper': tab === 'paper' || tab === 'review' || tab === 'report' }]" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" wide flush compact>
     <template #title>
-      <p class="facts">
-        <span v-if="!job" class="pn-faint">Opening the review</span>
-        <template v-else>
-          <PStatus :status="state!.status" :label="state!.label" />
-          <span>{{ roleLabel(job.role) }}</span>
-          <span v-if="programName" class="program">{{ programName }}</span>
-          <span v-if="seats" class="more">{{ seats }} {{ seats === 1 ? 'panelist' : 'panelists' }}</span>
-          <span v-if="took" class="more" :title="tookTitle">Took {{ formatDuration(took) }}</span>
-          <span class="more">{{ formatWhen(job.createdAt) }}</span>
-          <span v-if="job.stopReason && job.runStatus !== 'completed'" class="pn-faint">{{ stopReasonText(job.stopReason) }}</span>
-        </template>
-      </p>
+      <JobFacts :job="job" :run="run" :program="programName" />
       <h1 :class="['paper-title', 'pn-source-title', { waiting: !job && !failure }]">{{ job?.title ?? 'Review' }}</h1>
     </template>
     <template v-if="job || !failure" #primary>
@@ -243,39 +222,48 @@ onBeforeUnmount(() => run.value?.detach())
   gap: var(--pn-space-5);
 }
 
+/* The header measures itself. With room, the move takes two fifths of it, enough
+   to say why beside the button; without, it drops under the title across the width. */
+.job :deep(> .head) {
+  --desk-move-w: clamp(380px, 40cqi, 440px);
+
+  container: job-head / inline-size;
+}
+
 .job :deep(> .head .titles) {
   --fact-h: calc(var(--pn-text-xs) * 1.5);
   --line-h: calc(var(--pn-text-lg) * 1.08 * 1.22);
+  --title-lines: 2;
 
   justify-content: center;
   gap: 3px;
-  /* Two lines of title are held whatever the paper is called, so the header
-     keeps its height while the review and its typeface arrive. */
-  min-height: calc(var(--fact-h) + 3px + 2 * var(--line-h));
+  /* A paper's title is held at the lines it most often takes at this width,
+     so the header keeps its height while the review and its typeface arrive. */
+  min-height: calc(var(--fact-h) + 3px + var(--title-lines) * var(--line-h));
 }
 
-.facts {
-  display: flex;
-  align-items: center;
-  column-gap: var(--pn-space-3);
-  min-width: 0;
-  overflow: hidden;
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-xs);
-  letter-spacing: 0.012em;
-  line-height: 1.5;
-  white-space: nowrap;
+/* Beside the move, a column this narrow sets most titles in three lines. */
+@container job-head (min-width: 880px) and (max-width: 1279px) {
+  .job :deep(> .head .titles) {
+    --title-lines: 3;
+  }
 }
 
-.facts > * + *::before {
-  content: '·';
-  margin-right: var(--pn-space-3);
-  color: var(--pn-text-faint);
-}
+@container job-head (max-width: 879px) {
+  .job :deep(> .head .row) {
+    --desk-move-w: 100%;
 
-.facts .program {
-  color: var(--pn-text);
-  font-weight: 600;
+    flex-wrap: wrap;
+    gap: var(--pn-space-3) var(--pn-space-2);
+  }
+
+  .job :deep(> .head .titles) {
+    flex: 1 1 calc(100% - 38px);
+  }
+
+  .job :deep(> .head .actions) {
+    flex: 1 1 100%;
+  }
 }
 
 .paper-title {
@@ -304,26 +292,16 @@ onBeforeUnmount(() => run.value?.detach())
   }
 
   .job :deep(> .head .row) {
-    flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--pn-space-2);
   }
 
   .job :deep(> .head .titles) {
     --line-h: calc(var(--pn-text-md) * 1.25);
+    /* Across a phone a title runs to three lines. */
+    --title-lines: 3;
 
-    flex: 1 1 calc(100% - 38px);
     justify-content: flex-start;
-    /* A paper's title runs to three lines across a phone; they are held. */
-    min-height: calc(var(--fact-h) + 3px + 3 * var(--line-h));
-  }
-
-  .job :deep(> .head .actions) {
-    flex: 1 1 100%;
-  }
-
-  .facts .more {
-    display: none;
   }
 
   .paper-title {
