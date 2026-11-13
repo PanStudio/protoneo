@@ -12,7 +12,11 @@ import { ownership, paperGlance, scoreSummary, stageSummary, type PaperDetails, 
 import QueueAction from './QueueAction.vue'
 import StageMeter from './StageMeter.vue'
 
-defineProps<{ items: PaperRow[]; details: Record<string, PaperDetails>; errors: Record<string, string>; acting?: string | null }>()
+defineProps<{
+  items: PaperRow[]; details: Record<string, PaperDetails>; errors: Record<string, string>; acting?: string | null
+  /** Program names by id; rows from several programs share one ledger. */
+  names?: ReadonlyMap<string, string>
+}>()
 defineEmits<{ start: [item: QueueItem]; retry: [item: QueueItem] }>()
 
 const LIVE = ['panel', 'debate', 'drafting', 'preparing']
@@ -47,7 +51,7 @@ function open(event: MouseEvent, item: PaperRow): void {
             <span class="no" aria-hidden="true">{{ folio(index) }}</span>
             <RouterLink class="title pn-source-title" :to="href(item)">{{ item.title || item.packet_key }}</RouterLink>
             <span class="sub">
-              <span class="where pn-faint"><span class="pn-mono">{{ item.program_id }}</span><template v-if="item.track"> · {{ item.track }}</template></span>
+              <span class="where pn-faint">{{ names?.get(item.program_id) ?? item.program_id }}<template v-if="item.track"> · {{ item.track }}</template></span>
               <span class="glance">{{ paperGlance(item) }}</span>
             </span>
           </div>
@@ -136,7 +140,6 @@ function open(event: MouseEvent, item: PaperRow): void {
   white-space: nowrap;
   transition: opacity var(--pn-dur-2) var(--pn-ease), transform var(--pn-dur-2) var(--pn-ease-out);
 }
-.where .pn-mono { font-size: 12px; }
 .glance { opacity: 0; transform: translateY(4px); color: var(--pn-text-muted); }
 .entry:is(:hover, :focus-within) .where { opacity: 0; transform: translateY(-4px); }
 .entry:is(:hover, :focus-within) .glance { opacity: 1; transform: none; }

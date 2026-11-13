@@ -77,6 +77,7 @@ const choices = computed(() => {
   for (const j of jobs.value) if (!known.has(j.programId)) known.set(j.programId, j.programId)
   return [...known].map(([id, name]) => ({ id, name }))
 })
+const names = computed(() => new Map([...review.programs.map((p) => [p.programId, p.name] as const), ...choices.value.map((c) => [c.id, c.name] as const)]))
 const loading = computed(() => overview.value === null && error.value === null)
 
 function message(cause: unknown): string {
@@ -247,7 +248,7 @@ onBeforeUnmount(() => {
       </div>
       <section v-for="g in shown" :key="g.id" class="group" :aria-labelledby="`group-${g.id}`">
         <h2 :id="`group-${g.id}`" class="pn-eyebrow">{{ g.title }} <span class="pn-num">{{ g.items.length }}</span></h2>
-        <PapersTable :items="g.items" :details="details" :errors="detailErrors" :acting="acting" @start="(item) => act(item, () => queue.start(item.program_id, [item.submission_id]))" @retry="(item) => act(item, () => queue.retry(item.program_id, item.submission_id))" />
+        <PapersTable :items="g.items" :names="names" :details="details" :errors="detailErrors" :acting="acting" @start="(item) => act(item, () => queue.start(item.program_id, [item.submission_id]))" @retry="(item) => act(item, () => queue.retry(item.program_id, item.submission_id))" />
       </section>
       <PEmpty v-if="!shown.length" :title="`No papers are ${show === 'yours' ? 'waiting for you' : show === 'panel' ? 'with the panel' : show === 'stopped' ? 'stopped' : 'done'}`" icon="check">
         The others are still in the full list.<template #actions><PButton @click="showAll">Show all papers</PButton></template>
