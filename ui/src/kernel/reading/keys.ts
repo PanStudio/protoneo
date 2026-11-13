@@ -38,6 +38,14 @@ export function roomAction(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaK
   return BY_KEY.get(event.key) ?? null
 }
 
+/** Esc in the room's own text box leaves it, so the next letter is a key again. */
+export function leaveField(room: HTMLElement | null): boolean {
+  const at = document.activeElement
+  if (!(at instanceof HTMLElement) || !room?.contains(at) || !typing(at)) return false
+  at.blur()
+  return true
+}
+
 /** Listens while mounted; `active` lets a hidden room ignore keys meant for another tab. */
 export function useRoomKeys(active: () => boolean, run: (action: RoomAction) => boolean | void): void {
   function onKey(event: KeyboardEvent): void {

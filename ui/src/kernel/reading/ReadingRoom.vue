@@ -14,7 +14,7 @@ import { useSurfaceLayout } from '../source/surfaceLayout'
 import { useSourceStore } from '../stores/source'
 import { useAidsStore } from './aids'
 import { AI_TEXT_LAYER, aiTextMarks, useAiTextStore } from './aitext'
-import { useRoomKeys, type RoomAction } from './keys'
+import { leaveField, useRoomKeys, type RoomAction } from './keys'
 import NotationList from './NotationList.vue'
 import { useNotesStore } from './notes'
 import NotesMargin from './NotesMargin.vue'
@@ -258,7 +258,7 @@ function stepPassage(dir: 1 | -1): boolean {
 
 useRoomKeys(() => !!root.value?.getClientRects().length, (action) => {
   switch (action) {
-    case 'search': return void tools.value?.focus()
+    case 'search': surface.value?.showDocTab(); return void nextTick(() => tools.value?.focus())
     case 'note': return note()
     case 'ask': return void ask()
     case 'define': return define()
@@ -272,7 +272,7 @@ useRoomKeys(() => !!root.value?.getClientRects().length, (action) => {
     case 'leave':
       if (menu.value) return void (menu.value = null)
       if (alone.value) return void (alone.value = false)
-      return false
+      return leaveField(root.value)
     default: return step(action)
   }
 })
