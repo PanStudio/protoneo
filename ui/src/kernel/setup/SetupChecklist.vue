@@ -79,6 +79,13 @@ onMounted(() => {
   font-size: var(--pn-text-xs);
 }
 
+/* What a step needs sits flush right whether it fits beside the label or wraps under it. */
+.row > .summary,
+.side {
+  flex: 1 1 220px;
+  text-align: right;
+}
+
 /* A step still to do names its next action beside what it needs. */
 .side {
   display: inline-flex;
