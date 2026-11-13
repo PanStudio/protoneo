@@ -263,8 +263,16 @@ onBeforeUnmount(() => {
     max-width: 100%;
   }
 
+  /* Two lines beside the action read about twice what one ellipsed line did. */
   :deep(> .head .title) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     font-size: var(--pn-text-md);
+    line-height: 1.2;
+    white-space: normal;
+    text-wrap: pretty;
   }
 
   :deep(> .head .meta) {
