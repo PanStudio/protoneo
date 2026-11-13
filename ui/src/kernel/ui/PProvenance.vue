@@ -34,7 +34,7 @@ const short = computed(() => props.model?.split('/').pop() ?? null)
     <span class="pn-sign pn-sign--pencil" aria-hidden="true" />
     <span class="pn-sr-only">From a machine: </span>
     <span v-if="who" class="who">{{ who }}</span>
-    <span v-if="short" class="model" :title="`Model ${model}`">{{ short }}</span>
+    <span v-if="short" class="model" :title="`Model ${model}`"><span class="name">{{ short }}</span></span>
     <span v-if="place" :class="['where', where]" :title="place.title">
       <PIcon :name="place.icon" :size="12" />{{ place.word }}
     </span>
@@ -44,12 +44,16 @@ const short = computed(() => props.model?.split('/').pop() ?? null)
 </template>
 
 <style scoped>
+/* Each dot hangs in the gap before its item; one that lands at the start of a
+   wrapped line falls outside the box and is clipped. */
 .pn-prov {
+  --sep: calc(var(--pn-space-2) * 2 + 0.4em);
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px var(--pn-space-2);
   min-width: 0;
+  overflow: clip;
   font-size: var(--pn-text-xs);
   line-height: 1.4;
   color: var(--pn-text-faint);
@@ -61,8 +65,13 @@ const short = computed(() => props.model?.split('/').pop() ?? null)
 }
 
 .model {
+  display: inline-flex;
+  min-width: 0;
   font-family: var(--pn-font-mono);
   font-size: 0.92em;
+}
+
+.name {
   max-width: 22ch;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -87,10 +96,21 @@ const short = computed(() => props.model?.split('/').pop() ?? null)
 .model + .cost::before,
 .where + .cost::before,
 .cost + .when::before,
+.where + .when::before,
 .model + .when::before,
 .who + .when::before {
   content: '·';
-  margin-right: var(--pn-space-2);
+  display: inline-block;
+  width: var(--sep);
+  margin-left: calc(-1 * var(--sep));
+  text-align: center;
   color: var(--pn-text-faint);
+}
+
+.who:has(+ .model, + .when),
+.model:has(+ .cost, + .when),
+.where:has(+ .cost, + .when),
+.cost:has(+ .when) {
+  margin-right: calc(var(--sep) - var(--pn-space-2));
 }
 </style>
