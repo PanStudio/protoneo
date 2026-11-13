@@ -32,6 +32,9 @@ const paperOpen = ref(false)
 const who = computed(() => roster(props.run.participants))
 const byId = computed(() => new Map(props.run.ledger.map((e) => [e.eventId, e])))
 const report = computed(() => store.value.report)
+// The grid's open scores and the forecast's sentence come from the ledger's state,
+// so the document waits for it rather than rewrapping when it lands.
+const ready = computed(() => !!report.value && props.run.ledgerKnown)
 const contested = computed(() => new Set((props.run.snapshot?.cruxes ?? []).map((c) => c.criterionId).filter((x): x is string => !!x)))
 const panel = computed(() => props.run.participants.filter((p) => report.value && Object.values(report.value.structured.distributions ?? {}).some((d) => p.participantId in (d as object))).map((p) => p.participantId))
 const rows = computed(() => (report.value ? gridRows(report.value, props.run.criteria, who.value, contested.value) : []))
@@ -88,8 +91,8 @@ watch(
   <div ref="container" class="ws">
     <PaperSplit storage-key="report" :initial="560">
       <template #left>
-        <PSkeleton v-if="!report && store.status !== 'error'" :lines="10" class="pad" />
-        <PEmpty v-else-if="store.status === 'error'" title="Could not load the report" tone="bad" icon="alert" class="pad">{{ store.error?.message }}</PEmpty>
+        <PEmpty v-if="store.status === 'error'" title="Could not load the report" tone="bad" icon="alert" class="pad">{{ store.error?.message }}</PEmpty>
+        <PSkeleton v-else-if="!ready" :lines="10" class="pad" />
         <ReportDocument
           v-else-if="report"
           :store="store"
