@@ -31,7 +31,7 @@ const seats = computed(() => (props.run ? scoringSeats(props.run.participants).l
     <template v-else>
       <PStatus :status="state.status" :label="state.label" />
       <span>{{ roleLabel(job.role) }}</span>
-      <span v-if="program" class="program">{{ program }}</span>
+      <span v-if="program" class="program" :title="program">{{ program }}</span>
       <span v-if="seats" class="more">{{ seats }} {{ seats === 1 ? 'panelist' : 'panelists' }}</span>
       <span v-if="took" class="more" :title="tookTitle">Took {{ formatDuration(took) }}</span>
       <span class="more">{{ formatWhen(job.createdAt) }}</span>

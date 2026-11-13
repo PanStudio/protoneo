@@ -44,8 +44,17 @@ async function search(): Promise<void> {
 function onDoc(event: MouseEvent): void {
   if (root.value && !root.value.contains(event.target as Node)) open.value = false
 }
-onMounted(() => document.addEventListener('click', onDoc))
-onBeforeUnmount(() => document.removeEventListener('click', onDoc))
+// A field squeezed on a phone asks in one word rather than cutting its sentence.
+const narrow = ref(false)
+const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(([e]) => (narrow.value = (e?.contentRect.width ?? Infinity) < 150))
+onMounted(() => {
+  document.addEventListener('click', onDoc)
+  if (root.value) sizes?.observe(root.value)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDoc)
+  sizes?.disconnect()
+})
 
 defineExpose({ focus: () => field.value?.focus() })
 </script>
@@ -53,7 +62,7 @@ defineExpose({ focus: () => field.value?.focus() })
 <template>
   <div ref="root" class="search" @keydown.esc="open = false">
     <form @submit.prevent="search">
-      <input ref="field" v-model="q" class="pn-input" type="search" :placeholder="`Search the ${noun()}`" :aria-label="`Search the ${noun()}`" @focus="open = hits !== null" />
+      <input ref="field" v-model="q" class="pn-input" type="search" :placeholder="narrow ? 'Search' : `Search the ${noun()}`" :aria-label="`Search the ${noun()}`" @focus="open = hits !== null" />
     </form>
     <div v-if="open" class="results">
       <p v-if="searching" class="pn-faint line">Searching.</p>
