@@ -2,7 +2,7 @@
 // Your writing sessions. The tally says how many wait on you, how many the
 // writer is working in, and how many are done, and filters the list; each row
 // says whose move it is and ends on the verb that takes it.
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import PButton from '../../kernel/ui/PButton.vue'
 import PDecision from '../../kernel/ui/PDecision.vue'
@@ -72,13 +72,16 @@ function doneWords(p: SessionStanding): string {
   return p.edits === 1 ? 'The edit is reviewed' : `All ${p.edits} edits reviewed`
 }
 
-onMounted(() => write.loadSessions())
+// Until the list is read the head keeps its button: most lists are not empty,
+// and only the first-time screen, which has its own, takes it away.
+const read = ref(false)
+onMounted(() => void write.loadSessions().finally(() => (read.value = true)))
 </script>
 
 <template>
   <PPage title="Sessions" :crumbs="[{ label: 'Write' }]">
     <template #lede>You instruct, the writer edits one manuscript in its workspace, and every edit waits for you to keep or set aside.</template>
-    <template v-if="write.sessions.length" #primary>
+    <template v-if="!read || write.sessions.length" #primary>
       <PButton :variant="yours.length ? 'secondary' : 'primary'" icon="plus" :to="{ name: 'write-new' }">Start a session</PButton>
     </template>
 

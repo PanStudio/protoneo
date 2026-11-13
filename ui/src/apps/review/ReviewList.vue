@@ -84,7 +84,7 @@ onMounted(load)
     <template #actions>
       <PButton icon="runs" :to="{ name: 'review-batches' }">Batches</PButton>
     </template>
-    <template v-if="review.jobs.length" #primary>
+    <template v-if="loading || review.jobs.length" #primary>
       <PButton :variant="firstWaiting ? 'secondary' : 'primary'" icon="plus" :to="{ name: 'review-new' }">Add papers</PButton>
     </template>
 

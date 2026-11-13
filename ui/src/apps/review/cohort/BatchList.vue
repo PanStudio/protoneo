@@ -78,7 +78,7 @@ onMounted(() => {
 <template>
   <PPage title="Batches" :crumbs="[{ label: 'Papers', to: '/review' }]">
     <template v-if="!rows || rows.length" #lede>A batch puts one program over a whole folder of papers, then ranks them in a cohort table.</template>
-    <template v-if="rows?.length" #primary>
+    <template v-if="!rows || rows.length" #primary>
       <PButton :variant="stopped.length ? 'secondary' : 'primary'" icon="plus" :to="{ name: 'review-batch-new' }">Start a batch</PButton>
     </template>
 

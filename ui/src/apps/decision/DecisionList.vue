@@ -68,7 +68,7 @@ function facts(r: RunInfo): string[] {
 <template>
   <PPage title="Decisions">
     <template #lede>A panel weighs a decision record: which option its evidence favors, and whether the record supports the choice it made. You decide.</template>
-    <template v-if="store.runs.length" #primary>
+    <template v-if="store.runs.length || store.status === 'idle' || store.status === 'loading'" #primary>
       <PButton :variant="yours.length ? 'secondary' : 'primary'" icon="plus" to="/decision/new">Start a decision</PButton>
     </template>
 
