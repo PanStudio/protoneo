@@ -40,12 +40,14 @@ onMounted(() => {
 
 <template>
   <section v-if="visible" class="checklist" aria-labelledby="setup-chk-h">
-    <div class="top pn-section-rule">
-      <h2 id="setup-chk-h">Setup</h2>
-      <span class="pn-faint pn-num">{{ readyCount }} of {{ steps.length }} ready</span>
-      <RouterLink to="/setup" class="open">Open setup</RouterLink>
+    <div class="pn-section-head">
+      <div>
+        <h2 id="setup-chk-h">Setup</h2>
+        <p class="pn-num">{{ readyCount }} of {{ steps.length }} ready</p>
+      </div>
+      <RouterLink to="/setup">Open setup</RouterLink>
     </div>
-    <ul class="rows">
+    <ul class="pn-rows">
       <li v-for="s in steps" :key="s.id" class="row">
         <PStatus
           :status="s.state === 'done' ? 'ready' : s.state === 'attention' ? 'failed' : 'pending'"
@@ -61,39 +63,11 @@ onMounted(() => {
 .checklist {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
-}
-
-.top {
-  display: flex;
-  align-items: baseline;
-  gap: var(--pn-space-3);
-}
-
-h2 {
-  font-size: var(--pn-text-lg);
-}
-
-.open {
-  margin-left: auto;
-  font-size: var(--pn-text-sm);
-}
-
-.rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .row {
-  display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
   justify-content: space-between;
-  gap: var(--pn-space-2) var(--pn-space-3);
-  padding: var(--pn-space-2) 0;
-  border-bottom: 1px solid var(--pn-border);
-  font-size: var(--pn-text-sm);
 }
 
 .summary {

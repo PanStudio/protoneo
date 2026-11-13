@@ -6,7 +6,6 @@ import type { RunInfo } from '../../kernel/run/adapters'
 import { stopReasonText } from '../../kernel/run/display'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
-import POwn from '../../kernel/ui/POwn.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
@@ -83,16 +82,20 @@ function peopleStatus(r: RunInfo): string | undefined {
     </table>
 
     <section v-if="store.programs.length" class="programs" aria-labelledby="dp-h">
-      <div class="pn-section-rule">
-        <h2 id="dp-h">Programs</h2>
+      <div class="pn-section-head">
+        <div>
+          <h2 id="dp-h">Programs</h2>
+          <p>How a decision panel is seated and how long it argues.</p>
+        </div>
       </div>
-      <POwn v-for="p in store.programs" :key="p.programId" by="panel" :label="p.name" :meta="p.programId" class="prog">
+      <article v-for="p in store.programs" :key="p.programId" class="prog pn-card">
+        <h3>{{ p.name }} <span class="pn-mono pn-faint">{{ p.programId }}</span></h3>
         <p class="pn-muted">{{ p.description }}</p>
         <p class="pn-faint seats pn-num">
           {{ p.assessors.map((a) => a.displayRole).join(', ') }}, one advocate per option, {{ p.adjudicator?.displayRole ?? 'a judge' }} ·
           {{ p.rounds }} {{ p.rounds === 1 ? 'round' : 'rounds' }} of argument
         </p>
-      </POwn>
+      </article>
     </section>
   </PPage>
 </template>
@@ -133,14 +136,20 @@ function peopleStatus(r: RunInfo): string | undefined {
   gap: var(--pn-space-3);
 }
 
-.programs h2 {
-  font-size: var(--pn-text-lg);
+.prog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-1);
+  padding: var(--pn-space-4);
 }
 
-.prog {
-  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-3) calc(var(--pn-rule-own) + var(--pn-space-3));
-  border: 1px solid var(--pn-border);
-  background: var(--pn-surface);
+.prog h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pn-space-2);
+  font-size: var(--pn-text-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .prog p {
