@@ -16,10 +16,10 @@ import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PGate from '../../../kernel/ui/PGate.vue'
 import PMenu from '../../../kernel/ui/PMenu.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
-import PSplit from '../../../kernel/ui/PSplit.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import type { Job } from '../api'
+import PaperSplit from '../desk/PaperSplit.vue'
 import type { Answer, Worksheet } from './api'
 import FormFilePrompt from './FormFilePrompt.vue'
 import { useWorksheet } from './useWorksheet'
@@ -108,7 +108,7 @@ void ws.load()
 
 <template>
   <div ref="container" class="ws">
-    <PSplit storage-key="worksheet" :initial="720">
+    <PaperSplit storage-key="worksheet" :initial="720">
       <template #left>
         <div class="doc">
           <PSkeleton v-if="!sheet && !ws.error.value" :lines="10" />
@@ -161,7 +161,7 @@ void ws.load()
           <SourceViewer v-if="sourceId" :source-id="sourceId" :focus-span-id="focusSpan" :rail="false" @span-click="focusSpan = $event" />
         </div>
       </template>
-    </PSplit>
+    </PaperSplit>
     <PConnector :container="container" :from="origin" :to-selector="focusSpan ? `.focused[data-span-id='${focusSpan}']` : null" />
   </div>
 </template>

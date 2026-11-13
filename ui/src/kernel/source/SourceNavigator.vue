@@ -8,6 +8,7 @@ import PIcon from '../ui/PIcon.vue'
 import type { HeadingEntry, ObjectEntry, ReferenceEntry, SourceStructure } from './adapters'
 import NavGroup from './NavGroup.vue'
 import { navGroupsKey, OBJECT_STATUS, REFERENCE_FLAG } from './navigator'
+import { revealInPane } from './reveal'
 
 const props = defineProps<{
   structure: SourceStructure
@@ -54,7 +55,7 @@ const root = ref<HTMLElement | null>(null)
 watch(
   () => props.currentSpanId,
   (id) => {
-    if (id) root.value?.querySelector(`[data-heading="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'nearest' })
+    if (id) revealInPane(root.value?.querySelector(`[data-heading="${CSS.escape(id)}"]`), 'nearest')
   },
   { flush: 'post' },
 )

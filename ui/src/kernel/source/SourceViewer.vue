@@ -12,6 +12,8 @@ import LatexSource from './LatexSource.vue'
 import MarkdownSource from './MarkdownSource.vue'
 import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
 import PdfPage from './PdfPage.vue'
+import { smooth } from './pdfScroll'
+import { revealInPane } from './reveal'
 import { useTextLayerSelection } from './textSelection'
 
 const props = withDefaults(
@@ -81,7 +83,7 @@ async function reveal(spanId: string | null): Promise<void> {
   if (!spanId) return
   await nextTick()
   const el = root.value?.querySelector(`[data-span-id="${CSS.escape(spanId)}"]`)
-  el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  revealInPane(el, 'center', smooth())
 }
 
 function select(spanId: string): void {
