@@ -215,6 +215,12 @@ const sizes: { id: SizeChoice; label: string; scale: string; detail: string }[] 
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+@media (max-width: 600px) {
+  .choices.two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .col {
   display: flex;
   flex-direction: column;

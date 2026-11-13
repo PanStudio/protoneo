@@ -281,5 +281,10 @@ h2 {
   .verdict {
     flex-wrap: wrap;
   }
+
+  /* The words take the line beside the lamp; the link drops under them. */
+  .verdict .words {
+    flex: 1 1 calc(100% - 40px);
+  }
 }
 </style>

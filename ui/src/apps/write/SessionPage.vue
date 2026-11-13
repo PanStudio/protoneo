@@ -85,7 +85,7 @@ onBeforeUnmount(() => write.stopFollowing())
 </script>
 
 <template>
-  <PPage :title="write.session?.session_id === sessionId ? write.session.active_file : 'Write session'" :crumbs="[{ label: 'Write', to: '/write' }]" wide flush>
+  <PPage :title="write.session?.session_id === sessionId ? write.session.active_file : 'Write session'" :crumbs="[{ label: 'Write', to: '/write' }]" flush>
     <template v-if="write.session?.session_id === sessionId" #meta>
       <span class="path">{{ write.session.workspace_path }}</span>
       <POwn :by="write.session.origin_review_run_id ? 'panel' : 'you'" inline>
@@ -178,7 +178,7 @@ onBeforeUnmount(() => write.stopFollowing())
 }
 
 .main {
-  padding: var(--pn-space-5) 40px 56px;
+  padding: var(--pn-space-5) var(--pn-page-pad) 56px;
   max-width: 1000px;
 }
 
@@ -210,7 +210,7 @@ onBeforeUnmount(() => write.stopFollowing())
 /* The turns of this session, newest first; the one in view is lifted like the current place in the nav. */
 .history {
   height: 100%;
-  padding: var(--pn-space-3) var(--pn-space-2);
+  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-3) var(--pn-space-2);
   border-left: 1px solid var(--pn-border);
 }
 

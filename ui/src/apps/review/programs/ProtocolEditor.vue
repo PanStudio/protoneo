@@ -147,6 +147,8 @@ function num(v: unknown, d: number): number {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+  /* A label that wraps must not push its control below its neighbours'. */
+  align-items: end;
 }
 
 .f {

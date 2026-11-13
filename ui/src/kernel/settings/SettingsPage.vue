@@ -2,7 +2,7 @@
 // Settings (/settings/:section): one strip of sections under the title and one
 // centered column, covering Readiness, Models, Endpoints, Subscriptions,
 // Documents, Appearance and Storage (spec 08, section 8).
-import { computed, onMounted, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
@@ -59,6 +59,17 @@ const section = computed<SettingsSectionId>(() => {
   return legacy ?? 'readiness'
 })
 
+// On a phone the strip scrolls sideways; the current section is brought into view.
+const strip = ref<HTMLElement | null>(null)
+watch(
+  section,
+  async () => {
+    await nextTick()
+    strip.value?.querySelector('.is-active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
+  },
+  { immediate: true, flush: 'post' },
+)
+
 // Normalize legacy ?tab= links onto /settings/:section.
 watch(
   () => route.query.tab,
@@ -86,13 +97,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <PPage title="Settings">
+  <PPage title="Settings" class="settings">
     <template #meta>Stored under $PROTONEO_HOME on this machine. Secrets stay on the server.</template>
     <template v-if="section === 'readiness'" #primary>
       <PButton variant="primary" icon="refresh" :loading="checking" @click="reload">Check readiness</PButton>
     </template>
     <template #tabs>
-      <nav class="sections" aria-label="Settings sections">
+      <nav ref="strip" class="sections" aria-label="Settings sections">
         <RouterLink
           v-for="s in SECTIONS"
           :key="s.id"
@@ -139,6 +150,11 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* The head, the section strip and the column share one measure. */
+.settings {
+  --pn-page-max: calc(1040px + 2 * var(--pn-page-pad));
+}
+
 .sections {
   display: flex;
   gap: var(--pn-space-5);

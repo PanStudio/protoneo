@@ -131,6 +131,8 @@ defineExpose({ startEdit })
   gap: var(--pn-space-6);
   padding: var(--pn-space-4) 40px 64px;
   max-width: 900px;
+  /* In the middle of its pane, so a wide screen has no dead band beside the paper. */
+  margin-inline: auto;
 }
 
 .bar {

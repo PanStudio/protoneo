@@ -121,13 +121,13 @@ function jumpTo(id: string): void {
 </script>
 
 <template>
-  <PPage :crumbs="[{ label: 'Programs', to: '/review/programs' }]" :title="view?.name ?? 'Program'">
+  <PPage :crumbs="[{ label: 'Programs', to: '/review/programs' }]" :title="view?.name ?? 'Program'" class="program">
     <template v-if="view" #title>
       <input v-if="draft" v-model="draft.name" class="pn-input name-input" aria-label="Program name" />
       <h1 v-else class="title">{{ view.name }}</h1>
     </template>
     <template v-if="view" #meta>
-      <PBadge v-if="view.origin || view.status === 'draft'" :tone="view.status === 'draft' ? 'warn' : 'ok'" solid mono>{{ view.status === 'draft' ? 'Draft' : 'Confirmed' }}</PBadge>
+      <PBadge v-if="view.origin || view.status === 'draft'" :tone="view.status === 'draft' ? 'warn' : 'ok'" mono>{{ view.status === 'draft' ? 'Draft' : 'Confirmed' }}</PBadge>
       <span>{{ kindLabel(view.kind) }}</span>
       <PBadge v-if="builtIn">Built in</PBadge>
       <span class="pn-mono pn-faint">{{ view.program_id }}</span>
@@ -223,6 +223,11 @@ function jumpTo(id: string): void {
 </template>
 
 <style scoped>
+/* The head shares the measure of the index plus the sections. */
+.program {
+  --pn-page-max: 1320px;
+}
+
 .doc {
   display: grid;
   grid-template-columns: 168px minmax(0, 1fr);
@@ -260,7 +265,6 @@ function jumpTo(id: string): void {
   flex-direction: column;
   gap: var(--pn-space-7);
   min-width: 0;
-  max-width: 1040px;
 }
 
 section {
