@@ -322,4 +322,16 @@ void ws.load()
     padding-inline: var(--pn-space-4);
   }
 }
+
+/* A phone: the tally takes its own line, and the bar scrolls away so the ten
+   "not yet yours" links do not hold a third of the screen. */
+@media (max-width: 600px) {
+  .bar {
+    position: static;
+  }
+
+  .tally {
+    flex-basis: 100%;
+  }
+}
 </style>
