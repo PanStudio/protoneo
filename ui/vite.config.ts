@@ -54,6 +54,9 @@ export default defineConfig({
         experimentalMinChunkSize: 8_000,
         manualChunks(id) {
           if (id.includes('/node_modules/pdfjs-dist/')) return 'pdf'
+          // The stance chart's scales ride beside the run console, preloaded
+          // with it, so the console stays under the 28 KB chunk budget.
+          if (/\/node_modules\/d3-/.test(id)) return 'd3'
           return undefined
         },
       },
