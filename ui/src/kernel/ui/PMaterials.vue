@@ -167,12 +167,6 @@ withDefaults(
   font-weight: 600;
 }
 
-/* The paper sign is a sheet, taller than it is wide; beside text it sits a little shorter. */
-.cap .pn-sign--paper,
-.legend .pn-sign--paper {
-  height: 12px;
-}
-
 @container shell-main (max-width: 760px) {
   .three {
     grid-template-columns: minmax(0, 1fr);

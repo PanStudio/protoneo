@@ -46,10 +46,14 @@
     background: var(--pn-ink);
   }
 
+  /* A sheet with its corner turned: set inline, two bare rules read as '||'.
+     Drawn on half pixels so its hairline stays one device pixel wide. */
   .pn-sign--paper {
-    border-inline: 1.5px solid var(--pn-own-source);
+    width: 9px;
+    height: 11px;
     border-radius: 0;
-    width: 7px;
+    background: var(--pn-own-source);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 11'%3E%3Cpath d='M.5.5H5l3.5 3.5v6.5h-8z' fill='none' stroke='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
   }
 
   /* Pencil: a machine's slip. A hatched edge on tracing paper. */
