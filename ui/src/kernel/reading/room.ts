@@ -1,6 +1,6 @@
-// Pure parts of the reading room: stepping through sections and figures, the
+// Pure parts of the reading room: stepping through sections, figures and marked passages, the
 // reader's notes as gutter marks, and where the reader left off.
-import type { HeadingEntry, ObjectEntry } from '../source/adapters'
+import type { HeadingEntry, ObjectEntry, Span } from '../source/adapters'
 import type { SpanMark } from '../source/layers'
 import type { RoomGroup, RoomTab } from './RoomTabs.vue'
 import type { Note } from './types'
@@ -25,6 +25,29 @@ export function stepObject(objects: readonly ObjectEntry[], page: number, last: 
   }
   for (let i = objects.length - 1; i >= 0; i -= 1) if (pageOf(i) < page || (here && pageOf(i) === page && i < last)) return i
   return null
+}
+
+/**
+ * The marked passage `direction` steps to, in reading order. `from` is a place
+ * in that order: the passage in hand, or half a step before the page in view so
+ * the first mark on it comes next. Several marks on one span are one stop.
+ */
+export function stepMarked(marks: readonly SpanMark[], order: ReadonlyMap<string, number>, from: number, direction: 1 | -1): SpanMark | null {
+  const stops = new Map<number, SpanMark>()
+  for (const m of marks) {
+    const at = order.get(m.spanId)
+    if (at !== undefined && (!stops.has(at) || (m.quote && !stops.get(at)!.quote))) stops.set(at, m)
+  }
+  const sorted = [...stops].sort((a, b) => a[0] - b[0])
+  const hit = direction === 1 ? sorted.find(([at]) => at > from) : sorted.filter(([at]) => at < from).pop()
+  return hit?.[1] ?? null
+}
+
+/** Where j and k start: the passage in hand, else just before the first span on the page in view. */
+export function readingPlace(order: ReadonlyMap<string, number>, spans: readonly Span[], held: string | undefined, page: number | null, direction: 1 | -1): number {
+  if (held !== undefined && order.has(held)) return order.get(held)!
+  const first = page === null ? -1 : spans.findIndex((s) => (s.locator.page ?? 0) >= page)
+  return first >= 0 ? first - 0.5 : direction === 1 ? -0.5 : spans.length
 }
 
 export const NOTES_LAYER = 'notes'

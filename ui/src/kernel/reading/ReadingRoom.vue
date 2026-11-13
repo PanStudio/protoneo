@@ -23,7 +23,7 @@ import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
 import RoomTabs, { type RoomTab } from './RoomTabs.vue'
 import RoomTools from './RoomTools.vue'
-import { noteMarks, NOTES_LAYER, notesLayerOn, roomGroups, saveNotesLayer, stepHeading, stepObject } from './room'
+import { noteMarks, NOTES_LAYER, notesLayerOn, readingPlace, roomGroups, saveNotesLayer, stepHeading, stepMarked, stepObject } from './room'
 import { useGround } from './ground'
 import type { DefinitionAid } from './types'
 
@@ -134,6 +134,7 @@ const groups = computed(() =>
 const { unplaced, ground, dismiss, held } = useGround(() => store.value, () => surface.value)
 
 function show(id: string): void {
+  alone.value = false
   tab.value = id
   surface.value?.showInspectorTab()
 }
@@ -241,13 +242,21 @@ function step(action: RoomAction): boolean {
   const objects = store.value.structure.objects
   const at = stepObject(objects, position.value?.page ?? 1, lastObject, dir)
   const entry = at === null ? undefined : objects[at]
-  if (at === null || !entry) return false
-  lastObject = at
-  surface.value?.goObject(entry)
-  return true
+  if (entry) surface.value?.goObject(entry)
+  lastObject = entry ? at! : lastObject
+  return !!entry
 }
 
-useRoomKeys(() => !!root.value?.offsetParent, (action) => {
+/** j and k on the page: the next marked passage, in hand and painted, or the next section where nothing is marked. */
+function stepPassage(dir: 1 | -1): boolean {
+  const stops = [...marks.value, ...(margin.value ? noteMarks(notes.value.notes) : [])]
+  if (!stops.length) return step(dir > 0 ? 'next-section' : 'previous-section')
+  const next = stepMarked(stops, order.value, readingPlace(order.value, store.value.spans, passage.value?.spanIds[0], position.value?.page ?? null, dir), dir)
+  if (next) showSpan(next.spanId, next.quote ?? null)
+  return !!next
+}
+
+useRoomKeys(() => !!root.value?.getClientRects().length, (action) => {
   switch (action) {
     case 'search': return void tools.value?.focus()
     case 'note': return note()
@@ -258,7 +267,7 @@ useRoomKeys(() => !!root.value?.offsetParent, (action) => {
     case 'help': return void (help.value = true)
     case 'next': case 'previous': {
       const panel = tab.value === 'notes' ? notesPanel.value : tab.value === 'ask' ? askPanel.value : undefined
-      return panel ? panel.step(action === 'next' ? 1 : -1) : step(action === 'next' ? 'next-section' : 'previous-section')
+      return panel ? panel.step(action === 'next' ? 1 : -1) : stepPassage(action === 'next' ? 1 : -1)
     }
     case 'leave':
       if (menu.value) return void (menu.value = null)
@@ -340,37 +349,16 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
             </SourceInspector>
           </slot>
         </div>
-        <NotesPanel
-          v-show="tab === 'notes'"
-          ref="notesPanel"
-          v-model:composing="composing"
-          v-model:active="activeNote"
-          :store="notes"
-          :passage="passage"
-          :order="order"
-          :place-of="placeOf"
-          :run-id="sendable ? runId : null"
-          @span="(id, quote) => (quote ? void ground(id, quote) : surface?.reveal(id))"
-        />
+        <NotesPanel v-show="tab === 'notes'" ref="notesPanel" v-model:composing="composing" v-model:active="activeNote" :store="notes" :passage="passage" :order="order" :place-of="placeOf"
+          :run-id="sendable ? runId : null" @span="(id, quote) => (quote ? void ground(id, quote) : surface?.reveal(id))" />
         <AiTextPanel v-if="tab === 'ai-text'" :store="aiText" :marked="aiTextOn" @span="showSpan" @note="noteOn(null)" @mark="aiTextOn = !aiTextOn" />
         <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" @note="noteOn" />
         <div v-for="t in tabs" v-show="tab === t.id" :key="t.id" class="pane"><slot :name="t.id" :passage="passage" /></div>
       </template>
     </SourceSurface>
     <Teleport to="body">
-      <SelectionMenu
-        v-if="menu"
-        :rect="menu.rect"
-        :quote="menu.quote"
-        :page="menu.page"
-        :definitions="menu.definitions"
-        @note="note"
-        @ask="ask"
-        @define="define"
-        @ask-meaning="askMeaning"
-        @span="showSpan"
-        @close="menu = null"
-      />
+      <SelectionMenu v-if="menu" :rect="menu.rect" :quote="menu.quote" :page="menu.page" :definitions="menu.definitions"
+        @note="note" @ask="ask" @define="define" @ask-meaning="askMeaning" @span="showSpan" @close="menu = null" />
     </Teleport>
     <KeyHelp v-if="help" v-model:open="help" />
   </div>
@@ -385,6 +373,19 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   height: 100%;
   min-height: 0;
   min-width: 0;
+}
+
+/* Read: the page alone over the whole window, the app and the shell behind it. */
+.room.alone {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: var(--pn-bg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room.alone { animation: pn-room-alone var(--pn-dur-2) var(--pn-ease); }
+  @keyframes pn-room-alone { from { opacity: 0; } }
 }
 
 .surface {
