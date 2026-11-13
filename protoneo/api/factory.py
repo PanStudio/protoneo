@@ -20,6 +20,7 @@ from fastapi import FastAPI
 
 from protoneo import __version__
 from protoneo.api.auth import AuthMiddleware, load_or_create_token
+from protoneo.api.caching import HttpCacheMiddleware
 from protoneo.api.cors import CorsGuard, cors_origins_from_env
 from protoneo.api.problems import install_problem_handlers
 from protoneo.api.v1 import V1_PREFIX, v1_router
@@ -72,6 +73,7 @@ def create_app(
     document_websockets(app)
     if legacy_app is not None:
         app.mount("/", legacy_app)
+    app.add_middleware(HttpCacheMiddleware)
     app.add_middleware(AuthMiddleware, token=app.state.token)
     origins = cors_origins_from_env() if cors_origins is None else list(cors_origins)
     app.add_middleware(CorsGuard, origins=origins)

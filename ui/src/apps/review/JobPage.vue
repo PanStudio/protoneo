@@ -10,6 +10,7 @@ import { stopReasonText } from '../../kernel/run/display'
 import { useKernelServices } from '../../kernel/services'
 import { useAppsStore } from '../../kernel/stores/apps'
 import { useRunStore, type RunStore } from '../../kernel/stores/run'
+import { useSourceStore } from '../../kernel/stores/source'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PPage from '../../kernel/ui/PPage.vue'
@@ -122,6 +123,11 @@ async function refresh(): Promise<void> {
   try {
     job.value = await review.getJob(props.jobId)
     failure.value = null
+    if (tab.value === 'paper' && job.value.sourceIds[0]) {
+      const src = useSourceStore(job.value.sourceIds[0])
+      void src.load()
+      void src.loadStructure()
+    }
     if (!run.value || run.value.runId !== job.value.runId) {
       run.value?.detach()
       run.value = useRunStore(job.value.runId)
@@ -152,6 +158,10 @@ async function build(templateId: string): Promise<void> {
 const reportEvents = computed(() => run.value?.feed.events.filter((e) => e.type === 'report_section_done' || e.type === 'report_completed').length ?? 0)
 watch(reportEvents, (n, before) => n > before && void refresh())
 
+if (tab.value === 'paper') {
+  void import('./desk/ReviewDesk.vue')
+  void import('pdfjs-dist')
+}
 watch(() => props.jobId, () => void refresh(), { immediate: true })
 if (!review.programs.length) void review.loadPrograms()
 onBeforeUnmount(() => {
