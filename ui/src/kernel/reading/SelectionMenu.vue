@@ -90,7 +90,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDown, true))
   flex-direction: column;
   max-width: min(400px, calc(100vw - 16px));
   background: var(--pn-surface-raised);
-  border: 1px solid var(--pn-border-strong);
+  border: 0;
+  border-radius: var(--pn-radius-md);
   box-shadow: var(--pn-shadow-float);
 }
 

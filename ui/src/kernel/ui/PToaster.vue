@@ -51,9 +51,10 @@ function act(t: Toast): void {
   align-items: flex-start;
   gap: var(--pn-space-2);
   padding: var(--pn-space-3) var(--pn-space-2) var(--pn-space-3) calc(var(--pn-rule-own) + var(--pn-space-3));
-  border: 1px solid var(--pn-border);
   background: var(--pn-surface-raised);
   color: var(--pn-text);
+  border: 0;
+  border-radius: var(--pn-radius-md);
   box-shadow: var(--pn-shadow-float);
   font-size: var(--pn-text-sm);
 }

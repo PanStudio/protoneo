@@ -59,7 +59,7 @@ const TONE: Record<string, string> = { pending: 'pending', running: 'running', c
   gap: 14px;
   flex-wrap: wrap;
   padding-top: 10px;
-  border-top: 2px solid var(--pn-text);
+  border-top: 1px solid var(--pn-border-strong);
 }
 
 h2 {

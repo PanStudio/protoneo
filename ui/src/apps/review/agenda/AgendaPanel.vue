@@ -233,7 +233,7 @@ h3 {
   align-items: baseline;
   gap: var(--pn-space-2);
   padding-top: var(--pn-space-2);
-  border-top: 2px solid var(--pn-text);
+  border-top: 1px solid var(--pn-border-strong);
   font-size: var(--pn-text-md);
   font-weight: 600;
   letter-spacing: -0.01em;

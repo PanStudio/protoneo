@@ -74,7 +74,7 @@ const gatewayText = computed(() => {
 .ready {
   display: flex;
   flex-direction: column;
-  border-top: 2px solid var(--pn-text);
+  border-top: 1px solid var(--pn-border-strong);
   padding-top: 12px;
 }
 

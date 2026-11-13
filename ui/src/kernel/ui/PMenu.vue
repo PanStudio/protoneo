@@ -48,10 +48,11 @@ const open = ref(false)
 <style scoped>
 :global(.pn-menu-list) {
   z-index: 60;
-  min-width: 232px;
-  padding: 6px;
+  min-width: 220px;
+  padding: 5px;
   background: var(--pn-surface-raised);
-  border: 1px solid var(--pn-border-strong);
+  border: 0;
+  border-radius: var(--pn-radius-md);
   box-shadow: var(--pn-elevation-raised);
   display: flex;
   flex-direction: column;
@@ -64,12 +65,13 @@ const open = ref(false)
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: var(--pn-control-height);
-  padding: 8px 12px;
+  min-height: 32px;
+  padding: 6px 10px;
   border: 0;
+  border-radius: var(--pn-radius);
   background: none;
   color: var(--pn-text);
-  font: 400 var(--pn-text-md) var(--pn-font);
+  font: 400 var(--pn-text-sm) var(--pn-font);
   text-align: left;
   cursor: pointer;
   text-decoration: none;

@@ -153,14 +153,14 @@ onBeforeUnmount(() => write.stopFollowing())
 .err-box { margin-bottom: var(--pn-space-4); }
 .hist-empty { padding-inline: var(--pn-space-4); }
 .composer { display: flex; flex-direction: column; gap: 20px; }
-.section-head { border-bottom: 2px solid var(--pn-text); padding-bottom: 10px; margin-bottom: 6px; }
+.section-head { border-bottom: 1px solid var(--pn-border-strong); padding-bottom: 10px; margin-bottom: 6px; }
 .section-head h2 { font-size: var(--pn-text-lg); }
 .section-head p { color: var(--pn-text-muted); margin-top: 4px; }
 .composer label { font-weight: 500; font-size: var(--pn-text-sm); }
 .composer textarea { width: 100%; min-height: 230px; resize: vertical; line-height: 1.55; }
 .composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--pn-text-faint); font-size: var(--pn-text-sm); }
 .history { height: 100%; border-left: 1px solid var(--pn-border); background: var(--pn-surface); }
-.history-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 2px solid var(--pn-text); }
+.history-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--pn-border-strong); }
 .history-head h2 { font-size: var(--pn-text-md); }
 .history-head span, .ordinal { font: var(--pn-text-sm) var(--pn-font-mono); color: var(--pn-text-faint); }
 .history ol { margin: 0; padding: 0; list-style: none; }

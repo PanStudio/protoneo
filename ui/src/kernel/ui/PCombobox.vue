@@ -133,20 +133,15 @@ function onPick(id: unknown): void {
   width: 100%;
 }
 
+/* The field is the top of the list: one hairline under it, no box around it. */
 .anchor {
   display: flex;
   align-items: center;
-  gap: var(--pn-space-2);
-  padding: 0 var(--pn-space-3);
-  min-height: var(--pn-control-height);
-  border: 1px solid var(--pn-border-strong);
-  background: var(--pn-surface);
-}
-
-.anchor:focus-within {
-  outline: var(--pn-focus-ring);
-  outline-offset: 0;
-  border-color: var(--pn-accent);
+  gap: var(--pn-space-3);
+  padding: 0 var(--pn-space-4);
+  min-height: calc(var(--pn-control-height-lg) + 4px);
+  border-bottom: 1px solid var(--pn-border);
+  background: transparent;
 }
 
 .search-icon {
@@ -164,15 +159,16 @@ function onPick(id: unknown): void {
 }
 
 .content {
-  border: 1px solid var(--pn-border);
-  border-top: 0;
+  max-height: min(440px, 58vh);
+  overflow-y: auto;
   background: var(--pn-surface-raised);
+  scrollbar-width: thin;
 }
 
 .viewport {
-  max-height: min(380px, 52vh);
+  max-height: min(400px, 52vh);
   overflow-y: auto;
-  padding: var(--pn-space-1);
+  padding: 6px;
 }
 
 .empty {
@@ -188,15 +184,17 @@ function onPick(id: unknown): void {
 }
 
 .group-label {
-  padding: var(--pn-space-1) var(--pn-space-2);
+  padding: var(--pn-space-1) var(--pn-space-3);
+  font-size: 12px;
 }
 
 .option {
   display: flex;
   align-items: center;
   gap: var(--pn-space-2);
-  min-height: var(--pn-control-height);
-  padding: var(--pn-space-2);
+  min-height: 34px;
+  padding: 6px var(--pn-space-3);
+  border-radius: var(--pn-radius);
   cursor: pointer;
   outline: none;
 }

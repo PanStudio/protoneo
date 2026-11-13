@@ -32,9 +32,10 @@ withDefaults(
   z-index: 90;
   max-width: 320px;
   padding: var(--pn-space-1) var(--pn-space-2);
-  border: 1px solid var(--pn-border-strong);
   background: var(--pn-surface-raised);
   color: var(--pn-text);
+  border: 0;
+  border-radius: var(--pn-radius);
   box-shadow: var(--pn-elevation-raised);
   font: 400 var(--pn-text-xs) / 1.4 var(--pn-font);
 }

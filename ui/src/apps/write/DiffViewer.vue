@@ -48,7 +48,7 @@ const visible = (length: number) => showAll.value ? length : Math.min(limit, len
 
 <style scoped>
 .diff-view { display: flex; flex-direction: column; gap: 16px; }
-.summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid var(--pn-text); padding-bottom: 8px; }
+.summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--pn-border-strong); padding-bottom: 8px; }
 .summary h2 { font-size: var(--pn-text-lg); }
 .summary p { color: var(--pn-text-faint); font-size: var(--pn-text-sm); margin-top: 2px; }
 .files { display: flex; flex-direction: column; gap: 20px; }

@@ -99,6 +99,25 @@ onMounted(() => {
   if (!programs.all.length) void programs.list()
 })
 watch(() => props.programId, load, { immediate: true })
+
+// The page is a long document; the index names its sections and scrolls to them.
+const index = computed(() => {
+  const v = view.value
+  if (!v) return []
+  return [
+    v.venue ? { id: 'sec-venue', label: 'Venue' } : null,
+    { id: 'sec-criteria', label: 'Criteria' },
+    v.review_form ? { id: 'sec-form', label: 'Review form' } : null,
+    v.reports.length ? { id: 'sec-reports', label: 'Reports' } : null,
+    imported.value ? { id: 'evidence', label: 'Evidence' } : null,
+    { id: 'sec-panel', label: 'Panel' },
+    { id: 'sec-deliberation', label: 'Deliberation' },
+    { id: 'sec-diversity', label: 'Model diversity' },
+  ].filter((e): e is { id: string; label: string } => e !== null)
+})
+function jumpTo(id: string): void {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 </script>
 
 <template>
@@ -129,17 +148,21 @@ watch(() => props.programId, load, { immediate: true })
 
     <PEmpty v-if="error" title="Could not load this program" tone="bad" icon="alert">{{ error }}</PEmpty>
     <PSkeleton v-else-if="!view" :lines="8" />
-    <div v-else class="sections">
+    <div v-else class="doc">
+    <nav class="index" aria-label="Sections of this program">
+      <button v-for="e in index" :key="e.id" type="button" @click="jumpTo(e.id)">{{ e.label }}</button>
+    </nav>
+    <div class="sections">
       <p v-if="builtIn && !draft" class="note pn-muted">Built-in programs are read-only. Clone this one to change its rubric, panel or deliberation.</p>
       <DraftBanner v-if="isDraft && program" :program="program" :editing="!!draft" :missing="missingEvidence" @confirmed="(p) => { program = p; toasts.push('Program confirmed. Reviews can use it now.', 'ok') }" />
       <PEmpty v-if="saveError" title="The server did not accept these changes" tone="bad" icon="alert">{{ saveError }}</PEmpty>
 
-      <section v-if="view.venue">
+      <section v-if="view.venue" id="sec-venue">
         <h2>Venue <span class="pn-faint">{{ view.venue.name }}</span></h2>
         <VenueSection :venue="view.venue" />
       </section>
 
-      <section>
+      <section id="sec-criteria">
         <h2>Criteria <span class="pn-faint">{{ view.criteria.length }}</span></h2>
         <POwn :by="isDraft && !draft ? 'panel' : 'you'" :label="draft ? 'Your edits' : isDraft ? 'Panel draft' : 'Program criteria'" class="criteria">
           <CriteriaEditor v-if="draft" v-model="draft.criteria" editing />
@@ -152,12 +175,12 @@ watch(() => props.programId, load, { immediate: true })
         <ImportEvidence :program="imported" />
       </section>
 
-      <section v-if="view.review_form">
+      <section v-if="view.review_form" id="sec-form">
         <h2>Review form <span class="pn-faint">{{ view.review_form.fields.length }} questions</span></h2>
         <ReviewFormSection :fields="view.review_form.fields" :criteria="view.criteria" />
       </section>
 
-      <section v-if="view.reports.length">
+      <section v-if="view.reports.length" id="sec-reports">
         <h2>Reports <span class="pn-faint">{{ view.reports.length }}</span></h2>
         <dl class="reports">
           <template v-for="r in view.reports" :key="r"><dt>{{ reportLabel(r).label }}</dt><dd class="pn-muted">{{ reportLabel(r).hint }}</dd></template>
@@ -169,20 +192,20 @@ watch(() => props.programId, load, { immediate: true })
         <ImportEvidence :program="imported" />
       </section>
 
-      <section>
+      <section id="sec-panel">
         <h2>Panel <span class="pn-faint">{{ view.panel.length }} seats</span></h2>
         <p v-if="castingError" class="casting-error" role="alert">Could not load the model routes: {{ castingError }}</p>
         <PanelEditor v-if="draft" v-model="draft.panel" editing :casting="casting" :lineup-roles="lineupRoles" :personas="programs.personas()" />
         <PanelEditor v-else :model-value="view.panel" :editing="false" :casting="casting" :lineup-roles="lineupRoles" :personas="[]" />
       </section>
 
-      <section>
+      <section id="sec-deliberation">
         <h2>Deliberation</h2>
         <ProtocolEditor v-if="draft" v-model="draft.protocol" editing />
         <ProtocolEditor v-else :model-value="view.protocol" :editing="false" />
       </section>
 
-      <section>
+      <section id="sec-diversity">
         <h2>Model diversity</h2>
         <div v-if="draft" class="privacy">
           <label class="f"><span>Different model families required on the panel</span>
@@ -194,25 +217,73 @@ watch(() => props.programId, load, { immediate: true })
         </p>
       </section>
     </div>
+    </div>
     <CloneDialog v-if="cloning && program" :from="program" @close="cloning = false" />
   </PPage>
 </template>
 
 <style scoped>
+.doc {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: var(--pn-space-6);
+  align-items: start;
+  padding-top: var(--pn-space-3);
+}
+
+.index {
+  position: sticky;
+  top: var(--pn-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: var(--pn-space-3);
+  border-left: 1px solid var(--pn-border);
+}
+
+.index button {
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: var(--pn-text-muted);
+  font: 400 var(--pn-text-sm) var(--pn-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.index button:hover {
+  color: var(--pn-text);
+}
+
 .sections {
   display: flex;
   flex-direction: column;
-  gap: 32px;
-  max-width: 1200px;
+  gap: var(--pn-space-7);
+  min-width: 0;
+  max-width: 1040px;
+}
+
+section {
+  scroll-margin-top: var(--pn-space-5);
 }
 
 section h2 {
   font-size: var(--pn-text-lg);
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--pn-text);
+  padding-bottom: var(--pn-space-3);
+  border-bottom: 1px solid var(--pn-border-strong);
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: baseline;
+}
+
+@media (max-width: 1000px) {
+  .doc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .index {
+    display: none;
+  }
 }
 
 section h2 .pn-faint {

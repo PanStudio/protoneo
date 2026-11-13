@@ -133,7 +133,7 @@ onBeforeUnmount(() => timer && clearInterval(timer))
 
 <style scoped>
 .verification { display: flex; flex-direction: column; gap: 16px; }
-.head, .score-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 2px solid var(--pn-text); padding-bottom: 8px; }
+.head, .score-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--pn-border-strong); padding-bottom: 8px; }
 .head h2, .score-head h3 { font-size: var(--pn-text-lg); }
 .head p { color: var(--pn-text-faint); font-size: var(--pn-text-sm); margin-top: 3px; }
 .start { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 18px; background: var(--pn-surface); border: 1px solid var(--pn-border); flex-wrap: wrap; }

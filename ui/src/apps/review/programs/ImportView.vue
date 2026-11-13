@@ -173,7 +173,7 @@ section {
 h2 {
   font-size: var(--pn-text-lg);
   padding-bottom: 8px;
-  border-bottom: 2px solid var(--pn-text);
+  border-bottom: 1px solid var(--pn-border-strong);
 }
 
 .lead {

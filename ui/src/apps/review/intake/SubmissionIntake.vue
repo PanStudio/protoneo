@@ -152,23 +152,32 @@ onBeforeUnmount(() => generation++)
   gap: 12px;
 }
 
+/* The drop zone is a blank page waiting on the desk. */
 .zone {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 26px 20px;
-  border: 1px dashed var(--pn-border-strong);
+  padding: 34px 20px;
+  border: 1.5px dashed var(--pn-border-control);
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface);
   text-align: center;
   cursor: pointer;
   font-size: var(--pn-text-sm);
+  transition:
+    border-color var(--pn-dur-1) var(--pn-ease),
+    background var(--pn-dur-1) var(--pn-ease);
 }
 
 .zone.over,
 .zone:hover {
   border-color: var(--pn-text);
   background: var(--pn-surface-muted);
+}
+
+.zone.over {
+  border-style: solid;
 }
 
 .zone:focus-within {

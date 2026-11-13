@@ -91,7 +91,7 @@ function onInput(row: GridRow, e: Event): void {
   flex-direction: column;
   gap: 12px;
   padding-top: 14px;
-  border-top: 2px solid var(--pn-text);
+  border-top: 1px solid var(--pn-border-strong);
 }
 
 .headline {

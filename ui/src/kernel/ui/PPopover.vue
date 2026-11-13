@@ -35,9 +35,10 @@ const open = defineModel<boolean>('open', { default: false })
   z-index: 70;
   width: min(var(--pn-popover-width, 320px), calc(100vw - 24px));
   padding: var(--pn-space-3);
-  border: 1px solid var(--pn-border-strong);
   background: var(--pn-surface-raised);
   color: var(--pn-text);
+  border: 0;
+  border-radius: var(--pn-radius-md);
   box-shadow: var(--pn-elevation-raised);
   outline: none;
 }

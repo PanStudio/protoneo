@@ -163,7 +163,7 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
 .rule {
   font-size: var(--pn-text-lg);
   padding-top: 10px;
-  border-top: 2px solid var(--pn-text);
+  border-top: 1px solid var(--pn-border-strong);
   margin-bottom: 6px;
 }
 

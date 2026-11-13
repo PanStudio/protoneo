@@ -52,9 +52,10 @@ const emit = defineEmits<{ select: [id: string] }>()
   z-index: 85;
   min-width: 200px;
   padding: 4px;
-  border: 1px solid var(--pn-border-strong);
   background: var(--pn-surface-raised);
   color: var(--pn-text);
+  border: 0;
+  border-radius: var(--pn-radius-md);
   box-shadow: var(--pn-elevation-raised);
 }
 

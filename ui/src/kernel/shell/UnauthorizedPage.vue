@@ -39,7 +39,7 @@ const retryPath = computed(() => {
   padding: var(--pn-space-6);
   background: var(--pn-surface);
   border: 1px solid var(--pn-border);
-  border-top: var(--pn-rule-section) solid var(--pn-text);
+  border-top: 1px solid var(--pn-border-strong);
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-4);

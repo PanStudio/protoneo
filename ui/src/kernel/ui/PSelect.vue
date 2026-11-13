@@ -69,9 +69,10 @@ const model = defineModel<string>({ required: true })
   z-index: 85;
   min-width: var(--reka-select-trigger-width, 180px);
   max-height: 320px;
-  border: 1px solid var(--pn-border-strong);
   background: var(--pn-surface-raised);
   color: var(--pn-text);
+  border: 0;
+  border-radius: var(--pn-radius-md);
   box-shadow: var(--pn-elevation-raised);
 }
 

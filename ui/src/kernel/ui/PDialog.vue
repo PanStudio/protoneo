@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Accessible modal dialog on reka-ui + motion-v under a 2px ink rule.
-// Keeps the exact props, emits, and slots of PDialog.
+// Accessible modal dialog on reka-ui + motion-v. `bare` drops the visible
+// header and the body padding and sits the card near the top of the window,
+// for a surface that is all its own content (the command palette).
 import { animateMini, useReducedMotion } from 'motion-v'
 import {
   DialogClose,
@@ -25,6 +26,7 @@ withDefaults(
     primaryDisabled?: boolean
     busy?: boolean
     danger?: boolean
+    bare?: boolean
   }>(),
   { description: undefined, width: '520px', dismissible: true, primary: undefined },
 )
@@ -51,7 +53,7 @@ watch(open, async (isOpen) => {
     <DialogPortal>
       <DialogOverlay class="pn-dialog-backdrop" />
       <DialogContent
-        class="pn-dialog-wrap"
+        :class="['pn-dialog-wrap', { bare }]"
         aria-modal="true"
         :style="{ '--pn-dialog-width': width }"
         @escape-key-down="!dismissible && $event.preventDefault()"
@@ -59,7 +61,7 @@ watch(open, async (isOpen) => {
         @interact-outside="!dismissible && $event.preventDefault()"
       >
         <div ref="cardEl" class="pn-dialog">
-          <header class="head">
+          <header :class="bare ? 'pn-sr-only' : 'head'">
             <DialogTitle class="title">{{ title }}</DialogTitle>
             <DialogClose v-if="dismissible" as-child>
               <PButton variant="ghost" size="sm" icon="close" label="Close" />
@@ -110,11 +112,21 @@ watch(open, async (isOpen) => {
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 48px);
-  border: 1px solid var(--pn-border);
-  border-top: 2px solid var(--pn-text);
   background: var(--pn-surface-raised);
   color: var(--pn-text);
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
   box-shadow: var(--pn-elevation-raised);
+}
+
+.bare {
+  top: 14vh;
+  transform: translateX(-50%);
+}
+
+.bare .body {
+  padding: 0;
 }
 
 .head {
@@ -128,6 +140,7 @@ watch(open, async (isOpen) => {
 .title {
   flex: 1;
   font-size: var(--pn-text-lg);
+  letter-spacing: -0.016em;
 }
 
 .desc {
@@ -150,5 +163,7 @@ watch(open, async (isOpen) => {
   gap: var(--pn-space-2);
   padding: var(--pn-space-3) var(--pn-space-5);
   border-top: 1px solid var(--pn-border);
+  border-radius: 0 0 12px 12px;
+  background: var(--pn-surface-muted);
 }
 </style>

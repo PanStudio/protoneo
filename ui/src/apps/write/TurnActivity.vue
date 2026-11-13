@@ -78,7 +78,7 @@ function detail(event: WriteEvent): string {
 
 <style scoped>
 .activity { display: flex; flex-direction: column; gap: 16px; }
-.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-bottom: 2px solid var(--pn-text); padding-bottom: 8px; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--pn-border-strong); padding-bottom: 8px; }
 .head h2 { font-size: var(--pn-text-lg); }
 .head p { color: var(--pn-text-faint); font-size: var(--pn-text-sm); margin-top: 3px; }
 .notice { padding: 10px 12px; border-left: 3px solid var(--pn-border-strong); background: var(--pn-surface-muted); color: var(--pn-text-muted); }

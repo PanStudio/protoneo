@@ -124,7 +124,8 @@ onBeforeUnmount(close)
   gap: 14px;
   padding: 14px;
   background: var(--pn-surface-raised);
-  border: 1px solid var(--pn-border);
+  border: 0;
+  border-radius: var(--pn-radius-md);
   box-shadow: var(--pn-shadow-float);
   font-family: var(--pn-font);
   font-size: var(--pn-text-sm);

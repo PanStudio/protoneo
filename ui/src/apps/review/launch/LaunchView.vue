@@ -240,43 +240,67 @@ async function launch(): Promise<void> {
 </template>
 
 <style scoped>
+/* Four steps down a numbered spine; your choices ride alongside as a slip. */
 .launch {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 40px;
+  grid-template-columns: minmax(0, 1fr) 372px;
+  gap: var(--pn-space-7);
   align-items: start;
+  padding-top: var(--pn-space-3);
 }
 
 .steps {
   display: flex;
   flex-direction: column;
-  gap: 36px;
   min-width: 0;
 }
 
 .step {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--pn-space-3);
+  padding: 0 0 var(--pn-space-7) 52px;
+}
+
+.step::before {
+  content: '';
+  position: absolute;
+  top: 38px;
+  bottom: 6px;
+  left: 15.5px;
+  width: 1px;
+  background: var(--pn-border);
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+.step:last-child::before {
+  display: none;
 }
 
 h2 {
   display: flex;
   align-items: center;
-  gap: 10px;
+  min-height: 32px;
   font-size: var(--pn-text-lg);
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--pn-text);
 }
 
 .n {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  background: var(--pn-text);
-  color: var(--pn-on-strong);
-  font: 600 var(--pn-text-xs) var(--pn-font-mono);
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--pn-text);
+  border-radius: 50%;
+  background: var(--pn-bg);
+  color: var(--pn-text);
+  font: 500 13px var(--pn-font-mono);
 }
 
 .programs,
@@ -303,18 +327,18 @@ h2 {
 }
 
 .warn {
-  padding: 8px 12px;
+  padding: 10px 14px;
   font-size: var(--pn-text-sm);
-  border: 1px solid var(--pn-warn);
+  border-radius: var(--pn-radius);
   background: var(--pn-warn-soft);
   color: var(--pn-warn);
 }
 
 .summary {
   position: sticky;
-  top: 16px;
+  top: var(--pn-space-5);
 }
-.chosen-program { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--pn-border); }
+.chosen-program { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px var(--pn-space-4); border: 1px solid var(--pn-border); border-radius: var(--pn-radius-md); background: var(--pn-surface); }
 
 @media (max-width: 1000px) {
   .launch {
@@ -327,6 +351,9 @@ h2 {
 }
 @media (max-width: 600px) {
   .programs, .roles, .modes { grid-template-columns: minmax(0, 1fr); }
+  .step { padding-left: 0; }
+  .step::before { display: none; }
+  .n { position: static; margin-right: 10px; width: 28px; height: 28px; }
   .chosen-program { flex-wrap: wrap; }
 }
 </style>

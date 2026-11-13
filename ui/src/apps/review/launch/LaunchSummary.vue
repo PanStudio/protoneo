@@ -79,9 +79,11 @@ const label = computed(() => (props.count > 1 ? `Start ${props.count} panels` : 
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 24px;
-  border: 1px solid var(--pn-border-strong);
+  padding: var(--pn-space-5) var(--pn-space-5) var(--pn-space-5) calc(var(--pn-space-5) + var(--pn-rule-own));
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface);
+  box-shadow: var(--pn-shadow-sheet);
+  overflow: hidden;
 }
 .card :deep(.body) { display: flex; flex-direction: column; gap: 12px; }
 
@@ -96,13 +98,19 @@ const label = computed(() => (props.count > 1 ? `Start ${props.count} panels` : 
 dl {
   margin: 0;
   display: grid;
-  grid-template-columns: 90px minmax(0, 1fr);
-  gap: 6px 10px;
+  grid-template-columns: 92px minmax(0, 1fr);
   font-size: var(--pn-text-sm);
+}
+
+dt,
+dd {
+  padding: 8px 0;
+  border-top: 1px solid var(--pn-border);
 }
 
 dt {
   color: var(--pn-text-faint);
+  font-stretch: 92%;
 }
 
 dd {

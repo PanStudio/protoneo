@@ -86,7 +86,8 @@ defineExpose({ focus: () => field.value?.focus() })
   overflow: auto;
   padding: 6px;
   background: var(--pn-surface-raised);
-  border: 1px solid var(--pn-border-strong);
+  border: 0;
+  border-radius: var(--pn-radius-md);
   box-shadow: var(--pn-shadow);
 }
 

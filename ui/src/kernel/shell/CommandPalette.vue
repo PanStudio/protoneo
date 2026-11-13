@@ -149,7 +149,7 @@ function onSelect(picked: ComboboxOption): void {
 </script>
 
 <template>
-  <PDialog v-model:open="commands.open" title="Jump to…" width="600px">
+  <PDialog v-model:open="commands.open" title="Jump to…" width="640px" bare>
     <PCombobox
       v-model:query="query"
       :items="options"

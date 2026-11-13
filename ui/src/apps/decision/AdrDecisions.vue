@@ -73,7 +73,7 @@ const rows = computed(() =>
   gap: 6px;
   padding: var(--pn-space-4);
   border: 1px solid var(--pn-border);
-  border-top: var(--pn-rule-section) solid var(--pn-text);
+  border-top: 1px solid var(--pn-border-strong);
   background: var(--pn-surface);
 }
 

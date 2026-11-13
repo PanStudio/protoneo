@@ -115,7 +115,8 @@ function pick(mark: SpanMark): void {
   max-width: 70vw;
   padding: 6px;
   background: var(--pn-surface-raised);
-  border: 1px solid var(--pn-border-strong);
+  border: 0;
+  border-radius: var(--pn-radius-md);
   box-shadow: var(--pn-shadow);
 }
 
