@@ -13,7 +13,8 @@ latest revision of the role's report. ``status`` is the run status until the run
 completes; then ``reporting`` while the role's report is being built, ``completed`` once
 it exists, or ``report_failed`` with ``report_error``. A build cut off by a server stop is
 ``report_failed`` with ``report_error`` ``interrupted``. Rebuilding a failed or partial
-report keeps its finished sections.
+report keeps its finished sections. On ``GET /jobs/{id}``, a report the lineup's judge
+audited carries the audit of its latest revision as ``judge``.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from apps.review.jobs import (
     launch,
     reports_expected,
 )
+from apps.review.judge import Judgment, judgments
 from apps.review.orchestrate import program_for_run, role_reports
 from apps.review.programs import JobRole, Program, ReviewJob
 from apps.review.report_worker import ReportWorker
@@ -80,6 +82,8 @@ class ReportState(BaseModel):
     created_at: str | None = None
     error: str | None = None
     sections: list[SectionState] = []
+    judge: Judgment | None = None
+    """The judge's audit of this revision, on a single job's view when the lineup judges."""
 
 
 class BuildRequest(BaseModel):
@@ -148,7 +152,7 @@ def _ref(report: Report | None) -> ReportRef | None:
 
 def _report_state(
     ctx: KernelContext, program: Program, template_id: str, latest: Report | None,
-    *, role_report: bool, building: bool,
+    *, role_report: bool, building: bool, judgment: Judgment | None = None,
 ) -> ReportState:  # fmt: skip
     """``latest`` as a ReportState. Sections a build has not reached are pending, and the
     next one is ``writing`` while a build runs. A build that has not committed its first
@@ -175,6 +179,8 @@ def _report_state(
         report_id=latest.report_id if latest else None, revision=latest.revision if latest else 0,
         created_at=latest.created_at if latest else None,
         error=latest.error if latest and not building else None, sections=sections,
+        judge=judgment if latest and judgment and judgment.report_id == latest.report_id
+        else None,
     )  # fmt: skip
 
 
@@ -189,6 +195,7 @@ def _build_job_view(
     program: Program,
     latest: dict[str, Report | None],
     expected_reports: bool,
+    judged: dict[str, Judgment] | None = None,
 ) -> JobView:
     role_template = next(iter(role_reports(program, spec)), None)
     listed = [t for t in program.reports if t in TEMPLATES]
@@ -197,7 +204,13 @@ def _build_job_view(
     in_build = set() if building is None else set(building or role_only)
     states = [
         _report_state(
-            ctx, program, t, latest.get(t), role_report=t == role_template, building=t in in_build
+            ctx,
+            program,
+            t,
+            latest.get(t),
+            role_report=t == role_template,
+            building=t in in_build,
+            judgment=(judged or {}).get(t),
         )
         for t in listed
     ]
@@ -237,7 +250,7 @@ async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> 
     expected = await reports_expected(ctx, spec) if run.status == "completed" else False
     return _build_job_view(
         ctx, worker, job, submission.title, submission.source_ids, run, spec,
-        program, latest, expected,
+        program, latest, expected, await judgments(ctx, job.run_id),
     )
 
 

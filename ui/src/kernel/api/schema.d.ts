@@ -3239,6 +3239,84 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** JudgeFinding */
+        JudgeFinding: {
+            /** Excerpt Found */
+            excerpt_found: boolean | null;
+            /** Explanation */
+            explanation: string;
+            /** Grounded */
+            grounded: boolean;
+            /**
+             * Quote Status
+             * @enum {string}
+             */
+            quote_status: "verified" | "unverified" | "missing_span" | "none";
+            /** Review Excerpt */
+            review_excerpt: string;
+            /** Section */
+            section: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "major" | "minor";
+            /** Source Quote */
+            source_quote: string;
+            /** Span */
+            span: string;
+            /** Type */
+            type: string;
+        };
+        /** JudgeVerdict */
+        JudgeVerdict: {
+            /** Agree */
+            agree: boolean;
+            /** Note */
+            note: string;
+            /** Value */
+            value: boolean | number | string | null;
+        };
+        /**
+         * Judgment
+         * @description One audit of one report revision, as stored on the judge turn.
+         */
+        Judgment: {
+            /** Created At */
+            created_at: string;
+            /** Error */
+            error?: string | null;
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["JudgeFinding"][];
+            /** Model */
+            model: string;
+            /** Report Id */
+            report_id: string;
+            /** Revision */
+            revision: number;
+            /** Same Family */
+            same_family: boolean;
+            /**
+             * Scores
+             * @default {}
+             */
+            scores: {
+                [key: string]: number;
+            };
+            /** Self Judged */
+            self_judged: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed";
+            /** Template Id */
+            template_id: string;
+            verdict?: components["schemas"]["JudgeVerdict"] | null;
+        };
         /** LatexFile */
         LatexFile: {
             /** Path */
@@ -4553,6 +4631,7 @@ export interface components {
             created_at?: string | null;
             /** Error */
             error?: string | null;
+            judge?: components["schemas"]["Judgment"] | null;
             /** Report Id */
             report_id?: string | null;
             /**

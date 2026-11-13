@@ -347,8 +347,9 @@ def usage(turns: Sequence[TurnStat]) -> UsageBreakdown:
 # Entry point
 
 
-OUT_OF_PROTOCOL_PHASES = frozenset({"report", "probe"})
-"""Report writing and interviews happen after or beside the deliberation; metrics ignore them."""
+OUT_OF_PROTOCOL_PHASES = frozenset({"report", "probe", "judge"})
+"""Report writing, interviews and audits of a written report happen after or beside the
+deliberation; metrics ignore them."""
 
 
 def deliberation_only(

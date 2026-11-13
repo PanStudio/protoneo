@@ -14,7 +14,9 @@ changed since.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +25,7 @@ from typing import Any
 from apps.review.casting import cast_from_lineup, participant_id_for
 from apps.review.chair import GateId, chair_participant, with_gates
 from apps.review.intake.submissions import compute_compliance
+from apps.review.judge import judge_enabled, judge_report
 from apps.review.programs import Program, validate_program
 from apps.review.programs.store import ProgramStore
 from apps.review.reports import TEMPLATES, reports_for_role, template_for
@@ -55,6 +58,10 @@ __all__ = [
 
 APP = "review"
 POLICY = "review"
+JUDGED = "reviewer_report"
+"""The report the lineup's judge audits: the review as the venue receives it."""
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -186,7 +193,8 @@ async def finish_run(
     ctx: KernelContext, run_id: str, templates: list[str] | None = None
 ) -> ReviewResult:
     """Write the metrics and, for a completed run, its reports: ``templates``, or by
-    default the one report the run's role reads (``reports_for_role``)."""
+    default the one report the run's role reads (``reports_for_role``). A reviewer report
+    is then audited when the lineup has a judge phase (``apps.review.judge``)."""
     record = await ctx.runs.record(run_id)
     out = output_dir(ctx, run_id)
     out.mkdir(parents=True, exist_ok=True)
@@ -200,6 +208,8 @@ async def finish_run(
         for template_id in templates:
             if template_id in TEMPLATES:
                 reports[template_id] = await write_report(ctx, record, out, program, template_id)
+        if JUDGED in reports and judge_enabled(ctx.lineup):
+            await _judge(ctx, record, out, program)
         record = await ctx.runs.record(run_id)
     summary = summarize(record, ctx.lineup)
     (out / "summary.json").write_text(_dump(summary.model_dump(mode="json")), encoding="utf-8")
@@ -225,6 +235,24 @@ async def write_report(
     path = out / f"{template_id}.md"
     path.write_text(report.body, encoding="utf-8")
     return path, report.status
+
+
+async def _judge(ctx: KernelContext, record: RunRecord, out: Path, program: Program) -> None:
+    """Audit the completed reviewer report with the lineup's judge and write ``judge.json``.
+    The judgment is recorded on the run; a judge that fails never fails the run."""
+    report = await ctx.reports.latest(record.run.run_id, JUDGED)
+    if report is None or report.status != "completed":
+        return
+    venue = program.venue.name if program.venue else program.name
+    try:
+        spans = [s for sid in record.spec.sources for s in await ctx.sources.spans(sid)]
+        judgment = await judge_report(ctx, record, report, spans, venue)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        log.exception("judging the reviewer report of %s failed", record.run.run_id)
+        return
+    (out / "judge.json").write_text(_dump(judgment.model_dump(mode="json")), encoding="utf-8")
 
 
 def _dump(data: Any) -> str:

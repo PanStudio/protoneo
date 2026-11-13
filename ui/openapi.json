@@ -3557,6 +3557,210 @@
         "title": "JobView",
         "type": "object"
       },
+      "JudgeFinding": {
+        "properties": {
+          "excerpt_found": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt Found"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "grounded": {
+            "title": "Grounded",
+            "type": "boolean"
+          },
+          "quote_status": {
+            "enum": [
+              "verified",
+              "unverified",
+              "missing_span",
+              "none"
+            ],
+            "title": "Quote Status",
+            "type": "string"
+          },
+          "review_excerpt": {
+            "title": "Review Excerpt",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "major",
+              "minor"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "source_quote": {
+            "title": "Source Quote",
+            "type": "string"
+          },
+          "span": {
+            "title": "Span",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "review_excerpt",
+          "type",
+          "severity",
+          "span",
+          "source_quote",
+          "explanation",
+          "excerpt_found",
+          "quote_status",
+          "grounded"
+        ],
+        "title": "JudgeFinding",
+        "type": "object"
+      },
+      "JudgeVerdict": {
+        "properties": {
+          "agree": {
+            "title": "Agree",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "agree",
+          "note"
+        ],
+        "title": "JudgeVerdict",
+        "type": "object"
+      },
+      "Judgment": {
+        "description": "One audit of one report revision, as stored on the judge turn.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/JudgeFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "report_id": {
+            "title": "Report Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "same_family": {
+            "title": "Same Family",
+            "type": "boolean"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Scores",
+            "type": "object"
+          },
+          "self_judged": {
+            "title": "Self Judged",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JudgeVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "report_id",
+          "template_id",
+          "revision",
+          "status",
+          "model",
+          "self_judged",
+          "same_family",
+          "created_at"
+        ],
+        "title": "Judgment",
+        "type": "object"
+      },
       "LatexFile": {
         "properties": {
           "path": {
@@ -6861,6 +7065,16 @@
               }
             ],
             "title": "Error"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Judgment"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "report_id": {
             "anyOf": [
