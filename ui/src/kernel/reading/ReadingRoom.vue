@@ -16,7 +16,6 @@ import { useSurfaceLayout } from '../source/surfaceLayout'
 import { useSourceStore } from '../stores/source'
 import { useAidsStore } from './aids'
 import { AI_TEXT_LAYER, aiTextMarks, useAiTextStore } from './aitext'
-import AskPanel from './AskPanel.vue'
 import { useRoomKeys, type RoomAction } from './keys'
 import NotationList from './NotationList.vue'
 import { useNotesStore } from './notes'
@@ -25,7 +24,7 @@ import NotesPanel from './NotesPanel.vue'
 import PassageHints from './PassageHints.vue'
 import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
-import RoomTabs from './RoomTabs.vue'
+import RoomTabs, { type RoomGroup, type RoomTab } from './RoomTabs.vue'
 import RoomTools from './RoomTools.vue'
 import { noteMarks, NOTES_LAYER, notesLayerOn, saveNotesLayer, stepHeading, stepObject } from './room'
 import type { DefinitionAid } from './types'
@@ -41,9 +40,9 @@ const props = withDefaults(
     runId?: string | null
     /** The run still takes notes from its chair; a finished run does not. */
     sendable?: boolean
-    /** App tabs after the room's own, each filled by a slot of the same id. */
-    tabs?: readonly { id: string; label: string }[]
-    /** Names the app's row of tabs, beside the room's own row named for the source. */
+    /** App tabs, a group between the source's own and your notes, each filled by a slot of the same id. */
+    tabs?: readonly RoomTab[]
+    /** Names the app's group of tabs: whose work they show. */
     tabsLabel?: string
   }>(),
   { focusSpanId: null, storageKey: undefined, runId: null, sendable: true, tabs: () => [], tabsLabel: 'Run' },
@@ -66,6 +65,8 @@ const MARGIN = 232
 const KeyHelp = defineAsyncComponent(() => import('./KeyHelp.vue'))
 const AiTextPanel = defineAsyncComponent(() => import('./AiTextPanel.vue'))
 const SelectionMenu = defineAsyncComponent(() => import('./SelectionMenu.vue'))
+// Mounted hidden with the room, so it is in hand by the time anyone asks.
+const AskPanel = defineAsyncComponent(() => import('./AskPanel.vue'))
 
 const noun = useSourceNoun()
 const store = computed(() => useSourceStore(props.sourceId))
@@ -77,7 +78,7 @@ const aiText = computed(() => useAiTextStore(props.sourceId))
 const root = ref<HTMLElement | null>(null)
 const surface = ref<InstanceType<typeof SourceSurface> | null>(null)
 const tools = ref<InstanceType<typeof RoomTools> | null>(null)
-const askPanel = ref<InstanceType<typeof AskPanel> | null>(null)
+const askPanel = ref<{ focus: () => void; step: (direction: 1 | -1) => boolean } | null>(null)
 const notesPanel = ref<InstanceType<typeof NotesPanel> | null>(null)
 const top = ref<HTMLElement | null>(null)
 
@@ -93,9 +94,9 @@ const notesOn = ref(notesLayerOn())
 const aiTextOn = ref(false)
 let lastObject = -1
 
-const { width, layout } = useSurfaceLayout(root)
+const { layout } = useSurfaceLayout(root)
 // The page keeps a comfortable size; the margin opens only when there is room beside it.
-const docWidth = computed(() => (alone.value || layout.value === 'tabs' || layout.value === 'stacked' ? width.value : width.value - (layout.value === 'wide' ? 680 : 420)))
+const docWidth = computed(() => (layout.value === 'tabs' ? 0 : (surface.value?.docWidth ?? 0)))
 // Only a note whose passage has a box on a page can sit in the margin; the rest live in the Notes tab.
 const placeable = computed(() => notes.value.notes.some((n) => !!spanById.value.get(n.anchor.span_ids[0] ?? '')?.locator.bbox))
 const margin = computed(() => (notesOn.value && placeable.value && store.value.mode === 'pdf' && docWidth.value >= 980 ? MARGIN : 0))
@@ -119,14 +120,21 @@ const spanInfo = (id: string, s = spanById.value.get(id)) => (s ? { page: s.loca
 /** Where a note sits, in the words its card shows: the page, or the span's own label where there are no pages. */
 const placeOf = (id: string, s = spanInfo(id)) => (s ? (s.page === null ? s.label : `p. ${s.page}`) : null)
 
-const rowLabel = computed(() => noun().replace(/^./, (c) => c.toUpperCase()))
-// Counts say what waits in a view; an empty view shows none, so its name reads alone.
-const tabList = computed(() => [
-  { id: 'passage', label: 'Passage' },
-  { id: 'notes', label: 'Notes', count: notes.value.notes.length || null },
-  { id: 'ask', label: `Ask the ${noun()}`, count: reader.value.current?.exchanges.length || null },
-  ...(aiText.value.status === 'unavailable' ? [] : [{ id: 'ai-text', label: 'Machine text' }]),
-  ...props.tabs,
+// Three kinds of work, in their materials: the source's own tools, the app's
+// machines, your notes. Counts say what waits in a view; an empty one shows none.
+const groups = computed<RoomGroup[]>(() => [
+  {
+    id: 'source',
+    label: noun().replace(/^./, (c) => c.toUpperCase()),
+    sign: 'paper',
+    tabs: [
+      { id: 'passage', label: 'Passage' },
+      { id: 'ask', label: `Ask the ${noun()}`, short: 'Ask', count: reader.value.current?.exchanges.length || null, keyHint: 'A' },
+      ...(aiText.value.status === 'unavailable' ? [] : [{ id: 'ai-text', label: 'Machine text' }]),
+    ],
+  },
+  ...(props.tabs.length ? [{ id: 'app', label: props.tabsLabel, sign: 'pencil' as const, tabs: props.tabs }] : []),
+  { id: 'yours', label: 'Notes', sign: 'ink', tabs: [{ id: 'notes', label: 'Notes', count: notes.value.notes.length || null, keyHint: 'N' }] },
 ])
 
 function show(id: string): void {
@@ -244,6 +252,7 @@ useRoomKeys(() => !!root.value?.offsetParent, (action) => {
     case 'ask': return void ask()
     case 'define': return define()
     case 'alone': return void (alone.value = !alone.value)
+    case 'outline': return void surface.value?.toggleNav()
     case 'help': return void (help.value = true)
     case 'next': case 'previous': {
       const panel = tab.value === 'notes' ? notesPanel.value : tab.value === 'ask' ? askPanel.value : undefined
@@ -306,7 +315,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       @position="onPosition"
     >
       <template #toolbar>
-        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :alone="alone" @open="showSpan" @alone="alone = !alone" @help="help = true">
+        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :paged="store.mode === 'pdf'" :alone="alone" @open="showSpan" @alone="alone = !alone" @help="help = true">
           <slot name="toolbar" />
         </RoomTools>
       </template>
@@ -319,7 +328,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       </template>
       <template #inspector="{ selection, object, reference }">
         <span ref="top" hidden />
-        <RoomTabs v-model="tab" :tabs="tabList" :rows="tabs.length ? [rowLabel, tabsLabel] : null" :own="tabList.length - tabs.length" />
+        <RoomTabs v-model="tab" :groups="groups" />
         <div v-show="tab === 'passage'">
           <slot name="passage" :passage="passage">
             <SourceInspector :selection="selection" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan">

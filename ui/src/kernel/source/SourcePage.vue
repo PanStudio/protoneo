@@ -36,7 +36,7 @@ function toggle(id: string): void {
 
 <template>
   <PPage class="source-page" :crumbs="[{ label: 'Sources', to: '/sources' }]" flush wide compact>
-    <template #title><h1 class="name pn-source-title">{{ store.source?.title ?? 'Source' }}</h1></template>
+    <template #title><h1 :class="['name', 'pn-source-title', { waiting: !store.source }]">{{ store.source?.title ?? 'Source' }}</h1></template>
     <template #meta>
       <span class="paper" :title="`Source ${sourceId}`">
         <span class="pn-sign pn-sign--paper" aria-hidden="true" />
@@ -92,6 +92,11 @@ function toggle(id: string): void {
   margin-right: calc(-1 * var(--pn-space-1));
 }
 
+/* The line keeps a line's height before the facts arrive. */
+.paper::after {
+  content: '\200b';
+}
+
 /* Narrow: kind, pages and words; figures and tables wait for room rather than clip. */
 @container shell-main (max-width: 560px) {
   .paper .fact:nth-child(n + 6) {
@@ -126,6 +131,11 @@ function toggle(id: string): void {
     -webkit-box-orient: vertical;
     overflow: hidden;
     font-size: var(--pn-text-md);
+  }
+
+  /* Most titles take both lines here, so the wait holds them. */
+  .name.waiting {
+    min-height: 2lh;
   }
 }
 </style>

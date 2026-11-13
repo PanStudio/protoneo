@@ -324,6 +324,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .pane {
+  position: relative;
   height: 100%;
   overflow: auto;
   scrollbar-gutter: stable;
@@ -365,6 +366,15 @@ onBeforeUnmount(() => {
   padding: var(--pn-space-4);
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
+}
+
+/* The wait is said over the desk, so the pages do not jump up when it ends. */
+.note:not(.err) {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  top: 0;
+  text-align: center;
 }
 
 .err {
