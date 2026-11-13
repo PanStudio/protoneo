@@ -1,0 +1,45 @@
+/* Styling for lazily rendered rich markdown, KaTeX math, and dual-theme Shiki blocks. */
+@layer primitives {
+  .pn-rich {
+    font-family: var(--pn-font);
+    font-size: var(--pn-text-read);
+    line-height: var(--pn-read-lead);
+    max-width: var(--pn-read-measure);
+    color: var(--pn-text);
+  }
+
+  .pn-rich > * + * {
+    margin-top: var(--pn-space-3);
+  }
+
+  .pn-rich pre {
+    overflow-x: auto;
+    padding: var(--pn-space-3);
+    border: 1px solid var(--pn-border);
+    background: var(--pn-surface-muted) !important;
+    font: 400 var(--pn-text-xs) / 1.55 var(--pn-font-mono);
+  }
+
+  .pn-rich pre code {
+    background: transparent;
+    padding: 0;
+  }
+
+  .pn-rich .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: var(--pn-space-1);
+  }
+
+  :root[data-theme='dark'] .pn-rich .shiki,
+  :root[data-theme='dark'] .pn-rich .shiki span {
+    color: var(--shiki-dark) !important;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .pn-rich .shiki,
+    :root:not([data-theme='light']) .pn-rich .shiki span {
+      color: var(--shiki-dark) !important;
+    }
+  }
+}
