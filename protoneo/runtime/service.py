@@ -248,9 +248,14 @@ class RunService:
         """What an open human turn asks of the human."""
         return await self._humans.task(run_id, turn_id)
 
-    async def intervene(self, run_id: str, intervention: Intervention) -> LedgerEvent:
-        """A human chair's note, question, challenge or answer, seen by the protocol's next call."""
-        return await self._humans.intervene(run_id, intervention)
+    async def intervene(
+        self, run_id: str, intervention: Intervention, *, ext: Mapping[str, Any] | None = None
+    ) -> LedgerEvent:
+        """A human participant's note, question, challenge or answer for the protocol's next call.
+
+        ``ext`` is kept on the event, such as the id of the private note it came from.
+        """
+        return await self._humans.intervene(run_id, intervention, ext)
 
     async def import_assessment(
         self, run_id: str, participant_id: str, text: str

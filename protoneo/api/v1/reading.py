@@ -1,6 +1,8 @@
 """Reading room routes: notes on a source and grounded conversations (D-40).
 
 Notes are private human text anchored to spans; no model ever reads them.
+``POST /sources/{id}/notes/{note_id}/send`` is the one way a note reaches a run:
+the human sends it, and it becomes their own event there.
 A conversation asks one source questions, optionally against a run's record.
 ``POST /conversations/{conversation_id}/exchanges`` answers with a
 ``text/event-stream`` whose ``data:`` lines are ``ReaderStreamEvent`` objects,
@@ -13,13 +15,13 @@ repair attempt begins, then ``done`` or ``error``.
 # postponed annotation could not resolve.
 
 from collections.abc import AsyncIterable
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field
 
-from protoneo.api.v1.schemas import Page, SourceId
+from protoneo.api.v1.schemas import InterventionRequest, Page, SourceId
 from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.reading import (
     READER_ROLE,
@@ -30,6 +32,7 @@ from protoneo.core.reading import (
     ReaderInfo,
     ReaderStreamEvent,
 )
+from protoneo.ledger.types import LedgerEvent
 from protoneo.probes.reader import Session
 from protoneo.runtime.context import KernelContext
 
@@ -37,6 +40,7 @@ __all__ = [
     "AskRequest",
     "ConversationCreate",
     "NoteCreate",
+    "NoteSend",
     "NoteUpdate",
     "reading_router",
 ]
@@ -61,6 +65,18 @@ class NoteCreate(_Body):
 
 class NoteUpdate(_Body):
     body: str = Field(min_length=1, max_length=20000)
+
+
+class NoteSend(_Body):
+    """Send the note into run ``run_id`` as its human participant's ``question`` or ``note``.
+
+    ``addressed_to`` names the participants a question is for; it then stays open
+    for them until answered.
+    """
+
+    run_id: str = Field(min_length=1)
+    kind: Literal["question", "note"] = "question"
+    addressed_to: list[str] = Field(default=[], max_length=50)
 
 
 class ConversationCreate(_Body):
@@ -124,6 +140,21 @@ def reading_router(ctx: KernelContext) -> APIRouter:
     @router.patch("/sources/{id}/notes/{note_id}")
     async def update_note(source_id: SourceId, note_id: NoteId, body: NoteUpdate) -> Note:
         return await ctx.notes.update(source_id, note_id, body.body)
+
+    @router.post("/sources/{id}/notes/{note_id}/send", status_code=201)
+    async def send_note(source_id: SourceId, note_id: NoteId, body: NoteSend) -> LedgerEvent:
+        """Only when the human asks: the note's body becomes an event of the run's human
+        participant, citing the note's anchor, with ``ext.note_id`` naming the note. The
+        note itself stays private and unchanged; each send appends a new event. 404 for
+        an unknown note, 422 when the run did not read this source or ``addressed_to``
+        names no participant, 409 when the run has ended or has no human participant
+        who may intervene."""
+        note, citations = await ctx.notes.outgoing(source_id, note_id, body.run_id)
+        sent = InterventionRequest(
+            text=note.body, kind=body.kind, addressed_to=body.addressed_to, citations=citations
+        )
+        ext = {"note_id": note.note_id, "source_id": source_id}
+        return await ctx.runs.intervene(body.run_id, sent, ext=ext)
 
     @router.delete("/sources/{id}/notes/{note_id}", status_code=204)
     async def delete_note(source_id: SourceId, note_id: NoteId) -> Response:

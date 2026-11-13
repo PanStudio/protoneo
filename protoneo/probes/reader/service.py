@@ -31,7 +31,6 @@ from protoneo.core.errors import (
     GatewayUnavailable,
     NotFound,
     ProtoNeoError,
-    ValidationFailed,
 )
 from protoneo.core.ids import new_id
 from protoneo.core.reading import (
@@ -47,14 +46,14 @@ from protoneo.core.reading import (
     ReaderStarted,
     ReaderStatus,
 )
-from protoneo.core.spec import RunSpec, Span
+from protoneo.core.spec import Span
 from protoneo.llm.errors import sanitize_error_message
 from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.lineup import Lineup, ModelBinding
 from protoneo.probes.reader.answer import Outcome, answer_question
 from protoneo.probes.reader.prompt import RULE_FILES, build_prompt, load_rules
 from protoneo.probes.reader.record import load_record
-from protoneo.sources.notes import check_anchor
+from protoneo.sources.notes import check_anchor, check_run_reads
 from protoneo.sources.service import SourceService
 from protoneo.sources.verify import SpanLookup
 from protoneo.store import ConversationRow, ExchangeRow, SourceRow, Store
@@ -150,7 +149,7 @@ class Reader:
     async def create(self, source_id: str, run_id: str | None, title: str | None) -> Conversation:
         await self._sources.get(source_id)
         if run_id is not None:
-            await self._check_run(run_id, source_id)
+            await check_run_reads(self._store, run_id, source_id)
         stamp = now_iso()
         row = ConversationRow(
             conversation_id=new_id("cnv"), source_id=source_id, run_id=run_id,
@@ -159,13 +158,6 @@ class Reader:
         async with self._store.tx() as tx:
             await self._store.reading.insert_conversation(tx, row)
         return _conversation(row)
-
-    async def _check_run(self, run_id: str, source_id: str) -> None:
-        run = await self._store.runs.get(run_id)
-        if run is None:
-            raise ValidationFailed(f"run {run_id!r} not found")
-        if source_id not in RunSpec.model_validate(run.spec).sources:
-            raise ValidationFailed(f"run {run_id!r} did not read source {source_id!r}")
 
     async def detail(self, conversation_id: str) -> ConversationDetail:
         conversation = await self._conversation(conversation_id)

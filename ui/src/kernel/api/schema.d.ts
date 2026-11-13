@@ -1788,6 +1788,31 @@ export interface paths {
         patch: operations["update_note_api_v1_sources__id__notes__note_id__patch"];
         trace?: never;
     };
+    "/api/v1/sources/{id}/notes/{note_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Note
+         * @description Only when the human asks: the note's body becomes an event of the run's human
+         *     participant, citing the note's anchor, with ``ext.note_id`` naming the note. The
+         *     note itself stays private and unchanged; each send appends a new event. 404 for
+         *     an unknown note, 422 when the run did not read this source or ``addressed_to``
+         *     names no participant, 409 when the run has ended or has no human participant
+         *     who may intervene.
+         */
+        post: operations["send_note_api_v1_sources__id__notes__note_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources/{id}/search": {
         parameters: {
             query?: never;
@@ -3581,6 +3606,28 @@ export interface components {
              * @default []
              */
             span_ids: string[];
+        };
+        /**
+         * NoteSend
+         * @description Send the note into run ``run_id`` as its human participant's ``question`` or ``note``.
+         *
+         *     ``addressed_to`` names the participants a question is for; it then stays open
+         *     for them until answered.
+         */
+        NoteSend: {
+            /**
+             * Addressed To
+             * @default []
+             */
+            addressed_to: string[];
+            /**
+             * Kind
+             * @default question
+             * @enum {string}
+             */
+            kind: "question" | "note";
+            /** Run Id */
+            run_id: string;
         };
         /** NoteUpdate */
         NoteUpdate: {
@@ -9223,6 +9270,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Note"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_note_api_v1_sources__id__notes__note_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+                /** @description Note id */
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerEvent"];
                 };
             };
             /** @description Validation Error */

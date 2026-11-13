@@ -12,9 +12,9 @@ clerk path.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from protoneo.core.errors import Conflict, NotFound, ValidationFailed
 from protoneo.core.events import INTERVENTION, LEDGER_APPENDED
@@ -42,7 +42,7 @@ IngestText = Callable[[str, str], Awaitable[list[Span]]]
 _TERMINAL = frozenset({"completed", "failed", "cancelled"})
 
 
-class Intervention:
+class Intervention(Protocol):
     """What ``intervene`` needs; the API model satisfies it."""
 
     text: str
@@ -112,12 +112,15 @@ class HumanTurns:
         rows = await self._commit(run_id, None, req, outcome, ctx.spec, usage)
         return [event_from_row(r) for r in rows]
 
-    async def intervene(self, run_id: str, body: Intervention) -> LedgerEvent:
+    async def intervene(
+        self, run_id: str, body: Intervention, ext: Mapping[str, Any] | None = None
+    ) -> LedgerEvent:
         """A chair's note, question, challenge or answer, validated like a turn's events.
 
         Cited passages are checked mechanically (rule 6). With no citations the event is
         ``not_applicable`` rather than ``uncited``: the chair's word is not a claim about the
         source, so it can still open an item and stand as a basis for a stance change.
+        ``ext`` is kept on the event, such as the id of the private note it came from.
         """
         ctx, _ = await self._context(run_id, None)
         chair = _chair(ctx.spec, body.participant_id)
@@ -145,7 +148,7 @@ class HumanTurns:
             targets=draft.targets, addressed_to=draft.addressed_to, text=draft.text, value=None,
             confidence=None, citations=[c.model_dump(mode="json") for c in checked],
             verification=event_verification(draft.kind, checked) if checked else "not_applicable",
-            tags=["intervention"], ext={},
+            tags=["intervention"], ext=dict(ext or {}),
         )  # fmt: skip
         async with self._deps.events.tx() as etx:
             stored = await self._store.ledger.append(etx.tx, run_id, [row])

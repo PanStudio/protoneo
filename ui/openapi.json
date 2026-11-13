@@ -4469,6 +4469,40 @@
         "title": "NoteCreate",
         "type": "object"
       },
+      "NoteSend": {
+        "additionalProperties": false,
+        "description": "Send the note into run ``run_id`` as its human participant's ``question`` or ``note``.\n\n``addressed_to`` names the participants a question is for; it then stays open\nfor them until answered.",
+        "properties": {
+          "addressed_to": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Addressed To",
+            "type": "array"
+          },
+          "kind": {
+            "default": "question",
+            "enum": [
+              "question",
+              "note"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "run_id": {
+            "minLength": 1,
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "NoteSend",
+        "type": "object"
+      },
       "NoteUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -15231,6 +15265,72 @@
           }
         },
         "summary": "Update Note",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/notes/{note_id}/send": {
+      "post": {
+        "description": "Only when the human asks: the note's body becomes an event of the run's human\nparticipant, citing the note's anchor, with ``ext.note_id`` naming the note. The\nnote itself stays private and unchanged; each send appends a new event. 404 for\nan unknown note, 422 when the run did not read this source or ``addressed_to``\nnames no participant, 409 when the run has ended or has no human participant\nwho may intervene.",
+        "operationId": "send_note_api_v1_sources__id__notes__note_id__send_post",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Note id",
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "description": "Note id",
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerEvent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Note",
         "tags": [
           "reading"
         ]
