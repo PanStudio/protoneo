@@ -95,6 +95,24 @@
   text-align: center;
 }
 
+.jump {
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.jump-kbd {
+  margin-left: auto;
+}
+
+.foot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .foot {
   margin-top: auto;
   display: flex;
@@ -149,7 +167,8 @@
   }
 
   .rail .top,
-  .rail .foot {
+  .rail .foot,
+  .rail .foot-actions {
     flex-direction: column;
   }
 

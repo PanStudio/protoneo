@@ -13,7 +13,7 @@ import type { AppNavLink, NavApp } from './registry'
 import ProtoNeoMark from './ProtoNeoMark.vue'
 
 const props = defineProps<{ apps: readonly NavApp[]; rail?: boolean }>()
-defineEmits<{ navigate: []; toggleRail: [] }>()
+defineEmits<{ navigate: []; toggleRail: []; openPalette: []; openShortcuts: [] }>()
 const theme = useThemeStore()
 const system = useSystemStore()
 const route = useRoute()
@@ -90,6 +90,17 @@ const compact = computed(() => props.rail === true)
       <RouterLink to="/" class="item" exact-active-class="is-active" :title="compact ? 'Home' : undefined" @click="$emit('navigate')">
         <PIcon name="home" /><span class="name">Home</span>
       </RouterLink>
+      <button
+        type="button"
+        class="item jump"
+        :title="compact ? 'Jump to… (Ctrl+K)' : undefined"
+        aria-label="Open command palette"
+        @click="$emit('openPalette')"
+      >
+        <PIcon name="search" />
+        <span class="name">Jump to…</span>
+        <kbd v-if="!compact" class="jump-kbd">⌘K</kbd>
+      </button>
     </div>
 
     <div v-for="g in groups" :key="g.key" class="group">
@@ -112,9 +123,14 @@ const compact = computed(() => props.rail === true)
       <RouterLink :to="{ name: 'settings' }" class="ready" :title="ready.text" :aria-label="`${ready.text}. Open settings`" @click="$emit('navigate')">
         <span :class="['dot', `is-${ready.tone}`]" aria-hidden="true" /><span class="name">{{ ready.text }}</span>
       </RouterLink>
-      <button type="button" class="theme" :aria-label="themeLabel" :title="themeLabel" @click="theme.toggle()">
-        <PIcon :name="theme.isDark() ? 'sun' : 'moon'" :size="16" />
-      </button>
+      <div class="foot-actions">
+        <button type="button" class="theme" aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)" @click="$emit('openShortcuts')">
+          <PIcon name="keyboard" :size="15" />
+        </button>
+        <button type="button" class="theme" :aria-label="themeLabel" :title="themeLabel" @click="theme.toggle()">
+          <PIcon :name="theme.isDark() ? 'sun' : 'moon'" :size="16" />
+        </button>
+      </div>
     </div>
   </nav>
 </template>

@@ -20,6 +20,40 @@ export const apps: AppRegistry = [
     ],
     sourceNoun: 'paper',
     home: () => import('./review/ReviewHomePanel.vue'),
+    commands: async () => {
+      const [{ useQueueStore }, { useReviewStore }] = await Promise.all([
+        import('./review/queue/store'),
+        import('./review/store'),
+      ])
+      const review = useReviewStore()
+      const queue = useQueueStore()
+      if (!review.programs.length) await review.loadPrograms().catch(() => undefined)
+      const jobs = await queue.jobs().catch(() => [])
+      return [
+        { id: 'rev:add', label: 'Add papers', group: 'Actions', detail: 'Review', icon: 'plus', to: '/review/new' },
+        { id: 'rev:import', label: 'Import review form', group: 'Actions', detail: 'Review', icon: 'upload', to: '/review/programs/import' },
+        { id: 'rev:batch', label: 'Start a batch', group: 'Actions', detail: 'Review', icon: 'copy', to: '/review/batches/new' },
+        { id: 'rev:compare', label: 'Compare papers', group: 'Places', detail: 'Review', icon: 'scale', to: '/review/compare' },
+        ...review.programs.map((p) => ({
+          id: `rev:prog:${p.programId}`,
+          label: p.name,
+          detail: p.programId,
+          group: 'Programs',
+          icon: 'program',
+          keywords: [p.programId, p.kind],
+          to: `/review/programs/${p.programId}`,
+        })),
+        ...jobs.slice(0, 30).map((j) => ({
+          id: `rev:job:${j.jobId}`,
+          label: j.title || j.jobId,
+          detail: `${j.programId} · ${j.status}`,
+          group: 'Papers',
+          icon: 'document',
+          keywords: [j.jobId, j.submissionId, j.programId, j.runId],
+          to: `/review/jobs/${j.jobId}`,
+        })),
+      ]
+    },
     routes: [
       { path: '/review', name: 'review-queue', component: () => import('./review/queue/QueuePage.vue') },
       { path: '/review/all', name: 'review-list', component: () => import('./review/ReviewList.vue') },
@@ -67,6 +101,9 @@ export const apps: AppRegistry = [
       { label: 'Sessions', to: '/write', icon: 'edit' },
     ],
     home: () => import('./write/WriteHomePanel.vue'),
+    commands: () => [
+      { id: 'write:new', label: 'Start a Write session', group: 'Actions', detail: 'Write', icon: 'edit', to: '/write/new' },
+    ],
     routes: [
       { path: '/write', name: 'write-list', component: () => import('./write/WriteList.vue') },
       { path: '/write/new', name: 'write-new', component: () => import('./write/WriteNew.vue') },
@@ -86,6 +123,9 @@ export const apps: AppRegistry = [
       { label: 'Decisions', to: '/decision', icon: 'scale' },
     ],
     home: () => import('./decision/DecisionHomePanel.vue'),
+    commands: () => [
+      { id: 'dec:new', label: 'Start a decision', group: 'Actions', detail: 'Decide', icon: 'scale', to: '/decision/new' },
+    ],
     routes: [
       { path: '/decision', name: 'decision-list', component: () => import('./decision/DecisionList.vue') },
       { path: '/decision/new', name: 'decision-new', component: () => import('./decision/DecisionNew.vue') },

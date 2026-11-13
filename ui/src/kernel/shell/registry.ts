@@ -4,6 +4,7 @@
 import type { Component } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
 import type { AppManifest } from '../api/types'
+import type { CommandProvider } from './commands'
 
 /** Count shown beside a sidebar link: items waiting for the human. Null hides it. */
 export type AppNavBadge = () => Promise<number | null>
@@ -40,6 +41,8 @@ export interface AppUiEntry {
   home?: AppHomePanel
   /** How quote checks name this app's source ("Quote not in the …"). Defaults to "source". */
   sourceNoun?: string
+  /** Optional command palette entries and record search provider. */
+  commands?: CommandProvider
 }
 
 export type AppRegistry = readonly AppUiEntry[]

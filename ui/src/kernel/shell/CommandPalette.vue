@@ -1,0 +1,163 @@
+<script setup lang="ts">
+// Global Cmd+K / Ctrl+K command palette built on PDialog + PCombobox.
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAppsStore } from '../stores/apps'
+import { useNavStore } from '../stores/nav'
+import { useRunsStore } from '../stores/runs'
+import { useSourcesStore } from '../stores/sources'
+import { useThemeStore } from '../stores/theme'
+import PCombobox, { type ComboboxOption } from '../ui/PCombobox.vue'
+import PDialog from '../ui/PDialog.vue'
+import { useCommandsStore, type CommandEntry } from './commands'
+import { useShortcutsStore } from './shortcuts'
+
+const commands = useCommandsStore()
+const shortcuts = useShortcutsStore()
+const apps = useAppsStore()
+const runs = useRunsStore()
+const sources = useSourcesStore()
+const theme = useThemeStore()
+const nav = useNavStore()
+const router = useRouter()
+const query = ref('')
+
+watch(
+  () => commands.open,
+  (isOpen) => {
+    if (!isOpen) {
+      query.value = ''
+      return
+    }
+    if (runs.status === 'idle') void runs.load({})
+    if (sources.status === 'idle') void sources.load()
+  },
+)
+
+const builtIns = computed<CommandEntry[]>(() => {
+  const places: CommandEntry[] = [
+    { id: 'nav:home', label: 'Home', group: 'Places', icon: 'home', shortcut: 'G H', to: '/' },
+    ...apps.nav.flatMap((a) =>
+      a.links.map((l) => ({
+        id: `nav:${l.to}`,
+        label: l.label,
+        group: 'Places',
+        detail: a.label,
+        icon: l.icon,
+        to: l.to,
+      })),
+    ),
+    { id: 'nav:runs', label: 'Runs', group: 'Places', icon: 'runs', shortcut: 'G R', to: '/runs' },
+    { id: 'nav:sources', label: 'Sources', group: 'Places', icon: 'source', shortcut: 'G S', to: '/sources' },
+  ]
+
+  const settingsSections: { slug: string; title: string }[] = [
+    { slug: '', title: 'Readiness' },
+    { slug: 'models', title: 'Models and seats' },
+    { slug: 'endpoints', title: 'Endpoints' },
+    { slug: 'subscriptions', title: 'Subscriptions' },
+    { slug: 'documents', title: 'Documents' },
+    { slug: 'appearance', title: 'Appearance and density' },
+    { slug: 'storage', title: 'Storage' },
+  ]
+  const settings: CommandEntry[] = settingsSections.map((s) => ({
+    id: `settings:${s.slug || 'readiness'}`,
+    label: `Settings · ${s.title}`,
+    group: 'Settings',
+    icon: 'settings',
+    to: s.slug ? `/settings/${s.slug}` : '/settings',
+  }))
+
+  const actions: CommandEntry[] = [
+    {
+      id: 'act:theme',
+      label: theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme',
+      group: 'Actions',
+      icon: theme.isDark() ? 'sun' : 'moon',
+      run: () => theme.toggle(),
+    },
+    {
+      id: 'act:density',
+      label: theme.density === 'compact' ? 'Use comfortable density' : 'Use compact density',
+      group: 'Actions',
+      icon: 'sliders',
+      run: () => {
+        theme.density = theme.density === 'compact' ? 'comfortable' : 'compact'
+      },
+    },
+    {
+      id: 'act:rail',
+      label: nav.rail ? 'Expand sidebar' : 'Collapse sidebar to rail',
+      group: 'Actions',
+      icon: nav.rail ? 'right' : 'left',
+      run: () => nav.toggle(),
+    },
+    {
+      id: 'act:shortcuts',
+      label: 'Show keyboard shortcuts',
+      group: 'Actions',
+      icon: 'keyboard',
+      shortcut: '?',
+      run: () => {
+        shortcuts.helpOpen = true
+      },
+    },
+  ]
+
+  const runEntries: CommandEntry[] = runs.items.slice(0, 20).map((r) => ({
+    id: `run:${r.runId}`,
+    label: r.title || r.runId,
+    detail: `${r.app} · ${r.status}`,
+    group: 'Runs',
+    icon: 'run',
+    keywords: [r.runId, r.app, r.status],
+    to: `/runs/${r.runId}`,
+  }))
+
+  const sourceEntries: CommandEntry[] = sources.items.slice(0, 20).map((s) => ({
+    id: `source:${s.sourceId}`,
+    label: s.title || s.sourceId,
+    detail: s.sourceId,
+    group: 'Sources',
+    icon: 'document',
+    keywords: [s.sourceId],
+    to: `/sources/${s.sourceId}`,
+  }))
+
+  return [...places, ...commands.resolved, ...runEntries, ...sourceEntries, ...settings, ...actions]
+})
+
+const options = computed<ComboboxOption[]>(() =>
+  builtIns.value.map((e) => ({
+    id: e.id,
+    label: e.label,
+    group: e.group,
+    detail: e.detail,
+    icon: e.icon,
+    shortcut: e.shortcut,
+    keywords: e.keywords,
+  })),
+)
+
+function onSelect(picked: ComboboxOption): void {
+  const entry = builtIns.value.find((e) => e.id === picked.id)
+  if (!entry) return
+  commands.hide()
+  if (entry.to) void router.push(entry.to)
+  else if (entry.run) void entry.run()
+}
+</script>
+
+<template>
+  <PDialog v-model:open="commands.open" title="Jump to…" width="600px">
+    <PCombobox
+      v-model:query="query"
+      :items="options"
+      inline
+      label="Jump to a place, record, or action"
+      placeholder="Search places, records, settings, or actions…"
+      empty-text="Nothing matches that search"
+      @select="onSelect"
+    />
+  </PDialog>
+</template>
