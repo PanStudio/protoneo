@@ -148,14 +148,22 @@ function onPick(id: unknown): void {
   color: var(--pn-text-faint);
 }
 
+/* What you type is your words, so it is set in the human serif. */
 .input {
   flex: 1;
   min-width: 0;
   border: 0;
   background: transparent;
   color: var(--pn-text);
-  font: 400 var(--pn-text-md) / 1.4 var(--pn-font);
+  font: 400 var(--pn-text-lg) / 1.4 var(--pn-font-source);
+  font-optical-sizing: auto;
+  letter-spacing: -0.005em;
   outline: none;
+}
+
+.input::placeholder {
+  color: var(--pn-text-faint);
+  font-style: italic;
 }
 
 .content {
@@ -179,32 +187,47 @@ function onPick(id: unknown): void {
 
 .group + .group {
   margin-top: var(--pn-space-2);
-  padding-top: var(--pn-space-2);
-  border-top: 1px solid var(--pn-border);
 }
 
 .group-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: var(--pn-space-1) var(--pn-space-3);
   font-size: 12px;
+}
+
+.group-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--pn-border);
 }
 
 .option {
   display: flex;
   align-items: center;
-  gap: var(--pn-space-2);
-  min-height: 34px;
+  gap: var(--pn-space-3);
+  min-height: 36px;
   padding: 6px var(--pn-space-3);
   border-radius: var(--pn-radius);
   cursor: pointer;
   outline: none;
+  transition: background var(--pn-dur-1) var(--pn-ease);
 }
 
+/* The highlighted row is where your hand is: ink ground, ink tick. */
 .option[data-highlighted] {
-  background: var(--pn-surface-muted);
+  background: var(--pn-ink-ground);
+  box-shadow: inset 2px 0 0 var(--pn-ink);
 }
 
 .opt-icon {
-  color: var(--pn-text-muted);
+  color: var(--pn-text-faint);
+}
+
+.option[data-highlighted] .opt-icon {
+  color: var(--pn-ink);
 }
 
 .opt-main {
@@ -225,7 +248,6 @@ function onPick(id: unknown): void {
 
 .opt-detail {
   font-size: var(--pn-text-xs);
-  font-family: var(--pn-font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

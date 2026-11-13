@@ -171,12 +171,12 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
   font-size: var(--pn-text-sm);
   font-weight: 600;
   text-decoration: none;
-  box-shadow: var(--pn-shadow-float);
   transform: translateY(calc(-100% - var(--pn-space-4)));
   transition: transform var(--pn-dur-2) var(--pn-ease-out);
 }
 
 .skip:focus-visible {
+  box-shadow: var(--pn-shadow-float);
   transform: none;
   outline: 2px solid var(--pn-ink);
   outline-offset: 2px;
@@ -190,7 +190,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
   display: grid;
   grid-template-columns: var(--pn-sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
-  background: var(--pn-desk);
+  background: var(--pn-grain) var(--pn-desk);
   transition: grid-template-columns var(--pn-dur-2) var(--pn-ease);
 }
 
@@ -198,11 +198,13 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
   grid-template-columns: var(--pn-rail-width) minmax(0, 1fr);
 }
 
+/* Above the sheet, so the current place's tab covers the sheet's hairline. */
 .sidebar {
   position: sticky;
+  z-index: 2;
   top: 0;
   height: 100vh;
-  background: var(--pn-desk);
+  background: var(--pn-grain) var(--pn-desk);
 }
 
 .column {
@@ -212,7 +214,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
   padding: 0 var(--pn-shell-gap) var(--pn-shell-gap) 0;
 }
 
-/* The sheet: every page is paper lying on the desk. */
+/* The sheet: every page is bone paper lying on the linen desk. */
 .main {
   container: shell-main / inline-size;
   flex: 1;
@@ -259,8 +261,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
     top: 0;
     width: min(280px, 85vw);
     transform: translateX(-100%);
-    transition: transform 180ms var(--pn-ease);
-    background: var(--pn-desk);
+    transition: transform var(--pn-dur-2) var(--pn-ease);
   }
 
   .sidebar.open {

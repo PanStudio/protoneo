@@ -93,6 +93,7 @@ watch(open, async (isOpen) => {
   inset: 0;
   z-index: 80;
   background: var(--pn-veil);
+  animation: pn-dialog-veil var(--pn-dur-2) var(--pn-ease) both;
 }
 
 .pn-dialog-wrap {
@@ -116,8 +117,23 @@ watch(open, async (isOpen) => {
   color: var(--pn-text);
   overflow: hidden;
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   box-shadow: var(--pn-elevation-raised);
+  animation: pn-dialog-in var(--pn-dur-2) var(--pn-ease-out) both;
+}
+
+/* A sheet laid on the desk: it settles a few pixels, it does not zoom. */
+@keyframes pn-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes pn-dialog-veil {
+  from {
+    opacity: 0;
+  }
 }
 
 .bare {
@@ -139,8 +155,11 @@ watch(open, async (isOpen) => {
 
 .title {
   flex: 1;
-  font-size: var(--pn-text-lg);
-  letter-spacing: -0.016em;
+  font-family: var(--pn-font-display);
+  font-size: calc(var(--pn-text-lg) * 1.12);
+  font-weight: 580;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 .desc {
@@ -163,7 +182,7 @@ watch(open, async (isOpen) => {
   gap: var(--pn-space-2);
   padding: var(--pn-space-3) var(--pn-space-5);
   border-top: 1px solid var(--pn-border);
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 10px 10px;
   background: var(--pn-surface-muted);
 }
 </style>

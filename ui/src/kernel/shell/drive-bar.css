@@ -28,26 +28,27 @@
   width: clamp(200px, 30vw, 440px);
   height: 36px;
   padding: 0 8px 0 12px;
-  border: 1px solid var(--pn-border-control);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-bg);
+  border: 0;
+  border-radius: var(--pn-radius);
+  background: color-mix(in oklab, var(--pn-bg) 72%, transparent);
+  box-shadow: inset 0 0 0 1px var(--pn-border-control);
   font: inherit;
   font-size: var(--pn-text-sm);
   color: var(--pn-text-faint);
   cursor: text;
   transition:
-    border-color var(--pn-dur-1) var(--pn-ease),
+    background var(--pn-dur-1) var(--pn-ease),
     box-shadow var(--pn-dur-1) var(--pn-ease);
 }
 
 .jump:hover {
-  border-color: var(--pn-border-strong);
+  background: var(--pn-bg);
+  box-shadow: inset 0 0 0 1px var(--pn-border-strong);
 }
 
 .jump:focus-visible {
-  outline: none;
-  border-color: var(--pn-ink);
-  box-shadow: 0 0 0 3px var(--pn-ink-soft);
+  outline: 2px solid var(--pn-ink);
+  outline-offset: 2px;
 }
 
 .ph {
@@ -65,11 +66,12 @@ kbd::after {
 }
 
 kbd {
-  padding: 1px 6px;
-  border: 1px solid var(--pn-border);
+  padding: 2px 6px;
+  border: 0;
   border-radius: var(--pn-radius-sm);
+  background: var(--pn-surface-muted);
   font-family: var(--pn-font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--pn-text-faint);
 }
 
@@ -84,11 +86,11 @@ kbd {
 .you {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 34px;
+  gap: 9px;
+  height: 36px;
   padding: 0 14px 0 12px;
   border: 0;
-  border-radius: var(--pn-radius-pill);
+  border-radius: var(--pn-radius);
   font: inherit;
   font-size: var(--pn-text-sm);
   white-space: nowrap;
@@ -111,21 +113,23 @@ kbd {
   outline-offset: 2px;
 }
 
-/* The machines: pencil on the desk. */
+/* The machines: a slip of tracing paper on the desk, stamped in mono. */
 .mach {
-  background: none;
+  background: var(--pn-pencil-ground);
   box-shadow: inset 0 0 0 1px var(--pn-pencil-line);
   color: var(--pn-text-muted);
+  font: 400 12px / 1 var(--pn-font-mono);
 }
 
 .mach:hover {
-  background: var(--pn-desk-hover);
+  box-shadow: inset 0 0 0 1px var(--pn-graphite);
+  color: var(--pn-text);
 }
 
 .nib {
   width: 12px;
   height: 12px;
-  border-radius: 2.5px;
+  border-radius: 2px;
   box-shadow: inset 0 0 0 1px var(--pn-graphite);
 }
 
@@ -139,7 +143,7 @@ kbd {
   color: var(--pn-text);
 }
 
-/* You: the one filled ink object in the chrome. */
+/* You: the one filled ink object in the chrome, its count in the human serif. */
 .you {
   background: none;
   box-shadow: inset 0 0 0 1px var(--pn-border-control);
@@ -151,9 +155,14 @@ kbd {
 }
 
 .you.has {
+  padding-left: 13px;
   background: var(--pn-ink);
-  box-shadow: var(--pn-shadow-control);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--pn-on-ink) 16%, transparent),
+    0 1px 0 var(--pn-shade-2),
+    0 6px 14px -8px color-mix(in oklab, var(--pn-ink) 70%, transparent);
   color: var(--pn-on-ink);
+  font-weight: 500;
 }
 
 .you.has:hover {
@@ -161,15 +170,21 @@ kbd {
 }
 
 .ring {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--pn-on-ink);
 }
 
 .n {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.you.has .n {
+  margin-right: -2px;
+  font: 600 19px / 1 var(--pn-font-display);
+  letter-spacing: -0.01em;
 }
 
 .you:not(.has) .n {
@@ -191,7 +206,7 @@ kbd {
   color: var(--pn-ok);
 }
 
-/* Before the first read the pill makes no claim either way. */
+/* Before the first read the chip makes no claim either way. */
 .you.pending {
   cursor: progress;
 }
@@ -200,7 +215,7 @@ kbd {
   width: 1px;
   height: 20px;
   margin: 0 var(--pn-space-1);
-  background: var(--pn-border);
+  background: var(--pn-border-control);
 }
 
 .tool {
@@ -213,11 +228,18 @@ kbd {
   background: none;
   color: var(--pn-text-muted);
   cursor: pointer;
+  transition:
+    background var(--pn-dur-1) var(--pn-ease),
+    color var(--pn-dur-1) var(--pn-ease);
 }
 
 .tool:hover {
   background: var(--pn-desk-hover);
   color: var(--pn-text);
+}
+
+.tool:active {
+  transform: translateY(1px);
 }
 
 /* Popovers */
@@ -231,10 +253,10 @@ kbd {
   display: flex;
   align-items: center;
   gap: var(--pn-space-2);
-  padding: 2px 4px 6px;
-  border-bottom: 1px solid var(--pn-border);
+  padding: 2px 4px 8px;
+  border-bottom: 1px solid var(--pn-border-strong);
   font-size: var(--pn-text-xs);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--pn-text-muted);
 }
 
@@ -303,7 +325,7 @@ kbd {
   align-items: center;
   gap: 3px;
   font-size: var(--pn-text-xs);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--pn-ink);
 }
 
@@ -346,8 +368,9 @@ kbd {
     width: 38px;
     padding: 0;
     justify-content: center;
-    border-color: transparent;
     background: none;
+    box-shadow: none;
+    color: var(--pn-text-muted);
   }
 
   .ph,
