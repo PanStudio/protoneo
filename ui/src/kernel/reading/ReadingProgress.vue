@@ -71,6 +71,17 @@ const summary = computed(() => {
   background: var(--pn-text);
 }
 
+/* A phone keeps the page and leaves the share read to the tooltip. */
+@container surface (max-width: 639px) {
+  .progress {
+    min-width: 0;
+  }
+
+  .read {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .run {
     transition: width var(--pn-dur-3) var(--pn-ease);

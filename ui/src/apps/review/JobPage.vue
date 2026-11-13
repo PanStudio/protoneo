@@ -251,12 +251,14 @@ onBeforeUnmount(() => {
     gap: var(--pn-space-2);
   }
 
+  /* The title gives way to the next action on the same line; other actions wrap under it. */
   :deep(> .head .titles) {
-    flex: 1 1 0;
+    flex: 1 1 96px;
   }
 
   :deep(> .head .actions) {
-    flex-basis: 100%;
+    flex-wrap: nowrap;
+    max-width: 100%;
   }
 
   :deep(> .head .title) {

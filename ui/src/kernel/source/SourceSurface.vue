@@ -326,6 +326,7 @@ defineExpose({
 }
 
 .doc {
+  container: doc / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;

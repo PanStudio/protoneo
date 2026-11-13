@@ -153,8 +153,12 @@ function pick(mark: SpanMark): void {
 }
 
 /* Narrow layouts have no room beside the page, so marks float over its margin
-   on a chip of their own ground and stack downward with full touch targets. */
+   on a chip of their own ground, stacked downward. The chip hugs the page edge
+   and the target stays inside the margin, so neither covers the first or last
+   letters of a line. */
 .gutter.overlay .chip {
+  min-width: 16px;
+  height: 18px;
   background: var(--pn-surface);
   border: 1px solid var(--pn-border);
 }
@@ -164,8 +168,23 @@ function pick(mark: SpanMark): void {
   top: 0;
   bottom: 0;
   z-index: 2;
-  width: var(--pn-mark-cell);
+  width: 24px;
   pointer-events: none;
+}
+
+.overlay .mark {
+  width: 24px;
+  min-width: 0;
+}
+
+.overlay.left .mark {
+  place-items: center start;
+  padding-left: 2px;
+}
+
+.overlay.right .mark {
+  place-items: center end;
+  padding-right: 2px;
 }
 
 .overlay.left {

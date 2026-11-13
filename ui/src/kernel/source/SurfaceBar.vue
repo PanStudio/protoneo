@@ -13,7 +13,7 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
 <template>
   <header class="bar">
     <div class="capsule">
-    <PButton v-if="navToggle" icon="menu" :aria-expanded="navOpen" @click="emit('toggle-nav')">Contents</PButton>
+    <PButton v-if="navToggle" icon="menu" label="Contents" title="Contents" :aria-expanded="navOpen" @click="emit('toggle-nav')"><span class="word">Contents</span></PButton>
     <span v-if="zoom" class="zoom">
       <PButton label="Zoom out" @click="zoom.step(-0.25)">−</PButton>
       <span class="pct pn-num">{{ Math.round(zoom.scale.value * 100) }}%</span>
@@ -118,31 +118,50 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
   color: var(--pn-text-muted);
 }
 
-/* On a phone the zoom and layer controls share a row; the tools take the next. */
+/* A narrow page column keeps the search readable; the contents toggle keeps its icon. */
+@container doc (max-width: 760px) {
+  .word {
+    display: none;
+  }
+}
+
+/* On a phone the bar runs edge to edge as one row: zoom steps, the tools, the
+   layer menu. The zoom figure gives way; Fit says when the page is off fit. */
 @container surface (max-width: 639px) {
   .bar {
     padding: 0;
   }
 
   .capsule {
-    flex-wrap: wrap;
     width: 100%;
+    gap: var(--pn-space-1);
     border-radius: 0;
     box-shadow: 0 1px 0 var(--pn-border);
   }
 
+  .zoom {
+    flex: none;
+    gap: 0;
+    padding: 0;
+  }
+
+  .zoom :deep(.pn-btn) {
+    padding: 0 7px;
+  }
+
+  .pct {
+    display: none;
+  }
+
   .tools {
-    order: 1;
-    flex: 1 1 100%;
+    flex: 1 1 auto;
     margin-left: 0;
+    gap: var(--pn-space-1);
   }
 
-  .tools :deep(> *) {
-    width: 100%;
-  }
-
-  .tools + .layers {
-    margin-left: auto;
+  .capsule :deep(.search) {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 }
 </style>
