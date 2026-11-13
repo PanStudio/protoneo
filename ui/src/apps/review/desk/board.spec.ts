@@ -44,6 +44,6 @@ describe('panel board', () => {
     const who = { label: (id: string) => id, short: (id: string) => id.toUpperCase(), color: () => '', resolve: () => null, human: () => false, ids: ['a', 'b'] }
     const strips = criterionStrips(criteria, snapshot, who)
     expect(strips).toHaveLength(1)
-    expect(strips[0]).toMatchObject({ title: 'Novelty', median: 3.5, spread: 3, values: [{ who: 'A', value: 2, series: 0 }, { who: 'B', value: 5, series: 1 }] })
+    expect(strips[0]).toMatchObject({ title: 'Novelty', median: 3.5, spread: 3, values: [{ who: 'A', value: 2, series: 1 }, { who: 'B', value: 5, series: 2 }] })
   })
 })
