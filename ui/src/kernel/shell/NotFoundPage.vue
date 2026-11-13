@@ -9,6 +9,7 @@ import PDecision from '../ui/PDecision.vue'
 import PIcon from '../ui/PIcon.vue'
 import PPage from '../ui/PPage.vue'
 import { useCommandsStore } from './commands'
+import { nearestPlace } from './places'
 import type { AppNavLink } from './registry'
 
 const route = useRoute()
@@ -28,6 +29,7 @@ const groups = computed<{ key: string; label: string; links: AppNavLink[] }[]>((
     ],
   },
 ])
+const near = computed(() => nearestPlace(route.path, groups.value.flatMap((g) => g.links)))
 </script>
 
 <template>
@@ -39,13 +41,14 @@ const groups = computed<{ key: string; label: string; links: AppNavLink[] }[]>((
       <span>You asked for <code class="addr">{{ route.path }}</code></span>
     </template>
     <div class="lost">
-      <PDecision title="Pick where to go next">
-        The link may be old, or the item was removed. Nothing you made is lost: your work is still on Home.
+      <PDecision :title="near ? `Did you mean ${near.label}?` : 'Pick where to go next'">
+        <template v-if="near">Nothing you made is lost. {{ near.label }} lives at <code class="to">{{ near.to }}</code></template>
+        <template v-else>The link may be old, or the item was removed. Nothing you made is lost: your work is still on Home.</template>
         <template #secondary>
           <PButton icon="search" @click="commands.show()">Jump to…</PButton>
         </template>
         <template #primary>
-          <PButton variant="primary" to="/">Open Home</PButton>
+          <PButton variant="primary" :to="near?.to ?? '/'">Open {{ near?.label ?? 'Home' }}</PButton>
         </template>
       </PDecision>
 
@@ -97,6 +100,11 @@ const groups = computed<{ key: string; label: string; links: AppNavLink[] }[]>((
   font-variant-numeric: lining-nums proportional-nums;
   line-height: 0.9;
   letter-spacing: -0.045em;
+}
+
+.to {
+  font-family: var(--pn-font-mono);
+  font-size: 0.92em;
 }
 
 .addr {
