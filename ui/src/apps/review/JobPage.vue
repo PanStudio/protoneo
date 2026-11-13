@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One review: the paper with the panel's work on it, the panel's seats, the
-// agenda, the reviewer's form or the report, and the record. The header carries
-// the nine stages and the one next action. Report events on the run stream
+// agenda, the reviewer's form or the report, and the record. The header is the
+// route of those views with your move beside it. Report events on the run stream
 // refresh the job; a slow poll covers a dropped stream.
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -15,14 +15,13 @@ import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
-import PStageRail from '../../kernel/ui/PStageRail.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
-import PTabs from '../../kernel/ui/PTabs.vue'
 import { formatDuration, formatWhen } from '../../kernel/ui/status'
 import type { Job } from './api'
 import ChairBar from './chair/ChairBar.vue'
 import { phaseRail } from './chair/model'
 import { jobStages, nextAction, type SheetState } from './desk/stages'
+import JobRoute from './JobRoute.vue'
 import JobTabs from './JobTabs.vue'
 import { jobStatus, roleLabel } from './format'
 import { reportExported } from './report/exported'
@@ -64,13 +63,6 @@ const tab = computed({
   },
   set: (id: string) => void router.replace({ query: { ...route.query, tab: id } }),
 })
-const tabs = computed(() => [
-  { id: 'paper', label: 'Paper' },
-  { id: 'panel', label: 'Panel' },
-  { id: 'agenda', label: 'Agenda' },
-  { id: docTab.value, label: reviewer.value ? 'Your review' : 'Report' },
-  { id: 'record', label: 'Record' },
-])
 const stages = computed(() =>
   job.value && run.value
     ? jobStages({
@@ -92,10 +84,7 @@ function gateAt(stops: { gate: boolean; state: string }[]): { at: number; of: nu
   return at < 0 ? null : { at: at + 1, of: gates.length }
 }
 const next = computed(() => nextAction(stages.value, sheet.value))
-/** On Your review the worksheet's own tally says how many answers are yours; the rail need not say it again. */
-const railStages = computed(() => (tab.value === 'review' ? stages.value.map((s) => (s.id === 'review' ? { ...s, detail: null } : s)) : stages.value))
-const STAGE_TABS: Record<string, string> = { agenda: 'agenda', panel: 'panel', review: 'review', export: 'review', intake: 'paper', read: 'paper', analysis: 'paper' }
-const stageTab = computed(() => (tab.value === 'paper' ? null : (Object.entries(STAGE_TABS).find(([, t]) => t === tab.value)?.[0] ?? null)))
+const stopped = computed(() => (job.value && ['failed', 'cancelled'].includes(job.value.runStatus ?? '') ? (job.value.runError ?? (job.value.stopReason ? stopReasonText(job.value.stopReason) : 'It ended before the last step.')) : null))
 const activeReport = computed({
   get: () => (typeof route.query.report === 'string' ? route.query.report : job.value?.reportTemplate ?? null),
   set: (id: string | null) => void router.replace({ query: { ...route.query, tab: docTab.value, report: id ?? undefined } }),
@@ -189,14 +178,8 @@ onBeforeUnmount(() => {
         Revise with Write
       </PButton>
     </template>
-    <template v-if="job && next && next.tab !== tab" #primary>
-      <PButton variant="primary" :icon="next.tab === 'agenda' ? 'right' : 'check'" @click="tab = next.tab">{{ next.label }}</PButton>
-    </template>
-    <template v-if="job && stages.length" #rail>
-      <PStageRail compact :stages="railStages" label="Stages of this paper" :selected="stageTab" @select="tab = STAGE_TABS[$event] ?? 'record'" />
-    </template>
-    <template v-if="job" #tabs>
-      <PTabs v-model="tab" label="Review views" :tabs="tabs" />
+    <template v-if="job" #route>
+      <JobRoute v-model="tab" :stages="stages" :next="next" :doc-tab="docTab" :live="!settled" :stopped="stopped" :events="run?.feed.events.length ?? 0" />
     </template>
 
     <PEmpty v-if="failure && !job" title="Could not load this review" tone="bad" icon="alert" class="pad">
@@ -207,7 +190,6 @@ onBeforeUnmount(() => {
     <template v-else>
       <ChairBar :run="run" />
       <p v-if="failure" class="banner bad" role="alert">{{ failure }}</p>
-      <p v-if="job.runError" class="banner bad" role="alert">The run failed: {{ job.runError }}</p>
       <JobTabs
         :tab="tab"
         :job="job"
@@ -230,6 +212,11 @@ onBeforeUnmount(() => {
 .on-paper {
   flex: none;
   height: calc(100dvh - var(--pn-drive-h));
+}
+
+/* Every view starts at the route's edge, not a gap under it. */
+.pn-page :deep(> .head:has(.route) + .body) {
+  padding-top: 0;
 }
 
 .on-paper :deep(> .body) {

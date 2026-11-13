@@ -4,13 +4,16 @@
 // in ink. The leg that waits on you says so in ink and its stop breathes; the
 // leg you are looking at is underlined in ink. It replaces a tab strip and a
 // stage meter with one line that answers "where am I, and whose turn is it".
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { Stage, StageState } from './PStageRail.vue'
 
 export interface RouteLeg {
   id: string
   label: string
+  /** A leg with no stops is a place beside the path (a log, a record): no pips, no track. */
   stages: readonly Stage[]
+  /** Words under the name instead of the leg's state. */
+  detail?: string | null
 }
 
 const props = withDefaults(defineProps<{ legs: readonly RouteLeg[]; modelValue?: string | null; label?: string }>(), {
@@ -18,6 +21,18 @@ const props = withDefaults(defineProps<{ legs: readonly RouteLeg[]; modelValue?:
   label: 'Route',
 })
 const emit = defineEmits<{ 'update:modelValue': [id: string] }>()
+const list = ref<HTMLOListElement | null>(null)
+
+// On a narrow screen the legs scroll sideways; the one you are on stays in sight.
+function reveal(): void {
+  const el = list.value
+  const on = el?.querySelector<HTMLElement>('.leg.on')
+  if (!el || !on || el.scrollWidth <= el.clientWidth) return
+  const left = on.offsetLeft
+  if (left < el.scrollLeft || left + on.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollTo({ left: Math.max(left - 12, 0) })
+}
+onMounted(reveal)
+watch(() => props.modelValue, () => void nextTick(reveal))
 
 const WORDS: Record<StageState, string> = {
   done: 'Done',
@@ -36,11 +51,12 @@ function legState(stages: readonly Stage[]): StageState {
 
 const view = computed(() =>
   props.legs.map((leg) => {
+    const aside = !leg.stages.length
     const state = legState(leg.stages)
     const lead = leg.stages.find((s) => s.state === state)
-    const detail = state === 'done' || state === 'queued' || state === 'skipped' ? WORDS[state] : (lead?.detail ?? WORDS[state])
+    const detail = leg.detail ?? (aside ? '' : state === 'done' || state === 'queued' || state === 'skipped' ? WORDS[state] : (lead?.detail ?? WORDS[state]))
     const spoken = leg.stages.map((s) => `${s.label}, ${WORDS[s.state].toLowerCase()}`).join('; ')
-    return { ...leg, state, detail, spoken }
+    return { ...leg, aside, state: aside ? 'aside' : state, detail, spoken }
   }),
 )
 
@@ -55,10 +71,11 @@ function move(event: KeyboardEvent, index: number): void {
 
 <template>
   <nav class="pn-route" :aria-label="label">
-    <ol class="legs">
+    <ol ref="list" class="legs">
       <li v-for="(leg, i) in view" :key="leg.id" :class="['leg', `is-${leg.state}`, { on: leg.id === modelValue }]">
         <button type="button" class="hit" :aria-current="leg.id === modelValue ? 'page' : undefined" @click="emit('update:modelValue', leg.id)" @keydown="move($event, i)">
-          <span class="pips" aria-hidden="true">
+          <span v-if="leg.aside" class="pips aside" aria-hidden="true"><span class="pip aside" /></span>
+          <span v-else class="pips" aria-hidden="true">
             <span
               v-for="s in leg.stages"
               :key="s.id"
@@ -68,7 +85,7 @@ function move(event: KeyboardEvent, index: number): void {
           </span>
           <span class="name">{{ leg.label }}</span>
           <span class="state">{{ leg.detail }}</span>
-          <span class="pn-sr-only">{{ leg.spoken }}</span>
+          <span v-if="leg.spoken" class="pn-sr-only">{{ leg.spoken }}</span>
         </button>
       </li>
     </ol>
@@ -82,6 +99,7 @@ function move(event: KeyboardEvent, index: number): void {
 }
 
 .legs {
+  position: relative;
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
@@ -103,6 +121,23 @@ function move(event: KeyboardEvent, index: number): void {
   left: 0;
   right: 0;
   border-top: 1.5px dashed var(--pn-pencil-line);
+}
+
+.leg.is-aside::before {
+  display: none;
+}
+
+.leg.is-aside {
+  padding-left: var(--pn-space-4);
+  box-shadow: inset 1px 0 0 var(--pn-border);
+}
+
+.pip.aside {
+  width: 12px;
+  height: 9px;
+  border-radius: 1.5px;
+  background: repeating-linear-gradient(var(--pn-text-faint) 0 1.5px, transparent 1.5px 3.5px);
+  box-shadow: none;
 }
 
 .leg.is-done::before,

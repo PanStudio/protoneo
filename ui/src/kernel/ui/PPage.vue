@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Standard page frame (spec 08, section 4): breadcrumb, title and one meta
 // line, secondary `actions` then the one ink-filled `primary` action at the top
-// right, an optional `rail` (PStageRail), `tabs`, then the body. `flush` removes
+// right, an optional `route` (PRoute, full width, with whatever rides beside it),
+// or a `rail` (PStageRail) and `tabs`, then the body. `flush` removes
 // body padding for split layouts. `compact` gives a document surface the
 // height: one line of title, no breadcrumb. `sourceTitle` says the title is a
 // source's own words, so it is set in the source serif. `lede` is one
@@ -42,6 +43,7 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
         </div>
       </div>
       <p v-if="$slots.lede && !compact" class="lede"><slot name="lede" /></p>
+      <div v-if="$slots.route" class="route"><slot name="route" /></div>
       <div v-if="compact && ($slots.tabs || $slots.rail)" class="strip">
         <div v-if="$slots.tabs" class="tabs"><slot name="tabs" /></div>
         <div v-if="$slots.rail" class="rail"><slot name="rail" /></div>
@@ -70,8 +72,13 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
   gap: var(--pn-space-2);
 }
 
-.head:not(:has(.tabs)) {
+.head:not(:has(.tabs, .route)) {
   padding-bottom: var(--pn-head-gap);
+}
+
+.route {
+  margin-top: var(--pn-space-3);
+  border-bottom: 1px solid var(--pn-border);
 }
 
 .crumbs {
@@ -155,7 +162,7 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
   border-bottom: 1px solid var(--pn-border);
 }
 
-.head:has(.tabs) + .body {
+.head:has(.tabs, .route) + .body {
   padding-top: var(--pn-head-gap);
 }
 
@@ -195,7 +202,12 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
   background: var(--pn-bg);
 }
 
-.compact .head:not(:has(.strip)) {
+.compact .route {
+  margin: 4px calc(-1 * var(--pn-space-4)) 0 calc(-1 * var(--pn-space-3));
+  padding-inline: calc(var(--pn-space-3) + 42px) var(--pn-space-4);
+}
+
+.compact .head:not(:has(.strip, .route)) {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--pn-border);
 }
@@ -292,7 +304,8 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
     padding-top: var(--pn-space-2);
   }
 
-  .strip {
+  .strip,
+  .compact .route {
     padding-left: var(--pn-space-3);
   }
 
