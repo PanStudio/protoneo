@@ -50,9 +50,10 @@ const first = computed(() => (props.passage?.spanIds[0] ? (byId.value.get(props.
 const quote = computed(() => (props.passage?.quote ?? first.value?.text ?? '').replace(/^#+\s+/, ''))
 const page = computed(() => props.passage?.page ?? first.value?.locator.page ?? null)
 const plain = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
+/** The section path, less the paper title and, for a heading, the heading the quote already shows. */
 const section = computed(() => {
-  const title = plain(props.title ?? '')
-  return (first.value?.locator.sectionPath ?? []).filter((part) => !title || plain(part) !== title).join(' / ')
+  const skip = new Set([plain(props.title ?? ''), plain(quote.value)])
+  return (first.value?.locator.sectionPath ?? []).filter((part) => !skip.has(plain(part))).join(' / ')
 })
 const detail = computed(() => !!props.object || !!props.reference)
 const empty = computed(() => !props.passage && !detail.value && !props.node)
