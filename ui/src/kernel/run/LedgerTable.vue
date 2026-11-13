@@ -89,7 +89,7 @@ watch(
         <option v-for="c in criteria" :key="c.criterionId" :value="c.criterionId">{{ c.title }}</option>
       </select>
       <select v-model="filters.validity" class="pn-input" aria-label="Validity">
-        <option value="">Valid and withdrawn</option>
+        <option value="">Any validity</option>
         <option value="valid">Valid only</option>
         <option value="invalid">Withdrawn only</option>
       </select>
