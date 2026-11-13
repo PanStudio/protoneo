@@ -43,8 +43,9 @@ const eyebrow = computed(() => (props.move ? (props.move.eyebrow ?? WHO[props.mo
   display: flex;
   align-items: center;
   gap: var(--pn-space-4);
-  width: clamp(320px, 32vw, 440px);
-  /* Sized from outside, so a long eyebrow or button never pushes the header wider. */
+  /* Sized from outside, so a long eyebrow or button never pushes the header wider;
+     the page may set its own share. */
+  width: var(--desk-move-w, clamp(320px, 32vw, 440px));
   container: desk-move / inline-size;
   /* Eyebrow, title and two lines of why, whichever of them a move has. */
   min-height: calc(var(--pn-label-size) * 1.3 + var(--pn-text-md) * 1.3 + var(--pn-text-xs) * 2.8 + 8px);
