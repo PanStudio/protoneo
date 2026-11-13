@@ -87,7 +87,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDown, true))
 /* Your tools for the words you picked: raised, edged in ink along the top. */
 .menu {
   position: fixed;
-  z-index: 40;
+  z-index: 70;
   display: flex;
   flex-direction: column;
   overflow: hidden;
