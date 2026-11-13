@@ -20,15 +20,13 @@
 }
 
 .brand {
-  --pn-mark-size: 22px;
+  --pn-mark-size: 24px;
+  --pn-wordmark-size: 19px;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
-  padding: 0 8px;
-  font-weight: 650;
-  font-size: 16px;
-  letter-spacing: -0.02em;
+  padding: 0 6px;
   color: var(--pn-text);
   text-decoration: none;
 }
@@ -104,9 +102,13 @@
   text-decoration: none;
 }
 
-.item:hover :deep(svg),
-.item.is-active :deep(svg) {
+.item:hover :deep(svg) {
   color: var(--pn-text);
+}
+
+/* Where you are is your focus, so its icon takes your ink. */
+.item.is-active :deep(svg) {
+  color: var(--pn-ink);
 }
 
 .item.is-active {
@@ -121,8 +123,8 @@
   min-width: 20px;
   padding: 0 6px;
   border-radius: var(--pn-radius-pill);
-  background: var(--pn-text);
-  color: var(--pn-on-strong);
+  background: var(--pn-ink);
+  color: var(--pn-on-ink);
   font-family: var(--pn-font-mono);
   font-size: 11.5px;
   font-weight: 500;

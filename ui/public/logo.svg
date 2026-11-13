@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor" color="#1756a9" role="img" aria-label="ProtoNeo">
-  <style>@media(prefers-color-scheme:dark){svg{color:#87b9ff}}</style>
-  <path d="M18 4h-4A10 10 0 0 0 4 14v14h6V14a4 4 0 0 1 4-4h4Z"/>
-  <path d="M14 28h4a10 10 0 0 0 10-10V4h-6v14a4 4 0 0 1-4 4h-4Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="ProtoNeo">
+  <rect width="32" height="32" rx="7" fill="#f9f6f1"/>
+  <rect x="6" y="6" width="5.5" height="20" fill="#8a857e"/>
+  <path fill="#144c8f" d="M6 6H11.5L20.5 18.4V6H26V26H20.5Z"/>
 </svg>

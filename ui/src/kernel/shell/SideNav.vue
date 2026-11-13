@@ -11,6 +11,7 @@ import { useThemeStore } from '../stores/theme'
 import PIcon from '../ui/PIcon.vue'
 import type { AppNavLink, NavApp } from './registry'
 import ProtoNeoMark from './ProtoNeoMark.vue'
+import ProtoNeoWordmark from './ProtoNeoWordmark.vue'
 
 const props = defineProps<{ apps: readonly NavApp[]; rail?: boolean }>()
 defineEmits<{ navigate: []; toggleRail: []; openPalette: []; openShortcuts: [] }>()
@@ -73,7 +74,7 @@ const compact = computed(() => props.rail === true)
     <div class="top">
       <RouterLink to="/" class="brand" :title="compact ? 'ProtoNeo home' : undefined" @click="$emit('navigate')">
         <ProtoNeoMark />
-        <span class="name">ProtoNeo</span>
+        <ProtoNeoWordmark class="name" />
       </RouterLink>
       <button
         type="button"

@@ -9,6 +9,7 @@ import PIcon from '../ui/PIcon.vue'
 import PToaster from '../ui/PToaster.vue'
 import { useCommandsStore } from './commands'
 import ProtoNeoMark from './ProtoNeoMark.vue'
+import ProtoNeoWordmark from './ProtoNeoWordmark.vue'
 import { useShortcutsStore } from './shortcuts'
 import SideNav from './SideNav.vue'
 
@@ -147,7 +148,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
         <button type="button" class="burger" aria-label="Open navigation" @click="drawer = true">
           <PIcon name="menu" :size="20" />
         </button>
-        <RouterLink to="/" class="brand"><ProtoNeoMark /><span>ProtoNeo</span></RouterLink>
+        <RouterLink to="/" class="brand" aria-label="ProtoNeo home"><ProtoNeoMark /><ProtoNeoWordmark /></RouterLink>
         <button type="button" class="burger jump-mobile" aria-label="Open command palette" @click="commands.show()">
           <PIcon name="search" :size="18" />
         </button>
@@ -283,11 +284,11 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
 
   .brand {
     --pn-mark-size: 24px;
+    --pn-wordmark-size: 18px;
     display: inline-flex;
     align-items: center;
     gap: 8px;
     text-decoration: none;
-    font-weight: 600;
     color: var(--pn-text);
   }
 
