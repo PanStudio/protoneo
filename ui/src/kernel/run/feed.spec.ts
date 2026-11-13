@@ -87,6 +87,23 @@ describe('human turns', () => {
   })
 })
 
+describe('run status', () => {
+  const ev = (seq: number, type: string, data: Record<string, unknown>): FeedEvent => ({ seq, type, data, createdAt: null })
+
+  it('never reads a failed or cancelled run as completed on the run_stopped that precedes its closing event', () => {
+    for (const [reason, closing, status] of [['quorum_failed', 'run_failed', 'failed'], ['cancelled', 'run_cancelled', 'cancelled'], ['max_rounds', 'run_completed', 'completed']] as const) {
+      const feed = createFeed()
+      const seen: unknown[] = []
+      applyFrame(feed, ev(1, 'run_started', {}))
+      applyFrame(feed, ev(2, 'run_stopped', { reason, detail: '' }))
+      seen.push(feed.status)
+      applyFrame(feed, ev(3, closing, { reason, detail: '' }))
+      seen.push(feed.status)
+      expect(seen).toEqual([status, status])
+    }
+  })
+})
+
 describe('settled', () => {
   it('reads the open steps and turns of a stopped run as interrupted and leaves the finished ones', () => {
     const turn = (turnId: string, status: string) => ({ turnId, status }) as ReturnType<typeof timeline>[number]['turns'][number]

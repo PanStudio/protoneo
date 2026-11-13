@@ -128,7 +128,6 @@ const RUN_STATUS_BY_EVENT: Record<string, RunStatus> = {
   run_paused: 'paused',
   run_resumed: 'running',
   human_turn_awaiting: 'awaiting_human',
-  run_stopped: 'completed',
   run_completed: 'completed',
   run_failed: 'failed',
   run_cancelled: 'cancelled',
@@ -237,8 +236,13 @@ function applyStepEvent(state: FeedState, event: FeedEvent): void {
   }
 }
 
+/** `run_stopped` precedes the closing event and says only why; its reason names the outcome as the server's loop does. */
+function stoppedAs(reason: string): RunStatus {
+  return reason === 'quorum_failed' ? 'failed' : reason === 'cancelled' ? 'cancelled' : 'completed'
+}
+
 function applyRunEvent(state: FeedState, event: FeedEvent): void {
-  const status = RUN_STATUS_BY_EVENT[event.type]
+  const status = event.type === 'run_stopped' ? stoppedAs(text(event.data.reason)) : RUN_STATUS_BY_EVENT[event.type]
   if (status) state.status = status
   if (event.type === 'run_stopped' || event.type === 'run_completed' || event.type === 'run_failed') {
     state.stopReason = text(event.data.reason) || state.stopReason
