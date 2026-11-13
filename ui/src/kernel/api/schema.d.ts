@@ -4267,7 +4267,28 @@ export interface components {
          * ReaderStreamEvent
          * @description One event of the answer stream; ``event`` names its kind.
          */
-        ReaderStreamEvent: components["schemas"]["ReaderStarted"] | components["schemas"]["ReaderStatus"] | components["schemas"]["ReaderDelta"] | components["schemas"]["ReaderRestart"] | components["schemas"]["ReaderDone"] | components["schemas"]["ReaderError"];
+        ReaderStreamEvent: components["schemas"]["ReaderStarted"] | components["schemas"]["ReaderStatus"] | components["schemas"]["ReaderDelta"] | components["schemas"]["ReaderUnstated"] | components["schemas"]["ReaderRestart"] | components["schemas"]["ReaderDone"] | components["schemas"]["ReaderError"];
+        /**
+         * ReaderUnstated
+         * @description The answer's ``unstated`` sentence for attempt ``attempt``, sent once whole.
+         *
+         *     A refusal has no paragraphs, so this is how its sentence shows before
+         *     ``done``. It is provisional like ``delta``: a ``restart`` drops it, and
+         *     ``done`` carries the checked answer, whose ``unstated`` may differ.
+         */
+        ReaderUnstated: {
+            /** Attempt */
+            attempt: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "unstated";
+            /** Exchange Id */
+            exchange_id: string;
+            /** Text */
+            text: string;
+        };
         /** ReferenceAid */
         ReferenceAid: {
             /**

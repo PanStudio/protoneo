@@ -32,29 +32,31 @@ SPANS = [
 ]  # fmt: skip
 
 
-def _feed(text: str, size: int) -> dict[int, str]:
-    stream, out = ParagraphStream(), {}
+def _feed(text: str, size: int) -> tuple[dict[int, str], list[str]]:
+    stream, out, unstated = ParagraphStream(), {}, []
     for i in range(0, len(text), size):
         for paragraph, piece in stream.feed(text[i : i + size]):
             out[paragraph] = out.get(paragraph, "") + piece
-    return out
+        if (closed := stream.take_unstated()) is not None:
+            unstated.append(closed)
+    return out, unstated
 
 
-def test_stream_yields_only_paragraph_text_at_any_chunking() -> None:
+def test_stream_yields_paragraph_text_and_the_whole_unstated_at_any_chunking() -> None:
     answer = {
         "coverage": "answered",
         "paragraphs": [
             {"cites": [{"span_id": "s:1", "event_id": None, "quote": "not \"text\""}],
-             "text": "First \"quoted\" line\nwith a tab\tand é 𝄞."},
+             "text": "First \"quoted\" line\nwith a tab\tand é 𝄞.", "unstated": "nested"},
             {"text": "Second, after {braces} and [brackets].", "cites": []},
         ],
-        "unstated": "text that is not a paragraph",
+        "unstated": "The source does not say \"why\" 𝄞.",
     }  # fmt: skip
     raw = json.dumps(answer, indent=1)
     expected = {0: answer["paragraphs"][0]["text"], 1: answer["paragraphs"][1]["text"]}
     for size in (1, 2, 3, 7, len(raw)):
-        assert _feed(raw, size) == expected
-    assert _feed(json.dumps(answer, ensure_ascii=True), 5) == expected
+        assert _feed(raw, size) == (expected, [answer["unstated"]])
+    assert _feed(json.dumps(answer, ensure_ascii=True), 5) == (expected, [answer["unstated"]])
 
 
 def test_check_flags_unverified_quotes_numbers_and_missing_spans() -> None:

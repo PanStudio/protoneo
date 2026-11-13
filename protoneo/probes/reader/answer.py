@@ -20,6 +20,7 @@ from protoneo.core.reading import (
     ReaderEvent,
     ReaderRestart,
     ReaderStatus,
+    ReaderUnstated,
 )
 from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.lineup import ModelBinding
@@ -138,17 +139,23 @@ async def _call(
     stream = ParagraphStream()
     writing = False
 
-    def on_token(chunk: str) -> None:
+    def write(event: ReaderDelta | ReaderUnstated) -> None:
         nonlocal writing
+        if not writing:
+            emit(ReaderStatus(exchange_id=exchange_id, phase="writing"))
+            writing = True
+        emit(event)
+
+    def on_token(chunk: str) -> None:
         for paragraph, text in stream.feed(chunk):
-            if not writing:
-                emit(ReaderStatus(exchange_id=exchange_id, phase="writing"))
-                writing = True
-            emit(
+            write(
                 ReaderDelta(
                     exchange_id=exchange_id, attempt=attempt, paragraph=paragraph, text=text
                 )
             )
+        unstated = (stream.take_unstated() or "").strip()
+        if unstated:
+            write(ReaderUnstated(exchange_id=exchange_id, attempt=attempt, text=unstated))
 
     result = await llm.generate(req, on_token=on_token)
     if not served_model_matches(req.model, result.model_served):

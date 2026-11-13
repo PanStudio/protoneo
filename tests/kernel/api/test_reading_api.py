@@ -193,7 +193,7 @@ async def test_answer_streams_verifies_and_persists(
     events = await _ask(api, cid, question="How much did batching help?",
                         span_ids=[latency.span_id], quote="38 percent")  # fmt: skip
     kinds = [e["event"] for e in events]
-    assert kinds[0] == "started" and kinds[-1] == "done"
+    assert kinds[0] == "started" and kinds[-1] == "done" and "unstated" not in kinds
     assert {"reading", "thinking", "writing", "verifying"} <= {
         e["phase"] for e in events if e["event"] == "status"
     }
@@ -275,6 +275,13 @@ async def test_a_refusal_with_extra_words_is_repaired_to_the_stock_refusal(
     answer = events[-1]["exchange"]["answer"]
     assert answer["attempts"] == 2 and answer["grounded"] and answer["problems"] == []
     assert 'holds only "The source does not say."' in llm.calls[-1].messages[-1].content
+    shown = [(e["event"], e.get("attempt"), e.get("text")) for e in events
+             if e["event"] in ("unstated", "restart", "done")]  # fmt: skip
+    assert shown == [
+        ("unstated", 1, padded["unstated"]), ("restart", 2, None),
+        ("unstated", 2, "The source does not say."), ("done", None, None),
+    ]  # fmt: skip
+    assert not any(e["event"] == "delta" for e in events)
 
 
 async def test_unparseable_answers_fail_the_exchange(

@@ -6310,7 +6310,8 @@
             "error": "#/components/schemas/ReaderError",
             "restart": "#/components/schemas/ReaderRestart",
             "started": "#/components/schemas/ReaderStarted",
-            "status": "#/components/schemas/ReaderStatus"
+            "status": "#/components/schemas/ReaderStatus",
+            "unstated": "#/components/schemas/ReaderUnstated"
           },
           "propertyName": "event"
         },
@@ -6325,6 +6326,9 @@
             "$ref": "#/components/schemas/ReaderDelta"
           },
           {
+            "$ref": "#/components/schemas/ReaderUnstated"
+          },
+          {
             "$ref": "#/components/schemas/ReaderRestart"
           },
           {
@@ -6335,6 +6339,39 @@
           }
         ],
         "title": "ReaderStreamEvent"
+      },
+      "ReaderUnstated": {
+        "additionalProperties": false,
+        "description": "The answer's ``unstated`` sentence for attempt ``attempt``, sent once whole.\n\nA refusal has no paragraphs, so this is how its sentence shows before\n``done``. It is provisional like ``delta``: a ``restart`` drops it, and\n``done`` carries the checked answer, whose ``unstated`` may differ.",
+        "properties": {
+          "attempt": {
+            "minimum": 1.0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "event": {
+            "const": "unstated",
+            "default": "unstated",
+            "title": "Event",
+            "type": "string"
+          },
+          "exchange_id": {
+            "title": "Exchange Id",
+            "type": "string"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exchange_id",
+          "attempt",
+          "text"
+        ],
+        "title": "ReaderUnstated",
+        "type": "object"
       },
       "ReferenceAid": {
         "additionalProperties": false,

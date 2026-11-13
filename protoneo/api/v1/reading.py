@@ -4,8 +4,9 @@ Notes are private human text anchored to spans; no model ever reads them.
 A conversation asks one source questions, optionally against a run's record.
 ``POST /conversations/{conversation_id}/exchanges`` answers with a
 ``text/event-stream`` whose ``data:`` lines are ``ReaderStreamEvent`` objects,
-discriminated by ``event``: ``started``, then ``status`` and ``delta`` (and
-``restart`` when a repair attempt begins), then ``done`` or ``error``.
+discriminated by ``event``: ``started``, then ``status``, ``delta`` and
+``unstated`` (the refusal or gap sentence, whole), with ``restart`` when a
+repair attempt begins, then ``done`` or ``error``.
 """
 
 # Annotations stay eager here: the stream route depends on a closure, which a

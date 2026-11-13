@@ -4,6 +4,8 @@ The reader answers one JSON object whose ``paragraphs[i].text`` strings are
 what a person reads. ``ParagraphStream.feed`` takes raw content chunks as the
 model emits them and returns the decoded characters of those strings, tagged
 with their paragraph index, so text can stream before the object is complete.
+The top-level ``unstated`` string is collected whole: ``take_unstated`` hands
+it over once it closes, so a refusal with no paragraphs can show early too.
 It tracks only the container path and string escapes; validation happens on
 the full text once the call ends.
 """
@@ -37,6 +39,8 @@ class ParagraphStream:
         self._key: list[str] = []
         self._capture: int | None = None
         self._out: list[tuple[int, str]] = []
+        self._unstated: list[str] | None = None
+        self._closed_unstated: str | None = None
 
     def feed(self, chunk: str) -> list[tuple[int, str]]:
         self._out = []
@@ -47,11 +51,18 @@ class ParagraphStream:
                 self._structural(char)
         return _merge(self._out)
 
+    def take_unstated(self) -> str | None:
+        """The top-level ``unstated`` string if it closed since the last call, else None."""
+        closed, self._closed_unstated = self._closed_unstated, None
+        return closed
+
     def _emit(self, char: str) -> None:
         if self._is_key:
             self._key.append(char)
         elif self._capture is not None:
             self._out.append((self._capture, char))
+        elif self._unstated is not None:
+            self._unstated.append(char)
 
     def _string_char(self, char: str) -> None:
         if self._escape is not None:
@@ -62,7 +73,9 @@ class ParagraphStream:
             self._in_string = False
             if self._is_key and self._stack:
                 self._stack[-1].key = "".join(self._key)
-            self._capture = None
+            if self._unstated is not None:
+                self._closed_unstated = "".join(self._unstated)
+            self._capture = self._unstated = None
         else:
             self._emit(char)
 
@@ -113,8 +126,14 @@ class ParagraphStream:
         self._in_string = True
         self._is_key = top is not None and not top.array and not top.awaiting_value
         self._key = []
-        self._capture = None
-        if self._is_key or len(self._stack) != 3:
+        self._capture = self._unstated = None
+        if self._is_key:
+            return
+        if len(self._stack) == 1 and top is not None and not top.array:
+            if top.key == "unstated":
+                self._unstated = []
+            return
+        if len(self._stack) != 3:
             return
         root, items, item = self._stack
         if (

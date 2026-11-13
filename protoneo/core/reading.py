@@ -42,6 +42,7 @@ __all__ = [
     "ReaderStarted",
     "ReaderStatus",
     "ReaderStreamEvent",
+    "ReaderUnstated",
 ]
 
 READER_ROLE = "reader"
@@ -213,6 +214,20 @@ class ReaderRestart(_Model):
     reason: str
 
 
+class ReaderUnstated(_Model):
+    """The answer's ``unstated`` sentence for attempt ``attempt``, sent once whole.
+
+    A refusal has no paragraphs, so this is how its sentence shows before
+    ``done``. It is provisional like ``delta``: a ``restart`` drops it, and
+    ``done`` carries the checked answer, whose ``unstated`` may differ.
+    """
+
+    event: Literal["unstated"] = "unstated"
+    exchange_id: str
+    attempt: int = Field(ge=1)
+    text: str = Field(min_length=1)
+
+
 class ReaderDone(_Model):
     """The verified, stored exchange. The last event of a successful stream."""
 
@@ -229,7 +244,13 @@ class ReaderError(_Model):
 
 
 ReaderEvent = (
-    ReaderStarted | ReaderStatus | ReaderDelta | ReaderRestart | ReaderDone | ReaderError
+    ReaderStarted
+    | ReaderStatus
+    | ReaderDelta
+    | ReaderUnstated
+    | ReaderRestart
+    | ReaderDone
+    | ReaderError
 )
 
 
