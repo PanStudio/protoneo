@@ -1,6 +1,7 @@
 // Zoom state shared by the PDF pane and the controls in the surface's bar.
-// Pages fit the pane width, stopping at 200%, until the user zooms by hand.
-import { ref } from 'vue'
+// Pages fit the pane width, stopping at 200%, until the user zooms by hand;
+// a zoom set by hand is kept for that source, as a reader's place is.
+import { ref, watch } from 'vue'
 
 const MIN = 0.4
 const MAX = 3
@@ -10,11 +11,48 @@ const PINCH = 40
 
 export type ZoomKey = 'zoom-in' | 'zoom-out' | 'fit'
 
-export function usePdfZoom() {
+const ZOOMS = 'protoneo.reading.zoom'
+const KEEP = 100
+
+function readZooms(): Record<string, number> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(ZOOMS) ?? '{}')
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Remembers a hand-set zoom, or forgets it on Fit; the most recent sources are kept. */
+function keepZoom(sourceId: string, scale: number | null): void {
+  const zooms = readZooms()
+  delete zooms[sourceId]
+  if (scale !== null) zooms[sourceId] = Math.round(scale * 100) / 100
+  const ids = Object.keys(zooms)
+  for (const id of ids.slice(0, Math.max(0, ids.length - KEEP))) delete zooms[id]
+  try {
+    localStorage.setItem(ZOOMS, JSON.stringify(zooms))
+  } catch {
+    // The zoom just lasts for this page view.
+  }
+}
+
+export function usePdfZoom(source?: () => string) {
   const scale = ref(1)
   const fitted = ref(true)
   let last: { room: number; natural: number } | null = null
   let travel = 0
+
+  function restore(): void {
+    const kept = source ? readZooms()[source()] : undefined
+    fitted.value = !(typeof kept === 'number' && kept >= MIN && kept <= MAX)
+    if (fitted.value) apply()
+    else scale.value = kept!
+  }
+  if (source) {
+    restore()
+    watch(source, restore)
+  }
 
   function apply(): void {
     if (!fitted.value || !last || last.room <= 0 || last.natural <= 0) return
@@ -25,10 +63,12 @@ export function usePdfZoom() {
     // Steps land on whole multiples, so a fitted 140% goes to 150%, then 175%.
     const snapped = delta > 0 ? Math.floor(scale.value / delta + 1e-6) * delta + delta : Math.ceil(scale.value / -delta - 1e-6) * -delta + delta
     scale.value = Math.min(MAX, Math.max(MIN, snapped))
+    if (source) keepZoom(source(), scale.value)
   }
   function fit(): void {
     fitted.value = true
     apply()
+    if (source) keepZoom(source(), null)
   }
   return {
     scale,
