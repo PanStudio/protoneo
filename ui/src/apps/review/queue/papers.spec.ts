@@ -3,7 +3,7 @@ import { toRunInfo, toSnapshot } from '../../../kernel/run/adapters'
 import { toJob } from '../api'
 import { toWorksheet } from '../worksheet/api'
 import { spreadText, type QueueItem } from './format'
-import { mergePapers, ownership, paperAction, paperGlance, paperStatus, scoreSummary, stageSummary, withPaperDetails, type PaperDetails } from './papers'
+import { mergePapers, ownership, paperAction, paperGlance, paperStatus, scoreSummary, stageSummary, stoppedWords, withPaperDetails, type PaperDetails } from './papers'
 
 const job = (id: string, submission: string, created: string, status = 'completed') => toJob({
   job_id: id, submission_id: submission, program_id: 'p', run_id: `run_${id}`,
@@ -69,6 +69,13 @@ describe('Papers records', () => {
     const reviewer = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed' })])[0]!
     expect(paperStatus(reviewer)).toEqual({ status: 'awaiting_human', label: 'Your review' })
     expect(reviewer.needs_you).toBe(true)
+  })
+
+  it('says why a stopped paper stopped: the run, a cancel, or the report', () => {
+    const stopped = (o: Record<string, unknown>) => mergePapers([], [toJob({ job_id: 'x', submission_id: 's', program_id: 'p', run_id: 'run_x', ...o })])[0]!
+    expect(stoppedWords(stopped({ run_status: 'failed', run_error: 'independent:quorum_failed (2 of 3 turns accepted, 3 needed)' }))).toBe('Stopped: 2 turns accepted, 3 needed')
+    expect(stoppedWords(stopped({ run_status: 'cancelled' }))).toBe('Stopped: cancelled by you')
+    expect(stoppedWords(stopped({ run_status: 'completed', report_error: 'template missing' }))).toBe('Stopped: the report failed')
   })
 
   it('uses the worksheet for the next action and removes exported papers from Needs you', () => {

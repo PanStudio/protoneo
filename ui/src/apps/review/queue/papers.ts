@@ -1,4 +1,5 @@
 import type { LedgerSnapshot, RunInfo } from '../../../kernel/run/adapters'
+import { runWords } from '../../../kernel/run/display'
 import type { Job } from '../api'
 import type { Worksheet } from '../worksheet/api'
 import { formatWhen } from '../../../kernel/ui/status'
@@ -141,6 +142,13 @@ export function stageSummary(item: QueueItem & { runStatus?: string | null; pack
 
 /** Who the paper is with: you, the panel, nobody (it stopped), or it is done. */
 export type PaperGroup = 'yours' | 'panel' | 'stopped' | 'done'
+
+/** Why a stopped paper stopped, in the words its run's pages use. */
+export function stoppedWords(item: PaperRow): string {
+  if (item.runStatus === 'cancelled') return runWords('cancelled').label!
+  if (item.runStatus === 'completed') return 'Stopped: the report failed'
+  return runWords('failed', item.error).label ?? 'Stopped'
+}
 
 export function paperGroup(item: PaperRow): PaperGroup {
   if (item.needs_you) return 'yours'

@@ -44,6 +44,7 @@ const parts = computed(() => {
   font-size: var(--pn-text-sm);
   font-weight: 500;
   color: var(--pn-text);
+  text-wrap: balance;
 }
 
 .yours .label::before {

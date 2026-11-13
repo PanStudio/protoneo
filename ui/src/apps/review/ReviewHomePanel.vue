@@ -10,7 +10,8 @@ import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PHolders, { type HolderTone } from '../../kernel/ui/PHolders.vue'
 import PIcon from '../../kernel/ui/PIcon.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
-import { paperGroup, stageSummary, type PaperGroup, type PaperRow } from './queue/papers'
+import { formatWhen } from '../../kernel/ui/status'
+import { paperGroup, stageSummary, stoppedWords, type PaperGroup, type PaperRow } from './queue/papers'
 import StageMeter from './queue/StageMeter.vue'
 import { useQueueStore } from './queue/store'
 
@@ -30,6 +31,7 @@ const others = computed(() => papers.value.filter((p) => paperGroup(p) !== 'your
 const yours = computed(() => held.value[0]!.n)
 const href = (item: { job_id?: string | null; submission_id: string }) => (item.job_id ? `/review/jobs/${item.job_id}` : `/review/submissions/${item.submission_id}`)
 const LIVE = ['panel', 'debate', 'drafting', 'preparing']
+const summary = (item: PaperRow) => (item.stage === 'failed' ? stoppedWords(item) : stageSummary(item))
 
 async function load(): Promise<void> {
   try {
@@ -65,7 +67,10 @@ onMounted(load)
       <ul v-if="others.length" class="rows">
         <li v-for="item in others" :key="item.submission_id" class="row pn-open-row">
           <RouterLink class="name pn-source-title pn-cover" :to="href(item)">{{ item.title || item.packet_key }}</RouterLink>
-          <StageMeter :summary="stageSummary(item)" :failed="item.stage === 'failed'" :live="item.runStatus !== 'paused' && LIVE.includes(item.stage)" class="meter" />
+          <span class="m">
+            <StageMeter :summary="summary(item)" :failed="item.stage === 'failed'" :live="item.runStatus !== 'paused' && LIVE.includes(item.stage)" class="meter" />
+            <time v-if="item.updated_at" class="when pn-mono" :datetime="item.updated_at">{{ formatWhen(item.updated_at) }}</time>
+          </span>
           <PIcon class="pn-chev" name="right" :size="16" />
         </li>
       </ul>
@@ -78,6 +83,7 @@ onMounted(load)
 .papers {
   display: flex;
   flex-direction: column;
+  container: review-home / inline-size;
 }
 
 .holders {
@@ -92,7 +98,7 @@ onMounted(load)
 
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(150px, 200px) 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, auto) 16px;
   align-items: center;
   gap: var(--pn-space-4);
   padding: var(--pn-row-y) 0;
@@ -120,14 +126,41 @@ onMounted(load)
   color: var(--pn-text-muted);
 }
 
-@container shell-main (max-width: 700px) {
+/* Where the paper stands, then when: as Decisions sets its rows. */
+.m {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--pn-space-3);
+  min-width: 0;
+}
+
+.meter {
+  max-width: 34ch;
+}
+
+.when {
+  flex: none;
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+/* A half-width column: the title takes the line, the state and time go under it. */
+@container review-home (max-width: 720px) {
   .row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pn-space-2);
+    grid-template-columns: minmax(0, 1fr) 16px;
+    gap: var(--pn-space-1) var(--pn-space-3);
+  }
+
+  .row > .m {
+    grid-column: 1;
+    grid-row: 2;
+    justify-content: space-between;
   }
 
   .row .pn-chev {
-    display: none;
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 }
 </style>
