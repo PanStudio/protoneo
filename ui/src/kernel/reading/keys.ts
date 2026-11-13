@@ -16,7 +16,7 @@ export const ROOM_KEYS: readonly { keys: string; action: RoomAction; label: stri
   { keys: 'K', action: 'previous-section', label: 'Previous section, from any tab', shown: 'Shift k' },
   { keys: ']', action: 'next-figure', label: 'Next figure or table' },
   { keys: '[', action: 'previous-figure', label: 'Previous figure or table' },
-  { keys: '/', action: 'search', label: 'Search the text' },
+  { keys: '/', action: 'search', label: 'Find in the text' },
   { keys: 'n', action: 'note', label: 'Note on the selection or passage' },
   { keys: 'a', action: 'ask', label: 'Ask about the selection or passage' },
   { keys: 'd', action: 'define', label: 'Define the selected term' },

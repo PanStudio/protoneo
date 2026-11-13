@@ -173,13 +173,12 @@ function onSpanOf(entry: { span_id?: string | null; caption_span_id?: string | n
 }
 
 /**
- * Moves the page to a span and puts it in hand, as a click on it would. With a
- * citation's quote, its words are painted on the page; the passage in hand
- * holds them only when the source does, so a quote it lacks is never shown as its text.
+ * Moves the page to a span and puts it in hand. A citation's words are painted on the page and held only when the
+ * source holds them; a find in the paper paints its words, holds the whole passage and leaves the sheet as it was.
  */
-function showSpan(spanId: string, quote: string | null = null): void {
-  sheet.show()
-  const take = () => hold({ spanIds: [spanId], quote: held(spanId, quote), page: pageOf(spanId) })
+function showSpan(spanId: string, quote: string | null = null, found = false): void {
+  if (!found) sheet.show()
+  const take = () => hold({ spanIds: [spanId], quote: found ? null : held(spanId, quote), page: pageOf(spanId) })
   take()
   if (quote) return void ground(spanId, quote, take)
   dismiss()
@@ -328,7 +327,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       @position="onPosition"
     >
       <template #toolbar>
-        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :paged="store.mode === 'pdf'" :alone="alone" @open="showSpan" @alone="alone = !alone" @help="help = true">
+        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :paged="store.mode === 'pdf'" :alone="alone" @open="(id, quote) => showSpan(id, quote, true)" @alone="alone = !alone" @help="help = true">
           <slot name="toolbar" />
         </RoomTools>
       </template>
