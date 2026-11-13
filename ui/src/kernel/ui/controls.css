@@ -27,7 +27,7 @@
     font-size: var(--pn-text-md);
   }
 
-  .pn-input:hover {
+  .pn-input:hover:not(:disabled):not(:focus) {
     border-color: var(--pn-text-muted);
   }
 
@@ -85,7 +85,7 @@
     margin: 3px 0 0;
     width: 16px;
     height: 16px;
-    accent-color: var(--pn-text);
+    accent-color: var(--pn-ink);
   }
 
   /* A segmented choice: a muted track, the chosen option lifted off it. Options are
@@ -170,12 +170,12 @@
   }
 
   input.pn-switch:checked {
-    background: var(--pn-text);
+    background: var(--pn-ink);
   }
 
   input.pn-switch:checked::before {
     transform: translateX(14px);
-    background: var(--pn-bg);
+    background: var(--pn-on-ink);
   }
 
   input.pn-switch:disabled {
@@ -210,14 +210,15 @@
   }
 
   .pn-choice.is-selected {
-    border-color: var(--pn-text);
-    box-shadow: inset 0 0 0 1px var(--pn-text);
+    border-color: var(--pn-ink);
+    background: color-mix(in oklch, var(--pn-ink-soft) 55%, var(--pn-surface));
+    box-shadow: inset 0 0 0 1px var(--pn-ink);
   }
 
   .pn-choice input {
     margin-top: 3px;
     width: 16px;
     height: 16px;
-    accent-color: var(--pn-text);
+    accent-color: var(--pn-ink);
   }
 }

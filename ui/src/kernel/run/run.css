@@ -63,8 +63,14 @@
   }
 
   .pn-badge[data-tone='accent'] {
-    color: var(--pn-accent);
-    background: var(--pn-accent-soft);
+    color: var(--pn-ink);
+    background: var(--pn-ink-soft);
+  }
+
+  /* The panel at work: graphite on a hatched ground, never ink. */
+  .pn-badge[data-tone='live'] {
+    color: var(--pn-text);
+    background: var(--pn-hatch-soft), var(--pn-surface-muted);
   }
 
   .pn-btn {

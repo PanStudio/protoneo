@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Progress of counted work: a 6px hatched track filling with ink, the current
-// item named, the elapsed time in mono. Without a count the bar marches.
+// Progress of counted work: a hatched track filling with graphite (the panel's
+// pencil, never your ink), the current item named, the elapsed time in mono.
+// Without a count the bar marches.
 import { computed } from 'vue'
 
 const props = withDefaults(
@@ -83,7 +84,7 @@ const pct = computed(() => (counted.value ? Math.min(100, Math.max(0, (props.don
 .fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background-color: var(--pn-text);
+  background-color: var(--pn-graphite);
   transition: width var(--pn-dur-3) var(--pn-ease);
 }
 

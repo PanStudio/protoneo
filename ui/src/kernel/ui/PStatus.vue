@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// A status word with its dot. Machine work (live) is graphite and turns; a step
+// waiting for you is ink; outcomes take their meaning colour (spec 09, section 6).
 import { computed } from 'vue'
 import { statusLabel, statusTone } from './status'
 
@@ -10,7 +12,7 @@ const text = computed(() => props.label ?? statusLabel(props.status))
 <template>
   <span :class="['pn-status', `tone-${tone}`]">
     <span class="dot" aria-hidden="true" />
-    <span>{{ text }}</span>
+    <span class="text">{{ text }}</span>
   </span>
 </template>
 
@@ -19,9 +21,15 @@ const text = computed(() => props.label ?? statusLabel(props.status))
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: var(--pn-text-sm);
   font-weight: 500;
   white-space: nowrap;
+}
+
+.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dot {
@@ -47,21 +55,32 @@ const text = computed(() => props.label ?? statusLabel(props.status))
 .tone-bad .dot {
   background: var(--pn-danger);
 }
+.tone-you {
+  color: var(--pn-ink);
+}
+.tone-you .dot {
+  background: var(--pn-ink);
+  box-shadow: 0 0 0 3px var(--pn-ink-soft);
+}
+/* Live: a graphite ring with one open side, turning. */
 .tone-live {
-  color: var(--pn-accent);
+  color: var(--pn-text);
 }
 .tone-live .dot {
-  background: var(--pn-accent);
-  box-shadow: 0 0 0 3px var(--pn-accent-soft);
-  animation: pulse 1.6s var(--pn-ease) infinite;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--pn-graphite);
+  border-top-color: transparent;
+  background: none;
+  animation: turn 1.1s linear infinite;
 }
 .tone-muted {
   color: var(--pn-text-muted);
 }
 
-@keyframes pulse {
-  50% {
-    box-shadow: 0 0 0 5px transparent;
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

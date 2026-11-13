@@ -83,10 +83,27 @@ watch(
   cursor: not-allowed;
 }
 
+.tab {
+  transition:
+    color var(--pn-dur-1) var(--pn-ease),
+    box-shadow var(--pn-dur-2) var(--pn-ease);
+}
+
+.tab:hover:not(:disabled):not(.is-active) {
+  box-shadow: inset 0 -2px 0 var(--pn-border-control);
+}
+
+/* The view you chose: press-black words over your ink. */
 .tab.is-active,
 .tab[data-state='active'] {
   color: var(--pn-text);
-  box-shadow: inset 0 -2px 0 var(--pn-text);
+  box-shadow: inset 0 -2px 0 var(--pn-ink);
+}
+
+.tab.is-active .count,
+.tab[data-state='active'] .count {
+  background: var(--pn-ink-soft);
+  color: var(--pn-ink);
 }
 
 .tab:focus-visible {

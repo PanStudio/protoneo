@@ -15,22 +15,32 @@ withDefaults(defineProps<{ lines?: number; height?: string }>(), { lines: 3, hei
 .pn-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
+/* Ruled lines waiting for words: a soft bar that breathes, no glossy sweep. */
 .bar {
-  height: 12px;
-  background: linear-gradient(90deg, var(--pn-surface-muted) 0%, var(--pn-border) 50%, var(--pn-surface-muted) 100%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
+  height: 10px;
+  border-radius: var(--pn-radius-sm);
+  background: var(--pn-surface-muted);
+  box-shadow: inset 0 -1px 0 var(--pn-border);
+  animation: breathe 1.6s var(--pn-ease) infinite alternate;
 }
 
-@keyframes shimmer {
+.bar:nth-child(2n) {
+  animation-delay: 0.2s;
+}
+
+.bar:nth-child(3n) {
+  animation-delay: 0.4s;
+}
+
+@keyframes breathe {
   from {
-    background-position: 200% 0;
+    opacity: 1;
   }
   to {
-    background-position: -200% 0;
+    opacity: 0.45;
   }
 }
 </style>

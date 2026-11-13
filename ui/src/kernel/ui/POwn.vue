@@ -76,6 +76,17 @@ const showHead = computed(() => !props.bare && (props.label !== undefined || pro
   color: var(--pn-text-muted);
 }
 
+/* The human's voice is named in ink and carries the most weight; the panel's
+   draft is named in pencil. */
+.pn-own--you > .head .who {
+  color: var(--pn-ink);
+  font-weight: 650;
+}
+
+.pn-own--panel > .head .who {
+  color: var(--pn-text-faint);
+}
+
 .meta {
   font-family: var(--pn-font-mono);
   font-size: 12px;

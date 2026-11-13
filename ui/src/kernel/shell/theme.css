@@ -632,6 +632,15 @@
 
   .pn-own--you::before {
     background: var(--pn-own-you);
+    transform-origin: top;
+    animation: pn-ink-in var(--pn-dur-3) var(--pn-ease-out) both;
+  }
+
+  /* Ink in: when words become yours, the ink rule draws down (spec 09, section 7). */
+  @keyframes pn-ink-in {
+    from {
+      transform: scaleY(0);
+    }
   }
 
   .pn-march {

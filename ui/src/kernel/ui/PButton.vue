@@ -64,7 +64,12 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
   transition:
     background var(--pn-dur-1) var(--pn-ease),
     border-color var(--pn-dur-1) var(--pn-ease),
-    color var(--pn-dur-1) var(--pn-ease);
+    color var(--pn-dur-1) var(--pn-ease),
+    transform var(--pn-dur-1) var(--pn-ease);
+}
+
+.pn-btn:focus-visible {
+  outline-offset: 2px;
 }
 
 .pn-btn:hover:not(:disabled) {
@@ -75,7 +80,11 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
 
 .pn-btn:active:not(:disabled) {
   box-shadow: none;
-  transform: translateY(0.5px);
+  transform: translateY(1px);
+}
+
+.pn-btn.is-loading {
+  cursor: progress;
 }
 
 /* Disabled stays legible: say why next to the control, not by fading it out. */
@@ -87,15 +96,20 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
   cursor: not-allowed;
 }
 
+/* The one ink-filled button on a surface: your commitment, in your ink. */
 .pn-btn--primary {
-  background: var(--pn-text);
-  border-color: var(--pn-text);
-  color: var(--pn-on-strong);
+  background: var(--pn-ink);
+  border-color: var(--pn-ink);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--pn-on-ink) 14%, transparent),
+    var(--pn-shadow-control);
+  color: var(--pn-on-ink);
+  font-weight: 550;
 }
 
 .pn-btn--primary:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--pn-text) 86%, var(--pn-bg));
-  border-color: transparent;
+  background: var(--pn-ink-deep);
+  border-color: var(--pn-ink-deep);
 }
 
 .pn-btn--primary:disabled {
@@ -113,6 +127,7 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
 
 .pn-btn--ghost:hover:not(:disabled) {
   border-color: transparent;
+  background: var(--pn-surface-muted);
   color: var(--pn-text);
 }
 

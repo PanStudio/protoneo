@@ -1,6 +1,6 @@
 // Status vocabulary shared by every list and header. Kernel statuses map to a
 // tone and a plain label; unknown statuses render as-is, muted.
-export type StatusTone = 'ok' | 'warn' | 'bad' | 'live' | 'muted'
+export type StatusTone = 'ok' | 'warn' | 'bad' | 'live' | 'you' | 'muted'
 
 const TONES: Record<string, StatusTone> = {
   running: 'live',
@@ -13,7 +13,7 @@ const TONES: Record<string, StatusTone> = {
   waiting: 'muted',
   paused: 'warn',
   interrupted: 'warn',
-  awaiting_human: 'warn',
+  awaiting_human: 'you',
   accepted: 'ok',
   completed: 'ok',
   ready: 'ok',
