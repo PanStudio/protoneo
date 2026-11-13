@@ -27,6 +27,8 @@ from protoneo.sdk import Span
 
 __all__ = [
     "CHECKS_VERSION",
+    "AiEvidence",
+    "AiSignal",
     "FLAGS",
     "WORDS_PER_PAGE",
     "CheckResult",
@@ -35,7 +37,7 @@ __all__ = [
     "check_compliance",
 ]
 
-CHECKS_VERSION = 2
+CHECKS_VERSION = 3
 """Bumped when a check is added or changes, so a stored result older than it is rerun."""
 
 WORDS_PER_PAGE = 800
@@ -109,6 +111,33 @@ class Finding(_Model):
     note: str
 
 
+class AiSignal(_Model):
+    """One family of AI-typical patterns, measured over the whole paper."""
+
+    name: str
+    label: str
+    value: float
+    unit: str
+    strength: float
+    """0 at typical human academic prose, 1 at typical model prose."""
+    examples: list[str] = []
+
+
+class AiEvidence(_Model):
+    """What the AI-writing estimate rests on. It informs the reviewer; it never scores."""
+
+    disclosed: bool
+    """The authors state they used AI for the text, code or method."""
+    scopes: list[str] = []
+    vendors: list[str] = []
+    """The AI vendors the authors name, so the reviewer can weigh cloud models."""
+    style_score: int
+    signals: list[AiSignal] = []
+    sections: int = 0
+    recurring_in: int = 0
+    """Sections where the patterns are model-typical on their own."""
+
+
 class CheckResult(_Model):
     check: str
     status: CheckStatus
@@ -119,6 +148,7 @@ class CheckResult(_Model):
     score: int | None = None
     """A 0-100 likelihood, for a check that estimates rather than decides (``ai_writing``)."""
     confidence: Confidence | None = None
+    ai: AiEvidence | None = None
 
     @property
     def flag(self) -> str | None:
@@ -377,7 +407,19 @@ def _ai_writing(meta: PaperMetadata) -> CheckResult:
         shown = ", ".join(f"'{h}'" for h in dict.fromkeys(hits))
         findings.append(_finding(span, f"style markers: {shown}", _locate(span, hits[0])))
     result = _result("ai_writing", found.detail, findings, False, warn=found.warn)
-    return result.model_copy(update={"score": found.score, "confidence": found.confidence})
+    style = found.style
+    ai = AiEvidence(
+        disclosed=found.disclosed, scopes=list(found.scopes), vendors=list(found.vendors),
+        style_score=found.style_score, sections=style.sections, recurring_in=style.recurring_in,
+        signals=[
+            AiSignal(name=x.name, label=x.label, value=x.value, unit=x.unit,
+                     strength=round(x.strength, 2), examples=list(x.examples))
+            for x in style.signals
+        ],
+    )  # fmt: skip
+    return result.model_copy(
+        update={"score": found.score, "confidence": found.confidence, "ai": ai}
+    )
 
 
 def _consistency(meta: PaperMetadata) -> CheckResult:

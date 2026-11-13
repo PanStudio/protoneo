@@ -1,15 +1,22 @@
 """Integrity checks at intake: AI-assisted writing and internally inconsistent numbers.
 
 ``ai_writing`` scores how likely it is that AI generated or substantially edited the
-prose, 0-100, with a confidence. An AI-use statement in the paper decides it: a stated
-use for the text gives a high-confidence score, a stated use for code or method is
-reported but says nothing about the prose. Without a statement only style evidence
-remains, and style is weak evidence: careful authors edit model output, and plain or
-non-native human prose can look formulaic. So a style-only score stays at or below
-``STYLE_CEILING`` and its confidence is never high. The markers are the ones current
-models overuse (signposting cadence, a stock vocabulary, uniform sentence length,
-semicolon and colon elaboration), not the transition words human academic English
-uses as much (furthermore, moreover, comprehensive).
+prose, 0-100, with a confidence. An AI-use statement that covers the text decides it:
+a high-confidence score, with the vendors the authors name. A stated use for code or
+method is reported but says nothing about the prose. Otherwise the score rests on
+recurrence: a person reaches for a semicolon, a "rather than" or an active sentence
+some of the time; a model does it in every section. So each pattern family (stock
+vocabulary and phrases, signposts, semicolon and colon elaboration, "not X but Y"
+contrast, participial tails, a low passive-voice share, uniform sentence length) is
+measured as a rate over the whole paper, placed between a human and a model reference
+level, and the weighted result is discounted when the patterns sit in a few sections
+only. Style is still circumstantial (careful authors edit model output; plain or
+non-native prose can look formulaic), so a style-only score stays at or below
+``STYLE_CEILING`` and reaches high confidence only when most families agree across
+most sections of a long paper.
+
+The score never lowers a criterion. It tells the reviewer what the authors already
+shared with AI vendors, which is what makes a cloud model a defensible reviewing aid.
 
 ``consistency`` finds numbers the paper states differently in different places: a
 count that drifts beyond its own rounding (375k jobs here, 395k jobs there), and an
@@ -23,15 +30,19 @@ from __future__ import annotations
 
 import re
 import statistics
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 
 from apps.review.intake.metadata import PaperMetadata
 from protoneo.sdk import Span
 
-__all__ = ["STYLE_CEILING", "StyleEvidence", "ai_writing", "consistency", "style_evidence"]
+__all__ = [
+    "STYLE_CEILING", "AiWriting", "Signal", "StyleEvidence", "ai_writing", "consistency",
+    "style_evidence",
+]  # fmt: skip
 
-STYLE_CEILING = 70
+STYLE_CEILING = 85
 """The highest AI-writing score style evidence alone can give."""
 
 _MIN_WORDS = 1500
@@ -71,47 +82,90 @@ _SCOPES = (
 )  # fmt: skip
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z(\[])")
 
-_VOCAB = re.compile(
-    r"\b(?:delv(?:e|es|ing)|tapestry|intricac\w*|intricate|pivotal|seamless(?:ly)?|showcas\w*|"
-    r"underscor\w*|multifaceted|realm|holistic(?:ally)?|meticulous(?:ly)?|commendabl\w*|"
-    r"noteworthy|ever-evolving|game-?changer|groundbreaking|unwavering|testament to|"
-    r"paves? the way|paving the way|plays? an? (?:crucial|key|pivotal|vital) role|"
-    r"it is worth noting|navigat\w* the complexit\w*|in the realm of|a deep dive|"
-    r"stands? as a|serves? as a (?:testament|cornerstone))\b",
-    re.I,
-)
 _SIGNPOST = re.compile(
     r"(?:^|(?<=[.!?]\s))(?:Takeaway|Key takeaway|In summary|In short|Overall|Taken together|"
     r"Together, these|Crucially|Importantly|Notably|Put simply|Simply put|In other words|"
     r"The upshot|The (?:key|main|central|clearest|core|broader) (?:insight|takeaway|lesson|"
-    r"message|point|implication)|(?:Two|Three|Four|Five|Several) (?:lessons|observations|"
-    r"takeaways|implications) (?:follow|emerge|stand out)|Where the \w+ goes|"
+    r"message|point|implication|question)|(?:Two|Three|Four|Five|Several) (?:lessons|"
+    r"observations|takeaways|implications) (?:follow|emerge|stand out)|Where the \w+ goes|"
     r"This (?:matters|is important) because)\b"
 )
-_ELABORATION = re.compile(r";|\w: [a-z]")
+_FAMILIES: tuple[tuple[str, str, re.Pattern[str], float, float, float], ...] = (
+    # name, what it counts, pattern, human level and model level per 1000 words, weight
+    ("vocabulary", "words models overuse", re.compile(
+        r"\b(?:delv(?:e|es|ing)|tapestry|intricac\w*|intricate|pivotal|seamless(?:ly)?|"
+        r"showcas\w*|underscor\w*|multifaceted|realm|holistic(?:ally)?|meticulous(?:ly)?|"
+        r"noteworthy|groundbreaking|unwavering|crucial(?:ly)?|notably|furthermore|moreover|"
+        r"additionally|comprehensive(?:ly)?|robust(?:ly|ness)?|leverag\w*|facilitat\w*|"
+        r"enhanc\w*|utiliz\w*|streamlin\w*|foster\w*|nuanced?|essentially|genuine(?:ly)?|"
+        r"explicit(?:ly)?|concrete(?:ly)?|precisely|ultimately|effectively|substantial(?:ly)?)\b",
+        re.I), 2.0, 7.0, 0.12),
+    ("stock_phrases", "stock phrases", re.compile(
+        r"\b(?:plays? an? (?:crucial|key|pivotal|vital|central) role|it is (?:worth|important "
+        r"to) not(?:e|ing)|in the realm of|paves? the way|paving the way|a testament to|sheds? "
+        r"light on|a wide (?:range|variety) of|in this regard|serves? as an? |not only\b[^.]{1,60}"
+        r"\bbut also|navigat\w* the complexit\w*|a deep dive|at its core|in essence|the "
+        r"landscape of|first-class|end to end|by design|in practice)\b", re.I), 0.3, 1.5, 0.08),
+    ("signposts", "signposting openers", _SIGNPOST, 0.15, 0.9, 0.1),
+    ("elaboration", "semicolons and colon reveals", re.compile(r";|\w: [a-z]"), 3.0, 12.0, 0.2),
+    ("contrast", "'not X but Y' framing", re.compile(
+        r"\b(?:not|never)\b[^.;:]{1,60}?,?\s+but\b|\bnot (?:just|only|merely|simply)\b|"
+        r", not (?:a |an |the )?[a-z]|\brather than\b"), 0.8, 3.0, 0.18),
+    ("participial_tails", "', enabling …' sentence tails", re.compile(
+        r", (?:making|ensuring|allowing|enabling|leaving|giving|yielding|letting|turning|"
+        r"providing|keeping|highlighting|underscoring|reflecting)\b"), 0.2, 1.5, 0.08),
+)  # fmt: skip
+_PASSIVE = re.compile(
+    r"\b(?:is|are|was|were|be|been|being)\s+(?:\w+ly\s+)?\w+(?:ed|en|wn|lt|ught|ade|one)\b", re.I
+)
 _WORD = re.compile(r"\b[\w'-]+\b")
+_SECTION_WORDS = 150
+"""A section shorter than this says nothing about whether the patterns recur in it."""
+_SECTION_BAR = 0.3
+
+
+@dataclass(frozen=True)
+class Signal:
+    """One family of AI-typical patterns, measured over the whole paper."""
+
+    name: str
+    label: str
+    value: float
+    unit: str
+    strength: float
+    """0 at typical human academic prose, 1 at typical model prose."""
+    examples: tuple[str, ...] = ()
+    """The instances that recur most, with their counts."""
 
 
 @dataclass(frozen=True)
 class StyleEvidence:
-    """Style features of the prose, each per 1000 words except ``sentence_cv``."""
-
     words: int
-    vocabulary: float
-    signposts: float
-    elaboration: float
-    sentence_cv: float
-    signals: tuple[float, ...]
-    """Each feature mapped to 0 (typical human academic prose) .. 1 (typical model prose)."""
+    signals: tuple[Signal, ...]
+    sections: int
+    """Sections long enough to measure."""
+    recurring_in: int
+    """Of those, the sections where the patterns are model-typical on their own."""
+
+    @property
+    def spread(self) -> float:
+        return self.recurring_in / self.sections if self.sections else 0.0
 
     @property
     def score(self) -> float:
-        weights = (0.35, 0.3, 0.2, 0.15)
-        return sum(w * s for w, s in zip(weights, self.signals, strict=True))
+        """The weighted signal strength, discounted when the patterns sit in a few
+        sections: a person keeps no single habit in every section; a model does."""
+        base = sum(_WEIGHTS[s.name] * s.strength for s in self.signals)
+        return base * (0.7 + 0.3 * self.spread)
 
     @property
     def agreeing(self) -> int:
-        return sum(1 for s in self.signals if s >= 0.6)
+        return sum(1 for s in self.signals if s.strength >= 0.6)
+
+
+_WEIGHTS = {name: w for name, *_, w in _FAMILIES} | {
+    "voice": 0.16, "uniformity": 0.08,
+}  # fmt: skip
 
 
 def _ramp(value: float, human: float, model: float) -> float:
@@ -139,25 +193,54 @@ def _prose(meta: PaperMetadata) -> list[Span]:
     ]  # fmt: skip
 
 
-def style_evidence(spans: Iterable[Span]) -> StyleEvidence:
-    text = _normalize(" ".join(s.text for s in spans))
-    words = len(_WORD.findall(text))
-    per_k = 1000 / max(words, 1)
-    lengths = [n for x in _SENTENCE.split(text) if (n := len(x.split())) >= 3]
+def _top(matches: Iterable[str], shown: int = 3) -> tuple[str, ...]:
+    counts = Counter(m.strip().lower() for m in matches)
+    return tuple(f"'{m}' ×{n}" for m, n in counts.most_common(shown) if n >= 2)
+
+
+def _signals(text: str) -> tuple[int, list[Signal]]:
+    words = _WORD.findall(text)
+    per_k = 1000 / max(len(words), 1)
+    out = []
+    for name, label, pattern, human, model, _ in _FAMILIES:
+        found = [m.group(0) for m in pattern.finditer(text)]
+        rate = len(found) * per_k
+        examples = () if name == "elaboration" else _top(found)
+        out.append(Signal(name, label, round(rate, 2), "per 1k words",
+                          _ramp(rate, human, model), examples))  # fmt: skip
+    sentences = [x for x in _SENTENCE.split(text) if len(x.split()) >= 4]
+    passive = sum(1 for x in sentences if _PASSIVE.search(x)) / max(len(sentences), 1)
+    out.append(Signal("voice", "passive-voice share of sentences", round(passive, 2),
+                      "share", _ramp(-passive, -0.25, -0.1)))  # fmt: skip
+    lengths = [len(x.split()) for x in sentences]
     cv = statistics.pstdev(lengths) / statistics.mean(lengths) if len(lengths) > 1 else 0.6
-    vocabulary = len(_VOCAB.findall(text)) * per_k
-    signposts = len(_SIGNPOST.findall(text)) * per_k
-    elaboration = len(_ELABORATION.findall(text)) * per_k
-    signals = (
-        _ramp(vocabulary, 0.1, 1.2),
-        _ramp(signposts, 0.15, 0.9),
-        _ramp(elaboration, 3.0, 12.0),
-        _ramp(-cv, -0.65, -0.4),
-    )
-    return StyleEvidence(
-        words=words, vocabulary=round(vocabulary, 2), signposts=round(signposts, 2),
-        elaboration=round(elaboration, 1), sentence_cv=round(cv, 2), signals=signals,
-    )  # fmt: skip
+    out.append(Signal("uniformity", "sentence-length variation", round(cv, 2), "coefficient",
+                      _ramp(-cv, -0.65, -0.4)))  # fmt: skip
+    return len(words), out
+
+
+def _section(span: Span) -> str:
+    path = span.locator.section_path
+    return path[1] if len(path) > 1 else path[0] if path else ""
+
+
+def style_evidence(spans: Iterable[Span]) -> StyleEvidence:
+    spans = list(spans)
+    words, signals = _signals(_normalize(" ".join(s.text for s in spans)))
+    by_section: dict[str, list[str]] = {}
+    for span in spans:
+        by_section.setdefault(_section(span), []).append(_normalize(span.text))
+    measured = recurring = 0
+    for texts in by_section.values():
+        text = " ".join(texts)
+        if len(text.split()) < _SECTION_WORDS:
+            continue
+        measured += 1
+        _, local = _signals(text)
+        # Section-level rates are noisy, so a section counts at a lower bar than the paper.
+        if sum(_WEIGHTS[s.name] * s.strength for s in local) >= _SECTION_BAR:
+            recurring += 1
+    return StyleEvidence(words, tuple(signals), measured, recurring)
 
 
 @dataclass(frozen=True)
@@ -166,6 +249,22 @@ class Disclosure:
     match: re.Match[str]
     scopes: tuple[str, ...]
     denies: bool
+    vendors: tuple[str, ...]
+
+
+_VENDORS = (
+    ("OpenAI", re.compile(r"\b(?:OpenAI|ChatGPT|GPT-?\s?\d|Codex)\b", re.I)),
+    ("Anthropic", re.compile(r"\b(?:Anthropic|Claude)\b", re.I)),
+    ("Google", re.compile(r"\b(?:Google|Gemini|Bard)\b", re.I)),
+    ("GitHub", re.compile(r"\bCopilot\b", re.I)),
+    ("Meta", re.compile(r"\bLlama\b", re.I)),
+    ("Mistral", re.compile(r"\bMistral\b", re.I)),
+    ("Alibaba", re.compile(r"\bQwen\b", re.I)),
+    ("DeepSeek", re.compile(r"\bDeepSeek\b", re.I)),
+    ("Grammarly", re.compile(r"\bGrammarly\b", re.I)),
+    ("DeepL", re.compile(r"\bDeepL\b", re.I)),
+    ("Perplexity", re.compile(r"\bPerplexity\b", re.I)),
+)
 
 
 def _disclosures(meta: PaperMetadata) -> list[Disclosure]:
@@ -198,7 +297,8 @@ def _disclosures(meta: PaperMetadata) -> list[Disclosure]:
             core = _ACCOUNTABILITY.sub("", sentence)
             scopes = tuple(name for name, p in _SCOPES if p.search(core))
             at = re.search(re.escape(tool.group(0)), span.text)
-            out.append(Disclosure(span, at or tool, scopes, denies))
+            vendors = tuple(v for v, p in _VENDORS if p.search(sentence))
+            out.append(Disclosure(span, at or tool, scopes, denies, vendors))
     # A paper that marks each section "AI assistance [1]" repeats one statement; the
     # scoped statements say what it covers, so the bare markers add nothing beside them.
     if any(d.scopes for d in out):
@@ -207,12 +307,13 @@ def _disclosures(meta: PaperMetadata) -> list[Disclosure]:
 
 
 def _style_spans(prose: list[Span], shown: int = 3) -> list[tuple[Span, list[str]]]:
-    """The prose spans densest in style markers, with the markers each contains."""
+    """The prose spans densest in AI-typical patterns, with the patterns each contains."""
+    patterns = [p for name, _, p, *_ in _FAMILIES if name != "elaboration"]
     scored = []
     for span in prose:
         text = _normalize(span.text)
-        hits = [m.group(0) for p in (_VOCAB, _SIGNPOST) for m in p.finditer(text)]
-        if len(hits) >= 2:
+        hits = [m.group(0).strip(" ,") for p in patterns for m in p.finditer(text)]
+        if len(hits) >= 3:
             scored.append((len(hits) / max(len(text.split()), 1), span, hits))
     scored.sort(key=lambda t: -t[0])
     return [(span, hits) for _, span, hits in scored[:shown]]
@@ -224,9 +325,24 @@ class AiWriting:
     confidence: str
     detail: str
     warn: bool
+    disclosed: bool
+    """The authors state they used AI for something (the text, code or method)."""
+    scopes: tuple[str, ...]
+    vendors: tuple[str, ...]
     disclosures: list[Disclosure]
     style: StyleEvidence
+    style_score: int
     style_spans: list[tuple[Span, list[str]]]
+
+
+def _style_confidence(style: StyleEvidence) -> str:
+    if style.words < _MIN_WORDS:
+        return "low"
+    if style.agreeing >= 5 and style.spread >= 0.6 and style.words >= 4000:
+        return "high"
+    if style.agreeing >= 3 and style.words >= 3000:
+        return "medium"
+    return "low"
 
 
 def ai_writing(meta: PaperMetadata) -> AiWriting:
@@ -234,46 +350,36 @@ def ai_writing(meta: PaperMetadata) -> AiWriting:
     style = style_evidence(prose)
     disclosures = _disclosures(meta)
     used = [d for d in disclosures if not d.denies]
-    scopes = sorted({s for d in used for s in d.scopes})
+    scopes = tuple(sorted({s for d in used for s in d.scopes}))
+    vendors = tuple(dict.fromkeys(v for d in used for v in d.vendors))
     style_score = round(5 + (STYLE_CEILING - 5) * style.score)
-    features = (
-        f"style signals {style.agreeing} of 4 (markers {style.vocabulary}/1k words, "
-        f"signposts {style.signposts}/1k, semicolon and colon elaboration "
-        f"{style.elaboration}/1k, sentence-length variation {style.sentence_cv}) "
-        f"over {style.words} words of prose"
+    families = len(style.signals)
+    pattern = (
+        f"{style.agreeing} of {families} pattern families at model-typical levels over "
+        f"{style.words} words of prose, model-typical in {style.recurring_in} of "
+        f"{style.sections} sections (style alone: {style_score}/100)"
     )
     if "text" in scopes:
         score, confidence = max(90, style_score), "high"
         lead = f"the authors state AI assisted the text ({', '.join(scopes)})"
-    elif used:
-        score = style_score
-        confidence = "medium" if style.agreeing >= 3 and style.words >= 4000 else "low"
-        lead = (
-            f"the authors state AI use for {', '.join(scopes) or 'an unspecified purpose'}, "
-            "not for the text; the score rests on style alone"
-        )
     else:
-        score = style_score
-        confidence = "medium" if style.agreeing >= 3 and style.words >= 4000 else "low"
-        denied = any(d.denies for d in disclosures)
-        lead = (
-            "the authors state they did not use AI" if denied
-            else "no AI-use statement found"
-        ) + "; the score rests on style alone"  # fmt: skip
-    if style.words < _MIN_WORDS and "text" not in scopes:
-        confidence = "low"
-    caveat = (
-        "" if confidence == "high"
-        else ". Style cannot rule AI use in or out: edited model output reads as human, and "
-        "plain human prose can read as formulaic"
-    )  # fmt: skip
-    detail = (
-        f"AI-writing likelihood {score}/100 ({confidence} confidence): {lead}; {features}{caveat}"
-    )
+        score, confidence = style_score, _style_confidence(style)
+        if used:
+            lead = (
+                f"the authors state AI use for {', '.join(scopes) or 'an unspecified purpose'}, "
+                "not for the text; the score rests on recurring style patterns"
+            )
+        elif any(d.denies for d in disclosures):
+            lead = "the authors state they did not use AI; the score rests on style patterns"
+        else:
+            lead = "no AI-use statement found; the score rests on recurring style patterns"
+    detail = f"AI-writing likelihood {score}/100 ({confidence} confidence): {lead}; {pattern}"
     warn = "text" in scopes or score >= 55
     return AiWriting(
-        score=score, confidence=confidence, detail=detail, warn=warn, disclosures=disclosures,
-        style=style, style_spans=_style_spans(prose) if warn and "text" not in scopes else [],
+        score=score, confidence=confidence, detail=detail, warn=warn, disclosed=bool(used),
+        scopes=scopes, vendors=vendors, disclosures=disclosures, style=style,
+        style_score=style_score,
+        style_spans=_style_spans(prose) if style_score >= 40 else [],
     )  # fmt: skip
 
 

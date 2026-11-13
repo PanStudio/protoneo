@@ -16,7 +16,7 @@ import { ROLES, type Casting, type GateId, type JobRole, type PaperAnalysis } fr
 import ChairOptions from '../chair/ChairOptions.vue'
 import { kindLabel } from '../format'
 import SubmissionIntake from '../intake/SubmissionIntake.vue'
-import { analysisOpen, failedChecks, intakeState, type SubmissionView } from '../intake/submissions'
+import { aiSeatNote, analysisOpen, failedChecks, intakeState, type SubmissionView } from '../intake/submissions'
 import { useReviewStore } from '../store'
 import CastingPreview from './CastingPreview.vue'
 import LaunchSummary from './LaunchSummary.vue'
@@ -88,6 +88,7 @@ const summaryLine = computed(() => {
   return chosen.value.length === 0 ? 'None chosen' : chosen.value.length === 1 ? chosen.value[0]!.title : `${chosen.value.length} files, one review each`
 })
 const defaultTitle = computed(() => (mode.value === 'upload' ? (submission.value?.submission.title ?? null) : chosen.value.length === 1 ? chosen.value[0]!.title : null))
+const aiNote = computed(() => (mode.value === 'upload' && ready.value ? aiSeatNote(submission.value!.compliance, casting.value?.seats.filter((s) => s.locality === 'cloud').length ?? 0) : null))
 const notes = computed(() => {
   const failed = mode.value === 'upload' && ready.value ? failedChecks(submission.value!.compliance) : []
   const out: string[] = []
@@ -223,7 +224,7 @@ async function launch(): Promise<void> {
         <section class="pn-step">
           <h2><span class="pn-step-n">4</span>Panel</h2>
           <p v-if="!programId" class="pn-faint">Choose a program to see who will review and on which models.</p>
-          <CastingPreview v-else :casting="casting" :error="castingError" :loading="castingLoading" />
+          <CastingPreview v-else :casting="casting" :error="castingError" :loading="castingLoading" :ai-note="aiNote" />
           <PanelCount v-model="panels" />
           <ChairOptions v-model:chair="chair" v-model:gates="gates" :panels="panels" />
         </section>

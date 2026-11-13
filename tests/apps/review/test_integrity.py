@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from apps.review.intake.compliance import CHECKS_VERSION, check_compliance
+from apps.review.intake.integrity import STYLE_CEILING
 from apps.review.intake.submissions import SubmissionStore, create_submission, ensure_compliance
 from apps.review.manifest import ReviewApp
 from apps.review.policy.policy import compliance_rules
@@ -51,6 +52,7 @@ def test_a_statement_that_ai_assisted_the_text_scores_high_and_cites_it() -> Non
     assert check.status == "warn" and check.confidence == "high" and (check.score or 0) >= 90
     [finding] = check.findings
     assert finding.note == "AI-use statement covering text"
+    assert check.ai and check.ai.disclosed and check.ai.vendors == ["Anthropic"]
     assert verify_quote(finding.quote, spans[-1]) == "verified"
 
 
@@ -59,6 +61,7 @@ def test_a_code_only_statement_is_reported_but_leaves_the_score_to_style() -> No
     check = _check(_paper((ack, ["Acknowledgment"])), "ai_writing")
     assert check.status == "pass" and check.confidence == "low" and (check.score or 0) < 55
     assert [f.note for f in check.findings] == ["AI-use statement covering code"]
+    assert check.ai and check.ai.scopes == ["code"] and check.ai.vendors == ["GitHub"]
 
 
 def test_a_paper_about_llms_is_not_an_ai_use_statement() -> None:
@@ -67,19 +70,26 @@ def test_a_paper_about_llms_is_not_an_ai_use_statement() -> None:
     assert check.findings == [] and "no AI-use statement found" in check.detail
 
 
-def test_formulaic_prose_raises_the_style_score_but_never_to_high_confidence() -> None:
-    slop = (
-        "Notably, this pivotal result underscores the intricate landscape; it is worth noting "
-        "that it plays a crucial role. Overall, the findings showcase a seamless path: "
-        "taken together, they delve into the realm of memory. Importantly, this matters. "
-    )
-    spans = _paper(*[(slop * 3, ["II. Results"]) for _ in range(6)])
-    check = _check(spans, "ai_writing")
-    assert check.status == "warn" and check.confidence != "high"
-    assert 55 <= (check.score or 0) <= 70
-    assert check.findings and check.findings[0].note.startswith("style markers:")
+SLOP = (
+    "Notably, this pivotal result underscores the intricate landscape; it is worth noting "
+    "that it plays a crucial role, not as a detail but as a design choice. Overall, the "
+    "findings showcase a seamless path: taken together, they delve into the realm of "
+    "memory, making the cost explicit. Importantly, this matters rather than distracts. "
+)
+
+
+def test_patterns_recurring_in_every_section_score_higher_than_in_one() -> None:
+    sections = [f"{n}. Results" for n in ("II", "III", "IV", "V", "VI", "VII")]
+    spread = _check(_paper(*[(SLOP * 3, [p]) for p in sections]), "ai_writing")
+    one = _check(_paper(*[(SLOP * 3, ["II. Results"]) for _ in sections]), "ai_writing")
+    assert spread.ai and one.ai and spread.ai.recurring_in > one.ai.recurring_in
+    assert (one.score or 0) < (spread.score or 0) <= STYLE_CEILING
+    assert spread.status == "warn" and spread.confidence != "high"
+    assert spread.findings and spread.findings[0].note.startswith("style markers:")
+    vocabulary = next(s for s in spread.ai.signals if s.name == "vocabulary")
+    assert vocabulary.strength == 1 and vocabulary.examples
     plain = _check(_paper(), "ai_writing")
-    assert plain.status == "pass" and (plain.score or 0) < (check.score or 0)
+    assert plain.status == "pass" and (plain.score or 0) < (one.score or 0)
 
 
 def test_a_count_stated_with_two_values_is_a_lead_citing_both_spans() -> None:

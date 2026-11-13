@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { intakeCounts, intakeState, type SubmissionView } from './submissions'
+import { aiSeatNote, intakeCounts, intakeState, type ComplianceResult, type SubmissionView } from './submissions'
 import { intakeRail, readingProgress } from './progress'
 
 const view = (statuses: string[], compliance: boolean): SubmissionView => ({
@@ -28,5 +28,16 @@ describe('intakeState', () => {
     expect(intakeRail(view(['ready'], true), null, null)[1]!.state).toBe('done')
     expect(readingProgress({ status: 'ready', progress: { stage: 'figures', done: 5, total: 5 } }, view(['ready'], false))).toMatchObject({ label: 'Checking the paper', done: null })
     expect(intakeCounts({ objects: [], references: [] }, { status: 'none', stages: [], nodes: [] })).not.toContain('claims')
+  })
+
+  it('frames cloud seats by what the authors disclosed, never blocking', () => {
+    const result = (disclosed: boolean, vendors: string[], score: number): ComplianceResult => ({
+      program_id: 'p', source_ids: [], pages: null, words: 0, version: 3,
+      checks: [{ check: 'ai_writing', status: 'pass', detail: '', findings: [], omitted: 0, score, ai: { disclosed, scopes: [], vendors, style_score: score, signals: [], sections: 0, recurring_in: 0 } }],
+    })
+    expect(aiSeatNote(result(true, ['OpenAI'], 90), 0)).toBeNull()
+    expect(aiSeatNote(result(true, ['OpenAI', 'Anthropic'], 90), 2)).toContain('disclose using OpenAI, Anthropic. The 2 cloud seats send')
+    expect(aiSeatNote(result(false, [], 47), 1)).toMatch(/^No AI-use statement.*The cloud seat sends.*47\/100/)
+    expect(aiSeatNote(result(false, [], 20), 1)).not.toContain('/100')
   })
 })

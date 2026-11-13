@@ -1953,6 +1953,62 @@ export interface components {
             items: components["schemas"]["AgendaItem"][];
         };
         /**
+         * AiEvidence
+         * @description What the AI-writing estimate rests on. It informs the reviewer; it never scores.
+         */
+        AiEvidence: {
+            /** Disclosed */
+            disclosed: boolean;
+            /**
+             * Recurring In
+             * @default 0
+             */
+            recurring_in: number;
+            /**
+             * Scopes
+             * @default []
+             */
+            scopes: string[];
+            /**
+             * Sections
+             * @default 0
+             */
+            sections: number;
+            /**
+             * Signals
+             * @default []
+             */
+            signals: components["schemas"]["AiSignal"][];
+            /** Style Score */
+            style_score: number;
+            /**
+             * Vendors
+             * @default []
+             */
+            vendors: string[];
+        };
+        /**
+         * AiSignal
+         * @description One family of AI-typical patterns, measured over the whole paper.
+         */
+        AiSignal: {
+            /**
+             * Examples
+             * @default []
+             */
+            examples: string[];
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Strength */
+            strength: number;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+        };
+        /**
          * AidCitation
          * @description Offsets address the stored span verbatim. Status checks text, not its interpretation.
          */
@@ -2280,6 +2336,7 @@ export interface components {
         };
         /** CheckResult */
         CheckResult: {
+            ai?: components["schemas"]["AiEvidence"] | null;
             /** Check */
             check: string;
             /** Confidence */

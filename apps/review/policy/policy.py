@@ -196,9 +196,10 @@ def compliance_rules(compliance: dict[str, Any]) -> str:
         )
     if "ai_writing" in names:
         lines.append(
-            "The ai_writing check estimates whether AI wrote or edited the prose. Judge the "
-            "work, not who or what wrote its sentences: do not lower a criterion for prose that "
-            "reads as machine-written, and do not cite this score as evidence about the "
+            "The ai_writing check estimates whether AI wrote or edited the prose. Using AI is "
+            "not a weakness in itself. Judge the work, not who or what wrote its sentences: do "
+            "not lower a criterion for prose that reads as machine-written, and do not cite "
+            "this score as evidence about the "
             "science. What AI use can harm is the record, so check what an AI-use statement "
             "covers: a number, result or citation the paper cannot trace to its own "
             "experiments or sources is a weakness whoever wrote it."

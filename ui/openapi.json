@@ -202,6 +202,103 @@
         "title": "AgendaView",
         "type": "object"
       },
+      "AiEvidence": {
+        "additionalProperties": false,
+        "description": "What the AI-writing estimate rests on. It informs the reviewer; it never scores.",
+        "properties": {
+          "disclosed": {
+            "title": "Disclosed",
+            "type": "boolean"
+          },
+          "recurring_in": {
+            "default": 0,
+            "title": "Recurring In",
+            "type": "integer"
+          },
+          "scopes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "sections": {
+            "default": 0,
+            "title": "Sections",
+            "type": "integer"
+          },
+          "signals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AiSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "style_score": {
+            "title": "Style Score",
+            "type": "integer"
+          },
+          "vendors": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Vendors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "disclosed",
+          "style_score"
+        ],
+        "title": "AiEvidence",
+        "type": "object"
+      },
+      "AiSignal": {
+        "additionalProperties": false,
+        "description": "One family of AI-typical patterns, measured over the whole paper.",
+        "properties": {
+          "examples": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "strength": {
+            "title": "Strength",
+            "type": "number"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "value",
+          "unit",
+          "strength"
+        ],
+        "title": "AiSignal",
+        "type": "object"
+      },
       "AidCitation": {
         "additionalProperties": false,
         "description": "Offsets address the stored span verbatim. Status checks text, not its interpretation.",
@@ -1104,6 +1201,16 @@
       "CheckResult": {
         "additionalProperties": false,
         "properties": {
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "check": {
             "title": "Check",
             "type": "string"

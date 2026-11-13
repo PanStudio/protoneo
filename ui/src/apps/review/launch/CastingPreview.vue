@@ -6,7 +6,7 @@ import PBadge from '../../../kernel/ui/PBadge.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import type { Casting } from '../api'
 
-const props = defineProps<{ casting: Casting | null; error: string | null; loading: boolean }>()
+const props = defineProps<{ casting: Casting | null; error: string | null; loading: boolean; aiNote?: string | null }>()
 
 const nodes = computed(() => [...new Set(props.casting?.seats.map((s) => s.node).filter(Boolean) ?? [])])
 </script>
@@ -30,11 +30,20 @@ const nodes = computed(() => [...new Set(props.casting?.seats.map((s) => s.node)
         lineup <span class="pn-mono">{{ casting.lineup }}</span>
       </p>
       <p v-for="w in casting.warnings" :key="w" class="warn">{{ w }}</p>
+      <p v-if="aiNote" class="ai-note">{{ aiNote }}</p>
     </template>
   </div>
 </template>
 
 <style scoped>
+.ai-note {
+  font-size: var(--pn-text-xs);
+  line-height: 1.5;
+  padding: 8px 12px;
+  border-left: 2px solid var(--pn-border-strong);
+  color: var(--pn-text-muted);
+}
+
 .cast {
   display: flex;
   flex-direction: column;
