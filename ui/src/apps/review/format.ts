@@ -23,7 +23,7 @@ const RUN_STATES: Record<string, { status: string; label: string }> = {
   queued: { status: 'queued', label: 'Queued' },
   running: { status: 'running', label: 'Deliberating' },
   paused: { status: 'paused', label: 'Paused' },
-  awaiting_human: { status: 'awaiting_human', label: 'Waiting for you' },
+  awaiting_human: { status: 'awaiting_human', label: 'Waiting on you' },
   failed: { status: 'failed', label: 'Run failed' },
   cancelled: { status: 'cancelled', label: 'Cancelled' },
 }
@@ -33,7 +33,7 @@ export const JOB_STATE_LABELS = [
   'Queued',
   'Deliberating',
   'Paused',
-  'Waiting for you',
+  'Waiting on you',
   'Writing report',
   'Report ready',
   'Report incomplete',

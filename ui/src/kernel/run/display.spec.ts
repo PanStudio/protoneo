@@ -23,7 +23,7 @@ describe('runWords', () => {
   })
 
   it('names who holds a waiting, paused or cancelled run and leaves the rest to the kernel label', () => {
-    expect(runWords('awaiting_human').label).toBe('Waiting for you')
+    expect(runWords('awaiting_human').label).toBe('Waiting on you')
     expect(runWords('paused').label).toBe('Paused by you')
     expect(runWords('cancelled').label).toBe('Stopped: cancelled by you')
     expect(runWords('completed')).toEqual({})

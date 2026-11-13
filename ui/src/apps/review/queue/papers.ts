@@ -127,13 +127,13 @@ export function paperStatus(item: PaperRow): { status: string; label: string } {
 }
 
 export function stageSummary(item: QueueItem & { runStatus?: string | null; packet?: boolean; author?: boolean }): string {
-  if (item.runStatus === 'paused') return 'Paused · Waiting for you'
+  if (item.runStatus === 'paused') return 'Paused · Waiting on you'
   if (item.author && item.stage === 'your_review') return 'Stage 8 of 9 · Report ready'
   if (item.stage === 'panel' && item.packet === false) return 'Panel in progress'
   const n = STAGE_NUMBER[item.stage]
   const label = {
     preparing: 'Preparing the paper', ready: 'Ready for the panel', queued: 'Panel queued',
-    panel: 'Panel at work', agenda: 'Waiting for you', debate: 'Debate',
+    panel: 'Panel at work', agenda: 'Waiting on you', debate: 'Debate',
     drafting: 'Synthesis', your_review: 'Your review', exported: 'Export', failed: 'Stopped',
   }[item.stage]
   return n ? `Stage ${n} of 9 · ${label}` : label

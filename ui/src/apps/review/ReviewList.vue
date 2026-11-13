@@ -34,7 +34,7 @@ const state = useQueryRef('state')
 
 const STATES = JOB_STATE_LABELS
 const GROUPS = [
-  { id: 'yours', title: 'Waiting for you', lede: 'The panel stopped for your answer, or the run is paused. Open one to go on.', labels: ['Waiting for you', 'Paused'] },
+  { id: 'yours', title: 'Waiting on you', lede: 'The panel stopped for your answer, or the run is paused. Open one to go on.', labels: ['Waiting on you', 'Paused'] },
   { id: 'panel', title: 'With the panel', lede: 'The machines are deliberating or writing the report. Nothing is needed from you yet.', labels: ['Queued', 'Deliberating', 'Writing report'] },
   { id: 'stopped', title: 'Stopped', lede: 'The run or its report did not finish. Open one to see why.', labels: ['Run failed', 'Report failed', 'Report incomplete', 'Cancelled'] },
   { id: 'done', title: 'Panel finished', lede: 'The panel has written its report. Your review starts from its draft.', labels: ['Report ready', 'Completed'] },
@@ -78,7 +78,7 @@ onMounted(load)
 <template>
   <PPage class="pn-print-wide" title="All reviews" :crumbs="[{ label: 'Papers', to: '/review' }]">
     <template #meta>
-      <span v-if="review.jobs.length">{{ review.jobs.length }} reviews<template v-if="waiting.length"> · {{ waiting.length }} waiting for you</template></span>
+      <span v-if="review.jobs.length">{{ review.jobs.length }} reviews<template v-if="waiting.length"> · {{ waiting.length }} waiting on you</template></span>
       <RouterLink :to="{ name: 'review-compare' }">Compare papers</RouterLink>
     </template>
     <template #actions>

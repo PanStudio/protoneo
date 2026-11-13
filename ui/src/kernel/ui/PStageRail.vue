@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One rail for a run's lifecycle (spec 08, section 7). Done stages are ink,
-// the running stage marches, a stage waiting for you is outlined in ink, a
+// the running stage marches, a stage waiting on you is outlined in ink, a
 // failed stage is filled with danger and says why. Narrow containers show
 // "Stage 6 of 9 · Debate" over a segmented bar. `compact` is that same meter
 // on one line, for a workspace bar: the words, then the ticks.
@@ -14,7 +14,7 @@ export interface Stage {
   label: string
   owner: StageOwner
   state: StageState
-  /** Running progress ("3 of 5 seats"), the wait ("Waiting for you") or the failure reason. */
+  /** Running progress ("3 of 5 seats"), the wait ("Waiting on you") or the failure reason. */
   detail?: string | null
 }
 
@@ -27,7 +27,7 @@ const emit = defineEmits<{ select: [id: string] }>()
 const stateWords: Record<StageState, string> = {
   done: 'Done',
   running: 'Running',
-  waiting: 'Waiting for you',
+  waiting: 'Waiting on you',
   queued: 'Not started',
   failed: 'Stopped',
   skipped: 'Skipped',
@@ -51,7 +51,7 @@ const current = computed(() => props.stages[currentIndex.value])
       <span class="step pn-num">Stage {{ currentIndex + 1 }} of {{ stages.length }}</span>
       <b :class="`by-${current.owner}`"><span class="owner" />{{ current.label }}</b>
       <span v-if="current.detail" class="detail">{{ current.detail }}</span>
-      <span v-else-if="current.state === 'waiting'" class="detail">Waiting for you</span>
+      <span v-else-if="current.state === 'waiting'" class="detail">Waiting on you</span>
     </p>
     <ol class="list">
       <li
@@ -67,7 +67,7 @@ const current = computed(() => props.stages[currentIndex.value])
           </span>
           <span class="pn-sr-only">{{ s.owner === 'human' ? 'Yours' : 'Machine' }}, {{ stateWords[s.state] }}.</span>
           <span v-if="s.detail && s.state !== 'done' && s.state !== 'queued'" class="detail">{{ s.detail }}</span>
-          <span v-else-if="s.state === 'waiting'" class="detail">Waiting for you</span>
+          <span v-else-if="s.state === 'waiting'" class="detail">Waiting on you</span>
         </button>
       </li>
     </ol>

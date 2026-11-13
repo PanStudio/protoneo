@@ -25,7 +25,7 @@ const TONES: Record<string, StatusTone> = {
 }
 
 const LABELS: Record<string, string> = {
-  awaiting_human: 'Waiting for you',
+  awaiting_human: 'Waiting on you',
   building: 'Writing report',
   reporting: 'Writing report',
   ready: 'Ready',

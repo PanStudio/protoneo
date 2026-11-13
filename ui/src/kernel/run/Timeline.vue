@@ -41,7 +41,7 @@ function toggle(step: TimelineStep): void {
 // a clean finish needs no badge, its tally says it.
 function badge(step: TimelineStep): { label: string; tone: string } | null {
   const finished = step.status === 'completed' || step.status === 'accepted'
-  if (step.turns.some((t) => t.status === 'awaiting_human')) return { label: 'Waiting for you', tone: 'accent' }
+  if (step.turns.some((t) => t.status === 'awaiting_human')) return { label: 'Waiting on you', tone: 'accent' }
   if (finished && step.turns.some((t) => t.status === 'failed')) return { label: 'Partial', tone: 'warn' }
   return finished ? null : { label: statusLabel(step.status), tone: statusTone(step.status) }
 }

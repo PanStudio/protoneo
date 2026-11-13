@@ -50,7 +50,7 @@ const holders: Holder[] = [
   { id: 'set', label: 'set aside', n: 0, tone: 'done' },
 ]
 const tally: TallyItem[] = [
-  { id: 'yours', value: 3, label: 'Waiting for you', tone: 'you', active: true },
+  { id: 'yours', value: 3, label: 'Waiting on you', tone: 'you', active: true },
   { id: 'panel', value: 5, label: 'With the panel', tone: 'live' },
   { id: 'stopped', value: 0, label: 'Stopped', tone: 'bad' },
   { id: 'done', value: null, label: 'Done', tone: 'ok' },

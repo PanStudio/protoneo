@@ -167,7 +167,7 @@ function stopCodeWords(error: string): RunWords | null {
  * rides along as detail.
  */
 export function runWords(status: string | null | undefined, error?: string | null, stopReason?: string | null): RunWords {
-  if (status === 'awaiting_human') return { label: 'Waiting for you' }
+  if (status === 'awaiting_human') return { label: 'Waiting on you' }
   if (status === 'paused') return { label: 'Paused by you' }
   if (status === 'cancelled') return { label: 'Stopped: cancelled by you' }
   if (status !== 'failed') return {}

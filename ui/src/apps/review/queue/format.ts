@@ -13,7 +13,7 @@ const STAGES: Record<Stage, { status: string; label: string }> = {
   ready: { status: 'ready', label: 'Ready' },
   queued: { status: 'queued', label: 'Queued' },
   panel: { status: 'running', label: 'Panel reading' },
-  agenda: { status: 'awaiting_human', label: 'Agenda waiting for you' },
+  agenda: { status: 'awaiting_human', label: 'Agenda waiting on you' },
   debate: { status: 'running', label: 'Debating' },
   drafting: { status: 'building', label: 'Drafting' },
   your_review: { status: 'awaiting_human', label: 'Your review' },

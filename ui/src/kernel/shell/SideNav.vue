@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The sidebar lists places only (spec 09, shell): Home, each app's places, then
 // the workbench underneath them. Jump, the theme and what waits on you live in
-// the drive bar. One link may carry a badge: the count waiting for you. The foot
+// the drive bar. One link may carry a badge: the count waiting on you. The foot
 // says whether this machine is ready. As a rail it shows icons, names in tooltips.
 import { computed, onMounted, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -108,7 +108,7 @@ const compact = computed(() => props.rail === true)
         @click="$emit('navigate')"
       >
         <PIcon :name="link.icon" /><span class="name">{{ link.label }}</span>
-        <span v-if="badges[link.to]" class="badge pn-num" :aria-label="`${badges[link.to]} waiting for you`">{{ badges[link.to] }}</span>
+        <span v-if="badges[link.to]" class="badge pn-num" :aria-label="`${badges[link.to]} waiting on you`">{{ badges[link.to] }}</span>
       </RouterLink>
     </div>
 

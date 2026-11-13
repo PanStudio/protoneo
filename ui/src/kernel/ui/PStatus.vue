@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A status word with its dot. Machine work (live) is graphite and turns; a step
-// waiting for you is ink; outcomes take their meaning colour (spec 09, section 6).
+// waiting on you is ink; outcomes take their meaning colour (spec 09, section 6).
 import { computed } from 'vue'
 import { statusLabel, statusTone } from './status'
 

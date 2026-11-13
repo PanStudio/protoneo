@@ -50,7 +50,7 @@ const papers = computed(() => records.value.map((i) => withPaperDetails(i, detai
 // The list is split by who the paper is with, yours first. A count in the
 // tally narrows the list to its group; choosing it again shows them all.
 const GROUPS: { id: PaperGroup; title: string; tone: TallyItem['tone'] }[] = [
-  { id: 'yours', title: 'Waiting for you', tone: 'you' },
+  { id: 'yours', title: 'Waiting on you', tone: 'you' },
   { id: 'panel', title: 'With the panel', tone: 'live' },
   { id: 'stopped', title: 'Stopped', tone: 'bad' },
   { id: 'done', title: 'Done', tone: 'ok' },
@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
         <h2 :id="`group-${g.id}`" class="pn-eyebrow">{{ g.title }} <span class="pn-num">{{ g.items.length }}</span></h2>
         <PapersTable :items="g.items" :names="names" :details="details" :errors="detailErrors" :acting="acting" @start="(item) => act(item, () => queue.start(item.program_id, [item.submission_id]))" @retry="(item) => act(item, () => queue.retry(item.program_id, item.submission_id))" />
       </section>
-      <PEmpty v-if="!shown.length" :title="`No papers are ${show === 'yours' ? 'waiting for you' : show === 'panel' ? 'with the panel' : show === 'stopped' ? 'stopped' : 'done'}`" icon="check">
+      <PEmpty v-if="!shown.length" :title="`No papers are ${show === 'yours' ? 'waiting on you' : show === 'panel' ? 'with the panel' : show === 'stopped' ? 'stopped' : 'done'}`" icon="check">
         The others are still in the full list.<template #actions><PButton @click="showAll">Show all papers</PButton></template>
       </PEmpty>
     </div>
