@@ -108,8 +108,10 @@ watch(
   { immediate: true },
 )
 
+/** Opens a tab of the side pane; on a phone that pane is itself a tab, so it comes forward too. */
 function showTab(id: string): void {
-  tab.value = id
+  if (room.value) room.value.show(id)
+  else tab.value = id
 }
 
 defineExpose({ showSpan, showTab })

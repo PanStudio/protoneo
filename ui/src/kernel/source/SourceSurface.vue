@@ -55,7 +55,7 @@ const object = shallowRef<ObjectEntry | null>(null)
 const reference = shallowRef<ReferenceEntry | null>(null)
 const current = ref<string | null>(null)
 
-const { layout } = useSurfaceLayout(root)
+const { layout, width } = useSurfaceLayout(root)
 const navOpen = ref(false)
 const tab = ref('document')
 const tabs = computed(() => [
@@ -173,10 +173,17 @@ function onSection(spanId: string | null): void {
   emit('section', spanId)
 }
 
-/** On a phone the inspector is a tab; a wrapper that opens something there shows it. */
+/** On a phone the inspector is a tab; a wrapper that opens something there shows it.
+    A link can ask before the surface has measured itself, so the ask waits for the width. */
+let inspectorAsked = false
 function showInspectorTab(): void {
   if (layout.value === 'tabs') tab.value = 'inspector'
+  else inspectorAsked = width.value === 0
 }
+watch(width, () => {
+  if (inspectorAsked && layout.value === 'tabs') tab.value = 'inspector'
+  inspectorAsked = false
+})
 
 defineExpose({
   reveal,
