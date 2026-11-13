@@ -189,5 +189,14 @@ def test_only_the_merit_criterion_lists_caps(spec: RunSpec) -> None:
     assert "Caps:" not in c.assess_instructions(others)
     assert "under Caps" not in c.assess_instructions(others)
     text = c.assess_instructions(merit)
-    assert '"overall_merit": a major or critical decisive weakness' in text
+    assert '"overall_merit": a critical decisive weakness that is hard to fix' in text
     assert "A higher value is lowered to the cap" in text
+
+
+def test_a_critical_weakness_that_is_hard_to_fix_caps_merit_at_the_bottom(spec: RunSpec) -> None:
+    merit = next(cr for cr in spec.criteria if c.capped(cr))
+    low = merit.scale.denormalize(0.0)
+    assert c.ceiling(merit, "critical", "hard") == low
+    assert c.ceiling(merit, "major", "hard") > low
+    assert c.ceiling(merit, "critical", "moderate") == c.ceiling(merit, "major", "moderate")
+    assert c.ceiling(merit, "minor", "hard") is None

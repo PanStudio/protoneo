@@ -30,7 +30,7 @@
       },
       {
         "text": "The scale claim is not measured.",
-        "severity": "critical",
+        "severity": "major",
         "fixability": "hard",
         "section": "Introduction",
         "evidence": [
@@ -172,7 +172,7 @@
       ],
       "ext": {
         "review": {
-          "severity": "critical",
+          "severity": "major",
           "fixability": "hard",
           "target_section": "Introduction"
         }

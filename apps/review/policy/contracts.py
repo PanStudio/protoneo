@@ -138,17 +138,21 @@ def capped(criterion: Criterion) -> bool:
     return graded(criterion) and any(w in criterion.criterion_id for w in MERIT_WORDS)
 
 
-CEILING = {"hard": 0.25, "moderate": 0.5}
-"""The highest position on a capped scale that a major or critical decisive weakness of
-each fixability allows: one that needs work that could change the conclusions keeps a
-score in the lowest quarter, one that needs work that would not keeps it at most middling."""
+CEILING = {
+    ("critical", "hard"): 0.0,
+    ("major", "hard"): 0.25,
+    ("critical", "moderate"): 0.5,
+    ("major", "moderate"): 0.5,
+}
+"""The highest position on a capped scale that a decisive weakness of each severity and
+fixability allows. One that sinks a central claim and needs work that could change the
+conclusions keeps a score at the bottom; a major one needing such work keeps it in the
+lowest quarter; one needing work that would not change them keeps it at most middling."""
 
 
 def ceiling(criterion: Criterion, severity: str | None, fixability: str | None) -> Any:
     """The highest score a decisive weakness of this severity and fixability allows, if any."""
-    if not capped(criterion) or severity not in ("major", "critical"):
-        return None
-    position = CEILING.get(str(fixability))
+    position = CEILING.get((str(severity), str(fixability))) if capped(criterion) else None
     return None if position is None else criterion.scale.denormalize(position)
 
 
@@ -316,8 +320,10 @@ weaknesses below; if the case fails to hold, call it minor.
 - summary: two to four sentences on what the work claims and contributes.
 - strengths: [{{"text", "evidence"}}]. Real strengths only; do not fill a quota.
 - weaknesses: at least one, as [{{"text", "severity", "fixability", "section", "evidence"}}]. \
-severity is "minor", "major" or "critical", where critical means the weakness alone sinks a \
-central claim. fixability says what a fix takes: "easy" is text edits, "moderate" is new \
+severity is "minor", "major" or "critical". critical means the source's own evidence \
+contradicts a central claim or cannot support it at all, so the claim does not stand as \
+submitted; a weakness that may undermine a claim, or leaves it untested in some setting, is \
+major. fixability says what a fix takes: "easy" is text edits, "moderate" is new \
 analysis or experiments that would not change the conclusions, "hard" is new experiments, \
 baselines or a redesign that could change them. section names the part of the source to \
 revise, such as "Evaluation".
@@ -393,19 +399,18 @@ _DECISIONS = """\
 
 
 _CAP_RULE = """\
-  - On a criterion listed under Caps, the decisive weakness caps the value. If it is major or \
-critical and hard to fix, the concerns cannot be addressed in a revision and the value is at \
-most the "hard" cap; if it is major or critical and moderate to fix, at most the "moderate" \
-cap. A higher value is lowered to the cap, so rate severity and fixability for what the \
-weakness is, not for the score you want.
+  - On a criterion listed under Caps, the decisive weakness caps the value by its severity \
+and fixability, as listed there. A higher value is lowered to the cap, so rate severity and \
+fixability for what the weakness is, not for the score you want.
 """
 
 
 def assess_instructions(criteria: Sequence[Criterion]) -> str:
     caps = [
-        f'- "{c.criterion_id}": a major or critical decisive weakness that is hard to fix '
-        f"allows at most {ceiling(c, 'major', 'hard')!r}; one that is moderate to fix, at most "
-        f"{ceiling(c, 'major', 'moderate')!r}."
+        f'- "{c.criterion_id}": a critical decisive weakness that is hard to fix allows at most '
+        f"{ceiling(c, 'critical', 'hard')!r}; a major one that is hard to fix, at most "
+        f"{ceiling(c, 'major', 'hard')!r}; a major or critical one that is moderate to fix, "
+        f"at most {ceiling(c, 'major', 'moderate')!r}."
         for c in criteria
         if capped(c)
     ]

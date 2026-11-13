@@ -191,8 +191,8 @@
         "s1"
       ],
       "criterion_id": "overall_merit",
-      "text": "Evaluation gaps undermine the headline claim. Lowered from 4 to 2: w2 is critical and hard to fix.",
-      "value": 2,
+      "text": "Evaluation gaps undermine the headline claim. Lowered from 4 to 1: w2 is critical and hard to fix.",
+      "value": 1,
       "confidence": 0.7,
       "ext": {
         "review": {
