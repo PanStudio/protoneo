@@ -125,11 +125,19 @@ onBeforeUnmount(() => {
   for (const fn of appCleanups) fn()
 })
 watch(() => route.fullPath, () => (drawer.value = false))
+
+// The skip link: past the nav and the drive bar, straight to the page.
+const main = ref<HTMLElement | null>(null)
+function toMain(): void {
+  main.value?.focus({ preventScroll: true })
+  main.value?.scrollIntoView({ block: 'start' })
+}
 watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: true })
 </script>
 
 <template>
   <div :class="['shell', { 'is-rail': rail, 'is-workspace': workspace }]">
+    <a class="skip" href="#main" @click.prevent="toMain">Skip to the work</a>
     <aside :class="['sidebar', { open: drawer }]">
       <SideNav :apps="appsStore.nav" :rail="rail" @navigate="drawer = false" @toggle-rail="nav.toggle()" />
     </aside>
@@ -140,7 +148,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
         @open-palette="commands.show()"
         @open-shortcuts="shortcuts.helpOpen = true"
       />
-      <main class="main">
+      <main id="main" ref="main" class="main" tabindex="-1">
         <RouterView />
       </main>
     </div>
@@ -151,6 +159,33 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
 </template>
 
 <style scoped>
+.skip {
+  position: fixed;
+  top: var(--pn-space-2);
+  left: var(--pn-space-2);
+  z-index: 100;
+  padding: var(--pn-space-2) var(--pn-space-4);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-ink);
+  color: var(--pn-on-ink);
+  font-size: var(--pn-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--pn-shadow-float);
+  transform: translateY(calc(-100% - var(--pn-space-4)));
+  transition: transform var(--pn-dur-2) var(--pn-ease-out);
+}
+
+.skip:focus-visible {
+  transform: none;
+  outline: 2px solid var(--pn-ink);
+  outline-offset: 2px;
+}
+
+.main:focus {
+  outline: none;
+}
+
 .shell {
   display: grid;
   grid-template-columns: var(--pn-sidebar-width) minmax(0, 1fr);

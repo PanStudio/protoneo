@@ -7,8 +7,6 @@ import { computed, defineAsyncComponent, onMounted } from 'vue'
 import SetupChecklist from '../setup/SetupChecklist.vue'
 import { useKernelServices } from '../services'
 import { useAppsStore } from '../stores/apps'
-import { useRunsStore } from '../stores/runs'
-import { useSourcesStore } from '../stores/sources'
 import { useWaitingStore } from '../stores/waiting'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
@@ -16,12 +14,11 @@ import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import HomeBench from './HomeBench.vue'
 import HomeMove from './HomeMove.vue'
+import { useSetupMove } from './setupMove'
 
 const { apps: registry } = useKernelServices()
 const appsStore = useAppsStore()
 const waiting = useWaitingStore()
-const sources = useSourcesStore()
-const runs = useRunsStore()
 
 // The panels' code is fetched while the manifests are still on the wire, so
 // "Your work" does not wait for one round trip and then another.
@@ -31,31 +28,33 @@ const panels = computed(() =>
   appsStore.nav.filter((a) => a.home).map((a) => ({ name: a.name, component: defineAsyncComponent(a.home!) })),
 )
 const today = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
-const ready = computed(() => waiting.status === 'ready')
-const settled = (status: string) => status === 'ready' || status === 'error'
-// The setup strip counts sources and runs; shown before both are read, it
-// would flash its steps as undone and then fold away.
-const setupKnown = computed(() => settled(sources.status) && settled(runs.status))
+const { known: setupRead, next: setupNext, left: stepsLeft, firstRun } = useSetupMove()
+// With something waiting the count is the headline; with nothing, setup may
+// still be waiting on you, so the desk holds until that is known too. The
+// setup strip waits for the same reads, or it would flash its steps as undone.
+const ready = computed(() => waiting.status === 'ready' && (waiting.count > 0 || setupRead.value))
 
 onMounted(() => {
   void waiting.load()
-  if (sources.status === 'idle') void sources.load()
 })
 </script>
 
 <template>
   <PPage title="Home">
     <template #title>
-      <h1 :class="['headline', { calm: ready && !waiting.count }]">
+      <h1 :class="['headline', { calm: ready && !waiting.count && !setupNext }]">
         <template v-if="!ready">Home</template>
         <template v-else-if="waiting.count"><span class="n pn-num">{{ waiting.count }}</span> waiting on you</template>
+        <template v-else-if="setupNext?.state === 'attention'">Setup needs you</template>
+        <template v-else-if="setupNext && firstRun"><span class="n pn-num">{{ stepsLeft }}</span> {{ stepsLeft === 1 ? 'step' : 'steps' }} to your first run</template>
+        <template v-else-if="setupNext"><span class="n pn-num">{{ stepsLeft }}</span> setup {{ stepsLeft === 1 ? 'step' : 'steps' }} left</template>
         <template v-else>Nothing waits on you</template>
       </h1>
     </template>
     <template #meta>{{ today }}</template>
 
     <div :class="['desk', { settled: ready }]">
-      <div id="setup-checklist" class="setup"><SetupChecklist v-if="setupKnown" /></div>
+      <div id="setup-checklist" class="setup"><SetupChecklist v-if="setupRead" /></div>
       <HomeMove class="yours" />
       <HomeBench class="theirs" />
 

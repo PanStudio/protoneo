@@ -10,8 +10,14 @@ import PDecision from '../ui/PDecision.vue'
 import PIcon from '../ui/PIcon.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import { formatWhen } from '../ui/status'
+import { useSetupMove } from './setupMove'
 
 const waiting = useWaitingStore()
+const setup = useSetupMove()
+const step = computed(() => setup.next.value)
+const guide = computed(() => setup.guide.value)
+// Nothing waiting is only all clear once setup is known to ask nothing either.
+const pending = computed(() => !first.value && (waiting.status !== 'ready' || !setup.known.value))
 const SHOWN = 8
 const first = computed(() => waiting.items[0] ?? null)
 const rest = computed(() => waiting.items.slice(1, SHOWN))
@@ -23,12 +29,28 @@ const pad = (n: number) => String(n).padStart(2, '0')
 <template>
   <section class="move" aria-labelledby="move-h">
     <h2 id="move-h" class="lane"><span class="pn-sign pn-sign--ink" aria-hidden="true" />Your move</h2>
-    <div v-if="waiting.status !== 'ready' && !first" class="now-wait"><PSkeleton :lines="4" /></div>
+    <div v-if="pending" class="now-wait"><PSkeleton :lines="4" /></div>
     <PDecision v-else-if="first" class="now pn-rise" eyebrow="Start here" :step="waiting.count > 1 ? `1 of ${waiting.count}` : null" :title="first.action">
       <span :class="['what', { 'pn-source-title': first.sourceTitle }]">{{ first.title }}</span>
       <span class="where">{{ place(first) }}<template v-if="first.since"> · waiting since {{ formatWhen(first.since).toLowerCase() }}</template></span>
       <template #primary>
         <PButton variant="primary" icon-right="right" :to="first.to">Open</PButton>
+      </template>
+    </PDecision>
+    <PDecision
+      v-else-if="step && guide"
+      class="now pn-rise"
+      :state="step.state === 'attention' ? 'blocked' : 'waiting'"
+      :eyebrow="step.state === 'attention' ? 'Needs attention' : 'Start here'"
+      :step="`Step ${step.number} of ${setup.steps.value.length}`"
+      :title="guide.instruction"
+    >
+      {{ guide.why }}
+      <template #primary>
+        <PButton variant="primary" icon-right="right" :to="step.actionTo">{{ step.actionLabel }}</PButton>
+      </template>
+      <template #secondary>
+        <PButton variant="ghost" to="/setup">Open the setup guide</PButton>
       </template>
     </PDecision>
     <PDecision v-else class="now" state="done" eyebrow="All clear" title="Nothing waits on you">

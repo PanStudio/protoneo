@@ -17,6 +17,9 @@ import {
 import type { LoadStatus } from './apps'
 import { readChecks, saveChecks, toChecks, type LiveCheck } from './checks'
 
+// Subscription routes the server places on its one "cloud" node.
+const CLOUD = /^(codex|claude|copilot)\//
+
 export const useSystemStore = defineStore('system', () => {
   const { api } = useKernelServices()
 
@@ -69,11 +72,12 @@ export const useSystemStore = defineStore('system', () => {
               role: r.role,
               modelKey: r.model_key,
               route: r.route,
-              node: r.route.split('/')[0] || 'unknown',
+              // As the server counts them: every cloud subscription is one node.
+              node: CLOUD.test(r.route) ? 'cloud' : r.route.split('/')[0] || 'unknown',
               family: '',
               contextWindow: null,
               thinking: r.thinking === true,
-              locality: /^(codex|claude|copilot)\//.test(r.route) ? 'cloud' : 'lan',
+              locality: CLOUD.test(r.route) ? 'cloud' : 'lan',
             })),
           }
         }

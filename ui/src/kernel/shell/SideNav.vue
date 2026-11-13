@@ -41,12 +41,14 @@ watch(() => route.fullPath, () => void loadBadges())
 
 const ready = computed(() => {
   const s = system.status === 'ready' ? 'ready' : system.summaryStatus
-  if (s === 'idle' || s === 'loading') return { tone: 'idle', text: 'Checking setup' }
-  if (s === 'error' || system.status === 'error') return { tone: 'bad', text: 'Setup not readable' }
+  if (s === 'idle' || s === 'loading') return { tone: 'idle', text: 'Checking setup', to: '/settings' }
+  if (s === 'error' || system.status === 'error') return { tone: 'bad', text: 'Setup not readable', to: '/settings' }
   const gateway = system.health?.gateway.state
-  if (gateway === 'unreachable' || !system.lineup) return { tone: 'bad', text: 'Needs attention' }
+  // Name what is wrong and go where it is fixed, not "needs attention".
+  if (!system.lineup) return { tone: 'bad', text: 'No models seated', to: '/setup' }
+  if (gateway === 'unreachable') return { tone: 'bad', text: 'Model gateway down', to: '/settings/endpoints' }
   const n = nodesOf(system.lineup).length
-  return { tone: gateway === 'degraded' ? 'warn' : 'ok', text: `Ready · ${n} ${n === 1 ? 'node' : 'nodes'}` }
+  return { tone: gateway === 'degraded' ? 'warn' : 'ok', text: `Ready · ${n} ${n === 1 ? 'node' : 'nodes'}`, to: '/settings' }
 })
 
 onMounted(() => {
@@ -107,7 +109,7 @@ const compact = computed(() => props.rail === true)
     </div>
 
     <div class="foot">
-      <RouterLink :to="{ name: 'settings' }" class="ready" :title="ready.text" :aria-label="`${ready.text}. Open settings`" @click="$emit('navigate')">
+      <RouterLink :to="ready.to" class="ready" :title="ready.text" :aria-label="`${ready.text}. ${ready.to === '/setup' ? 'Open the setup guide' : 'Open settings'}`" @click="$emit('navigate')">
         <span :class="['dot', `is-${ready.tone}`]" aria-hidden="true" /><span class="name">{{ ready.text }}</span>
       </RouterLink>
     </div>

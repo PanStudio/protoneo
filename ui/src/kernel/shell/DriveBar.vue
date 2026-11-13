@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppsStore } from '../stores/apps'
 import { useRunsStore } from '../stores/runs'
+import { useSystemStore } from '../stores/system'
 import { useThemeStore } from '../stores/theme'
 import { useWaitingStore } from '../stores/waiting'
 import PIcon from '../ui/PIcon.vue'
@@ -28,6 +29,14 @@ const load = (force = false) => void waiting.load(force)
 
 const count = computed(() => waiting.count)
 const known = computed(() => waiting.status === 'ready')
+const system = useSystemStore()
+// With nothing waiting from the machines, a server with no seated models still
+// waits on you: nothing can run until setup is done. Read from the summary the
+// side nav already loads.
+const setupWaits = computed(() => {
+  const read = system.status === 'ready' || system.summaryStatus === 'ready'
+  return read && !count.value && (!system.lineup || system.health?.gateway.state === 'unreachable')
+})
 const atWork = computed(() => runs.active)
 const machWord = computed(() => (atWork.value.length ? `${atWork.value.length} at work` : 'Machines idle'))
 const themeLabel = computed(() => (theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'))
@@ -80,8 +89,13 @@ onBeforeUnmount(() => timer && clearInterval(timer))
           <button v-if="!known && !count" type="button" class="you pending" aria-label="Checking what waits on you">
             <span class="n" aria-hidden="true">·</span>{{ ' ' }}<span class="word">Checking</span>
           </button>
+          <button v-else-if="setupWaits" type="button" class="you setup" aria-label="Setup waits on you. Show what is left">
+            <span class="ring pn-waiting-ring" aria-hidden="true" />
+            <span class="n">Setup</span>{{ ' ' }}<span class="word">waits on you</span>
+          </button>
           <button v-else type="button" :class="['you', { has: count }]" :aria-label="count ? `${count} waiting on you. Show them` : 'Nothing waits on you'">
             <span v-if="count" class="ring pn-waiting-ring" aria-hidden="true" />
+            <PIcon v-else class="clear" name="check" :size="14" />
             <span class="n">{{ count || 'Nothing' }}</span>{{ ' ' }}<span class="word">{{ count ? 'waiting on you' : 'waits on you' }}</span>
           </button>
         </template>
@@ -96,8 +110,13 @@ onBeforeUnmount(() => timer && clearInterval(timer))
             </li>
           </ol>
           <p v-else-if="!known" class="none">Checking what waits on you.</p>
+          <p v-else-if="setupWaits" class="none">
+            No machine is waiting on a decision, but nothing can run yet:
+            {{ system.lineup ? 'the model gateway does not answer.' : 'no models are seated.' }}
+          </p>
           <p v-else class="none">Nothing waits on you. When a machine needs your decision, it shows here first.</p>
-          <RouterLink to="/" class="all">Open Home <PIcon name="right" :size="14" /></RouterLink>
+          <RouterLink v-if="setupWaits" to="/setup" class="all">Open the setup guide <PIcon name="right" :size="14" /></RouterLink>
+          <RouterLink v-else to="/" class="all">Open Home <PIcon name="right" :size="14" /></RouterLink>
         </div>
       </PPopover>
 
