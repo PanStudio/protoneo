@@ -79,23 +79,27 @@ onMounted(() => {
 <style scoped>
 .headline {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.28em;
+  column-gap: 0.22em;
   /* Holds the line box of the big numeral from the first paint, so the count
      arriving does not push the desk down. */
-  min-height: 1.38em;
+  min-height: calc(var(--pn-text-4xl) * 0.9);
   font-size: var(--pn-title-size);
-  font-weight: 600;
-  line-height: 1.04;
-  letter-spacing: -0.032em;
+  font-weight: 560;
+  line-height: var(--pn-display-lead);
+  letter-spacing: var(--pn-display-track);
 }
 
-/* Your count is the one big ink numeral on the desk. */
+/* Your count is the one big ink numeral on the desk, set like a folio. */
 .headline .n {
   color: var(--pn-ink);
-  font-size: 1.32em;
-  font-weight: 650;
-  letter-spacing: -0.05em;
+  font-size: var(--pn-text-4xl);
+  font-weight: 460;
+  font-optical-sizing: auto;
+  font-variant-numeric: lining-nums proportional-nums;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
 }
 
 .headline.calm {
