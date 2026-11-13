@@ -10,17 +10,15 @@ import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PHolders, { type HolderTone } from '../../kernel/ui/PHolders.vue'
 import PIcon from '../../kernel/ui/PIcon.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
-import type { Job } from './api'
-import { type QueueOverview } from './queue/format'
-import { mergePapers, paperGroup, stageSummary, type PaperGroup } from './queue/papers'
+import { paperGroup, stageSummary, type PaperGroup, type PaperRow } from './queue/papers'
 import StageMeter from './queue/StageMeter.vue'
 import { useQueueStore } from './queue/store'
 
 const queue = useQueueStore()
-const overview = shallowRef<QueueOverview | null>(null)
-const jobs = shallowRef<Job[]>([])
+const rows = shallowRef<PaperRow[] | null>(null)
 const error = shallowRef<string | null>(null)
-const papers = computed(() => mergePapers(overview.value?.needs_you ?? [], jobs.value))
+const papers = computed(() => rows.value ?? [])
+const programs = computed(() => new Set(papers.value.map((p) => p.program_id)).size)
 const HOLDERS: { id: PaperGroup; label: string; tone: HolderTone }[] = [
   { id: 'yours', label: 'with you', tone: 'yours' },
   { id: 'panel', label: 'with the panel', tone: 'work' },
@@ -35,9 +33,7 @@ const LIVE = ['panel', 'debate', 'drafting', 'preparing']
 
 async function load(): Promise<void> {
   try {
-    const [next, records] = await Promise.all([queue.overview(), queue.jobs()])
-    overview.value = next
-    jobs.value = records
+    rows.value = await queue.papers()
     error.value = null
   } catch (cause) {
     if (!(cause instanceof ApiError)) throw cause
@@ -52,14 +48,14 @@ onMounted(load)
     <header class="pn-section-head">
       <div>
         <h2 id="rev-h">Papers</h2>
-        <p v-if="overview">{{ papers.length }} in {{ overview.programs.length }} program{{ overview.programs.length === 1 ? '' : 's' }}</p>
+        <p v-if="rows">{{ papers.length }} in {{ programs }} program{{ programs === 1 ? '' : 's' }}</p>
       </div>
       <RouterLink :to="{ name: 'review-queue' }">All papers</RouterLink>
       <PButton icon="plus" :to="{ name: 'review-new' }">Add papers</PButton>
     </header>
 
     <PEmpty v-if="error" title="Could not load papers" tone="bad" icon="alert">{{ error }}<template #actions><PButton @click="load">Reload papers</PButton></template></PEmpty>
-    <PSkeleton v-else-if="!overview" :lines="3" />
+    <PSkeleton v-else-if="!rows" :lines="3" />
     <PEmpty v-else-if="!papers.length" title="No papers yet" icon="document">
       Add a paper and pick a program. The panel reads it against the program's criteria, then hands it to you.
     </PEmpty>

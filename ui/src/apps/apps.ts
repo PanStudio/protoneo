@@ -23,7 +23,7 @@ export const apps: AppRegistry = [
         label: 'Papers',
         to: '/review',
         icon: 'document',
-        badge: async () => (await (await import('./review/queue/store')).useQueueStore().overview()).needs_you.length,
+        badge: async () => (await (await import('./review/queue/store')).useQueueStore().papers()).filter((p) => p.needs_you).length,
       },
       { label: 'Programs', to: '/review/programs', icon: 'program' },
       { label: 'Batches', to: '/review/batches', icon: 'copy' },
@@ -32,8 +32,14 @@ export const apps: AppRegistry = [
     home: () => import('./review/ReviewHomePanel.vue'),
     runPage: reviewRunPage,
     waiting: async () => {
-      const [{ useQueueStore }, { paperAction }] = await Promise.all([import('./review/queue/store'), import('./review/queue/papers')])
-      return (await useQueueStore().overview()).needs_you.map((item) => {
+      const [{ useQueueStore }, { paperAction }, { useReviewStore }] = await Promise.all([
+        import('./review/queue/store'), import('./review/queue/papers'), import('./review/store'),
+      ])
+      const review = useReviewStore()
+      // Rows carry the program's id; the drive bar says its name.
+      if (!review.programs.length) await review.loadPrograms()
+      const names = new Map(review.programs.map((p) => [p.programId, p.name]))
+      return (await useQueueStore().papers()).filter((p) => p.needs_you).map((item) => {
         const next = paperAction(item)
         return {
           id: item.submission_id,
@@ -41,7 +47,7 @@ export const apps: AppRegistry = [
           action: next.label,
           to: next.href ?? `/review/submissions/${item.submission_id}`,
           sourceTitle: true,
-          where: [item.program_id, item.track].filter(Boolean).join(' · '),
+          where: [names.get(item.program_id) ?? item.program_id, item.track].filter(Boolean).join(' · '),
           since: item.updated_at,
         }
       })

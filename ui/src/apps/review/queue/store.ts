@@ -6,7 +6,7 @@ import { useKernelServices } from '../../../kernel/services'
 import { items, toJob, type Job } from '../api'
 import { toWorksheet } from '../worksheet/api'
 import type { QueueOverview, QueueView, ScanReport } from './format'
-import type { PaperDetails } from './papers'
+import { mergePapers, type PaperDetails, type PaperRow } from './papers'
 
 const R = '/api/v1/apps/review'
 const OVERVIEW_TTL_MS = 1500
@@ -37,6 +37,30 @@ export const useQueueStore = defineStore('app-review-queue', () => {
       return await read
     } finally {
       if (overviewInFlight === read) overviewInFlight = null
+    }
+  }
+
+  let papersInFlight: Promise<PaperRow[]> | null = null
+  let cachedPapers: { at: number; value: PaperRow[] } | null = null
+
+  /** Every paper, joined the way Papers joins them: each packet program's rows
+   * and the intake jobs no packet lists. The nav badge, the drive bar, Home and
+   * Papers count from this one join, so they agree. */
+  async function papers(): Promise<PaperRow[]> {
+    if (cachedPapers && Date.now() - cachedPapers.at < OVERVIEW_TTL_MS) return cachedPapers.value
+    if (papersInFlight) return papersInFlight
+    const read = (async () => {
+      const [next, records] = await Promise.all([overview(), jobs()])
+      const views = await Promise.all(next.programs.map((p) => view(p.program.program_id)))
+      const value = mergePapers(views.flatMap((v) => v.items), records)
+      cachedPapers = { at: Date.now(), value }
+      return value
+    })()
+    papersInFlight = read
+    try {
+      return await read
+    } finally {
+      if (papersInFlight === read) papersInFlight = null
     }
   }
 
@@ -90,5 +114,5 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     return value
   }
 
-  return { view, overview, scan, upload, start, retry, jobs, details }
+  return { view, overview, papers, scan, upload, start, retry, jobs, details }
 })
