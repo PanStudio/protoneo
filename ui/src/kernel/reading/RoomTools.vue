@@ -9,7 +9,7 @@ import PButton from '../ui/PButton.vue'
 import ReadingProgress from './ReadingProgress.vue'
 
 defineProps<{ sourceId: string; activeSpanId: string | null; position: PdfPosition | null; alone: boolean; paged?: boolean }>()
-const emit = defineEmits<{ open: [spanId: string]; alone: []; help: [] }>()
+const emit = defineEmits<{ open: [spanId: string, quote: string]; alone: []; help: [] }>()
 const search = ref<InstanceType<typeof SourceSearch> | null>(null)
 
 defineExpose({ focus: () => search.value?.focus() })
@@ -17,7 +17,7 @@ defineExpose({ focus: () => search.value?.focus() })
 
 <template>
   <span class="tools">
-    <SourceSearch ref="search" class="find" :source-id="sourceId" :active-span-id="activeSpanId" @open="emit('open', $event)" />
+    <SourceSearch ref="search" class="find" :source-id="sourceId" :active-span-id="activeSpanId" @open="(id, quote) => emit('open', id, quote)" />
     <ReadingProgress v-if="position" :position="position" :source-id="sourceId" />
     <span v-else-if="paged" class="hold" aria-hidden="true" />
     <PButton class="read" variant="ghost" icon="book" :aria-pressed="alone" aria-keyshortcuts="F" label="Read the page alone" title="Read the page alone (F)" @click="emit('alone')">
