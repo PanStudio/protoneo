@@ -1,0 +1,187 @@
+<script setup lang="ts">
+// Your move, set beside the paper's title (spec 09, decision bar): whose move it
+// is and where on the route, the one thing to do, why, and the one button that
+// takes you there. Waiting on you it is drawn in ink; while the panel works it
+// is in pencil; stopped, it says so in red; done, it steps back. Until the
+// route is known it holds its place empty, so the header does not jump.
+import { computed } from 'vue'
+import type { Move } from '../../../kernel/ui/move'
+import PButton from '../../../kernel/ui/PButton.vue'
+
+const props = defineProps<{ move: Move | null }>()
+const emit = defineEmits<{ go: [id: string] }>()
+
+const WHO: Record<Move['state'], string> = {
+  waiting: 'Your move',
+  working: 'The panel’s move',
+  done: 'Nothing waits on you',
+  blocked: 'Stopped',
+}
+const eyebrow = computed(() => (props.move ? (props.move.eyebrow ?? WHO[props.move.state]) : ''))
+</script>
+
+<template>
+  <div v-if="!move" class="desk-move is-held" aria-hidden="true" />
+  <section v-else :class="['desk-move', `is-${move.state}`]" :aria-label="`${eyebrow}: ${move.title}`">
+    <div class="say">
+      <p class="eyebrow">
+        <span class="sign" aria-hidden="true" />
+        <span>{{ eyebrow }}</span><span v-if="move.step" class="step">{{ move.step }}</span>
+      </p>
+      <p class="title">{{ move.title }}</p>
+      <p v-if="move.why" class="why" :title="move.why">{{ move.why }}</p>
+    </div>
+    <PButton v-if="move.go" class="go" :variant="move.state === 'waiting' ? 'primary' : 'secondary'" size="sm" icon-right="right" @click="emit('go', move.go.id)">
+      {{ move.go.label }}
+    </PButton>
+  </section>
+</template>
+
+<style scoped>
+.desk-move {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-4);
+  width: clamp(320px, 32vw, 440px);
+  /* Eyebrow, title and two lines of why, whichever of them a move has. */
+  min-height: calc(var(--pn-label-size) * 1.3 + var(--pn-text-md) * 1.3 + var(--pn-text-xs) * 2.8 + 8px);
+  padding: 2px 0 2px var(--pn-space-4);
+}
+
+.is-held::before {
+  display: none;
+}
+
+/* The rule down its edge carries the state: ink, pencil, red or a hairline. */
+.desk-move::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--pn-border-strong);
+}
+
+.is-waiting::before {
+  background: var(--pn-ink);
+}
+
+.is-working::before {
+  background: var(--pn-hatch-fine);
+  box-shadow: inset 0 0 0 1px var(--pn-graphite);
+}
+
+.is-blocked::before {
+  background: var(--pn-danger);
+}
+
+.say {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pn-text-faint);
+  font: 600 var(--pn-label-size) / 1.3 var(--pn-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.eyebrow > span:not(.sign) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.is-waiting .eyebrow {
+  color: var(--pn-ink);
+}
+
+.is-blocked .eyebrow {
+  color: var(--pn-danger);
+}
+
+.step::before {
+  content: '·';
+  margin-right: 6px;
+}
+
+.step {
+  color: var(--pn-text-faint);
+}
+
+.sign {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pn-text-faint);
+}
+
+.is-waiting .sign {
+  background: var(--pn-ink);
+}
+
+.is-working .sign {
+  border-radius: 1.5px;
+  background: var(--pn-hatch-fine);
+  box-shadow: inset 0 0 0 1px var(--pn-graphite);
+}
+
+.is-blocked .sign {
+  background: var(--pn-danger);
+}
+
+.title {
+  color: var(--pn-text);
+  font-size: var(--pn-text-md);
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.is-done .title {
+  color: var(--pn-text-muted);
+  font-weight: 500;
+}
+
+.why {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
+  line-height: 1.4;
+}
+
+.go {
+  flex: none;
+}
+
+/* A phone gives the move the full width as one line: what, then the button. */
+@media (max-width: 700px) {
+  .desk-move {
+    width: 100%;
+    min-height: calc(var(--pn-label-size) * 1.3 + var(--pn-text-sm) * 1.3 + 6px);
+    gap: var(--pn-space-3);
+    padding-left: var(--pn-space-3);
+  }
+
+  .title {
+    font-size: var(--pn-text-sm);
+  }
+
+  .why {
+    display: none;
+  }
+}
+</style>

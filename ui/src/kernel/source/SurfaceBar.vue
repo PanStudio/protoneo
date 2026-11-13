@@ -1,18 +1,20 @@
 <script setup lang="ts">
 // The strip above the document: contents toggle on narrower layouts, zoom for
-// PDFs, the embedder's tools and the layer menu.
+// PDFs, the embedder's tools and the layer menu. Until the source says what it
+// is the capsule keeps its line unseen: a PDF's zoom and place would otherwise
+// widen it under the reader's eye.
 import PButton from '../ui/PButton.vue'
 import LayerMenu from './LayerMenu.vue'
 import type { SourceLayer } from './layers'
 import type { PdfZoom } from './pdfZoom'
 
-defineProps<{ layers: readonly SourceLayer[]; zoom: PdfZoom | null; navToggle: boolean; navOpen: boolean }>()
+defineProps<{ layers: readonly SourceLayer[]; zoom: PdfZoom | null; navToggle: boolean; navOpen: boolean; settled?: boolean }>()
 const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
 </script>
 
 <template>
   <header class="bar">
-    <div class="capsule">
+    <div :class="['capsule', { held: settled === false }]">
     <PButton v-if="navToggle" icon="menu" label="Contents" title="Contents" :aria-expanded="navOpen" @click="emit('toggle-nav')"><span class="word">Contents</span></PButton>
     <span v-if="zoom" class="zoom">
       <PButton label="Zoom out" @click="zoom.step(-0.25)">−</PButton>
@@ -48,6 +50,10 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
   border-radius: calc(var(--pn-radius) + 5px);
   background: var(--pn-surface-raised);
   box-shadow: var(--pn-shadow-sheet);
+}
+
+.held {
+  visibility: hidden;
 }
 
 .capsule :deep(.pn-btn) {
