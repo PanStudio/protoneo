@@ -136,7 +136,6 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
     <div v-if="drawer" class="scrim" @click="drawer = false" />
     <div class="column">
       <DriveBar
-        :apps="appsStore.nav"
         @open-nav="drawer = true"
         @open-palette="commands.show()"
         @open-shortcuts="shortcuts.helpOpen = true"

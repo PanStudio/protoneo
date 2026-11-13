@@ -33,6 +33,10 @@ export interface AppWaitingItem {
   to: string
   /** The title is the source's own words, set in the source face. */
   sourceTitle?: boolean
+  /** Where it sits, in a few words: a program, a track. */
+  where?: string | null
+  /** ISO time it has waited since. */
+  since?: string | null
 }
 
 /** Items an app has waiting on the human. Runs the app owns are not listed again. */

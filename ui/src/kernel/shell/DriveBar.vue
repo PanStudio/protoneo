@@ -1,56 +1,46 @@
 <script setup lang="ts">
 // The drive bar (spec 09, shell): on every page, what waits on you and what the
 // machines are doing, so you never go looking. Your count is the one filled ink
-// object in the chrome; the machines' count is pencil. Apps list their own
-// waiting items; runs an app owns are not counted twice.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+// object in the chrome; the machines' count is pencil. The list is the waiting
+// store's, the same one Home leads with.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAppsStore } from '../stores/apps'
 import { useRunsStore } from '../stores/runs'
 import { useThemeStore } from '../stores/theme'
+import { useWaitingStore } from '../stores/waiting'
 import PIcon from '../ui/PIcon.vue'
 import PPopover from '../ui/PPopover.vue'
 import PWorking from '../ui/PWorking.vue'
 import ProtoNeoMark from './ProtoNeoMark.vue'
-import type { AppWaitingItem, NavApp } from './registry'
 
-const props = defineProps<{ apps: readonly NavApp[] }>()
 defineEmits<{ openPalette: []; openShortcuts: []; openNav: [] }>()
+const apps = useAppsStore()
 const runs = useRunsStore()
+const waiting = useWaitingStore()
 const theme = useThemeStore()
 const route = useRoute()
 
-const items = shallowRef<AppWaitingItem[]>([])
 const youOpen = ref(false)
 const machOpen = ref(false)
-let last = 0
 let timer: ReturnType<typeof setInterval> | null = null
+const load = (force = false) => void waiting.load(force)
 
-async function load(force = false): Promise<void> {
-  if (!force && Date.now() - last < 15000) return
-  last = Date.now()
-  const hooks = props.apps.filter((a) => a.waiting)
-  const lists = await Promise.all(hooks.map((a) => a.waiting!().catch(() => [] as AppWaitingItem[])))
-  items.value = lists.flat()
-  await Promise.all([runs.loadWaiting(), runs.loadActive()])
-}
-
-const owned = computed(() => new Set(props.apps.filter((a) => a.waiting).map((a) => a.name)))
-const runsWaiting = computed(() => runs.waiting.filter((r) => !owned.value.has(r.app)))
-const count = computed(() => items.value.length + runsWaiting.value.length)
+const count = computed(() => waiting.count)
 const atWork = computed(() => runs.active)
 const machWord = computed(() => (atWork.value.length ? `${atWork.value.length} at work` : 'Machines idle'))
 const themeLabel = computed(() => (theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'))
 const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
-watch(() => props.apps, () => void load(true))
+watch(() => apps.nav, () => load(true))
 watch(() => route.fullPath, () => {
   youOpen.value = false
   machOpen.value = false
-  void load()
+  load()
 })
 onMounted(() => {
-  void load(true)
-  timer = setInterval(() => document.visibilityState === 'visible' && void load(true), 30000)
+  load(true)
+  timer = setInterval(() => document.visibilityState === 'visible' && load(true), 30000)
 })
 onBeforeUnmount(() => timer && clearInterval(timer))
 </script>
@@ -94,15 +84,10 @@ onBeforeUnmount(() => timer && clearInterval(timer))
         <div class="pop">
           <p class="pop-h you-h"><span class="pn-sign pn-sign--ink" aria-hidden="true" />Waiting on you</p>
           <ol v-if="count" class="list">
-            <li v-for="i in items.slice(0, 7)" :key="i.id">
+            <li v-for="i in waiting.items.slice(0, 8)" :key="i.id">
               <RouterLink :to="i.to" class="row item">
                 <span :class="['t', { 'pn-source-title': i.sourceTitle }]">{{ i.title }}</span>
                 <span class="a">{{ i.action }}<PIcon name="right" :size="13" /></span>
-              </RouterLink>
-            </li>
-            <li v-for="r in runsWaiting.slice(0, 4)" :key="r.runId">
-              <RouterLink :to="{ name: 'run', params: { runId: r.runId } }" class="row item">
-                <span class="t">{{ r.title }}</span><span class="a">Answer the run<PIcon name="right" :size="13" /></span>
               </RouterLink>
             </li>
           </ol>

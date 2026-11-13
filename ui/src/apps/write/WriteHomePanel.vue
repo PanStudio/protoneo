@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// The write app's panel on Home: the latest sessions and a way to start one.
 import { computed, onMounted } from 'vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
@@ -21,7 +22,7 @@ onMounted(() => void write.loadSessions())
     </header>
     <PEmpty v-if="write.error" title="Could not load sessions" tone="bad">{{ write.error }}<template #actions><PButton @click="write.loadSessions()">Reload sessions</PButton></template></PEmpty>
     <PSkeleton v-else-if="write.loading" :lines="3" />
-    <PEmpty v-else-if="!recent.length" title="No Write sessions yet" icon="edit">Choose a text manuscript to start.</PEmpty>
+    <p v-else-if="!recent.length" class="note">No sessions yet. Pick a text file to start; the machines suggest edits and every edit waits for you.</p>
     <div v-else class="pn-rows">
       <RouterLink v-for="s in recent" :key="s.session_id" class="row" :to="{ name: 'write-session', params: { sessionId: s.session_id } }">
         <strong>{{ s.active_file }}</strong>
@@ -34,6 +35,14 @@ onMounted(() => void write.loadSessions())
 </template>
 
 <style scoped>
+.note {
+  margin-top: var(--pn-space-4);
+  max-width: 52ch;
+  font-size: var(--pn-text-sm);
+  line-height: 1.5;
+  color: var(--pn-text-muted);
+}
+
 .panel {
   display: flex;
   flex-direction: column;

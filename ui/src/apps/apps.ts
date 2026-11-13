@@ -24,7 +24,15 @@ export const apps: AppRegistry = [
       const [{ useQueueStore }, { paperAction }] = await Promise.all([import('./review/queue/store'), import('./review/queue/papers')])
       return (await useQueueStore().overview()).needs_you.map((item) => {
         const next = paperAction(item)
-        return { id: item.submission_id, title: item.title, action: next.label, to: next.href ?? `/review/submissions/${item.submission_id}`, sourceTitle: true }
+        return {
+          id: item.submission_id,
+          title: item.title,
+          action: next.label,
+          to: next.href ?? `/review/submissions/${item.submission_id}`,
+          sourceTitle: true,
+          where: [item.program_id, item.track].filter(Boolean).join(' · '),
+          since: item.updated_at,
+        }
       })
     },
     commands: async () => {

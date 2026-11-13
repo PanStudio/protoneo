@@ -1,33 +1,34 @@
 <script setup lang="ts">
-// The review app's panel on the kernel home page: the papers across every
-// program's queue that are waiting for the human.
+// The review app's panel on Home (spec 09, Home): who holds your papers. One
+// strip splits them between you (ink), the panel (pencil), stopped and done;
+// the papers not waiting on you follow, since the ones that are lead Home in
+// its first lane.
 import { computed, onMounted, shallowRef } from 'vue'
 import { ApiError } from '../../kernel/api/problem'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import PIcon from '../../kernel/ui/PIcon.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
-import PStatus from '../../kernel/ui/PStatus.vue'
 import type { Job } from './api'
 import { type QueueOverview } from './queue/format'
-import { mergePapers, ownership, paperStatus, stageSummary, withPaperDetails } from './queue/papers'
-import QueueAction from './queue/QueueAction.vue'
+import { mergePapers, paperGroup, stageSummary, type PaperGroup } from './queue/papers'
 import StageMeter from './queue/StageMeter.vue'
-import PIcon from '../../kernel/ui/PIcon.vue'
 import { useQueueStore } from './queue/store'
-import { usePaperDetails } from './queue/usePaperDetails'
 
 const queue = useQueueStore()
 const overview = shallowRef<QueueOverview | null>(null)
 const jobs = shallowRef<Job[]>([])
 const error = shallowRef<string | null>(null)
-const records = computed(() => mergePapers(overview.value?.needs_you ?? [], jobs.value))
-const needingDetails = computed(() => records.value.filter((r) => !r.author && r.stage === 'your_review').slice(0, 4))
-const { details } = usePaperDetails(needingDetails)
-const papers = computed(() => records.value.map((i) => withPaperDetails(i, details.value[i.job_id ?? ''])))
-const needsYou = computed(() => papers.value.filter((p) => p.needs_you).length)
-// The paper to pick up first gets the slip; the next few follow as rows.
-const next = computed(() => papers.value.find((p) => p.needs_you) ?? null)
-const rest = computed(() => papers.value.filter((p) => p !== next.value).slice(0, next.value ? 3 : 4))
+const papers = computed(() => mergePapers(overview.value?.needs_you ?? [], jobs.value))
+const HOLDERS: { id: PaperGroup; label: string }[] = [
+  { id: 'yours', label: 'with you' },
+  { id: 'panel', label: 'with the panel' },
+  { id: 'stopped', label: 'stopped' },
+  { id: 'done', label: 'done' },
+]
+const held = computed(() => HOLDERS.map((h) => ({ ...h, n: papers.value.filter((p) => paperGroup(p) === h.id).length })))
+const others = computed(() => papers.value.filter((p) => paperGroup(p) !== 'yours').slice(0, 4))
+const yours = computed(() => held.value[0]!.n)
 const href = (item: { job_id?: string | null; submission_id: string }) => (item.job_id ? `/review/jobs/${item.job_id}` : `/review/submissions/${item.submission_id}`)
 const LIVE = ['panel', 'debate', 'drafting', 'preparing']
 
@@ -46,165 +47,184 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="rev-h">
+  <section class="papers" aria-labelledby="rev-h">
     <header class="pn-section-head">
       <div>
         <h2 id="rev-h">Papers</h2>
-        <p v-if="overview">{{ papers.length }} paper{{ papers.length === 1 ? '' : 's' }}<template v-if="needsYou"> · {{ needsYou }} need{{ needsYou === 1 ? 's' : '' }} you</template></p>
+        <p v-if="overview">{{ papers.length }} in {{ overview.programs.length }} program{{ overview.programs.length === 1 ? '' : 's' }}</p>
       </div>
       <RouterLink :to="{ name: 'review-queue' }">All papers</RouterLink>
-      <PButton v-if="papers.length" icon="plus" :variant="next ? undefined : 'primary'" :to="{ name: 'review-new' }">Add papers</PButton>
+      <PButton icon="plus" :to="{ name: 'review-new' }">Add papers</PButton>
     </header>
 
     <PEmpty v-if="error" title="Could not load papers" tone="bad" icon="alert">{{ error }}<template #actions><PButton @click="load">Reload papers</PButton></template></PEmpty>
     <PSkeleton v-else-if="!overview" :lines="3" />
     <PEmpty v-else-if="!papers.length" title="No papers yet" icon="document">
-      Add a paper to read it against a program's criteria.
-      <template #actions><PButton variant="primary" :to="{ name: 'review-new' }">Add papers</PButton></template>
+      Add a paper and pick a program. The panel reads it against the program's criteria, then hands it to you.
     </PEmpty>
     <template v-else>
-      <article v-if="next" class="next pn-open-row" aria-labelledby="next-h">
-        <p class="kicker"><span>Next up</span><span class="pn-mono">{{ next.program_id }}</span><span v-if="next.track">{{ next.track }}</span></p>
-        <RouterLink id="next-h" class="name pn-source-title pn-cover" :to="href(next)">{{ next.title || next.packet_key }}</RouterLink>
-        <div class="facts">
-          <StageMeter :summary="stageSummary(next)" :yours="next.needs_you" :live="next.runStatus !== 'paused' && LIVE.includes(next.stage)" class="meter" />
-          <p v-if="details[next.job_id ?? '']?.worksheet" class="own">
-            <b class="pn-num">{{ ownership(details[next.job_id!]!.worksheet!).yours }}</b> of {{ ownership(details[next.job_id!]!.worksheet!).total }} answers are yours
-          </p>
-          <p v-if="details[next.job_id ?? '']?.state.cruxes.length" class="crux"><span class="diamond" aria-hidden="true" />{{ details[next.job_id!]!.state.cruxes.length }} open cruxes</p>
-          <QueueAction class="go" :item="next" :details="details[next.job_id ?? '']" primary />
-        </div>
-      </article>
-      <ul v-if="rest.length" class="rows">
-        <li v-for="item in rest" :key="item.submission_id" class="row pn-open-row">
-          <div class="title">
-            <RouterLink class="name pn-source-title pn-cover" :to="href(item)">{{ item.title || item.packet_key }}</RouterLink>
-            <span class="meta"><PStatus v-bind="paperStatus(item)" /><span class="pn-mono pn-faint">{{ item.program_id }}</span></span>
-          </div>
-          <QueueAction :item="item" :details="details[item.job_id ?? '']" />
+      <div class="hold" role="img" :aria-label="held.filter((h) => h.n).map((h) => `${h.n} ${h.label}`).join(', ')">
+        <span v-for="h in held.filter((x) => x.n)" :key="h.id" :class="['seg', h.id]" :style="{ flexGrow: h.n }" />
+      </div>
+      <ul class="legend">
+        <li v-for="h in held" :key="h.id" :class="[h.id, { none: !h.n }]"><span class="key" aria-hidden="true" /><b class="pn-num">{{ h.n }}</b> {{ h.label }}</li>
+      </ul>
+
+      <ul v-if="others.length" class="rows">
+        <li v-for="item in others" :key="item.submission_id" class="row pn-open-row">
+          <RouterLink class="name pn-source-title pn-cover" :to="href(item)">{{ item.title || item.packet_key }}</RouterLink>
+          <StageMeter :summary="stageSummary(item)" :failed="item.stage === 'failed'" :live="item.runStatus !== 'paused' && LIVE.includes(item.stage)" class="meter" />
           <PIcon class="pn-chev" name="right" :size="16" />
         </li>
       </ul>
-      <RouterLink v-if="papers.length > rest.length + (next ? 1 : 0)" class="more" :to="{ name: 'review-queue' }">
-        All {{ papers.length }} papers<PIcon name="right" :size="14" />
-      </RouterLink>
+      <p v-else-if="yours" class="note">Every paper is with you. They lead this page, in the order to take them.</p>
     </template>
   </section>
 </template>
 
 <style scoped>
-.panel {
+.papers {
   display: flex;
   flex-direction: column;
 }
 
-/* The next paper as a slip lying on the sheet, with your ink down its edge. */
-.next {
+/* Who holds the papers, as one strip: ink is yours, pencil the panel's. */
+.hold {
   display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-3);
+  gap: 3px;
+  height: 14px;
   margin-top: var(--pn-space-5);
-  padding: var(--pn-space-6) var(--pn-space-6) var(--pn-space-5);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
-  box-shadow: inset 3px 0 0 var(--pn-ink), var(--pn-shadow-page);
-  transition: box-shadow var(--pn-dur-2) var(--pn-ease), transform var(--pn-dur-2) var(--pn-ease-out);
 }
-.next::before { display: none; }
-.next:hover { box-shadow: inset 3px 0 0 var(--pn-ink), var(--pn-shadow-float); transform: translateY(-1px); }
 
-.kicker {
+.seg {
+  flex-basis: 0;
+  min-width: 8px;
+  border-radius: 3px;
+  transition: flex-grow var(--pn-dur-3) var(--pn-ease);
+}
+
+.seg.yours,
+.legend .yours .key {
+  background: var(--pn-ink);
+}
+
+.seg.panel,
+.legend .panel .key {
+  background: var(--pn-hatch);
+  background-size: 10px 10px;
+  box-shadow: inset 0 0 0 1px var(--pn-pencil-line);
+}
+
+.seg.panel {
+  animation: pn-march var(--pn-dur-march) linear infinite;
+}
+
+.seg.stopped,
+.legend .stopped .key {
+  background: var(--pn-danger);
+}
+
+.seg.done,
+.legend .done .key {
+  background: var(--pn-graphite);
+}
+
+.legend {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  color: var(--pn-text-faint);
-  font-size: var(--pn-text-sm);
-}
-.kicker > :first-child { color: var(--pn-ink); font-weight: 600; }
-.kicker .pn-mono { font-size: 12px; }
-
-.next .name {
-  max-width: 34ch;
-  color: var(--pn-text);
-  font-size: var(--pn-text-xl);
-  line-height: 1.16;
-}
-.next .name:hover { text-decoration: none; }
-
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-3) var(--pn-space-6);
-  margin-top: var(--pn-space-3);
-  padding-top: var(--pn-space-4);
-  border-top: 1px solid var(--pn-border);
+  gap: var(--pn-space-2) var(--pn-space-5);
+  margin: var(--pn-space-3) 0 0;
+  padding: 0;
+  list-style: none;
   font-size: var(--pn-text-sm);
   color: var(--pn-text-muted);
 }
-.facts .meter { min-width: 180px; }
-.own b { color: var(--pn-text); font-weight: 600; }
-.crux { display: inline-flex; align-items: center; gap: 7px; color: var(--pn-text); font-weight: 550; }
-.diamond { width: 7px; height: 7px; background: var(--pn-signal); transform: rotate(45deg); }
-.go { margin-left: auto; }
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend b {
+  color: var(--pn-text);
+  font-weight: 650;
+}
+
+.legend .yours b {
+  color: var(--pn-ink);
+}
+
+.legend .none {
+  color: var(--pn-text-faint);
+}
+
+.legend .none b {
+  color: var(--pn-text-faint);
+  font-weight: 500;
+}
+
+.key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.legend .none .key {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--pn-border-strong);
+}
 
 .rows {
   list-style: none;
-  margin: var(--pn-space-4) 0 0;
+  margin: var(--pn-space-5) 0 0;
   padding: 0;
 }
 
 .row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 200px) 16px;
   align-items: center;
   gap: var(--pn-space-4);
   padding: var(--pn-row-y) 0;
   border-bottom: 1px solid var(--pn-border);
 }
 
-.title {
-  flex: 1;
-  min-width: min(100%, 260px);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.row:first-child {
+  border-top: 1px solid var(--pn-border);
 }
 
-.row .name {
+.name {
   color: var(--pn-text);
   font-size: var(--pn-row-title);
+  line-height: 1.3;
   text-wrap: pretty;
 }
-.row .name:hover { text-decoration: none; }
 
-.meta {
-  display: flex;
-  align-items: center;
-  gap: var(--pn-space-3);
-  font-size: 12.5px;
+.name:hover {
+  text-decoration: none;
 }
 
-.meta .pn-mono {
-  font-size: 12px;
-}
-
-.more {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  align-self: flex-start;
-  margin-top: var(--pn-space-3);
+.note {
+  margin-top: var(--pn-space-4);
   font-size: var(--pn-text-sm);
-  font-weight: 550;
+  color: var(--pn-text-muted);
 }
-.more :deep(svg) { transition: transform var(--pn-dur-2) var(--pn-ease-out); }
-.more:hover :deep(svg) { transform: translateX(3px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .seg.panel {
+    animation: none;
+  }
+}
 
 @container shell-main (max-width: 700px) {
-  .next { padding: var(--pn-space-5) var(--pn-space-4); }
-  .go { margin-left: 0; }
-  .row { flex-wrap: wrap; }
-  .row .pn-chev { display: none; }
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--pn-space-2);
+  }
+
+  .row .pn-chev {
+    display: none;
+  }
 }
 </style>

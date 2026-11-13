@@ -1,0 +1,48 @@
+import { createPinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent } from 'vue'
+import type { ApiClient } from '../api/client'
+import { kernelServicesKey } from '../services'
+import type { AppRegistry } from '../shell/registry'
+import { useAppsStore } from './apps'
+import { useWaitingStore } from './waiting'
+
+const Empty = defineComponent({ render: () => null })
+
+describe('useWaitingStore', () => {
+  it('lists app items, then runs awaiting a human that no listing app owns', async () => {
+    const registry: AppRegistry = [
+      {
+        name: 'review',
+        navLabel: 'Review',
+        icon: 'document',
+        routes: [{ path: '/review', component: Empty }],
+        waiting: async () => [{ id: 's1', title: 'A source', action: 'Pick the agenda', to: '/review/jobs/j1?tab=agenda' }],
+      },
+      { name: 'decision', navLabel: 'Decide', icon: 'scale', routes: [{ path: '/decision', component: Empty }] },
+    ]
+    const ui = (name: string, label: string) => ({ name, display_name: name, version: '1', description: '', ui: { route_prefix: `/${name}`, nav_label: label, icon: 'app' } })
+    const runs = [
+      { run_id: 'r1', app: 'review', title: 'Owned by review', status: 'awaiting_human' },
+      { run_id: 'r2', app: 'decision', title: 'Which option', status: 'awaiting_human', created_at: '2026-01-02T00:00:00Z' },
+    ]
+    const get = vi.fn(async (path: string, opts?: { query?: { status?: string } }) => {
+      if (path === '/api/v1/apps') return { items: [ui('review', 'Review'), ui('decision', 'Decide')] }
+      return { items: opts?.query?.status === 'awaiting_human' ? runs : [], next_cursor: null }
+    })
+    const app = createApp(Empty)
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: registry })
+    app.use(createPinia())
+    const [apps, waiting] = app.runWithContext(() => [useAppsStore(), useWaitingStore()] as const)
+
+    await apps.load()
+    await waiting.load(true)
+
+    expect(waiting.status).toBe('ready')
+    expect(waiting.items.map((i) => [i.from, i.title, i.action, i.to])).toEqual([
+      ['Review', 'A source', 'Pick the agenda', '/review/jobs/j1?tab=agenda'],
+      ['Runs', 'Which option', 'Answer the run', '/runs/r2'],
+    ])
+    expect(waiting.count).toBe(2)
+  })
+})
