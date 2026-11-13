@@ -178,6 +178,41 @@ export function runWords(status: string | null | undefined, error?: string | nul
   return { label: why && why !== 'Error' && why !== 'Failed' ? `Stopped: ${why}` : 'Stopped by an error' }
 }
 
+export interface TurnFailure {
+  /** What happened, as a sentence. */
+  says: string
+  /** Where to put it right, when there is somewhere. */
+  fix: { label: string; to: string } | null
+  /** The error as the server sent it, when the sentence does not carry it whole. */
+  detail: string | null
+}
+
+/** The kernel records a failed turn as "ExceptionName: message". */
+const TURN_ERROR = /^([A-Z][a-z]+(?:[A-Z][a-z]*)+):\s*([\s\S]*)$/
+const SIGN_INS: readonly (readonly [RegExp, string])[] = [
+  [/chatgpt|codex/i, 'ChatGPT'],
+  [/claude/i, 'Claude'],
+  [/copilot/i, 'GitHub Copilot'],
+]
+const SUBSCRIPTIONS = { label: 'Open subscriptions', to: '/settings/subscriptions' }
+
+/** A failed turn's error as a person would say it, with where to fix it. */
+export function turnFailure(error: string): TurnFailure {
+  const raw = error.trim()
+  const [, kind = '', message = raw] = TURN_ERROR.exec(raw) ?? []
+  if (kind === 'LoginRequired') {
+    const who = SIGN_INS.find(([re]) => re.test(message))?.[1]
+    if (who && /refresh|expired|again/i.test(message)) return { says: `Your ${who} sign-in for this seat's model has expired.`, fix: SUBSCRIPTIONS, detail: raw }
+    return { says: `This seat's model needs ${who ? `your ${who}` : 'a subscription'} sign-in.`, fix: SUBSCRIPTIONS, detail: raw }
+  }
+  if (kind === 'GatewayUnavailable') return { says: 'No model gateway answered for this seat.', fix: { label: 'Check the models', to: '/settings' }, detail: raw }
+  if (kind === 'ContextBudgetExceeded') return { says: "The paper does not fit this seat's model.", fix: { label: 'Check the models', to: '/settings/models' }, detail: raw }
+  const said = message.trim().replace(/\.$/, '')
+  if (kind && said && said.length <= 160 && !/Traceback|\n/.test(said)) return { says: `This turn failed: ${said}.`, fix: null, detail: raw }
+  if (kind || RAW_ERROR.test(raw)) return { says: 'This turn stopped on an error.', fix: null, detail: raw }
+  return { says: raw, fix: null, detail: null }
+}
+
 export function formatMs(ms: number | null): string {
   if (ms === null) return ''
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`

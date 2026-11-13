@@ -5,7 +5,7 @@
 // its live token stream shows instead.
 import { computed, nextTick, ref, watch } from 'vue'
 import type { CitationSelection, LedgerEntry } from './adapters'
-import { clockTime, formatMs, groupViolations, modelWhere, streamProse, tokenCount, turnTitle, type Roster } from './display'
+import { clockTime, formatMs, groupViolations, modelWhere, streamProse, tokenCount, turnFailure, turnTitle, type Roster } from './display'
 import EventItem from './EventItem.vue'
 import type { TurnView } from './feed'
 import PExchange, { type ExchangeState } from '../ui/PExchange.vue'
@@ -33,6 +33,7 @@ const cost = computed(() =>
   [tokens.value ? `${formatTokens(tokens.value)} tokens` : '', props.turn.latencyMs ? formatMs(props.turn.latencyMs) : ''].filter(Boolean).join(' · ') || null,
 )
 // The stream is the model's JSON; show what it has said, not the braces.
+const failure = computed(() => (props.turn.error ? turnFailure(props.turn.error) : null))
 const prose = computed(() => (props.stream ? streamProse(props.stream) : null))
 const state = computed<ExchangeState>(() => (live.value ? 'streaming' : 'idle'))
 const statuses = computed(() => {
@@ -103,7 +104,13 @@ watch(
     <p v-else-if="STATE_NOTE[turn.status]" class="pn-muted">{{ STATE_NOTE[turn.status] }}</p>
     <p v-else-if="turn.status === 'accepted'" class="pn-muted">No ledger events from this turn yet.</p>
     <template v-if="turn.error || turn.violations.length" #note>
-      <p v-if="turn.error" class="pn-error">{{ turn.error }}</p>
+      <template v-if="failure">
+        <p class="pn-error">{{ failure.says }} <RouterLink v-if="failure.fix" :to="failure.fix.to" class="fix">{{ failure.fix.label }}</RouterLink></p>
+        <details v-if="failure.detail" class="raw">
+          <summary>What the system reported</summary>
+          <code class="pn-mono">{{ failure.detail }}</code>
+        </details>
+      </template>
       <ul v-if="turn.violations.length" class="violations">
         <li v-for="(v, i) in groupViolations(turn.violations)" :key="i">{{ v }}</li>
       </ul>
@@ -195,6 +202,25 @@ watch(
 .prose p {
   margin: 0;
   white-space: pre-line;
+}
+
+.fix {
+  margin-left: var(--pn-space-1);
+  white-space: nowrap;
+}
+
+.raw summary {
+  cursor: pointer;
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-faint);
+}
+
+.raw code {
+  display: block;
+  margin-top: var(--pn-space-1);
+  font-size: var(--pn-text-xs);
+  overflow-wrap: anywhere;
+  color: var(--pn-text-muted);
 }
 
 .violations {

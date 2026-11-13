@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupViolations, modelWhere, runWords, streamProse } from './display'
+import { groupViolations, modelWhere, runWords, streamProse, turnFailure } from './display'
 
 describe('runWords', () => {
   it('keeps a raw exception out of the headline', () => {
@@ -57,5 +57,22 @@ describe('streamProse', () => {
     expect(streamProse(raw)).toEqual(['B meets "the 200 ms" driver.', 'C needs a map si'])
     expect(streamProse('{"contributions": [{"kind": "cl')).toEqual([])
     expect(streamProse('The record supports B.')).toBeNull()
+  })
+})
+
+describe('turnFailure', () => {
+  it('names the missing sign-in and points at subscriptions', () => {
+    const f = turnFailure('LoginRequired: log in with your ChatGPT subscription to use codex/ models')
+    expect(f.says).toBe("This seat's model needs your ChatGPT sign-in.")
+    expect(f.fix?.to).toBe('/settings/subscriptions')
+    expect(f.detail).toContain('LoginRequired')
+    expect(turnFailure('LoginRequired: the ChatGPT login could not be refreshed; log in again (400)').says).toBe("Your ChatGPT sign-in for this seat's model has expired.")
+    expect(turnFailure('LoginRequired: Claude is not logged in on this machine. Run `claude auth login`, then retry.').says).toContain('your Claude sign-in')
+  })
+
+  it('says other exceptions plainly and keeps prose as it is', () => {
+    expect(turnFailure('TimeoutError: the model took longer than 600 s.').says).toBe('This turn failed: the model took longer than 600 s.')
+    expect(turnFailure('RuntimeError: ').says).toBe('This turn stopped on an error.')
+    expect(turnFailure('The seat gave up.')).toEqual({ says: 'The seat gave up.', fix: null, detail: null })
   })
 })

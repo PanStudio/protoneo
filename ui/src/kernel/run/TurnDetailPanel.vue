@@ -2,11 +2,13 @@
 // Full record of one turn: models, output, prompt and transcript.
 import POwn from '../ui/POwn.vue'
 import type { TurnDetail } from './adapters'
-import { formatMs, statusLabel, statusTone, type Roster } from './display'
+import { computed } from 'vue'
+import { formatMs, statusLabel, statusTone, turnFailure, type Roster } from './display'
 import ToolCallList from './ToolCallList.vue'
 
-defineProps<{ detail: TurnDetail | null; roster: Roster; loading: boolean; error: string | null }>()
+const props = defineProps<{ detail: TurnDetail | null; roster: Roster; loading: boolean; error: string | null }>()
 const emit = defineEmits<{ close: [] }>()
+const failure = computed(() => (props.detail?.error ? turnFailure(props.detail.error) : null))
 
 function show(value: unknown): string {
   if (value === null || value === undefined) return ''
@@ -48,6 +50,7 @@ function show(value: unknown): string {
       </POwn>
       <section v-if="detail.violations.length || detail.error" class="why" role="alert">
         <b>Why this turn was rejected</b>
+        <p v-if="failure?.detail" class="says">{{ failure.says }} <RouterLink v-if="failure.fix" :to="failure.fix.to">{{ failure.fix.label }}</RouterLink></p>
         <ul>
           <li v-for="(v, i) in detail.violations" :key="i">{{ v }}</li>
           <li v-if="detail.error">{{ detail.error }}</li>
@@ -132,6 +135,11 @@ pre {
   background: var(--pn-danger-soft);
   color: var(--pn-danger);
   font-size: var(--pn-text-sm);
+}
+
+.says {
+  margin: 0;
+  color: var(--pn-text);
 }
 
 .why ul {
