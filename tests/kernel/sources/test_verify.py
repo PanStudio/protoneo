@@ -136,6 +136,21 @@ def test_window_tolerates_small_differences_but_not_rewording() -> None:
     assert verify_quote("the daemon never drains any buffer", span) == "unverified"
 
 
+def test_quotes_match_extracted_number_and_subscript_spacing() -> None:
+    span = _span(
+        0,
+        "The sweep ran on a 10 . 75 GiB slice and reached 4 . 1 × the baseline. We measure "
+        "the end-to-end time T e2e with a loop calibrated to T comp ≈ T comm .",
+    )
+    assert verify_quote("The sweep ran on a 10.75 GiB slice", span) == "verified"
+    assert verify_quote("4.1×", span) == "verified"
+    assert verify_quote("the end-to-end time T_e2e with a loop calibrated to T_comp", span) == (
+        "verified"
+    )
+    assert verify_quote("The sweep ran on a 10.76 GiB slice", span) == "unverified"
+    assert verify_quote("4.2×", span) == "unverified"
+
+
 def test_verify_citations_statuses() -> None:
     citations = [
         Citation(span_id="s:1", quote="71% of writes are not aligned"),

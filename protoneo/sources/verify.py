@@ -15,7 +15,9 @@ Normalization absorbs what parsed documents and model quotes disagree on:
 ligatures and non-breaking spaces (NFKC), soft hyphens, Markdown emphasis
 markers, curly quotes, dash variants, hyphenated line breaks and case. An
 ellipsis in a quote marks a gap: every fragment must verify against the same
-text.
+text. A quote that fails is tried once more with PDF extraction's layout undone
+on both sides: a spaced number separator closes up ("10 . 75" reads 10.75) and a
+subscript underscore reads as a space ("T_comp" reads "T comp").
 """
 
 from __future__ import annotations
@@ -84,6 +86,12 @@ _CONTRACTIONS = (
     (re.compile(r"\bwon't\b"), "will not"),
 )
 _NT_RE = re.compile(r"n't\b")
+# PDF text extraction can space the separator inside a number ("67 , 878", "95 . 6%")
+# and set a subscript off with a space ("T comp"), where a quote writes T_comp. Prose
+# never puts a space before a separator, so only that pattern closes up.
+_SPACED_SEPARATOR_RE = re.compile(r"(?<=\d)\s+([.,])\s*(?=\d)")
+_SPACED_UNIT_RE = re.compile(r"(?<=\d)\s+(?=[%×])")
+_SUBSCRIPT_RE = re.compile(r"(?<=[^\W_])_(?=[^\W_])")
 
 
 def normalize(text: str) -> str:
@@ -211,28 +219,44 @@ def _fragments(quote: str) -> list[str]:
     return [part for part in parts if part]
 
 
+def _layout_form(text: str) -> str:
+    """``text`` with spaced number separators closed up and subscript underscores as spaces."""
+    text = _SPACED_SEPARATOR_RE.sub(r"\1", text)
+    return _SUBSCRIPT_RE.sub(" ", _SPACED_UNIT_RE.sub("", text))
+
+
+def _matches(quote: str, candidates: list[str]) -> bool:
+    fragments = _fragments(quote)
+    for candidate in candidates:
+        text = normalize(candidate)
+        text_tokens = _alignment_tokens(text)
+        if fragments and all(_fragment_matches(f, text, text_tokens) for f in fragments):
+            return True
+    return False
+
+
 def verify_quote(
     quote: str, span: Span, neighbors: tuple[Span | None, Span | None] = (None, None)
 ) -> QuoteStatus:
     """Whether ``quote`` occurs in ``span``, alone or joined with a neighbor (§8.7).
 
     Candidates are the span, span + next and previous + span. Every
-    ellipsis-separated fragment of the quote must match within one candidate.
+    ellipsis-separated fragment of the quote must match within one candidate. A
+    quote that fails as written is tried once more with both sides in layout
+    form, so "10.75" and "T_comp" match extracted text that reads "10 . 75" and
+    "T comp".
     """
-    fragments = _fragments(quote)
-    if not fragments:
-        return "unverified"
     prev, nxt = neighbors
     candidates = [span.text]
     if nxt is not None:
         candidates.append(span.text + "\n" + nxt.text)
     if prev is not None:
         candidates.append(prev.text + "\n" + span.text)
-    for candidate in candidates:
-        text = normalize(candidate)
-        text_tokens = _alignment_tokens(text)
-        if all(_fragment_matches(f, text, text_tokens) for f in fragments):
-            return "verified"
+    if _matches(quote, candidates):
+        return "verified"
+    laid_quote, laid = _layout_form(quote), [_layout_form(c) for c in candidates]
+    if (laid_quote, laid) != (quote, candidates) and _matches(laid_quote, laid):
+        return "verified"
     return "unverified"
 
 
@@ -325,9 +349,6 @@ _REFERENCE_BEFORE_RE = re.compile(
     re.IGNORECASE,
 )
 _REFERENCE_AFTER_RE = re.compile(r"\s*\]")
-# PDF text extraction can space the separator inside a number ("67 , 878", "95 . 6%").
-# Prose never puts a space before a separator, so this closes up only that pattern.
-_SPACED_SEPARATOR_RE = re.compile(r"(?<=\d)\s+([.,])\s*(?=\d)")
 
 
 def _canonical_number(raw: str) -> str | None:
