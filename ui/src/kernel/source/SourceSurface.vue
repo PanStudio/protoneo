@@ -17,6 +17,7 @@ import SourceRail from './SourceRail.vue'
 import { useSurfaceLayout, useSurfacePanes } from './surfaceLayout'
 import SurfaceBar from './SurfaceBar.vue'
 import TextPane from './TextPane.vue'
+import WaitingSheet from './WaitingSheet.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -229,7 +230,7 @@ defineExpose({
           <template v-if="$slots.note" #note><slot name="note" /></template>
         </SurfaceBar>
         <div class="doc-body">
-          <p v-if="store.status === 'loading' || store.status === 'idle'" class="note">Loading source.</p>
+          <WaitingSheet v-if="store.status === 'loading' || store.status === 'idle'" :compact="layout === 'tabs'" />
           <PEmpty v-else-if="store.status === 'error'" class="note" title="Could not load the source" tone="bad" icon="alert">{{ store.error?.message }}</PEmpty>
           <PEmpty v-else-if="store.source && store.source.status !== 'ready'" class="note" :title="`This source is ${store.source.status}`" icon="document">
             {{ store.source.error ?? 'It opens here once parsing finishes.' }}
@@ -345,7 +346,7 @@ defineExpose({
   min-height: 0;
 }
 
-.doc-body { flex: 1; min-height: 0; }
+.doc-body { position: relative; flex: 1; min-height: 0; }
 
 .note { margin: var(--pn-space-4); color: var(--pn-text-muted); }
 
