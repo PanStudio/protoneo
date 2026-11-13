@@ -2,7 +2,9 @@
 // Settings › Appearance: theme, density and type size, each wired straight to
 // the theme store, each choice showing itself (a small desk in that theme, the
 // same rows at that density). Last, the three materials as they look now.
+import { watch } from 'vue'
 import { useThemeStore, type DensityChoice, type SizeChoice, type ThemeChoice } from '../stores/theme'
+import { useToastsStore } from '../stores/toasts'
 import SettingsGroup from './SettingsGroup.vue'
 import SettingsHead from './SettingsHead.vue'
 
@@ -24,6 +26,31 @@ const sizes: { id: SizeChoice; label: string; scale: string; detail: string }[] 
   { id: 'default', label: 'Default', scale: '100%', detail: 'The size the desk is drawn for.' },
   { id: 'large', label: 'Large', scale: '115%', detail: 'Larger type and targets, for a far screen or tired eyes.' },
 ]
+
+// Each change is kept at once; one toast says so and can take it back.
+const toasts = useToastsStore()
+let undoing = false
+function confirm<T extends string>(read: () => T, write: (v: T) => void, words: (v: T) => string): void {
+  watch(read, (now, before) => {
+    if (undoing) {
+      undoing = false
+      return
+    }
+    toasts.push(`${words(now)}, saved in this browser`, 'ok', {
+      key: 'appearance',
+      action: {
+        label: 'Undo',
+        run: () => {
+          undoing = true
+          write(before)
+        },
+      },
+    })
+  })
+}
+confirm(() => theme.choice, (v) => (theme.choice = v), (v) => (v === 'system' ? 'Theme follows this device' : `${themes.find((t) => t.id === v)?.label} theme`))
+confirm(() => theme.density, (v) => (theme.density = v), (v) => `${densities.find((d) => d.id === v)?.label} rows`)
+confirm(() => theme.size, (v) => (theme.size = v), (v) => `${sizes.find((z) => z.id === v)?.label} type`)
 
 const sample = [
   ['Sampling at the edge', 'Ready'],

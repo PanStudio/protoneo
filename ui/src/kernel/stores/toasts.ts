@@ -19,6 +19,7 @@ export interface Toast {
   text: string
   actor: ToastActor
   action: ToastAction | null
+  key: string | null
 }
 
 export interface ToastOptions {
@@ -26,6 +27,8 @@ export interface ToastOptions {
   ms?: number
   actor?: ToastActor
   action?: ToastAction
+  /** A newer toast with the same key takes the older one's place. */
+  key?: string
 }
 
 export const TOAST_MS = 6000
@@ -42,8 +45,10 @@ export const useToastsStore = defineStore('toasts', () => {
     const opts = typeof options === 'number' ? { ms: options } : options
     const ms = opts.ms ?? (tone === 'bad' ? 0 : TOAST_MS)
     const id = next++
-    const toast: Toast = { id, tone, text, actor: opts.actor ?? 'you', action: opts.action ?? null }
-    items.value = [...items.value.slice(-3), toast]
+    const key = opts.key ?? null
+    const toast: Toast = { id, tone, text, actor: opts.actor ?? 'you', action: opts.action ?? null, key }
+    const kept = key ? items.value.filter((t) => t.key !== key) : items.value
+    items.value = [...kept.slice(-3), toast]
     if (ms > 0) setTimeout(() => dismiss(id), ms)
     return id
   }

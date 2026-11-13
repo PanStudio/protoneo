@@ -27,4 +27,12 @@ describe('toasts store', () => {
     vi.advanceTimersByTime(1000)
     expect(toasts.items).toHaveLength(1)
   })
+
+  it('lets a newer toast with the same key take the older one\'s place', () => {
+    const toasts = useToastsStore()
+    toasts.push('Saved how documents are read', 'ok')
+    toasts.push('Dark theme', 'ok', { key: 'appearance' })
+    toasts.push('Light theme', 'ok', { key: 'appearance' })
+    expect(toasts.items.map((t) => t.text)).toEqual(['Saved how documents are read', 'Light theme'])
+  })
 })
