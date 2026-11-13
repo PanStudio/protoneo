@@ -1,5 +1,7 @@
-/* Kernel design tokens, v2 "Three Inks" (spec 08), modernized on CSS cascade
-   layers, OKLCH + light-dark(), fluid clamp() typography, and density tokens.
+/* Kernel design tokens, v3 "The reading desk" (spec 08): warm paper grounds,
+   a sheet on a desk, Instrument Sans for the interface, Newsreader for the
+   source's own words. Built on cascade layers, OKLCH + light-dark(), fluid
+   clamp() typography, and density tokens.
    Three authors, three inks: serif is the source, hatched is the panel, solid
    is yours (.pn-own--*). */
 @layer reset, tokens, base, primitives, apps, utilities;
@@ -26,7 +28,7 @@
 @layer tokens {
   :root {
     color-scheme: light dark;
-    --pn-font: 'Geist Variable', 'Geist', 'Helvetica Neue', Arial, sans-serif;
+    --pn-font: 'Instrument Sans Variable', 'Instrument Sans', 'Helvetica Neue', Arial, sans-serif;
     --pn-font-source: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif;
     --pn-font-read: var(--pn-font-source);
     --pn-font-display: var(--pn-font);
@@ -42,8 +44,8 @@
     --pn-text-read: max(14px, calc(clamp(1.01rem, 0.97rem + 0.18vw, 1.0625rem) * var(--pn-scale)));
     --pn-text-source: max(15px, calc(clamp(1.08rem, 1.02rem + 0.25vw, 1.1875rem) * var(--pn-scale)));
     --pn-text-lg: calc(clamp(1.15rem, 1.08rem + 0.3vw, 1.25rem) * var(--pn-scale));
-    --pn-text-xl: calc(clamp(1.5rem, 1.35rem + 0.6vw, 1.75rem) * var(--pn-scale));
-    --pn-text-2xl: calc(clamp(1.875rem, 1.65rem + 0.9vw, 2.25rem) * var(--pn-scale));
+    --pn-text-xl: calc(clamp(1.625rem, 1.45rem + 0.6vw, 1.9375rem) * var(--pn-scale));
+    --pn-text-2xl: calc(clamp(2rem, 1.7rem + 1.1vw, 2.625rem) * var(--pn-scale));
     --pn-label-size: var(--pn-text-xs);
     --pn-read-lead: 1.6;
     --pn-read-measure: 68ch;
@@ -52,19 +54,24 @@
     --pn-read-size: var(--pn-text-source);
     --pn-reading-measure: var(--pn-source-measure);
 
-    /* Perceptual OKLCH grounds and ink via light-dark(). */
-    --pn-bg: light-dark(oklch(0.9727 0.0017 247.8), oklch(0 0 0));
-    --pn-surface: light-dark(oklch(1 0 0), oklch(0 0 0));
-    --pn-surface-muted: light-dark(oklch(0.9542 0.0034 247.9), oklch(0.1728 0.0044 264.5));
-    --pn-surface-raised: light-dark(oklch(1 0 0), oklch(0.2048 0.0061 271.1));
-    --pn-well: light-dark(oklch(0.9243 0.0046 258.3), oklch(0.2223 0.006 271.1));
-    --pn-border: light-dark(oklch(0.9002 0.0059 264.5), oklch(0.2927 0.0078 264.4));
-    --pn-border-strong: light-dark(oklch(0.5439 0.0153 262.3), oklch(0.5884 0.0183 262.7));
-    --pn-text: light-dark(oklch(0.1588 0.0045 264.4), oklch(0.964 0.0029 264.5));
-    --pn-text-muted: light-dark(oklch(0.4075 0.0149 259.8), oklch(0.7466 0.011 261.8));
-    --pn-text-faint: light-dark(oklch(0.4556 0.016 262.3), oklch(0.701 0.013 259.8));
-    --pn-on-strong: light-dark(oklch(1 0 0), oklch(0 0 0));
-    --pn-veil: light-dark(oklch(0.1588 0.0045 264.4 / 0.4), oklch(0 0 0 / 0.65));
+    /* The reading desk. The shell is the desk, the content is a sheet on it,
+       and panels are cards on the sheet. Warm, low-chroma neutrals in both
+       themes; dark is lamp-lit charcoal with real elevation, never true black. */
+    --pn-desk: light-dark(oklch(0.948 0.008 85), oklch(0.145 0.004 75));
+    --pn-desk-hover: light-dark(oklch(0.915 0.009 85), oklch(0.215 0.005 75));
+    --pn-bg: light-dark(oklch(0.987 0.004 85), oklch(0.205 0.005 75));
+    --pn-surface: light-dark(oklch(0.998 0.002 85), oklch(0.228 0.005 75));
+    --pn-surface-muted: light-dark(oklch(0.962 0.006 85), oklch(0.256 0.006 75));
+    --pn-surface-raised: light-dark(oklch(1 0 0), oklch(0.272 0.006 75));
+    --pn-well: light-dark(oklch(0.925 0.009 85), oklch(0.135 0.004 75));
+    --pn-border: light-dark(oklch(0.905 0.008 85), oklch(0.315 0.006 75));
+    --pn-border-control: light-dark(oklch(0.82 0.01 85), oklch(0.4 0.007 75));
+    --pn-border-strong: light-dark(oklch(0.6 0.012 80), oklch(0.56 0.01 80));
+    --pn-text: light-dark(oklch(0.205 0.012 60), oklch(0.93 0.008 85));
+    --pn-text-muted: light-dark(oklch(0.41 0.012 65), oklch(0.77 0.01 85));
+    --pn-text-faint: light-dark(oklch(0.5 0.012 70), oklch(0.69 0.01 85));
+    --pn-on-strong: light-dark(oklch(0.99 0.004 85), oklch(0.205 0.005 75));
+    --pn-veil: light-dark(oklch(0.205 0.012 60 / 0.32), oklch(0 0 0 / 0.6));
 
     /* Semantic meaning tokens (WCAG AA >= 4.5:1 on grounds and soft fills). */
     --pn-accent: light-dark(oklch(0.4485 0.1539 259), oklch(0.7897 0.1076 256.5));
@@ -77,19 +84,22 @@
     --pn-warn-soft: light-dark(oklch(0.9611 0.0353 85.4), oklch(0.2542 0.036 83.2));
     --pn-danger: light-dark(oklch(0.4774 0.1673 16.6), oklch(0.7683 0.1393 13.2));
     --pn-danger-soft: light-dark(oklch(0.9451 0.0224 3.8), oklch(0.2345 0.0492 9));
+    /* The highlighter: text selection everywhere, and (later) your own marks. */
+    --pn-mark: light-dark(oklch(0.925 0.105 96), oklch(0.47 0.085 88));
+    --pn-mark-ink: light-dark(oklch(0.205 0.012 60), oklch(0.98 0.01 90));
     --pn-hl: light-dark(oklch(0.9242 0.0336 259.4), oklch(0.2616 0.0497 255.2));
     --pn-hl-on: light-dark(oklch(0.863 0.0617 257.5), oklch(0.389 0.0792 253.8));
 
     /* Authorship rules (WCAG >= 3:1 non-text contrast in both themes). */
-    --pn-own-you: light-dark(oklch(0.1588 0.0045 264.4), oklch(0.964 0.0029 264.5));
-    --pn-own-panel: light-dark(oklch(0.5231 0.0154 262.3), oklch(0.6289 0.0147 262.4));
-    --pn-own-source: light-dark(oklch(0.1588 0.0045 264.4), oklch(0.964 0.0029 264.5));
+    --pn-own-you: light-dark(oklch(0.205 0.012 60), oklch(0.93 0.008 85));
+    --pn-own-panel: light-dark(oklch(0.56 0.012 75), oklch(0.62 0.01 80));
+    --pn-own-source: light-dark(oklch(0.205 0.012 60), oklch(0.93 0.008 85));
     --pn-rule-own: 4px;
     --pn-rule-section: 2px;
 
     /* White PDF island tokens, identical across themes. */
     --pn-page-ground: oklch(1 0 0);
-    --pn-page-ink: oklch(0.1588 0.0045 264.4);
+    --pn-page-ink: oklch(0.205 0.012 60);
     --pn-page-hl: oklch(0.9242 0.0336 259.4);
     --pn-page-hl-on: oklch(0.863 0.0617 257.5);
     --pn-page-accent: oklch(0.4485 0.1539 259);
@@ -120,19 +130,22 @@
     --pn-series-0: light-dark(oklch(0.5068 0 0), oklch(0.709 0 0));
 
     /* Unified geometry, elevation, focus-ring, and motion tokens. */
-    --pn-radius: 0px;
-    --pn-radius-sm: 0px;
-    --pn-radius-md: 0px;
-    --pn-radius-pill: 0px;
+    --pn-radius: 5px;
+    --pn-radius-sm: 3px;
+    --pn-radius-md: 8px;
+    --pn-radius-pill: 999px;
+    --pn-shell-gap: 8px;
 
-    --pn-shadow-float: light-dark(
-      0 14px 36px oklch(0.1588 0.0045 264.4 / 0.12),
-      0 18px 48px oklch(0 0 0 / 0.72)
-    );
-    --pn-shadow-page: light-dark(
-      0 1px 2px oklch(0.1588 0.0045 264.4 / 0.08),
-      none
-    );
+    /* light-dark() resolves colors only, so shadows are composed from themed
+       colors: an edge hairline plus soft ambient layers. */
+    --pn-shade-edge: light-dark(oklch(0.205 0.012 60 / 0.08), oklch(1 0 0 / 0.07));
+    --pn-shade-1: light-dark(oklch(0.205 0.012 60 / 0.05), oklch(0 0 0 / 0.3));
+    --pn-shade-2: light-dark(oklch(0.205 0.012 60 / 0.1), oklch(0 0 0 / 0.45));
+    --pn-shade-3: light-dark(oklch(0.205 0.012 60 / 0.18), oklch(0 0 0 / 0.6));
+    --pn-shadow-float: 0 0 0 1px var(--pn-shade-edge), 0 4px 10px -2px var(--pn-shade-2), 0 18px 40px -8px var(--pn-shade-3);
+    --pn-shadow-page: 0 0 0 1px var(--pn-shade-edge), 0 1px 2px var(--pn-shade-1), 0 10px 28px -14px var(--pn-shade-3);
+    --pn-shadow-sheet: 0 0 0 1px var(--pn-shade-edge), 0 1px 2px var(--pn-shade-1), 0 12px 32px -22px var(--pn-shade-2);
+    --pn-shadow-control: 0 1px 1px var(--pn-shade-1);
     --pn-shadow: var(--pn-shadow-float);
     --pn-elevation-0: none;
     --pn-elevation-page: var(--pn-shadow-page);
@@ -151,12 +164,12 @@
     --pn-space-5: calc(24px * var(--pn-scale) * var(--pn-density));
     --pn-space-6: calc(32px * var(--pn-scale) * var(--pn-density));
     --pn-space-7: calc(48px * var(--pn-scale) * var(--pn-density));
-    --pn-control-height: calc(40px * var(--pn-scale) * var(--pn-density));
-    --pn-control-height-sm: calc(32px * var(--pn-scale) * var(--pn-density));
-    --pn-control-height-lg: calc(48px * var(--pn-scale) * var(--pn-density));
+    --pn-control-height: calc(36px * var(--pn-scale) * var(--pn-density));
+    --pn-control-height-sm: calc(28px * var(--pn-scale) * var(--pn-density));
+    --pn-control-height-lg: calc(44px * var(--pn-scale) * var(--pn-density));
     --pn-topbar-height: calc(60px * var(--pn-scale) * var(--pn-density));
-    --pn-sidebar-width: 232px;
-    --pn-rail-width: 64px;
+    --pn-sidebar-width: 244px;
+    --pn-rail-width: 60px;
     --pn-nav-width: clamp(240px, 15vw, 320px);
     --pn-evidence-width: clamp(360px, 26vw, 560px);
     --pn-page-max: 1440px;
@@ -210,14 +223,27 @@
 }
 
 @layer base {
+  html {
+    background: var(--pn-desk);
+  }
+
   body {
     font-family: var(--pn-font);
     font-size: var(--pn-text-md);
     line-height: 1.5;
     color: var(--pn-text);
-    background: var(--pn-bg);
+    background: var(--pn-desk);
     -webkit-font-smoothing: antialiased;
-    font-feature-settings: 'ss01', 'tnum' 0;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-optical-sizing: auto;
+    font-feature-settings: 'tnum' 0;
+    word-spacing: 0.05em;
+  }
+
+  ::selection {
+    background: var(--pn-mark);
+    color: var(--pn-mark-ink);
   }
 
   h1,
@@ -226,7 +252,7 @@
   h4 {
     font-weight: 600;
     line-height: 1.25;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.012em;
     text-wrap: balance;
   }
 
@@ -234,7 +260,7 @@
   h2 {
     font-family: var(--pn-font-display);
     font-weight: 600;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.022em;
   }
 
   p {
@@ -265,7 +291,8 @@
 
   code {
     background: var(--pn-surface-muted);
-    padding: 1px 4px;
+    padding: 1px 5px;
+    border-radius: var(--pn-radius-sm);
   }
 
   kbd {
@@ -274,10 +301,12 @@
     justify-content: center;
     min-width: 20px;
     padding: 1px 5px;
-    border: 1px solid var(--pn-border-strong);
-    background: var(--pn-surface-muted);
-    color: var(--pn-text);
-    font-size: var(--pn-text-xs);
+    border: 1px solid var(--pn-border-control);
+    border-bottom-width: 2px;
+    border-radius: var(--pn-radius-sm);
+    background: var(--pn-surface);
+    color: var(--pn-text-muted);
+    font-size: 12px;
     line-height: 1.3;
   }
 
@@ -311,15 +340,33 @@
 
   .pn-label {
     font-size: var(--pn-label-size);
-    font-weight: 600;
-    letter-spacing: 0.01em;
+    font-weight: 550;
+    font-stretch: 92%;
+    letter-spacing: 0.012em;
     line-height: 1.4;
     color: var(--pn-text-faint);
   }
 
+  /* A source's own title is the source's words: serif, wherever it is listed. */
+  .pn-source-title {
+    font-family: var(--pn-font-source);
+    font-weight: 500;
+    font-optical-sizing: auto;
+    letter-spacing: -0.008em;
+    line-height: 1.22;
+    text-wrap: balance;
+  }
+
+  /* A card on the sheet. */
+  .pn-card {
+    border: 1px solid var(--pn-border);
+    border-radius: var(--pn-radius-md);
+    background: var(--pn-surface);
+  }
+
   .pn-section-rule {
     padding-bottom: var(--pn-space-2);
-    border-bottom: var(--pn-rule-section) solid var(--pn-text);
+    border-bottom: 1px solid var(--pn-border-strong);
   }
 
   .pn-own--source,
@@ -373,11 +420,12 @@
   .pn-table th {
     text-align: left;
     font-size: var(--pn-label-size);
-    font-weight: 600;
-    letter-spacing: 0.01em;
+    font-weight: 550;
+    font-stretch: 92%;
+    letter-spacing: 0.012em;
     color: var(--pn-text-faint);
-    padding: var(--pn-space-3);
-    border-bottom: 1px solid var(--pn-border-strong);
+    padding: var(--pn-space-2) var(--pn-space-3);
+    border-bottom: 1px solid var(--pn-border);
     white-space: nowrap;
   }
 
@@ -393,6 +441,10 @@
 
   .pn-table tr.is-link:hover td {
     background: var(--pn-surface-muted);
+  }
+
+  .pn-table tbody tr:last-child td {
+    border-bottom: 0;
   }
 
   @media (max-width: 600px) {

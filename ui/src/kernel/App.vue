@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import '@fontsource-variable/geist'
+import './shell/fonts.css'
 import '@fontsource-variable/geist-mono'
 import '@fontsource-variable/newsreader/opsz.css'
 import '@fontsource-variable/newsreader/opsz-italic.css'

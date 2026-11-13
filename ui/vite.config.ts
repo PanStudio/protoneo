@@ -16,7 +16,7 @@ function preloadPrimaryFont(): Plugin {
       handler(html, ctx) {
         if (!ctx.bundle) return html
         const font = Object.keys(ctx.bundle).find((name) =>
-          name.includes('geist-latin-wght-normal') && name.endsWith('.woff2'),
+          name.includes('instrument-sans-latin-wdth-normal') && name.endsWith('.woff2'),
         )
         if (!font) return html
         return [

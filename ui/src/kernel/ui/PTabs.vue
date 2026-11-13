@@ -61,12 +61,12 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: var(--pn-space-1);
-  min-height: var(--pn-control-height-lg);
-  padding: var(--pn-space-3) 0;
+  min-height: calc(var(--pn-control-height) + 4px);
+  padding: var(--pn-space-2) 0;
   border: 0;
   background: none;
   color: var(--pn-text-muted);
-  font: 500 var(--pn-text-md) var(--pn-font);
+  font: 500 var(--pn-text-sm) var(--pn-font);
   white-space: nowrap;
   cursor: pointer;
   box-shadow: inset 0 -2px 0 transparent;
@@ -84,7 +84,6 @@ watch(
 .tab.is-active,
 .tab[data-state='active'] {
   color: var(--pn-text);
-  font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--pn-text);
 }
 
@@ -93,8 +92,14 @@ watch(
 }
 
 .count {
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: var(--pn-radius-pill);
+  background: var(--pn-surface-muted);
   font-family: var(--pn-font-mono);
-  font-size: var(--pn-text-xs);
-  color: var(--pn-text-faint);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--pn-text-muted);
 }
 </style>

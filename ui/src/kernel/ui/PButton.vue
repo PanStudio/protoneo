@@ -52,11 +52,12 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
   gap: var(--pn-space-2);
   height: var(--pn-control-height);
   padding: 0 var(--pn-space-4);
-  border: 1px solid var(--pn-border-strong);
+  border: 1px solid var(--pn-border-control);
   border-radius: var(--pn-radius);
   background: var(--pn-surface);
+  box-shadow: var(--pn-shadow-control);
   color: var(--pn-text);
-  font: 500 var(--pn-text-md) / 1 var(--pn-font);
+  font: 500 var(--pn-text-sm) / 1 var(--pn-font);
   white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
@@ -67,14 +68,20 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
 }
 
 .pn-btn:hover:not(:disabled) {
-  border-color: var(--pn-text);
+  border-color: var(--pn-border-strong);
   background: var(--pn-surface-muted);
   text-decoration: none;
+}
+
+.pn-btn:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(0.5px);
 }
 
 /* Disabled stays legible: say why next to the control, not by fading it out. */
 .pn-btn:disabled {
   border-color: var(--pn-border);
+  box-shadow: none;
   background: var(--pn-surface-muted);
   color: var(--pn-text-faint);
   cursor: not-allowed;
@@ -87,8 +94,8 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
 }
 
 .pn-btn--primary:hover:not(:disabled) {
-  background: var(--pn-text-muted);
-  border-color: var(--pn-text-muted);
+  background: color-mix(in oklch, var(--pn-text) 86%, var(--pn-bg));
+  border-color: transparent;
 }
 
 .pn-btn--primary:disabled {
@@ -99,6 +106,7 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
 
 .pn-btn--ghost {
   border-color: transparent;
+  box-shadow: none;
   background: transparent;
   color: var(--pn-text-muted);
 }
@@ -132,7 +140,7 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
 .pn-btn--lg {
   height: var(--pn-control-height-lg);
   padding: 0 var(--pn-space-5);
-  font-size: var(--pn-text-lg);
+  font-size: var(--pn-text-md);
 }
 
 .spinner {

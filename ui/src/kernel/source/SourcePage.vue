@@ -48,7 +48,9 @@ function toggle(id: string): void {
 <style scoped>
 .source-page {
   flex: none;
-  height: 100dvh;
+  height: calc(100dvh - 2 * var(--pn-shell-gap));
+  overflow: hidden;
+  border-radius: var(--pn-radius-md);
 }
 
 .source-page :deep(.head) {

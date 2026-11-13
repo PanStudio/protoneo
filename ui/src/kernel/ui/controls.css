@@ -11,7 +11,9 @@
     background: var(--pn-surface);
     color: var(--pn-text);
     font: 400 var(--pn-text-md) / 1.4 var(--pn-font);
-    transition: border-color var(--pn-dur-1) var(--pn-ease);
+    transition:
+      border-color var(--pn-dur-1) var(--pn-ease),
+      box-shadow var(--pn-dur-1) var(--pn-ease);
   }
 
   .pn-input:hover {
@@ -19,9 +21,9 @@
   }
 
   .pn-input:focus {
-    outline: var(--pn-focus-ring);
-    outline-offset: 0;
+    outline: 0;
     border-color: var(--pn-accent);
+    box-shadow: 0 0 0 3px var(--pn-accent-soft);
   }
 
   .pn-input::placeholder {
@@ -76,6 +78,7 @@
     align-items: flex-start;
     padding: var(--pn-space-3) var(--pn-space-4);
     border: 1px solid var(--pn-border);
+    border-radius: var(--pn-radius-md);
     cursor: pointer;
     background: var(--pn-surface);
     transition: border-color var(--pn-dur-1) var(--pn-ease);

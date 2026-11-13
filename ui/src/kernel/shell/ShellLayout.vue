@@ -32,6 +32,8 @@ provideSourceNoun(() => {
   return app?.sourceNoun ?? 'source'
 })
 const rail = computed(() => nav.rail)
+// Workspaces (a source open on the desk) run edge to edge; every other place is a sheet.
+const workspace = computed(() => route.meta.workspace === true)
 
 onMounted(() => {
   if (appsStore.status === 'idle') void appsStore.load()
@@ -128,7 +130,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
 </script>
 
 <template>
-  <div :class="['shell', { 'is-rail': rail }]">
+  <div :class="['shell', { 'is-rail': rail, 'is-workspace': workspace }]">
     <aside :class="['sidebar', { open: drawer }]">
       <SideNav
         :apps="appsStore.nav"
@@ -165,6 +167,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
   display: grid;
   grid-template-columns: var(--pn-sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
+  background: var(--pn-desk);
   transition: grid-template-columns var(--pn-dur-2) var(--pn-ease);
 }
 
@@ -176,22 +179,35 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
   position: sticky;
   top: 0;
   height: 100vh;
-  border-right: 1px solid var(--pn-border);
-  background: var(--pn-bg);
+  background: var(--pn-desk);
 }
 
 .column {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  padding: var(--pn-shell-gap) var(--pn-shell-gap) var(--pn-shell-gap) 0;
 }
 
+/* The sheet: every page is paper lying on the desk. */
 .main {
   container: shell-main / inline-size;
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-bg);
+  box-shadow: var(--pn-shadow-sheet);
+}
+
+.is-workspace .column {
+  --pn-shell-gap: 0px;
+}
+
+.is-workspace .main {
+  border-radius: 0;
+  box-shadow: -1px 0 0 var(--pn-border);
 }
 
 .mobilebar {
@@ -216,7 +232,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
     width: min(280px, 85vw);
     transform: translateX(-100%);
     transition: transform 180ms var(--pn-ease);
-    background: var(--pn-surface);
+    background: var(--pn-desk);
   }
 
   .sidebar.open {
@@ -242,8 +258,16 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
     height: 56px;
     padding: 0 12px;
     padding-top: env(safe-area-inset-top, 0px);
-    border-bottom: 1px solid var(--pn-border);
-    background: var(--pn-bg);
+    background: var(--pn-desk);
+  }
+
+  .column {
+    --pn-shell-gap: 0px;
+  }
+
+  .main {
+    border-radius: 0;
+    box-shadow: 0 -1px 0 var(--pn-border);
   }
 
   .burger {

@@ -15,10 +15,10 @@ withDefaults(defineProps<{ tone?: BadgeTone; solid?: boolean; mono?: boolean }>(
   display: inline-flex;
   align-items: center;
   gap: var(--pn-space-1);
-  min-height: 24px;
-  padding: 2px var(--pn-space-2);
-  border: 1px solid var(--pn-border-strong);
-  border-radius: var(--pn-radius);
+  min-height: 22px;
+  padding: 1px 7px;
+  border: 1px solid var(--pn-border-control);
+  border-radius: var(--pn-radius-sm);
   font-size: var(--pn-text-xs);
   font-weight: 500;
   line-height: 1.2;
