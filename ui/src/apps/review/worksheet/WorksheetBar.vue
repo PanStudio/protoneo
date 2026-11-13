@@ -6,10 +6,17 @@
 import { computed } from 'vue'
 import { useShortcutsStore } from '../../../kernel/shell/shortcuts'
 import PButton from '../../../kernel/ui/PButton.vue'
+import PMenu from '../../../kernel/ui/PMenu.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
 import type { Worksheet } from './api'
 
-const props = defineProps<{ sheet: Worksheet; saving: boolean; paperOpen: boolean }>()
+const props = defineProps<{
+  sheet: Worksheet
+  saving: boolean
+  paperOpen: boolean
+  /** Your answers as a document, at any stage; the panel's drafts are left out. */
+  documents?: { markdown: string; pdf: string } | null
+}>()
 const emit = defineEmits<{ paper: []; export: []; sign: []; jump: [fieldId: string] }>()
 const shortcuts = useShortcutsStore()
 
@@ -43,6 +50,10 @@ const marks = computed(() =>
       <kbd>j</kbd><kbd>k</kbd><span>to judge answer by answer</span>
     </button>
     <PButton class="paper-toggle" size="sm" icon="document" @click="emit('paper')">{{ paperOpen ? 'Hide paper' : 'Show paper' }}</PButton>
+    <PMenu v-if="documents" label="Download" icon="document">
+      <a :href="documents.markdown" download>Your answers as Markdown<span class="hint">.md</span></a>
+      <a :href="documents.pdf" download>Your answers as PDF<span class="hint">.pdf</span></a>
+    </PMenu>
     <PButton v-if="signed && sheet.packetKey" variant="primary" icon="export" :loading="saving" @click="emit('export')">Export the form</PButton>
     <PButton v-else :variant="signed ? 'secondary' : 'primary'" icon="check" :disabled="sheet.missing.length > 0" @click="emit('sign')">{{ signed ? 'Your signature' : sheet.approval ? 'Sign again' : 'Sign the review' }}</PButton>
     <p v-if="missingNames.length" class="missing" role="status">
