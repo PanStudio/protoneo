@@ -109,7 +109,7 @@ onMounted(load)
         <tbody>
           <tr v-for="j in rows" :key="j.jobId" class="is-link" @click="router.push({ name: 'review-job', params: { jobId: j.jobId } })">
             <td data-label="Paper" class="title">
-              <RouterLink :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink>
+              <RouterLink class="pn-source-title" :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink>
             </td>
             <td data-label="Panel decisions">
               <POwn v-if="j.decisions.length" by="panel" label="Panel decisions" inline><span class="cells">
