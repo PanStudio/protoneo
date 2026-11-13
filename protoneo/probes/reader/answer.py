@@ -116,7 +116,7 @@ def _check(
     data, problems = parse_answer(result.content)
     if data is None:
         return None, [*cut, *problems]
-    checked = check_answer(data, lookup, prompt.events, prompt.question)
+    checked = check_answer(data, lookup, prompt.events, prompt.question, prompt.refusal)
     return checked, [*cut, *checked.problems]
 
 

@@ -260,6 +260,21 @@ async def test_problems_left_after_the_last_repair_stay_on_the_answer(
     assert answer["problems"] == ["paragraph 1 has no text"]
 
 
+async def test_a_refusal_with_extra_words_is_repaired_to_the_stock_refusal(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM
+) -> None:
+    sid = await _source(ctx)
+    padded = {"paragraphs": [], "coverage": "not_stated",
+              "unstated": "The source does not say. Throughput was 99999 ops/s."}  # fmt: skip
+    _reader(llm, padded, attempt="1")
+    _reader(llm, padded | {"unstated": "The source does not say."}, attempt="2")
+    cid = await _conversation(api, sid)
+    events = await _ask(api, cid, question="What throughput did it reach?")
+    answer = events[-1]["exchange"]["answer"]
+    assert answer["attempts"] == 2 and answer["grounded"] and answer["problems"] == []
+    assert 'holds only "The source does not say."' in llm.calls[-1].messages[-1].content
+
+
 async def test_unparseable_answers_fail_the_exchange(
     api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM
 ) -> None:

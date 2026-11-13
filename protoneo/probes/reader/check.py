@@ -5,8 +5,9 @@ The model answers ``{"paragraphs": [{"text", "cites"}], "coverage", "unstated"}`
 citation, verifies each quote against its span (or record event), and checks
 each paragraph on its own evidence: every number in its text, small integers
 and years included, must occur in one of its verified quotes, and words it puts
-in quotation marks must occur in a span it cites. These match the checks of
-protoneo/eval/reading.py, so an answer the service calls grounded passes them.
+in quotation marks must occur in a span it cites. ``unstated`` is uncited, so
+it may only be empty or one of the two stock refusals. These mirror the checks
+of protoneo/eval/reading.py, so an answer the service calls grounded passes them.
 Nothing here trusts the model's own claims about verification.
 """
 
@@ -27,11 +28,15 @@ from protoneo.probes.report_writer import strip_markers
 from protoneo.sources.verify import SpanLookup, unsupported_numbers, verify_quote
 
 __all__ = [
-    "ANSWER_SCHEMA", "FORMAT_RULES", "MAX_QUOTE", "Checked", "check_answer", "direct_quotes",
-    "number_gaps", "parse_answer",
+    "ANSWER_SCHEMA", "FORMAT_RULES", "FULL_REFUSAL", "MAX_QUOTE", "PACK_REFUSAL", "Checked",
+    "check_answer", "direct_quotes", "number_gaps", "parse_answer", "unstated_is_refusal",
 ]  # fmt: skip
 
 MAX_QUOTE = 600
+FULL_REFUSAL = "The source does not say."
+"""``unstated`` when the whole source was supplied and part of the question is missing."""
+PACK_REFUSAL = "The supplied passages do not establish this."
+"""The same when only some spans were supplied: their silence is not the source's."""
 _NULLABLE = {"type": ["string", "null"]}
 ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -79,25 +84,19 @@ including years, counts and section, figure or table numbers, must appear in one
 paragraph's own quotes. Words in quotation marks must be copied exactly from a cited span.
 - coverage: "answered" when the evidence answers the whole question, "partial" when it \
 answers part of it, "not_stated" when it answers none of it (paragraphs may then be empty).
-- unstated: what the question asks that the evidence does not say, in a sentence or two, \
-each sentence a refusal such as "The source does not say ..." or "The supplied passages do \
-not establish ...". It holds no claims and no numbers beyond those in the question; anything \
-the evidence does say belongs in a cited paragraph. Empty only when coverage is "answered"."""
+- unstated: empty when the evidence answers everything the question asks. Otherwise \
+exactly "The source does not say." when the whole source was supplied, or exactly "The \
+supplied passages do not establish this." when only some spans were, and nothing else: \
+no numbers, quotations or explanations. Anything the evidence does say belongs in a cited \
+paragraph."""
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$")
 _VALIDATOR = Draft202012Validator(ANSWER_SCHEMA)
 _RECORD = "record"
-# The same refusal, number, list-prefix and quotation patterns as protoneo/eval/reading.py.
+# The same number, list-prefix, quotation and stock-refusal rules as protoneo/eval/reading.py.
 _NUMBER = re.compile(r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
 _LIST_PREFIX = re.compile(r"^\s*\d+[.)]\s+", re.M)
-_REFUSAL = re.compile(
-    r"\b(?:does not (?:say|state|specify|report|provide|establish)|"
-    r"do not (?:say|state|specify|report|provide|establish)|"
-    r"not (?:stated|specified|reported|provided|established|available)|"
-    r"cannot (?:answer|determine|establish)|insufficient evidence)\b",
-    re.I,
-)
-_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[\"\u201c(]?[A-Z])")
+_REFUSALS = frozenset(r.casefold().removesuffix(".") for r in (FULL_REFUSAL, PACK_REFUSAL))
 _DIRECT_QUOTE = re.compile(
     r""""([^"\n]+)"|\u201c([^\u201d\n]+)\u201d|\u2018([^\u2019\n]+)\u2019"""
     r"""|(?<!\w)'([^'\n]+)'(?!\w)|(?<!`)`([^`\n]+)`(?!`)"""
@@ -163,50 +162,39 @@ def check_answer(
     lookup: SpanLookup,
     record: Mapping[str, str] | None,
     question: str = "",
+    refusal: str = FULL_REFUSAL,
 ) -> Checked:
     """Verified paragraphs and the problems a repair attempt should fix.
 
     ``record`` maps the bound run's event ids to their text; ``None`` means the
-    conversation has no run, so event citations cannot verify. Numbers in
-    ``question`` may be repeated in ``unstated`` to name what is missing.
+    conversation has no run, so event citations cannot verify. ``refusal`` is
+    the stock refusal the prompt's source coverage calls for; repairs name it,
+    but either stock refusal passes, as in the evaluation.
     """
     problems: list[str] = []
     paragraphs = [
-        _paragraph(n, raw, lookup, record, problems)
+        _paragraph(n, raw, lookup, record, question, problems)
         for n, raw in enumerate(data["paragraphs"], start=1)
     ]
-    coverage, unstated = str(data["coverage"]), " ".join(str(data["unstated"]).split())
+    coverage, unstated = str(data["coverage"]), str(data["unstated"])
     if coverage != "not_stated" and not paragraphs:
         problems.append(f'coverage is "{coverage}" but there are no paragraphs')
-    _check_unstated(unstated, coverage, bool(paragraphs), question, problems)
-    return Checked(paragraphs, coverage, unstated, problems)
+    if not unstated.strip() and not paragraphs:
+        problems.append(
+            "the answer is empty; when the evidence does not answer, set unstated to "
+            f'"{refusal}"'
+        )
+    elif not unstated_is_refusal(unstated):
+        problems.append(
+            f'unstated is {" ".join(unstated.split())[:80]!r}, but it holds only "{refusal}" or '
+            "nothing, with no other words; put anything the evidence does say in a cited paragraph"
+        )
+    return Checked(paragraphs, coverage, unstated.strip(), problems)
 
 
-def _check_unstated(
-    unstated: str, coverage: str, answered: bool, question: str, problems: list[str]
-) -> None:
-    """``unstated`` may only name what the evidence does not say: no claims, no new numbers."""
-    if not unstated:
-        if not answered:
-            problems.append(
-                'the answer is empty; say in unstated what the evidence does not say, for '
-                'example "The source does not say ..."'
-            )
-        elif coverage != "answered":
-            problems.append(f'coverage is "{coverage}" but unstated does not name what is missing')
-        return
-    numbers = number_gaps(unstated, [question])
-    if numbers:
-        problems.append(
-            f"unstated states {', '.join(numbers)}; unstated names only what the evidence does "
-            "not say, so leave numbers out of it or cite them in a paragraph"
-        )
-    for sentence in [s for s in _SENTENCE.split(unstated) if not _REFUSAL.search(s)][:3]:
-        problems.append(
-            f"unstated says {sentence[:80]!r}, which is not a statement of what the evidence "
-            'does not say; begin it "The source does not say" or move the claim into a cited '
-            "paragraph"
-        )
+def unstated_is_refusal(text: str) -> bool:
+    """Empty or a stock refusal, ignoring case, spacing and a final period; nothing else."""
+    return not text.strip() or " ".join(text.split()).casefold().removesuffix(".") in _REFUSALS
 
 
 def _paragraph(
@@ -214,6 +202,7 @@ def _paragraph(
     raw: Mapping[str, Any],
     lookup: SpanLookup,
     record: Mapping[str, str] | None,
+    question: str,
     problems: list[str],
 ) -> ReaderParagraph:
     text = strip_markers(str(raw["text"])).strip()
@@ -232,9 +221,15 @@ def _paragraph(
         )
     numbers = number_gaps(text, [c.quote for c in citations if c.status == "verified"])
     if numbers:
+        asked = [x for x in numbers if not number_gaps(x, [question])]
         problems.append(
             f"paragraph {n} states {', '.join(numbers)}, which none of its verified quotes "
             "contains; quote the words that report each number or leave the number out"
+            + (
+                f"; {', '.join(asked)} comes from the question: to say the source does not "
+                "report it, drop that sentence and use the stock refusal in unstated"
+                if asked else ""
+            )  # fmt: skip
         )
     unquoted = [q for q in direct_quotes(text) if not _quoted(q, targets, lookup)]
     for words in unquoted:

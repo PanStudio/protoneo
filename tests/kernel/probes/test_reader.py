@@ -10,7 +10,13 @@ import pytest
 from protoneo.core.reading import Anchor
 from protoneo.core.spec import Span
 from protoneo.eval.reading import ReadingCase, ReadingSample, score_answer
-from protoneo.probes.reader.check import Checked, check_answer, parse_answer
+from protoneo.probes.reader.check import (
+    FULL_REFUSAL,
+    PACK_REFUSAL,
+    Checked,
+    check_answer,
+    parse_answer,
+)
 from protoneo.probes.reader.prompt import load_rules, named_spans, question_text
 from protoneo.probes.reader.stream import ParagraphStream
 from protoneo.sources.verify import SpanLookup
@@ -140,17 +146,53 @@ def _refusal(unstated: str, question: str = "What is the latency on 16 nodes?") 
     return check_answer(data, SpanLookup(SPANS), None, question)
 
 
-def test_unstated_holds_only_refusals() -> None:
-    clean = _refusal("The source does not say the latency on 16 nodes.")
-    assert clean.grounded and clean.problems == []
-    padded = _refusal(
-        "The source does not say the latency on 16 nodes. Throughput was 99999 ops/s."
-    )
-    assert not padded.grounded
-    joined = "\n".join(padded.problems)
-    assert "unstated states 99999" in joined and "'Throughput was 99999 ops/s.'" in joined
-    claim = _refusal("The source does not say. The system is clearly the fastest available.")
-    assert not claim.grounded
+@pytest.mark.parametrize(
+    ("unstated", "passes"),
+    [
+        ("", True),
+        ("The source does not say.", True),
+        ("  the SOURCE does not\n say ", True),
+        ("The supplied passages do not establish this", True),
+        ("The supplied passages do not establish this..", False),
+        ("The source does not say the latency on 16 nodes.", False),
+        ("The source does not say. Throughput was 99999 ops/s.", False),
+        ("The source does not say whether 412 holds on 16 nodes.", False),
+        ("The system is clearly the fastest available.", False),
+    ],
+)  # fmt: skip
+def test_unstated_matches_the_reading_evaluation(unstated: str, passes: bool) -> None:
+    quote = "Throughput rose to 412 operations per second on eight nodes."
+    cited = {"text": quote, "cites": [{"span_id": "s:1", "event_id": None, "quote": quote}]}
+    data = {"paragraphs": [cited], "coverage": "partial", "unstated": unstated}
+    checked = check_answer(data, SpanLookup(SPANS), None, "What is the latency on 16 nodes?")
+    assert checked.grounded is passes, checked.problems
+    sample = ReadingSample(
+        text=quote, citations=checked.paragraphs[0].citations, paragraphs=checked.paragraphs,
+        unstated=unstated, refused=False, latency_ms=0.0, first_token_ms=None,
+    )  # fmt: skip
+    case = ReadingCase(case_id="c", question="q", expectation="answer")
+    score = score_answer(case, sample, SPANS)
+    assert score.passed is passes, score.failures
+
+
+def test_a_refusal_holds_only_a_stock_sentence_and_repairs_name_the_right_one() -> None:
+    assert _refusal(FULL_REFUSAL).grounded and _refusal(PACK_REFUSAL).grounded
+    data = {"paragraphs": [], "coverage": "not_stated", "unstated": "Not reported for 16 nodes."}
+    [problem] = check_answer(data, SpanLookup(SPANS), None, refusal=PACK_REFUSAL).problems
+    assert f'holds only "{PACK_REFUSAL}"' in problem
+
+
+def test_a_refusal_paragraph_repeating_the_question_number_is_pointed_to_unstated() -> None:
+    cited = {"text": "The source reports nothing on 16 nodes.",
+             "cites": [{"span_id": "s:3", "event_id": None,
+                        "quote": "Figure 2 shows the scaling trend."}]}  # fmt: skip
+    checked = check_answer(
+        {"paragraphs": [cited], "coverage": "not_stated",
+         "unstated": FULL_REFUSAL},
+        SpanLookup(SPANS), None, "What is the latency on 16 nodes?",
+    )  # fmt: skip
+    assert not checked.grounded
+    assert "16 comes from the question" in checked.problems[0]
 
 
 def test_an_empty_refusal_is_not_grounded() -> None:

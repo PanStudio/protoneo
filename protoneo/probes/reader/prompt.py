@@ -26,7 +26,7 @@ from protoneo.core.spec import Span
 from protoneo.llm.lineup import ModelBinding
 from protoneo.llm.types import ChatMessage
 from protoneo.participants.source_mode import SourcePlan, choose_source_mode
-from protoneo.probes.reader.check import ANSWER_SCHEMA, FORMAT_RULES
+from protoneo.probes.reader.check import ANSWER_SCHEMA, FORMAT_RULES, FULL_REFUSAL, PACK_REFUSAL
 from protoneo.probes.reader.record import Record, render_record
 from protoneo.sources.render import estimate_tokens, span_marker
 
@@ -69,6 +69,8 @@ class Prompt:
     events: dict[str, str] | None
     """Event ids the reader may cite, with their text; ``None`` without a record."""
     question: str = ""
+    refusal: str = FULL_REFUSAL
+    """The stock refusal for this prompt's source coverage."""
 
 
 def build_prompt(
@@ -117,6 +119,7 @@ def build_prompt(
     return Prompt(
         messages, coverage, rendered.coverage if rendered else None,
         rendered.events if rendered else None, question,
+        FULL_REFUSAL if plan.mode == "full" else PACK_REFUSAL,
     )  # fmt: skip
 
 

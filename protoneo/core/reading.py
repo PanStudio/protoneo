@@ -101,11 +101,13 @@ class ReaderAnswer(_Model):
     """The reader's final answer after verification.
 
     ``coverage`` is the reader's own claim: the source answers the question,
-    answers part of it, or does not say. ``unstated`` names what the source
-    does not say, and holds only refusals: no claims and no numbers beyond the
-    question's. ``problems`` lists what the checks still found wrong in the kept
-    attempt after the last repair, such as an ungrounded paragraph, a claim in
-    ``unstated``, an empty answer or a reply cut off at the token limit.
+    answers part of it, or does not say. ``unstated`` is empty or one stock
+    refusal: "The source does not say." when the reader saw the whole source,
+    "The supplied passages do not establish this." when it saw only some spans;
+    any other text there is a problem. ``problems`` lists what the checks still
+    found wrong in the kept attempt after the last repair, such as an ungrounded
+    paragraph, a claim in ``unstated``, an empty answer or a reply cut off at the
+    token limit.
     ``grounded`` holds when ``problems`` is empty and every paragraph is grounded.
     ``attempts`` counts model calls; a second attempt means the first failed
     verification and was repaired. ``source_coverage`` states how much of the
