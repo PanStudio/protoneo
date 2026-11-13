@@ -94,12 +94,12 @@ const compact = computed(() => props.rail === true)
         type="button"
         class="item jump"
         :title="compact ? 'Jump to… (Ctrl+K)' : undefined"
-        aria-label="Open command palette"
+        :aria-label="compact ? 'Jump to… (command palette)' : undefined"
         @click="$emit('openPalette')"
       >
         <PIcon name="search" />
         <span class="name">Jump to…</span>
-        <kbd v-if="!compact" class="jump-kbd">⌘K</kbd>
+        <kbd v-if="!compact" class="jump-kbd" aria-hidden="true">⌘K</kbd>
       </button>
     </div>
 

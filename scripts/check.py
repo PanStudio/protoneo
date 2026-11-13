@@ -47,6 +47,8 @@ def main() -> None:
             ["uv", "run", "--locked", "scripts/ui.py", "install"],
             ["uv", "run", "--locked", "scripts/gen_api.py", "--check"],
             ["uv", "run", "--locked", "scripts/ui.py", "check"],
+            ["uv", "run", "--locked", "scripts/ui.py", "build"],
+            ["uv", "run", "--locked", "scripts/check_bundles.py"],
         ]
     for command in commands:
         print("+", " ".join(command), flush=True)

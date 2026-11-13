@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Accessible modal dialog on reka-ui + motion-v under a 2px ink rule.
 // Keeps the exact props, emits, and slots of PDialog.
-import { Motion, useReducedMotion } from 'motion-v'
+import { animateMini, useReducedMotion } from 'motion-v'
 import {
   DialogClose,
   DialogContent,
@@ -11,6 +11,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
+import { nextTick, ref, watch } from 'vue'
 import PButton from './PButton.vue'
 
 withDefaults(
@@ -30,6 +31,19 @@ withDefaults(
 defineEmits<{ confirm: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 const reduced = useReducedMotion()
+const cardEl = ref<HTMLElement | null>(null)
+
+watch(open, async (isOpen) => {
+  if (!isOpen || reduced.value) return
+  await nextTick()
+  if (cardEl.value && typeof cardEl.value.animate === 'function') {
+    animateMini(
+      cardEl.value,
+      { opacity: [0, 1], transform: ['translateY(6px)', 'translateY(0px)'] },
+      { duration: 0.18, ease: [0.2, 0, 0, 1] },
+    )
+  }
+})
 </script>
 
 <template>
@@ -43,12 +57,7 @@ const reduced = useReducedMotion()
         @pointer-down-outside="!dismissible && $event.preventDefault()"
         @interact-outside="!dismissible && $event.preventDefault()"
       >
-        <Motion
-          class="pn-dialog"
-          :initial="reduced ? { opacity: 1 } : { opacity: 0, y: 6 }"
-          :animate="{ opacity: 1, y: 0 }"
-          :transition="{ duration: reduced ? 0 : 0.18, ease: [0.2, 0, 0, 1] }"
-        >
+        <div ref="cardEl" class="pn-dialog">
           <header class="head">
             <DialogTitle class="title">{{ title }}</DialogTitle>
             <DialogClose v-if="dismissible" as-child>
@@ -69,7 +78,7 @@ const reduced = useReducedMotion()
               @click="$emit('confirm')"
             >{{ primary }}</PButton>
           </footer>
-        </Motion>
+        </div>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>

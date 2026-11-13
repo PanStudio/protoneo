@@ -73,7 +73,7 @@ defineExpose({ reveal })
 </script>
 
 <template>
-  <div ref="scroller" class="text" @scroll.passive="onScroll">
+  <div ref="scroller" class="text" tabindex="0" role="region" aria-label="Document text" @scroll.passive="onScroll">
     <LatexSource v-if="mode === 'latex'" :files="files" :spans="spans" :marks="markMap" @span-click="onSpan" />
     <MarkdownSource v-else :text="markdown" :spans="spans" :marks="markMap" @span-click="onSpan" />
   </div>

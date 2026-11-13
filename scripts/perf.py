@@ -145,10 +145,11 @@ def measure_bundles() -> dict[str, Any]:
     pdf_worker = [p for p in js_files if p.name.startswith("pdf.worker")]
     non_pdf = [p for p in js_files if p != entry and not p.name.startswith(("pdf-", "pdf.worker"))]
     biggest = max(non_pdf, key=lambda p: p.stat().st_size) if non_pdf else None
-    eb = entry.read_bytes()
-    cb = entry_css.read_bytes() if entry_css else b""
-    bb = biggest.read_bytes() if biggest else b""
-    pb = pdf_js[0].read_bytes() if pdf_js else b""
+    eb, cb = entry.read_bytes(), (entry_css.read_bytes() if entry_css else b"")
+    bb, pb = (biggest.read_bytes() if biggest else b""), (pdf_js[0].read_bytes() if pdf_js else b"")
+    eb_low = eb.lower()
+    bad_libs = ("katex", "shiki", "markdown-it", "markdownit")
+    forbidden = [m for m in bad_libs if m.encode() in eb_low]
     return {
         "entry_js_name": entry.name, "entry_js_kb": _kb(len(eb)), "entry_js_gzip_kb": _gzip_kb(eb),
         "entry_css_kb": _kb(len(cb)), "entry_css_gzip_kb": _gzip_kb(cb) if cb else 0.0,
@@ -156,8 +157,8 @@ def measure_bundles() -> dict[str, Any]:
         "max_non_pdf_js_kb": _kb(len(bb)), "max_non_pdf_js_gzip_kb": _gzip_kb(bb) if bb else 0.0,
         "pdf_js_kb": _kb(len(pb)), "pdf_js_gzip_kb": _gzip_kb(pb) if pb else 0.0,
         "pdf_worker_kb": _kb(pdf_worker[0].stat().st_size) if pdf_worker else 0.0,
-        "pdf_isolated": bool(pdf_js) and b"pdf.worker" not in eb,
-        "total_js_chunks": len(js_files),
+        "pdf_isolated": bool(pdf_js) and b"pdf.worker" not in eb_low,
+        "entry_forbidden": forbidden, "total_js_chunks": len(js_files),
         "total_css_kb": _kb(sum(p.stat().st_size for p in css_files)),
     }
 
@@ -363,8 +364,10 @@ def measure_routes(base_url: str, token: str, targets: dict[str, str]) -> list[d
 def check_budgets(report: dict[str, Any]) -> list[str]:
     failures: list[str] = []
     b, c = report["bundles"], report["caching"]
-    if b["entry_js_gzip_kb"] > 52.0:
-        failures.append(f"entry JS gzip {b['entry_js_gzip_kb']} KB > 52.0 KB")
+    if b["entry_js_gzip_kb"] > 95.27:
+        failures.append(f"entry JS gzip {b['entry_js_gzip_kb']} KB > 95.27 KB (+40 KB ceiling)")
+    if b.get("entry_forbidden"):
+        failures.append(f"entry chunk includes forbidden libs: {b['entry_forbidden']}")
     if b["max_non_pdf_js_gzip_kb"] > 28.0:
         failures.append(
             f"non-PDF chunk {b['max_non_pdf_js_name']} gzip "

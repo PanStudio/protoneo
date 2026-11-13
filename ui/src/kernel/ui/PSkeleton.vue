@@ -3,7 +3,7 @@ withDefaults(defineProps<{ lines?: number; height?: string }>(), { lines: 3, hei
 </script>
 
 <template>
-  <div class="pn-skeleton" aria-busy="true" aria-label="Loading">
+  <div class="pn-skeleton" role="status" aria-busy="true" aria-label="Loading">
     <div v-if="height" class="bar" :style="{ height }" />
     <template v-else>
       <div v-for="i in lines" :key="i" class="bar" :style="{ width: i === lines ? '62%' : '100%' }" />

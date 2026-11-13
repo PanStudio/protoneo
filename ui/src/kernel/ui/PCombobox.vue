@@ -12,7 +12,7 @@ import {
   ComboboxRoot,
   ComboboxViewport,
 } from 'reka-ui'
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import PIcon from './PIcon.vue'
 
 export interface ComboboxOption {
@@ -42,6 +42,13 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ select: [item: ComboboxOption] }>()
 const query = defineModel<string>('query', { default: '' })
+const wrapEl = ref<HTMLElement | null>(null)
+const controlsId = ref<string | undefined>(undefined)
+
+onMounted(async () => {
+  await nextTick()
+  controlsId.value = wrapEl.value?.querySelector('[role="listbox"]')?.id || undefined
+})
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -74,46 +81,49 @@ function onPick(id: unknown): void {
 </script>
 
 <template>
-  <ComboboxRoot
-    :open="inline ? true : undefined"
-    :ignore-filter="true"
-    class="pn-combobox"
-    @update:model-value="onPick"
-  >
-    <ComboboxAnchor class="anchor">
-      <PIcon name="search" :size="16" class="search-icon" />
-      <ComboboxInput
-        :model-value="query"
-        class="input"
-        :placeholder="placeholder"
-        :aria-label="label"
-        auto-focus
-        @input="query = ($event.target as HTMLInputElement).value"
-      />
-    </ComboboxAnchor>
-    <ComboboxContent :inline="inline" :dismissable="!inline" class="content">
-      <ComboboxViewport class="viewport">
-        <ComboboxEmpty class="empty pn-muted">{{ emptyText }}</ComboboxEmpty>
-        <ComboboxGroup v-for="g in grouped" :key="g.group" class="group">
-          <ComboboxLabel v-if="g.group" class="pn-label group-label">{{ g.group }}</ComboboxLabel>
-          <ComboboxItem
-            v-for="item in g.entries"
-            :key="item.id"
-            :value="item.id"
-            class="option"
-            @select.prevent="emit('select', item)"
-          >
-            <PIcon v-if="item.icon" :name="item.icon" :size="15" class="opt-icon" />
-            <span class="opt-main">
-              <span class="opt-label">{{ item.label }}</span>
-              <span v-if="item.detail" class="opt-detail pn-faint">{{ item.detail }}</span>
-            </span>
-            <kbd v-if="item.shortcut" class="opt-key">{{ item.shortcut }}</kbd>
-          </ComboboxItem>
-        </ComboboxGroup>
-      </ComboboxViewport>
-    </ComboboxContent>
-  </ComboboxRoot>
+  <div ref="wrapEl" class="pn-combobox-host">
+    <ComboboxRoot
+      :open="inline ? true : undefined"
+      :ignore-filter="true"
+      class="pn-combobox"
+      @update:model-value="onPick"
+    >
+      <ComboboxAnchor class="anchor">
+        <PIcon name="search" :size="16" class="search-icon" />
+        <ComboboxInput
+          :model-value="query"
+          class="input"
+          :placeholder="placeholder"
+          :aria-label="label"
+          :aria-controls="controlsId"
+          auto-focus
+          @input="query = ($event.target as HTMLInputElement).value"
+        />
+      </ComboboxAnchor>
+      <ComboboxContent :inline="inline" :dismissable="!inline" :aria-label="label" class="content">
+        <ComboboxViewport class="viewport">
+          <ComboboxEmpty class="empty pn-muted">{{ emptyText }}</ComboboxEmpty>
+          <ComboboxGroup v-for="g in grouped" :key="g.group" class="group">
+            <ComboboxLabel v-if="g.group" class="pn-label group-label">{{ g.group }}</ComboboxLabel>
+            <ComboboxItem
+              v-for="item in g.entries"
+              :key="item.id"
+              :value="item.id"
+              class="option"
+              @select.prevent="emit('select', item)"
+            >
+              <PIcon v-if="item.icon" :name="item.icon" :size="15" class="opt-icon" />
+              <span class="opt-main">
+                <span class="opt-label">{{ item.label }}</span>
+                <span v-if="item.detail" class="opt-detail pn-faint">{{ item.detail }}</span>
+              </span>
+              <kbd v-if="item.shortcut" class="opt-key">{{ item.shortcut }}</kbd>
+            </ComboboxItem>
+          </ComboboxGroup>
+        </ComboboxViewport>
+      </ComboboxContent>
+    </ComboboxRoot>
+  </div>
 </template>
 
 <style scoped>

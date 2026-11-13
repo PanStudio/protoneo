@@ -157,6 +157,7 @@ function onSelect(picked: ComboboxOption): void {
       label="Jump to a place, record, or action"
       placeholder="Search places, records, settings, or actions…"
       empty-text="Nothing matches that search"
+      @keydown.escape="commands.hide()"
       @select="onSelect"
     />
   </PDialog>
