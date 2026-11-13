@@ -130,6 +130,7 @@ watch(
 }
 
 .source {
+  --viewer-bg: var(--pn-surface);
   padding: 20px 24px 40px;
   background: var(--pn-surface);
   min-height: 100%;
