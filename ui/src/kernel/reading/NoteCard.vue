@@ -10,7 +10,7 @@ import ReadingText from './ReadingText.vue'
 import { problemText, type NotesStore } from './notes'
 import type { Note } from './types'
 
-const props = defineProps<{ note: Note; page: number | null; active: boolean; store: NotesStore; sendable?: boolean }>()
+const props = defineProps<{ note: Note; place: string | null; active: boolean; store: NotesStore; sendable?: boolean }>()
 const emit = defineEmits<{ span: [spanId: string]; send: [] }>()
 const noun = useSourceNoun()
 
@@ -23,7 +23,7 @@ const error = ref<string | null>(null)
 const anchored = computed(() => props.note.anchor.span_ids[0] ?? null)
 const edited = computed(() => props.note.updated_at !== props.note.created_at)
 const day = computed(() => new Date(props.note.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))
-const where = computed(() => [anchored.value ? (props.page === null ? 'here' : `p. ${props.page}`) : `whole ${noun()}`, day.value].join(' · '))
+const where = computed(() => [anchored.value ? (props.place ?? 'a passage') : `whole ${noun()}`, day.value].join(' · '))
 
 function edit(): void {
   draft.value = props.note.body

@@ -21,7 +21,8 @@ const props = defineProps<{
   passage: Passage | null
   /** Document order of spans, for sorting notes as they appear. */
   order: ReadonlyMap<string, number>
-  pageOf: (spanId: string) => number | null
+  /** Where a passage sits, as a note's card names it ("p. 6", or "s:042" for a source without pages). */
+  placeOf: (spanId: string) => string | null
   active: string | null
   /** The run the room was opened from; its chair can send a note into it. */
   runId?: string | null
@@ -104,7 +105,7 @@ function excerpt(quote: string): string {
     </header>
 
     <div v-if="composing" class="compose">
-      <POwn by="you" label="New note" :meta="anchor ? (anchor.page === null ? undefined : `p. ${anchor.page}`) : `whole ${noun()}`">
+      <POwn by="you" label="New note" :meta="anchor ? (placeOf(anchor.spanIds[0]!) ?? undefined) : `whole ${noun()}`">
         <p v-if="anchor?.quote" class="on"><POwn by="source" inline>{{ excerpt(anchor.quote) }}</POwn></p>
         <p v-else-if="anchor" class="on plain">On the passage in hand.</p>
         <p v-else class="on plain">On the whole {{ noun() }}. Select text first to note on a passage.</p>
@@ -132,7 +133,7 @@ function excerpt(quote: string): string {
         v-for="n in notes"
         :key="n.note_id"
         :note="n"
-        :page="n.anchor.span_ids[0] ? pageOf(n.anchor.span_ids[0]) : null"
+        :place="n.anchor.span_ids[0] ? placeOf(n.anchor.span_ids[0]) : null"
         :active="n.note_id === active"
         :store="store"
         :sendable="!!runId"

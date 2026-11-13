@@ -91,7 +91,9 @@ let lastObject = -1
 const { width, layout } = useSurfaceLayout(root)
 // The page keeps a comfortable size; the margin opens only when there is room beside it.
 const docWidth = computed(() => (alone.value || layout.value === 'tabs' || layout.value === 'stacked' ? width.value : width.value - (layout.value === 'wide' ? 680 : 420)))
-const margin = computed(() => (notesOn.value && notes.value.notes.length > 0 && store.value.mode === 'pdf' && docWidth.value >= 980 ? MARGIN : 0))
+// Only a note whose passage has a box on a page can sit in the margin; the rest live in the Notes tab.
+const placeable = computed(() => notes.value.notes.some((n) => !!spanById.value.get(n.anchor.span_ids[0] ?? '')?.locator.bbox))
+const margin = computed(() => (notesOn.value && placeable.value && store.value.mode === 'pdf' && docWidth.value >= 980 ? MARGIN : 0))
 
 const layers = computed<SourceLayer[]>(() => [...props.layers, { id: NOTES_LAYER, label: 'Your notes', on: notesOn.value, count: notes.value.notes.length }])
 const marks = computed(() => (margin.value ? props.marks : [...props.marks, ...noteMarks(notes.value.notes)]))
@@ -100,6 +102,8 @@ const spanById = computed(() => new Map(store.value.spans.map((s) => [s.spanId, 
 const order = computed(() => new Map(store.value.spans.map((s, i) => [s.spanId, i])))
 const pageOf = (spanId: string) => spanById.value.get(spanId)?.locator.page ?? null
 const spanInfo = (id: string, s = spanById.value.get(id)) => (s ? { page: s.locator.page, label: `s:${String(s.seq).padStart(3, '0')}` } : null)
+/** Where a note sits, in the words its card shows: the page, or the span's own label where there are no pages. */
+const placeOf = (id: string, s = spanInfo(id)) => (s ? (s.page === null ? s.label : `p. ${s.page}`) : null)
 
 const rowLabel = computed(() => noun().replace(/^./, (c) => c.toUpperCase()))
 const tabList = computed(() => [
@@ -306,7 +310,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
           :store="notes"
           :passage="passage"
           :order="order"
-          :page-of="pageOf"
+          :place-of="placeOf"
           :run-id="runId"
           @span="(id) => surface?.reveal(id)"
         />
@@ -370,6 +374,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
 @container surface (max-width: 639px) {
   .find {
     flex: 1 1 auto;
+    min-width: 0;
   }
 
   .keyed {
