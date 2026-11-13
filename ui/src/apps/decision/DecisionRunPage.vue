@@ -2,7 +2,7 @@
 // One decision: the route (the panel's phases, then the record and your
 // choice) with your move beside it, over the view of the leg you are on: the
 // live deliberation (the kernel run console) or the decision record.
-import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, toRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { provideRecord } from '../../kernel/record/context'
 import type { CitationSelection, LedgerCitation } from '../../kernel/run/adapters'
@@ -15,7 +15,7 @@ import type { RouteLeg } from '../../kernel/ui/PRoute.vue'
 import type { Stage } from '../../kernel/ui/PStageRail.vue'
 import AdrReport from './AdrReport.vue'
 import { CHOICE, optionLabels } from './api'
-import { choiceOf } from './choice'
+import { useDecisionStore } from './store'
 import DecisionRoute, { type DecisionMove } from './DecisionRoute.vue'
 import { useAdrRecord } from './record'
 import { panelStages } from './stages'
@@ -43,7 +43,9 @@ const finished = computed(() => status.value === 'completed')
 const words = computed(() => runWords(status.value, s.value.run?.error, s.value.run?.stopReason))
 const stopped = computed<string | null>(() => (status.value === 'failed' || status.value === 'cancelled' ? (words.value.sentence ?? s.value.run?.error ?? words.value.label ?? null) : null))
 const record = reactive(useAdrRecord(toRef(props, 'runId'), finished))
-const choice = computed(() => choiceOf(props.runId))
+const decisions = useDecisionStore()
+const choice = computed(() => decisions.choiceOf(props.runId))
+onMounted(() => void decisions.loadChoices())
 
 const panel = computed(() => panelStages(s.value.run?.protocolPhases ?? [], s.value.steps.flatMap((step) => step.turns), status.value ?? ''))
 const recordStages = computed<Stage[]>(() => {
@@ -98,7 +100,7 @@ const move = computed<DecisionMove>(() => {
     const why = proposed.value ? `The panel proposes ${named(proposed.value)}. The decision is yours.` : 'The panel has proposed. The decision is yours.'
     return { state: 'waiting', title: 'Choose the option', why, step: stepOf('waiting'), go: { id: 'choose', label: 'Choose the option' } }
   }
-  return { state: 'done', title: `You chose ${named(choice.value.option)}`, why: 'Kept in this browser. Export the record to file it beside the ADR.', step: null, go: null }
+  return { state: 'done', title: `You chose ${named(choice.value.option)}`, why: 'Saved with the run. Export the record to file it beside the ADR.', step: null, go: null }
 })
 
 const view = ref<InstanceType<typeof AdrReport> | null>(null)

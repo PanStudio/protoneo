@@ -14,8 +14,8 @@ import PStatus from '../../kernel/ui/PStatus.vue'
 import PTally, { type TallyItem } from '../../kernel/ui/PTally.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
 import { formatWhen } from '../../kernel/ui/status'
-import { plural, sessionProgress, type SessionLane, type SessionProgress } from './progress'
-import { useWriteStore, type WriteSession } from './store'
+import { plural, sessionStanding, type SessionLane, type SessionStanding } from './progress'
+import { useWriteStore, type WriteSessionSummary } from './store'
 
 const write = useWriteStore()
 const route = useRoute()
@@ -27,29 +27,23 @@ const LANES: { id: SessionLane; label: string; tone: TallyItem['tone'] }[] = [
 ]
 
 interface Row {
-  s: WriteSession
-  p: SessionProgress | null
+  s: WriteSessionSummary
+  p: SessionStanding
 }
 
-const rows = computed<Row[]>(() =>
-  write.sessions.map((s) => {
-    const turns = write.overview[s.session_id]
-    return { s, p: turns ? sessionProgress(turns) : null }
-  }),
-)
-const counted = computed(() => write.sessions.length > 0 && rows.value.every((r) => r.p))
+const rows = computed<Row[]>(() => write.sessions.map((s) => ({ s, p: sessionStanding(s) })))
 const show = computed(() => (typeof route.query.show === 'string' && LANES.some((l) => l.id === route.query.show) ? (route.query.show as SessionLane) : null))
-const shown = computed(() => (show.value ? rows.value.filter((r) => r.p?.lane === show.value) : rows.value))
+const shown = computed(() => (show.value ? rows.value.filter((r) => r.p.lane === show.value) : rows.value))
 const yours = computed(() =>
   rows.value
-    .filter((r) => r.p?.lane === 'yours')
-    .sort((a, b) => (b.p!.waiting.length > 0 ? 1 : 0) - (a.p!.waiting.length > 0 ? 1 : 0) || a.s.updated_at.localeCompare(b.s.updated_at)),
+    .filter((r) => r.p.lane === 'yours')
+    .sort((a, b) => (b.p.waiting > 0 ? 1 : 0) - (a.p.waiting > 0 ? 1 : 0) || a.s.updated_at.localeCompare(b.s.updated_at)),
 )
 
 const tally = computed<TallyItem[]>(() => [
   ...LANES.map((l) => ({
     id: l.id,
-    value: counted.value ? rows.value.filter((r) => r.p?.lane === l.id).length : null,
+    value: rows.value.filter((r) => r.p.lane === l.id).length,
     label: l.label,
     tone: l.tone,
     to: { query: { ...route.query, show: show.value === l.id ? undefined : l.id } },
@@ -58,31 +52,28 @@ const tally = computed<TallyItem[]>(() => [
   { id: 'all', value: write.sessions.length, label: 'All sessions', to: { query: { ...route.query, show: undefined } }, active: !show.value },
 ])
 
-const to = (s: WriteSession) => ({ name: 'write-session', params: { sessionId: s.session_id } })
+const to = (s: WriteSessionSummary) => ({ name: 'write-session', params: { sessionId: s.session_id } })
 
 /** What waits on you in a session, as the row's state and its verb. */
-function ask(p: SessionProgress): { say: string; verb: string } {
-  if (p.waiting.length) return { say: `${plural(p.waiting.length, 'edit')} ${p.waiting.length === 1 ? 'waits' : 'wait'} for you`, verb: 'Review edits' }
+function ask(p: SessionStanding): { say: string; verb: string } {
+  if (p.waiting) return { say: `${plural(p.waiting, 'edit')} ${p.waiting === 1 ? 'waits' : 'wait'} for you`, verb: 'Review edits' }
   if (p.stopped) return { say: 'The writer stopped', verb: 'Ask again' }
   return { say: 'Waiting for your first instruction', verb: 'Ask for an edit' }
 }
 
 function lead(r: Row): string {
-  const p = r.p!
-  if (p.waiting.length) return `Review ${plural(p.waiting.length, 'proposed edit')} in ${r.s.active_file}`
+  const p = r.p
+  if (p.waiting) return `Review ${plural(p.waiting, 'proposed edit')} in ${r.s.active_file}`
   if (p.stopped) return `The writer stopped in ${r.s.active_file}`
   return `Ask for an edit in ${r.s.active_file}`
 }
 
-function doneWords(p: SessionProgress): string {
-  if (!p.edits.length) return 'No edit to review'
-  return p.edits.length === 1 ? 'The edit is reviewed' : `All ${p.edits.length} edits reviewed`
+function doneWords(p: SessionStanding): string {
+  if (!p.edits) return 'No edit to review'
+  return p.edits === 1 ? 'The edit is reviewed' : `All ${p.edits} edits reviewed`
 }
 
-onMounted(async () => {
-  await write.loadSessions()
-  await write.loadOverview()
-})
+onMounted(() => write.loadSessions())
 </script>
 
 <template>
@@ -103,11 +94,11 @@ onMounted(async () => {
     </PEmpty>
     <template v-else>
       <PDecision v-if="yours.length === 1" :title="lead(yours[0]!)" class="block">
-        <template v-if="yours[0]!.p!.stopped">{{ yours[0]!.p!.stopped.error || 'The last turn ended without an edit.' }}</template>
-        <template v-else-if="yours[0]!.p!.waiting.length">The writer changed the file in place. Keep each edit or set it aside.</template>
+        <template v-if="yours[0]!.p.stopped">{{ yours[0]!.p.stopped.error || 'The last turn ended without an edit.' }}</template>
+        <template v-else-if="yours[0]!.p.waiting">The writer changed the file in place. Keep each edit or set it aside.</template>
         <template v-else>The session has no instruction yet. Say what to change; the edits wait for you.</template>
         <template #primary>
-          <PButton variant="primary" icon-right="right" :to="to(yours[0]!.s)">{{ ask(yours[0]!.p!).verb }}</PButton>
+          <PButton variant="primary" icon-right="right" :to="to(yours[0]!.s)">{{ ask(yours[0]!.p).verb }}</PButton>
         </template>
       </PDecision>
       <PDecision v-else-if="yours.length" :title="`${yours.length} sessions wait on you`" class="block">
@@ -117,7 +108,7 @@ onMounted(async () => {
             <span class="pn-sign pn-sign--ink" aria-hidden="true" />
             <RouterLink class="name pn-source-title pn-cover" :to="to(r.s)">{{ r.s.active_file }}</RouterLink>
             <PIcon class="pn-chev" name="right" :size="16" />
-            <span class="when">{{ ask(r.p!).say }}</span>
+            <span class="when">{{ ask(r.p).say }}</span>
           </li>
         </ul>
       </PDecision>
@@ -130,29 +121,28 @@ onMounted(async () => {
           <template #actions><PButton size="sm" :to="{ query: { ...route.query, show: undefined } }">Show all sessions</PButton></template>
         </PEmpty>
         <ul v-else class="list">
-          <li v-for="r in shown" :key="r.s.session_id" :class="['pn-open-row', 'row', r.p ? `is-${r.p.lane}` : '']">
+          <li v-for="r in shown" :key="r.s.session_id" :class="['pn-open-row', 'row', `is-${r.p.lane}`]">
             <div class="say">
               <RouterLink class="name pn-source-title pn-cover" :to="to(r.s)">{{ r.s.active_file }}</RouterLink>
               <p class="facts">
                 <span class="pn-mono path" :title="r.s.workspace_path">{{ r.s.workspace_path }}</span>
                 <span>{{ r.s.origin_review_run_id ? 'From a review' : 'From your instructions' }}</span>
-                <span v-if="r.p?.total">{{ plural(r.p.edits.length, 'edit') }}</span>
+                <span v-if="r.p.total">{{ plural(r.p.edits, 'edit') }}</span>
                 <span>{{ formatWhen(r.s.updated_at) }}</span>
               </p>
             </div>
             <div class="state">
-              <span v-if="!r.p" class="pn-faint">Reading its turns</span>
-              <template v-else-if="r.p.lane === 'yours'">
-                <span :class="['yours', { stopped: r.p.stopped && !r.p.waiting.length }]">
-                  <span :class="['pn-sign', r.p.stopped && !r.p.waiting.length ? 'stop' : 'pn-sign--ink']" aria-hidden="true" />{{ ask(r.p).say }}
+              <template v-if="r.p.lane === 'yours'">
+                <span :class="['yours', { stopped: r.p.stopped && !r.p.waiting }]">
+                  <span :class="['pn-sign', r.p.stopped && !r.p.waiting ? 'stop' : 'pn-sign--ink']" aria-hidden="true" />{{ ask(r.p).say }}
                 </span>
-                <span v-if="r.p.stopped && !r.p.waiting.length && r.p.stopped.error" class="why">{{ r.p.stopped.error }}</span>
+                <span v-if="r.p.stopped && !r.p.waiting && r.p.stopped.error" class="why">{{ r.p.stopped.error }}</span>
                 <PWorking v-else-if="r.p.drafting" inline label="The writer drafts another" :since="r.p.drafting.created_at" />
               </template>
               <PWorking v-else-if="r.p.lane === 'work'" inline label="The writer is drafting" :since="r.p.drafting?.created_at ?? null" />
               <PStatus v-else status="completed" :label="doneWords(r.p)" />
             </div>
-            <PButton v-if="r.p" size="sm" :variant="r.p.lane === 'yours' ? 'secondary' : 'ghost'" :to="to(r.s)">
+            <PButton size="sm" :variant="r.p.lane === 'yours' ? 'secondary' : 'ghost'" :to="to(r.s)">
               {{ r.p.lane === 'yours' ? ask(r.p).verb : r.p.lane === 'work' ? 'Watch' : 'Open' }}
             </PButton>
             <PIcon class="pn-chev" name="right" :size="16" />

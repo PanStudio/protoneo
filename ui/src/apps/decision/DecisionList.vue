@@ -31,7 +31,7 @@ const LANES: { id: DecisionLane; label: string; tone: TallyItem['tone'] }[] = [
   { id: 'decided', label: 'Decided', tone: 'ok' },
   { id: 'stopped', label: 'Stopped', tone: 'bad' },
 ]
-const lane = decisionLane
+const lane = (r: RunInfo) => decisionLane(r, store.choiceOf(r.runId))
 const ask = decisionAsk
 
 const show = computed(() => (typeof route.query.show === 'string' && LANES.some((l) => l.id === route.query.show) ? (route.query.show as DecisionLane) : null))
@@ -117,7 +117,7 @@ function facts(r: RunInfo): string[] {
                 v-else-if="lane(r) === 'work'" inline :state="r.status === 'running' ? 'working' : 'queued'"
                 :label="r.status === 'running' ? 'The panel is deliberating' : 'Waiting for a machine'" :since="r.startedAt"
               />
-              <PStatus v-else-if="lane(r) === 'decided'" status="completed" :label="decisionChosen(r)" />
+              <PStatus v-else-if="lane(r) === 'decided'" status="completed" :label="decisionChosen(r, store.choiceOf(r.runId))" />
               <template v-else>
                 <PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
                 <span v-if="runWords(r.status, r.error, r.stopReason).sentence" class="why">{{ runWords(r.status, r.error, r.stopReason).sentence }}</span>

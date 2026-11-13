@@ -24,11 +24,12 @@ const HOLDERS: { id: DecisionLane; label: string }[] = [
   { id: 'decided', label: 'decided' },
   { id: 'stopped', label: 'stopped' },
 ]
-const held = computed(() => HOLDERS.map((h) => ({ ...h, n: store.runs.filter((r) => decisionLane(r) === h.id).length })))
+const lane = (r: RunInfo) => decisionLane(r, store.choiceOf(r.runId))
+const held = computed(() => HOLDERS.map((h) => ({ ...h, n: store.runs.filter((r) => lane(r) === h.id).length })))
 // Yours first, then the newest of the rest.
 const recent = computed(() => {
-  const yours = store.runs.filter((r) => decisionLane(r) === 'yours').sort(byUrgency)
-  return [...yours, ...store.runs.filter((r) => decisionLane(r) !== 'yours')].slice(0, 4)
+  const yours = store.runs.filter((r) => lane(r) === 'yours').sort(byUrgency)
+  return [...yours, ...store.runs.filter((r) => lane(r) !== 'yours')].slice(0, 4)
 })
 const to = (r: RunInfo) => `/decision/runs/${r.runId}`
 const count = computed(() => store.runs.length)
@@ -63,9 +64,9 @@ const count = computed(() => store.runs.length)
       <ul class="rows">
         <li v-for="r in recent" :key="r.runId" class="row pn-open-row">
           <RouterLink class="name pn-source-title pn-cover" :to="to(r)">{{ r.title || r.runId }}</RouterLink>
-          <span v-if="decisionLane(r) === 'yours'" class="yours">{{ decisionAsk(r).say }}</span>
-          <PWorking v-else-if="decisionLane(r) === 'work'" inline :state="r.status === 'running' ? 'working' : 'queued'" :label="r.status === 'running' ? 'The panel is arguing' : 'Waiting for a machine'" :since="r.startedAt" />
-          <span v-else-if="decisionLane(r) === 'decided'" class="done">{{ decisionChosen(r) }}</span>
+          <span v-if="lane(r) === 'yours'" class="yours">{{ decisionAsk(r).say }}</span>
+          <PWorking v-else-if="lane(r) === 'work'" inline :state="r.status === 'running' ? 'working' : 'queued'" :label="r.status === 'running' ? 'The panel is arguing' : 'Waiting for a machine'" :since="r.startedAt" />
+          <span v-else-if="lane(r) === 'decided'" class="done">{{ decisionChosen(r, store.choiceOf(r.runId)) }}</span>
           <PStatus v-else :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
           <PIcon class="pn-chev" name="right" :size="16" />
         </li>

@@ -4,6 +4,10 @@ import type { components } from '../../kernel/api/schema'
 import { useKernelServices } from '../../kernel/services'
 
 export type WriteSession = components['schemas']['Session']
+/** A listed session with where it stands: turn counts, the latest turn and any turn at work. */
+export type WriteSessionSummary = components['schemas']['SessionSummary']
+export type TurnBrief = components['schemas']['TurnBrief']
+export type Verdict = NonNullable<components['schemas']['SetVerdict']['verdict']>
 export type WriteTurn = components['schemas']['Turn']
 export type WriteEvent = components['schemas']['WriteEvent']
 export type Weakness = components['schemas']['Weakness']
@@ -25,7 +29,7 @@ function wait(ms: number): Promise<void> {
 
 export const useWriteStore = defineStore('app-write', () => {
   const { api } = useKernelServices()
-  const sessions = shallowRef<WriteSession[]>([])
+  const sessions = shallowRef<WriteSessionSummary[]>([])
   const session = shallowRef<WriteSession | null>(null)
   const turns = shallowRef<WriteTurn[]>([])
   const turn = shallowRef<WriteTurn | null>(null)
@@ -36,8 +40,8 @@ export const useWriteStore = defineStore('app-write', () => {
   const browseResult = shallowRef<BrowseResult | null>(null)
   const verifications = shallowRef<Verification[]>([])
   const reviewJobs = shallowRef<ReviewJob[]>([])
-  /** Each listed session's turns, so the list can say whose move it is. */
-  const overview = shallowRef<Readonly<Record<string, WriteTurn[]>>>({})
+  /** The turn whose verdict is being saved. */
+  const deciding = ref<string | null>(null)
   const loading = ref(false)
   const busy = ref(false)
   const following = ref(false)
@@ -61,26 +65,12 @@ export const useWriteStore = defineStore('app-write', () => {
     loading.value = true
     error.value = null
     try {
-      sessions.value = await api.get('/api/v1/apps/write/sessions')
+      sessions.value = await api.get('/api/v1/apps/write/sessions/summary')
     } catch (cause) {
       error.value = failure(cause)
     } finally {
       loading.value = false
     }
-  }
-
-  async function loadOverview(): Promise<void> {
-    const pairs = await Promise.all(
-      sessions.value.map(async (item) => {
-        try {
-          const history = await api.get('/api/v1/apps/write/sessions/{session_id}/turns', { path: { session_id: item.session_id } })
-          return [item.session_id, history] as const
-        } catch {
-          return null
-        }
-      }),
-    )
-    overview.value = Object.fromEntries(pairs.filter((pair) => pair !== null))
   }
 
   async function browse(path?: string): Promise<BrowseResult> {
@@ -100,7 +90,7 @@ export const useWriteStore = defineStore('app-write', () => {
           origin_review_run_id: runId || null,
         },
       })
-      sessions.value = [made, ...sessions.value]
+      sessions.value = [{ ...made, turns: 0, edits: 0, waiting: 0, latest: null, active: null }, ...sessions.value]
       session.value = made
       return made
     })
@@ -258,6 +248,21 @@ export const useWriteStore = defineStore('app-write', () => {
     }
   }
 
+  /** Keeps or sets aside the edit a turn proposed; `null` takes your word back. */
+  async function setVerdict(turnId: string, verdict: Verdict | null): Promise<void> {
+    deciding.value = turnId
+    error.value = null
+    try {
+      const saved = await api.put('/api/v1/apps/write/turns/{turn_id}/verdict', { path: { turn_id: turnId }, body: { verdict } })
+      turns.value = turns.value.map((item) => (item.turn_id === turnId ? saved : item))
+      if (turn.value?.turn_id === turnId) turn.value = saved
+    } catch (cause) {
+      error.value = failure(cause)
+    } finally {
+      deciding.value = null
+    }
+  }
+
   async function cancel(turnId: string): Promise<void> {
     await run(async () => {
       turn.value = await api.post('/api/v1/apps/write/turns/{turn_id}/cancel', {
@@ -283,9 +288,9 @@ export const useWriteStore = defineStore('app-write', () => {
 
   return {
     sessions, session, turns, turn, events, diff, weaknesses, preview, browseResult,
-    verifications, reviewJobs, overview, loading, busy, following, error,
-    loadSessions, loadOverview, browse, createSession, loadSession, loadWeaknesses, previewHandoff,
+    verifications, reviewJobs, deciding, loading, busy, following, error,
+    loadSessions, browse, createSession, loadSession, loadWeaknesses, previewHandoff,
     clearPreview, launchHandoff, launchTask, loadTurn, loadDiff, turnEvents, loadEvents, follow,
-    stopFollowing, cancel, verify, loadReviewJobs,
+    stopFollowing, setVerdict, cancel, verify, loadReviewJobs,
   }
 })

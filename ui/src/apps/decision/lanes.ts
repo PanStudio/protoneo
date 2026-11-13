@@ -3,13 +3,13 @@
 // cancelled one stopped; anything else is still with the panel.
 import type { RunInfo } from '../../kernel/run/adapters'
 import { optionLabels } from './api'
-import { choiceOf } from './choice'
+import type { Choice } from './store'
 
 export type DecisionLane = 'yours' | 'work' | 'decided' | 'stopped'
 
-export function decisionLane(r: RunInfo): DecisionLane {
+export function decisionLane(r: RunInfo, chosen: Choice | null): DecisionLane {
   if (r.status === 'awaiting_human' || r.status === 'paused') return 'yours'
-  if (r.status === 'completed') return choiceOf(r.runId) ? 'decided' : 'yours'
+  if (r.status === 'completed') return chosen ? 'decided' : 'yours'
   if (r.status === 'failed' || r.status === 'cancelled') return 'stopped'
   return 'work'
 }
@@ -22,8 +22,7 @@ export function decisionAsk(r: RunInfo): { say: string; verb: string } {
 }
 
 /** The option you chose for a run, in words, or '' when you have not. */
-export function decisionChosen(r: RunInfo): string {
-  const c = choiceOf(r.runId)
+export function decisionChosen(r: RunInfo, c: Choice | null): string {
   if (!c) return ''
   const label = optionLabels(r.meta)[c.option]
   return `You chose ${c.option}${label ? `, ${label}` : ''}`

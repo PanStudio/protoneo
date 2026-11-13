@@ -15,7 +15,7 @@ import PWorking from '../../kernel/ui/PWorking.vue'
 import { formatWhen } from '../../kernel/ui/status'
 import AdrDecisions from './AdrDecisions.vue'
 import AdrSection, { type Crux } from './AdrSection.vue'
-import { choiceOf, setChoice } from './choice'
+import { useDecisionStore } from './store'
 import type { AdrRecord } from './record'
 
 const props = defineProps<{
@@ -34,7 +34,8 @@ const emit = defineEmits<{ citation: [citation: LedgerCitation] }>()
 
 provideSourceNoun('record')
 const report = computed(() => props.record.report)
-const choice = computed(() => choiceOf(props.runId))
+const decisions = useDecisionStore()
+const choice = computed(() => decisions.choiceOf(props.runId))
 const options = computed(() => Object.entries(props.labels).map(([value, label]) => ({ value, label: label || value })))
 const against = computed(() => !!choice.value && !!props.proposed && choice.value.option !== props.proposed)
 
@@ -92,18 +93,21 @@ defineExpose({ focusChoice })
         <h2 id="adr-yours" class="pn-sr-only">Your decision</h2>
         <PVerdict
           :model-value="choice?.option ?? null" :options="options" label="Your decision: the option to take"
-          :suggested="proposed" suggested-by="What the panel proposes" @update:model-value="(v) => setChoice(runId, String(v))"
+          :suggested="proposed" suggested-by="What the panel proposes" :disabled="decisions.choosing === runId" @update:model-value="(v) => decisions.choose(runId, String(v))"
         />
         <p class="note">
           <template v-if="choice">
             You chose {{ choice.option }} {{ formatWhen(choice.at) }}<template v-if="against">, against what the panel proposes; say why in the ADR</template>.
           </template>
-          Kept in this browser; export the record to file it beside the ADR.
+          Saved with the run; export the record to file it beside the ADR.
+        </p>
+        <p v-if="decisions.choiceError" class="note bad" role="alert">
+          Your choice was not saved: {{ decisions.choiceError.message }}. Pick it again.
         </p>
         <div class="acts">
           <PButton size="sm" icon="export" :href="record.store?.exportUrl('markdown')">Export Markdown</PButton>
           <PButton size="sm" variant="ghost" icon="export" :href="record.store?.exportUrl('json')">Export JSON</PButton>
-          <PButton v-if="choice" size="sm" variant="ghost" @click="setChoice(runId, null)">Take it back</PButton>
+          <PButton v-if="choice" size="sm" variant="ghost" :loading="decisions.choosing === runId" @click="decisions.choose(runId, null)">Take it back</PButton>
         </div>
       </section>
 
@@ -163,6 +167,10 @@ defineExpose({ focusChoice })
   margin: 0;
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
+}
+
+.note.bad {
+  color: var(--pn-danger);
 }
 
 .acts {

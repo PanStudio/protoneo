@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { createApiClient } from '../../kernel/api/client'
 import { matchingScores } from './comparison'
 import { parseDiff } from './diff'
-import type { ReviewJob } from './store'
+import { sessionStanding } from './progress'
+import type { ReviewJob, TurnBrief, WriteSessionSummary } from './store'
 
 describe('Write presentation contracts', () => {
   it('replays split SSE frames through the authenticated typed client', async () => {
@@ -47,5 +48,19 @@ describe('Write presentation contracts', () => {
       'header', 'header', 'hunk', 'remove', 'add',
     ])
     expect(files[0]?.lines[3]?.text).toBe('-<script>old</script>')
+  })
+
+  it('reads whose move a listed session is from the server summary', () => {
+    const brief = (status: TurnBrief['status'], changed = 0): TurnBrief => ({ turn_id: 't', status, changed, created_at: '2025-01-01T00:00:00Z' })
+    const summary = (part: Partial<WriteSessionSummary>): WriteSessionSummary => ({
+      session_id: 's', workspace_path: '/w', active_file: 'paper.tex', created_at: '', updated_at: '',
+      turns: 0, edits: 0, waiting: 0, latest: null, active: null, ...part,
+    })
+    expect(sessionStanding(summary({})).lane).toBe('yours')
+    expect(sessionStanding(summary({ turns: 2, edits: 2, waiting: 1, latest: brief('completed', 1) })).lane).toBe('yours')
+    expect(sessionStanding(summary({ turns: 2, edits: 1, latest: brief('running'), active: brief('running') })).lane).toBe('work')
+    expect(sessionStanding(summary({ turns: 1, latest: brief('failed') })).stopped?.status).toBe('failed')
+    expect(sessionStanding(summary({ turns: 1, edits: 1, latest: brief('failed', 1) })).lane).toBe('done')
+    expect(sessionStanding(summary({ turns: 3, edits: 2, latest: brief('completed', 1) }))).toMatchObject({ lane: 'done', edits: 2, waiting: 0 })
   })
 })

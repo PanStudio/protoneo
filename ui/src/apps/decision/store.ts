@@ -1,5 +1,5 @@
-// Decision programs, this app's runs (the kernel run list filtered by app)
-// and the launch call.
+// Decision programs, this app's runs (the kernel run list filtered by app),
+// the option you chose for each run (saved on the server) and the launch call.
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { ApiError } from '../../kernel/api/problem'
@@ -16,23 +16,71 @@ export interface LaunchRequest {
   seed: number
 }
 
+/** The option you chose for a run, and when. */
+export interface Choice {
+  option: string
+  at: string
+}
+
 export const useDecisionStore = defineStore('decision', () => {
   const { api } = useKernelServices()
   const programs = shallowRef<DecisionProgram[]>([])
   const runs = shallowRef<RunInfo[]>([])
+  const choices = shallowRef<Readonly<Record<string, Choice>>>({})
+  const choosing = ref<string | null>(null)
+  const choiceError = shallowRef<ApiError | null>(null)
   const status = ref<LoadStatus>('idle')
   const error = shallowRef<ApiError | null>(null)
+
+  function keep(rows: readonly { run_id: string; option_id?: string | null; chosen_at?: string | null }[]): void {
+    const next: Record<string, Choice> = {}
+    for (const c of rows) if (c.option_id) next[c.run_id] = { option: c.option_id, at: c.chosen_at ?? '' }
+    choices.value = next
+  }
+
+  function choiceOf(runId: string): Choice | null {
+    return choices.value[runId] ?? null
+  }
+
+  async function loadChoices(): Promise<void> {
+    try {
+      keep(await api.get('/api/v1/apps/decision/choices'))
+    } catch (cause) {
+      if (!(cause instanceof ApiError)) throw cause
+      choiceError.value = cause
+    }
+  }
+
+  /** Records the option you chose for a run; `null` takes it back. */
+  async function choose(runId: string, option: string | null): Promise<void> {
+    choosing.value = runId
+    choiceError.value = null
+    try {
+      const saved = await api.put('/api/v1/apps/decision/runs/{run_id}/choice', { path: { run_id: runId }, body: { option_id: option } })
+      const next = { ...choices.value }
+      if (saved.option_id) next[runId] = { option: saved.option_id, at: saved.chosen_at ?? '' }
+      else delete next[runId]
+      choices.value = next
+    } catch (cause) {
+      if (!(cause instanceof ApiError)) throw cause
+      choiceError.value = cause
+    } finally {
+      choosing.value = null
+    }
+  }
 
   async function load(): Promise<void> {
     status.value = 'loading'
     error.value = null
     try {
-      const [p, r] = await Promise.all([
+      const [p, r, c] = await Promise.all([
         api.get('/api/v1/apps/decision/programs'),
         api.get('/api/v1/runs', { query: { app: 'decision', limit: 50 } }),
+        api.get('/api/v1/apps/decision/choices'),
       ])
       programs.value = (Array.isArray(p) ? p : []).map(toProgram)
       runs.value = toPage(r, toRunInfo).items
+      keep(c)
       status.value = 'ready'
     } catch (cause) {
       if (!(cause instanceof ApiError)) throw cause
@@ -55,5 +103,5 @@ export const useDecisionStore = defineStore('decision', () => {
     return String((body as Record<string, unknown>).run_id ?? '')
   }
 
-  return { programs, runs, status, error, load, launch }
+  return { programs, runs, choices, choosing, choiceError, status, error, load, loadChoices, choiceOf, choose, launch }
 })

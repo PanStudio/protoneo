@@ -1,29 +1,22 @@
 <script setup lang="ts">
 // One writing session: a manuscript in a workspace, your instructions, and the
 // writer's edits. The writer edits the file in place and every edit waits for
-// you: keep it or set it aside. One decision leads the page and says whose
+// you: keep it or set it aside (EditTurn draws each one). One decision leads the page and says whose
 // move it is; the edits follow, oldest first, each in pencil with what it
 // changed; your instruction box sits at the foot.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { clockTime } from '../../kernel/run/display'
 import PButton from '../../kernel/ui/PButton.vue'
 import PDecision, { type DecisionState } from '../../kernel/ui/PDecision.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
-import PExchange, { type ExchangeState } from '../../kernel/ui/PExchange.vue'
 import PPage from '../../kernel/ui/PPage.vue'
-import type { Where } from '../../kernel/ui/PProvenance.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PSteer from '../../kernel/ui/PSteer.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
-import { formatWhen } from '../../kernel/ui/status'
-import DiffViewer from './DiffViewer.vue'
+import EditTurn from './EditTurn.vue'
 import HandoffPanel from './HandoffPanel.vue'
-import { chronological, isLive, plural, proposesEdit, sessionProgress, writerPhase } from './progress'
+import { chronological, isLive, plural, sessionProgress, writerPhase } from './progress'
 import { useWriteStore, type WriteEvent, type WriteTurn } from './store'
-import TurnActivity from './TurnActivity.vue'
-import { setVerdict, verdictOf } from './verdicts'
-import VerificationPanel from './VerificationPanel.vue'
 
 const props = defineProps<{ sessionId: string }>()
 const route = useRoute()
@@ -95,7 +88,7 @@ const move = computed<Move>(() => {
       go: { label: 'Instruct the writer', icon: 'edit', act: () => steer.value?.focus() },
     }
   }
-  const kept = p.edits.filter((t) => verdictOf(t.turn_id)?.verdict === 'kept').length
+  const kept = p.edits.filter((t) => t.verdict === 'kept').length
   const aside = p.edits.length - kept
   return {
     state: 'done',
@@ -174,50 +167,6 @@ async function toggleSteps(turn: WriteTurn): Promise<void> {
 
 function eventsOf(turn: WriteTurn): WriteEvent[] {
   return isLive(turn) && followed.value.length ? followed.value : (logs.value[turn.turn_id] ?? [])
-}
-
-/** The exchange's state: drawn in pencil until you keep it or set it aside. */
-function stateOf(turn: WriteTurn): ExchangeState {
-  if (isLive(turn)) return 'streaming'
-  const v = verdictOf(turn.turn_id)?.verdict
-  if (v === 'kept') return 'accepted'
-  if (v === 'set_aside') return 'rejected'
-  if ((turn.status === 'failed' || turn.status === 'cancelled') && !proposesEdit(turn)) return 'error'
-  return 'idle'
-}
-
-function stoppedWords(turn: WriteTurn): string {
-  if (turn.status === 'cancelled') return 'You stopped this turn before it changed anything.'
-  return `The writer stopped without an edit. ${turn.error || 'It gave no reason.'}`
-}
-
-const WHERE = new Set<string>(['local', 'network', 'cloud'])
-function where(turn: WriteTurn): Where | null {
-  return WHERE.has(turn.model_locality) ? (turn.model_locality as Where) : null
-}
-
-function cost(turn: WriteTurn): string | null {
-  if (isLive(turn)) return null
-  let added = 0
-  let removed = 0
-  for (const line of turn.diff_text.split('\n')) {
-    if (line.startsWith('+++') || line.startsWith('---')) continue
-    if (line.startsWith('+')) added++
-    else if (line.startsWith('-')) removed++
-  }
-  if (added || removed) return `+${added} −${removed} lines`
-  return turn.changed_files.length ? plural(turn.changed_files.length, 'file') : null
-}
-
-function canCheck(turn: WriteTurn): boolean {
-  const file = session.value?.active_file ?? ''
-  const changed = turn.changed_files.includes(file) || (file.endsWith('.tex') && turn.changed_files.some((path) => path.endsWith('.tex')))
-  return turn.status === 'completed' && changed && !write.verifications.some((v) => v.turn_id === turn.turn_id)
-}
-
-function undoAsk(turn: WriteTurn): string {
-  const when = clockTime(turn.completed_at ?? turn.created_at)
-  return `Undo the edit you made${when ? ` at ${when}` : ''} to ${turn.changed_files.join(', ')}: put those lines back exactly as they were.`
 }
 
 function check(turnId: string): void {
@@ -324,65 +273,11 @@ onBeforeUnmount(() => {
           </div>
         </header>
         <ol class="thread">
-          <li v-for="turn in turns" :id="`turn-${turn.turn_id}`" :key="turn.turn_id" class="turn">
-            <div class="asked">
-              <p class="asked-head">
-                <span class="pn-sign pn-sign--ink" aria-hidden="true" />
-                <b>{{ turn.weakness_ids.length ? `You handed over ${plural(turn.weakness_ids.length, 'finding')}` : 'You asked' }}</b>
-                <span class="pn-faint">{{ formatWhen(turn.created_at) }}</span>
-              </p>
-              <p :class="['prompt', { long: turn.task_prompt.length > 320 }]">{{ turn.task_prompt }}</p>
-            </div>
-
-            <PExchange
-              kind="Edit" who="The writer" :model="turn.agent_model_id || null" :where="where(turn)" :cost="cost(turn)"
-              :when="isLive(turn) ? null : formatWhen(turn.completed_at ?? turn.created_at)"
-              :state="stateOf(turn)" :error="stateOf(turn) === 'error' ? stoppedWords(turn) : null" :lines="0"
-            >
-              <template #aside>
-                <button type="button" class="steps" :aria-expanded="turn.turn_id in logs" @click="toggleSteps(turn)">
-                  {{ turn.turn_id in logs ? 'Hide the steps' : 'Show the steps' }}
-                </button>
-              </template>
-
-              <PWorking v-if="isLive(turn)" inline :label="turn.status === 'pending' ? 'Waiting to start' : `Working in ${session.active_file}`" :phase="phase" :since="turn.created_at" />
-              <template v-else-if="proposesEdit(turn)">
-                <p v-if="turn.status !== 'completed'" class="partial">
-                  {{ turn.status === 'cancelled' ? 'You stopped this turn; these changes were already written.' : `The writer stopped partway (${turn.error || 'no reason given'}); these changes were already written.` }}
-                </p>
-                <DiffViewer :diff-text="turn.diff_text" :changed-files="turn.changed_files" />
-              </template>
-              <p v-else class="quiet">Finished without changing the manuscript.<template v-if="turn.outcome"> {{ turn.outcome }}</template></p>
-
-              <template v-if="(turn.turn_id in logs) || showsCheck(turn) || verdictOf(turn.turn_id)?.verdict === 'set_aside'" #note>
-                <p v-if="verdictOf(turn.turn_id)?.verdict === 'set_aside'" class="aside-note">
-                  Setting it aside does not change the file; the edit is still in {{ turn.changed_files.join(', ') }}. Ask the writer to undo it, or undo it yourself.
-                </p>
-                <VerificationPanel v-if="showsCheck(turn)" :session="session" :turn="turn" @close="check(turn.turn_id)" />
-                <template v-if="turn.turn_id in logs">
-                  <PSkeleton v-if="logs[turn.turn_id] === null && !eventsOf(turn).length" :lines="2" />
-                  <TurnActivity v-else :turn="turn" :events="eventsOf(turn)" :following="isLive(turn) && write.following" />
-                </template>
-              </template>
-
-              <template v-if="!isLive(turn)" #actions>
-                <template v-if="proposesEdit(turn) && !verdictOf(turn.turn_id)">
-                  <span data-first-act><PButton size="sm" icon="check" @click="setVerdict(turn.turn_id, 'kept')">Keep this edit</PButton></span>
-                  <PButton size="sm" variant="ghost" icon="close" @click="setVerdict(turn.turn_id, 'set_aside')">Set aside</PButton>
-                  <PButton size="sm" variant="ghost" icon="chat" @click="ask(turn.task_prompt)">Ask again</PButton>
-                </template>
-                <template v-else-if="verdictOf(turn.turn_id)?.verdict === 'set_aside'">
-                  <PButton size="sm" variant="ghost" icon="chat" @click="ask(undoAsk(turn))">Ask the writer to undo it</PButton>
-                  <PButton size="sm" variant="ghost" icon="refresh" @click="setVerdict(turn.turn_id, null)">Take back</PButton>
-                </template>
-                <template v-else-if="verdictOf(turn.turn_id)?.verdict === 'kept'">
-                  <PButton size="sm" variant="ghost" icon="refresh" @click="setVerdict(turn.turn_id, null)">Take back</PButton>
-                </template>
-                <PButton v-else size="sm" variant="ghost" icon="chat" @click="ask(turn.task_prompt)">Ask again</PButton>
-                <PButton v-if="canCheck(turn) && !checking.includes(turn.turn_id)" size="sm" variant="ghost" icon="search" @click="check(turn.turn_id)">Check it with a review</PButton>
-              </template>
-            </PExchange>
-          </li>
+          <EditTurn
+            v-for="turn in turns" :key="turn.turn_id" :turn="turn" :session="session" :phase="phase"
+            :open="turn.turn_id in logs" :events="eventsOf(turn)" :loading="logs[turn.turn_id] === null" :checking="showsCheck(turn)"
+            @ask="ask" @steps="toggleSteps(turn)" @check="check(turn.turn_id)"
+          />
         </ol>
       </section>
 
@@ -443,76 +338,6 @@ onBeforeUnmount(() => {
   list-style: none;
 }
 
-.turn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-3);
-  scroll-margin-top: var(--pn-space-6);
-}
-
-/* Your words: an ink rule, then the instruction as you wrote it. */
-.asked {
-  padding-left: var(--pn-space-4);
-  border-left: 2px solid var(--pn-ink);
-}
-
-.asked-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px var(--pn-space-2);
-  margin: 0;
-  font-size: var(--pn-text-xs);
-}
-
-.asked-head b {
-  color: var(--pn-ink);
-  font-weight: 600;
-}
-
-.prompt {
-  margin: 4px 0 0;
-  max-width: 72ch;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.prompt.long {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-clamp: 4;
-  overflow: hidden;
-}
-
-.steps {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--pn-text-muted);
-  font: 500 var(--pn-text-xs) var(--pn-font);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.steps:hover {
-  color: var(--pn-text);
-}
-
-.quiet,
-.partial,
-.aside-note {
-  margin: 0;
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-muted);
-}
-
-.partial {
-  margin-bottom: var(--pn-space-2);
-  color: var(--pn-warn);
-}
 
 .more-findings {
   padding: var(--pn-space-3) 0;
@@ -551,10 +376,6 @@ onBeforeUnmount(() => {
 }
 
 @container write-session (max-width: 560px) {
-  .asked {
-    padding-left: var(--pn-space-3);
-  }
-
   .foot-note {
     display: none;
   }

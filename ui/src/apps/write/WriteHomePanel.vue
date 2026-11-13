@@ -7,8 +7,8 @@ import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PIcon from '../../kernel/ui/PIcon.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
-import { plural, sessionProgress, type SessionLane } from './progress'
-import { useWriteStore, type WriteSession } from './store'
+import { plural, sessionStanding, type SessionLane } from './progress'
+import { useWriteStore, type WriteSessionSummary } from './store'
 
 const write = useWriteStore()
 const HOLDERS: { id: SessionLane; label: string }[] = [
@@ -16,20 +16,12 @@ const HOLDERS: { id: SessionLane; label: string }[] = [
   { id: 'work', label: 'with the writer' },
   { id: 'done', label: 'done' },
 ]
-const rows = computed(() =>
-  write.sessions.flatMap((s) => {
-    const turns = write.overview[s.session_id]
-    return turns ? [{ s, p: sessionProgress(turns) }] : []
-  }),
-)
+const rows = computed(() => write.sessions.map((s) => ({ s, p: sessionStanding(s) })))
 const held = computed(() => HOLDERS.map((h) => ({ ...h, n: rows.value.filter((r) => r.p.lane === h.id).length })))
 const recent = computed(() => rows.value.slice(0, 4))
-const to = (s: WriteSession) => ({ name: 'write-session', params: { sessionId: s.session_id } })
+const to = (s: WriteSessionSummary) => ({ name: 'write-session', params: { sessionId: s.session_id } })
 
-onMounted(async () => {
-  await write.loadSessions()
-  await write.loadOverview()
-})
+onMounted(() => write.loadSessions())
 </script>
 
 <template>
@@ -62,10 +54,10 @@ onMounted(async () => {
         <li v-for="r in recent" :key="r.s.session_id" class="row pn-open-row">
           <RouterLink class="name pn-source-title pn-cover" :to="to(r.s)">{{ r.s.active_file }}</RouterLink>
           <span v-if="r.p.lane === 'yours'" class="yours">
-            {{ r.p.waiting.length ? `${plural(r.p.waiting.length, 'edit')} to review` : r.p.stopped ? 'The writer stopped' : 'Waiting for your instruction' }}
+            {{ r.p.waiting ? `${plural(r.p.waiting, 'edit')} to review` : r.p.stopped ? 'The writer stopped' : 'Waiting for your instruction' }}
           </span>
           <PWorking v-else-if="r.p.lane === 'work'" inline label="The writer is drafting" :since="r.p.drafting?.created_at ?? null" />
-          <span v-else class="done">{{ r.p.edits.length ? `${plural(r.p.edits.length, 'edit')} reviewed` : 'Nothing to review' }}</span>
+          <span v-else class="done">{{ r.p.edits ? `${plural(r.p.edits, 'edit')} reviewed` : 'Nothing to review' }}</span>
           <PIcon class="pn-chev" name="right" :size="16" />
         </li>
       </ul>
