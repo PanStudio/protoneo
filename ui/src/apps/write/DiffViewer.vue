@@ -74,7 +74,8 @@ const SPOKEN: Record<Row['kind'], string> = { add: 'Written: ', remove: 'Struck:
             <template v-else>
               <span class="n pn-num" aria-hidden="true">{{ row.n ?? '' }}</span>
               <span class="sign" aria-hidden="true">{{ SIGN[row.kind] }}</span>
-              <span class="t"><span v-if="SPOKEN[row.kind]" class="pn-sr-only">{{ SPOKEN[row.kind] }}</span>{{ row.text || ' ' }}</span>
+              <span v-if="!row.text.trim()" class="t blank"><span v-if="SPOKEN[row.kind]" class="pn-sr-only">{{ SPOKEN[row.kind] }}a blank line</span>{{ row.text || ' ' }}</span>
+              <span v-else class="t"><span v-if="SPOKEN[row.kind]" class="pn-sr-only">{{ SPOKEN[row.kind] }}</span>{{ row.text }}</span>
             </template>
           </li>
         </ol>
@@ -192,6 +193,11 @@ const SPOKEN: Record<Row['kind'], string> = { add: 'Written: ', remove: 'Struck:
   text-decoration: line-through;
   text-decoration-thickness: 1px;
   text-decoration-color: color-mix(in oklab, var(--pn-danger) 55%, transparent);
+}
+
+/* A struck blank line would draw a lone dash beside its sign. */
+.row.remove .t.blank {
+  text-decoration: none;
 }
 
 .row.hunk {
