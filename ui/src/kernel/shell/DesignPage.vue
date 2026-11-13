@@ -4,6 +4,7 @@
 // change. Sample words only; nothing here reads or writes the server.
 import { ref } from 'vue'
 import PButton from '../ui/PButton.vue'
+import DesignDirections from './DesignDirections.vue'
 import PConfidence from '../ui/PConfidence.vue'
 import PDecision from '../ui/PDecision.vue'
 import PExchange, { type ExchangeState } from '../ui/PExchange.vue'
@@ -72,6 +73,8 @@ const scale = [
   <PPage title="Design vocabulary">
     <template #lede>Paper is the input, pencil is the machine, ink is you. Each part below is shown in the states it can take.</template>
     <div class="gallery">
+      <DesignDirections />
+
       <section class="band">
         <h2 class="pn-eyebrow">Signs and materials</h2>
         <PMaterials :signer="{ who: 'Reader', model: 'qwen3-32b', where: 'network' }" />

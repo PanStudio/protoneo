@@ -1,0 +1,90 @@
+/* Brand round 3: the two directions proposed on /design, as token sets scoped
+   to their boards. Each board redeclares the aliases too (--pn-accent,
+   --pn-hatch, …), because an alias declared on :root resolves there. */
+
+/* A · Indelible. The copying pencil: graphite that turns to violet ink when
+   it is wetted, and cannot be erased after. Literata for the paper and for
+   you, Schibsted Grotesk for the interface and the machines, Martian Mono for
+   what the machines stamp on their work. Bone sheet, linen desk, cool lead. */
+.pn-dir--a {
+  --pn-font: 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
+  --pn-font-source: 'Literata Variable', Georgia, serif;
+  --pn-font-display: 'Literata Variable', Georgia, serif;
+  --pn-font-mono: 'Martian Mono Variable', ui-monospace, monospace;
+  --pn-desk: light-dark(oklch(0.918 0.014 78), oklch(0.155 0.01 55));
+  --pn-desk-hover: light-dark(oklch(0.89 0.016 78), oklch(0.21 0.012 58));
+  --pn-bg: light-dark(oklch(0.984 0.009 88), oklch(0.2 0.011 60));
+  --pn-surface: light-dark(oklch(0.994 0.005 88), oklch(0.225 0.011 62));
+  --pn-surface-muted: light-dark(oklch(0.958 0.009 84), oklch(0.25 0.011 62));
+  --pn-surface-raised: light-dark(oklch(1 0 0), oklch(0.27 0.011 62));
+  --pn-border: light-dark(oklch(0.9 0.01 80), oklch(0.31 0.012 62));
+  --pn-border-control: light-dark(oklch(0.8 0.012 80), oklch(0.4 0.012 65));
+  --pn-border-strong: light-dark(oklch(0.58 0.014 70), oklch(0.58 0.012 75));
+  --pn-text: light-dark(oklch(0.2 0.014 55), oklch(0.93 0.014 85));
+  --pn-text-muted: light-dark(oklch(0.42 0.014 60), oklch(0.78 0.014 80));
+  --pn-text-faint: light-dark(oklch(0.5 0.013 65), oklch(0.69 0.013 78));
+  --pn-ink: light-dark(oklch(0.45 0.18 297), oklch(0.79 0.11 300));
+  --pn-ink-deep: light-dark(oklch(0.37 0.16 295), oklch(0.87 0.075 300));
+  --pn-ink-soft: light-dark(oklch(0.95 0.028 300), oklch(0.27 0.06 300));
+  --pn-on-ink: light-dark(oklch(0.984 0.009 88), oklch(0.2 0.03 300));
+  --pn-ink-ground: light-dark(oklch(0.966 0.02 300), oklch(0.24 0.045 300));
+  --pn-ink-line: light-dark(oklch(0.8 0.07 300), oklch(0.45 0.09 300));
+  --pn-graphite: light-dark(oklch(0.53 0.012 255), oklch(0.65 0.012 255));
+  --pn-pencil-ground: light-dark(oklch(0.958 0.005 250), oklch(0.232 0.008 255));
+  --pn-pencil-line: light-dark(oklch(0.78 0.01 250), oklch(0.42 0.012 255));
+  --pn-signal: light-dark(oklch(0.5 0.17 32), oklch(0.76 0.14 32));
+  --dir-chrome: var(--pn-desk);
+  --dir-chrome-text: var(--pn-text-muted);
+}
+
+/* B · Iron gall. The ink of record: blue-black that darkens as it dries and
+   outlasts the page. Newsreader for the paper and for you, IBM Plex Sans and
+   Plex Mono for the machines. A slate desk under a cream sheet, in both themes. */
+.pn-dir--b {
+  --pn-font: 'IBM Plex Sans Variable', 'Helvetica Neue', Arial, sans-serif;
+  --pn-font-source: 'Newsreader Variable', Georgia, serif;
+  --pn-font-display: 'Newsreader Variable', Georgia, serif;
+  --pn-font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --pn-desk: light-dark(oklch(0.25 0.014 250), oklch(0.13 0.01 250));
+  --pn-desk-hover: light-dark(oklch(0.31 0.016 250), oklch(0.2 0.012 250));
+  --pn-bg: light-dark(oklch(0.975 0.01 90), oklch(0.195 0.01 250));
+  --pn-surface: light-dark(oklch(0.99 0.006 90), oklch(0.22 0.01 250));
+  --pn-surface-muted: light-dark(oklch(0.952 0.01 88), oklch(0.245 0.01 250));
+  --pn-surface-raised: light-dark(oklch(1 0 0), oklch(0.265 0.01 250));
+  --pn-border: light-dark(oklch(0.9 0.01 85), oklch(0.31 0.01 250));
+  --pn-border-control: light-dark(oklch(0.8 0.01 85), oklch(0.4 0.012 250));
+  --pn-border-strong: light-dark(oklch(0.58 0.012 250), oklch(0.58 0.012 250));
+  --pn-text: light-dark(oklch(0.2 0.012 250), oklch(0.93 0.01 90));
+  --pn-text-muted: light-dark(oklch(0.42 0.012 250), oklch(0.78 0.01 90));
+  --pn-text-faint: light-dark(oklch(0.5 0.012 250), oklch(0.69 0.01 90));
+  --pn-ink: light-dark(oklch(0.38 0.075 242), oklch(0.82 0.065 232));
+  --pn-ink-deep: light-dark(oklch(0.31 0.07 242), oklch(0.89 0.05 232));
+  --pn-ink-soft: light-dark(oklch(0.95 0.018 240), oklch(0.27 0.04 240));
+  --pn-on-ink: light-dark(oklch(0.975 0.01 90), oklch(0.18 0.03 240));
+  --pn-ink-ground: light-dark(oklch(0.962 0.016 240), oklch(0.235 0.03 240));
+  --pn-ink-line: light-dark(oklch(0.78 0.05 240), oklch(0.45 0.06 240));
+  --pn-graphite: light-dark(oklch(0.55 0.01 80), oklch(0.64 0.01 80));
+  --pn-pencil-ground: light-dark(oklch(0.955 0.006 85), oklch(0.225 0.008 250));
+  --pn-pencil-line: light-dark(oklch(0.78 0.008 80), oklch(0.42 0.01 250));
+  --pn-signal: light-dark(oklch(0.5 0.17 30), oklch(0.76 0.14 30));
+  --dir-chrome: light-dark(oklch(0.25 0.014 250), oklch(0.13 0.01 250));
+  --dir-chrome-text: oklch(0.82 0.01 90);
+}
+
+/* The aliases, resolved on each board so the parts inside take its tokens. */
+.pn-dir--a,
+.pn-dir--b {
+  --pn-accent: var(--pn-ink);
+  --pn-accent-soft: var(--pn-ink-soft);
+  --pn-own-you: var(--pn-ink);
+  --pn-own-panel: var(--pn-graphite);
+  --pn-own-source: var(--pn-text);
+  --pn-pencil-text: var(--pn-text-muted);
+  --pn-focus-ring-color: var(--pn-ink);
+  --pn-focus-ring: 2px solid var(--pn-ink);
+  --pn-hatch: repeating-linear-gradient(135deg, var(--pn-graphite) 0 2px, transparent 2px 5px);
+  --pn-hatch-fine: repeating-linear-gradient(135deg, var(--pn-graphite) 0 1px, transparent 1px 3px);
+  --pn-hatch-soft: repeating-linear-gradient(135deg, var(--pn-border) 0 2px, transparent 2px 5px);
+  font-family: var(--pn-font);
+  color: var(--pn-text);
+}
