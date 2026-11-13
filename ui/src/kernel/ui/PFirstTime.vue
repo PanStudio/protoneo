@@ -26,7 +26,7 @@ defineProps<{ eyebrow: string; stops: readonly FirstStop[]; routeLabel: string }
       <li v-for="(s, i) in stops" :key="s.label" :class="['stop', s.who]" :style="{ '--i': i }">
         <span class="mark" aria-hidden="true"><span :class="['pn-sign', s.who === 'you' ? 'pn-sign--ink' : 'pn-sign--pencil']" /></span>
         <div class="card">
-          <p class="who">{{ s.who === 'you' ? 'You' : 'Machines' }} <span class="pn-num">{{ String(i + 1).padStart(2, '0') }}</span></p>
+          <p class="who">{{ s.who === 'you' ? 'You' : 'The machines' }} <span class="pn-num">{{ String(i + 1).padStart(2, '0') }}</span></p>
           <h3>{{ s.label }}</h3>
           <p>{{ s.body }}</p>
         </div>
@@ -167,9 +167,7 @@ defineProps<{ eyebrow: string; stops: readonly FirstStop[]; routeLabel: string }
   justify-content: space-between;
   margin: 0 0 var(--pn-space-1);
   font-size: var(--pn-text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 650;
   color: var(--pn-ink);
 }
 

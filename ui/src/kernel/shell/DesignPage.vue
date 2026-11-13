@@ -7,6 +7,7 @@ import PButton from '../ui/PButton.vue'
 import PConfidence from '../ui/PConfidence.vue'
 import PDecision from '../ui/PDecision.vue'
 import PExchange, { type ExchangeState } from '../ui/PExchange.vue'
+import PFirstTime, { type FirstStop } from '../ui/PFirstTime.vue'
 import PGate from '../ui/PGate.vue'
 import PGrounding from '../ui/PGrounding.vue'
 import PHolders, { type Holder } from '../ui/PHolders.vue'
@@ -19,6 +20,7 @@ import PRoute, { type RouteLeg } from '../ui/PRoute.vue'
 import PRouteMove from '../ui/PRouteMove.vue'
 import PStepHead from '../ui/PStepHead.vue'
 import PSteer from '../ui/PSteer.vue'
+import PTally, { type TallyItem } from '../ui/PTally.vue'
 import PVerdict, { type VerdictValue } from '../ui/PVerdict.vue'
 import PWorking from '../ui/PWorking.vue'
 
@@ -45,6 +47,17 @@ const holders: Holder[] = [
   { id: 'stopped', label: 'stopped', n: 1, tone: 'stopped' },
   { id: 'done', label: 'done', n: 8, tone: 'done' },
   { id: 'set', label: 'set aside', n: 0, tone: 'done' },
+]
+const tally: TallyItem[] = [
+  { id: 'yours', value: 3, label: 'Waiting for you', tone: 'you', active: true },
+  { id: 'panel', value: 5, label: 'With the panel', tone: 'live' },
+  { id: 'stopped', value: 0, label: 'Stopped', tone: 'bad' },
+  { id: 'done', value: null, label: 'Done', tone: 'ok' },
+]
+const stops: FirstStop[] = [
+  { who: 'you', label: 'Add the paper', body: 'A PDF and the program it is for.' },
+  { who: 'machines', label: 'The panel drafts', body: 'Seats read it and propose answers, each with its quotes.' },
+  { who: 'you', label: 'You decide', body: 'Accept, edit or set aside each answer, then sign.' },
 ]
 const scale = [
   { value: 1, label: 'Reject' },
@@ -85,6 +98,20 @@ const scale = [
           <p class="strip"><PPageStrip :pages="12" :read="[1, 2, 3, 4, 7]" label="5 of 12 pages read" /> 5 of 12 pages read</p>
           <p class="strip"><PPageStrip :pages="140" :read="[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 60, 61]" label="12 of 140 pages read" /> 12 of 140, folded to 32 cells</p>
         </div>
+      </section>
+
+      <section class="band">
+        <h2 class="pn-eyebrow">Tally: yours, at work, zero, not known yet</h2>
+        <PTally :items="tally" label="Sample tally" />
+      </section>
+
+      <section class="band">
+        <h2 class="pn-eyebrow">First time</h2>
+        <PFirstTime eyebrow="No papers yet" :stops="stops" route-label="How a review goes">
+          <template #title>Bring a paper. The panel drafts; <em>you decide.</em></template>
+          The machines read and propose. Nothing is decided until you sign.
+          <template #actions><PButton variant="primary" icon="plus">Add your first paper</PButton></template>
+        </PFirstTime>
       </section>
 
       <section class="band">
