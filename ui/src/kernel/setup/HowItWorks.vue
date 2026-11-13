@@ -4,16 +4,25 @@
 // pencil, the same slip once you keep it), then where the seats run, counted
 // from the lineup in use. The human drives; this says so before anything runs.
 import { computed } from 'vue'
-import type { Lineup } from '../settings/adapters'
+import { whereOfRole, type Lineup, type Where } from '../settings/adapters'
 import PIcon from '../ui/PIcon.vue'
-import PProvenance from '../ui/PProvenance.vue'
+import PProvenance, { type Where as ProvWhere } from '../ui/PProvenance.vue'
 
 const props = defineProps<{ lineup: Lineup | null }>()
 
-const roles = computed(() => props.lineup?.roles ?? [])
-const local = computed(() => roles.value.filter((r) => r.locality !== 'cloud'))
-const cloud = computed(() => roles.value.filter((r) => r.locality === 'cloud'))
-const sample = computed(() => local.value[0] ?? cloud.value[0] ?? null)
+const SITES: readonly { id: Where; word: string; icon: string }[] = [
+  { id: 'machine', word: 'This machine', icon: 'server' },
+  { id: 'network', word: 'Local network', icon: 'network' },
+  { id: 'cloud', word: 'Cloud', icon: 'cloud' },
+]
+const PROV: Readonly<Record<Where, ProvWhere>> = { machine: 'local', network: 'network', cloud: 'cloud' }
+
+const roles = computed(() => (props.lineup?.roles ?? []).map((r) => ({ ...r, where: whereOfRole(r) })))
+const count = (where: Where) => roles.value.filter((r) => r.where === where).length
+const sites = computed(() => SITES.map((s) => ({ ...s, n: count(s.id) })).filter((s) => s.n > 0 || s.id !== 'network'))
+const cloud = computed(() => count('cloud'))
+// The reader seat signs the sample slip, else any seat that is not in the cloud.
+const sample = computed(() => roles.value.find((r) => r.role === 'reader') ?? roles.value.find((r) => r.where !== 'cloud') ?? roles.value[0] ?? null)
 const seats = (n: number) => (n === 1 ? '1 seat' : `${n} seats`)
 </script>
 
@@ -31,7 +40,7 @@ const seats = (n: number) => (n === 1 ? '1 seat' : `${n} seats`)
       <li class="m">
         <figure class="spec" aria-hidden="true">
           <div class="pn-pencil slip">
-            <PProvenance who="Reader" :model="sample?.modelKey ?? null" :where="sample ? (sample.locality === 'cloud' ? 'cloud' : 'local') : null" />
+            <PProvenance who="Reader" :model="sample?.modelKey ?? null" :where="sample ? PROV[sample.where] : null" />
             <span class="line">It stores first only with acks set to all.</span>
           </div>
         </figure>
@@ -53,12 +62,11 @@ const seats = (n: number) => (n === 1 ? '1 seat' : `${n} seats`)
     <div v-if="roles.length" class="where">
       <p class="say">Where the seats run</p>
       <ul class="sites">
-        <li :class="{ none: !local.length }"><PIcon name="server" :size="14" /><b>This machine</b> {{ seats(local.length) }}</li>
-        <li :class="{ none: !cloud.length }"><PIcon name="cloud" :size="14" /><b>Cloud</b> {{ seats(cloud.length) }}</li>
+        <li v-for="s in sites" :key="s.id" :class="{ none: !s.n }"><PIcon :name="s.icon" :size="14" /><b>{{ s.word }}</b> {{ seats(s.n) }}</li>
       </ul>
       <p class="pn-faint why">
-        <template v-if="cloud.length">A cloud seat sends what it reads to its provider. Everything else stays here.</template>
-        <template v-else>Nothing you add leaves this machine.</template>
+        <template v-if="cloud">A cloud seat sends what it reads to its provider. Everything else stays on your own machines.</template>
+        <template v-else>Nothing you add leaves your own machines.</template>
         <RouterLink to="/settings/models">Change the seats</RouterLink>
       </p>
     </div>

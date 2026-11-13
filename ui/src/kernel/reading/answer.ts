@@ -1,6 +1,7 @@
 // What a stored answer stands on and what it cost, in the words the exchange
 // card shows. Every figure comes from the exchange; what it does not carry is
 // said as not recorded, never guessed.
+import { whereOfRole } from '../settings/adapters'
 import type { Where } from '../ui/PProvenance.vue'
 import { formatDuration, formatTokens, formatWhen } from '../ui/status'
 import type { Anchor, Citation, Passage, ReaderAnswer, ReaderExchange } from './types'
@@ -44,11 +45,13 @@ export function answerCost(x: ReaderExchange | null | undefined): string {
 
 export const answerWhen = (x: ReaderExchange | null | undefined): string | null => (x ? formatWhen(x.completed_at ?? x.created_at) || null : null)
 
-/** Where the model ran, from the lineup the reader seat uses; null when the lineup does not say. */
-export function localityOf(model: string | null | undefined, roles: readonly { role: string; modelKey: string; route: string; locality: string }[]): Where | null {
+/** Where the model ran (this machine, the local network, the cloud), from the lineup the reader seat uses; null when the lineup does not say. */
+export function localityOf(model: string | null | undefined, roles: readonly { role: string; modelKey: string; route: string; locality: string; node?: string }[]): Where | null {
   if (!model) return null
   const role = roles.find((r) => r.route === model || r.modelKey === model)
-  return role ? (role.locality === 'cloud' ? 'cloud' : 'local') : null
+  if (!role) return null
+  const where = whereOfRole({ node: role.node ?? '', locality: role.locality })
+  return where === 'machine' ? 'local' : where
 }
 
 /** The passage a note on this answer hangs on: what was asked about, else its first cited span. */
