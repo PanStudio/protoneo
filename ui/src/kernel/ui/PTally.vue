@@ -137,4 +137,35 @@ a.cell:hover .l {
   background: var(--pn-border-strong);
   box-shadow: none;
 }
+
+/* On a phone the counts are a glance, not a block: one strip, so the list starts near the top. */
+@media (max-width: 560px) {
+  .pn-tally {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .cell {
+    gap: var(--pn-space-1);
+    padding: var(--pn-space-3) var(--pn-space-2);
+  }
+
+  .n {
+    font-size: 1.5rem;
+  }
+
+  .l {
+    align-items: flex-start;
+    gap: 5px;
+    font-size: var(--pn-text-xs);
+    line-height: 1.25;
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    margin-top: 0.3em;
+  }
+}
 </style>

@@ -12,6 +12,7 @@ import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import PTally, { type TallyItem } from '../../../kernel/ui/PTally.vue'
 import type { Job } from '../api'
 import { useReviewStore } from '../store'
+import FirstPaper from './FirstPaper.vue'
 import { type QueueItem, type QueueOverview, type ScanReport } from './format'
 import { mergePapers, paperGroup, withPaperDetails, type PaperGroup } from './papers'
 import PapersTable from './PapersTable.vue'
@@ -213,8 +214,10 @@ onBeforeUnmount(() => {
     <template #meta>
       <span v-if="overview">{{ papers.length }} paper{{ papers.length === 1 ? '' : 's' }}<template v-if="needsYou"> · {{ needsYou }} need{{ needsYou === 1 ? 's' : '' }} you</template></span>
       <span v-else-if="loading">Counting papers</span>
-      <RouterLink :to="{ name: 'review-list' }">All reviews</RouterLink>
-      <RouterLink :to="{ name: 'review-compare' }">Compare papers</RouterLink>
+      <template v-if="loading || papers.length || programId">
+        <RouterLink :to="{ name: 'review-list' }">All reviews</RouterLink>
+        <RouterLink :to="{ name: 'review-compare' }">Compare papers</RouterLink>
+      </template>
     </template>
     <template #actions>
       <select v-if="loading || choices.length" class="pn-input program" aria-label="Program" :value="programId" :disabled="!choices.length" @change="pick">
@@ -230,9 +233,11 @@ onBeforeUnmount(() => {
       {{ error }}
       <template #actions><PButton size="sm" @click="refresh(true)">Retry</PButton></template>
     </PEmpty>
-    <PEmpty v-else-if="!papers.length" title="No papers yet" icon="document">
-      Add a paper to read it against a program's criteria.
-      <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: programId || undefined } }">Add papers</PButton></template>
+    <FirstPaper v-else-if="!papers.length && !programId" :program-id="programId" />
+    <PEmpty v-else-if="!papers.length" title="No papers in this program yet" icon="document">
+      Add one to read it against this program's criteria, or show every program's papers.
+      <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: programId } }">Add papers</PButton></template>
+      <template #secondary><RouterLink :to="{ query: { ...route.query, program: undefined } }">All programs</RouterLink></template>
     </PEmpty>
     <div v-else class="queue-body">
       <PTally :items="tally" label="Papers by who they are with" class="tally" />

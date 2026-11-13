@@ -7,6 +7,7 @@ import { ApiError } from '../../../kernel/api/problem'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PDecision from '../../../kernel/ui/PDecision.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import PFirstTime, { type FirstStop } from '../../../kernel/ui/PFirstTime.vue'
 import PIcon from '../../../kernel/ui/PIcon.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
@@ -21,6 +22,11 @@ import type { Batch } from './model'
 import { useBatchStore } from './store'
 
 const batches = useBatchStore()
+const FIRST_BATCH: FirstStop[] = [
+  { who: 'you', label: 'Choose a program and a folder', body: 'Every PDF in the folder becomes one submission, read against the same criteria.' },
+  { who: 'machines', label: 'A panel per paper', body: 'Panels take turns, as many at once as you allow. Each paper\u2019s answers rest on that paper alone.' },
+  { who: 'you', label: 'Read the cohort table', body: 'Papers rank as their panels finish. Open any one to review it like a single paper.' },
+]
 const route = useRoute()
 const review = useReviewStore()
 const rows = shallowRef<Batch[] | null>(null)
@@ -71,7 +77,7 @@ onMounted(() => {
 
 <template>
   <PPage title="Batches" :crumbs="[{ label: 'Papers', to: '/review' }]">
-    <template #lede>A batch puts one program over a whole folder of papers, then ranks them in a cohort table.</template>
+    <template v-if="!rows || rows.length" #lede>A batch puts one program over a whole folder of papers, then ranks them in a cohort table.</template>
     <template v-if="rows?.length" #primary>
       <PButton :variant="stopped.length ? 'secondary' : 'primary'" icon="plus" :to="{ name: 'review-batch-new' }">Start a batch</PButton>
     </template>
@@ -81,10 +87,15 @@ onMounted(() => {
       <template #actions><PButton size="sm" @click="load">Retry</PButton></template>
     </PEmpty>
     <PSkeleton v-else-if="!rows" :lines="5" />
-    <PEmpty v-else-if="!rows.length" title="No batches yet" icon="runs">
-      Choose a program and a folder of submissions. Each paper gets its own panel, and the cohort table ranks them as they finish.
-      <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'review-batch-new' }">Start a batch</PButton></template>
-    </PEmpty>
+    <PFirstTime v-else-if="!rows.length" eyebrow="Your first batch" :stops="FIRST_BATCH" route-label="The route a batch walks">
+      <template #title>A folder of papers, <em>one program</em>, one table.</template>
+      For a venue's whole pile, or a course's submissions. Every paper gets its own panel under the same criteria, and you
+      still review each one yourself.
+      <template #actions>
+        <PButton variant="primary" size="lg" icon="plus" :to="{ name: 'review-batch-new' }">Start a batch</PButton>
+        <PButton variant="ghost" :to="{ name: 'review-queue' }">Review one paper instead</PButton>
+      </template>
+    </PFirstTime>
     <template v-else>
       <PDecision
         v-if="stopped.length"

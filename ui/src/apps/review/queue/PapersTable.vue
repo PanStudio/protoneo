@@ -90,8 +90,8 @@ function open(event: MouseEvent, item: PaperRow): void {
 <style scoped>
 .queue :deep(.papers) { table-layout: fixed; width: calc(100% + 2 * var(--pn-space-3)); margin-inline: calc(-1 * var(--pn-space-3)); }
 .queue :deep(.papers tbody tr) { cursor: pointer; }
-.queue :deep(.papers th:first-child) { width: 36%; }
-.queue :deep(.papers th:nth-child(2)) { width: 17%; }
+.queue :deep(.papers th:first-child) { width: 35%; }
+.queue :deep(.papers th:nth-child(2)) { width: 16%; }
 .queue :deep(.papers th:nth-child(3)) { width: 12%; }
 .queue :deep(.papers th:nth-child(4)) { width: 9%; }
 .queue :deep(.papers th:nth-child(5)) { width: 11%; }
