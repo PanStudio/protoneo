@@ -138,6 +138,12 @@ onMounted(() => {
   grid-column: 1 / span 8;
 }
 
+/* The two lanes' heads share a baseline, so the note reads as written beside your lane. */
+.yours,
+.theirs {
+  align-self: first baseline;
+}
+
 .theirs {
   grid-column: 9 / -1;
   position: sticky;
