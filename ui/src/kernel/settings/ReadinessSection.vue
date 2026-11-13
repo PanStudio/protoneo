@@ -117,7 +117,11 @@ const checks = computed<Check[]>(() => {
   return out
 })
 
-const passed = computed(() => checks.value.filter((c) => c.status === 'ready').length)
+const unchecked = computed(() => gateway.value.state === 'unknown')
+const unset = computed(() => checks.value.filter((c) => c.status === 'pending' && c.id !== 'gateway'))
+const trouble = computed(() => checks.value.filter((c) => c.status !== 'ready' && c.status !== 'pending'))
+const names = (list: Check[]): string =>
+  list.length < 2 ? (list[0]?.name ?? '') : `${list.slice(0, -1).map((c) => c.name).join(', ')} and ${list.at(-1)!.name}`
 
 const decision = computed(() => {
   const fix = gatewayFix(gateway.value)
@@ -187,8 +191,15 @@ async function checkAgain(): Promise<void> {
       </template>
     </PDecision>
     <p v-else class="verdict">
-      <PStatus status="ready" label="Everything answers" />
-      <span class="pn-muted"><span class="pn-num">{{ passed }} of {{ checks.length }}</span> checks passed. Nothing here waits on you.</span>
+      <PStatus v-if="trouble.length" status="paused" :label="`${trouble.length} ${trouble.length === 1 ? 'check needs' : 'checks need'} a look`" />
+      <PStatus v-else-if="unchecked" status="pending" label="Not checked yet" />
+      <PStatus v-else status="ready" label="Everything answers" />
+      <span class="pn-muted">
+        <template v-if="trouble.length">{{ names(trouble) }}: the {{ trouble.length === 1 ? 'row says' : 'rows say' }} what the server reported.</template>
+        <template v-else-if="unchecked">Check again asks the gateway, each node and the providers.</template>
+        <template v-else-if="unset.length">Not set up: {{ names(unset) }}. Nothing in use waits on {{ unset.length === 1 ? 'it' : 'them' }}.</template>
+        <template v-else>All <span class="pn-num">{{ checks.length }}</span> checks passed. Nothing here waits on you.</template>
+      </span>
     </p>
 
     <SettingsGroup title="Checks" :count="checks.length" lede="What the machines answered, in plain words. Open a row for what the server said.">
@@ -217,12 +228,13 @@ async function checkAgain(): Promise<void> {
 </template>
 
 <style scoped>
+/* The head's conclusion: it sits under the head's rule, not between sections. */
 .verdict {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--pn-space-2) var(--pn-space-4);
-  padding: var(--pn-space-3) 0;
+  margin-top: calc(var(--pn-space-4) - var(--pn-space-7));
   font-size: var(--pn-text-sm);
 }
 
