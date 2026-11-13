@@ -101,6 +101,7 @@ const SPOKEN: Record<Row['kind'], string> = { add: 'Written: ', remove: 'Struck:
 }
 
 .file {
+  position: relative;
   min-width: 0;
   border: 1px solid var(--pn-border);
   border-radius: var(--pn-radius-sm);

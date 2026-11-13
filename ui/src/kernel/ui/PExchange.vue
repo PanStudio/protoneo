@@ -194,6 +194,7 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 
 .body {
+  position: relative;
   font-size: var(--pn-text-read);
   line-height: 1.6;
   color: var(--pn-text);

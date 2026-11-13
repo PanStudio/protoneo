@@ -211,6 +211,7 @@ watch(
 }
 
 .scroll {
+  position: relative;
   overflow: auto;
   max-height: 640px;
   border: 1px solid var(--pn-border);
