@@ -107,10 +107,12 @@ function pickNode(next: AnalysisNode): void {
   else passage.value = null
 }
 
+// The room is watched too: a source already loaded is ready before the room mounts.
 watch(
-  () => [props.focusSpanId, props.focusQuote ?? null, store.value.status] as const,
-  ([spanId, quote, status]) => {
-    if (spanId && status === 'ready' && (quote || passage.value?.spanIds[0] !== spanId)) showSpan(spanId, quote)
+  () => [props.focusSpanId, props.focusQuote ?? null, store.value.status, room.value] as const,
+  ([spanId, quote, status, mounted], was) => {
+    if (!spanId || status !== 'ready' || !mounted) return
+    if (quote || passage.value?.spanIds[0] !== spanId || !was?.[3]) showSpan(spanId, quote)
   },
   { immediate: true },
 )
