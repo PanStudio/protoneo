@@ -127,6 +127,7 @@ defineExpose({ showSpan, showTab })
       :focus-span-id="focusSpanId ?? null"
       :storage-key="STORAGE"
       :run-id="runId ?? null"
+      :sendable="!closed"
       :tabs="tabs ?? []"
       tabs-label="Panel"
       @mark-click="onMark"

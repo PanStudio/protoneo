@@ -40,12 +40,14 @@ const props = withDefaults(
     storageKey?: string
     /** Conversations started here may cite this run's record. */
     runId?: string | null
+    /** The run still takes notes from its chair; a finished run does not. */
+    sendable?: boolean
     /** App tabs after the room's own, each filled by a slot of the same id. */
     tabs?: readonly { id: string; label: string }[]
     /** Names the app's row of tabs, beside the room's own row named for the source. */
     tabsLabel?: string
   }>(),
-  { focusSpanId: null, storageKey: undefined, runId: null, tabs: () => [], tabsLabel: 'Run' },
+  { focusSpanId: null, storageKey: undefined, runId: null, sendable: true, tabs: () => [], tabsLabel: 'Run' },
 )
 const emit = defineEmits<{
   select: [selection: PassageSelection]
@@ -311,7 +313,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
           :passage="passage"
           :order="order"
           :place-of="placeOf"
-          :run-id="runId"
+          :run-id="sendable ? runId : null"
           @span="(id) => surface?.reveal(id)"
         />
         <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" />
