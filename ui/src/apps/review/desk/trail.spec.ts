@@ -16,4 +16,10 @@ describe('record trail signature', () => {
     expect(s.where).toBeNull()
     expect(s.cost).toBe('3 turns · 2 models · this machine and cloud')
   })
+
+  it('says the local network when a stage reached another node', () => {
+    const s = signature(band([{ name: 'local/qwen3-27b', turns: 1 }, { name: 'gpu/qwopus3.8-27b', turns: 1 }, { name: 'claude/sonnet', turns: 1 }]))
+    expect(s.cost).toBe('3 turns · 3 models · this machine, the local network and cloud')
+    expect(signature(band([{ name: 'gpu/qwopus3.8-27b', turns: 2 }])).where).toBe('network')
+  })
 })
