@@ -217,6 +217,34 @@ def test_a_whole_source_refusal_for_supplied_passages_is_reworded_and_flagged() 
     assert supplied.unstated == PACK_REFUSAL and supplied.flags == [] and supplied.grounded
 
 
+def test_a_supplied_passages_refusal_never_claims_the_whole_source() -> None:
+    def pack(unstated: str, *paragraphs: str) -> Checked:
+        quote = "Figure 2 shows the scaling trend."
+        cites = [{"span_id": "s:3", "event_id": None, "quote": quote}]
+        coverage = "partial" if paragraphs else "not_stated"
+        data = {"paragraphs": [{"text": t, "cites": cites} for t in paragraphs],
+                "coverage": coverage, "unstated": unstated}  # fmt: skip
+        return check_answer(data, SpanLookup(SPANS), None, refusal=PACK_REFUSAL)
+
+    reworded = pack(" THE source does not\nsay ")
+    assert reworded.unstated == "The supplied passages do not establish this" and reworded.grounded
+    assert reworded.flags == [REFUSAL_NORMALIZED]
+    mixed = pack(FULL_REFUSAL, "Figure 2 shows a trend. The source does not say! It shows more.")
+    assert mixed.unstated == PACK_REFUSAL and mixed.flags == [REFUSAL_NORMALIZED]
+    assert mixed.paragraphs[0].text == (
+        "Figure 2 shows a trend. The supplied passages do not establish this! It shows more."
+    )
+    kept = pack("", "Figure 2 shows a trend; the source does not say whether it holds.")
+    assert kept.paragraphs[0].text.endswith("does not say whether it holds.") and kept.flags == []
+    whole = check_answer(
+        {"paragraphs": [], "coverage": "not_stated",
+         "unstated": "The supplied passages do not establish this claim."},
+        SpanLookup(SPANS), None,
+    )  # fmt: skip
+    assert whole.unstated.endswith("establish this claim.") and whole.flags == []
+    assert not whole.grounded
+
+
 def test_an_empty_refusal_is_not_grounded() -> None:
     empty = _refusal("")
     assert not empty.grounded and empty.problems[0].startswith("the answer is empty")

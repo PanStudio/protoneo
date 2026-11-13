@@ -110,9 +110,10 @@ class ReaderAnswer(_Model):
     paragraph, a claim in ``unstated``, an empty answer or a reply cut off at the
     token limit.
     ``flags`` names the kernel's deterministic rewrites of the model's answer,
-    made before the checks: ``refusal_normalized`` when the reader saw the whole
-    source but wrote "The supplied passages do not establish this", which then
-    reads "The source does not say" in ``unstated`` and in every paragraph.
+    made before the checks: ``refusal_normalized`` when a stock refusal did not
+    match ``source_coverage`` and was reworded, in ``unstated`` and in every
+    paragraph: to "The source does not say" when the reader saw the whole source,
+    to "The supplied passages do not establish this" when it saw only some spans.
     ``grounded`` holds when ``problems`` is empty and every paragraph is grounded.
     ``attempts`` counts model calls; a second attempt means the first failed
     verification and was repaired. ``source_coverage`` states how much of the

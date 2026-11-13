@@ -21,6 +21,7 @@ from protoneo.llm.cache import export_cassette, import_cassette
 from protoneo.llm.testing import Rule, ScriptedLLM
 from protoneo.llm.types import LLMRequest
 from protoneo.policy.generic import GenericPolicy
+from protoneo.probes.reader.check import FULL_REFUSAL, PACK_REFUSAL
 from protoneo.runtime.context import KernelContext, build_context
 from protoneo.sources.parsers import parse
 from protoneo.store import LedgerRow, RunRow
@@ -272,6 +273,24 @@ async def test_a_whole_source_refusal_never_speaks_of_supplied_passages(
     assert answer["grounded"] and answer["attempts"] == 1
     saved = await api.get(f"/api/v1/conversations/{cid}/exchanges/{done['exchange_id']}")
     assert saved.json() == done
+
+
+async def test_a_supplied_passages_refusal_never_speaks_for_the_whole_source(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM
+) -> None:
+    trial = "Trial {} kept the cache warm for the whole hour. " * 8
+    filler = "\n\n".join(trial.format(*[i] * 8) for i in range(300))
+    row = await ctx.sources.ingest_text(f"{TEXT}\n# Trials\n\n{filler}\n", title="Long")
+    _reader(llm, {"paragraphs": [], "coverage": "not_stated", "unstated": FULL_REFUSAL})
+    cid = await _conversation(api, row.source_id)
+
+    events = await _ask(api, cid, question="Which disks were used?")
+    assert [e["text"] for e in events if e["event"] == "unstated"] == [PACK_REFUSAL]
+    answer = events[-1]["exchange"]["answer"]
+    assert not answer["source_coverage"].startswith("the whole source")
+    assert answer["unstated"] == PACK_REFUSAL and answer["flags"] == ["refusal_normalized"]
+    assert answer["grounded"] and answer["attempts"] == 1
+    assert "Only these spans were supplied" in llm.calls[-1].messages[0].content
 
 
 async def test_problems_left_after_the_last_repair_stay_on_the_answer(

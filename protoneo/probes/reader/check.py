@@ -8,9 +8,10 @@ and years included, must occur in one of its verified quotes, and words it puts
 in quotation marks must occur in a span it cites. ``unstated`` is uncited, so
 it may only be empty or one of the two stock refusals. These mirror the checks
 of protoneo/eval/reading.py, so an answer the service calls grounded passes them.
-When the reader saw the whole source, its selected-passages refusal is reworded
-to "The source does not say." before any check (``normalize_refusal``), so the
-answer never contradicts its own source coverage.
+Before any check, a stock refusal that contradicts the answer's source coverage
+is reworded to the other one (``normalize_refusal``): with the whole source,
+"The source does not say."; with selected spans, whose silence is not the
+source's, "The supplied passages do not establish this."
 Nothing here trusts the model's own claims about verification.
 """
 
@@ -42,8 +43,21 @@ FULL_REFUSAL = "The source does not say."
 PACK_REFUSAL = "The supplied passages do not establish this."
 """The same when only some spans were supplied: their silence is not the source's."""
 REFUSAL_NORMALIZED = "refusal_normalized"
-"""The answer flag for a selected-passages refusal reworded for the whole source."""
-_PACK_WORDS = re.compile(r"\b(t)he\s+supplied\s+passages\s+do\s+not\s+establish\s+this\b", re.I)
+"""The answer flag for a stock refusal reworded to match the source coverage."""
+_SENTENCE_END = r"(?=[.!]|\s*\Z)"
+"""Only the whole stock sentence: "The source does not say whether ..." stays as written."""
+_MISMATCHED = {
+    FULL_REFUSAL: (
+        re.compile(r"\b(t)he\s+supplied\s+passages\s+do\s+not\s+establish\s+this" + _SENTENCE_END,
+                   re.I),
+        "he source does not say",
+    ),
+    PACK_REFUSAL: (
+        re.compile(r"\b(t)he\s+source\s+does\s+not\s+say" + _SENTENCE_END, re.I),
+        "he supplied passages do not establish this",
+    ),
+}  # fmt: skip
+"""For each coverage's refusal, the other refusal's words and their replacement."""
 _NULLABLE = {"type": ["string", "null"]}
 ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -177,8 +191,8 @@ def check_answer(
     ``record`` maps the bound run's event ids to their text; ``None`` means the
     conversation has no run, so event citations cannot verify. ``refusal`` is
     the stock refusal the prompt's source coverage calls for; repairs name it,
-    but either stock refusal passes, as in the evaluation. Under ``FULL_REFUSAL``
-    the selected-passages refusal is reworded first, in ``unstated`` and in every
+    but either stock refusal passes, as in the evaluation. The other stock
+    refusal is first reworded to ``refusal``, in ``unstated`` and in every
     paragraph, and the result is flagged ``REFUSAL_NORMALIZED``.
     """
     data, flags = _normalized(data, refusal)
@@ -204,12 +218,17 @@ def check_answer(
 
 
 def normalize_refusal(text: str, refusal: str) -> str:
-    """``text`` with "The supplied passages do not establish this" reworded as "The
-    source does not say" when ``refusal`` is ``FULL_REFUSAL``: the reader saw the whole
-    source, so only the whole-source refusal is coherent. Otherwise ``text`` unchanged."""
-    if refusal != FULL_REFUSAL:
+    """``text`` with the other stock refusal sentence reworded as ``refusal``.
+
+    With the whole source (``FULL_REFUSAL``), "The supplied passages do not
+    establish this" understates what the reader saw; with selected spans
+    (``PACK_REFUSAL``), "The source does not say" overclaims. Only a whole
+    sentence is reworded, ending the text or a period or exclamation mark.
+    """
+    if refusal not in _MISMATCHED:
         return text
-    return _PACK_WORDS.sub(lambda m: f"{m.group(1)}he source does not say", text)
+    pattern, words = _MISMATCHED[refusal]
+    return pattern.sub(lambda m: m.group(1) + words, text)
 
 
 def _normalized(data: Mapping[str, Any], refusal: str) -> tuple[Mapping[str, Any], list[str]]:
