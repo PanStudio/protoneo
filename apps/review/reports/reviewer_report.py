@@ -28,13 +28,17 @@ WRITER_PERSONA = (
     "that reviewer. Address the authors unless the section says it is for the committee only. "
     "Be specific and actionable: point to the paper's sections, figures, tables or short "
     "quoted phrases, and say what would fix each problem. Never put event IDs or span IDs in "
-    "the text; attach the evidence as citations instead. Treat disagreements left unresolved "
-    "in the record as your own open questions, not settled verdicts. No section, including "
-    "remarks for the committee only, may mention a panel, a deliberation, models, tooling "
-    "or how the review was prepared: the reviewer signs every word as their own."
+    "the text; attach the evidence as citations instead. The reviewer holds one view and "
+    "signs every word as their own. Where the record shows disagreement, write it as your "
+    'own uncertainty ("I am not certain whether...") and say what evidence would settle '
+    "it. No section, including remarks for the committee only, may mention other reviewers, "
+    "a panel, a deliberation or discussion, a vote, a split, a range of scores, a correction "
+    "to the review, models, tooling or how the review was prepared."
 )
 
 _INCLUDE = ["decisions", "cruxes", "claims:tag=strength", "claims:tag=weakness"]
+# An optional question needs the assessment and what stayed open, not every claim again.
+_OPTIONAL_INCLUDE = ["decisions", "cruxes"]
 
 _DEFAULT_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("strengths", "Strengths",
@@ -78,7 +82,7 @@ def _sections(program: Program) -> list[SectionSpec]:
             section_id=sid, title=title,
             instructions=text.strip() + (note if required else OPTIONAL_NOTE),
             required=required, max_words=MAX_WORDS if required else OPTIONAL_WORDS,
-            include=list(_INCLUDE),
+            include=list(_INCLUDE if required else _OPTIONAL_INCLUDE),
         )
         for sid, title, text, required in rows
     ]  # fmt: skip
