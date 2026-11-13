@@ -1,16 +1,157 @@
 <script setup lang="ts">
+// An address that names nothing (spec 09, honest states). It shows the address
+// you asked for, makes going on your move, and lists every place there is.
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { useAppsStore } from '../stores/apps'
 import PButton from '../ui/PButton.vue'
-import PEmpty from '../ui/PEmpty.vue'
+import PDecision from '../ui/PDecision.vue'
+import PIcon from '../ui/PIcon.vue'
 import PPage from '../ui/PPage.vue'
+import { useCommandsStore } from './commands'
+import type { AppNavLink } from './registry'
+
+const route = useRoute()
+const apps = useAppsStore()
+const commands = useCommandsStore()
+
+const groups = computed<{ key: string; label: string; links: AppNavLink[] }[]>(() => [
+  { key: 'home', label: 'Start', links: [{ label: 'Home', to: '/', icon: 'home' }] },
+  ...apps.nav.map((a) => ({ key: a.name, label: a.label, links: a.links.length ? [...a.links] : a.to ? [{ label: a.label, to: a.to, icon: a.icon }] : [] })),
+  {
+    key: 'workbench',
+    label: 'Workbench',
+    links: [
+      { label: 'Runs', to: '/runs', icon: 'runs' },
+      { label: 'Sources', to: '/sources', icon: 'source' },
+      { label: 'Settings', to: '/settings', icon: 'settings' },
+    ],
+  },
+])
 </script>
 
 <template>
-  <PPage title="Page not found">
-    <PEmpty title="No page matches this address" icon="search">
-      Check the URL or return to the home page.
-      <template #actions>
-        <PButton variant="primary" to="/">Open home</PButton>
-      </template>
-    </PEmpty>
+  <PPage title="Nothing lives at this address">
+    <template #meta>
+      <span>You asked for <code class="addr">{{ route.path }}</code></span>
+    </template>
+    <div class="lost">
+      <PDecision title="Pick where to go next">
+        The link may be old, or the item was removed. Nothing you made is lost: your work is still on Home.
+        <template #secondary>
+          <PButton icon="search" @click="commands.show()">Jump to…</PButton>
+        </template>
+        <template #primary>
+          <PButton variant="primary" to="/">Open Home</PButton>
+        </template>
+      </PDecision>
+
+      <nav class="places" aria-label="Every place">
+        <section v-for="(g, i) in groups" :key="g.key" class="group" :style="{ '--i': i }">
+          <h2 class="pn-eyebrow">{{ g.label }}</h2>
+          <ul>
+            <li v-for="l in g.links" :key="l.to">
+              <RouterLink :to="l.to" class="place">
+                <PIcon :name="l.icon" :size="16" />
+                <span class="name">{{ l.label }}</span>
+                <span class="path">{{ l.to }}</span>
+                <PIcon class="go" name="right" :size="14" />
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
+      </nav>
+    </div>
   </PPage>
 </template>
+
+<style scoped>
+.lost {
+  display: grid;
+  gap: var(--pn-rhythm);
+  max-width: 960px;
+}
+
+.addr {
+  font-family: var(--pn-font-mono);
+  font-size: 0.95em;
+  padding: 1px 6px;
+  border: 1px dashed var(--pn-pencil-line);
+  border-radius: var(--pn-radius-sm);
+  text-decoration: line-through;
+  text-decoration-color: var(--pn-text-faint);
+  overflow-wrap: anywhere;
+}
+
+.places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--pn-space-6) var(--pn-space-7);
+}
+
+.group {
+  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) both;
+  animation-delay: calc(var(--i) * 50ms);
+}
+
+.group h2 {
+  margin-bottom: var(--pn-space-1);
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--pn-space-3);
+  padding: var(--pn-space-3) var(--pn-space-1);
+  border-bottom: 1px solid var(--pn-border);
+  color: var(--pn-text);
+  text-decoration: none;
+  transition: background var(--pn-dur-1), padding var(--pn-dur-1);
+}
+
+.place:hover {
+  padding-inline: var(--pn-space-3);
+  background: var(--pn-surface-muted);
+}
+
+.place:focus-visible {
+  outline: 2px solid var(--pn-ink);
+  outline-offset: 2px;
+}
+
+.name {
+  font-weight: 550;
+}
+
+.path {
+  font-family: var(--pn-font-mono);
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-faint);
+}
+
+.go {
+  color: var(--pn-ink);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity var(--pn-dur-1), transform var(--pn-dur-1);
+}
+
+.place:hover .go,
+.place:focus-visible .go {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group {
+    animation: none;
+  }
+}
+</style>
