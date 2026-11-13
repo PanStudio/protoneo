@@ -20,6 +20,7 @@ import type { PdfZoom } from './pdfZoom'
 import { gutterFit, placeMarks } from './placement'
 import { usePdfGround } from './pdfGround'
 import { usePdfSelection } from './pdfSelection'
+import WaitingSheet from './WaitingSheet.vue'
 
 export interface PdfPosition {
   page: number
@@ -256,7 +257,7 @@ onBeforeUnmount(() => {
     @wheel="onWheel"
   >
     <p v-if="failure" class="note err" role="alert">Could not render the PDF: {{ failure }}</p>
-    <p v-else-if="!sizes.length" class="note">Rendering pages.</p>
+    <WaitingSheet v-else-if="!sizes.length" label="Rendering the pages" :compact="compact" in-pane />
     <div ref="stage" class="stage" :style="{ paddingBlock: `${pad}px`, gap: `${MARGIN_GAP}px` }" @pointerdown="(e) => ((grounded = false), onPointerDown(e))">
       <div class="sheets" :style="{ gap: `${GAP}px` }">
         <div v-for="(s, i) in sizes" :key="i" class="sheet" :data-sheet="i + 1">
@@ -338,15 +339,6 @@ onBeforeUnmount(() => {
   padding: var(--pn-space-4);
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
-}
-
-/* The wait is said over the desk, so the pages do not jump up when it ends. */
-.note:not(.err) {
-  position: absolute;
-  z-index: 1;
-  inset-inline: 0;
-  top: 0;
-  text-align: center;
 }
 
 .err {
