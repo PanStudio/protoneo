@@ -31,7 +31,7 @@ function readiness(n: LineupNode): { status: string; label: string } {
     return { status: 'ready', label: 'Ready: signed in' }
   }
   if (gateway.value === 'degraded') return { status: 'paused', label: 'Degraded: some routes fail' }
-  if (gateway.value === 'ok') return { status: 'ready', label: 'Ready: the gateway reaches it' }
+  if (gateway.value === 'ok') return { status: 'ready', label: 'Ready: the gateway answers' }
   return { status: 'pending', label: 'Not checked yet' }
 }
 

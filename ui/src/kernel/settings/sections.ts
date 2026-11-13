@@ -23,7 +23,7 @@ export const SECTIONS: readonly SettingsSection[] = [
     id: 'readiness',
     label: 'Readiness',
     title: 'Readiness',
-    lede: 'Whether the machines you drive answer right now, checked live: the model gateway, each model node, your sign-ins and figure reading.',
+    lede: 'Whether the machines you drive can answer. The model gateway is asked each time you check; the nodes behind it, your sign-ins and figure reading follow from what it reports.',
   },
   {
     id: 'models',

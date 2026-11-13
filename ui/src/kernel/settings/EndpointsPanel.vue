@@ -13,7 +13,7 @@ import PEmpty from '../ui/PEmpty.vue'
 import PField from '../ui/PField.vue'
 import PIcon from '../ui/PIcon.vue'
 import PStatus from '../ui/PStatus.vue'
-import { whereOfEndpoint, WHERE_LABEL } from './adapters'
+import { lineupNodes, whereOfEndpoint, WHERE_LABEL } from './adapters'
 import SettingsGroup from './SettingsGroup.vue'
 import SettingsHead from './SettingsHead.vue'
 
@@ -22,6 +22,9 @@ const system = useSystemStore()
 const toasts = useToastsStore()
 const lists = computed(() => settings.endpoints())
 const all = computed(() => [...lists.value.localhost, ...lists.value.lan])
+// The lineup's own nodes off this machine: reached through the model gateway, not listed here.
+const gatewayNodes = computed(() => lineupNodes(system.lineup).filter((n) => n.where === 'network').map((n) => n.node))
+const listWords = (xs: readonly string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] ?? ''))
 const draft = ref({ display_name: '', url: '', type: 'openai', location: 'lan' })
 const error = ref<string | null>(null)
 
@@ -39,12 +42,13 @@ function modelsOf(e: EndpointSetting): string[] {
 function standing(e: EndpointSetting): { status: string; label: string; say: string } {
   if (!e.enabled) return { status: 'skipped', label: 'Switched off', say: 'Discovery skips it until you switch it on.' }
   if (system.discovering) return { status: 'running', label: 'Checking…', say: 'Asking it for its models now.' }
+  // What the server listed when discovery last asked: recorded, not probed live on this page.
   const n = modelsOf(e).length
-  if (n) return { status: 'ready', label: `Answered · ${n} ${n === 1 ? 'model' : 'models'}`, say: 'It answered a check and listed its models.' }
+  if (n) return { status: 'ready', label: `Listed ${n} ${n === 1 ? 'model' : 'models'}`, say: 'It listed its models when discovery last asked. Check the servers to ask again.' }
   return {
     status: 'paused',
-    label: 'No answer yet',
-    say: 'It has not answered a check. The server may be off, or the address may be wrong.',
+    label: 'No models listed',
+    say: 'It listed no models when discovery last asked, or it has not been asked yet. The server may be off, or the address may be wrong.',
   }
 }
 
@@ -90,7 +94,13 @@ async function discover(): Promise<void> {
 <template>
   <section class="set-panel" aria-labelledby="set-endpoints-h">
     <SettingsHead section="endpoints">
-      <template #meta><span class="pn-num">{{ system.catalog.length }} models known in all</span></template>
+      <template #meta>
+        <span class="pn-num">{{ system.catalog.length }} models known in all</span>
+        <span v-if="gatewayNodes.length">
+          {{ listWords(gatewayNodes) }} {{ gatewayNodes.length === 1 ? 'is' : 'are' }} reached through the model gateway, so {{ gatewayNodes.length === 1 ? 'it is' : 'they are' }} under
+          <RouterLink to="/settings/models">Models</RouterLink>
+        </span>
+      </template>
       <template #actions>
         <PButton size="sm" icon="refresh" :loading="system.discovering" @click="discover">Check the servers</PButton>
       </template>

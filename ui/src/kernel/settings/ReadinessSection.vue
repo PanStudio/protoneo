@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Readiness: the machines you drive, checked live. When something
+// Settings › Readiness: the machines you drive: the gateway asked when you check, the rest read from it. When something
 // waits on you it leads as the one decision, with why; then every check as a
 // ruled row in plain words, with what the server said folded underneath.
 import { computed } from 'vue'
@@ -78,11 +78,12 @@ const checks = computed<Check[]>(() => {
       id: `node:${n.node}`,
       name: n.node,
       where: WHERE_LABEL[n.where],
-      detail: `Runs ${models} for ${seats} ${seats === 1 ? 'seat' : 'seats'}.`,
+      detail: `Runs ${models} for ${seats} ${seats === 1 ? 'seat' : 'seats'}${n.where === 'cloud' ? '' : ', reached through the model gateway'}.`,
       status: down ? 'failed' : needsSignIn ? 'awaiting_human' : 'ready',
       statusLabel: down ? 'Unreachable: gateway down' : needsSignIn ? 'Needs your sign-in' : n.where === 'cloud' ? 'Signed in' : 'Ready',
       raw: n.models.map((m) => m.route).join('\n'),
-      latencyMs: system.latencies.models,
+      // Read from the lineup through the gateway, not timed on its own.
+      latencyMs: null,
     })
   }
 
@@ -111,7 +112,7 @@ const checks = computed<Check[]>(() => {
     status: on || system.catalog.length ? 'ready' : 'pending',
     statusLabel: on ? `${on} on` : 'None on',
     raw: null,
-    latencyMs: system.latencies.providers,
+    latencyMs: null,
   })
 
   const vision = system.lineup?.roles.find((r) => r.role === 'vision')?.route ?? null
@@ -123,7 +124,7 @@ const checks = computed<Check[]>(() => {
     status: vision ? 'ready' : 'pending',
     statusLabel: vision ? 'Ready' : 'Not set up',
     raw: vision,
-    latencyMs: system.latencies.models,
+    latencyMs: null,
   })
   return out
 })
