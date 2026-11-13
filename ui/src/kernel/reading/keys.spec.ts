@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, defineComponent } from 'vue'
-import { roomAction, useRoomKeys, type RoomAction } from './keys'
+import { leaveField, roomAction, useRoomKeys, type RoomAction } from './keys'
 
 const key = (k: string, over: Partial<KeyboardEvent> = {}) =>
   ({ key: k, ctrlKey: false, metaKey: false, altKey: false, target: null, defaultPrevented: false, ...over }) as KeyboardEvent
@@ -40,5 +40,22 @@ describe('useRoomKeys', () => {
     press('Escape')
     expect(heard).toEqual(['next', 'leave'])
     app.unmount()
+  })
+})
+
+describe('leaveField', () => {
+  afterEach(() => document.body.replaceChildren())
+
+  it("leaves the room's own text box and nothing outside the room", () => {
+    const room = document.body.appendChild(document.createElement('div'))
+    const ask = room.appendChild(document.createElement('textarea'))
+    const outside = document.body.appendChild(document.createElement('input'))
+    outside.focus()
+    expect(leaveField(room)).toBe(false)
+    expect(document.activeElement).toBe(outside)
+    ask.focus()
+    expect(leaveField(room)).toBe(true)
+    expect(document.activeElement).toBe(document.body)
+    expect(leaveField(room)).toBe(false)
   })
 })
