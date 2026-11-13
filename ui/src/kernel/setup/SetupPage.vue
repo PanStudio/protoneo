@@ -19,9 +19,9 @@ import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import PStepHead from '../ui/PStepHead.vue'
 import CopyCommand from '../settings/CopyCommand.vue'
-import { GATEWAY_LABEL, gatewayFix } from '../settings/gateway'
+import { GATEWAY_LABEL } from '../settings/gateway'
 import LineupHowTo from '../settings/LineupHowTo.vue'
-import { guideFor, STEP_GUIDE } from './guide'
+import { fixedOutside, guideFor, STEP_GUIDE } from './guide'
 import HowItWorks from './HowItWorks.vue'
 import { deriveSetupSteps, markSetupVisited, readCompletedSteps, writeCompletedSteps, type SetupStep, type SetupStepId } from './setup'
 
@@ -54,9 +54,7 @@ const lead = computed(() =>
 )
 // Only a gateway fault is fixed outside the app and then checked again; a seat
 // waiting on a sign-in keeps its step's own action (Open subscriptions).
-const gatewayLead = computed(
-  () => nextStep.value?.id === 'seats' && nextStep.value.state === 'attention' && !!system.health?.gateway && !!gatewayFix(system.health.gateway),
-)
+const gatewayLead = computed(() => !!nextStep.value && fixedOutside(nextStep.value, system.health?.gateway))
 // No lineup yet: the steps happen in a terminal, so the lead shows them and then asks to check again.
 const howTo = computed(() => nextStep.value?.id === 'seats' && !system.lineup)
 const checkLead = computed(() => gatewayLead.value || howTo.value)

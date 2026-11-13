@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AppRegistry } from '../shell/registry'
 import { deriveSetupSteps, discoverAppRoutes, isNothingConfigured, setupNeedsChecklist } from './setup'
-import { guideFor } from './guide'
+import { fixedOutside, guideFor } from './guide'
 
 const fakeApps: AppRegistry = [
   {
@@ -136,5 +136,8 @@ describe('first-run setup state', () => {
     expect(seats!.state).toBe('attention')
     expect(seats!.actionTo).toBe('/settings/subscriptions')
     expect(guideFor(seats!, null).instruction).toBe('Sign in to ChatGPT subscription (Codex)')
+    // The sign-in is done in the app, so the lead keeps its action rather than asking to check again.
+    expect(fixedOutside(seats!, { state: 'ok', detail: null })).toBe(false)
+    expect(fixedOutside(seats!, { state: 'unreachable', detail: null })).toBe(true)
   })
 })

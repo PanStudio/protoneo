@@ -46,3 +46,11 @@ export function guideFor(step: Pick<SetupStep, 'id' | 'state' | 'fix'>, gateway:
   const fix = step.id === 'seats' && step.state === 'attention' ? ((gateway ? gatewayFix(gateway) : null) ?? step.fix) : null
   return fix ? { instruction: fix.title, why: fix.why, checked: true } : STEP_GUIDE[step.id]
 }
+
+/**
+ * Whether the lead's fix happens outside the app, at the gateway, so its one
+ * action is to check again. A seat waiting on a sign-in keeps its own action.
+ */
+export function fixedOutside(step: Pick<SetupStep, 'id' | 'state'>, gateway: GatewayHealth | null | undefined): boolean {
+  return step.id === 'seats' && step.state === 'attention' && !!gateway && !!gatewayFix(gateway)
+}
