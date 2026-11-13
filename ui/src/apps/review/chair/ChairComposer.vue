@@ -9,6 +9,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import PCite from '../../../kernel/record/PCite.vue'
+import SeatText from '../../../kernel/record/SeatText.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import type { InterviewAnswer, LedgerEntry, PassageCitation } from '../../../kernel/run/adapters'
 import { modelWhere, roster } from '../../../kernel/run/display'
@@ -239,7 +240,7 @@ async function submit(): Promise<void> {
       :phase="draft.text ? 'Writing. Quotes are checked when it finishes' : 'Reading the record'"
       aria-busy="true"
     >
-      <p v-if="draft.text" class="pn-read">{{ draft.text }}</p>
+      <p v-if="draft.text" class="pn-read"><SeatText :text="draft.text" :speaker="draft.participantId" /></p>
     </PExchange>
 
     <PExchange
@@ -254,7 +255,7 @@ async function submit(): Promise<void> {
       :lines="10"
       aria-live="polite"
     >
-      <p v-if="answer.text" class="pn-read">{{ answer.text }}</p>
+      <p v-if="answer.text" class="pn-read"><SeatText :text="answer.text" :speaker="answer.participantId" /></p>
       <template v-if="answer.citations.length" #quotes>
         <ul class="cites">
           <li v-for="(c, i) in answer.citations" :key="i"><PCite :quote="c.quote" :status="c.status" /></li>
