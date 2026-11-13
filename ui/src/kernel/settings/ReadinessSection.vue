@@ -2,7 +2,7 @@
 // Settings › Readiness: the machines you drive: the gateway asked when you check, the rest read from it. When something
 // waits on you it leads as the one decision, with why; then every check as a
 // ruled row in plain words, with what the server said folded underneath.
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
 import PButton from '../ui/PButton.vue'
@@ -159,8 +159,20 @@ const lastChecked = computed(() => {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 })
 
+/** What the last Check again changed, in a few words; empty until one is asked for. */
+const outcome = ref('')
+
 async function checkAgain(): Promise<void> {
+  const before = new Map(checks.value.map((c) => [c.id, c.statusLabel]))
+  outcome.value = ''
   await Promise.all([system.load(), settings.load()])
+  const moved = checks.value.filter((c) => before.get(c.id) !== c.statusLabel)
+  const [one] = moved
+  outcome.value = !one
+    ? 'Nothing changed'
+    : moved.length > 1
+      ? `${moved.length} checks changed`
+      : `${one.name}: ${before.has(one.id) ? `now ${one.statusLabel.toLowerCase()}` : 'new'}`
 }
 </script>
 
@@ -168,7 +180,7 @@ async function checkAgain(): Promise<void> {
   <section class="set-panel" aria-labelledby="set-readiness-h">
     <SettingsHead section="readiness">
       <template #meta>
-        <span>Last checked <span class="pn-mono">{{ lastChecked }}</span></span>
+        <span>Last checked <span class="pn-mono">{{ lastChecked }}</span><span role="status" class="outcome">{{ outcome && ` · ${outcome}` }}</span></span>
         <RouterLink to="/setup">Open the setup guide</RouterLink>
       </template>
       <template #actions>
