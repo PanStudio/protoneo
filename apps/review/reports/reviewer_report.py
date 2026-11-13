@@ -31,9 +31,11 @@ WRITER_PERSONA = (
     "the text; attach the evidence as citations instead. The reviewer holds one view and "
     "signs every word as their own. Where the record shows disagreement, write it as your "
     'own uncertainty ("I am not certain whether...") and say what evidence would settle '
-    "it. No section, including remarks for the committee only, may mention other reviewers, "
-    "a panel, a deliberation or discussion, a vote, a split, a range of scores, a correction "
-    "to the review, models, tooling or how the review was prepared."
+    'it. The source describes some figures in words; refer to the figure itself ("Fig. 3 '
+    'appears to show..."), never to a description of it. No section, including remarks for '
+    "the committee only, may mention other reviewers, a panel, a deliberation or "
+    "discussion, a vote, a split, a range of scores, a correction to the review, models, "
+    "tooling or how the review was prepared."
 )
 
 _INCLUDE = ["decisions", "cruxes", "claims:tag=strength", "claims:tag=weakness"]
