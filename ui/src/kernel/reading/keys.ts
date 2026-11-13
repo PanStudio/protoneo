@@ -1,0 +1,48 @@
+// The reading room's keys. Single letters, no modifiers, never while typing.
+import { onBeforeUnmount, onMounted } from 'vue'
+
+export type RoomAction =
+  | 'next-section' | 'previous-section'
+  | 'search' | 'note' | 'ask' | 'define'
+  | 'next-figure' | 'previous-figure'
+  | 'help' | 'alone' | 'leave'
+
+export const ROOM_KEYS: readonly { keys: string; action: RoomAction; label: string }[] = [
+  { keys: 'j', action: 'next-section', label: 'Next section' },
+  { keys: 'k', action: 'previous-section', label: 'Previous section' },
+  { keys: ']', action: 'next-figure', label: 'Next figure or table' },
+  { keys: '[', action: 'previous-figure', label: 'Previous figure or table' },
+  { keys: '/', action: 'search', label: 'Search the text' },
+  { keys: 'n', action: 'note', label: 'Note on the selection or passage' },
+  { keys: 'a', action: 'ask', label: 'Ask about the selection or passage' },
+  { keys: 'd', action: 'define', label: 'Define the selected term' },
+  { keys: 'f', action: 'alone', label: 'Focus: the page alone' },
+  { keys: '?', action: 'help', label: 'These keys' },
+  { keys: 'Esc', action: 'leave', label: 'Close a menu, leave focus' },
+]
+
+const BY_KEY = new Map(ROOM_KEYS.map((k) => [k.keys === 'Esc' ? 'Escape' : k.keys, k.action]))
+
+function typing(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
+}
+
+export function roomAction(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target' | 'defaultPrevented'>): RoomAction | null {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return null
+  if (typing(event.target) && event.key !== 'Escape') return null
+  return BY_KEY.get(event.key) ?? null
+}
+
+/** Listens while mounted; `active` lets a hidden room ignore keys meant for another tab. */
+export function useRoomKeys(active: () => boolean, run: (action: RoomAction) => boolean | void): void {
+  function onKey(event: KeyboardEvent): void {
+    if (!active()) return
+    const action = roomAction(event)
+    // A dialog or menu owns its keys while it is open.
+    if (!action || (action !== 'leave' && document.querySelector('[role="dialog"][aria-modal="true"]'))) return
+    if (run(action) !== false) event.preventDefault()
+  }
+  onMounted(() => window.addEventListener('keydown', onKey))
+  onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+}

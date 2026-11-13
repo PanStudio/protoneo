@@ -1,0 +1,389 @@
+<script setup lang="ts">
+// The reading room: one source to read, annotate and ask, before, during and
+// after a run. It wraps the source surface. The navigator gains notation and
+// terms, the inspector becomes Passage · Notes · Ask, the reader's notes sit in
+// the margin when the page has room (gutter marks when not), and single keys
+// move through sections and figures. The room reopens where the reader left off.
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { useSourceNoun } from '../record/verify'
+import type { ObjectEntry, ReferenceEntry } from '../source/adapters'
+import type { PassageSelection, SourceLayer, SpanMark } from '../source/layers'
+import type { PdfPosition } from '../source/PdfPane.vue'
+import SourceInspector from '../source/SourceInspector.vue'
+import SourceSearch from '../source/SourceSearch.vue'
+import SourceSurface from '../source/SourceSurface.vue'
+import { useSurfaceLayout } from '../source/surfaceLayout'
+import { useSourceStore } from '../stores/source'
+import PButton from '../ui/PButton.vue'
+import PTabs from '../ui/PTabs.vue'
+import { useAidsStore } from './aids'
+import AskPanel from './AskPanel.vue'
+import KeyHelp from './KeyHelp.vue'
+import { useRoomKeys, type RoomAction } from './keys'
+import NotationList from './NotationList.vue'
+import { useNotesStore } from './notes'
+import NotesMargin from './NotesMargin.vue'
+import NotesPanel from './NotesPanel.vue'
+import { useReaderStore } from './reader'
+import { loadPlace, noteMarks, NOTES_LAYER, savePlace, stepHeading, stepObject } from './room'
+import SelectionMenu from './SelectionMenu.vue'
+import type { DefinitionAid } from './types'
+
+const props = withDefaults(
+  defineProps<{
+    sourceId: string
+    layers: readonly SourceLayer[]
+    marks: readonly SpanMark[]
+    focusSpanId?: string | null
+    storageKey?: string
+    /** Conversations started here may cite this run's record. */
+    runId?: string | null
+    /** App tabs after the room's own, each filled by a slot of the same id. */
+    tabs?: readonly { id: string; label: string }[]
+  }>(),
+  { focusSpanId: null, storageKey: undefined, runId: null, tabs: () => [] },
+)
+const emit = defineEmits<{
+  select: [selection: PassageSelection]
+  'mark-click': [mark: SpanMark]
+  'toggle-layer': [id: string]
+  object: [entry: ObjectEntry | null]
+  reference: [entry: ReferenceEntry | null]
+  /** A reader answer cited an event of the run's record. */
+  event: [eventId: string]
+}>()
+const tab = defineModel<string>('tab', { default: 'passage' })
+
+const MARGIN = 232
+const NOTES_KEY = 'protoneo.reading.notes-layer'
+
+const noun = useSourceNoun()
+const store = computed(() => useSourceStore(props.sourceId))
+const notes = computed(() => useNotesStore(props.sourceId))
+const reader = computed(() => useReaderStore(props.sourceId, props.runId))
+const aids = computed(() => useAidsStore(props.sourceId))
+
+const root = ref<HTMLElement | null>(null)
+const surface = ref<InstanceType<typeof SourceSurface> | null>(null)
+const search = ref<InstanceType<typeof SourceSearch> | null>(null)
+const askPanel = ref<InstanceType<typeof AskPanel> | null>(null)
+const top = ref<HTMLElement | null>(null)
+
+const passage = shallowRef<PassageSelection | null>(null)
+const section = ref<string | null>(null)
+const position = shallowRef<PdfPosition | null>(null)
+const alone = ref(false)
+const help = ref(false)
+const composing = ref(false)
+const activeNote = ref<string | null>(null)
+const question = ref('')
+const menu = shallowRef<{ rect: DOMRect; quote: string | null; page: number | null; definitions: DefinitionAid[] | null } | null>(null)
+const notesOn = ref(localStorage.getItem(NOTES_KEY) !== 'off')
+let lastObject = -1
+
+const { width, layout } = useSurfaceLayout(root)
+// The page keeps a comfortable size; the margin opens only when there is room beside it.
+const docWidth = computed(() => (alone.value || layout.value === 'tabs' || layout.value === 'stacked' ? width.value : width.value - (layout.value === 'wide' ? 680 : 420)))
+const margin = computed(() => (notesOn.value && notes.value.notes.length > 0 && store.value.mode === 'pdf' && docWidth.value >= 1140 ? MARGIN : 0))
+
+const layers = computed<SourceLayer[]>(() => [...props.layers, { id: NOTES_LAYER, label: 'Your notes', on: notesOn.value, count: notes.value.notes.length }])
+const marks = computed(() => (margin.value ? props.marks : [...props.marks, ...noteMarks(notes.value.notes)]))
+
+const spanById = computed(() => new Map(store.value.spans.map((s) => [s.spanId, s])))
+const order = computed(() => new Map(store.value.spans.map((s, i) => [s.spanId, i])))
+const pageOf = (spanId: string) => spanById.value.get(spanId)?.locator.page ?? null
+function spanInfo(spanId: string) {
+  const span = spanById.value.get(spanId)
+  return span ? { page: span.locator.page, label: `s:${String(span.seq).padStart(3, '0')}` } : null
+}
+
+const tabList = computed(() => [
+  { id: 'passage', label: 'Passage' },
+  { id: 'notes', label: 'Notes', count: notes.value.notes.length || null },
+  { id: 'ask', label: `Ask the ${noun()}` },
+  ...props.tabs,
+])
+
+function show(id: string): void {
+  tab.value = id
+  surface.value?.showInspectorTab()
+}
+
+function hold(next: PassageSelection | null): void {
+  passage.value = next
+  menu.value = null
+}
+
+function selectionRect(): DOMRect | null {
+  const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null
+  const rect = range?.getBoundingClientRect()
+  return rect && rect.width + rect.height > 0 ? rect : null
+}
+
+function onSelect(next: PassageSelection): void {
+  hold(next)
+  emit('select', next)
+  const rect = next.quote ? selectionRect() : null
+  if (rect) menu.value = { rect, quote: next.quote, page: next.page, definitions: null }
+  if (tab.value !== 'notes' && tab.value !== 'ask') tab.value = 'passage'
+}
+
+function onMark(mark: SpanMark): void {
+  if (mark.layer === NOTES_LAYER) return openNote(mark.id.slice('note:'.length), false)
+  hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
+  emit('mark-click', mark)
+}
+
+function onSpanOf(entry: { span_id?: string | null; caption_span_id?: string | null } | null): void {
+  const spanId = entry ? (entry.span_id ?? entry.caption_span_id ?? null) : null
+  if (spanId) hold({ spanIds: [spanId], quote: null, page: pageOf(spanId) })
+}
+
+/** Moves the page to a span and puts it in hand, as a click on it would. */
+function showSpan(spanId: string, quote: string | null = null): void {
+  hold({ spanIds: [spanId], quote, page: pageOf(spanId) })
+  surface.value?.reveal(spanId)
+}
+
+function openNote(noteId: string, reveal = true): void {
+  activeNote.value = noteId
+  show('notes')
+  const spanId = notes.value.notes.find((n) => n.note_id === noteId)?.anchor.span_ids[0]
+  if (spanId && reveal) surface.value?.reveal(spanId)
+}
+
+function note(): void {
+  menu.value = null
+  composing.value = false
+  void nextTick(() => (composing.value = true))
+  show('notes')
+}
+
+async function ask(): Promise<void> {
+  menu.value = null
+  show('ask')
+  await nextTick()
+  askPanel.value?.focus()
+}
+
+function define(): boolean {
+  const quote = menu.value?.quote
+  if (!menu.value || !quote) return false
+  menu.value = { ...menu.value, definitions: aids.value.define(quote.trim()) }
+  return true
+}
+
+function askMeaning(): void {
+  const term = menu.value?.quote?.trim() ?? ''
+  question.value = `What does “${term}” mean in this ${noun()}?`
+  void ask()
+}
+
+function toggleLayer(id: string): void {
+  if (id !== NOTES_LAYER) return emit('toggle-layer', id)
+  notesOn.value = !notesOn.value
+  try {
+    localStorage.setItem(NOTES_KEY, notesOn.value ? 'on' : 'off')
+  } catch {
+    // The choice just lasts for this page view.
+  }
+}
+
+function step(action: RoomAction): boolean {
+  const dir = action.startsWith('next') ? 1 : -1
+  if (action.endsWith('section')) {
+    const heading = stepHeading(store.value.structure.outline, section.value, dir)
+    if (heading) surface.value?.goHeading(heading.span_id)
+    return !!heading
+  }
+  const objects = store.value.structure.objects
+  const at = stepObject(objects, position.value?.page ?? 1, lastObject, dir)
+  const entry = at === null ? undefined : objects[at]
+  if (at === null || !entry) return false
+  lastObject = at
+  surface.value?.goObject(entry)
+  return true
+}
+
+useRoomKeys(() => !!root.value?.offsetParent, (action) => {
+  switch (action) {
+    case 'search': return void search.value?.focus()
+    case 'note': return note()
+    case 'ask': return void ask()
+    case 'define': return define()
+    case 'alone': return void (alone.value = !alone.value)
+    case 'help': return void (help.value = true)
+    case 'leave':
+      if (menu.value) return void (menu.value = null)
+      if (alone.value) return void (alone.value = false)
+      return false
+    default: return step(action)
+  }
+})
+
+// The first report of a position means the pages are laid out: return to the saved place then.
+let placed = false
+let saving = 0
+function onPosition(at: PdfPosition): void {
+  const was = position.value
+  position.value = at
+  if (menu.value && was && (was.page !== at.page || Math.abs(was.offset - at.offset) > 4)) menu.value = null
+  if (!placed) {
+    placed = true
+    const saved = props.focusSpanId ? null : loadPlace(props.sourceId)
+    if (saved && saved.page <= at.pages && (saved.page > 1 || saved.offset > 0)) void surface.value?.revealAt(saved.page, saved.offset)
+    return
+  }
+  clearTimeout(saving)
+  saving = window.setTimeout(() => savePlace(props.sourceId, { page: at.page, offset: at.offset }), 600)
+}
+
+function load(): void {
+  placed = false
+  position.value = null
+  hold(null)
+  void notes.value.load()
+  void aids.value.load()
+}
+onMounted(load)
+watch(() => props.sourceId, load)
+watch(tab, (id) => {
+  if (id === 'ask') void reader.value.load()
+}, { immediate: true })
+
+// The inspector scrolls as one pane, so a new tab, or a new passage in the passage tab, starts at its top.
+watch([tab, passage], ([id], [was]) => {
+  if ((id !== was || id === 'passage') && top.value?.parentElement) top.value.parentElement.scrollTop = 0
+})
+
+defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal(spanId) })
+</script>
+
+<template>
+  <div ref="root" class="room" :class="{ alone }">
+    <SourceSurface
+      ref="surface"
+      class="surface"
+      :source-id="sourceId"
+      :layers="layers"
+      :marks="marks"
+      :focus-span-id="focusSpanId"
+      :storage-key="storageKey"
+      :margin="margin"
+      :alone="alone"
+      @select="onSelect"
+      @mark-click="onMark"
+      @object="(e) => { onSpanOf(e); emit('object', e) }"
+      @reference="(e) => { onSpanOf(e); emit('reference', e) }"
+      @toggle-layer="toggleLayer"
+      @section="section = $event"
+      @position="onPosition"
+    >
+      <template #toolbar>
+        <SourceSearch ref="search" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" @open="showSpan" />
+        <span v-if="position" class="progress" :title="`${Math.round(position.fraction * 100)}% through`">
+          <span class="pn-num">p. {{ position.page }} of {{ position.pages }}</span>
+          <span class="rule" aria-hidden="true"><span :style="{ width: `${position.fraction * 100}%` }" /></span>
+        </span>
+        <PButton variant="ghost" :aria-pressed="alone" title="Focus (F)" @click="alone = !alone">{{ alone ? 'Leave focus' : 'Focus' }}</PButton>
+        <PButton variant="ghost" label="Reading keys (?)" @click="help = true">?</PButton>
+        <slot name="toolbar" />
+      </template>
+      <template #navigator-extra>
+        <slot name="navigator-extra" />
+        <NotationList :aids="aids" @span="showSpan" />
+      </template>
+      <template #margin="{ top: spanTop }">
+        <NotesMargin :notes="notes.notes" :top="spanTop" :active="activeNote" @open="openNote" />
+      </template>
+      <template #inspector="{ selection, object, reference }">
+        <span ref="top" hidden />
+        <PTabs v-model="tab" class="tabs" :tabs="tabList" label="Reading views" />
+        <div v-show="tab === 'passage'">
+          <slot name="passage" :passage="passage">
+            <SourceInspector :selection="selection" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan" />
+          </slot>
+        </div>
+        <NotesPanel
+          v-show="tab === 'notes'"
+          v-model:composing="composing"
+          v-model:active="activeNote"
+          :store="notes"
+          :passage="passage"
+          :order="order"
+          :page-of="pageOf"
+          @span="(id) => surface?.reveal(id)"
+        />
+        <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" />
+        <div v-for="t in tabs" v-show="tab === t.id" :key="t.id" class="pane"><slot :name="t.id" :passage="passage" /></div>
+      </template>
+    </SourceSurface>
+    <Teleport to="body">
+      <SelectionMenu
+        v-if="menu"
+        :rect="menu.rect"
+        :quote="menu.quote"
+        :page="menu.page"
+        :definitions="menu.definitions"
+        @note="note"
+        @ask="ask"
+        @define="define"
+        @ask-meaning="askMeaning"
+        @span="showSpan"
+        @close="menu = null"
+      />
+    </Teleport>
+    <KeyHelp v-model:open="help" />
+  </div>
+</template>
+
+<style scoped>
+.room {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.surface {
+  flex: 1;
+  min-height: 0;
+}
+
+.tabs {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  padding-inline: var(--pn-space-3);
+  border-bottom: 1px solid var(--pn-border);
+  background: var(--pn-surface);
+}
+
+.pane {
+  padding: var(--pn-space-3);
+  min-width: 0;
+}
+
+.progress {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 96px;
+  font-size: var(--pn-text-sm);
+  color: var(--pn-text-muted);
+}
+
+.rule {
+  display: block;
+  height: 2px;
+  background: var(--pn-border);
+}
+
+.rule > span {
+  display: block;
+  height: 100%;
+  background: var(--pn-text-muted);
+}
+</style>

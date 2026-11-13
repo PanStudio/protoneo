@@ -25,6 +25,7 @@ export interface PdfPosition {
   offset: number
   /** How far through the document, 0 to 1. */
   fraction: number
+  pages: number
 }
 
 const props = withDefaults(
@@ -185,14 +186,16 @@ function follow(): void {
   const y = el.scrollTop - pad.value
   const next = pageWindow(tops.value, y, y + viewHeight, AHEAD)
   if (next.from !== view.value.from || next.to !== view.value.to) view.value = next
-  // Read just below the top edge, where a revealed heading lands.
+  // The section is read just below the top edge, where a revealed heading lands.
   const line = y + 40
-  const page = pageAt(tops.value, line)
-  const offset = Math.max(0, (line - (tops.value[page - 1] ?? 0)) / scale.value)
-  const here = headingAt(track.value, props.outline[0]?.span_id ?? null, page, offset)
+  const linePage = pageAt(tops.value, line)
+  const lineOffset = Math.max(0, (line - (tops.value[linePage - 1] ?? 0)) / scale.value)
+  const here = headingAt(track.value, props.outline[0]?.span_id ?? null, linePage, lineOffset)
   if (here !== section) emit('section', (section = here))
+  const page = pageAt(tops.value, Math.max(0, y))
+  const offset = Math.max(0, (y - (tops.value[page - 1] ?? 0)) / scale.value)
   const room = el.scrollHeight - el.clientHeight
-  emit('position', { page, offset, fraction: room > 0 ? Math.min(1, el.scrollTop / room) : 1 })
+  emit('position', { page, offset, fraction: room > 0 ? Math.min(1, el.scrollTop / room) : 1, pages: sizes.value.length })
 }
 
 function smooth(): ScrollBehavior {
@@ -203,12 +206,13 @@ function sheet(page: number): HTMLElement | null {
   return stage.value?.querySelector<HTMLElement>(`[data-sheet="${page}"]`) ?? null
 }
 
-async function revealAt(page: number, y: number, behavior = smooth()): Promise<void> {
+/** Scrolls so `y` points down page `page` sits `lead` pixels below the top edge. */
+async function revealAt(page: number, y: number, behavior = smooth(), lead = 16): Promise<void> {
   await nextTick()
   const el = sheet(page)
   if (!el || !scroller.value) return
   const delta = el.getBoundingClientRect().top - scroller.value.getBoundingClientRect().top
-  scroller.value.scrollBy({ top: delta + y * scale.value - 16, behavior })
+  scroller.value.scrollBy({ top: delta + y * scale.value - lead, behavior })
 }
 
 // Moves only this pane. scrollIntoView would also nudge any scrolling ancestor,

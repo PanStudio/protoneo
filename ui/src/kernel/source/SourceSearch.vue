@@ -4,6 +4,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ApiError } from '../api/problem'
 import type { components } from '../api/schema'
+import { useSourceNoun } from '../record/verify'
 import { useKernelServices } from '../services'
 
 type Hit = components['schemas']['SearchHitOut']
@@ -12,7 +13,9 @@ const props = defineProps<{ sourceId: string; activeSpanId: string | null }>()
 const emit = defineEmits<{ open: [spanId: string] }>()
 const { api } = useKernelServices()
 
+const noun = useSourceNoun()
 const root = ref<HTMLElement | null>(null)
+const field = ref<HTMLInputElement | null>(null)
 const q = ref('')
 const hits = ref<Hit[] | null>(null)
 const searching = ref(false)
@@ -43,12 +46,14 @@ function onDoc(event: MouseEvent): void {
 }
 onMounted(() => document.addEventListener('click', onDoc))
 onBeforeUnmount(() => document.removeEventListener('click', onDoc))
+
+defineExpose({ focus: () => field.value?.focus() })
 </script>
 
 <template>
   <div ref="root" class="search" @keydown.esc="open = false">
     <form @submit.prevent="search">
-      <input v-model="q" class="pn-input" type="search" placeholder="Search this source" aria-label="Search this source" @focus="open = hits !== null" />
+      <input ref="field" v-model="q" class="pn-input" type="search" :placeholder="`Search the ${noun()}`" :aria-label="`Search the ${noun()}`" @focus="open = hits !== null" />
     </form>
     <div v-if="open" class="results">
       <p v-if="searching" class="pn-faint line">Searching.</p>

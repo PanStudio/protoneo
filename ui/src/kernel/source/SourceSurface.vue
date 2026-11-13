@@ -3,17 +3,19 @@
 // Generic by design. An embedding view supplies layers and marks and listens for
 // what the reader picks. The three panes scroll on their own inside whatever
 // height the parent gives, and the layout follows the container's width so a
-// parent can place it under other chrome.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+// parent can place it under other chrome. A wrapper may replace the navigator,
+// fill a margin beside the pages, and hide the side panes to read alone.
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useSourceStore, type SourceStore } from '../stores/source'
 import PEmpty from '../ui/PEmpty.vue'
 import PTabs from '../ui/PTabs.vue'
 import type { ObjectEntry, ReferenceEntry } from './adapters'
 import type { PassageSelection, SourceLayer, SpanMark } from './layers'
-import PdfPane from './PdfPane.vue'
+import PdfPane, { type PdfPosition } from './PdfPane.vue'
 import { usePdfZoom } from './pdfZoom'
 import SourceInspector from './SourceInspector.vue'
 import SourceNavigator from './SourceNavigator.vue'
+import { useSurfaceLayout } from './surfaceLayout'
 import SurfaceBar from './SurfaceBar.vue'
 import TextPane from './TextPane.vue'
 
@@ -24,8 +26,12 @@ const props = withDefaults(
     marks: readonly SpanMark[]
     focusSpanId?: string | null
     storageKey?: string
+    /** Width of the margin beside PDF pages, filled by the `margin` slot. */
+    margin?: number
+    /** Only the document: the navigator and inspector step aside. */
+    alone?: boolean
   }>(),
-  { focusSpanId: null, storageKey: undefined },
+  { focusSpanId: null, storageKey: undefined, margin: 0, alone: false },
 )
 const emit = defineEmits<{
   select: [selection: PassageSelection]
@@ -33,6 +39,8 @@ const emit = defineEmits<{
   'toggle-layer': [id: string]
   object: [entry: ObjectEntry | null]
   reference: [entry: ReferenceEntry | null]
+  section: [spanId: string | null]
+  position: [at: PdfPosition]
 }>()
 
 const store = shallowRef<SourceStore>(useSourceStore(props.sourceId))
@@ -47,10 +55,7 @@ const object = shallowRef<ObjectEntry | null>(null)
 const reference = shallowRef<ReferenceEntry | null>(null)
 const current = ref<string | null>(null)
 
-// Layout steps measure the container, not the window, because the shell's side
-// navigation and any parent chrome take their share first.
-const width = ref(0)
-const layout = computed(() => (width.value === 0 || width.value >= 1280 ? 'wide' : width.value >= 960 ? 'medium' : width.value >= 640 ? 'stacked' : 'tabs'))
+const { layout } = useSurfaceLayout(root)
 const navOpen = ref(false)
 const tab = ref('document')
 const tabs = computed(() => [
@@ -58,9 +63,9 @@ const tabs = computed(() => [
   { id: 'navigator', label: 'Contents' },
   { id: 'inspector', label: 'Details' },
 ])
-const showNav = computed(() => (layout.value === 'tabs' ? tab.value === 'navigator' : layout.value === 'wide' || navOpen.value))
-const showDoc = computed(() => layout.value !== 'tabs' || tab.value === 'document')
-const showInspector = computed(() => layout.value !== 'tabs' || tab.value === 'inspector')
+const showNav = computed(() => !props.alone && (layout.value === 'tabs' ? tab.value === 'navigator' : layout.value === 'wide' || navOpen.value))
+const showDoc = computed(() => props.alone || layout.value !== 'tabs' || tab.value === 'document')
+const showInspector = computed(() => !props.alone && (layout.value !== 'tabs' || tab.value === 'inspector'))
 
 const on = computed(() => new Set(props.layers.filter((l) => l.on).map((l) => l.id)))
 const drawn = computed(() => props.marks.filter((m) => on.value.has(m.layer)))
@@ -163,26 +168,42 @@ watch(() => props.focusSpanId, (id) => {
   if (id) void scrollTo(id)
 })
 
-let resize: ResizeObserver | null = null
-onMounted(() => {
-  if (root.value && 'ResizeObserver' in window) {
-    resize = new ResizeObserver((entries) => {
-      const next = entries[0]?.contentRect.width ?? 0
-      if (next > 0) width.value = next
-    })
-    resize.observe(root.value)
-  }
-})
-onBeforeUnmount(() => resize?.disconnect())
+function onSection(spanId: string | null): void {
+  current.value = spanId
+  emit('section', spanId)
+}
 
-defineExpose({ reveal })
+/** On a phone the inspector is a tab; a wrapper that opens something there shows it. */
+function showInspectorTab(): void {
+  if (layout.value === 'tabs') tab.value = 'inspector'
+}
+
+defineExpose({
+  reveal,
+  goHeading,
+  goObject,
+  showInspectorTab,
+  page: (direction: 1 | -1) => pane.value?.page(direction),
+  /** Puts a point of a page at the top edge at once, for returning to a saved place. */
+  revealAt: (page: number, y: number) => pane.value?.revealAt(page, y, 'auto', 0),
+})
 </script>
 
 <template>
-  <div ref="root" class="surface" :class="`is-${layout}`">
-    <PTabs v-if="layout === 'tabs'" v-model="tab" class="switch" :tabs="tabs" label="Source views" />
+  <div ref="root" class="surface" :class="[`is-${layout}`, { 'is-alone': alone }]">
+    <PTabs v-if="layout === 'tabs' && !alone" v-model="tab" class="switch" :tabs="tabs" label="Source views" />
     <div class="panes">
       <aside v-show="showNav" class="nav">
+        <slot
+          name="navigator"
+          :structure="store.structure"
+          :current="current"
+          :object="object"
+          :reference="reference"
+          :heading="goHeading"
+          :go-object="goObject"
+          :go-reference="goReference"
+        >
         <SourceNavigator
           :structure="store.structure"
           :current-span-id="current"
@@ -196,6 +217,7 @@ defineExpose({ reveal })
         >
           <template #extra><slot name="navigator-extra" /></template>
         </SourceNavigator>
+        </slot>
       </aside>
       <section v-show="showDoc" class="doc">
         <SurfaceBar
@@ -225,11 +247,15 @@ defineExpose({ reveal })
             :focus-span-id="focus"
             :zoom="zoom"
             :compact="layout === 'tabs'"
+            :margin="layout === 'tabs' ? 0 : margin"
             @passage="onPassage"
             @span-click="onSpan"
             @mark-click="onMark"
-            @section="current = $event"
-          />
+            @section="onSection"
+            @position="emit('position', $event)"
+          >
+            <template #margin="m"><slot name="margin" v-bind="m" /></template>
+          </PdfPane>
           <TextPane
             v-else
             ref="textPane"
@@ -242,7 +268,7 @@ defineExpose({ reveal })
             :focus-span-id="focus"
             @passage="onPassage"
             @span-click="onSpan"
-            @section="current = $event"
+            @section="onSection"
           />
         </div>
       </section>
@@ -346,8 +372,13 @@ defineExpose({ reveal })
   border-bottom: 1px solid var(--pn-border);
 }
 
-.is-tabs .panes {
+.is-tabs .panes,
+.is-alone .panes {
   display: block;
+}
+
+.is-alone .doc {
+  height: 100%;
 }
 
 .is-tabs .nav,
