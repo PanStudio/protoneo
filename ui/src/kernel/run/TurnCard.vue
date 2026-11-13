@@ -102,7 +102,7 @@ watch(
     </div>
     <p v-else-if="turn.status === 'interrupted'" class="pn-muted">Cut off when the run stopped. Nothing from this turn reached the record.</p>
     <p v-else-if="STATE_NOTE[turn.status]" class="pn-muted">{{ STATE_NOTE[turn.status] }}</p>
-    <p v-else-if="turn.status === 'accepted'" class="pn-muted">No ledger events from this turn yet.</p>
+    <p v-else-if="turn.status === 'accepted'" class="pn-muted">Accepted, with nothing added to the record.</p>
     <template v-if="turn.error || turn.violations.length" #note>
       <template v-if="failure">
         <p class="pn-error">{{ failure.says }} <RouterLink v-if="failure.fix" :to="failure.fix.to" class="fix">{{ failure.fix.label }}</RouterLink></p>
@@ -111,6 +111,9 @@ watch(
           <code class="pn-mono">{{ failure.detail }}</code>
         </details>
       </template>
+      <p v-else-if="failed && turn.violations.length" class="pn-error">
+        {{ turn.attempts > 1 ? `Rejected after ${turn.attempts} attempts. The last one broke these ledger rules:` : 'Rejected. It broke these ledger rules:' }}
+      </p>
       <ul v-if="turn.violations.length" class="violations">
         <li v-for="(v, i) in groupViolations(turn.violations)" :key="i">{{ v }}</li>
       </ul>
