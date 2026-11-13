@@ -134,9 +134,10 @@ const word = computed(() => WORDS[props.state])
 }
 
 .title {
-  font-size: var(--pn-text-md);
-  font-weight: 600;
-  line-height: 1.35;
+  font-family: var(--pn-font-display);
+  font-size: calc(var(--pn-text-md) * 1.08);
+  font-weight: 580;
+  line-height: 1.3;
 }
 
 .why {

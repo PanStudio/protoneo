@@ -100,7 +100,6 @@ const current = computed(() => props.stages[currentIndex.value])
 }
 
 .summary .step {
-  font-stretch: 92%;
   color: var(--pn-text-faint);
 }
 

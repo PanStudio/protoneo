@@ -71,7 +71,6 @@ const showHead = computed(() => !props.bare && (props.label !== undefined || pro
 
 .who {
   font-weight: 550;
-  font-stretch: 92%;
   letter-spacing: 0.012em;
   color: var(--pn-text-muted);
 }
