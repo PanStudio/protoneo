@@ -388,9 +388,12 @@
     letter-spacing: -0.01em;
   }
 
+  /* A stamp's ground is mixed from the text, so it reads on any surface; the
+     flat muted surface vanished on dark paper and its padding read as stray
+     spaces around the stamp. */
   code {
-    background: var(--pn-surface-muted);
-    padding: 1px 5px;
+    background: color-mix(in oklch, var(--pn-text) 9%, transparent);
+    padding: 1px 4px;
     border-radius: var(--pn-radius-sm);
   }
 
