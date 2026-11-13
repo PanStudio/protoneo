@@ -31,6 +31,8 @@ const props = withDefaults(
     alone?: boolean
     /** The inspector's tab on a narrow screen, named for what it holds. */
     inspectorLabel?: string
+    /** Stacked, the inspector folds to its first row and the page takes the height. */
+    peek?: boolean
   }>(),
   { focusSpanId: null, storageKey: undefined, margin: 0, alone: false, inspectorLabel: 'Details' },
 )
@@ -83,9 +85,7 @@ function openSpanDetail(spanId: string | null): void {
   setReference((spanId && references.find((r) => r.span_id === spanId)) || null)
 }
 
-function pageOf(spanId: string): number | null {
-  return store.value.spans.find((s) => s.spanId === spanId)?.locator.page ?? null
-}
+const pageOf = (spanId: string): number | null => store.value.spans.find((s) => s.spanId === spanId)?.locator.page ?? null
 
 function onPassage(next: PassageSelection): void {
   selection.value = next
@@ -191,7 +191,7 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="root" class="surface" :class="[`is-${layout}`, { 'is-alone': alone, 'is-folded': rail }]">
+  <div ref="root" class="surface" :class="[`is-${layout}`, { 'is-alone': alone, 'is-folded': rail, 'is-peek': peek }]">
     <PTabs v-if="layout === 'tabs' && !alone" v-model="tab" class="switch" :tabs="tabs" label="Source views" />
     <div class="panes">
       <aside v-if="rail" class="rail">
@@ -344,15 +344,9 @@ defineExpose({
   min-height: 0;
 }
 
-.doc-body {
-  flex: 1;
-  min-height: 0;
-}
+.doc-body { flex: 1; min-height: 0; }
 
-.note {
-  margin: var(--pn-space-4);
-  color: var(--pn-text-muted);
-}
+.note { margin: var(--pn-space-4); color: var(--pn-text-muted); }
 
 .is-medium .panes {
   --inspect-w: clamp(360px, 36cqw, 440px);
@@ -372,6 +366,10 @@ defineExpose({
 .is-stacked .panes {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.is-stacked.is-peek .panes {
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 .is-stacked .inspect {
