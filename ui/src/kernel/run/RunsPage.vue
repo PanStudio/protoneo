@@ -15,8 +15,7 @@ import PSkeleton from '../ui/PSkeleton.vue'
 import PStatus from '../ui/PStatus.vue'
 import PVirtualList from '../ui/PVirtualList.vue'
 import { formatDuration, formatTokens, formatWhen } from '../ui/status'
-import type { RunInfo } from './adapters'
-import { stopReasonText } from './display'
+import { runWords, stopReasonText } from './display'
 
 const runs = useRunsStore()
 const apps = useAppsStore()
@@ -34,17 +33,6 @@ const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: 'cancelled', label: 'Cancelled' },
 ]
 const filtered = computed(() => !!(filters.app || filters.status))
-
-function peopleStatus(r: RunInfo): string | undefined {
-  if (r.status === 'awaiting_human') return 'Waiting for you'
-  if (r.status === 'paused') return 'Paused by you'
-  if (r.status === 'failed') {
-    const why = r.error || (r.stopReason ? stopReasonText(r.stopReason) : '') || 'failed'
-    return `Stopped: ${why.replace(/\.$/, '')}`
-  }
-  if (r.status === 'cancelled') return 'Stopped: cancelled by you'
-  return undefined
-}
 
 function completedDetail(reason: string | null): string {
   if (!reason) return ''
@@ -148,7 +136,10 @@ onMounted(() => {
           </td>
           <td data-label="Application">{{ apps.all.find((a) => a.name === r.app)?.label ?? r.app }}</td>
           <td data-label="State">
-            <PStatus :status="r.status" :label="peopleStatus(r)" />
+            <PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
+            <span v-if="runWords(r.status, r.error, r.stopReason).detail" class="pn-mono pn-faint reason">
+              {{ runWords(r.status, r.error, r.stopReason).detail }}
+            </span>
             <span v-if="r.status === 'completed' && completedDetail(r.stopReason)" class="pn-faint reason">
               {{ completedDetail(r.stopReason) }}
             </span>

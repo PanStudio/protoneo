@@ -23,7 +23,7 @@ import {
   type TurnDetail,
   type PassageCitation,
 } from '../run/adapters'
-import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, resetTokens, timeline } from '../run/feed'
+import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, resetTokens, settled, timeline } from '../run/feed'
 import { stanceTrajectories } from '../run/stances'
 import { useKernelServices } from '../services'
 import type { LoadStatus } from './apps'
@@ -86,7 +86,7 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
   const isTerminal = computed(() => runStatus.value !== null && TERMINAL_RUN_STATUSES.has(runStatus.value))
   const criteria = computed(() => run.value?.criteria ?? [])
   const participants = computed(() => run.value?.participants ?? [])
-  const steps = computed(() => timeline(feed))
+  const steps = computed(() => (runStatus.value === 'failed' || runStatus.value === 'cancelled' ? settled(timeline(feed)) : timeline(feed)))
   const trajectories = computed(() => stanceTrajectories(criteria.value, participants.value, ledger.value))
   const awaitingHuman = computed(() => Object.values(feed.turns).filter((t) => t.status === 'awaiting_human'))
 

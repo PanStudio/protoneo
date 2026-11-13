@@ -11,6 +11,7 @@ const STATUS_TONES: Record<string, Tone> = {
   pending: 'muted',
   paused: 'warn',
   awaiting_human: 'warn',
+  interrupted: 'warn',
   accepted: 'ok',
   completed: 'ok',
   failed: 'danger',
@@ -126,6 +127,30 @@ export function stopReasonText(reason: string | null | undefined): string {
     .map((n) => `The ${n.phase} ${OUTCOMES[n.outcome] ?? n.outcome.replace(/_/g, ' ')}.`)
   const lead = head.charAt(0).toUpperCase() + head.slice(1).replace(/_/g, ' ')
   return [`${lead}.`, ...notes].join(' ')
+}
+
+export interface RunWords {
+  /** The status in people words; undefined keeps the kernel label. */
+  label?: string
+  /** The raw reason (an exception, a stop code), for secondary mono detail. */
+  detail?: string
+}
+
+const RAW_ERROR = /^[\w.]*(Error|Exception|Timeout|Interrupt|Exit)\b|Traceback/
+
+/**
+ * A run's status as a person would say it. A raw exception is never the
+ * headline: the label says the run stopped on an error and the exception
+ * rides along as detail.
+ */
+export function runWords(status: string | null | undefined, error?: string | null, stopReason?: string | null): RunWords {
+  if (status === 'awaiting_human') return { label: 'Waiting for you' }
+  if (status === 'paused') return { label: 'Paused by you' }
+  if (status === 'cancelled') return { label: 'Stopped: cancelled by you' }
+  if (status !== 'failed') return {}
+  if (error && RAW_ERROR.test(error)) return { label: 'Stopped by an error', detail: error }
+  const why = (error || stopReasonText(stopReason) || '').replace(/\.$/, '')
+  return { label: why && why !== 'Error' && why !== 'Failed' ? `Stopped: ${why}` : 'Stopped by an error' }
 }
 
 export function formatMs(ms: number | null): string {

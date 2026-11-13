@@ -125,8 +125,8 @@ function current(t: CriterionTrajectory): { label: string; value: string; color:
   <section class="pn-panel" aria-labelledby="stances-heading">
     <h2 id="stances-heading">Positions over the deliberation</h2>
     <p v-if="trajectories.length === 0" class="pn-muted">This run has no criteria.</p>
-    <p v-else-if="!hasStances" class="pn-muted">No stances recorded yet.</p>
-    <div v-for="t in charted" :key="t.criterion.criterionId" class="chart">
+    <p v-else-if="!hasStances" class="pn-muted">No positions on the record yet. Each seat's line starts when it first takes one.</p>
+    <div v-for="t in hasStances ? charted : []" :key="t.criterion.criterionId" class="chart">
       <h3>{{ t.criterion.title }}</h3>
       <svg :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="`Stance trajectories for ${t.criterion.title}`">
         <g class="grid">
@@ -163,7 +163,7 @@ function current(t: CriterionTrajectory): { label: string; value: string; color:
       </dl>
       <p v-if="t.offScale > 0" class="pn-muted note">{{ t.offScale }} stance values were outside the scale and are not plotted.</p>
     </div>
-    <div v-for="t in uncharted" :key="t.criterion.criterionId" class="chart">
+    <div v-for="t in hasStances ? uncharted : []" :key="t.criterion.criterionId" class="chart">
       <h3>{{ t.criterion.title }}</h3>
       <ul class="current">
         <li v-for="row in current(t)" :key="row.label">

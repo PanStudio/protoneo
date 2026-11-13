@@ -27,7 +27,7 @@ function rows(step: TimelineStep): { turn: TimelineStep['turns'][number]; count:
 function stepState(step: TimelineStep): 'done' | 'running' | 'waiting' | 'failed' | 'queued' {
   if (step.turns.some((t) => t.status === 'awaiting_human')) return 'waiting'
   if (step.status === 'running' || step.turns.some((t) => t.status === 'running')) return 'running'
-  if (step.status === 'failed' || step.turns.some((t) => t.status === 'failed')) return 'failed'
+  if (step.status === 'failed' || step.status === 'interrupted' || step.turns.some((t) => t.status === 'failed')) return 'failed'
   if (step.status === 'completed' || step.status === 'accepted') return 'done'
   return 'queued'
 }
@@ -91,7 +91,7 @@ const TURN_KINDS: Record<string, string> = {
         <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="fail">{{ t.violations.length ? `${t.violations.length} violations` : 'stopped' }}</span>
         <span v-else-if="t.status === 'accepted' || t.status === 'completed'" class="ok" aria-label="accepted">✓</span>
         <span v-else-if="t.status === 'awaiting_human'" class="wait">Waiting for you</span>
-        <span v-else class="pn-faint">{{ t.status.replace(/_/g, ' ') }}</span>
+        <span v-else class="pn-faint">{{ t.status === 'interrupted' ? 'cut off' : t.status.replace(/_/g, ' ') }}</span>
       </button>
     </section>
 

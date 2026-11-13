@@ -9,7 +9,7 @@ import { ApiError } from '../api/problem'
 import { useRunStore, type RunAction, type RunStore } from '../stores/run'
 import { hasClerk, type CitationSelection, type LedgerEntry } from './adapters'
 import CruxList from './CruxList.vue'
-import { roster as makeRoster, stopReasonText } from './display'
+import { roster as makeRoster, runWords, stopReasonText } from './display'
 import HumanTurnPanel from './HumanTurnPanel.vue'
 import InterventionBox from './InterventionBox.vue'
 import LedgerTable from './LedgerTable.vue'
@@ -22,7 +22,7 @@ import PEmpty from '../ui/PEmpty.vue'
 import POwn from '../ui/POwn.vue'
 import PStatus from '../ui/PStatus.vue'
 import { formatDuration, formatTokens } from '../ui/status'
-import { phaseRanges, speakingNow } from './speaking'
+import { phaseName, phaseRanges, speakingNow } from './speaking'
 import StepRail from './StepRail.vue'
 import TurnDetailPanel from './TurnDetailPanel.vue'
 
@@ -86,16 +86,11 @@ const completedNote = computed(() => {
   const raw = s.value.feed.stopReason ?? s.value.run?.stopReason
   return raw ? stopReasonText(raw).replace(/^Completed\.\s*/, '').trim() : ''
 })
-const peopleStatusLabel = computed(() => {
-  const st = s.value.runStatus
-  if (st === 'awaiting_human') return 'Waiting for you'
-  if (st === 'paused') return 'Paused by you'
-  if (st === 'failed') {
-    const why = s.value.run?.error || stopReasonText(s.value.feed.stopReason ?? s.value.run?.stopReason) || 'failed'
-    return `Stopped: ${why.replace(/\.$/, '')}`
-  }
-  if (st === 'cancelled') return 'Stopped: cancelled by you'
-  return undefined
+const words = computed(() => runWords(s.value.runStatus, s.value.run?.error, s.value.feed.stopReason ?? s.value.run?.stopReason))
+/** Where a stopped run was when it stopped: "step 2, moderated debate". */
+const stoppedAt = computed(() => {
+  const i = s.value.steps.findIndex((x) => x.status === 'interrupted' || x.status === 'failed')
+  return i < 0 ? '' : ` in step ${i + 1}, ${phaseName(s.value.steps[i]!)}`
 })
 
 provideRecord({
@@ -149,7 +144,7 @@ function selectEvent(eventId: string): void {
     </PEmpty>
 
     <header class="strip">
-      <PStatus :status="s.runStatus" :label="peopleStatusLabel" />
+      <PStatus :status="s.runStatus" :label="words.label" />
       <span v-if="phaseNow" class="phase pn-num">{{ phaseNow.name }} · step {{ phaseNow.index }} of {{ phaseNow.total }}</span>
       <span v-if="Number.isFinite(wall) && wall > 0" class="pn-mono pn-faint pn-num">{{ formatDuration(wall) }}</span>
       <span v-if="Number.isFinite(tokens) && tokens > 0" class="pn-mono pn-faint pn-num">{{ formatTokens(tokens) }} tokens</span>
@@ -158,7 +153,10 @@ function selectEvent(eventId: string): void {
       <span class="grow" />
       <RunControls v-if="controls" :status="s.runStatus" :pending="s.pendingAction" @action="act" />
     </header>
-    <PEmpty v-if="s.run?.error" title="Stopped" tone="bad">{{ s.run.error }}</PEmpty>
+    <PEmpty v-if="s.run?.error" :title="`The run stopped on an error${stoppedAt}`" tone="bad">
+      Everything recorded before it is kept below.
+      <code class="pn-mono raw">{{ s.run.error }}</code>
+    </PEmpty>
     <PEmpty v-if="s.actionError" title="Action failed" tone="bad">{{ s.actionError.message }}</PEmpty>
 
     <HumanTurnPanel
@@ -254,7 +252,11 @@ function selectEvent(eventId: string): void {
   font-weight: 600;
 }
 
-.phase::first-letter {
+.raw {
+  display: block;
+  margin-top: var(--pn-space-1);
+  font-size: var(--pn-text-xs);
+  overflow-wrap: anywhere;
 }
 
 .grow {

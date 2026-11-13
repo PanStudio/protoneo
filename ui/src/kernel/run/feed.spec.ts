@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toTurnRow } from './adapters'
-import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, timeline, type FeedEvent } from './feed'
+import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, settled, timeline, type FeedEvent } from './feed'
 
 describe('normalizeFrame', () => {
   it('reads the server envelope, flat events and token frames', () => {
@@ -84,5 +84,17 @@ describe('human turns', () => {
     expect(feed.ledgerVersion).toBe(0)
     applyFrame(feed, ev(2, 'ledger_appended', { event_ids: ['e9'] }))
     expect(feed.ledgerVersion).toBe(1)
+  })
+})
+
+describe('settled', () => {
+  it('reads the open steps and turns of a stopped run as interrupted and leaves the finished ones', () => {
+    const turn = (turnId: string, status: string) => ({ turnId, status }) as ReturnType<typeof timeline>[number]['turns'][number]
+    const steps = settled([
+      { stepIndex: 0, protocolPath: 'a', asOfSeq: null, turnIds: [], status: 'completed', turns: [turn('t1', 'accepted')] },
+      { stepIndex: 1, protocolPath: 'b', asOfSeq: null, turnIds: [], status: 'running', turns: [turn('t2', 'accepted'), turn('t3', 'running')] },
+    ])
+    expect(steps.map((s) => s.status)).toEqual(['completed', 'interrupted'])
+    expect(steps[1]!.turns.map((t) => t.status)).toEqual(['accepted', 'interrupted'])
   })
 })

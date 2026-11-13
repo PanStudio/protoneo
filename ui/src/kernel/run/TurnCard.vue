@@ -59,6 +59,7 @@ watch(
     <template v-if="expanded">
       <pre v-if="live || stream" ref="streamEl" class="stream" aria-live="polite">{{ stream || 'Waiting for output.' }}<span v-if="live" class="caret" /></pre>
       <p v-if="turn.status === 'awaiting_human'" class="pn-muted">Waiting for a human response.</p>
+      <p v-if="turn.status === 'interrupted' && !events.length" class="pn-muted">Cut off when the run stopped. Nothing from this turn reached the record.</p>
       <p v-if="turn.error" class="pn-error">{{ turn.error }}</p>
       <ul v-if="turn.violations.length > 0" class="violations">
         <li v-for="(v, i) in turn.violations" :key="i">{{ v }}</li>

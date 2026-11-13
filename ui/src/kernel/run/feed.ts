@@ -338,6 +338,13 @@ export interface TimelineStep extends StepView {
   turns: TurnView[]
 }
 
+/** A run that failed or was cancelled leaves its open steps and turns
+ *  "running" in the record; nothing is running, so they read as interrupted. */
+export function settled(steps: TimelineStep[]): TimelineStep[] {
+  const stop = (status: string) => (status === 'running' ? 'interrupted' : status)
+  return steps.map((step) => ({ ...step, status: stop(step.status), turns: step.turns.map((t) => ({ ...t, status: stop(t.status) })) }))
+}
+
 /** Steps in order, each with its turns in scheduling order. Turns known only
  *  from REST rows are attached to their step index. */
 export function timeline(state: FeedState): TimelineStep[] {
