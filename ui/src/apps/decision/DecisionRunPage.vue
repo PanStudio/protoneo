@@ -80,14 +80,14 @@ function stepOf(state: Stage['state']): string | null {
   return at >= 0 ? `Step ${at + 1} of ${all.length}` : null
 }
 
-const move = computed<Move<'panel' | 'build' | 'choose'>>(() => {
+const move = computed<Move<'panel' | 'build' | 'choose' | 'again'>>(() => {
   const onPanel = tab.value === 'panel'
   if (s.value.awaitingHuman.length) {
     return { state: 'waiting', title: 'Answer the panel', why: 'A seat on this panel is yours; the panel holds until you answer.', step: stepOf('waiting'), go: onPanel ? null : { id: 'panel', label: 'Answer the panel' } }
   }
   if (stopped.value) {
     const title = status.value === 'cancelled' ? 'The panel was cancelled before it decided' : 'The panel stopped before it decided'
-    return { state: 'blocked', title, why: `${stopped.value} There is no record to write; start the decision again for one.`, step: null, go: onPanel ? null : { id: 'panel', label: 'See where it stopped' } }
+    return { state: 'blocked', title, why: `${stopped.value} Start it again with the same record and options.`, step: null, go: { id: 'again', label: 'Start it again', icon: 'play' } }
   }
   if (!finished.value) {
     const at = panel.value.find((x) => x.state === 'running')
@@ -107,7 +107,8 @@ const move = computed<Move<'panel' | 'build' | 'choose'>>(() => {
 const view = ref<InstanceType<typeof AdrReport> | null>(null)
 
 async function go(id: string): Promise<void> {
-  if (id === 'panel') tab.value = 'panel'
+  if (id === 'again') await router.push({ name: 'decision-new', query: { again: props.runId } })
+  else if (id === 'panel') tab.value = 'panel'
   else if (id === 'build') {
     tab.value = 'record'
     await record.build()
@@ -137,7 +138,7 @@ provideRecord({
   <PPage :crumbs="[{ label: 'Decisions', to: '/decision' }]" :title="s.run?.title || runId" :wide="tab === 'panel'">
     <template #meta>
       <span v-for="(label, id) in labels" :key="id" class="opt"><b>{{ id }}</b>{{ label }}</span>
-      <span class="pn-mono pn-faint">{{ runId }}</span>
+      <span class="pn-mono pn-faint id" title="Run id">{{ runId }}</span>
     </template>
     <template #actions>
       <PButton size="sm" variant="ghost" :to="{ name: 'run', params: { runId } }">Open in Runs</PButton>
@@ -165,6 +166,19 @@ provideRecord({
   align-items: baseline;
   gap: 6px;
   white-space: nowrap;
+}
+
+.id {
+  padding-left: var(--pn-space-3);
+  border-left: 1px solid var(--pn-border);
+}
+
+/* Narrow, the options stack and the id takes its own line: no rule. */
+@container shell-main (max-width: 640px) {
+  .id {
+    padding-left: 0;
+    border-left: 0;
+  }
 }
 
 .opt b {

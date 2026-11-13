@@ -6,7 +6,7 @@ import { ApiError } from '../../kernel/api/problem'
 import { toPage, toRunInfo, type RunInfo } from '../../kernel/run/adapters'
 import { useKernelServices } from '../../kernel/services'
 import type { LoadStatus } from '../../kernel/stores/apps'
-import { toLaunchOptions, toProgram, type DecisionProgram, type OptionDraft } from './api'
+import { draftFromRun, toLaunchOptions, toProgram, type DecisionProgram, type LaunchDraft, type OptionDraft } from './api'
 
 export interface LaunchRequest {
   programId: string
@@ -110,5 +110,10 @@ export const useDecisionStore = defineStore('decision', () => {
     return String((body as Record<string, unknown>).run_id ?? '')
   }
 
-  return { programs, runs, choices, choosing, choiceError, status, error, load, refresh, loadChoices, choiceOf, choose, launch }
+  /** The record, options and program a run was started with. */
+  async function draft(runId: string): Promise<LaunchDraft> {
+    return draftFromRun(await api.get('/api/v1/runs/{id}', { path: { id: runId } }))
+  }
+
+  return { programs, runs, choices, choosing, choiceError, status, error, load, refresh, loadChoices, choiceOf, choose, launch, draft }
 })

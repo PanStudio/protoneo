@@ -89,3 +89,24 @@ export function optionLabels(meta: unknown): Record<string, string> {
   const list = Array.isArray(options) ? options : []
   return Object.fromEntries(list.map((raw) => [str(obj(raw).option_id), str(obj(raw).label)]))
 }
+
+/** What a run was started with, so a stopped decision can be started again as it was. */
+export interface LaunchDraft {
+  sourceId: string
+  programId: string
+  options: OptionDraft[]
+  title: string
+}
+
+export function draftFromRun(body: unknown): LaunchDraft {
+  const spec = obj(obj(body).spec)
+  const meta = obj(spec.meta)
+  const sources = Array.isArray(spec.sources) ? spec.sources : []
+  const options = Array.isArray(meta.options) ? meta.options : []
+  return {
+    sourceId: str(sources[0]),
+    programId: str(meta.program_id),
+    options: options.map((raw) => ({ optionId: str(obj(raw).option_id), label: str(obj(raw).label) })),
+    title: str(spec.title),
+  }
+}

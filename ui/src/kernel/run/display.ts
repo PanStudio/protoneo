@@ -152,7 +152,7 @@ function stopCodeWords(error: string): RunWords | null {
   const q = note ? QUORUM.exec(note) : null
   if (code === 'quorum_failed' && q)
     return {
-      label: `Stopped: ${q[1]} of ${q[3]} turns came back`,
+      label: `Stopped: ${q[1]} ${q[1] === '1' ? 'turn' : 'turns'} accepted, ${q[3]} needed`,
       detail: error,
       sentence: `The ${where} phase needed ${q[3]} accepted turns and got ${q[1]}, so the run stopped.`,
     }
