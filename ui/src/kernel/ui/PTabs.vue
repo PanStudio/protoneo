@@ -3,7 +3,7 @@
 // The root renders as its list, so a class set on PTabs lands on the flex row of
 // tabs itself (a caller may wrap it, pad it, or make it sticky).
 import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 export interface TabItem {
   id: string
@@ -15,12 +15,23 @@ export interface TabItem {
 defineProps<{ tabs: readonly TabItem[]; label?: string }>()
 const model = defineModel<string>({ required: true })
 const listEl = ref<{ $el?: HTMLElement } | null>(null)
+// One ink rule under the chosen view that slides to the next choice, so the
+// eye follows the move instead of hunting for the new underline.
+const ink = ref<{ x: number; w: number } | null>(null)
+let observer: ResizeObserver | null = null
+
+function measure(): void {
+  const container = listEl.value?.$el
+  const active = container?.querySelector<HTMLElement>('[aria-selected="true"]')
+  ink.value = container && active ? { x: active.offsetLeft, w: active.offsetWidth } : null
+}
 
 watch(
   model,
   async () => {
     await nextTick()
     if (typeof document !== 'undefined' && document.fonts?.ready) await document.fonts.ready
+    measure()
     const container = listEl.value?.$el
     const active = container?.querySelector<HTMLElement>('[aria-selected="true"]')
     if (!container || !active) return
@@ -30,11 +41,18 @@ watch(
   },
   { immediate: true, flush: 'post' },
 )
+onMounted(() => {
+  const container = listEl.value?.$el
+  if (!container || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(measure)
+  observer.observe(container)
+})
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
   <TabsRoot v-model="model" activation-mode="automatic" as-child>
-    <TabsList ref="listEl" class="pn-tabs" :aria-label="label">
+    <TabsList ref="listEl" :class="['pn-tabs', { 'has-ink': ink }]" :aria-label="label">
       <TabsTrigger
         v-for="tab in tabs"
         :key="tab.id"
@@ -46,12 +64,14 @@ watch(
         {{ tab.label }}
         <span v-if="tab.count !== undefined && tab.count !== null" class="count">{{ tab.count }}</span>
       </TabsTrigger>
+      <span v-if="ink" class="ink" aria-hidden="true" :style="{ transform: `translateX(${ink.x}px)`, width: `${ink.w}px` }" />
     </TabsList>
   </TabsRoot>
 </template>
 
 <style scoped>
 .pn-tabs {
+  position: relative;
   display: flex;
   gap: var(--pn-space-5);
   overflow-x: auto;
@@ -98,6 +118,24 @@ watch(
 .tab[data-state='active'] {
   color: var(--pn-text);
   box-shadow: inset 0 -2px 0 var(--pn-ink);
+}
+
+.has-ink .tab.is-active,
+.has-ink .tab[data-state='active'] {
+  box-shadow: none;
+}
+
+.ink {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--pn-ink);
+  pointer-events: none;
+  transition:
+    transform var(--pn-dur-3) var(--pn-ease-out),
+    width var(--pn-dur-3) var(--pn-ease-out);
 }
 
 .tab.is-active .count,

@@ -1,0 +1,168 @@
+/* Layout system (09-brand section 4): the page grid, the rhythm between
+   blocks, rows that say they can be opened, and the one entrance motion.
+   Everything here reads the density tokens in theme.css, so compact tightens
+   the whole desk at once. */
+
+@layer primitives {
+  /* Twelve columns on the sheet. A child takes `--span` columns (default all);
+     under 900px of sheet every child takes the full width. */
+  .pn-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--pn-rhythm) var(--pn-gutter);
+    align-items: start;
+  }
+
+  .pn-grid > * {
+    grid-column: span var(--span, 12);
+    min-width: 0;
+  }
+
+  /* Work on the left, what needs you on the right. */
+  .pn-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--pn-aside);
+    gap: var(--pn-rhythm) calc(var(--pn-gutter) * 1.75);
+    align-items: start;
+  }
+
+  .pn-split > * {
+    min-width: 0;
+  }
+
+  .pn-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pn-rhythm);
+    min-width: 0;
+  }
+
+  @container shell-main (max-width: 900px) {
+    .pn-grid > * {
+      grid-column: span 12;
+    }
+
+    .pn-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* A row that opens something. The whole row is the target: a hairline of
+     ink draws down its left edge and a chevron slides in on hover or focus. */
+  .pn-open-row {
+    position: relative;
+    isolation: isolate;
+    transition: background var(--pn-dur-1) var(--pn-ease);
+  }
+
+  .pn-open-row::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--pn-space-3));
+    border-radius: var(--pn-radius);
+    background: var(--pn-surface);
+    box-shadow: inset 2px 0 0 var(--pn-ink);
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+    transition:
+      opacity var(--pn-dur-1) var(--pn-ease),
+      clip-path var(--pn-dur-3) var(--pn-ease-out);
+  }
+
+  .pn-open-row:hover::before,
+  .pn-open-row:focus-within::before {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+
+  .pn-open-row .pn-chev {
+    flex: none;
+    color: var(--pn-text-faint);
+    opacity: 0;
+    transform: translateX(-6px);
+    transition:
+      opacity var(--pn-dur-1) var(--pn-ease),
+      transform var(--pn-dur-2) var(--pn-ease-out),
+      color var(--pn-dur-1) var(--pn-ease);
+  }
+
+  .pn-open-row:hover .pn-chev,
+  .pn-open-row:focus-within .pn-chev {
+    opacity: 1;
+    transform: none;
+    color: var(--pn-ink);
+  }
+
+  /* The row's link covers the row, so the row is one target; other controls
+     inside sit above it. */
+  .pn-open-row .pn-cover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+
+  .pn-open-row .pn-cover:focus-visible {
+    outline: none;
+  }
+
+  .pn-open-row:has(.pn-cover:focus-visible)::before {
+    outline: var(--pn-focus-ring);
+    outline-offset: 0;
+  }
+
+  .pn-open-row :is(button, .pn-btn, a:not(.pn-cover), input, select, [role='button']) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Entrance: a page's blocks rise in order once, on arrival. */
+  .pn-rise > * {
+    animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) both;
+  }
+
+  .pn-rise > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .pn-rise > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .pn-rise > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+
+  .pn-rise > :nth-child(n + 5) {
+    animation-delay: 160ms;
+  }
+
+  @keyframes pn-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  /* An eyebrow over a block: a short label in the label voice with a rule
+     running out to the edge, like a section mark on a proof. */
+  .pn-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: var(--pn-space-3);
+    margin: 0 0 var(--pn-space-3);
+    font-size: var(--pn-label-size);
+    font-weight: 550;
+    font-stretch: 92%;
+    letter-spacing: 0.012em;
+    color: var(--pn-text-faint);
+  }
+
+  .pn-eyebrow::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--pn-border);
+  }
+}

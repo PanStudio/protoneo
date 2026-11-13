@@ -5,6 +5,7 @@ import '@fontsource-variable/bricolage-grotesque/opsz.css'
 import '@fontsource-variable/newsreader/opsz.css'
 import '@fontsource-variable/newsreader/opsz-italic.css'
 import './shell/theme.css'
+import './shell/layout.css'
 import './ui/controls.css'
 import { useThemeStore } from './stores/theme'
 

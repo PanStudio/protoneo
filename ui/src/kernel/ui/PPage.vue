@@ -4,13 +4,18 @@
 // right, an optional `rail` (PStageRail), `tabs`, then the body. `flush` removes
 // body padding for split layouts. `compact` gives a document surface the
 // height: one line of title, no breadcrumb. `sourceTitle` says the title is a
-// source's own words, so it is set in the source serif.
+// source's own words, so it is set in the source serif. `lede` is one
+// sentence under the title saying what the place is for. The body rises in
+// on arrival (09-brand, motion) unless the page is a compact workspace.
+import { computed } from 'vue'
 import PIcon from './PIcon.vue'
 
-withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string }[]; flush?: boolean; wide?: boolean; compact?: boolean; sourceTitle?: boolean }>(), {
+const props = withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string }[]; flush?: boolean; wide?: boolean; compact?: boolean; sourceTitle?: boolean }>(), {
   title: undefined,
   crumbs: () => [],
 })
+// A long title (a paper's) steps down a size so it sets in two lines, not four.
+const long = computed(() => (props.title?.length ?? 0) > 52)
 </script>
 
 <template>
@@ -28,7 +33,7 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
           <PIcon name="left" :size="16" />
         </RouterLink>
         <div class="titles">
-          <slot name="title"><h1 :class="['title', { 'pn-source-title': sourceTitle }]">{{ title }}</h1></slot>
+          <slot name="title"><h1 :class="['title', { 'pn-source-title': sourceTitle, long }]">{{ title }}</h1></slot>
           <div v-if="$slots.meta" class="meta"><slot name="meta" /></div>
         </div>
         <div v-if="$slots.actions || $slots.primary" class="actions">
@@ -36,6 +41,7 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
           <slot name="primary" />
         </div>
       </div>
+      <p v-if="$slots.lede && !compact" class="lede"><slot name="lede" /></p>
       <div v-if="compact && ($slots.tabs || $slots.rail)" class="strip">
         <div v-if="$slots.tabs" class="tabs"><slot name="tabs" /></div>
         <div v-if="$slots.rail" class="rail"><slot name="rail" /></div>
@@ -45,7 +51,7 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
         <div v-if="$slots.tabs" class="tabs"><slot name="tabs" /></div>
       </template>
     </header>
-    <div class="body"><slot /></div>
+    <div :class="['body', { 'pn-rise': !compact }]"><slot /></div>
   </div>
 </template>
 
@@ -58,14 +64,14 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 }
 
 .head {
-  padding: calc(var(--pn-space-6) + 4px) var(--pn-page-pad) 0;
+  padding: var(--pn-head-top) var(--pn-page-pad) 0;
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-2);
 }
 
 .head:not(:has(.tabs)) {
-  padding-bottom: var(--pn-space-5);
+  padding-bottom: var(--pn-head-gap);
 }
 
 .crumbs {
@@ -101,11 +107,26 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 }
 
 .title {
-  font-size: var(--pn-text-xl);
+  font-size: var(--pn-title-size);
   font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.028em;
+  line-height: 1.04;
+  letter-spacing: -0.032em;
   text-wrap: balance;
+}
+
+.title.long {
+  max-width: 36ch;
+  font-size: var(--pn-text-xl);
+  line-height: 1.12;
+  letter-spacing: -0.026em;
+}
+
+.lede {
+  max-width: 64ch;
+  margin-top: 2px;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-md);
+  line-height: 1.5;
 }
 
 .meta {
@@ -130,14 +151,18 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 }
 
 .tabs {
-  margin-top: var(--pn-space-3);
+  margin-top: var(--pn-space-4);
   border-bottom: 1px solid var(--pn-border);
+}
+
+.head:has(.tabs) + .body {
+  padding-top: var(--pn-head-gap);
 }
 
 .body {
   flex: 1;
   min-height: 0;
-  padding: var(--pn-space-4) var(--pn-page-pad) var(--pn-space-7);
+  padding: var(--pn-space-2) var(--pn-page-pad) var(--pn-rhythm);
 }
 
 .wide .body,

@@ -191,6 +191,19 @@
     --pn-page-max: 1440px;
     --pn-page-pad: var(--pn-space-6);
 
+    /* Rhythm (09-brand section 4). Comfortable is generous, for someone
+       learning the place; compact is a dense desk for someone who lives here.
+       Pages take their gaps from these, never from raw pixels. */
+    --pn-gutter: calc(32px * var(--pn-scale));
+    --pn-rhythm: calc(56px * var(--pn-scale));
+    --pn-head-top: calc(44px * var(--pn-scale));
+    --pn-head-gap: calc(28px * var(--pn-scale));
+    --pn-row-y: calc(18px * var(--pn-scale));
+    --pn-row-title: var(--pn-text-lg);
+    --pn-title-size: var(--pn-text-2xl);
+    --pn-aside: minmax(280px, 340px);
+    --pn-measure: 66ch;
+
     --pn-ease: cubic-bezier(0.2, 0, 0, 1);
     --pn-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     --pn-ease-in: cubic-bezier(0.4, 0, 1, 1);
@@ -216,6 +229,13 @@
 
   :root[data-density='compact'] {
     --pn-density: 0.85;
+    --pn-gutter: calc(20px * var(--pn-scale));
+    --pn-rhythm: calc(32px * var(--pn-scale));
+    --pn-head-top: calc(22px * var(--pn-scale));
+    --pn-head-gap: calc(16px * var(--pn-scale));
+    --pn-row-y: calc(9px * var(--pn-scale));
+    --pn-row-title: var(--pn-text-md);
+    --pn-title-size: var(--pn-text-xl);
   }
 
   @media (pointer: coarse) {
