@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import '@fontsource-variable/literata/opsz.css'
+import '@fontsource-variable/literata/opsz-italic.css'
+import '@fontsource-variable/schibsted-grotesk/wght.css'
 import './shell/fonts.css'
-import '@fontsource-variable/atkinson-hyperlegible-mono'
-import '@fontsource-variable/bricolage-grotesque/opsz.css'
-import '@fontsource-variable/newsreader/opsz.css'
-import '@fontsource-variable/newsreader/opsz-italic.css'
 import './shell/theme.css'
 import './shell/layout.css'
 import './shell/materials.css'

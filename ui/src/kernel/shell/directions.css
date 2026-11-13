@@ -10,7 +10,7 @@
   --pn-font: 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
   --pn-font-source: 'Literata Variable', Georgia, serif;
   --pn-font-display: 'Literata Variable', Georgia, serif;
-  --pn-font-mono: 'Martian Mono Variable', ui-monospace, monospace;
+  --pn-font-mono: 'ProtoNeo Mono', ui-monospace, monospace;
   --pn-desk: light-dark(oklch(0.918 0.014 78), oklch(0.155 0.01 55));
   --pn-desk-hover: light-dark(oklch(0.89 0.016 78), oklch(0.21 0.012 58));
   --pn-bg: light-dark(oklch(0.984 0.009 88), oklch(0.2 0.011 60));

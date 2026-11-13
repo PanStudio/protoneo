@@ -8,13 +8,12 @@ const metadata = readFileSync(new URL('../pyproject.toml', import.meta.url), 'ut
 const version = metadata.match(/^version\s*=\s*"([^"]+)"/m)?.[1]
 if (!version) throw new Error('Missing project version in pyproject.toml')
 
-// The faces every first paint sets: the interface sans, the display face of
-// each page's title, and the source serif of paper titles. Without a preload the
-// last two are found only after data renders, and their swap reflows the page.
+// The faces every first paint sets: the interface grotesk, and the serif of each
+// page's title and of paper titles. Without a preload the serif is found only
+// after data renders, and its swap reflows the page.
 const FIRST_PAINT_FONTS = [
-  'instrument-sans-latin-wdth-normal',
-  'bricolage-grotesque-latin-opsz-normal',
-  'newsreader-latin-opsz-normal',
+  'schibsted-grotesk-latin-wght-normal',
+  'literata-latin-opsz-normal',
 ]
 
 function preloadFirstPaintFonts(): Plugin {

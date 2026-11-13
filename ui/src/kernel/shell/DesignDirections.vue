@@ -2,11 +2,9 @@
 // Brand round 3 (spec 09 section 8): the two directions proposed for the look,
 // each rendered through the real kit on its own scoped tokens, in both themes.
 // The pick is recorded here and in the spec; the other stays as the record.
-import '@fontsource-variable/literata/opsz.css'
-import '@fontsource-variable/literata/opsz-italic.css'
-import '@fontsource-variable/schibsted-grotesk/wght.css'
-import '@fontsource-variable/martian-mono/wdth.css'
 import '@fontsource-variable/ibm-plex-sans/wght.css'
+import '@fontsource-variable/newsreader/opsz.css'
+import '@fontsource-variable/newsreader/opsz-italic.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import './directions.css'
 import PButton from '../ui/PButton.vue'

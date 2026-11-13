@@ -5,13 +5,14 @@
    Pencil turns to ink only when you accept it; that is the brand's one motion. */
 @layer tokens {
   :root {
-    /* Tracing paper: the ground machine work lies on, a shade off the sheet. */
-    --pn-pencil-ground: light-dark(oklch(0.963 0.004 85), oklch(0.228 0.005 75));
-    --pn-pencil-line: light-dark(oklch(0.78 0.008 80), oklch(0.42 0.008 80));
+    /* Tracing paper: the ground machine work lies on, a cool shade off the
+       warm sheet, the same lead tint as the pencil that writes on it. */
+    --pn-pencil-ground: light-dark(oklch(0.958 0.005 250), oklch(0.232 0.008 255));
+    --pn-pencil-line: light-dark(oklch(0.78 0.01 250), oklch(0.42 0.012 255));
     --pn-pencil-text: var(--pn-text-muted);
-    /* Your ground: where your controls and your words sit. */
-    --pn-ink-ground: light-dark(oklch(0.972 0.014 256), oklch(0.235 0.035 256));
-    --pn-ink-line: light-dark(oklch(0.78 0.06 256), oklch(0.46 0.07 256));
+    /* Your ground: where your controls and your words sit, washed in ink. */
+    --pn-ink-ground: light-dark(oklch(0.966 0.02 300), oklch(0.24 0.045 300));
+    --pn-ink-line: light-dark(oklch(0.8 0.07 300), oklch(0.45 0.09 300));
     --pn-sign: 10px;
     --pn-edge: 5px;
     /* The drive bar's height; window-scrolled sticky parts sit under it (--pn-above). */

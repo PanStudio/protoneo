@@ -1,10 +1,12 @@
 /* Kernel design tokens. Spec 08 v3 "The reading desk" for layout, spec 09
-   "Ink on proof" for the brand: warm stock on a desk, Bricolage Grotesque for
-   titles, Instrument Sans for the interface, Newsreader for the source's own
-   words, Atkinson Hyperlegible Mono for ids. Built on cascade layers, OKLCH +
-   light-dark(), fluid clamp() typography, and density tokens.
-   Three authors, three inks: serif is the source, hatched graphite is the
-   panel, solid ink is yours (.pn-own--*). Ink is the only brand colour and it
+   round 3 "Indelible" for the brand. The copying pencil writes like graphite
+   and, once wetted, turns to a violet ink nobody can erase: that is ProtoNeo's
+   one move, so its ink is that violet. Humans write in a serif (Literata: the
+   paper, your words, the titles of the place); machines write in a grotesk
+   (Schibsted Grotesk) and stamp their work in mono (Martian Mono). Built on
+   cascade layers, OKLCH + light-dark(), fluid clamp() type and density tokens.
+   Three authors, three inks: serif is the source, hatched lead is the panel,
+   solid ink is yours (.pn-own--*). Ink is the only brand colour and it
    belongs to the human. */
 @layer reset, tokens, base, primitives, apps, utilities;
 
@@ -30,27 +32,31 @@
 @layer tokens {
   :root {
     color-scheme: light dark;
-    --pn-font: 'Instrument Sans Variable', 'Instrument Sans', 'Helvetica Neue', Arial, sans-serif;
-    --pn-font-source: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif;
+    --pn-font: 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
+    --pn-font-source: 'Literata Variable', Charter, 'Iowan Old Style', Georgia, serif;
     --pn-font-read: var(--pn-font-source);
-    --pn-font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', var(--pn-font);
-    --pn-font-mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo,
-      monospace;
+    --pn-font-display: var(--pn-font-source);
+    --pn-font-mono: 'ProtoNeo Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
     --pn-scale: 1;
     --pn-density: 1;
 
-    /* Fluid type scale floored at 13px (spec 08 section 3.6). */
+    /* Fluid type scale floored at 13px (spec 08 section 3.6). Text sizes step
+       gently; display sizes step by about a third, so a page has one title, a
+       few heads, and everything else is plainly smaller. */
     --pn-text-xs: max(13px, calc(clamp(0.8125rem, 0.79rem + 0.08vw, 0.8438rem) * var(--pn-scale)));
     --pn-text-sm: max(13px, calc(clamp(0.85rem, 0.82rem + 0.12vw, 0.875rem) * var(--pn-scale)));
     --pn-text-md: max(13px, calc(clamp(0.95rem, 0.92rem + 0.15vw, 1rem) * var(--pn-scale)));
     --pn-text-read: max(14px, calc(clamp(1.01rem, 0.97rem + 0.18vw, 1.0625rem) * var(--pn-scale)));
     --pn-text-source: max(15px, calc(clamp(1.08rem, 1.02rem + 0.25vw, 1.1875rem) * var(--pn-scale)));
-    --pn-text-lg: calc(clamp(1.15rem, 1.08rem + 0.3vw, 1.25rem) * var(--pn-scale));
-    --pn-text-xl: calc(clamp(1.625rem, 1.45rem + 0.6vw, 1.9375rem) * var(--pn-scale));
-    --pn-text-2xl: calc(clamp(2rem, 1.7rem + 1.1vw, 2.625rem) * var(--pn-scale));
-    --pn-text-3xl: calc(clamp(2.5rem, 2rem + 1.6vw, 3.5rem) * var(--pn-scale));
+    --pn-text-lg: calc(clamp(1.1875rem, 1.1rem + 0.3vw, 1.3125rem) * var(--pn-scale));
+    --pn-text-xl: calc(clamp(1.625rem, 1.4rem + 0.75vw, 2.125rem) * var(--pn-scale));
+    --pn-text-2xl: calc(clamp(2.125rem, 1.7rem + 1.4vw, 3.125rem) * var(--pn-scale));
+    --pn-text-3xl: calc(clamp(2.75rem, 2rem + 2.4vw, 4.5rem) * var(--pn-scale));
+    --pn-text-4xl: calc(clamp(4rem, 2.6rem + 4.4vw, 7rem) * var(--pn-scale));
     --pn-label-size: var(--pn-text-xs);
+    --pn-display-lead: 1.04;
+    --pn-display-track: -0.022em;
     --pn-read-lead: 1.6;
     --pn-read-measure: 68ch;
     --pn-source-lead: 1.55;
@@ -58,38 +64,40 @@
     --pn-read-size: var(--pn-text-source);
     --pn-reading-measure: var(--pn-source-measure);
 
-    /* The reading desk. The shell is the desk, the content is a sheet on it,
-       and panels are cards on the sheet. Warm, low-chroma neutrals in both
-       themes; dark is lamp-lit charcoal with real elevation, never true black. */
-    --pn-desk: light-dark(oklch(0.94 0.011 84), oklch(0.145 0.005 75));
-    --pn-desk-hover: light-dark(oklch(0.908 0.012 84), oklch(0.215 0.006 75));
-    --pn-bg: light-dark(oklch(0.986 0.006 86), oklch(0.205 0.006 75));
-    --pn-surface: light-dark(oklch(0.997 0.003 86), oklch(0.228 0.006 75));
-    --pn-surface-muted: light-dark(oklch(0.962 0.006 85), oklch(0.256 0.006 75));
-    --pn-surface-raised: light-dark(oklch(1 0 0), oklch(0.272 0.006 75));
-    --pn-well: light-dark(oklch(0.925 0.009 85), oklch(0.135 0.004 75));
-    --pn-border: light-dark(oklch(0.905 0.008 85), oklch(0.315 0.006 75));
-    --pn-border-control: light-dark(oklch(0.82 0.01 85), oklch(0.4 0.007 75));
-    --pn-border-strong: light-dark(oklch(0.6 0.012 80), oklch(0.56 0.01 80));
-    --pn-text: light-dark(oklch(0.205 0.012 60), oklch(0.93 0.008 85));
-    --pn-text-muted: light-dark(oklch(0.41 0.012 65), oklch(0.77 0.01 85));
-    --pn-text-faint: light-dark(oklch(0.5 0.012 70), oklch(0.69 0.01 85));
-    --pn-on-strong: light-dark(oklch(0.99 0.004 85), oklch(0.205 0.005 75));
-    --pn-veil: light-dark(oklch(0.205 0.012 60 / 0.32), oklch(0 0 0 / 0.6));
+    /* The reading desk. The shell is a linen desk, the content a bone sheet on
+       it, panels are cards on the sheet. Light is warm paper; dark is a walnut
+       desk under a lamp, warm at every step and never true black or grey. */
+    --pn-desk: light-dark(oklch(0.918 0.014 78), oklch(0.155 0.01 55));
+    --pn-desk-hover: light-dark(oklch(0.888 0.016 78), oklch(0.215 0.012 58));
+    --pn-bg: light-dark(oklch(0.984 0.009 88), oklch(0.2 0.011 60));
+    --pn-surface: light-dark(oklch(0.994 0.005 88), oklch(0.225 0.011 62));
+    --pn-surface-muted: light-dark(oklch(0.958 0.009 84), oklch(0.25 0.011 62));
+    --pn-surface-raised: light-dark(oklch(1 0 0), oklch(0.27 0.011 62));
+    --pn-well: light-dark(oklch(0.93 0.012 80), oklch(0.14 0.009 55));
+    --pn-border: light-dark(oklch(0.9 0.01 80), oklch(0.31 0.012 62));
+    --pn-border-control: light-dark(oklch(0.8 0.012 80), oklch(0.4 0.012 65));
+    --pn-border-strong: light-dark(oklch(0.58 0.014 70), oklch(0.58 0.012 75));
+    --pn-text: light-dark(oklch(0.2 0.014 55), oklch(0.93 0.014 85));
+    --pn-text-muted: light-dark(oklch(0.42 0.014 60), oklch(0.78 0.014 80));
+    --pn-text-faint: light-dark(oklch(0.5 0.013 65), oklch(0.69 0.013 78));
+    --pn-on-strong: light-dark(oklch(0.99 0.006 88), oklch(0.2 0.011 60));
+    --pn-veil: light-dark(oklch(0.2 0.014 55 / 0.32), oklch(0.08 0.01 55 / 0.62));
 
-    /* Ink: the human's colour and the brand's only colour (spec 09). Your words,
+    /* Ink: the human's colour and the brand's only colour (spec 09). Copying
+       pencil violet: deep and flat in light, lamp-lit lilac in dark. Your words,
        your actions, your focus. The panel never writes in it. */
-    --pn-ink: light-dark(oklch(0.42 0.125 256), oklch(0.8 0.095 252));
-    --pn-ink-soft: light-dark(oklch(0.947 0.02 256), oklch(0.25 0.05 256));
-    --pn-ink-deep: light-dark(oklch(0.35 0.11 258), oklch(0.87 0.07 252));
-    --pn-on-ink: light-dark(oklch(0.99 0.004 85), oklch(0.18 0.02 256));
-    /* Graphite: the panel's pencil. Drafts, hatching and machine activity. */
-    --pn-graphite: light-dark(oklch(0.56 0.012 75), oklch(0.62 0.01 80));
+    --pn-ink: light-dark(oklch(0.45 0.18 297), oklch(0.79 0.11 300));
+    --pn-ink-soft: light-dark(oklch(0.95 0.028 300), oklch(0.27 0.06 300));
+    --pn-ink-deep: light-dark(oklch(0.37 0.16 295), oklch(0.87 0.075 300));
+    --pn-on-ink: light-dark(oklch(0.984 0.009 88), oklch(0.2 0.03 300));
+    /* Lead: the panel's pencil, a cool grey against the warm stock. Drafts,
+       hatching and machine activity. */
+    --pn-graphite: light-dark(oklch(0.53 0.012 255), oklch(0.65 0.012 255));
 
     /* Semantic meaning tokens (WCAG AA >= 4.5:1 on grounds and soft fills). */
     --pn-accent: var(--pn-ink);
     --pn-accent-soft: var(--pn-ink-soft);
-    --pn-signal: light-dark(oklch(0.4971 0.1744 30.2), oklch(0.7596 0.144 30));
+    --pn-signal: light-dark(oklch(0.49 0.1744 30.2), oklch(0.7596 0.144 30));
     --pn-signal-soft: light-dark(oklch(0.9525 0.0193 33.4), oklch(0.2309 0.0418 30.2));
     --pn-ok: light-dark(oklch(0.4481 0.1037 154.9), oklch(0.8134 0.1166 157.9));
     --pn-ok-soft: light-dark(oklch(0.9492 0.0223 155.9), oklch(0.2446 0.0394 157.9));
@@ -99,25 +107,25 @@
     --pn-danger-soft: light-dark(oklch(0.9451 0.0224 3.8), oklch(0.2345 0.0492 9));
     /* The highlighter: text selection everywhere, and (later) your own marks. */
     --pn-mark: light-dark(oklch(0.925 0.105 96), oklch(0.47 0.085 88));
-    --pn-mark-ink: light-dark(oklch(0.205 0.012 60), oklch(0.98 0.01 90));
-    --pn-hl: light-dark(oklch(0.9242 0.0336 256), oklch(0.2616 0.0497 255.2));
-    --pn-hl-on: light-dark(oklch(0.863 0.0617 256), oklch(0.389 0.0792 253.8));
+    --pn-mark-ink: light-dark(oklch(0.2 0.014 55), oklch(0.98 0.01 90));
+    --pn-hl: light-dark(oklch(0.93 0.035 300), oklch(0.27 0.05 300));
+    --pn-hl-on: light-dark(oklch(0.87 0.065 300), oklch(0.39 0.08 300));
 
     /* Authorship rules (WCAG >= 3:1 non-text contrast in both themes):
-       press black for the source, graphite for the panel, ink for you. */
+       press black for the source, lead for the panel, ink for you. */
     --pn-own-you: var(--pn-ink);
     --pn-own-panel: var(--pn-graphite);
-    --pn-own-source: light-dark(oklch(0.205 0.012 60), oklch(0.93 0.008 85));
+    --pn-own-source: light-dark(oklch(0.2 0.014 55), oklch(0.93 0.014 85));
     --pn-rule-own: 4px;
     --pn-rule-section: 2px;
 
     /* White PDF island tokens, identical across themes. */
     --pn-page-ground: oklch(1 0 0);
-    --pn-page-ink: oklch(0.205 0.012 60);
-    --pn-page-hl: oklch(0.9242 0.0336 256);
-    --pn-page-hl-on: oklch(0.863 0.0617 256);
-    --pn-page-accent: oklch(0.42 0.125 256);
-    --pn-page-signal: oklch(0.4971 0.1744 30.2);
+    --pn-page-ink: oklch(0.2 0.014 55);
+    --pn-page-hl: oklch(0.93 0.035 300);
+    --pn-page-hl-on: oklch(0.87 0.065 300);
+    --pn-page-accent: oklch(0.45 0.18 297);
+    --pn-page-signal: oklch(0.49 0.1744 30.2);
     --pn-page-ok: oklch(0.4481 0.1037 154.9);
     --pn-page-warn: oklch(0.4516 0.0959 73.7);
     --pn-page-danger: oklch(0.4774 0.1673 16.6);
@@ -126,49 +134,55 @@
        Clay to teal: the high end stays off the ink hue, so a panel score never reads as yours. */
     --pn-stance-1: light-dark(oklch(0.7809 0.0793 29.7), oklch(0.4001 0.0718 31.4));
     --pn-stance-2: light-dark(oklch(0.9061 0.036 32.8), oklch(0.2938 0.0323 25.3));
-    --pn-stance-3: light-dark(oklch(0.928 0 0), oklch(0.2645 0 0));
+    --pn-stance-3: light-dark(oklch(0.928 0.004 80), oklch(0.2645 0.004 60));
     --pn-stance-4: light-dark(oklch(0.918 0.03 192), oklch(0.3 0.04 192));
     --pn-stance-5: light-dark(oklch(0.81 0.068 192), oklch(0.415 0.066 192));
     --pn-stance-ink-1: light-dark(oklch(0.2856 0.0701 27.4), oklch(0.9172 0.0429 32.2));
     --pn-stance-ink-2: light-dark(oklch(0.3201 0.0704 29.2), oklch(0.8981 0.0369 30.4));
-    --pn-stance-ink-3: light-dark(oklch(0.2809 0 0), oklch(0.9491 0 0));
+    --pn-stance-ink-3: light-dark(oklch(0.2809 0.006 60), oklch(0.9491 0.006 85));
     --pn-stance-ink-4: light-dark(oklch(0.33 0.06 192), oklch(0.925 0.035 192));
     --pn-stance-ink-5: light-dark(oklch(0.3 0.066 192), oklch(0.945 0.026 192));
 
     /* Participant series markers (never body text). Seats are machines, so no
-       series takes the ink hue: seat 1 is brass. */
+       series takes the ink hue: seat 1 is brass, seat 2 steel blue. */
     --pn-series-1: light-dark(oklch(0.54 0.1 82), oklch(0.82 0.1 86));
-    --pn-series-2: light-dark(oklch(0.5008 0.1096 303.7), oklch(0.7697 0.1165 302.1));
+    --pn-series-2: light-dark(oklch(0.5 0.09 245), oklch(0.78 0.085 240));
     --pn-series-3: light-dark(oklch(0.5234 0.0806 179.3), oklch(0.8006 0.0989 178.1));
     --pn-series-4: light-dark(oklch(0.5188 0.1179 39), oklch(0.796 0.0928 42.4));
     --pn-series-5: light-dark(oklch(0.5141 0.1312 353.5), oklch(0.7913 0.1062 346.3));
     --pn-series-6: light-dark(oklch(0.5306 0.1021 122.1), oklch(0.8403 0.1123 120.7));
     --pn-series-0: light-dark(oklch(0.5068 0 0), oklch(0.709 0 0));
 
-    /* Unified geometry, elevation, focus-ring, and motion tokens. */
-    --pn-radius: 5px;
-    --pn-radius-sm: 3px;
-    --pn-radius-md: 8px;
+    /* Geometry: a sheet of paper has small corners. Controls are cut square-ish,
+       cards a little softer; nothing in the frame is a pill. */
+    --pn-radius: 4px;
+    --pn-radius-sm: 2px;
+    --pn-radius-md: 7px;
     --pn-radius-pill: 999px;
     --pn-shell-gap: 8px;
 
     /* light-dark() resolves colors only, so shadows are composed from themed
-       colors: an edge hairline plus soft ambient layers. */
-    --pn-shade-edge: light-dark(oklch(0.205 0.012 60 / 0.08), oklch(1 0 0 / 0.07));
-    --pn-shade-1: light-dark(oklch(0.205 0.012 60 / 0.05), oklch(0 0 0 / 0.3));
-    --pn-shade-2: light-dark(oklch(0.205 0.012 60 / 0.1), oklch(0 0 0 / 0.45));
-    --pn-shade-3: light-dark(oklch(0.205 0.012 60 / 0.18), oklch(0 0 0 / 0.6));
+       colors: an edge hairline plus soft, warm ambient layers. */
+    --pn-shade-edge: light-dark(oklch(0.3 0.03 55 / 0.1), oklch(1 0 0 / 0.07));
+    --pn-shade-1: light-dark(oklch(0.3 0.03 55 / 0.06), oklch(0 0 0 / 0.32));
+    --pn-shade-2: light-dark(oklch(0.3 0.03 55 / 0.11), oklch(0 0 0 / 0.46));
+    --pn-shade-3: light-dark(oklch(0.3 0.03 55 / 0.2), oklch(0 0 0 / 0.62));
     --pn-shadow-float: 0 0 0 1px var(--pn-shade-edge), 0 4px 10px -2px var(--pn-shade-2), 0 18px 40px -8px var(--pn-shade-3);
     --pn-shadow-page: 0 0 0 1px var(--pn-shade-edge), 0 1px 2px var(--pn-shade-1), 0 10px 28px -14px var(--pn-shade-3);
-    --pn-shadow-sheet: 0 0 0 1px var(--pn-shade-edge), 0 1px 2px var(--pn-shade-1), 0 12px 32px -22px var(--pn-shade-2);
-    --pn-shadow-control: 0 1px 1px var(--pn-shade-1);
+    --pn-shadow-sheet: 0 0 0 1px var(--pn-shade-edge), 0 1px 2px var(--pn-shade-1), 0 16px 36px -24px var(--pn-shade-3);
+    --pn-shadow-control: 0 1px 0 var(--pn-shade-1);
     --pn-shadow: var(--pn-shadow-float);
     --pn-elevation-0: none;
     --pn-elevation-page: var(--pn-shadow-page);
     --pn-elevation-raised: var(--pn-shadow-float);
 
+    /* Grain: the tooth of the stock, on the desk and the sheet only, and so
+       faint it is felt more than seen. A tile, so it costs one raster. */
+    --pn-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .25 0 0 0 0 .16 .085 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    --pn-grain-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .92 0 0 0 0 .8 .05 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+
     --pn-focus-ring-width: 2px;
-    --pn-focus-ring-offset: 1px;
+    --pn-focus-ring-offset: 2px;
     --pn-focus-ring-color: var(--pn-accent);
     --pn-focus-ring: var(--pn-focus-ring-width) solid var(--pn-focus-ring-color);
 
@@ -204,13 +218,14 @@
     --pn-aside: minmax(280px, 340px);
     --pn-measure: 66ch;
 
+    /* Motion explains, in 150-250ms: things settle, they do not bounce. */
     --pn-ease: cubic-bezier(0.2, 0, 0, 1);
     --pn-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     --pn-ease-in: cubic-bezier(0.4, 0, 1, 1);
     --pn-dur-0: 0ms;
-    --pn-dur-1: 120ms;
-    --pn-dur-2: 180ms;
-    --pn-dur-3: 280ms;
+    --pn-dur-1: 150ms;
+    --pn-dur-2: 200ms;
+    --pn-dur-3: 250ms;
     --pn-dur-march: 900ms;
     --pn-march: var(--pn-dur-march);
     --pn-hatch: repeating-linear-gradient(135deg, var(--pn-own-panel) 0 2px, transparent 2px 5px);
@@ -258,7 +273,7 @@
   .pn-pdf-island {
     color-scheme: light;
     --pn-accent: var(--pn-page-accent);
-    --pn-accent-soft: oklch(0.947 0.02 256);
+    --pn-accent-soft: oklch(0.95 0.028 300);
     --pn-signal: var(--pn-page-signal);
     --pn-signal-soft: oklch(0.9525 0.0193 33.4);
     --pn-ok: var(--pn-page-ok);
@@ -273,7 +288,17 @@
 
 @layer base {
   html {
-    background: var(--pn-desk);
+    background: var(--pn-grain) var(--pn-desk);
+  }
+
+  :root[data-theme='dark'] {
+    --pn-grain: var(--pn-grain-dark);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --pn-grain: var(--pn-grain-dark);
+    }
   }
 
   body {
@@ -281,13 +306,12 @@
     font-size: var(--pn-text-md);
     line-height: 1.5;
     color: var(--pn-text);
-    background: var(--pn-desk);
+    background: var(--pn-grain) var(--pn-desk);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     font-optical-sizing: auto;
     font-feature-settings: 'tnum' 0;
-    word-spacing: 0.05em;
   }
 
   ::selection {
@@ -305,10 +329,13 @@
     text-wrap: balance;
   }
 
+  /* Titles are the place speaking in the human hand: the serif, set tight. */
   h1 {
     font-family: var(--pn-font-display);
-    font-weight: 600;
-    letter-spacing: -0.026em;
+    font-weight: 560;
+    line-height: var(--pn-display-lead);
+    letter-spacing: var(--pn-display-track);
+    font-optical-sizing: auto;
   }
 
   h2 {
@@ -326,7 +353,8 @@
 
   a:hover {
     text-decoration: underline;
-    text-underline-offset: 2px;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
   }
 
   :focus-visible {
@@ -338,7 +366,8 @@
   kbd,
   .pn-mono {
     font-family: var(--pn-font-mono);
-    font-size: 0.9em;
+    font-size: 0.86em;
+    letter-spacing: -0.01em;
   }
 
   code {
@@ -370,7 +399,7 @@
 }
 
 @layer primitives {
-  /* The source's own words: Newsreader, and nothing else is set in it. */
+  /* The source's own words: the serif at reading size. */
   .pn-source,
   .pn-read {
     font-family: var(--pn-font-source);
@@ -381,7 +410,7 @@
     text-wrap: pretty;
   }
 
-  /* Long prose written by the panel or by you: Instrument at reading size. */
+  /* Long prose written by the panel: the grotesk at reading size. */
   .pn-prose {
     font-family: var(--pn-font);
     font-size: var(--pn-text-read);
@@ -392,9 +421,8 @@
 
   .pn-label {
     font-size: var(--pn-label-size);
-    font-weight: 550;
-    font-stretch: 92%;
-    letter-spacing: 0.012em;
+    font-weight: 500;
+    letter-spacing: 0.005em;
     line-height: 1.4;
     color: var(--pn-text-faint);
   }
@@ -404,7 +432,7 @@
     font-family: var(--pn-font-source);
     font-weight: 500;
     font-optical-sizing: auto;
-    letter-spacing: -0.008em;
+    letter-spacing: -0.012em;
     line-height: 1.22;
     text-wrap: balance;
   }
@@ -432,7 +460,10 @@
 
   .pn-section-head h2 {
     flex: none;
+    font-family: var(--pn-font-display);
     font-size: var(--pn-text-lg);
+    font-weight: 560;
+    letter-spacing: -0.014em;
   }
 
   .pn-section-head p,
@@ -568,7 +599,6 @@
 
   .pn-slip dt {
     color: var(--pn-text-faint);
-    font-stretch: 92%;
   }
 
   @media (max-width: 1000px) {
@@ -685,9 +715,8 @@
   .pn-table th {
     text-align: left;
     font-size: var(--pn-label-size);
-    font-weight: 550;
-    font-stretch: 92%;
-    letter-spacing: 0.012em;
+    font-weight: 500;
+    letter-spacing: 0.005em;
     color: var(--pn-text-faint);
     padding: var(--pn-space-2) var(--pn-space-3);
     border-bottom: 1px solid var(--pn-border);
