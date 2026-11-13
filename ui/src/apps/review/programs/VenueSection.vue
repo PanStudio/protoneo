@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // What the venue's call for papers states: the rules intake compliance
 // checks, then topics, what the committee assesses, and the rules verbatim.
-import PBadge from '../../../kernel/ui/PBadge.vue'
 import POwn from '../../../kernel/ui/POwn.vue'
 import type { VenueProfile } from './store'
 
@@ -42,7 +41,7 @@ defineProps<{ venue: VenueProfile }>()
       <span class="pn-label">What the committee assesses</span>
       <ul class="aspects">
         <li v-for="a in venue.assessment_aspects" :key="a">
-          <PBadge mono>{{ a.split('.')[0] }}</PBadge>
+          <b class="aspect">{{ a.split('.')[0] }}</b>
           <POwn by="source" inline>{{ a.includes('.') ? a.slice(a.indexOf('.') + 1).trim() : '' }}</POwn>
         </li>
       </ul>
@@ -67,23 +66,22 @@ defineProps<{ venue: VenueProfile }>()
 .facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
+  gap: var(--pn-space-3);
   margin: 0;
-  border: 1px solid var(--pn-border);
 }
 
 .facts > div {
-  padding: 12px 16px;
-  border-right: 1px solid var(--pn-border);
-}
-
-.facts > div:last-child {
-  border-right: 0;
+  padding: var(--pn-space-4);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
 }
 
 dt {
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+  font-weight: 550;
+  font-stretch: 92%;
+  color: var(--pn-text-muted);
   margin-bottom: 4px;
 }
 
@@ -133,32 +131,38 @@ ol {
   gap: 2px;
 }
 
-.aspects li {
-  display: grid;
-  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
-  gap: 12px;
-  align-items: baseline;
+.aspects {
+  gap: 0;
+  border-top: 1px solid var(--pn-border);
 }
 
-.aspects :deep(.pn-badge) {
-  white-space: normal;
-  justify-self: start;
+.aspects li {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: var(--pn-space-4);
+  align-items: baseline;
+  padding: var(--pn-space-3) 0;
+  border-bottom: 1px solid var(--pn-border);
+}
+
+.aspect {
+  font-weight: 550;
+  letter-spacing: -0.006em;
 }
 
 .rules {
   padding-left: 20px;
 }
-.rules, .topics, .aspects :deep(q) { font-family: var(--pn-font-source); font-size: var(--pn-text-source); line-height: var(--pn-source-lead); }
+/* The call's own words, at reading size; the criterion quotes stay a notch quieter. */
+.rules, .topics { font-family: var(--pn-font-source); font-size: var(--pn-text-read); line-height: 1.5; }
+.aspects :deep(q) { color: var(--pn-text-muted); font-size: var(--pn-text-md); line-height: 1.45; }
 
 @media (max-width: 760px) {
   .facts {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .facts > div {
-    border-right: 0;
-    border-bottom: 1px solid var(--pn-border);
-  }
+
 
   .aspects li {
     grid-template-columns: minmax(0, 1fr);

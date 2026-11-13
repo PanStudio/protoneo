@@ -93,19 +93,33 @@ function remove(i: number): void {
 </template>
 
 <style scoped>
+/* A criterion is an object the panel scores: a card each. */
 .crit {
   display: flex;
   flex-direction: column;
-  gap: 0;
+  align-items: stretch;
+  gap: var(--pn-space-2);
+  padding-top: var(--pn-space-3);
+}
+
+.crit > :deep(.pn-btn) {
+  align-self: flex-start;
 }
 
 .c {
   scroll-margin-top: 20px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--pn-border);
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-4);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+}
+
+.c .pn-prose {
+  max-width: 76ch;
+  font-size: var(--pn-text-sm);
 }
 
 .head {
@@ -117,6 +131,8 @@ function remove(i: number): void {
 
 h3 {
   font-size: var(--pn-text-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .rule {

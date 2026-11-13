@@ -29,7 +29,6 @@ import { useReadingPlace } from './place'
 import ReadingProgress from './ReadingProgress.vue'
 import RoomTabs from './RoomTabs.vue'
 import { noteMarks, NOTES_LAYER, notesLayerOn, saveNotesLayer, stepHeading, stepObject } from './room'
-import SelectionMenu from './SelectionMenu.vue'
 import type { DefinitionAid } from './types'
 
 const props = withDefaults(
@@ -62,8 +61,9 @@ const tab = defineModel<string>('tab', { default: 'passage' })
 const passage = defineModel<PassageSelection | null>('passage', { default: null })
 
 const MARGIN = 232
-// Opened on demand, so it stays out of the room's first load.
+// Opened on demand, so they stay out of the room's first load.
 const KeyHelp = defineAsyncComponent(() => import('./KeyHelp.vue'))
+const SelectionMenu = defineAsyncComponent(() => import('./SelectionMenu.vue'))
 
 const noun = useSourceNoun()
 const store = computed(() => useSourceStore(props.sourceId))
