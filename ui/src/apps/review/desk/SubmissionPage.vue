@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PDecision from '../../../kernel/ui/PDecision.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import GoneState from '../GoneState.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import { useSourceStore } from '../../../kernel/stores/source'
@@ -17,7 +18,7 @@ import { useDeskLayers } from './useLayers'
 
 const props = defineProps<{ submissionId: string }>()
 
-const { submission, error } = useSubmission(() => props.submissionId)
+const { submission, error, missing } = useSubmission(() => props.submissionId)
 const sourceId = computed(() => submission.value?.sources[0]?.source_id ?? null)
 const { analysis, error: analysisError } = usePaperAnalysis(sourceId)
 const compliance = computed(() => submission.value?.compliance ?? null)
@@ -54,7 +55,8 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
       <span>{{ submission.sources.length }} {{ submission.sources.length === 1 ? 'file' : 'files' }}</span>
       <span>No review yet</span>
     </template>
-    <PEmpty v-if="error && !submission" title="Could not load this paper" tone="bad" icon="alert" class="pad">{{ error }}</PEmpty>
+    <GoneState v-if="missing && !submission" what="paper" />
+    <PEmpty v-else-if="error && !submission" title="Could not load this paper" tone="bad" icon="alert" class="pad">{{ error }}</PEmpty>
     <PSkeleton v-else-if="!submission" :lines="8" class="pad" />
     <PEmpty v-else-if="!sourceId" title="This submission has no files" icon="document" class="pad" />
     <template v-else>

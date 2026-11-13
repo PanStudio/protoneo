@@ -10,6 +10,7 @@ import { useToastsStore } from '../../../kernel/stores/toasts'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import GoneState from '../GoneState.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import type { Casting } from '../api'
@@ -38,6 +39,7 @@ const casting = shallowRef<Casting | null>(null)
 const castingError = ref<string | null>(null)
 const draft = ref<ProgramInput | null>(null)
 const error = ref<string | null>(null)
+const missing = ref(false)
 const saveError = ref<string | null>(null)
 const saving = ref(false)
 const cloning = ref(false)
@@ -55,6 +57,7 @@ async function load(): Promise<void> {
     await loadCasting()
     if (route.query.edit === '1' && !builtIn.value) startEdit()
   } catch (cause) {
+    missing.value = !program.value && cause instanceof ApiError && cause.status === 404
     error.value = cause instanceof ApiError ? cause.message : String(cause)
   }
 }
@@ -161,7 +164,8 @@ const lede = computed(() => {
 
     <template v-if="view" #lede>{{ lede }}</template>
 
-    <PEmpty v-if="error" title="Could not load this program" tone="bad" icon="alert">{{ error }}</PEmpty>
+    <GoneState v-if="missing" what="program" :list="{ label: 'All programs', to: { name: 'review-programs' } }" class="flat" />
+    <PEmpty v-else-if="error" title="Could not load this program" tone="bad" icon="alert">{{ error }}</PEmpty>
     <PSkeleton v-else-if="!view" :lines="8" />
     <div v-else class="doc">
       <ProgramIndex :entries="index" />

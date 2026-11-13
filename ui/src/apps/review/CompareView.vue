@@ -74,8 +74,8 @@ onMounted(load)
   <PPage title="Compare papers" :crumbs="[{ label: 'Papers', to: '/review' }]">
     <template #meta>The panel's decisions on every paper under one program, side by side.</template>
     <template #primary>
-      <PButton v-if="!csvUrl" variant="primary" icon="export" :disabled="!rows.length || loading || !!error" @click="csv">Prepare CSV</PButton>
-      <PButton v-else variant="primary" icon="export" :href="csvUrl" :download="`${programId}-decisions.csv`">Download CSV</PButton>
+      <PButton v-if="!csvUrl && rows.length" variant="primary" icon="export" :disabled="loading || !!error" @click="csv">Prepare CSV</PButton>
+      <PButton v-else-if="csvUrl" variant="primary" icon="export" :href="csvUrl" :download="`${programId}-decisions.csv`">Download CSV</PButton>
     </template>
 
     <div class="compare">
@@ -97,7 +97,15 @@ onMounted(load)
       <PEmpty v-if="error" title="Could not load decisions" tone="bad">{{ error }}<template #actions><PButton @click="load">Reload decisions</PButton></template></PEmpty>
       <PSkeleton v-else-if="loading" :lines="6" />
       <PEmpty v-else-if="!programId" title="No program selected" icon="program">Compare papers within one program, where criteria and scales match.</PEmpty>
-      <PEmpty v-else-if="!rows.length" title="No decisions under this program yet" icon="document">The panels have not recorded decisions for these papers.<template #actions><PButton :to="{ name: 'review-queue', query: { program: programId } }">Open papers</PButton></template></PEmpty>
+      <PEmpty v-else-if="!rows.length && !pending" title="No papers under this program yet" icon="document">
+        Add papers to {{ program?.name ?? 'this program' }}. Each one gets a row here, its panel's decisions side by side, as its panel finishes.
+        <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: programId } }">Add papers</PButton></template>
+      </PEmpty>
+      <PEmpty v-else-if="!rows.length" title="No decisions yet" icon="document">
+        {{ pending }} {{ pending === 1 ? 'review under this program is' : 'reviews under this program are' }} still with the panel or waiting on you. Each gets a row
+        here once its panel writes decisions.
+        <template #actions><PButton :to="{ name: 'review-queue', query: { program: programId } }">Open papers</PButton></template>
+      </PEmpty>
       <section v-else class="sheet" aria-labelledby="compare-h">
         <header class="pn-section-head">
           <div>

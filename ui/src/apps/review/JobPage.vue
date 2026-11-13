@@ -21,6 +21,7 @@ import type { Job } from './api'
 import ChairBar from './chair/ChairBar.vue'
 import { phaseRail } from './chair/model'
 import { jobStages, nextAction, type SheetState } from './desk/stages'
+import GoneState from './GoneState.vue'
 import JobRoute from './JobRoute.vue'
 import JobTabs from './JobTabs.vue'
 import { jobStatus, roleLabel } from './format'
@@ -42,6 +43,7 @@ const { api } = useKernelServices()
 const job = shallowRef<Job | null>(null)
 const run = shallowRef<RunStore | null>(null)
 const failure = ref<string | null>(null)
+const missing = ref(false)
 const starting = ref<string | null>(null)
 const exporting = ref(false)
 const sheet = shallowRef<SheetState | null>(null)
@@ -134,9 +136,10 @@ async function refresh(): Promise<void> {
     }
     if (!sheet.value) void loadSheet()
   } catch (cause) {
+    missing.value = !job.value && cause instanceof ApiError && cause.status === 404
     failure.value = cause instanceof ApiError ? cause.message : String(cause)
   }
-  if (!settled.value) timer = setTimeout(() => void refresh(), building.value ? 8000 : 3000)
+  if (!settled.value && !missing.value) timer = setTimeout(() => void refresh(), building.value ? 8000 : 3000)
 }
 
 // Building runs the report writer (live inference), so it starts only on a click.
@@ -194,8 +197,9 @@ onBeforeUnmount(() => {
       <JobRoute v-else v-model="tab" :stages="stages" :next="next" :doc-tab="docTab" :live="!settled" :stopped="stopped" :events="run?.feed.events.length ?? 0" />
     </template>
 
-    <PEmpty v-if="failure && !job" title="Could not load this review" tone="bad" icon="alert" class="pad">
-      {{ failure }}
+    <GoneState v-if="missing" what="review" />
+    <PEmpty v-else-if="failure && !job" title="Could not load this review" tone="bad" icon="alert" class="pad">
+      {{ failure }} ProtoNeo tries again every few seconds.
       <template #actions><PButton size="sm" :to="{ name: 'review-queue' }">Open papers</PButton></template>
     </PEmpty>
     <PSkeleton v-else-if="!job || !run" :lines="8" class="pad" />

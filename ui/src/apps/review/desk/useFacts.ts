@@ -40,6 +40,7 @@ export function useSubmission(submissionId: MaybeRefOrGetter<string | null>) {
   const intake = useIntakeStore()
   const submission = shallowRef<SubmissionView | null>(null)
   const error = ref<string | null>(null)
+  const missing = ref(false)
   follow(
     () => toValue(submissionId),
     async (id, current) => {
@@ -49,14 +50,17 @@ export function useSubmission(submissionId: MaybeRefOrGetter<string | null>) {
         if (!current()) return false
         submission.value = view
         error.value = null
+        missing.value = false
         return !view.compliance && view.sources.every((s) => s.status !== 'failed')
       } catch (cause) {
-        if (current()) error.value = message(cause)
+        if (!current()) return false
+        error.value = message(cause)
+        missing.value = (cause as ApiError).status === 404
         return false
       }
     },
   )
-  return { submission, error }
+  return { submission, error, missing }
 }
 
 export function usePaperAnalysis(sourceId: MaybeRefOrGetter<string | null>) {
