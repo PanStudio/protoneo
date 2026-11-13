@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HeadingEntry, ObjectEntry } from '../source/adapters'
 import type { SpanMark } from '../source/layers'
-import { loadPlace, savePlace, stepHeading, stepMarked, stepObject } from './room'
+import { loadPlace, savePlace, stepHeading, stepMarked, stepObject, tickTask } from './room'
 
 const heads = ['h1', 'h2', 'h3'].map((span_id) => ({ span_id, title: span_id, depth: 1 }) as HeadingEntry)
 const objects = [2, 4, 4, 7].map((page, i) => ({ page, label: `Figure ${i + 1}` }) as ObjectEntry)
@@ -44,5 +44,14 @@ describe('reading place', () => {
     expect(loadPlace('s1')).toBeNull()
     savePlace('s1', { page: 6, offset: 120.4 })
     expect(loadPlace('s1')).toEqual({ page: 6, offset: 120 })
+  })
+})
+
+describe('tickTask', () => {
+  it('flips only the nth box, counted in the note\'s order', () => {
+    const body = 'Check Fig. 7.\n\n- [ ] ask for the variance\n- plain item\n  * [x] rerun at 64'
+    expect(tickTask(body, 0)).toBe('Check Fig. 7.\n\n- [x] ask for the variance\n- plain item\n  * [x] rerun at 64')
+    expect(tickTask(body, 1)).toBe('Check Fig. 7.\n\n- [ ] ask for the variance\n- plain item\n  * [ ] rerun at 64')
+    expect(tickTask(body, 2)).toBe(body)
   })
 })

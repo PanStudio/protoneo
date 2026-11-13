@@ -8,6 +8,7 @@ import PButton from '../ui/PButton.vue'
 import NoteEditor from './NoteEditor.vue'
 import ReadingText from './ReadingText.vue'
 import { problemText, type NotesStore } from './notes'
+import { tickTask } from './room'
 import type { Note } from './types'
 
 const props = defineProps<{ note: Note; place: string | null; active: boolean; store: NotesStore; sendable?: boolean }>()
@@ -49,6 +50,7 @@ const save = (body: string) =>
     editing.value = false
   })
 const remove = () => act(() => props.store.remove(props.note.note_id))
+const tick = (n: number) => act(() => props.store.update(props.note.note_id, tickTask(props.note.body, n)))
 </script>
 
 <template>
@@ -68,7 +70,7 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
     </button>
     <button v-else-if="anchored" type="button" class="quote plain" @click="emit('span', anchored, note.anchor.quote ?? null)">Show the passage</button>
     <NoteEditor v-if="editing" v-model="draft" verb="Save" label="Edit note" :busy="busy" autofocus @submit="save" @cancel="editing = false" />
-    <ReadingText v-else class="body" :text="note.body" />
+    <ReadingText v-else class="body" :text="note.body" tickable @tick="tick" />
     <p v-if="error" class="err" role="alert">{{ error }}</p>
     <div v-if="confirming" class="confirm">
       <span class="ask">Delete this note? It cannot be brought back.</span>

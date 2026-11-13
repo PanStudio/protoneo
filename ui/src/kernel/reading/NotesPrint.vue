@@ -3,6 +3,7 @@
 // the print sheet hides everything else, so the page that comes out is the notes
 // alone: each quote in the source's own type with its page and span, then the note.
 import type { NotesDocument } from './export'
+import ReadingText from './ReadingText.vue'
 
 defineProps<{ doc: NotesDocument; noun: string; printed: string }>()
 </script>
@@ -22,7 +23,7 @@ defineProps<{ doc: NotesDocument; noun: string; printed: string }>()
           <cite>{{ n.cite ?? 'no span' }}<span v-if="n.unchecked" class="np-flag"> · these words were not found in the {{ noun }}</span></cite>
         </blockquote>
         <p v-else-if="n.cite" class="np-on">On {{ n.cite }}</p>
-        <p class="np-body">{{ n.body }}</p>
+        <ReadingText class="np-body" :text="n.body" />
         <p class="np-when">Noted {{ n.noted }}<template v-if="n.edited">, edited {{ n.edited }}</template></p>
       </div>
     </section>
