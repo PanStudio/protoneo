@@ -46,6 +46,16 @@ export function proposesEdit(turn: WriteTurn): boolean {
   return !isLive(turn) && turn.changed_files.length > 0
 }
 
+const SETTLED = new Set(['completed', 'complete', 'succeeded', 'success', 'ok', 'done', 'failed', 'timed_out', 'cancelled'])
+
+/** What the writer's receipt said beyond its status, in words; null when it only restates the status. */
+export function outcomeNote(outcome: string | null | undefined): string | null {
+  const said = outcome?.trim()
+  if (!said || SETTLED.has(said.toLowerCase())) return null
+  const words = /^[a-z][a-z0-9_]*$/.test(said) ? said.replaceAll('_', ' ') : said
+  return `The writer reported: ${words.charAt(0).toUpperCase()}${words.slice(1)}${/[.!?]$/.test(words) ? '' : '.'}`
+}
+
 export function chronological(turns: readonly WriteTurn[]): WriteTurn[] {
   return [...turns].sort((a, b) => a.created_at.localeCompare(b.created_at))
 }

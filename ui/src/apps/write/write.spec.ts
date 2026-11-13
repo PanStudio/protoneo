@@ -5,7 +5,7 @@ import { createApiClient, type ApiClient } from '../../kernel/api/client'
 import { kernelServicesKey } from '../../kernel/services'
 import { matchingScores } from './comparison'
 import { parseDiff } from './diff'
-import { sessionStanding, sessionsWaiting } from './progress'
+import { outcomeNote, sessionStanding, sessionsWaiting } from './progress'
 import { useWriteStore, type ReviewJob, type TurnBrief, type WriteSessionSummary } from './store'
 
 describe('Write presentation contracts', () => {
@@ -74,6 +74,13 @@ describe('Write presentation contracts', () => {
     ])
     expect(waiting.map((w) => [w.id, w.action])).toEqual([['edits', 'Review edits'], ['new', 'Ask for an edit']])
     expect(waiting[1]).toMatchObject({ to: '/write/sessions/new', where: 'thesis', title: 'paper.tex' })
+  })
+
+  it('says what a turn without an edit reported, never its bare status', () => {
+    expect(outcomeNote('completed')).toBeNull()
+    expect(outcomeNote(null)).toBeNull()
+    expect(outcomeNote('nothing_to_change')).toBe('The writer reported: Nothing to change.')
+    expect(outcomeNote('The abstract is already two sentences.')).toBe('The writer reported: The abstract is already two sentences.')
   })
 })
 

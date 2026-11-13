@@ -2,7 +2,7 @@
 // One edit in a writing session: what you asked, in ink, then the writer's
 // edit, drawn in pencil until you keep it or set it aside. Your verdict is
 // saved with the turn on the server.
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { clockTime } from '../../kernel/run/display'
 import PButton from '../../kernel/ui/PButton.vue'
 import PExchange, { type ExchangeState } from '../../kernel/ui/PExchange.vue'
@@ -11,8 +11,8 @@ import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
 import { formatWhen } from '../../kernel/ui/status'
 import DiffViewer from './DiffViewer.vue'
-import { isLive, plural, proposesEdit } from './progress'
-import { useWriteStore, type WriteEvent, type WriteSession, type WriteTurn } from './store'
+import { isLive, outcomeNote, plural, proposesEdit } from './progress'
+import { useWriteStore, type Verdict, type WriteEvent, type WriteSession, type WriteTurn } from './store'
 import TurnActivity from './TurnActivity.vue'
 import VerificationPanel from './VerificationPanel.vue'
 
@@ -35,6 +35,8 @@ const live = computed(() => isLive(props.turn))
 const edits = computed(() => proposesEdit(props.turn))
 const deciding = computed(() => write.deciding === props.turn.turn_id)
 const unsaved = computed(() => write.verdictError[props.turn.turn_id] ?? null)
+const note = computed(() => outcomeNote(props.turn.outcome))
+const root = ref<HTMLElement | null>(null)
 
 const state = computed<ExchangeState>(() => {
   const t = props.turn
@@ -73,6 +75,16 @@ const canCheck = computed(() => {
   return t.status === 'completed' && changed && !write.verifications.some((v) => v.turn_id === t.turn_id)
 })
 
+// The button you pressed is replaced by its opposite; focus follows it there
+// instead of falling back to the top of the page.
+async function decide(verdict: Verdict | null): Promise<void> {
+  await write.setVerdict(props.turn.turn_id, verdict)
+  await nextTick()
+  const now = document.activeElement
+  if (now && now !== document.body) return
+  root.value?.querySelector<HTMLElement>('[data-verdict]')?.focus()
+}
+
 function undoAsk(): string {
   const t = props.turn
   const when = clockTime(t.completed_at ?? t.created_at)
@@ -81,7 +93,7 @@ function undoAsk(): string {
 </script>
 
 <template>
-  <li :id="`turn-${turn.turn_id}`" class="turn">
+  <li :id="`turn-${turn.turn_id}`" ref="root" class="turn">
     <div class="asked">
       <p class="asked-head">
         <span class="pn-sign pn-sign--ink" aria-hidden="true" />
@@ -109,7 +121,7 @@ function undoAsk(): string {
         </p>
         <DiffViewer :diff-text="turn.diff_text" :changed-files="turn.changed_files" />
       </template>
-      <p v-else class="quiet">Finished without changing the manuscript.<template v-if="turn.outcome"> {{ turn.outcome }}</template></p>
+      <p v-else class="quiet">Finished without changing the manuscript.{{ note ? ` ${note}` : '' }}</p>
 
       <template v-if="open || checking || turn.verdict === 'set_aside' || unsaved" #note>
         <p v-if="unsaved" class="unsaved" role="alert"><b>Your word on this edit did not save; try again.</b> {{ unsaved }}</p>
@@ -125,13 +137,13 @@ function undoAsk(): string {
 
       <template v-if="!live" #actions>
         <template v-if="edits && !turn.verdict">
-          <span data-first-act><PButton size="sm" icon="check" :loading="deciding" @click="write.setVerdict(turn.turn_id, 'kept')">Keep this edit</PButton></span>
-          <PButton size="sm" variant="ghost" icon="close" :disabled="deciding" @click="write.setVerdict(turn.turn_id, 'set_aside')">Set aside</PButton>
+          <span data-first-act><PButton size="sm" icon="check" :loading="deciding" data-verdict @click="decide('kept')">Keep this edit</PButton></span>
+          <PButton size="sm" variant="ghost" icon="close" :disabled="deciding" @click="decide('set_aside')">Set aside</PButton>
           <PButton size="sm" variant="ghost" icon="chat" @click="emit('ask', turn.task_prompt)">Ask again</PButton>
         </template>
         <template v-else-if="turn.verdict">
           <PButton v-if="turn.verdict === 'set_aside'" size="sm" variant="ghost" icon="chat" @click="emit('ask', undoAsk())">Ask the writer to undo it</PButton>
-          <PButton size="sm" variant="ghost" icon="refresh" :loading="deciding" @click="write.setVerdict(turn.turn_id, null)">Take back</PButton>
+          <PButton size="sm" variant="ghost" icon="refresh" :loading="deciding" data-verdict @click="decide(null)">Take back</PButton>
         </template>
         <PButton v-else size="sm" variant="ghost" icon="chat" @click="emit('ask', turn.task_prompt)">Ask again</PButton>
         <PButton v-if="canCheck && !checking" size="sm" variant="ghost" icon="search" @click="emit('check')">Check it with a review</PButton>
@@ -192,6 +204,7 @@ function undoAsk(): string {
   font: 500 var(--pn-text-xs) var(--pn-font);
   text-decoration: underline;
   text-underline-offset: 3px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
