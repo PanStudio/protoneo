@@ -89,8 +89,8 @@ function reviewStages(input: StageInput, synthesisDone: boolean): [Stage, Stage]
     const yours: StageState = input.reportReady ? 'done' : synthesisDone ? 'waiting' : 'queued'
     const exported = yours === 'done' && !!input.reportExported
     return [
-      { id: 'review', label: 'Your review', owner: 'human', state: yours },
-      { id: 'export', label: 'Export', owner: 'human', state: exported ? 'done' : 'queued', detail: exported ? 'File written' : null },
+      { id: 'review', label: 'Report', owner: 'machine', state: yours, detail: yours === 'done' ? 'Written' : null },
+      { id: 'export', label: 'Download', owner: 'human', state: exported ? 'done' : 'queued', detail: exported ? 'File written' : yours === 'done' ? 'When you want it' : null },
     ]
   }
   const ready = !!sheet && sheet.required > 0 && sheet.mine >= sheet.required
