@@ -6,8 +6,9 @@
 // changed; your instruction box sits at the foot.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import type { Move } from '../../kernel/ui/move'
 import PButton from '../../kernel/ui/PButton.vue'
-import PDecision, { type DecisionState } from '../../kernel/ui/PDecision.vue'
+import PDecision from '../../kernel/ui/PDecision.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
@@ -39,15 +40,9 @@ const fromReview = computed(() => session.value?.origin_review_run_id ?? null)
 const followed = computed(() => (drafting.value && write.events[0]?.turn_id === drafting.value.turn_id ? write.events : []))
 const phase = computed(() => writerPhase(followed.value.at(-1)?.body) ?? (drafting.value?.status === 'pending' ? 'Waiting for a model' : null))
 
-interface Move {
-  state: DecisionState
-  eyebrow?: string
-  title: string
-  why: string
-  go: { label: string; icon: string; act: () => void } | null
-}
+type Go = 'review' | 'retry' | 'handoff' | 'instruct'
 
-const move = computed<Move>(() => {
+const move = computed<Move<Go>>(() => {
   const p = progress.value
   const file = session.value?.active_file ?? 'the manuscript'
   if (p.waiting.length) {
@@ -56,11 +51,12 @@ const move = computed<Move>(() => {
       state: 'waiting',
       title: `Review ${plural(n, 'proposed edit')}`,
       why: `The writer changed ${file} in place. Keep each edit or set it aside; until you do, it stays unreviewed.${p.drafting ? ' The writer is drafting another meanwhile.' : ''}`,
-      go: { label: n === 1 ? 'Review the edit' : 'Review the first edit', icon: 'down', act: () => reveal(p.waiting[0]!.turn_id) },
+      step: null,
+      go: { id: 'review', label: n === 1 ? 'Review the edit' : 'Review the first edit', icon: 'down' },
     }
   }
   if (p.drafting) {
-    return { state: 'working', eyebrow: 'The writer has it', title: 'The writer is drafting', why: '', go: null }
+    return { state: 'working', eyebrow: 'The writer has it', step: null, title: 'The writer is drafting', why: null, go: null }
   }
   if (p.stopped) {
     const t = p.stopped
@@ -69,7 +65,8 @@ const move = computed<Move>(() => {
       eyebrow: t.status === 'cancelled' ? 'Stopped by you' : 'The writer stopped',
       title: 'Ask again, or change the instructions',
       why: t.status === 'cancelled' ? 'You stopped the last turn before it changed the manuscript.' : `${t.error || 'The last turn ended without an edit.'} Nothing in ${file} changed.`,
-      go: { label: 'Ask again', icon: 'chat', act: () => ask(t.task_prompt) },
+      step: null,
+      go: { id: 'retry', label: 'Ask again', icon: 'chat' },
     }
   }
   if (!p.total && fromReview.value && write.weaknesses.length) {
@@ -77,7 +74,8 @@ const move = computed<Move>(() => {
       state: 'waiting',
       title: 'Choose the findings the writer addresses',
       why: `The review left ${plural(write.weaknesses.length, 'standing finding')} on ${file}. Pick the ones to hand over; every edit the writer makes waits for you.`,
-      go: { label: 'Choose findings', icon: 'down', act: revealHandoff },
+      step: null,
+      go: { id: 'handoff', label: 'Choose findings', icon: 'down' },
     }
   }
   if (!p.total) {
@@ -85,7 +83,8 @@ const move = computed<Move>(() => {
       state: 'waiting',
       title: 'Ask for an edit',
       why: `Tell the writer what to change in ${file}. Its edits wait for you; nothing is kept until you keep it.`,
-      go: { label: 'Instruct the writer', icon: 'edit', act: () => steer.value?.focus() },
+      step: null,
+      go: { id: 'instruct', label: 'Instruct the writer', icon: 'edit' },
     }
   }
   const kept = p.edits.filter((t) => t.verdict === 'kept').length
@@ -93,10 +92,19 @@ const move = computed<Move>(() => {
   return {
     state: 'done',
     title: p.edits.length ? `Every edit is reviewed: ${kept} kept, ${aside} set aside` : 'The writer made no edit to review',
+    step: null,
     why: 'Ask for another edit below when you want one.',
     go: null,
   }
 })
+
+function go(id: Go): void {
+  const p = progress.value
+  if (id === 'review' && p.waiting[0]) reveal(p.waiting[0].turn_id)
+  else if (id === 'retry' && p.stopped) ask(p.stopped.task_prompt)
+  else if (id === 'handoff') revealHandoff()
+  else if (id === 'instruct') steer.value?.focus()
+}
 
 function smooth(): ScrollBehavior {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
@@ -248,7 +256,7 @@ onBeforeUnmount(() => {
         <PWorking v-if="move.state === 'working' && drafting" label="Drafting the edit you asked for" :phase="phase" :since="drafting.created_at" />
         <template v-else-if="move.why">{{ move.why }}</template>
         <template v-if="move.go" #primary>
-          <PButton variant="primary" :icon="move.go.icon" @click="move.go.act">{{ move.go.label }}</PButton>
+          <PButton variant="primary" :icon="move.go.icon" @click="go(move.go.id)">{{ move.go.label }}</PButton>
         </template>
         <template v-if="move.state === 'working'" #secondary>
           <PButton icon="stop" :loading="write.busy" @click="stop">Stop the writer</PButton>

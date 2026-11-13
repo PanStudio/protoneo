@@ -11,12 +11,13 @@ import RunConsole from '../../kernel/run/RunConsole.vue'
 import { useRunStore, type RunStore } from '../../kernel/stores/run'
 import PButton from '../../kernel/ui/PButton.vue'
 import PPage from '../../kernel/ui/PPage.vue'
+import type { Move } from '../../kernel/ui/move'
+import PRouteMove from '../../kernel/ui/PRouteMove.vue'
 import type { RouteLeg } from '../../kernel/ui/PRoute.vue'
 import type { Stage } from '../../kernel/ui/PStageRail.vue'
 import AdrReport from './AdrReport.vue'
 import { CHOICE, optionLabels } from './api'
 import { useDecisionStore } from './store'
-import DecisionRoute, { type DecisionMove } from './DecisionRoute.vue'
 import { useAdrRecord } from './record'
 import { panelStages } from './stages'
 
@@ -79,7 +80,7 @@ function stepOf(state: Stage['state']): string | null {
   return at >= 0 ? `Step ${at + 1} of ${all.length}` : null
 }
 
-const move = computed<DecisionMove>(() => {
+const move = computed<Move<'panel' | 'build' | 'choose'>>(() => {
   const onPanel = tab.value === 'panel'
   if (s.value.awaitingHuman.length) {
     return { state: 'waiting', title: 'Answer the panel', why: 'A seat on this panel is yours; the panel holds until you answer.', step: stepOf('waiting'), go: onPanel ? null : { id: 'panel', label: 'Answer the panel' } }
@@ -105,8 +106,7 @@ const move = computed<DecisionMove>(() => {
 
 const view = ref<InstanceType<typeof AdrReport> | null>(null)
 
-async function go(): Promise<void> {
-  const id = move.value.go?.id
+async function go(id: string): Promise<void> {
   if (id === 'panel') tab.value = 'panel'
   else if (id === 'build') {
     tab.value = 'record'
@@ -143,7 +143,7 @@ provideRecord({
       <PButton size="sm" variant="ghost" :to="{ name: 'run', params: { runId } }">Open in Runs</PButton>
     </template>
     <template #route>
-      <DecisionRoute v-model="tab" :legs="legs" :move="move" @go="go" />
+      <PRouteMove v-model="tab" :legs="legs" :move="move" label="Views of this decision, along its route" @go="go" />
     </template>
 
     <RunConsole v-if="tab === 'panel'" :run-id="runId" ledger interventions @citation="(sel: CitationSelection) => openCitation(sel.citation)" />

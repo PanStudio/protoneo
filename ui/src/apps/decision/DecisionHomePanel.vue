@@ -6,6 +6,7 @@ import type { RunInfo } from '../../kernel/run/adapters'
 import { runWords } from '../../kernel/run/display'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import PHolders, { type HolderTone } from '../../kernel/ui/PHolders.vue'
 import PIcon from '../../kernel/ui/PIcon.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
@@ -18,11 +19,11 @@ onMounted(() => {
   if (store.status === 'idle') void store.load()
 })
 
-const HOLDERS: { id: DecisionLane; label: string }[] = [
-  { id: 'yours', label: 'with you' },
-  { id: 'work', label: 'with the panel' },
-  { id: 'decided', label: 'decided' },
-  { id: 'stopped', label: 'stopped' },
+const HOLDERS: { id: DecisionLane; label: string; tone: HolderTone }[] = [
+  { id: 'yours', label: 'with you', tone: 'yours' },
+  { id: 'work', label: 'with the panel', tone: 'work' },
+  { id: 'decided', label: 'decided', tone: 'done' },
+  { id: 'stopped', label: 'stopped', tone: 'stopped' },
 ]
 const lane = (r: RunInfo) => decisionLane(r, store.choiceOf(r.runId))
 const held = computed(() => HOLDERS.map((h) => ({ ...h, n: store.runs.filter((r) => lane(r) === h.id).length })))
@@ -54,12 +55,7 @@ const count = computed(() => store.runs.length)
       Put a decision record to a panel: it argues the options and proposes one. The choice stays yours.
     </PEmpty>
     <template v-else>
-      <div class="hold" role="img" :aria-label="held.filter((h) => h.n).map((h) => `${h.n} ${h.label}`).join(', ')">
-        <span v-for="h in held.filter((x) => x.n)" :key="h.id" :class="['seg', h.id]" :style="{ flexGrow: h.n }" />
-      </div>
-      <ul class="legend">
-        <li v-for="h in held" :key="h.id" :class="[h.id, { none: !h.n }]"><span class="key" aria-hidden="true" /><b class="pn-num">{{ h.n }}</b> {{ h.label }}</li>
-      </ul>
+      <PHolders class="holders" :groups="held" />
 
       <ul class="rows">
         <li v-for="r in recent" :key="r.runId" class="row pn-open-row">
@@ -82,90 +78,8 @@ const count = computed(() => store.runs.length)
   container: decision-home / inline-size;
 }
 
-/* Who holds the decisions, as one strip: ink is yours, pencil the panel's. */
-.hold {
-  display: flex;
-  gap: 3px;
-  height: 14px;
+.holders {
   margin-top: var(--pn-space-5);
-}
-
-.seg {
-  flex-basis: 0;
-  min-width: 8px;
-  border-radius: 3px;
-}
-
-.seg.yours,
-.legend .yours .key {
-  background: var(--pn-ink);
-}
-
-.seg.work,
-.legend .work .key {
-  background: var(--pn-hatch);
-  background-size: 10px 10px;
-  box-shadow: inset 0 0 0 1px var(--pn-pencil-line);
-}
-
-.seg.work {
-  animation: pn-march var(--pn-dur-march) linear infinite;
-}
-
-.seg.decided,
-.legend .decided .key {
-  background: var(--pn-graphite);
-}
-
-.seg.stopped,
-.legend .stopped .key {
-  background: var(--pn-danger);
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pn-space-2) var(--pn-space-5);
-  margin: var(--pn-space-3) 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
-}
-
-.legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.legend b {
-  color: var(--pn-text);
-  font-weight: 650;
-}
-
-.legend .yours b {
-  color: var(--pn-ink);
-}
-
-.legend .none,
-.legend .none b {
-  color: var(--pn-text-faint);
-}
-
-.legend .none b {
-  font-weight: 500;
-}
-
-.key {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-}
-
-.legend .none .key {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--pn-border-strong);
 }
 
 .rows {
@@ -208,12 +122,6 @@ const count = computed(() => store.runs.length)
 .done {
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .seg.work {
-    animation: none;
-  }
 }
 
 /* Record titles run long: under a narrow column the state goes under the title. */

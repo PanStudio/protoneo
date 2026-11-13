@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import { progressOf } from '../reading/progress'
 import PButton from '../ui/PButton.vue'
 import PIcon from '../ui/PIcon.vue'
+import PPageStrip from '../ui/PPageStrip.vue'
 import PStatus from '../ui/PStatus.vue'
 import PWorking from '../ui/PWorking.vue'
 import { formatWhen } from '../ui/status'
@@ -14,25 +15,11 @@ import { READ_VERB, factsOf, pagesOf, readStateOf } from './sourcesList'
 
 const props = defineProps<{ source: SourceInfo }>()
 
-const STRIP_MAX = 32
 const progress = computed(() => progressOf(props.source.sourceId))
 const state = computed(() => readStateOf(props.source, progress.value))
 const facts = computed(() => [...factsOf(props.source), props.source.createdAt && `added ${formatWhen(props.source.createdAt).toLowerCase()}`].filter((f): f is string => !!f))
 const pages = computed(() => progress.value?.pages ?? pagesOf(props.source))
 const read = computed(() => progress.value?.read.size ?? 0)
-// One cell a page; a long document folds pages into cells so the strip keeps its width.
-const cells = computed(() => {
-  const n = pages.value
-  if (!n) return []
-  const size = Math.ceil(n / STRIP_MAX)
-  const out: boolean[] = []
-  for (let first = 1; first <= n; first += size) {
-    let on = false
-    for (let p = first; p < first + size && p <= n; p++) if (progress.value?.read.has(p)) on = true
-    out.push(on)
-  }
-  return out
-})
 const where = computed(() => {
   if (state.value === 'unread') return 'Not opened yet'
   if (state.value === 'read') return 'Read through'
@@ -59,9 +46,7 @@ const verb = computed(() => READ_VERB[state.value])
         <span class="why">{{ source.error || 'The parser stopped without saying why.' }} Upload the file again, or try another format.</span>
       </template>
       <template v-else>
-        <span v-if="cells.length" class="strip" role="img" :aria-label="where">
-          <span v-for="(on, i) in cells" :key="i" :class="['cell', { on }]" />
-        </span>
+        <PPageStrip :pages="pages ?? 0" :read="progress?.read ?? []" :label="where" />
         <span class="said">{{ where }}</span>
       </template>
     </div>
@@ -126,26 +111,6 @@ const verb = computed(() => READ_VERB[state.value])
   gap: 6px;
   min-width: 0;
   font-size: var(--pn-text-sm);
-}
-
-/* The paper's pages side by side; the ones you have read are filled. */
-.strip {
-  display: flex;
-  gap: 2px;
-  max-width: 100%;
-}
-
-.cell {
-  flex: 0 1 7px;
-  min-width: 2px;
-  height: 12px;
-  border-radius: 1px;
-  box-shadow: inset 0 0 0 1px var(--pn-border-strong);
-}
-
-.cell.on {
-  background: var(--pn-text-muted);
-  box-shadow: none;
 }
 
 .said {

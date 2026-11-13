@@ -11,10 +11,10 @@ import PButton from '../ui/PButton.vue'
 import PDecision from '../ui/PDecision.vue'
 import PStatus from '../ui/PStatus.vue'
 import PWorking from '../ui/PWorking.vue'
+import { runMove, type RunMoveGo } from '../ui/move'
 import { formatDuration, formatTokens } from '../ui/status'
 import { runWords, stopReasonText } from './display'
 import RunControls from './RunControls.vue'
-import { runMove, type RunMoveAct } from './runMove'
 import { citationTally, phaseName } from './speaking'
 
 const props = defineProps<{
@@ -72,7 +72,7 @@ const move = computed(() => {
   })
 })
 
-function act(to: RunMoveAct): void {
+function act(to: RunMoveGo): void {
   if (to === 'start' || to === 'resume') emit('action', to)
   else emit('go', to)
 }
@@ -86,15 +86,15 @@ function act(to: RunMoveAct): void {
         <summary>What the system reported</summary>
         <code class="pn-mono">{{ s.run.error }}</code>
       </details>
-      <template v-if="move.act" #primary>
+      <template v-if="move.go" #primary>
         <PButton
           :variant="move.state === 'waiting' ? 'primary' : 'secondary'"
-          :icon-right="move.act.to === 'answer' || move.act.to === 'record' ? 'down' : undefined"
-          :icon="move.act.to === 'start' || move.act.to === 'resume' ? 'play' : undefined"
-          :loading="(move.act.to === 'start' || move.act.to === 'resume') && s.pendingAction === move.act.to"
-          @click="act(move.act.to)"
+          :icon-right="move.go.id === 'answer' || move.go.id === 'record' ? 'down' : undefined"
+          :icon="move.go.id === 'start' || move.go.id === 'resume' ? 'play' : undefined"
+          :loading="(move.go.id === 'start' || move.go.id === 'resume') && s.pendingAction === move.go.id"
+          @click="act(move.go.id)"
         >
-          {{ move.act.label }}
+          {{ move.go.label }}
         </PButton>
       </template>
     </PDecision>

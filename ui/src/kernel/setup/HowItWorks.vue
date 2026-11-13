@@ -6,7 +6,8 @@
 import { computed } from 'vue'
 import { whereOfRole, type Lineup, type Where } from '../settings/adapters'
 import PIcon from '../ui/PIcon.vue'
-import PProvenance, { type Where as ProvWhere } from '../ui/PProvenance.vue'
+import PMaterials from '../ui/PMaterials.vue'
+import type { Where as ProvWhere } from '../ui/PProvenance.vue'
 
 const props = defineProps<{ lineup: Lineup | null }>()
 
@@ -23,41 +24,16 @@ const sites = computed(() => SITES.map((s) => ({ ...s, n: count(s.id) })).filter
 const cloud = computed(() => count('cloud'))
 // The reader seat signs the sample slip, else any seat that is not in the cloud.
 const sample = computed(() => roles.value.find((r) => r.role === 'reader') ?? roles.value.find((r) => r.where !== 'cloud') ?? roles.value[0] ?? null)
+const signer = computed(() => ({ who: 'Reader', model: sample.value?.modelKey ?? null, where: sample.value ? PROV[sample.value.where] : null }))
+const QUOTE = 'Across all 48 sites, the wetter plots yielded about a fifth more grain.'
+const DRAFT = 'Wetter plots gave about 20% more grain, at all 48 sites.'
 const seats = (n: number) => (n === 1 ? '1 seat' : `${n} seats`)
 </script>
 
 <template>
   <section class="how" aria-labelledby="how-h">
     <h2 id="how-h" class="pn-eyebrow">How the work is shared</h2>
-    <ol class="three">
-      <li class="m">
-        <figure class="spec paper-spec" aria-hidden="true">
-          <blockquote class="pn-paper quote">Across all 48 sites, the wetter plots yielded about a fifth more grain.</blockquote>
-        </figure>
-        <h3><span class="pn-sign pn-sign--paper" aria-hidden="true" />Paper is what you bring</h3>
-        <p>Your documents, as given. Each is cut once into spans on this machine, so every answer can quote its exact words.</p>
-      </li>
-      <li class="m">
-        <figure class="spec" aria-hidden="true">
-          <div class="pn-pencil slip">
-            <PProvenance who="Reader" :model="sample?.modelKey ?? null" :where="sample ? PROV[sample.where] : null" />
-            <span class="line">Wetter plots gave about 20% more grain, at all 48 sites.</span>
-          </div>
-        </figure>
-        <h3><span class="pn-sign pn-sign--pencil" aria-hidden="true" />Pencil is the machines</h3>
-        <p>Seats read, draft and argue. Their work is hatched and signed: who wrote it, on which model, and where it ran. It is never final.</p>
-      </li>
-      <li class="m">
-        <figure class="spec" aria-hidden="true">
-          <div class="pn-pencil is-inked slip">
-            <span class="kept"><span class="pn-sign pn-sign--ink" />Kept by you</span>
-            <span class="line">Wetter plots gave about 20% more grain, at all 48 sites.</span>
-          </div>
-        </figure>
-        <h3><span class="pn-sign pn-sign--ink" aria-hidden="true" />Ink is you</h3>
-        <p>You decide what to keep, what to send, and when a piece of work is done. Pencil turns to ink only when you take it.</p>
-      </li>
-    </ol>
+    <PMaterials :signer="signer" :quote="QUOTE" :draft="DRAFT" />
 
     <div v-if="roles.length" class="where">
       <p class="say">Where the seats run</p>
@@ -78,92 +54,6 @@ const seats = (n: number) => (n === 1 ? '1 seat' : `${n} seats`)
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-5);
-}
-
-.three {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: auto auto auto;
-  gap: var(--pn-space-2) var(--pn-space-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.m {
-  display: grid;
-  grid-row: span 3;
-  grid-template-rows: subgrid;
-  min-width: 0;
-}
-
-.spec {
-  display: flex;
-  align-items: stretch;
-  min-height: 92px;
-  margin: 0 0 var(--pn-space-2);
-}
-
-.quote {
-  flex: 1;
-  margin: 0;
-  padding: var(--pn-space-4) var(--pn-space-4) var(--pn-space-4) var(--pn-space-5);
-  border-left: 2px solid var(--pn-own-source);
-  font-size: var(--pn-text-md);
-  line-height: 1.45;
-  text-wrap: pretty;
-}
-
-.slip {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--pn-space-2);
-  min-width: 0;
-  padding-block: var(--pn-space-3);
-  padding-right: var(--pn-space-3);
-  font-size: var(--pn-text-sm);
-}
-
-.slip :deep(.pn-prov) {
-  flex-wrap: wrap;
-  row-gap: 2px;
-}
-
-.line {
-  color: var(--pn-text);
-  line-height: 1.4;
-}
-
-.kept {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--pn-ink);
-  font-size: var(--pn-text-xs);
-  font-weight: 600;
-}
-
-h3 {
-  display: flex;
-  align-items: center;
-  gap: var(--pn-space-2);
-  margin: 0;
-  font-size: var(--pn-text-md);
-  font-weight: 600;
-}
-
-h3 .pn-sign--paper {
-  height: 12px;
-}
-
-.m p {
-  margin: 0;
-  max-width: 40ch;
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
-  line-height: 1.5;
 }
 
 .where {
@@ -214,20 +104,5 @@ h3 .pn-sign--paper {
 
 .why a {
   margin-left: var(--pn-space-2);
-}
-
-@container shell-main (max-width: 760px) {
-  .three {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--pn-space-2);
-  }
-
-  .m + .m {
-    margin-top: var(--pn-space-4);
-  }
-
-  .spec {
-    min-height: 0;
-  }
 }
 </style>
