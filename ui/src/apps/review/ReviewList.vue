@@ -3,6 +3,7 @@
 // answer first, then runs still with the panel, then stopped runs, then the
 // finished ones. Filters narrow the list by title, program, role and state.
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
 import { fullLabel, shortLabel } from '../../kernel/record/label'
 import PButton from '../../kernel/ui/PButton.vue'
@@ -14,6 +15,7 @@ import PScoreCell from '../../kernel/ui/PScoreCell.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
+import { useQueryRef } from '../../kernel/ui/queryRef'
 import { formatWhen } from '../../kernel/ui/status'
 import { ROLES, type Job } from './api'
 import { JOB_STATE_LABELS, jobStatus, roleLabel } from './format'
@@ -24,10 +26,11 @@ const review = useReviewStore()
 const programs = useProgramsStore()
 const error = ref<string | null>(null)
 const loading = ref(true)
-const q = ref('')
-const program = ref('')
-const role = ref('')
-const state = ref('')
+const router = useRouter()
+const q = useQueryRef('q')
+const program = useQueryRef('program')
+const role = useQueryRef('role')
+const state = useQueryRef('state')
 
 const STATES = JOB_STATE_LABELS
 const GROUPS = [
@@ -68,7 +71,7 @@ async function load(): Promise<void> {
     loading.value = false
   }
 }
-function clearFilters(): void { q.value = ''; program.value = ''; role.value = ''; state.value = '' }
+function clearFilters(): void { void router.replace({ query: {} }) }
 onMounted(load)
 </script>
 
