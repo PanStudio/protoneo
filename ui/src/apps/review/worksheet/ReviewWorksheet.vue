@@ -201,7 +201,7 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
         </div>
       </template>
       <template #right>
-        <SidePaper v-if="sourceId" ref="sidePaper" v-model:focus="focusSpan" :source-id="sourceId" :open="paperOpen" :run-id="job.runId" @close="paperOpen = false" @note="origin = null" />
+        <SidePaper v-if="sourceId" ref="sidePaper" v-model:focus="focusSpan" :source-ids="job.sourceIds" :open="paperOpen" :run-id="job.runId" @close="paperOpen = false" @note="origin = null" />
       </template>
     </PaperSplit>
     <PConnector :container="container" :from="origin" :to-selector="focusSpan ? `.focused[data-span-id='${focusSpan}']` : null" />
