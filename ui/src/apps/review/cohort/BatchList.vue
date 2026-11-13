@@ -82,9 +82,8 @@ onMounted(() => {
       <PButton :variant="stopped.length ? 'secondary' : 'primary'" icon="plus" :to="{ name: 'review-batch-new' }">Start a batch</PButton>
     </template>
 
-    <PEmpty v-if="error" title="Could not load batches" tone="bad" icon="alert">
+    <PEmpty v-if="error" title="Could not load batches" tone="bad" icon="alert" :retry="load">
       {{ error }}
-      <template #actions><PButton size="sm" @click="load">Retry</PButton></template>
     </PEmpty>
     <PSkeleton v-else-if="!rows" :lines="5" />
     <PFirstTime v-else-if="!rows.length" eyebrow="Your first batch" :stops="FIRST_BATCH" route-label="The route a batch walks">

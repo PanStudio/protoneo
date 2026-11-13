@@ -24,7 +24,7 @@ onMounted(() => void sources.load())
       <span class="pn-faint">{{ library.length }} ready {{ library.length === 1 ? 'source' : 'sources' }}. Choose several to start one review for each.</span>
       <input v-model="filter" class="pn-input lib-filter" type="search" placeholder="Filter" aria-label="Filter uploaded sources" />
     </div>
-    <PEmpty v-if="sources.error" title="Could not load uploaded sources" tone="bad">{{ sources.error.message }}<template #actions><PButton @click="sources.load()">Reload sources</PButton></template></PEmpty>
+    <PEmpty v-if="sources.error" title="Could not load uploaded sources" tone="bad" :retry="() => sources.load()" retry-label="Reload sources">{{ sources.error.message }}</PEmpty>
     <PSkeleton v-else-if="sources.status === 'loading'" :lines="3" />
     <PEmpty v-else-if="!library.length" :title="filter ? 'No sources match this title' : 'No uploaded sources yet'">Choose Upload new files above<template v-if="filter"> or clear the title filter</template>.<template v-if="filter" #actions><PButton @click="filter = ''">Clear filter</PButton></template></PEmpty>
     <label v-for="s in library.slice(0, 12)" :key="s.sourceId" :class="['pn-choice', 'src', { 'is-selected': ids.includes(s.sourceId) }]">

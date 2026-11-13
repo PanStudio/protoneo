@@ -47,8 +47,8 @@ const count = computed(() => store.runs.length)
       <PButton icon="plus" to="/decision/new">Start a decision</PButton>
     </header>
 
-    <PEmpty v-if="store.error && !store.runs.length" title="The decisions did not load" tone="bad">
-      {{ store.error.message }}<template #actions><PButton @click="store.load()">Load them again</PButton></template>
+    <PEmpty v-if="store.error && !store.runs.length" title="The decisions did not load" tone="bad" :retry="() => store.load()" retry-label="Load them again">
+      {{ store.error.message }}
     </PEmpty>
     <PSkeleton v-else-if="store.status !== 'ready' && !store.runs.length" :lines="3" />
     <PEmpty v-else-if="!store.runs.length" title="No decisions yet." icon="scale">

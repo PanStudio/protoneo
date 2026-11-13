@@ -2,6 +2,7 @@ import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent } from 'vue'
 import type { ApiClient } from '../api/client'
+import { ApiError } from '../api/problem'
 import { kernelServicesKey } from '../services'
 import type { AppRegistry } from '../shell/registry'
 import { useAppsStore } from './apps'
@@ -71,5 +72,38 @@ describe('useWaitingStore', () => {
 
     expect(waiting.count).toBe(1)
     expect(get.mock.calls.filter(([path]) => path === '/api/v1/runs')).toHaveLength(2)
+  })
+
+  it('keeps what it last read when a list fails, and says the count is unread', async () => {
+    let fail = false
+    const registry: AppRegistry = [
+      {
+        name: 'review',
+        navLabel: 'Review',
+        icon: 'document',
+        routes: [{ path: '/review', component: Empty }],
+        waiting: async () => {
+          if (fail) throw new Error('down')
+          return [{ id: 's1', title: 'A source', action: 'Open your review', to: '/review/jobs/j1' }]
+        },
+      },
+    ]
+    const get = vi.fn(async (path: string) => {
+      if (path === '/api/v1/apps') {
+        return { items: [{ name: 'review', display_name: 'review', version: '1', description: '', ui: { route_prefix: '/review', nav_label: 'Review', icon: 'app' } }] }
+      }
+      if (fail) throw new ApiError({ type: 'urn:protoneo:ui:network-error', title: 'The ProtoNeo server does not answer', status: 0 })
+      return { items: [], next_cursor: null }
+    })
+    const app = createApp(Empty)
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: registry })
+    app.use(createPinia())
+    const waiting = app.runWithContext(() => useWaitingStore())
+
+    await waiting.load(true)
+    expect([waiting.count, waiting.unread]).toEqual([1, false])
+    fail = true
+    await waiting.load(true)
+    expect([waiting.count, waiting.unread]).toEqual([1, true])
   })
 })

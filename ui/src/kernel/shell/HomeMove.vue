@@ -4,6 +4,7 @@
 // rest queue under it in order. The list is the waiting store's, so it agrees
 // with the drive bar.
 import { computed } from 'vue'
+import { useConnectionStore } from '../stores/connection'
 import { useWaitingStore, type WaitingEntry } from '../stores/waiting'
 import PButton from '../ui/PButton.vue'
 import PDecision from '../ui/PDecision.vue'
@@ -13,11 +14,14 @@ import { formatWhen } from '../ui/status'
 import { useSetupMove } from './setupMove'
 
 const waiting = useWaitingStore()
+const connection = useConnectionStore()
 const setup = useSetupMove()
+// A list that could not be read is never "all clear".
+const unread = computed(() => connection.lost || waiting.unread)
 const step = computed(() => setup.next.value)
 const guide = computed(() => setup.guide.value)
 // Nothing waiting is only all clear once setup is known to ask nothing either.
-const pending = computed(() => !first.value && (waiting.status !== 'ready' || !setup.known.value))
+const pending = computed(() => !first.value && !unread.value && (waiting.status !== 'ready' || !setup.known.value))
 const SHOWN = 8
 const first = computed(() => waiting.items[0] ?? null)
 const rest = computed(() => waiting.items.slice(1, SHOWN))
@@ -35,6 +39,21 @@ const pad = (n: number) => String(n).padStart(2, '0')
       <span class="where">{{ place(first) }}<template v-if="first.since"> · waiting since {{ formatWhen(first.since).toLowerCase() }}</template></span>
       <template #primary>
         <PButton variant="primary" icon-right="right" :to="first.to">Open</PButton>
+      </template>
+    </PDecision>
+    <PDecision
+      v-else-if="unread"
+      class="now pn-rise"
+      state="blocked"
+      eyebrow="Unread"
+      :title="connection.lost ? 'Out of touch with the server' : 'Part of what waits on you could not be read'"
+    >
+      {{ connection.lost
+        ? 'What waits on you shows here again once the server answers. It is asked again on its own, or ask now.'
+        : 'One of the lists that feed this did not answer. Read them again, or open the place you expect work from.' }}
+      <template #primary>
+        <PButton v-if="connection.lost" variant="primary" icon="refresh" :loading="connection.trying" @click="connection.retry()">Try now</PButton>
+        <PButton v-else variant="primary" icon="refresh" @click="waiting.load(true)">Read again</PButton>
       </template>
     </PDecision>
     <PDecision

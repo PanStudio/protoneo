@@ -36,8 +36,8 @@ onMounted(() => write.loadSessions())
       <PButton icon="plus" :to="{ name: 'write-new' }">Start a session</PButton>
     </header>
 
-    <PEmpty v-if="write.error && !write.sessions.length" title="The sessions did not load" tone="bad">
-      {{ write.error }}<template #actions><PButton @click="write.loadSessions()">Load them again</PButton></template>
+    <PEmpty v-if="write.error && !write.sessions.length" title="The sessions did not load" tone="bad" :retry="() => write.loadSessions()" retry-label="Load them again">
+      {{ write.error }}
     </PEmpty>
     <PSkeleton v-else-if="write.loading && !write.sessions.length" :lines="3" />
     <PEmpty v-else-if="!write.sessions.length" title="No sessions yet." icon="edit">

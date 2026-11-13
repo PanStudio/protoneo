@@ -63,9 +63,8 @@ function facts(item: { severity?: string | null; target_section?: string | null 
 
 <template>
   <div class="handoff">
-    <PEmpty v-if="write.error && !write.weaknesses.length && loaded" title="The findings did not load" tone="bad">
+    <PEmpty v-if="write.error && !write.weaknesses.length && loaded" title="The findings did not load" tone="bad" :retry="() => write.loadWeaknesses(runId)" retry-label="Load them again">
       {{ write.error }}
-      <template #actions><PButton size="sm" @click="write.loadWeaknesses(runId)">Load them again</PButton></template>
     </PEmpty>
     <PSkeleton v-else-if="!loaded" :lines="3" />
     <p v-else-if="!write.weaknesses.length" class="quiet">

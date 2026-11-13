@@ -129,7 +129,7 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
     <template v-if="cohort && doneCount && !resumable" #primary><PButton variant="primary" icon="export" :href="store.csvUrl(batchId, cohort.rankBy)">Export CSV</PButton></template>
 
     <p v-if="error && batch" class="err" role="alert">{{ error }}</p>
-    <PEmpty v-if="error && !batch" title="Could not load this batch" tone="bad" icon="alert">{{ error }}<template #actions><PButton @click="poll()">Reload batch</PButton></template></PEmpty>
+    <PEmpty v-if="error && !batch" title="Could not load this batch" tone="bad" icon="alert" :retry="() => poll()" retry-label="Reload batch">{{ error }}</PEmpty>
     <PSkeleton v-else-if="!batch" :lines="8" />
     <div v-else class="body">
       <BatchProgress v-if="batch.running || batch.items.some((i) => i.status !== 'completed')" :batch="batch" :resuming="resuming" @resume="resume" />
@@ -139,7 +139,7 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
           <p>Ranked by {{ shown.find((c) => c.criterionId === cohort?.rankBy)?.title ?? 'the first criterion' }}, then by the other criteria. Choose a column to rank by it.</p>
           <p class="note">Every number comes from the run's ledger. Spread is how far the panel's final scores ended apart; a split names the criterion.</p>
         </header>
-        <PEmpty v-if="cohortError" title="Could not load the cohort" tone="bad">{{ cohortError }}<template #actions><PButton @click="loadCohort">Reload cohort</PButton></template></PEmpty>
+        <PEmpty v-if="cohortError" title="Could not load the cohort" tone="bad" :retry="loadCohort" retry-label="Reload cohort">{{ cohortError }}</PEmpty>
         <PSkeleton v-else-if="!cohort" :lines="4" />
         <PEmpty v-else-if="!cohort.rows.length" title="No papers in this batch" icon="runs">Choose a folder of papers to start a new batch.<template #actions><PButton :to="{ name: 'review-batch-new' }">Start a batch</PButton></template></PEmpty>
         <CohortTable v-else :rows="cohort.rows" :criteria="shown" :rank-by="cohort.rankBy" :job-of="(k) => jobs.get(k) ?? null" @rank="(id) => router.replace({ query: { rank_by: id } })" />

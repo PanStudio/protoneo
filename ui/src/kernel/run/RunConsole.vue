@@ -20,7 +20,6 @@ import StanceChart from './StanceChart.vue'
 import Timeline from './Timeline.vue'
 import EventCard from '../record/EventCard.vue'
 import { provideRecord } from '../record/context'
-import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import POwn from '../ui/POwn.vue'
 import { phaseName, phaseRanges, phasesAhead, speakingNow } from './speaking'
@@ -149,9 +148,8 @@ function selectEvent(eventId: string): void {
 <template>
   <div class="console">
     <!-- A run that never loaded shows only why, not an empty console that looks live. -->
-    <PEmpty v-if="s.status === 'error' && !s.run" title="Could not load this run" tone="bad">
+    <PEmpty v-if="s.status === 'error' && !s.run" title="Could not load this run" tone="bad" :retry="() => s.load()">
       {{ s.error?.message }}
-      <template #actions><PButton size="sm" icon="refresh" @click="s.load()">Try again</PButton></template>
     </PEmpty>
     <template v-else>
       <RunHead :s="s" :live="live" :controls="controls" :phase-now="phaseNow" :decision="decision" :waiting="waiting" @action="act" @go="go" />

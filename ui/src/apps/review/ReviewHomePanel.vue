@@ -54,7 +54,7 @@ onMounted(load)
       <PButton icon="plus" :to="{ name: 'review-new' }">Add papers</PButton>
     </header>
 
-    <PEmpty v-if="error" title="Could not load papers" tone="bad" icon="alert">{{ error }}<template #actions><PButton @click="load">Reload papers</PButton></template></PEmpty>
+    <PEmpty v-if="error" title="Could not load papers" tone="bad" icon="alert" :retry="load" retry-label="Reload papers">{{ error }}</PEmpty>
     <PSkeleton v-else-if="!rows" :lines="3" />
     <PEmpty v-else-if="!papers.length" title="No papers yet" icon="document">
       Add a paper and pick a program. The panel reads it against the program's criteria, then hands it to you.

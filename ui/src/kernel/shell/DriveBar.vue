@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { signInsWanted } from '../settings/adapters'
 import { useAppsStore } from '../stores/apps'
+import { useConnectionStore } from '../stores/connection'
 import { useRunsStore } from '../stores/runs'
 import { useSystemStore } from '../stores/system'
 import { useThemeStore } from '../stores/theme'
@@ -33,6 +34,10 @@ const count = computed(() => waiting.count)
 const tick = ref<'' | 'up' | 'down'>('')
 watch(count, (n, o) => (tick.value = n > o ? 'up' : 'down'))
 const known = computed(() => waiting.status === 'ready')
+// Out of touch, or a list missed: the chips keep what they last read and never
+// claim "nothing".
+const connection = useConnectionStore()
+const unread = computed(() => connection.lost || waiting.unread)
 const system = useSystemStore()
 // With nothing waiting from the machines, a server with no seated models, or
 // seats on a sign-in nobody holds, still waits on you: nothing runs whole until
@@ -52,7 +57,7 @@ const atWork = computed(() => [
   ...runs.active.map((r) => ({ id: r.runId, title: r.title, since: r.startedAt, to: { name: 'run', params: { runId: r.runId } } })),
   ...runs.held.map((h) => ({ id: h.id, title: h.title, since: h.since, to: h.to })),
 ])
-const machWord = computed(() => (atWork.value.length ? `${atWork.value.length} at work` : 'Machines idle'))
+const machWord = computed(() => (connection.lost ? 'Out of touch' : atWork.value.length ? `${atWork.value.length} at work` : 'Machines idle'))
 const themeLabel = computed(() => (theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'))
 const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
@@ -90,18 +95,22 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
     <div class="status">
       <PPopover v-model:open="machOpen" width="380px">
         <template #trigger>
-          <button type="button" :class="['mach', { busy: atWork.length }]" :aria-label="`${machWord}. What the machines are doing`">
+          <button type="button" :class="['mach', { busy: atWork.length && !connection.lost, lost: connection.lost }]" :aria-label="`${machWord}. What the machines are doing`">
             <span class="nib" aria-hidden="true" /><span class="word">{{ machWord }}</span>
           </button>
         </template>
         <div class="pop">
           <p class="pop-h"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />What the machines are doing</p>
+          <p v-if="connection.lost" class="none">
+            The server does not answer, so this is as it was last read.
+            <button type="button" class="again" @click="connection.retry()">Ask now</button>
+          </p>
           <ul v-if="atWork.length" class="list">
             <li v-for="w in atWork.slice(0, 6)" :key="w.id">
               <RouterLink :to="w.to" class="row"><PWorking inline :label="w.title" :since="w.since" /></RouterLink>
             </li>
           </ul>
-          <p v-else class="none">Nothing is at work. A run you start shows here while it works, and you can leave the page.</p>
+          <p v-else-if="!connection.lost" class="none">Nothing is at work. A run you start shows here while it works, and you can leave the page.</p>
           <RouterLink to="/runs" class="all">All runs <PIcon name="right" :size="14" /></RouterLink>
         </div>
       </PPopover>
@@ -110,6 +119,9 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
         <template #trigger>
           <button v-if="!known && !count" type="button" class="you pending" aria-label="Checking what waits on you">
             <span class="n" aria-hidden="true">·</span>{{ ' ' }}<span class="word">Checking</span>
+          </button>
+          <button v-else-if="unread && !count" type="button" class="you unread" aria-label="What waits on you could not be read. Show more">
+            <span class="n" aria-hidden="true">–</span>{{ ' ' }}<span class="word">Unread</span>
           </button>
           <button v-else-if="setupWaits" type="button" class="you setup" aria-label="Setup waits on you. Show what is left">
             <span class="ring pn-waiting-ring" aria-hidden="true" />
@@ -132,6 +144,9 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
             </li>
           </ol>
           <p v-else-if="!known" class="none">Checking what waits on you.</p>
+          <p v-else-if="unread" class="none">
+            What waits on you could not be read{{ connection.lost ? ': the server does not answer' : '' }}. Nothing is lost; it shows here once it reads.
+          </p>
           <p v-else-if="setupWaits" class="none">
             No machine is waiting on a decision, but {{ setupLine }}
           </p>

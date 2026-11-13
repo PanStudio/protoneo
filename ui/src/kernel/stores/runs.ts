@@ -1,6 +1,6 @@
 // Run list for the /runs page, paged with the server cursor.
 import { defineStore } from 'pinia'
-import { ref, shallowRef } from 'vue'
+import { reactive, ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
 import { toPage, toRunInfo, type RunInfo } from '../run/adapters'
 import { useKernelServices } from '../services'
@@ -63,27 +63,35 @@ export const useRunsStore = defineStore('runs', () => {
   const waiting = shallowRef<RunInfo[]>([])
   const waitingMore = ref(false)
 
-  async function loadWaiting(): Promise<void> {
+  // A failed read keeps the last list and says so: an empty one would read as
+  // nothing waiting.
+  /** Whether each list has been read once; until then its count is unknown. */
+  const read = reactive({ waiting: false, active: false })
+  async function loadWaiting(): Promise<boolean> {
     try {
       const query = { limit: 20, status: 'awaiting_human' }
       const page = toPage(await api.get('/api/v1/runs', { query: query as { limit: number } }), toRunInfo)
       waiting.value = page.items
       waitingMore.value = page.nextCursor !== null
+      read.waiting = true
+      return true
     } catch (cause) {
       if (!(cause instanceof ApiError)) throw cause
-      waiting.value = []
+      return false
     }
   }
 
   // Runs at work right now, for the drive bar: what the machines are doing.
   const active = shallowRef<RunInfo[]>([])
-  async function loadActive(): Promise<void> {
+  async function loadActive(): Promise<boolean> {
     try {
       const page = toPage(await api.get('/api/v1/runs', { query: { limit: 20, status: 'running' } as { limit: number } }), toRunInfo)
       active.value = page.items
+      read.active = true
+      return true
     } catch (cause) {
       if (!(cause instanceof ApiError)) throw cause
-      active.value = []
+      return false
     }
   }
 
@@ -101,5 +109,5 @@ export const useRunsStore = defineStore('runs', () => {
     return nextCursor.value ? fetchPage(nextCursor.value) : Promise.resolve()
   }
 
-  return { items, nextCursor, status, error, filters, waiting, waitingMore, active, held, hold, release, load, loadMore, loadWaiting, loadActive }
+  return { items, nextCursor, status, error, filters, waiting, waitingMore, read, active, held, hold, release, load, loadMore, loadWaiting, loadActive }
 })

@@ -8,6 +8,7 @@ import { createKernelRouter, routeToUnauthorized } from './router'
 import { kernelServicesKey } from './services'
 import type { AppRegistry } from './shell/registry'
 import { useAppsStore } from './stores/apps'
+import { useConnectionStore } from './stores/connection'
 import { useWaitingStore } from './stores/waiting'
 
 export function mountKernel(selector: string, apps: AppRegistry): void {
@@ -17,6 +18,8 @@ export function mountKernel(selector: string, apps: AppRegistry): void {
     onUnauthorized: () => void routeToUnauthorized(router),
     // A write anywhere (start, approve, skip) moves what the drive bar shows.
     onMutated: () => app.runWithContext(() => useWaitingStore().nudge()),
+    onUnreachable: () => app.runWithContext(() => useConnectionStore().unreachable()),
+    onReached: () => app.runWithContext(() => useConnectionStore().reached()),
   })
   const app = createApp(App)
     .provide(kernelServicesKey, { api, apps })

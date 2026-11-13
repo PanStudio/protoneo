@@ -7,8 +7,8 @@ import { computed, defineAsyncComponent, onMounted } from 'vue'
 import SetupChecklist from '../setup/SetupChecklist.vue'
 import { useKernelServices } from '../services'
 import { useAppsStore } from '../stores/apps'
+import { useConnectionStore } from '../stores/connection'
 import { useWaitingStore } from '../stores/waiting'
-import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
@@ -19,6 +19,8 @@ import { useSetupMove } from './setupMove'
 const { apps: registry } = useKernelServices()
 const appsStore = useAppsStore()
 const waiting = useWaitingStore()
+const connection = useConnectionStore()
+const unread = computed(() => connection.lost || waiting.unread)
 
 // The panels' code is fetched while the manifests are still on the wire, so
 // "Your work" does not wait for one round trip and then another.
@@ -32,7 +34,7 @@ const { known: setupRead, next: setupNext, left: stepsLeft, firstRun } = useSetu
 // With something waiting the count is the headline; with nothing, setup may
 // still be waiting on you, so the desk holds until that is known too. The
 // setup strip waits for the same reads, or it would flash its steps as undone.
-const ready = computed(() => waiting.status === 'ready' && (waiting.count > 0 || setupRead.value))
+const ready = computed(() => waiting.status === 'ready' && (waiting.count > 0 || unread.value || setupRead.value))
 
 onMounted(() => {
   void waiting.load()
@@ -42,9 +44,10 @@ onMounted(() => {
 <template>
   <PPage title="Home">
     <template #title>
-      <h1 :class="['headline', { calm: ready && !waiting.count && !setupNext }]">
+      <h1 :class="['headline', { calm: ready && !waiting.count && !setupNext && !unread }]">
         <template v-if="!ready">Home</template>
         <template v-else-if="waiting.count"><span class="n pn-num">{{ waiting.count }}</span> waiting on you</template>
+        <template v-else-if="unread">{{ connection.lost ? 'Out of touch' : 'Home' }}</template>
         <template v-else-if="setupNext?.state === 'attention'">Setup needs you</template>
         <template v-else-if="setupNext && firstRun"><span class="n pn-num">{{ stepsLeft }}</span> {{ stepsLeft === 1 ? 'step' : 'steps' }} to your first run</template>
         <template v-else-if="setupNext"><span class="n pn-num">{{ stepsLeft }}</span> setup {{ stepsLeft === 1 ? 'step' : 'steps' }} left</template>
@@ -61,9 +64,8 @@ onMounted(() => {
       <section class="work" aria-labelledby="work-h">
         <h2 id="work-h" class="work-h">Your work</h2>
         <PSkeleton v-if="appsStore.status === 'loading' || appsStore.status === 'idle'" :lines="6" />
-        <PEmpty v-else-if="appsStore.status === 'error'" title="Could not load applications" tone="bad" icon="alert">
+        <PEmpty v-else-if="appsStore.status === 'error'" title="Could not load applications" tone="bad" icon="alert" :retry="() => appsStore.load()">
           {{ appsStore.error?.message }}
-          <template #actions><PButton size="sm" @click="appsStore.load()">Retry</PButton></template>
         </PEmpty>
         <PEmpty v-else-if="panels.length === 0" title="No application is enabled on this server" icon="app">
           Runs and sources are still available from the sidebar.

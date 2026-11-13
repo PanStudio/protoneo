@@ -3,18 +3,37 @@
 // of reason (default slot), one action (`actions` slot) and an optional
 // secondary link (`secondary` slot). A neutral state may carry one small icon,
 // hung beside its title like a marginal mark; a failure draws the alert. No
-// placeholder boxes, no illustrations.
+// placeholder boxes, no illustrations. A failed read passes `retry`: the
+// state offers it, and runs it on its own when the server answers again.
+import { ref } from 'vue'
+import { useOnReconnect } from '../stores/connection'
+import PButton from './PButton.vue'
 import PIcon from './PIcon.vue'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string
     /** A registered icon name, drawn on a small tile above a neutral state. */
     icon?: string
     tone?: 'neutral' | 'bad'
+    /** Reads again; shown as the action and run when the server returns. */
+    retry?: () => unknown
+    retryLabel?: string
   }>(),
-  { icon: undefined, tone: 'neutral' },
+  { icon: undefined, tone: 'neutral', retry: undefined, retryLabel: 'Try again' },
 )
+
+const busy = ref(false)
+async function again(): Promise<void> {
+  if (busy.value || !props.retry) return
+  busy.value = true
+  try {
+    await props.retry()
+  } finally {
+    busy.value = false
+  }
+}
+if (props.retry) useOnReconnect(again)
 </script>
 
 <template>
@@ -24,7 +43,8 @@ withDefaults(
       <PIcon v-if="tone === 'bad'" name="alert" :size="16" class="icon" />{{ title }}
     </p>
     <div v-if="$slots.default" class="body"><slot /></div>
-    <div v-if="$slots.actions || $slots.secondary" class="actions">
+    <div v-if="retry || $slots.actions || $slots.secondary" class="actions">
+      <PButton v-if="retry" size="sm" icon="refresh" :loading="busy" @click="again">{{ retryLabel }}</PButton>
       <slot name="actions" />
       <span v-if="$slots.secondary" class="secondary"><slot name="secondary" /></span>
     </div>

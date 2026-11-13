@@ -69,9 +69,8 @@ onMounted(load)
     </template>
 
     <PSkeleton v-if="status === 'loading'" :lines="6" />
-    <PEmpty v-else-if="status === 'error'" title="Could not load programs" tone="bad" icon="alert">
+    <PEmpty v-else-if="status === 'error'" title="Could not load programs" tone="bad" icon="alert" :retry="load">
       {{ error }}
-      <template #actions><PButton size="sm" @click="load">Retry</PButton></template>
     </PEmpty>
     <div v-else class="programs">
       <PDecision

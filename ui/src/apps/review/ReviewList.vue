@@ -121,9 +121,8 @@ onMounted(load)
         <PButton size="sm" variant="ghost" icon="close" @click="clearFilters">Clear filters</PButton>
       </p>
 
-      <PEmpty v-if="error" title="Could not load reviews" tone="bad" icon="alert">
+      <PEmpty v-if="error" title="Could not load reviews" tone="bad" icon="alert" :retry="load" retry-label="Reload reviews">
         {{ error }}
-        <template #actions><PButton size="sm" @click="load">Reload reviews</PButton></template>
       </PEmpty>
       <PSkeleton v-else-if="loading && !review.jobs.length" :lines="6" />
       <PEmpty v-else-if="!review.jobs.length" title="No reviews yet" icon="document">

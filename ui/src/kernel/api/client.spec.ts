@@ -142,7 +142,22 @@ describe('createApiClient', () => {
       throw new TypeError('Failed to fetch')
     }) as unknown as typeof globalThis.fetch
     const api = createApiClient({ fetch })
-    await expect(api.get('/api/v1/health')).rejects.toMatchObject({ status: 0, type: NETWORK_ERROR_TYPE })
+    await expect(api.get('/api/v1/health')).rejects.toMatchObject({ status: 0, type: NETWORK_ERROR_TYPE, detail: undefined, message: 'The ProtoNeo server does not answer' })
+  })
+
+  it('says whether a request reached the server: a proxy\'s empty 5xx did not, a refusal did', async () => {
+    const onUnreachable = vi.fn()
+    const onReached = vi.fn()
+    const { fetch } = fakeFetch([
+      new Response('', { status: 502, headers: { 'content-type': 'text/html' } }),
+      new Response(null, { status: 500 }),
+      json({ type: 'urn:protoneo:error:not-found', title: 'Not Found', status: 404, detail: 'no run' }, 404, 'application/problem+json'),
+      new Response('Internal Server Error', { status: 500, headers: { 'content-type': 'text/plain' } }),
+    ])
+    const api = createApiClient({ fetch, onUnreachable, onReached })
+    for (let i = 0; i < 4; i++) await api.get('/api/v1/health').catch(() => undefined)
+    expect(onUnreachable).toHaveBeenCalledTimes(2)
+    expect(onReached).toHaveBeenCalledTimes(2)
   })
 
   it('posts a JSON body and reads the answer as an event stream; deletes without a body', async () => {

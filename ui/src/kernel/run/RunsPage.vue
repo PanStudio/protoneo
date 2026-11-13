@@ -40,9 +40,10 @@ const counts = computed(() => keptCounts(appQ.value))
 const filtered = computed(() => !!(statusQ.value || appQ.value))
 const toRun = (r: RunInfo) => ({ name: 'run', params: { runId: r.runId } })
 
+// Until a list is read its count is unknown, not zero.
 function countOf(id: string): number | null {
-  if (id === 'awaiting_human') return waiting.value.length
-  if (id === 'running') return ofApp(runs.active).length
+  if (id === 'awaiting_human') return runs.read.waiting ? waiting.value.length : null
+  if (id === 'running') return runs.read.active ? ofApp(runs.active).length : null
   if (statusQ.value === id && runs.status === 'ready' && !runs.nextCursor) return runs.items.length
   return counts.value ? (counts.value.byStatus[id] ?? 0) : null
 }
@@ -165,9 +166,8 @@ onMounted(() => {
       <PTally :items="tally" label="Runs by state; pick one to show only those" class="tally" />
       <p v-if="counts?.partial" class="pn-faint partial">Counts cover the newest {{ counts.total }} runs; older ones load below.</p>
 
-      <PEmpty v-if="runs.status === 'error'" title="Could not load runs" tone="bad">
+      <PEmpty v-if="runs.status === 'error'" title="Could not load runs" tone="bad" :retry="apply">
         {{ runs.error?.message }}
-        <template #actions><PButton size="sm" @click="apply">Retry</PButton></template>
       </PEmpty>
       <PSkeleton v-else-if="runs.status === 'loading' && !runs.items.length" :lines="6" />
       <PEmpty v-else-if="!runs.items.length" :title="filtered ? 'No runs in this state' : 'No runs yet'">

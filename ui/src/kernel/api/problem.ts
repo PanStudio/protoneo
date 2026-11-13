@@ -85,8 +85,18 @@ export async function parseProblem(res: Response): Promise<Problem> {
   return toProblem(res, text.trim() || undefined)
 }
 
+// Pages show `detail ?? message`, so the title is the sentence a person reads;
+// the browser's own words ("Failed to fetch") stay on the problem as `cause`.
 export function networkError(cause: unknown): ApiError {
-  const detail = cause instanceof Error ? cause.message : describe(cause)
-  const err = new ApiError({ type: NETWORK_ERROR_TYPE, title: 'Network error', status: 0, detail })
-  return err
+  const said = cause instanceof Error ? cause.message : describe(cause)
+  return new ApiError({ type: NETWORK_ERROR_TYPE, title: 'The ProtoNeo server does not answer', status: 0, cause: said })
+}
+
+/** The request never reached ProtoNeo: no answer at all, or a proxy's 5xx in
+ * its place. ProtoNeo's own errors always carry a type URI; its crash page is
+ * a 500 that says so, while a proxy with nothing behind it sends an empty one. */
+export function isUnreachable(error: ApiError): boolean {
+  if (error.status === 0) return true
+  if (error.type !== 'about:blank') return false
+  return error.status === 502 || error.status === 503 || error.status === 504 || (error.status === 500 && !error.detail)
 }

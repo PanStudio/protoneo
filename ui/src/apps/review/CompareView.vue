@@ -86,7 +86,7 @@ onMounted(load)
         </PField>
       </div>
 
-      <PEmpty v-if="error" title="Could not load decisions" tone="bad">{{ error }}<template #actions><PButton @click="load">Reload decisions</PButton></template></PEmpty>
+      <PEmpty v-if="error" title="Could not load decisions" tone="bad" :retry="load" retry-label="Reload decisions">{{ error }}</PEmpty>
       <PSkeleton v-else-if="loading" :lines="6" />
       <PEmpty v-else-if="!programId" title="No program selected" icon="program">Compare papers within one program, where criteria and scales match.</PEmpty>
       <PEmpty v-else-if="!rows.length && !pending" title="No papers under this program yet" icon="document">

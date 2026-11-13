@@ -5,6 +5,7 @@
 // latest counts. Nothing here asks for a decision; that is the first lane's.
 import { computed, onMounted } from 'vue'
 import { runWords } from '../run/display'
+import { useConnectionStore } from '../stores/connection'
 import { useRunsStore } from '../stores/runs'
 import { useWaitingStore } from '../stores/waiting'
 import PIcon from '../ui/PIcon.vue'
@@ -15,6 +16,7 @@ import { formatWhen } from '../ui/status'
 const runs = useRunsStore()
 // The runs at work are read with what waits on you; until then "idle" is a guess.
 const waiting = useWaitingStore()
+const connection = useConnectionStore()
 const active = computed(() => runs.active.slice(0, 5))
 const stopped = computed(() => runs.items.filter((r) => ['failed', 'interrupted'].includes(r.status)).slice(0, 4))
 // The footnote marks, in a compositor's order; there are never more than four.
@@ -45,6 +47,7 @@ onMounted(() => {
         <PWorking :label="r.title || r.runId" :since="r.startedAt" />
       </li>
     </ul>
+    <p v-else-if="connection.lost" class="idle">What the machines are doing is not known while the server does not answer.</p>
     <p v-else class="idle">The machines are idle. A run you start works here while you do something else.</p>
 
     <section v-if="stopped.length" class="stopped" aria-labelledby="stopped-h">

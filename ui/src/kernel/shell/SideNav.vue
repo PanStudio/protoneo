@@ -6,6 +6,7 @@
 import { computed, onMounted, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { nodesOf } from '../settings/adapters'
+import { useConnectionStore, useOnReconnect } from '../stores/connection'
 import { useSystemStore } from '../stores/system'
 import PIcon from '../ui/PIcon.vue'
 import type { AppNavLink, NavApp } from './registry'
@@ -15,6 +16,7 @@ import ProtoNeoWordmark from './ProtoNeoWordmark.vue'
 const props = defineProps<{ apps: readonly NavApp[]; rail?: boolean }>()
 defineEmits<{ navigate: []; toggleRail: [] }>()
 const system = useSystemStore()
+const connection = useConnectionStore()
 const route = useRoute()
 
 const platform: AppNavLink[] = [
@@ -38,8 +40,10 @@ async function loadBadges(force = false): Promise<void> {
 }
 watch(() => props.apps, () => void loadBadges(true))
 watch(() => route.fullPath, () => void loadBadges())
+useOnReconnect(() => loadBadges(true))
 
 const ready = computed(() => {
+  if (connection.lost) return { tone: 'warn', text: 'Server not answering', to: '/settings' }
   const s = system.status === 'ready' ? 'ready' : system.summaryStatus
   if (s === 'idle' || s === 'loading') return { tone: 'idle', text: 'Checking setup', to: '/settings' }
   if (s === 'error' || system.status === 'error') return { tone: 'bad', text: 'Setup not readable', to: '/settings' }

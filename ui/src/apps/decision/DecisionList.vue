@@ -65,9 +65,8 @@ function facts(r: RunInfo): string[] {
       <PButton :variant="yours.length ? 'secondary' : 'primary'" icon="plus" to="/decision/new">Start a decision</PButton>
     </template>
 
-    <PEmpty v-if="store.status === 'error'" title="The decisions did not load" tone="bad">
+    <PEmpty v-if="store.status === 'error'" title="The decisions did not load" tone="bad" :retry="() => store.load()" retry-label="Load them again">
       {{ store.error?.message }}
-      <template #actions><PButton size="sm" @click="store.load()">Load them again</PButton></template>
     </PEmpty>
     <PSkeleton v-else-if="store.status !== 'ready' && !store.runs.length" :lines="5" />
     <PEmpty v-else-if="!store.runs.length" title="No decisions yet." icon="scale">

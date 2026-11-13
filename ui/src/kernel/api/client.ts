@@ -1,7 +1,7 @@
 // Typed fetch wrapper over the generated OpenAPI paths. Stores call the API
 // through one ApiClient instance built in main.ts; components never call fetch.
 import type { BearerSource } from './auth'
-import { ApiError, networkError, parseProblem } from './problem'
+import { ApiError, isUnreachable, networkError, parseProblem } from './problem'
 import type {
   HttpMethod,
   JsonRequestOptions,
@@ -21,6 +21,10 @@ export interface ClientOptions {
   onUnauthorized?: (error: ApiError) => void
   /** Called after every successful write, so what shows state can read it again. */
   onMutated?: () => void
+  /** Called when a request does not reach the server (see isUnreachable). */
+  onUnreachable?: () => void
+  /** Called when the server answers anything, error or not. */
+  onReached?: () => void
 }
 
 export type UploadForm = FormData | Record<string, string | Blob>
@@ -149,14 +153,18 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
       })
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
+      options.onUnreachable?.()
       throw networkError(cause)
     }
 
     if (!res.ok) {
       const error = new ApiError(await parseProblem(res))
+      if (isUnreachable(error)) options.onUnreachable?.()
+      else options.onReached?.()
       if (error.isUnauthorized) options.onUnauthorized?.(error)
       throw error
     }
+    options.onReached?.()
     options.auth?.confirmed()
     if (method !== 'GET') options.onMutated?.()
     return readBody(res)
@@ -180,13 +188,17 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
       })
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
+      options.onUnreachable?.()
       throw networkError(cause)
     }
     if (!res.ok) {
       const error = new ApiError(await parseProblem(res))
+      if (isUnreachable(error)) options.onUnreachable?.()
+      else options.onReached?.()
       if (error.isUnauthorized) options.onUnauthorized?.(error)
       throw error
     }
+    options.onReached?.()
     options.auth?.confirmed()
     if (!res.body) throw networkError(new Error('The event stream has no body'))
     const reader = res.body.getReader()

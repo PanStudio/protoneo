@@ -239,6 +239,36 @@ kbd {
   cursor: progress;
 }
 
+/* Out of touch: the wire is cut. The slip goes warn and its nib dashes; the
+   chip for you claims nothing it could not read. */
+.mach.lost {
+  background: var(--pn-warn-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--pn-warn) 40%, transparent);
+  color: var(--pn-warn);
+}
+
+.mach.lost .nib {
+  box-shadow: none;
+  border: 1px dashed currentcolor;
+}
+
+.you.unread {
+  box-shadow: none;
+  border: 1px dashed var(--pn-border-control);
+}
+
+.again {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pn-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 .sep {
   width: 1px;
   height: 20px;
@@ -416,7 +446,7 @@ kbd {
   }
 
   /* "Nothing" alone reads as a fault on a phone; a check says all clear. */
-  .you:not(.has, .setup, .pending) .n {
+  .you:not(.has, .setup, .pending, .unread) .n {
     display: none;
   }
 

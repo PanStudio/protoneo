@@ -8,7 +8,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
 import { useThemeStore } from '../stores/theme'
-import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
@@ -66,6 +65,7 @@ watch(
 
 const ready = computed(() => settings.status === 'ready' && system.status === 'ready')
 const known = computed(() => system.status === 'ready' || !!system.health)
+const failure = computed(() => settings.error ?? system.error)
 
 // One short line of state under each section's name, so the list doubles as a summary.
 const hints = computed<Record<SettingsSectionId, { text: string; tone: Tone }>>(() => {
@@ -79,9 +79,13 @@ const hints = computed<Record<SettingsSectionId, { text: string; tone: Tone }>>(
   const wanted = signInsWanted(lineup?.roles.map((r) => r.route) ?? [], system.subscriptions)
   const waits = wanted.reduce((n, w) => n + w.seats, 0)
   const [firstWanted] = wanted
+  // A list not read yet, or not readable, claims nothing: "None" would be a guess.
+  const unread = { text: failure.value ? 'Unread' : 'Reading', tone: 'muted' } as const
+  const sysRead = system.status === 'ready'
+  const setRead = settings.status === 'ready'
   return {
     readiness: !known.value
-      ? { text: 'Not checked yet', tone: 'muted' }
+      ? { text: failure.value ? 'Unread' : 'Not checked yet', tone: 'muted' }
       : g === 'unreachable'
         ? { text: 'Gateway not answering', tone: 'bad' }
         : g === 'degraded'
@@ -91,12 +95,12 @@ const hints = computed<Record<SettingsSectionId, { text: string; tone: Tone }>>(
             : waits
               ? { text: `${waits} ${waits === 1 ? 'seat waits' : 'seats wait'} on a sign-in`, tone: 'warn' }
               : { text: 'Everything answers', tone: 'ok' },
-    models: lineup ? { text: `${lineup.name} · ${lineup.roles.length} seats`, tone: 'muted' } : { text: 'No lineup', tone: known.value ? 'warn' : 'muted' },
-    endpoints: { text: eps.length ? `${eps.length} ${eps.length === 1 ? 'server' : 'servers'} · ${on} on` : 'None yet', tone: 'muted' },
+    models: lineup ? { text: `${lineup.name} · ${lineup.roles.length} seats`, tone: 'muted' } : known.value ? { text: 'No lineup', tone: 'warn' } : unread,
+    endpoints: !setRead ? unread : { text: eps.length ? `${eps.length} ${eps.length === 1 ? 'server' : 'servers'} · ${on} on` : 'None yet', tone: 'muted' },
     subscriptions: firstWanted
       ? { text: wanted.length === 1 ? `${firstWanted.name.replace(/\s+subscription\b/i, '')} needed` : `${wanted.length} sign-ins needed`, tone: 'warn' }
-      : { text: signedIn ? `${signedIn} signed in` : 'None signed in', tone: 'muted' },
-    documents: { text: pdf.do_ocr ? 'Text recognition on' : 'Text recognition off', tone: 'muted' },
+      : !sysRead && !signedIn ? unread : { text: signedIn ? `${signedIn} signed in` : 'None signed in', tone: 'muted' },
+    documents: !setRead ? unread : { text: pdf.do_ocr ? 'Text recognition on' : 'Text recognition off', tone: 'muted' },
     appearance: {
       text: `${theme.choice === 'system' ? 'System' : theme.choice === 'dark' ? 'Dark' : 'Light'} · ${theme.density === 'compact' ? 'Dense' : 'Roomy'}${theme.size === 'default' ? '' : theme.size === 'large' ? ' · Large' : ' · Small'}`,
       tone: 'muted',
@@ -136,9 +140,8 @@ onMounted(() => {
         <AppearancePanel v-if="section === 'appearance'" />
         <template v-else-if="settings.status === 'error' || system.status === 'error'">
           <SettingsHead :section="section" />
-          <PEmpty title="Could not read the settings" tone="bad">
-            The server did not answer: {{ settings.error?.message ?? system.error?.message }}
-            <template #actions><PButton size="sm" variant="primary" icon="refresh" @click="reload">Try again</PButton></template>
+          <PEmpty title="Could not read the settings" tone="bad" :retry="reload">
+            {{ failure?.detail ?? failure?.message }}
           </PEmpty>
         </template>
         <template v-else-if="!ready && !settings.lineups.length && !system.health">

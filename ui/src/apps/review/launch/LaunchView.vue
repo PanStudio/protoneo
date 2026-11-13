@@ -15,7 +15,6 @@ import { useSystemStore } from '../../../kernel/stores/system'
 import { useShortcutsStore } from '../../../kernel/shell/shortcuts'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import PPage from '../../../kernel/ui/PPage.vue'
-import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PStepHead from '../../../kernel/ui/PStepHead.vue'
 import { ROLES, type Casting, type GateId, type JobRole, type PaperAnalysis } from '../api'
@@ -223,7 +222,7 @@ async function launch(): Promise<void> {
 <template>
   <PPage title="Add papers" :crumbs="[{ label: 'Papers', to: '/review' }]">
     <template #meta>Three steps, then you start the panel. Nothing runs before you do, and the defaults suit a first review.</template>
-    <PEmpty v-if="review.error" title="Could not load programs" tone="bad">{{ review.error.message }}<template #actions><PButton @click="review.loadPrograms()">Reload programs</PButton></template></PEmpty>
+    <PEmpty v-if="review.error" title="Could not load programs" tone="bad" :retry="() => review.loadPrograms()" retry-label="Reload programs">{{ review.error.message }}</PEmpty>
     <div class="frame">
       <div class="launch">
         <ol class="guide">

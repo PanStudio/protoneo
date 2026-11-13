@@ -230,9 +230,8 @@ onBeforeUnmount(() => {
     <input ref="folder" class="pn-sr-only" type="file" webkitdirectory multiple tabindex="-1" aria-label="Folder of packets" @change="upload" />
 
     <PSkeleton v-if="loading" :lines="6" />
-    <PEmpty v-else-if="error" title="Could not load papers" tone="bad" icon="alert">
+    <PEmpty v-else-if="error" title="Could not load papers" tone="bad" icon="alert" :retry="() => refresh(true)">
       {{ error }}
-      <template #actions><PButton size="sm" @click="refresh(true)">Retry</PButton></template>
     </PEmpty>
     <FirstPaper v-else-if="!papers.length && !programId" :program-id="programId" />
     <PEmpty v-else-if="!papers.length" title="No papers in this program yet" icon="document">

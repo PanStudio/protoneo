@@ -17,6 +17,8 @@ export const useWaitingStore = defineStore('waiting', () => {
   const runs = useRunsStore()
   const listed = shallowRef<WaitingEntry[]>([])
   const status = ref<'idle' | 'loading' | 'ready'>('idle')
+  /** The last read missed a list, so the count may be short: never say "nothing" then. */
+  const unread = ref(false)
   let last = 0
 
   const owners = computed(() => apps.nav.filter((a) => a.waiting))
@@ -40,11 +42,19 @@ export const useWaitingStore = defineStore('waiting', () => {
       // The owners are the served apps; reading before the manifests arrive
       // would report an empty list as "nothing waits on you".
       if (apps.status === 'idle' || apps.status === 'loading') await apps.load()
+      let missed = apps.status === 'error'
       const lists = await Promise.all(
-        owners.value.map(async (a) => (await a.waiting!().catch(() => [] as AppWaitingItem[])).map((i) => ({ ...i, from: a.label }))),
+        owners.value.map(async (a) => {
+          const got = await a.waiting!().catch(() => {
+            missed = true
+            return null
+          })
+          return (got ?? listed.value.filter((i) => i.from === a.label)).map((i) => ({ ...i, from: a.label }))
+        }),
       )
-      await Promise.all([runs.loadWaiting(), runs.loadActive()])
+      const read = await Promise.all([runs.loadWaiting(), runs.loadActive()])
       listed.value = lists.flat()
+      unread.value = missed || read.includes(false)
       status.value = 'ready'
     })().finally(() => {
       inflight = null
@@ -63,5 +73,5 @@ export const useWaitingStore = defineStore('waiting', () => {
     }, 1600)
   }
 
-  return { items, count, status, load, nudge }
+  return { items, count, status, unread, load, nudge }
 })

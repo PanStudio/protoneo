@@ -130,9 +130,8 @@ onMounted(() => {
       <PButton v-if="!checkLead" icon="refresh" :loading="checking" @click="reload">Check again</PButton>
     </template>
 
-    <PEmpty v-if="system.status === 'error'" title="Could not ask the machines how they stand" tone="bad">
+    <PEmpty v-if="system.status === 'error'" title="Could not ask the machines how they stand" tone="bad" :retry="reload">
       The server did not answer: {{ system.error?.message }}
-      <template #actions><PButton size="sm" variant="primary" icon="refresh" @click="reload">Try again</PButton></template>
     </PEmpty>
     <PSkeleton v-else-if="!loaded" :lines="8" />
     <div v-else class="pn-flow">

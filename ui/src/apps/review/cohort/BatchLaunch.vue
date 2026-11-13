@@ -6,7 +6,6 @@ import { useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
 import { useShortcutsStore } from '../../../kernel/shell/shortcuts'
 import { useRunsStore } from '../../../kernel/stores/runs'
-import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PStepHead from '../../../kernel/ui/PStepHead.vue'
@@ -103,7 +102,7 @@ onBeforeUnmount(() => unregister?.())
 <template>
   <PPage title="Start a batch" :crumbs="[{ label: 'Papers', to: '/review' }, { label: 'Batches', to: '/review/batches' }]">
     <template #meta>One program and one role over every paper in a folder. Three steps, then you start it; each paper gets its own panel.</template>
-    <PEmpty v-if="review.error" title="Could not load programs" tone="bad">{{ review.error.message }}<template #actions><PButton @click="review.loadPrograms()">Reload programs</PButton></template></PEmpty>
+    <PEmpty v-if="review.error" title="Could not load programs" tone="bad" :retry="() => review.loadPrograms()" retry-label="Reload programs">{{ review.error.message }}</PEmpty>
     <form class="frame" @submit.prevent="start">
       <div class="launch">
         <ol class="guide">

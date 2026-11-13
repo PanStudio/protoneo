@@ -7,6 +7,7 @@ import { useAppsStore } from '../stores/apps'
 import { useNavStore } from '../stores/nav'
 import PToaster from '../ui/PToaster.vue'
 import { useCommandsStore } from './commands'
+import ConnectionBanner from './ConnectionBanner.vue'
 import DriveBar from './DriveBar.vue'
 import { useShortcutsStore } from './shortcuts'
 import SideNav from './SideNav.vue'
@@ -148,6 +149,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
         @open-palette="commands.show()"
         @open-shortcuts="shortcuts.helpOpen = true"
       />
+      <ConnectionBanner />
       <main id="main" ref="main" class="main" tabindex="-1">
         <RouterView />
       </main>
