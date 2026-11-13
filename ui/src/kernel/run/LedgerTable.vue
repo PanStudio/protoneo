@@ -126,13 +126,12 @@ watch(
             <tr
               :ref="(el) => bindRow(e.eventId, el)"
               class="row"
-              :class="{ marked: e.eventId === highlight, invalid: e.valid === false }"
-              tabindex="0"
-              :aria-expanded="open.has(e.eventId)"
+              :class="{ marked: e.eventId === highlight, invalid: e.valid === false, open: open.has(e.eventId) }"
               @click="toggle(e.eventId)"
-              @keydown.enter="toggle(e.eventId)"
             >
-              <td data-label="Event" class="mono">{{ e.eventId }}</td>
+              <td data-label="Event" class="mono">
+                <button type="button" class="expand" :aria-expanded="open.has(e.eventId)" :aria-label="`Event ${e.eventId}, show details`" @click.stop="toggle(e.eventId)">{{ e.eventId }}</button>
+              </td>
               <td data-label="Speaker">
                 <span class="pn-who" :style="{ '--who': roster.color(e.speaker) }" :title="roster.label(e.speaker)">{{ roster.short(e.speaker) }}</span>
               </td>
@@ -248,10 +247,19 @@ watch(
 }
 
 .row:hover,
-.row:focus {
+.row:focus-within {
   background: var(--pn-surface-muted);
-  outline: none;
 }
+
+.expand {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
 
 .row.marked {
   background: var(--pn-accent-soft);
@@ -282,7 +290,7 @@ watch(
   line-height: 1.4;
 }
 
-.row[aria-expanded='true'] .clamp {
+.row.open .clamp {
   display: block;
 }
 

@@ -206,7 +206,7 @@ function selectEvent(eventId: string): void {
           @open-turn="openTurn"
         />
       </div>
-      <aside class="side">
+      <aside class="side" tabindex="0" aria-label="Positions and disagreements">
         <StanceChart :trajectories="s.trajectories" :roster="people" :max-seq="maxLedgerSeq" :phases="phases" />
         <CruxList
           :snapshot="s.snapshot"
