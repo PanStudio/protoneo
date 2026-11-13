@@ -1,6 +1,7 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import PCombobox from './PCombobox.vue'
+import PExchange from './PExchange.vue'
 import PIcon from './PIcon.vue'
 import PRoute from './PRoute.vue'
 import PSteer from './PSteer.vue'
@@ -111,5 +112,26 @@ describe('modernized kernel UI primitives', () => {
     expect(host.querySelector('.state')?.textContent).toBe('1 of 2 done')
     expect(host.querySelector('.leg')?.classList.contains('is-queued')).toBe(true)
     app.unmount()
+  })
+
+  it('fades a folded exchange only when its words overflow', async () => {
+    const tall = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+    const mount = (height: number) => {
+      tall.mockReturnValue(height)
+      const host = document.createElement('div')
+      const app = createApp({ render: () => h(PExchange, { kind: 'Answer', lines: 4 }, { default: () => 'Short.' }) })
+      app.mount(host)
+      return { host, app }
+    }
+    const short = mount(0)
+    await nextTick()
+    expect(short.host.querySelector('.body')!.classList.contains('cut')).toBe(false)
+    expect(short.host.querySelector('.more')).toBeNull()
+    short.app.unmount()
+    const long = mount(400)
+    await nextTick()
+    expect(long.host.querySelector('.body')!.classList.contains('cut')).toBe(true)
+    long.app.unmount()
+    tall.mockRestore()
   })
 })

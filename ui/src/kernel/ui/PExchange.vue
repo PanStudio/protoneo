@@ -110,7 +110,7 @@ onBeforeUnmount(() => observer?.disconnect())
       <div
         :id="bodyId"
         ref="body"
-        :class="['body', { folded: folds && !open, 'pn-caret': state === 'streaming' }]"
+        :class="['body', { folded: folds && !open, cut: folds && !open && overflowing, 'pn-caret': state === 'streaming' }]"
         :style="{ '--lines': lines }"
       >
         <slot />
@@ -212,6 +212,10 @@ onBeforeUnmount(() => observer?.disconnect())
 .folded {
   max-height: calc(var(--lines) * 1.6em);
   overflow: hidden;
+}
+
+/* The fade says "there is more"; words that fit are not faded. */
+.folded.cut {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent);
 }
 
