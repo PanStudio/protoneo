@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // The room's tools on the surface bar: find in the source, where you are in it,
-// focus on the page alone, and the reading keys. An app adds its own after them.
+// read the page alone, and the reading keys. An app adds its own after them. The
+// place keeps its room from the start, so the bar never moves under the hand.
 import { ref } from 'vue'
 import type { PdfPosition } from '../source/PdfPane.vue'
 import SourceSearch from '../source/SourceSearch.vue'
 import PButton from '../ui/PButton.vue'
 import ReadingProgress from './ReadingProgress.vue'
 
-defineProps<{ sourceId: string; activeSpanId: string | null; position: PdfPosition | null; alone: boolean }>()
+defineProps<{ sourceId: string; activeSpanId: string | null; position: PdfPosition | null; alone: boolean; paged?: boolean }>()
 const emit = defineEmits<{ open: [spanId: string]; alone: []; help: [] }>()
 const search = ref<InstanceType<typeof SourceSearch> | null>(null)
 
@@ -18,7 +19,10 @@ defineExpose({ focus: () => search.value?.focus() })
   <span class="tools">
     <SourceSearch ref="search" class="find" :source-id="sourceId" :active-span-id="activeSpanId" @open="emit('open', $event)" />
     <ReadingProgress v-if="position" :position="position" :source-id="sourceId" />
-    <PButton class="keyed" variant="ghost" :aria-pressed="alone" title="Focus (F)" @click="emit('alone')">{{ alone ? 'Leave focus' : 'Focus' }}</PButton>
+    <span v-else-if="paged" class="hold" aria-hidden="true" />
+    <PButton class="keyed read" variant="ghost" :aria-pressed="alone" aria-keyshortcuts="F" title="Read the page alone (F)" @click="emit('alone')">
+      Read<kbd aria-hidden="true">F</kbd>
+    </PButton>
     <PButton class="keyed" variant="ghost" label="Reading keys (?)" @click="emit('help')">?</PButton>
     <slot />
   </span>
@@ -26,15 +30,33 @@ defineExpose({ focus: () => search.value?.focus() })
 
 <style scoped>
 .tools {
+  /* The place's room: a page and the share read, "p. 12 of 24 · 50% read". */
+  --pn-place-w: 10.5em;
   display: flex;
   align-items: center;
   gap: var(--pn-space-2);
   min-width: 0;
+  font-size: var(--pn-text-sm);
 }
 
 .find {
   flex: 0 1 260px;
   min-width: 120px;
+}
+
+.hold {
+  flex: none;
+  width: var(--pn-place-w);
+}
+
+.read kbd {
+  margin-left: 6px;
+  font-size: 10px;
+}
+
+.read[aria-pressed='true'] {
+  color: var(--pn-ink);
+  box-shadow: inset 0 -2px 0 var(--pn-ink);
 }
 
 /* A phone has the search and the place; keys and focus need a keyboard and room. */
@@ -44,7 +66,8 @@ defineExpose({ focus: () => search.value?.focus() })
     min-width: 0;
   }
 
-  .keyed {
+  .keyed,
+  .hold {
     display: none;
   }
 }

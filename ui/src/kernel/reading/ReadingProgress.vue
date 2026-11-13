@@ -35,12 +35,14 @@ const summary = computed(() => {
   display: inline-flex;
   flex-direction: column;
   gap: 3px;
-  min-width: 96px;
+  width: var(--pn-place-w);
   font-size: var(--pn-text-sm);
   color: var(--pn-text-muted);
 }
 
 .line {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -74,7 +76,7 @@ const summary = computed(() => {
 /* A phone keeps the page and leaves the share read to the tooltip. */
 @container surface (max-width: 639px) {
   .progress {
-    min-width: 0;
+    width: auto;
   }
 
   .read {

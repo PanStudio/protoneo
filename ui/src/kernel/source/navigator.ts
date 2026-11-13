@@ -4,8 +4,8 @@ import type { InjectionKey, Ref } from 'vue'
 import type { HeadingEntry, ObjectEntry, ReferenceEntry, Span } from './adapters'
 import type { SpanBox } from './highlight'
 
-/** The navigator's group open state, shared with groups an embedder adds to it. */
-export const navGroupsKey: InjectionKey<{ closed: Ref<Set<string>>; toggle: (id: string) => void }> = Symbol('nav-groups')
+/** The navigator's open groups, shared with groups an embedder adds to it. */
+export const navGroupsKey: InjectionKey<{ open: Ref<Set<string>>; toggle: (id: string) => void }> = Symbol('nav-groups')
 
 export const OBJECT_STATUS: Record<ObjectEntry['status'], { word: string; tone: 'ok' | 'warn' | 'neutral' }> = {
   described: { word: 'Described', tone: 'ok' },

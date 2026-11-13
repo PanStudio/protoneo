@@ -6,7 +6,7 @@ export type RoomAction =
   | 'next-section' | 'previous-section'
   | 'search' | 'note' | 'ask' | 'define'
   | 'next-figure' | 'previous-figure'
-  | 'help' | 'alone' | 'leave'
+  | 'help' | 'alone' | 'outline' | 'leave'
 
 export const ROOM_KEYS: readonly { keys: string; action: RoomAction; label: string; shown?: string }[] = [
   { keys: 'j', action: 'next', label: 'Next section; in Notes the next note, in Ask the next answer' },
@@ -19,7 +19,8 @@ export const ROOM_KEYS: readonly { keys: string; action: RoomAction; label: stri
   { keys: 'n', action: 'note', label: 'Note on the selection or passage' },
   { keys: 'a', action: 'ask', label: 'Ask about the selection or passage' },
   { keys: 'd', action: 'define', label: 'Define the selected term' },
-  { keys: 'f', action: 'alone', label: 'Focus: the page alone' },
+  { keys: 'f', action: 'alone', label: 'Read: the page alone' },
+  { keys: 'o', action: 'outline', label: 'Open or fold the contents' },
   { keys: '?', action: 'help', label: 'These keys' },
   { keys: 'Esc', action: 'leave', label: 'Close a menu, leave focus' },
 ]
