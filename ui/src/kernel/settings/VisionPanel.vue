@@ -89,4 +89,18 @@ const where = computed(() => {
   font-size: var(--pn-text-sm);
   max-width: var(--pn-read-measure);
 }
+
+/* A phone has no room for three columns: the label and its status share the
+   first line and the model takes the full width under them. */
+@media (max-width: 560px) {
+  .k {
+    flex: 1;
+    width: auto;
+  }
+
+  .v {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
 </style>

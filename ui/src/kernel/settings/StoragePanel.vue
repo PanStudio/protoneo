@@ -110,13 +110,21 @@ dd {
   font-weight: 550;
 }
 
+/* Prose, not a flex row: a flex row cuts the sentence into items at every
+   code chip and gaps them apart. The button rides at the end of the line. */
 .say {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-2) var(--pn-space-3);
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
+}
+
+.say > .pn-btn {
+  margin-left: var(--pn-space-2);
+  vertical-align: middle;
+}
+
+.say > .cmd {
+  width: fit-content;
+  margin-top: var(--pn-space-2);
 }
 
 @container shell-main (max-width: 640px) {
