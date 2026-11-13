@@ -45,6 +45,16 @@ function setup(frames: object[], get: (path: string) => unknown = () => ({ items
 }
 
 describe('reader store', () => {
+  it('refuses a selection past the server limits before sending anything', async () => {
+    const { app, calls } = setup([])
+    const store = app.runWithContext(() => useReaderStore('src', null))
+    await store.ask('Why?', { spanIds: Array.from({ length: 51 }, (_, i) => `s${i}`), quote: null, page: 1 })
+    expect(store.askError).toMatch(/more than 50 spans/)
+    await store.ask('Why?', { spanIds: ['s1'], quote: 'x'.repeat(4001), page: 1 })
+    expect(store.askError).toMatch(/longer than 4000 characters/)
+    expect(calls).toEqual([])
+  })
+
   it('opens a conversation bound to the run, streams, and keeps only the verified exchange', async () => {
     const final = exchange({ status: 'complete' })
     const { app, calls } = setup([

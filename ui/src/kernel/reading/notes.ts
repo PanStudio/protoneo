@@ -11,6 +11,16 @@ export function problemText(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
 }
 
+/** The server's anchor limits (NoteCreate, AskRequest). Past them, a sentence here beats a 422. */
+export const ANCHOR_LIMITS = { quote: 4000, noteSpans: 200, askSpans: 50 } as const
+
+export function anchorProblem(passage: Passage | null, maxSpans: number): string | null {
+  if (!passage) return null
+  if ((passage.quote?.length ?? 0) > ANCHOR_LIMITS.quote) return `The selection is longer than ${ANCHOR_LIMITS.quote} characters. Select a shorter part.`
+  if (passage.spanIds.length > maxSpans) return `The selection covers more than ${maxSpans} spans. Select a shorter part.`
+  return null
+}
+
 export function notesStoreSetup(sourceId: string) {
   const { api } = useKernelServices()
   const path = { id: sourceId }
@@ -53,6 +63,8 @@ export function notesStoreSetup(sourceId: string) {
   }
 
   async function add(passage: Passage, body: string): Promise<Note> {
+    const problem = anchorProblem(passage, ANCHOR_LIMITS.noteSpans)
+    if (problem) throw new Error(problem)
     const note = await api.post('/api/v1/sources/{id}/notes', { path, body: { span_ids: passage.spanIds, quote: passage.quote, body } })
     notes.value = [...notes.value, note]
     return note

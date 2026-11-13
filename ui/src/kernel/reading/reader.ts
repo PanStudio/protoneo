@@ -6,7 +6,7 @@ import { ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
 import { useKernelServices } from '../services'
 import { applyEvent, parseEvent, startLive, type LiveExchange } from './exchange'
-import { problemText } from './notes'
+import { ANCHOR_LIMITS, anchorProblem, problemText } from './notes'
 import type { Conversation, ConversationDetail, LoadStatus, Passage, ReaderExchange, ReaderInfo } from './types'
 
 export function readerStoreSetup(sourceId: string, runId: string | null) {
@@ -83,7 +83,8 @@ export function readerStoreSetup(sourceId: string, runId: string | null) {
   async function ask(question: string, passage: Passage | null): Promise<void> {
     if (live.value && !live.value.finished) return
     const anchor = { span_ids: passage?.spanIds ?? [], quote: passage?.quote ?? null }
-    askError.value = null
+    askError.value = anchorProblem(passage, ANCHOR_LIMITS.askSpans)
+    if (askError.value) return
     live.value = startLive(question, anchor)
     controller = new AbortController()
     try {

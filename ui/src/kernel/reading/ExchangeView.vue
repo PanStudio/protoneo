@@ -31,14 +31,31 @@ const asked = computed(() => {
   const info = props.spanInfo(first)
   return info?.page !== null && info?.page !== undefined ? `on p. ${info.page}` : 'on a passage'
 })
-// The reader refuses with one of two set sentences; "the supplied passages do
+// The reader refuses with one of two stock sentences; "the supplied passages do
 // not establish this" is a weaker claim than "the source does not say", so the
 // room shows the reader's own words, naming the source the way the app does.
+// Anything else in `unstated` is a failed check listed in `problems`, never shown as a refusal.
+const STOCK = /^(the source does not say|the supplied passages do not establish this)\.?$/i
 const unsaid = computed(() => {
-  const said = answer.value?.unstated.trim()
-  if (!said) return `The ${noun()} does not say.`
+  const said = answer.value?.unstated.trim() ?? ''
+  if (!STOCK.test(said)) return `The ${noun()} does not say.`
   const named = said.replace(/^the source\b/i, `The ${noun()}`)
-  return /[.!?]$/.test(named) ? named : `${named}.`
+  return named.endsWith('.') ? named : `${named}.`
+})
+
+// A problem ends with its repair instruction to the model ("…; quote the words…"); the reader needs the finding.
+const finding = (problem: string) => sentence(problem.split(';')[0] ?? problem)
+const sentence = (text: string) => {
+  const t = text.trim()
+  return t ? `${t[0]!.toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? '' : '.'}` : t
+}
+const coverage = computed(() => {
+  const a = answer.value
+  if (!a) return ''
+  const parts = [a.source_coverage, a.record_coverage ? `record: ${a.record_coverage}` : null].filter((x): x is string => !!x)
+  if (a.attempts > 1) parts.push(`rewritten ${a.attempts - 1}× after a failed check`)
+  const line = parts.join(' · ')
+  return line && `${line[0]!.toUpperCase()}${line.slice(1)}`
 })
 
 function cite(c: Citation) {
@@ -88,15 +105,20 @@ function open(c: Citation): void {
           <VerifyMark v-if="!p.citations.length" status="uncited" />
           <VerifyMark v-if="p.unsupported_numbers.length" status="verified" :numbers="p.unsupported_numbers" />
         </div>
+        <p v-if="p.unverified_quotes.length" class="unquoted">
+          Quoted, but not in its cited quotes: <template v-for="(q, j) in p.unverified_quotes" :key="j"><q>{{ q }}</q>{{ j < p.unverified_quotes.length - 1 ? ', ' : '' }}</template>
+        </p>
       </div>
       <div v-if="answer.coverage === 'partial'" class="unsaid">
         <strong>Partly answered.</strong> {{ unsaid }}
       </div>
-      <p v-if="!answer.grounded" class="loose-note">Some of this answer is not backed by a matching quote. Read the marked paragraphs against the {{ noun() }}.</p>
-      <p class="pn-faint coverage">
-        {{ answer.source_coverage }}<template v-if="answer.record_coverage"> · {{ answer.record_coverage }}</template>
-        <template v-if="answer.attempts > 1"> · rewritten {{ answer.attempts - 1 }}× after a failed check</template>
-      </p>
+      <div v-if="!answer.grounded" class="loose-note" role="note">
+        <p>Some of this answer is not backed by a matching quote. Read the marked paragraphs against the {{ noun() }}.</p>
+        <ul v-if="answer.problems.length">
+          <li v-for="(problem, i) in answer.problems" :key="i">{{ finding(problem) }}</li>
+        </ul>
+      </div>
+      <p v-if="coverage" class="pn-faint coverage">{{ coverage }}</p>
     </POwn>
 
     <div v-else-if="exchange?.status === 'failed'" class="end bad" role="alert">
@@ -230,10 +252,21 @@ function open(c: Citation): void {
   font-weight: 600;
 }
 
-.loose-note {
+.loose-note,
+.unquoted {
   margin: 0;
   color: var(--pn-warn);
   font-size: var(--pn-text-sm);
+}
+
+.loose-note p,
+.loose-note ul {
+  margin: 0;
+}
+
+.loose-note ul {
+  margin-top: var(--pn-space-1);
+  padding-left: var(--pn-space-4);
 }
 
 .coverage {
