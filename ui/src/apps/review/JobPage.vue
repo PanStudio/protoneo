@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
 /* The paper takes the screen under the header and scrolls inside its own panes. */
 .on-paper {
   flex: none;
-  height: 100dvh;
+  height: calc(100dvh - var(--pn-drive-h));
 }
 
 .on-paper :deep(> .body) {
@@ -238,11 +238,6 @@ onBeforeUnmount(() => {
   overflow: auto;
 }
 
-@media (max-width: 900px) {
-  .on-paper {
-    height: calc(100dvh - 56px);
-  }
-}
 
 /* A phone keeps its height for the document on every tab. */
 @media (max-width: 700px) {

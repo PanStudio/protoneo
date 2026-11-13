@@ -1,21 +1,19 @@
 <script setup lang="ts">
-// The sidebar lists places only (spec 08, section 4): Home, each app's places,
-// then the platform. "New …" actions live in page headers. One link may carry a
-// badge: the count of items waiting for you. The foot holds readiness and the
-// theme toggle. As a rail it shows icons only, with names in tooltips.
+// The sidebar lists places only (spec 09, shell): Home, each app's places, then
+// the workbench underneath them. Jump, the theme and what waits on you live in
+// the drive bar. One link may carry a badge: the count waiting for you. The foot
+// says whether this machine is ready. As a rail it shows icons, names in tooltips.
 import { computed, onMounted, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { nodesOf } from '../settings/adapters'
 import { useSystemStore } from '../stores/system'
-import { useThemeStore } from '../stores/theme'
 import PIcon from '../ui/PIcon.vue'
 import type { AppNavLink, NavApp } from './registry'
 import ProtoNeoMark from './ProtoNeoMark.vue'
 import ProtoNeoWordmark from './ProtoNeoWordmark.vue'
 
 const props = defineProps<{ apps: readonly NavApp[]; rail?: boolean }>()
-defineEmits<{ navigate: []; toggleRail: []; openPalette: []; openShortcuts: [] }>()
-const theme = useThemeStore()
+defineEmits<{ navigate: []; toggleRail: [] }>()
 const system = useSystemStore()
 const route = useRoute()
 
@@ -26,7 +24,7 @@ const platform: AppNavLink[] = [
 ]
 const groups = computed(() => [
   ...props.apps.map((a) => ({ key: a.name, label: a.label, links: a.links.length ? a.links : a.to ? [{ label: a.label, to: a.to, icon: a.icon }] : [] })),
-  { key: 'platform', label: 'Platform', links: platform },
+  { key: 'platform', label: 'Workbench', links: platform },
 ])
 
 const badges = shallowRef<Record<string, number | null>>({})
@@ -65,7 +63,6 @@ const active = computed(() => {
   return best
 })
 
-const themeLabel = computed(() => (theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'))
 const compact = computed(() => props.rail === true)
 </script>
 
@@ -91,17 +88,6 @@ const compact = computed(() => props.rail === true)
       <RouterLink to="/" class="item" exact-active-class="is-active" :title="compact ? 'Home' : undefined" @click="$emit('navigate')">
         <PIcon name="home" /><span class="name">Home</span>
       </RouterLink>
-      <button
-        type="button"
-        class="item jump"
-        :title="compact ? 'Jump to… (Ctrl+K)' : undefined"
-        :aria-label="compact ? 'Jump to… (command palette)' : undefined"
-        @click="$emit('openPalette')"
-      >
-        <PIcon name="search" />
-        <span class="name">Jump to…</span>
-        <kbd v-if="!compact" class="jump-kbd" aria-hidden="true">⌘K</kbd>
-      </button>
     </div>
 
     <div v-for="g in groups" :key="g.key" class="group">
@@ -124,14 +110,6 @@ const compact = computed(() => props.rail === true)
       <RouterLink :to="{ name: 'settings' }" class="ready" :title="ready.text" :aria-label="`${ready.text}. Open settings`" @click="$emit('navigate')">
         <span :class="['dot', `is-${ready.tone}`]" aria-hidden="true" /><span class="name">{{ ready.text }}</span>
       </RouterLink>
-      <div class="foot-actions">
-        <button type="button" class="theme" aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)" @click="$emit('openShortcuts')">
-          <PIcon name="keyboard" :size="15" />
-        </button>
-        <button type="button" class="theme" :aria-label="themeLabel" :title="themeLabel" @click="theme.toggle()">
-          <PIcon :name="theme.isDark() ? 'sun' : 'moon'" :size="16" />
-        </button>
-      </div>
     </div>
   </nav>
 </template>

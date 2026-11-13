@@ -5,11 +5,9 @@ import { provideSourceNoun } from '../record/verify'
 import { useKernelServices } from '../services'
 import { useAppsStore } from '../stores/apps'
 import { useNavStore } from '../stores/nav'
-import PIcon from '../ui/PIcon.vue'
 import PToaster from '../ui/PToaster.vue'
 import { useCommandsStore } from './commands'
-import ProtoNeoMark from './ProtoNeoMark.vue'
-import ProtoNeoWordmark from './ProtoNeoWordmark.vue'
+import DriveBar from './DriveBar.vue'
 import { useShortcutsStore } from './shortcuts'
 import SideNav from './SideNav.vue'
 
@@ -133,26 +131,16 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
 <template>
   <div :class="['shell', { 'is-rail': rail, 'is-workspace': workspace }]">
     <aside :class="['sidebar', { open: drawer }]">
-      <SideNav
-        :apps="appsStore.nav"
-        :rail="rail"
-        @navigate="drawer = false"
-        @toggle-rail="nav.toggle()"
-        @open-palette="commands.show()"
-        @open-shortcuts="shortcuts.helpOpen = true"
-      />
+      <SideNav :apps="appsStore.nav" :rail="rail" @navigate="drawer = false" @toggle-rail="nav.toggle()" />
     </aside>
     <div v-if="drawer" class="scrim" @click="drawer = false" />
     <div class="column">
-      <header class="mobilebar">
-        <button type="button" class="burger" aria-label="Open navigation" @click="drawer = true">
-          <PIcon name="menu" :size="20" />
-        </button>
-        <RouterLink to="/" class="brand" aria-label="ProtoNeo home"><ProtoNeoMark /><ProtoNeoWordmark /></RouterLink>
-        <button type="button" class="burger jump-mobile" aria-label="Open command palette" @click="commands.show()">
-          <PIcon name="search" :size="18" />
-        </button>
-      </header>
+      <DriveBar
+        :apps="appsStore.nav"
+        @open-nav="drawer = true"
+        @open-palette="commands.show()"
+        @open-shortcuts="shortcuts.helpOpen = true"
+      />
       <main class="main">
         <RouterView />
       </main>
@@ -187,7 +175,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: var(--pn-shell-gap) var(--pn-shell-gap) var(--pn-shell-gap) 0;
+  padding: 0 var(--pn-shell-gap) var(--pn-shell-gap) 0;
 }
 
 /* The sheet: every page is paper lying on the desk. */
@@ -202,17 +190,22 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
   box-shadow: var(--pn-shadow-sheet);
 }
 
+/* The window scrolls the sheet: sticky parts on it sit under the drive bar. */
+.shell:not(.is-workspace) .main {
+  --pn-above: var(--pn-drive-h);
+}
+
 .is-workspace .column {
   --pn-shell-gap: 0px;
+}
+
+.is-workspace .drive {
+  padding-inline: var(--pn-space-3);
 }
 
 .is-workspace .main {
   border-radius: 0;
   box-shadow: -1px 0 0 var(--pn-border);
-}
-
-.mobilebar {
-  display: none;
 }
 
 .scrim {
@@ -249,19 +242,6 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
     background: var(--pn-veil);
   }
 
-  .mobilebar {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 56px;
-    padding: 0 12px;
-    padding-top: env(safe-area-inset-top, 0px);
-    background: var(--pn-desk);
-  }
-
   .column {
     --pn-shell-gap: 0px;
   }
@@ -271,29 +251,5 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
     box-shadow: 0 -1px 0 var(--pn-border);
   }
 
-  .burger {
-    display: grid;
-    place-items: center;
-    width: 42px;
-    height: 42px;
-    border: 0;
-    background: none;
-    color: var(--pn-text);
-    cursor: pointer;
-  }
-
-  .brand {
-    --pn-mark-size: 24px;
-    --pn-wordmark-size: 18px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    color: var(--pn-text);
-  }
-
-  .jump-mobile {
-    margin-left: auto;
-  }
 }
 </style>

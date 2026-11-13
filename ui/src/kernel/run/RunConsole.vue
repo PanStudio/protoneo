@@ -304,8 +304,8 @@ function selectEvent(eventId: string): void {
 .rail,
 .side {
   position: sticky;
-  top: 12px;
-  max-height: calc(100vh - 24px);
+  top: calc(var(--pn-above, 0px) + 12px);
+  max-height: calc(100vh - var(--pn-above, 0px) - 24px);
   overflow: auto;
 }
 

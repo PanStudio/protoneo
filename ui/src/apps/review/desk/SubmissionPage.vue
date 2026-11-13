@@ -68,7 +68,7 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
 <style scoped>
 .submission-page {
   flex: none;
-  height: 100dvh;
+  height: calc(100dvh - var(--pn-drive-h));
 }
 
 .submission-page :deep(.body) {
@@ -81,11 +81,6 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
   margin: var(--pn-space-5);
 }
 
-@media (max-width: 900px) {
-  .submission-page {
-    height: calc(100dvh - 56px);
-  }
-}
 
 @media (max-width: 700px) {
   .submission-page :deep(.head) {

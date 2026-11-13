@@ -136,7 +136,7 @@ onMounted(() => {
 /* The aside reads as a margin note: it sticks while the work scrolls. */
 .side {
   position: sticky;
-  top: var(--pn-space-5);
+  top: calc(var(--pn-above, 0px) + var(--pn-space-5));
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-6);

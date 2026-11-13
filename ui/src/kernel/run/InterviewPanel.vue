@@ -203,7 +203,7 @@ async function ask(): Promise<void> {
   flex-direction: column;
   gap: 4px;
   position: sticky;
-  top: 12px;
+  top: calc(var(--pn-above, 0px) + 12px);
 }
 
 .p {

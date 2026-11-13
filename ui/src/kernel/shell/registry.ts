@@ -24,6 +24,20 @@ declare module 'vue-router' {
   }
 }
 
+/** One thing waiting on the human, listed in the shell's "waiting on you" list. */
+export interface AppWaitingItem {
+  id: string
+  title: string
+  /** The action it asks for, as a button label: "Confirm 10 answers". */
+  action: string
+  to: string
+  /** The title is the source's own words, set in the source face. */
+  sourceTitle?: boolean
+}
+
+/** Items an app has waiting on the human. Runs the app owns are not listed again. */
+export type AppWaiting = () => Promise<AppWaitingItem[]>
+
 /** Lazily loaded panel an app contributes to the kernel home page. */
 export type AppHomePanel = () => Promise<Component | { default: Component }>
 
@@ -43,6 +57,8 @@ export interface AppUiEntry {
   sourceNoun?: string
   /** Optional command palette entries and record search provider. */
   commands?: CommandProvider
+  /** What this app has waiting on the human, for the drive bar. */
+  waiting?: AppWaiting
 }
 
 export type AppRegistry = readonly AppUiEntry[]
@@ -60,6 +76,7 @@ export interface NavApp {
   links: readonly AppNavLink[]
   home: AppHomePanel | null
   sourceNoun: string | null
+  waiting: AppWaiting | null
 }
 
 function entryPath(entry: AppUiEntry | undefined): string | null {
@@ -92,6 +109,7 @@ export function mergeApps(manifests: readonly AppManifest[], registry: AppRegist
       links: served && entry ? (entry.links ?? []) : [],
       home: served && entry?.home ? entry.home : null,
       sourceNoun: entry?.sourceNoun ?? null,
+      waiting: served && entry?.waiting ? entry.waiting : null,
     }
   })
   for (const entry of byName.values()) {
@@ -106,6 +124,7 @@ export function mergeApps(manifests: readonly AppManifest[], registry: AppRegist
       links: [],
       home: null,
       sourceNoun: entry.sourceNoun ?? null,
+      waiting: null,
     })
   }
   return merged

@@ -67,9 +67,21 @@ export const useRunsStore = defineStore('runs', () => {
     }
   }
 
+  // Runs at work right now, for the drive bar: what the machines are doing.
+  const active = shallowRef<RunInfo[]>([])
+  async function loadActive(): Promise<void> {
+    try {
+      const page = toPage(await api.get('/api/v1/runs', { query: { limit: 20, status: 'running' } as { limit: number } }), toRunInfo)
+      active.value = page.items
+    } catch (cause) {
+      if (!(cause instanceof ApiError)) throw cause
+      active.value = []
+    }
+  }
+
   function loadMore(): Promise<void> {
     return nextCursor.value ? fetchPage(nextCursor.value) : Promise.resolve()
   }
 
-  return { items, nextCursor, status, error, filters, waiting, waitingMore, load, loadMore, loadWaiting }
+  return { items, nextCursor, status, error, filters, waiting, waitingMore, active, load, loadMore, loadWaiting, loadActive }
 })

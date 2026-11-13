@@ -20,6 +20,13 @@ export const apps: AppRegistry = [
     ],
     sourceNoun: 'paper',
     home: () => import('./review/ReviewHomePanel.vue'),
+    waiting: async () => {
+      const [{ useQueueStore }, { paperAction }] = await Promise.all([import('./review/queue/store'), import('./review/queue/papers')])
+      return (await useQueueStore().overview()).needs_you.map((item) => {
+        const next = paperAction(item)
+        return { id: item.submission_id, title: item.title, action: next.label, to: next.href ?? `/review/submissions/${item.submission_id}`, sourceTitle: true }
+      })
+    },
     commands: async () => {
       const [{ useQueueStore }, { useReviewStore }] = await Promise.all([
         import('./review/queue/store'),

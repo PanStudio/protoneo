@@ -238,7 +238,7 @@ function jumpTo(id: string): void {
 
 .index {
   position: sticky;
-  top: var(--pn-space-5);
+  top: calc(var(--pn-above, 0px) + var(--pn-space-5));
   display: flex;
   flex-direction: column;
   gap: 1px;

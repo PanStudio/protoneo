@@ -60,7 +60,7 @@ function toggle(id: string): void {
 <style scoped>
 .source-page {
   flex: none;
-  height: calc(100dvh - 2 * var(--pn-shell-gap));
+  height: calc(100dvh - var(--pn-drive-h) - var(--pn-shell-gap));
   overflow: hidden;
   border-radius: var(--pn-radius-md);
 }
@@ -91,11 +91,6 @@ function toggle(id: string): void {
   text-decoration: underline;
 }
 
-@media (max-width: 900px) {
-  .source-page {
-    height: calc(100dvh - 56px);
-  }
-}
 
 /* A phone keeps its height for the document. */
 @media (max-width: 700px) {

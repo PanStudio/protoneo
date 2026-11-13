@@ -161,7 +161,7 @@ onMounted(() => {
 
 .hero {
   position: sticky;
-  top: var(--pn-space-6);
+  top: calc(var(--pn-above, 0px) + var(--pn-space-6));
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-4);
