@@ -12,7 +12,7 @@ import type { RunStore } from '../../../kernel/stores/run'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PIcon from '../../../kernel/ui/PIcon.vue'
 import { recordBands, type Band } from './record'
-import { signature } from './trail'
+import { PLACES, signature } from './trail'
 
 const props = defineProps<{ run: RunStore; focus?: string | null }>()
 const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
@@ -69,7 +69,7 @@ const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.model
           <p v-if="b.owner === 'human'" class="sig ink">No model. Your decision<template v-if="!b.events.length">; the choice is in the Agenda tab</template>.</p>
           <p v-else-if="b.models.length" class="sig">
             <span v-if="signature(b).model" class="pn-mono" :title="signature(b).model!">{{ model(signature(b).model!) }}</span>
-            <span v-if="signature(b).where" class="where"><PIcon :name="signature(b).where === 'cloud' ? 'cloud' : 'server'" :size="12" />{{ signature(b).where === 'cloud' ? 'Cloud' : 'This machine' }}</span>
+            <span v-if="signature(b).where" class="where" :title="PLACES[signature(b).where!].title"><PIcon :name="PLACES[signature(b).where!].icon" :size="12" />{{ PLACES[signature(b).where!].word }}</span>
             <span>{{ signature(b).cost }}</span>
             <span v-if="b.models.length > 1" class="models pn-mono">
               <span v-for="m in b.models" :key="m.name" :title="m.name">{{ model(m.name) }} ×{{ m.turns }}</span>
@@ -85,8 +85,8 @@ const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.model
                   <span class="pn-mono id">{{ e.eventId }}</span>
                 </span>
                 <span class="text">{{ e.text || e.kind }}</span>
-                <span v-if="!mine(e) && served(e)" class="by pn-mono">
-                  {{ model(served(e)!) }}<PIcon :name="modelWhere(served(e)) === 'cloud' ? 'cloud' : 'server'" :size="11" />
+                <span v-if="!mine(e) && served(e)" class="by pn-mono" :title="PLACES[modelWhere(served(e))!].title">
+                  {{ model(served(e)!) }}<PIcon :name="PLACES[modelWhere(served(e))!].icon" :size="11" />
                 </span>
               </button>
             </li>

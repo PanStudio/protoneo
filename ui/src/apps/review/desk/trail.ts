@@ -4,7 +4,16 @@ import { modelWhere } from '../../../kernel/run/display'
 import { formatDuration, formatTokens } from '../../../kernel/ui/status'
 import type { Band } from './record'
 
-const PLACE_WORDS = { local: 'this machine', network: 'the local network', cloud: 'cloud' } as const
+type Place = NonNullable<ReturnType<typeof modelWhere>>
+
+/** Where a model ran, as the provenance line says it: the label, a tooltip and its icon. */
+export const PLACES: Readonly<Record<Place, { word: string; title: string; icon: string }>> = {
+  local: { word: 'This machine', title: 'Ran on this machine', icon: 'server' },
+  network: { word: 'Local network', title: 'Ran on another machine on your network', icon: 'network' },
+  cloud: { word: 'Cloud', title: 'Ran on a cloud model', icon: 'cloud' },
+}
+
+const PLACE_WORDS: Readonly<Record<Place, string>> = { local: 'this machine', network: 'the local network', cloud: 'cloud' }
 
 /** The places a stage's models ran, said in one phrase: "this machine and cloud". */
 function placesSaid(places: Set<ReturnType<typeof modelWhere>>): string {
