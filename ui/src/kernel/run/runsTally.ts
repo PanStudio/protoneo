@@ -15,7 +15,8 @@ export interface TallyState {
 }
 
 export const TALLY_STATES: readonly TallyState[] = [
-  { id: 'awaiting_human', label: 'Waiting on you', tone: 'you' },
+  // Runs paused on a turn you answer; "waiting on you" is the agenda's count.
+  { id: 'awaiting_human', label: 'Await your answer', tone: 'you' },
   { id: 'running', label: 'At work', tone: 'live' },
   { id: 'paused', label: 'Paused', tone: 'warn', quiet: true },
   { id: 'completed', label: 'Completed', tone: 'ok' },
