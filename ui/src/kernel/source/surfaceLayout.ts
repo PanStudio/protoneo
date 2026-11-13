@@ -13,7 +13,12 @@ export function useSurfaceLayout(root: Ref<HTMLElement | null>) {
   const layout = computed(() => layoutFor(width.value))
   let resize: ResizeObserver | null = null
   onMounted(() => {
-    if (!root.value || !('ResizeObserver' in window)) return
+    if (!root.value) return
+    // Measured before the first paint, so a phone never paints the wide layout
+    // and then jumps to its own when the observer first reports.
+    const now = root.value.getBoundingClientRect().width
+    if (now > 0) width.value = now
+    if (!('ResizeObserver' in window)) return
     resize = new ResizeObserver((entries) => {
       const next = entries[0]?.contentRect.width ?? 0
       if (next > 0) width.value = next
