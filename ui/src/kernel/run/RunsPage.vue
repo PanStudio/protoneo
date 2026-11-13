@@ -128,14 +128,14 @@ onMounted(() => {
           :class="['is-link', { wait: r.status === 'awaiting_human' }]"
           @click="router.push({ name: 'run', params: { runId: r.runId } })"
         >
-          <td data-label="Run">
+          <td data-label="Run" class="pn-cell-bare">
             <div class="t">
               <RouterLink :to="{ name: 'run', params: { runId: r.runId } }" @click.stop>{{ r.title || r.runId }}</RouterLink>
               <span class="pn-mono pn-faint id">{{ r.runId }}</span>
             </div>
           </td>
-          <td data-label="Application">{{ apps.all.find((a) => a.name === r.app)?.label ?? r.app }}</td>
-          <td data-label="State">
+          <td data-label="Application" class="pn-cell-meta">{{ apps.all.find((a) => a.name === r.app)?.label ?? r.app }}</td>
+          <td data-label="State" class="pn-cell-bare">
             <PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
             <span v-if="runWords(r.status, r.error, r.stopReason).detail" class="pn-mono pn-faint reason">
               {{ runWords(r.status, r.error, r.stopReason).detail }}
@@ -144,9 +144,9 @@ onMounted(() => {
               {{ completedDetail(r.stopReason) }}
             </span>
           </td>
-          <td data-label="Tokens" class="r pn-mono pn-num">{{ formatTokens(num(r.usage.total_tokens)) || '–' }}</td>
-          <td data-label="Duration" class="r pn-mono pn-num">{{ formatDuration(num(r.usage.wall_seconds)) || '–' }}</td>
-          <td data-label="Started" class="r pn-faint">{{ formatWhen(r.createdAt) }}</td>
+          <td data-label="Tokens" :class="['r pn-mono pn-num pn-cell-meta', { 'pn-cell-empty': !formatTokens(num(r.usage.total_tokens)) }]">{{ formatTokens(num(r.usage.total_tokens)) || '–' }}<span class="pn-stack-only"> tokens</span></td>
+          <td data-label="Duration" :class="['r pn-mono pn-num pn-cell-meta', { 'pn-cell-empty': !formatDuration(num(r.usage.wall_seconds)) }]">{{ formatDuration(num(r.usage.wall_seconds)) || '–' }}</td>
+          <td data-label="Started" class="r pn-faint pn-cell-meta">{{ formatWhen(r.createdAt) }}</td>
           <td class="r">
             <PButton v-if="r.status === 'paused'" size="sm" icon="play" @click.stop="resume(r.runId)">Resume run</PButton>
             <PButton

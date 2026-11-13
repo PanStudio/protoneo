@@ -664,6 +664,10 @@
     border-bottom: 0;
   }
 
+  .pn-table .pn-stack-only {
+    display: none;
+  }
+
   @media (max-width: 600px) {
     .pn-table--stack thead {
       position: absolute;
@@ -697,6 +701,45 @@
       font-family: var(--pn-font);
       font-size: var(--pn-label-size);
       font-weight: 600;
+      color: var(--pn-text-faint);
+    }
+
+    /* A stacked row reads as a title, its state, then one meta line:
+       bare cells drop their label, meta cells run on one line joined by dots,
+       and an empty cell or one marked empty takes no room. */
+    .pn-table--stack td:empty,
+    .pn-table--stack td.pn-cell-empty {
+      display: none;
+    }
+
+    .pn-table--stack td.pn-cell-bare::before,
+    .pn-table--stack td.pn-cell-meta::before {
+      content: none;
+    }
+
+    .pn-table--stack tr:has(> td.pn-cell-meta) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+    }
+
+    .pn-table--stack td.pn-cell-meta {
+      order: 1;
+      width: auto;
+      padding: 2px 0 0;
+      color: var(--pn-text-muted);
+    }
+
+    .pn-table--stack .pn-stack-only {
+      display: inline;
+      font-family: var(--pn-font);
+    }
+
+    .pn-table--stack td.pn-cell-meta ~ td.pn-cell-meta::before {
+      content: '·';
+      display: inline;
+      margin: 0 6px;
+      font: inherit;
       color: var(--pn-text-faint);
     }
   }

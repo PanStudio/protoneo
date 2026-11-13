@@ -43,13 +43,13 @@ onMounted(() => void store.load())
       </thead>
       <tbody>
         <tr v-for="r in store.runs" :key="r.runId" class="is-link" @click="router.push(`/decision/runs/${r.runId}`)">
-          <td data-label="Record">
+          <td data-label="Record" class="pn-cell-bare">
             <div class="t">
               <RouterLink :to="`/decision/runs/${r.runId}`" @click.stop>{{ r.title || r.runId }}</RouterLink>
               <span class="pn-mono pn-faint id">{{ r.runId }}</span>
             </div>
           </td>
-          <td data-label="State">
+          <td data-label="State" class="pn-cell-bare">
             <PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
             <span v-if="runWords(r.status, r.error, r.stopReason).detail" class="pn-mono pn-faint reason">
               {{ runWords(r.status, r.error, r.stopReason).detail }}
@@ -61,7 +61,7 @@ onMounted(() => void store.load())
               {{ stopReasonText(r.stopReason).replace(/^Completed\.\s*/, '') }}
             </span>
           </td>
-          <td data-label="Started" class="r pn-faint">{{ formatWhen(r.createdAt) }}</td>
+          <td data-label="Started" class="r pn-faint pn-cell-meta">{{ formatWhen(r.createdAt) }}</td>
         </tr>
       </tbody>
     </table>

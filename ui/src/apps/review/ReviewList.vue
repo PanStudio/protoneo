@@ -107,7 +107,7 @@ onMounted(load)
         </thead>
         <tbody>
           <tr v-for="j in rows" :key="j.jobId" class="is-link" @click="router.push({ name: 'review-job', params: { jobId: j.jobId } })">
-            <td data-label="Paper" class="title">
+            <td data-label="Paper" class="title pn-cell-bare">
               <RouterLink class="pn-source-title" :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink>
             </td>
             <td data-label="Panel decisions">
@@ -117,10 +117,10 @@ onMounted(load)
               </span>
               <span v-else class="pn-faint">No decisions yet</span>
             </td>
-            <td data-label="Program">{{ programName(j.programId) }}</td>
-            <td data-label="Role">{{ roleLabel(j.role) }}</td>
-            <td data-label="State"><PStatus :status="jobStatus(j).status" :label="jobStatus(j).label" /></td>
-            <td data-label="Started" class="r pn-faint">{{ formatWhen(j.createdAt) }}</td>
+            <td data-label="Program" class="pn-cell-meta">{{ programName(j.programId) }}</td>
+            <td data-label="Role" class="pn-cell-meta">{{ roleLabel(j.role) }}</td>
+            <td data-label="State" class="pn-cell-bare"><PStatus :status="jobStatus(j).status" :label="jobStatus(j).label" /></td>
+            <td data-label="Started" class="r pn-faint pn-cell-meta">{{ formatWhen(j.createdAt) }}</td>
           </tr>
         </tbody>
       </table>

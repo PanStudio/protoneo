@@ -51,24 +51,24 @@ onMounted(() => void sources.load())
       </thead>
       <tbody>
         <tr v-for="s in rows" :key="s.sourceId" class="is-link" @click="router.push({ name: 'source', params: { sourceId: s.sourceId } })">
-          <td data-label="Title">
+          <td data-label="Title" class="pn-cell-bare">
             <div class="t">
               <RouterLink class="pn-source-title" :to="{ name: 'source', params: { sourceId: s.sourceId } }" @click.stop>{{ s.title }}</RouterLink>
               <span v-if="s.error" class="err">{{ s.error }}</span>
             </div>
           </td>
-          <td data-label="Kind">{{ KIND[s.kind] ?? (s.kind || s.mime) }}</td>
-          <td data-label="Parser" class="pn-faint">{{ s.parser }}</td>
-          <td data-label="State">
+          <td data-label="Kind" class="pn-cell-meta">{{ KIND[s.kind] ?? (s.kind || s.mime) }}</td>
+          <td data-label="Parser" class="pn-faint pn-cell-meta">{{ s.parser }}</td>
+          <td data-label="State" class="pn-cell-bare">
             <PStatus :status="s.status" :label="s.status === 'failed' ? `Stopped: ${s.error || 'parse failed'}` : undefined" />
           </td>
-          <td data-label="Read" class="r">
+          <td data-label="Read" :class="['r pn-cell-meta', { 'pn-cell-empty': !progressOf(s.sourceId) }]">
             <span v-if="progressOf(s.sourceId)" class="read" :title="`${progressOf(s.sourceId)!.read.size} of ${progressOf(s.sourceId)!.pages} pages read in this browser`">
               <span class="pn-num">{{ Math.round(progressOf(s.sourceId)!.share * 100) }}%</span>
               <span class="meter" aria-hidden="true"><span :style="{ width: `${progressOf(s.sourceId)!.share * 100}%` }" /></span>
             </span>
           </td>
-          <td data-label="Added" class="r pn-faint">{{ formatWhen(s.createdAt) }}</td>
+          <td data-label="Added" class="r pn-faint pn-cell-meta">{{ formatWhen(s.createdAt) }}</td>
         </tr>
       </tbody>
     </table>

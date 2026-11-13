@@ -81,15 +81,15 @@ onMounted(() => {
         </template>
         <template #default="{ item: b }">
           <tr class="is-link" @click="router.push({ name: 'review-batch', params: { batchId: b.batchId } })">
-            <td data-label="Batch" class="title">
+            <td data-label="Batch" class="title pn-cell-bare">
               <RouterLink :to="{ name: 'review-batch', params: { batchId: b.batchId } }" @click.stop>{{ b.label }}</RouterLink>
               <span class="pn-mono pn-faint id">{{ b.batchId }}</span>
             </td>
-            <td data-label="Program">{{ programName(b.programId) }}</td>
-            <td data-label="Role">{{ roleLabel(b.role) }}</td>
-            <td data-label="Done" class="r pn-num">{{ b.counts.completed ?? 0 }} of {{ total(b) }}<span v-if="b.counts.failed" class="bad"> · {{ b.counts.failed }} failed</span></td>
-            <td data-label="State"><PProgress v-if="b.running" :label="state(b).label" :done="b.counts.completed ?? 0" :total="total(b)" /><PStatus v-else :status="state(b).status" :label="state(b).label" /></td>
-            <td data-label="Started" class="r pn-faint">{{ formatWhen(b.createdAt) }}</td>
+            <td data-label="Program" class="pn-cell-meta">{{ programName(b.programId) }}</td>
+            <td data-label="Role" class="pn-cell-meta">{{ roleLabel(b.role) }}</td>
+            <td data-label="Done" class="r pn-num pn-cell-meta">{{ b.counts.completed ?? 0 }} of {{ total(b) }}<span class="pn-stack-only"> done</span><span v-if="b.counts.failed" class="bad"> · {{ b.counts.failed }} failed</span></td>
+            <td data-label="State" class="pn-cell-bare"><PProgress v-if="b.running" :label="state(b).label" :done="b.counts.completed ?? 0" :total="total(b)" /><PStatus v-else :status="state(b).status" :label="state(b).label" /></td>
+            <td data-label="Started" class="r pn-faint pn-cell-meta">{{ formatWhen(b.createdAt) }}</td>
           </tr>
         </template>
       </PVirtualList>
