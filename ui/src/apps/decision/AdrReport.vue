@@ -16,6 +16,7 @@ import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import POwn from '../../kernel/ui/POwn.vue'
 import PProgress from '../../kernel/ui/PProgress.vue'
+import PScoreCell from '../../kernel/ui/PScoreCell.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import { formatWhen } from '../../kernel/ui/status'
 import AdrDecisions from './AdrDecisions.vue'
@@ -91,6 +92,17 @@ const lists = computed(() => {
   const ids = (key: string) => (Array.isArray(l[key]) ? (l[key] as { event_id?: string }[]).map((x) => x.event_id ?? '').filter(Boolean) : [])
   return { costs: ids('costs'), risks: ids('risks'), cruxes: (Array.isArray(l.cruxes) ? l.cruxes : []) as { criterion_id?: string; values?: Record<string, unknown> }[] }
 })
+/** A dispute's positions as camps: one value, the seats that hold it. */
+function camps(values: Record<string, unknown> | undefined): { value: string | boolean; who: string[] }[] {
+  const by = new Map<string, { value: string | boolean; who: string[] }>()
+  for (const [who, v] of Object.entries(values ?? {})) {
+    const value = typeof v === 'boolean' ? v : String(v)
+    const camp = by.get(String(v)) ?? { value, who: [] }
+    camp.who.push(props.roster.resolve(who) ?? who)
+    by.set(String(v), camp)
+  }
+  return [...by.values()].sort((a, b) => b.who.length - a.who.length)
+}
 function criterionTitle(cid: string | undefined): string {
   const d = ((report.value?.structured.decisions ?? {}) as Record<string, { title?: string }>)[cid ?? '']
   return d?.title ?? cid ?? ''
@@ -143,18 +155,23 @@ const rate = computed(() => {
             />
           </li>
         </ul>
-        <template v-if="sec.sectionId === 'costs' && lists.costs.length">
-          <h3>From the ledger</h3>
-          <template v-for="id in lists.costs" :key="id">
+        <div v-if="sec.sectionId === 'costs' && (lists.costs.length || lists.risks.length)" class="ledger pn-card">
+          <h3 class="pn-label">On the record, as the assessors put it</h3>
+          <template v-for="id in [...lists.costs, ...lists.risks]" :key="id">
             <EventCard v-if="event(id)" :entry="event(id)!" compact />
           </template>
+        </div>
+        <template v-if="sec.sectionId === 'open'">
+          <article v-for="(c, i) in lists.cruxes" :key="i" class="crux pn-card">
+            <h3><span class="diamond" aria-hidden="true" />{{ criterionTitle(c.criterion_id) }}</h3>
+            <div class="camps">
+              <div v-for="(camp, k) in camps(c.values)" :key="k" class="camp">
+                <PScoreCell :value="camp.value" size="sm" />
+                <span v-for="pid in camp.who" :key="pid" class="pn-who" :style="{ '--who': roster.color(pid) }">{{ roster.short(pid) }}</span>
+              </div>
+            </div>
+          </article>
         </template>
-        <ul v-if="sec.sectionId === 'open' && lists.cruxes.length" class="cruxes">
-          <li v-for="(c, i) in lists.cruxes" :key="i">
-            <b>{{ criterionTitle(c.criterion_id) }}</b>
-            <span v-for="(v, who) in c.values ?? {}" :key="who" class="pn-faint">{{ who }}: {{ v }}</span>
-          </li>
-        </ul>
       </section>
     </article>
     <p v-if="failure" class="pn-error" role="alert">{{ failure }}</p>
@@ -172,7 +189,7 @@ const rate = computed(() => {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-6);
-  max-width: 920px;
+  max-width: 960px;
 }
 
 .head {
@@ -180,6 +197,7 @@ const rate = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
+  margin-bottom: calc(-1 * var(--pn-space-3));
   font-size: var(--pn-text-xs);
 }
 
@@ -197,13 +215,7 @@ const rate = computed(() => {
   font-size: var(--pn-text-lg);
 }
 
-.sec h3 {
-  font-size: var(--pn-text-xs);
-  color: var(--pn-text-muted);
-}
-
-.quotes,
-.cruxes {
+.quotes {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -213,11 +225,57 @@ const rate = computed(() => {
   font-size: var(--pn-text-xs);
 }
 
-.cruxes li {
+.ledger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-3);
+  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-4);
+}
+
+/* The crux card: a signal edge, the words in ink. */
+.crux {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px var(--pn-space-4) 14px calc(var(--pn-space-4) + 3px);
+  overflow: hidden;
+}
+
+.crux::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--pn-signal);
+}
+
+.crux h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--pn-text-md);
+  font-weight: 550;
+}
+
+.diamond {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  rotate: 45deg;
+  background: var(--pn-signal);
+}
+
+.camps {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  padding-left: var(--pn-space-3);
-  border-left: 3px solid var(--pn-signal);
+  gap: 8px 24px;
+}
+
+.camp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--pn-text-sm);
 }
 </style>

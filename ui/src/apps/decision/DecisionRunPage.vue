@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { provideRecord } from '../../kernel/record/context'
 import type { CitationSelection, LedgerCitation } from '../../kernel/run/adapters'
-import { roster as makeRoster } from '../../kernel/run/display'
+import { roster as makeRoster, runWords } from '../../kernel/run/display'
 import RunConsole from '../../kernel/run/RunConsole.vue'
 import { useRunStore, type RunStore } from '../../kernel/stores/run'
 import PButton from '../../kernel/ui/PButton.vue'
@@ -34,14 +34,7 @@ const labels = computed(() => optionLabels(s.value.run?.meta ?? {}))
 const people = computed(() => makeRoster(s.value.participants))
 const eventsById = computed(() => Object.fromEntries(s.value.ledger.map((e) => [e.eventId, e])))
 const finished = computed(() => s.value.runStatus === 'completed')
-const peopleStatusLabel = computed(() => {
-  const st = s.value.runStatus
-  if (st === 'awaiting_human') return 'Waiting for you'
-  if (st === 'paused') return 'Paused by you'
-  if (st === 'failed') return `Stopped: ${s.value.run?.error || 'failed'}`
-  if (st === 'cancelled') return 'Stopped: cancelled by you'
-  return undefined
-})
+const words = computed(() => runWords(s.value.runStatus, s.value.run?.error, s.value.run?.stopReason))
 const tab = ref(finished.value ? 'record' : 'deliberation')
 const tabs = computed(() => [
   { id: 'deliberation', label: 'Deliberation' },
@@ -69,8 +62,8 @@ provideRecord({
 <template>
   <PPage :crumbs="[{ label: 'Decisions', to: '/decision' }]" :title="s.run?.title || runId" wide>
     <template #meta>
-      <PStatus :status="s.runStatus" :label="peopleStatusLabel" />
-      <span v-for="(label, id) in labels" :key="id" class="opt"><b class="pn-mono">{{ id }}</b> {{ label }}</span>
+      <PStatus :status="s.runStatus" :label="words.label" />
+      <span v-for="(label, id) in labels" :key="id" class="opt"><b>{{ id }}</b>{{ label }}</span>
       <span class="pn-mono pn-faint">{{ runId }}</span>
     </template>
     <template #actions>
@@ -89,7 +82,21 @@ provideRecord({
   font-size: var(--pn-text-xs);
 }
 
+.opt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 .opt b {
-  margin-right: 2px;
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--pn-border-control);
+  border-radius: var(--pn-radius-sm);
+  background: var(--pn-surface);
+  color: var(--pn-text);
+  font-weight: 600;
+  text-align: center;
 }
 </style>

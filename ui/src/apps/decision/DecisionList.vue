@@ -2,35 +2,19 @@
 // Decision runs on this server, newest first, and the programs a new one can use.
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import type { RunInfo } from '../../kernel/run/adapters'
-import { stopReasonText } from '../../kernel/run/display'
+import { runWords, seriesColor, stopReasonText } from '../../kernel/run/display'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
 import { formatWhen } from '../../kernel/ui/status'
-import { optionLabels } from './api'
 import { useDecisionStore } from './store'
 
 const store = useDecisionStore()
 const router = useRouter()
 onMounted(() => void store.load())
 
-function options(meta: Record<string, unknown>): string {
-  return Object.keys(optionLabels(meta)).join(' · ')
-}
-
-function peopleStatus(r: RunInfo): string | undefined {
-  if (r.status === 'awaiting_human') return 'Waiting for you'
-  if (r.status === 'paused') return 'Paused by you'
-  if (r.status === 'failed') {
-    const why = r.error || (r.stopReason ? stopReasonText(r.stopReason) : '') || 'failed'
-    return `Stopped: ${why.replace(/\.$/, '')}`
-  }
-  if (r.status === 'cancelled') return 'Stopped: cancelled by you'
-  return undefined
-}
 </script>
 
 <template>
@@ -53,7 +37,6 @@ function peopleStatus(r: RunInfo): string | undefined {
       <thead>
         <tr>
           <th scope="col">Record</th>
-          <th scope="col">Options</th>
           <th scope="col">State</th>
           <th scope="col" class="r">Started</th>
         </tr>
@@ -66,9 +49,11 @@ function peopleStatus(r: RunInfo): string | undefined {
               <span class="pn-mono pn-faint id">{{ r.runId }}</span>
             </div>
           </td>
-          <td data-label="Options" class="pn-mono">{{ options(r.meta) || '–' }}</td>
           <td data-label="State">
-            <PStatus :status="r.status" :label="peopleStatus(r)" />
+            <PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
+            <span v-if="runWords(r.status, r.error, r.stopReason).detail" class="pn-mono pn-faint reason">
+              {{ runWords(r.status, r.error, r.stopReason).detail }}
+            </span>
             <span
               v-if="r.status === 'completed' && r.stopReason && stopReasonText(r.stopReason) !== 'Completed.'"
               class="pn-faint reason"
@@ -89,12 +74,26 @@ function peopleStatus(r: RunInfo): string | undefined {
         </div>
       </div>
       <article v-for="p in store.programs" :key="p.programId" class="prog pn-card">
-        <h3>{{ p.name }} <span class="pn-mono pn-faint">{{ p.programId }}</span></h3>
-        <p class="pn-muted">{{ p.description }}</p>
-        <p class="pn-faint seats pn-num">
-          {{ p.assessors.map((a) => a.displayRole).join(', ') }}, one advocate per option, {{ p.adjudicator?.displayRole ?? 'a judge' }} ·
-          {{ p.rounds }} {{ p.rounds === 1 ? 'round' : 'rounds' }} of argument
-        </p>
+        <div class="about">
+          <h3>{{ p.name }} <span class="pn-mono pn-faint">{{ p.programId }}</span></h3>
+          <p class="pn-muted">{{ p.description }}</p>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Assessors</dt>
+            <dd>
+              <span v-for="(a, i) in p.assessors" :key="a.roleId" class="pn-who" :style="{ '--who': seriesColor(i) }">{{ a.displayRole }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Advocates</dt>
+            <dd>One for each option</dd>
+          </div>
+          <div>
+            <dt>Decides</dt>
+            <dd>{{ p.adjudicator?.displayRole ?? 'A judge' }}, after {{ p.rounds }} {{ p.rounds === 1 ? 'round' : 'rounds' }} of argument</dd>
+          </div>
+        </dl>
       </article>
     </section>
   </PPage>
@@ -121,6 +120,7 @@ function peopleStatus(r: RunInfo): string | undefined {
 
 .reason {
   display: block;
+  margin-top: 2px;
   max-width: 320px;
 }
 
@@ -139,8 +139,8 @@ function peopleStatus(r: RunInfo): string | undefined {
 .prog {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-1);
-  padding: var(--pn-space-4);
+  gap: var(--pn-space-3);
+  padding: var(--pn-space-4) var(--pn-space-5);
 }
 
 .prog h3 {
@@ -152,8 +152,31 @@ function peopleStatus(r: RunInfo): string | undefined {
   letter-spacing: -0.01em;
 }
 
-.prog p {
+.about p {
+  margin-top: 2px;
   font-size: var(--pn-text-sm);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pn-space-3) var(--pn-space-6);
+  margin: 0;
+  padding-top: var(--pn-space-3);
+  border-top: 1px solid var(--pn-border);
+  font-size: var(--pn-text-sm);
+}
+
+.facts dt {
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-faint);
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 2px 0 0;
 }
 
 @media (max-width: 600px) {
