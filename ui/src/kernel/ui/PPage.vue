@@ -268,5 +268,9 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
   .strip {
     padding-left: var(--pn-space-3);
   }
+
+  .strip .rail {
+    display: none;
+  }
 }
 </style>

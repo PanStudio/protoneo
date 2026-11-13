@@ -53,7 +53,7 @@ onMounted(() => void sources.load())
         <tr v-for="s in rows" :key="s.sourceId" class="is-link" @click="router.push({ name: 'source', params: { sourceId: s.sourceId } })">
           <td data-label="Title">
             <div class="t">
-              <RouterLink :to="{ name: 'source', params: { sourceId: s.sourceId } }" @click.stop>{{ s.title }}</RouterLink>
+              <RouterLink class="pn-source-title" :to="{ name: 'source', params: { sourceId: s.sourceId } }" @click.stop>{{ s.title }}</RouterLink>
               <span v-if="s.error" class="err">{{ s.error }}</span>
             </div>
           </td>
@@ -91,6 +91,7 @@ onMounted(() => void sources.load())
 }
 
 .t a {
+  font-size: calc(var(--pn-text-md) * 1.04);
   color: var(--pn-text);
   font-weight: 500;
   overflow-wrap: anywhere;

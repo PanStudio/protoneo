@@ -242,16 +242,20 @@ onBeforeUnmount(() => {
 /* A phone keeps its height for the document on every tab. */
 @media (max-width: 700px) {
   :deep(> .head) {
-    padding-block: var(--pn-space-2);
+    padding-block: var(--pn-space-2) 0;
     gap: var(--pn-space-1);
   }
 
   :deep(> .head .row) {
     flex-wrap: wrap;
-    gap: var(--pn-space-1);
+    gap: var(--pn-space-2);
   }
 
   :deep(> .head .titles) {
+    flex: 1 1 0;
+  }
+
+  :deep(> .head .actions) {
     flex-basis: 100%;
   }
 
