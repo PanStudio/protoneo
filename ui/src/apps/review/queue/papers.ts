@@ -2,6 +2,7 @@ import type { LedgerSnapshot, RunInfo } from '../../../kernel/run/adapters'
 import type { Job } from '../api'
 import type { Worksheet } from '../worksheet/api'
 import { formatWhen } from '../../../kernel/ui/status'
+import { quietCaps } from '../../../kernel/record/label'
 import { contested, headline, spreadText, stageStatus, type QueueItem, type Stage } from './format'
 
 export interface PaperRow extends QueueItem {
@@ -157,7 +158,7 @@ export function paperGlance(item: PaperRow, now: Date = new Date()): string {
   if (item.stage === 'failed') lead = item.error ? `Stopped: ${item.error}` : 'Stopped'
   else if (d && d.value !== null && d.value !== undefined) {
     // A venue's scale label runs on after a colon ("2. Weak reject: I have concerns..."); its name is enough here.
-    const reading = d.label?.split(':')[0]?.trim() || (typeof d.value === 'number' && d.scale_max !== null ? `${d.value} of ${d.scale_max}` : String(d.value))
+    const reading = quietCaps(d.label?.split(':')[0]?.trim() ?? '') || (typeof d.value === 'number' && d.scale_max !== null ? `${d.value} of ${d.scale_max}` : String(d.value))
     lead = `Panel ${d.decided ? 'settled on' : 'leans'} ${reading} for ${d.title}${contested(d) ? `, seats ${spreadText(d)} apart` : ''}`
   } else lead = stageSummary(item).split(' · ').pop()!
   const when = formatWhen(item.updated_at, now).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())

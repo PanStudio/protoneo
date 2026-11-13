@@ -106,7 +106,7 @@ watch(() => props.focus, (f) => f && (selected.value = f))
   min-height: var(--pn-control-height-sm);
   padding: 0 10px;
   border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-pill);
+  border-radius: var(--pn-radius-sm);
   background: none;
   color: var(--pn-text-faint);
   font: 500 var(--pn-text-xs) var(--pn-font);

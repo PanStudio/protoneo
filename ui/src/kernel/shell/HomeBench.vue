@@ -35,7 +35,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <aside class="bench" aria-labelledby="bench-h">
+  <aside class="bench pn-note" aria-labelledby="bench-h">
     <h2 id="bench-h" class="lane"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />In the background</h2>
 
     <PSkeleton v-if="waiting.status !== 'ready' && !active.length" :lines="3" />
@@ -72,19 +72,15 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* A note in the sheet's margin, not a card on it: no ground of its own, set off
-   from your lane by a double pencil rule, its heading in the editor's italic,
-   the runs that stopped keyed like footnotes. */
+/* A note in the sheet's margin (.pn-note), not a card on it: the runs that
+   stopped are keyed like footnotes. */
 .bench {
-  --note-gutter: var(--pn-space-5);
-
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-5);
   min-width: 0;
-  padding: 2px 0 var(--pn-space-2) var(--note-gutter);
-  border-inline-start: 3px double var(--pn-pencil-line);
+  padding-block: 2px var(--pn-space-2);
 }
 
 .lane {

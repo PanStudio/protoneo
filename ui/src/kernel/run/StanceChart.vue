@@ -5,7 +5,7 @@
 // renders the SVG.
 import { curveStepAfter, line, scaleLinear } from 'd3'
 import { computed } from 'vue'
-import { fullLabel, shortLabel } from '../record/label'
+import { fullLabel, quietCaps, shortLabel } from '../record/label'
 import { formatValue } from './adapters'
 import type { Roster } from './display'
 import type { CriterionTrajectory, StancePoint } from './stances'
@@ -55,7 +55,7 @@ const keyAfter = computed(() => {
 })
 
 // "1. Strong reject" next to its own "1" reads twice; the key shows the words.
-const levelWords = (label: string) => shortLabel(label).replace(/^\s*\d+\s*[.):-]\s*/, '')
+const levelWords = (label: string) => quietCaps(shortLabel(label).replace(/^\s*\d+\s*[.):-]\s*/, ''))
 
 function left(t: CriterionTrajectory): number {
   if (keyed(t)) return NUMERIC_LEFT

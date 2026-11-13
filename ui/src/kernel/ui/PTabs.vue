@@ -151,7 +151,7 @@ onBeforeUnmount(() => observer?.disconnect())
 .count {
   min-width: 20px;
   padding: 0 5px;
-  border-radius: var(--pn-radius-pill);
+  border-radius: var(--pn-radius-sm);
   background: var(--pn-surface-muted);
   font-family: var(--pn-font-mono);
   font-size: 12px;

@@ -82,8 +82,7 @@ thead th {
   padding-block: 10px;
   font-size: var(--pn-label-size);
   font-weight: 550;
-  font-stretch: 92%;
-  letter-spacing: 0.012em;
+  letter-spacing: 0.005em;
   color: var(--pn-text-faint);
 }
 

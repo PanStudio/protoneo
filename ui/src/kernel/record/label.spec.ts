@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { besideCell, fullLabel, labelBody, shortLabel } from './label'
+import { besideCell, fullLabel, labelBody, quietCaps, shortLabel } from './label'
 
 describe('scale label heads', () => {
   it('keeps the head before the first colon', () => {
@@ -18,5 +18,12 @@ describe('scale label heads', () => {
     expect(besideCell('2023 results', 2023)).toBe('2023 results')
     expect(labelBody('4. WEAK ACCEPT: New insights: minor revision.')).toBe('New insights: minor revision.')
     expect(labelBody('Accept')).toBe('')
+  })
+
+  it('sets a label in capitals in sentence case and leaves mixed case alone', () => {
+    expect(quietCaps('4. WEAK ACCEPT')).toBe('4. Weak accept')
+    expect(quietCaps('STRONG REJECT')).toBe('Strong reject')
+    expect(quietCaps('Uses MPI well')).toBe('Uses MPI well')
+    expect(quietCaps('3')).toBe('3')
   })
 })

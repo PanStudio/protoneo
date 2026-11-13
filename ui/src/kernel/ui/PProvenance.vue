@@ -75,7 +75,7 @@ const short = computed(() => props.model?.split('/').pop() ?? null)
   gap: 3px;
   padding: 0 6px;
   border: 1px dashed var(--pn-pencil-line);
-  border-radius: var(--pn-radius-pill);
+  border-radius: var(--pn-radius-sm);
 }
 
 .cost,

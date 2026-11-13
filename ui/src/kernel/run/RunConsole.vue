@@ -214,7 +214,7 @@ function selectEvent(eventId: string): void {
           />
         </div>
 
-        <aside class="side" tabindex="0" aria-label="Positions and disagreements">
+        <aside class="side pn-note" tabindex="0" aria-label="Positions and disagreements">
           <StanceChart :trajectories="s.trajectories" :roster="people" :max-seq="maxLedgerSeq" :phases="phases" />
           <CruxList
             :snapshot="s.snapshot"

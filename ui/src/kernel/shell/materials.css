@@ -102,6 +102,26 @@
       var(--pn-shadow-control);
   }
 
+  /* A note in the margin: what the machines did, written beside your work rather
+     than boxed on it. No ground of its own; a double pencil rule sets it off, and
+     its heads are in the editor's italic (.pn-note-head). Run panels inside lose
+     their card (run.css). */
+  .pn-note {
+    --note-gutter: var(--pn-space-5);
+
+    padding-left: var(--note-gutter);
+    border-inline-start: 3px double var(--pn-pencil-line);
+  }
+
+  .pn-note-head {
+    font-family: var(--pn-font-display);
+    font-size: var(--pn-text-md);
+    font-style: italic;
+    font-weight: 460;
+    line-height: 1.25;
+    color: var(--pn-text-muted);
+  }
+
   /* Paper: the input, a page lying on the desk. */
   .pn-paper {
     /* The page stays white in a dark room, so the tokens inside it read as light. */

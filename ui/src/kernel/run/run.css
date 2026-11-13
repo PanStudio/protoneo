@@ -17,9 +17,31 @@
     font-family: var(--pn-font);
     font-size: var(--pn-label-size);
     font-weight: 550;
-    font-stretch: 92%;
-    letter-spacing: 0.012em;
+    letter-spacing: 0.005em;
     color: var(--pn-text-faint);
+  }
+
+  /* Panels written in a margin note (.pn-note) are part of the note, not cards on it. */
+  .pn-note .pn-panel {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .pn-note .pn-panel + .pn-panel {
+    padding-top: var(--pn-space-4);
+    border-top: 1px solid var(--pn-border);
+  }
+
+  .pn-note .pn-panel > :is(h2, header h2) {
+    font-family: var(--pn-font-display);
+    font-size: var(--pn-text-md);
+    font-style: italic;
+    font-weight: 460;
+    line-height: 1.25;
+    letter-spacing: 0;
+    color: var(--pn-text-muted);
   }
 
   .pn-muted {
@@ -37,7 +59,7 @@
     align-items: center;
     gap: var(--pn-space-1);
     padding: 0 6px;
-    border-radius: var(--pn-radius-pill);
+    border-radius: var(--pn-radius-sm);
     font-size: 12.5px;
     font-weight: 500;
     line-height: 20px;
