@@ -19,7 +19,9 @@ export function stripCells(pages: number, read: ReadonlySet<number>, max = 32): 
 
 <script setup lang="ts">
 // Where the reader stands with a source (spec 09, paper): its pages side by
-// side, the ones read filled in graphite. The label says it in words.
+// side, the ones read filled in graphite. Unread pages are a faint wash, never
+// an outline: a row of outlined boxes reads as missing glyphs. The label says
+// it in words.
 import { computed } from 'vue'
 
 const props = withDefaults(
@@ -55,11 +57,10 @@ const cells = computed(() => stripCells(props.pages, props.read instanceof Set ?
   min-width: 2px;
   height: 12px;
   border-radius: 1px;
-  box-shadow: inset 0 0 0 1px var(--pn-border-strong);
+  background: color-mix(in oklab, var(--pn-graphite) 22%, transparent);
 }
 
 .cell.on {
-  background: var(--pn-text-muted);
-  box-shadow: none;
+  background: var(--pn-graphite);
 }
 </style>
