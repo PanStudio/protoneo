@@ -23,7 +23,7 @@ import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
 import RoomTabs, { type RoomTab } from './RoomTabs.vue'
 import RoomTools from './RoomTools.vue'
-import { noteMarks, NOTES_LAYER, notesLayerOn, readingPlace, roomGroups, saveNotesLayer, stepHeading, stepMarked, stepObject } from './room'
+import { noteMarks, NOTES_LAYER, notesLayerOn, readingPlace, roomGroups, saveNotesLayer, spanPlace, stepHeading, stepMarked, stepObject } from './room'
 import { useGround } from './ground'
 import type { DefinitionAid } from './types'
 
@@ -118,7 +118,7 @@ const order = computed(() => new Map(store.value.spans.map((s, i) => [s.spanId, 
 const pageOf = (spanId: string) => spanById.value.get(spanId)?.locator.page ?? null
 const spanInfo = (id: string, s = spanById.value.get(id)) => (s ? { page: s.locator.page, label: `s:${String(s.seq).padStart(3, '0')}` } : null)
 /** Where a note sits, in the words its card shows: the page, or the span's own label where there are no pages. */
-const placeOf = (id: string, s = spanInfo(id)) => (s ? (s.page === null ? s.label : `p. ${s.page}`) : null)
+const placeOf = (id: string) => spanPlace(spanById.value.get(id))
 
 // Three kinds of work, in their materials: the source's own tools, the app's machines, your notes.
 const groups = computed(() =>

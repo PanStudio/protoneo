@@ -9,7 +9,6 @@ import { useRouter } from 'vue-router'
 import { provideRecord } from '../../../kernel/record/context'
 import type { LedgerCitation } from '../../../kernel/run/adapters'
 import { roster } from '../../../kernel/run/display'
-import SourceViewer from '../../../kernel/source/SourceViewer.vue'
 import type { RunStore } from '../../../kernel/stores/run'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
@@ -17,6 +16,7 @@ import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import type { Job } from '../api'
 import PaperSplit from '../desk/PaperSplit.vue'
+import SidePaper from '../desk/SidePaper.vue'
 import type { Answer, Worksheet } from './api'
 import { provideReview } from './context'
 import { reviewChecks, type Hint } from './checks'
@@ -199,10 +199,7 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
         </div>
       </template>
       <template #right>
-        <div class="source" :class="{ open: paperOpen }">
-          <button type="button" class="back" @click="paperOpen = false">Back to the form</button>
-          <SourceViewer v-if="sourceId" :source-id="sourceId" :focus-span-id="focusSpan" :rail="false" @span-click="focusSpan = $event" />
-        </div>
+        <SidePaper v-if="sourceId" v-model:focus="focusSpan" :source-id="sourceId" :open="paperOpen" :run-id="job.runId" @close="paperOpen = false" @note="origin = null" />
       </template>
     </PaperSplit>
     <PConnector :container="container" :from="origin" :to-selector="focusSpan ? `.focused[data-span-id='${focusSpan}']` : null" />
@@ -241,49 +238,9 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
   counter-reset: field;
 }
 
-.back {
-  display: none;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  width: calc(100% + 2 * var(--pn-space-4));
-  margin-inline: calc(-1 * var(--pn-space-4));
-  min-height: 44px;
-  padding: 0 var(--pn-space-4);
-  border: 0;
-  border-bottom: 1px solid var(--pn-border);
-  background: var(--pn-surface);
-  color: var(--pn-accent);
-  font: 500 var(--pn-text-sm) var(--pn-font);
-  text-align: left;
-  cursor: pointer;
-}
-
-.source {
-  min-height: 100%;
-  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-5);
-  background: var(--pn-well);
-}
-
 @media (max-width: 960px) {
   .ws {
     flex: none;
-  }
-
-  .source:not(.open) {
-    display: none;
-  }
-
-  .source.open {
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-    overflow: auto;
-    padding-top: 0;
-  }
-
-  .source.open .back {
-    display: block;
   }
 
   .doc {
