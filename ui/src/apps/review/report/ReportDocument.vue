@@ -107,6 +107,7 @@ defineExpose({ startEdit })
         <PStatus v-if="writing" :status="report.status" />
       </div>
       <span class="acts">
+        <slot name="acts" />
         <template v-if="!editing">
           <PButton size="sm" icon="edit" @click="startEdit">Edit</PButton>
           <PMenu label="Export" icon="export" variant="primary">
