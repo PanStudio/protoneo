@@ -40,18 +40,28 @@ def _lookup(structured: Mapping[str, Any], field: str) -> Any:
         return None
 
 
+def _label(criterion_id: str, value: Any, spec: RunSpec) -> str | None:
+    try:
+        return spec.criterion(criterion_id).scale.label_for(value)
+    except (NotFound, ValueError):
+        return None
+
+
 def _decision_text(item: Mapping[str, Any], spec: RunSpec) -> str:
     value = item.get("value")
     if value is None:
         return "no decision" if item.get("status") == "no_decision" else "unresolved"
-    label = None
-    try:
-        label = spec.criterion(str(item.get("criterion_id"))).scale.label_for(value)
-    except (NotFound, ValueError):
-        label = None
+    label = _label(str(item.get("criterion_id")), value, spec)
     if isinstance(value, bool) and label:
         return label
     return f"{value} ({label})" if label and label != str(value) else str(value)
+
+
+def _stance_text(criterion_id: str, value: Any, spec: RunSpec) -> str:
+    """A seat's value as the form words it when it is yes/no; graded values stay numbers."""
+    if isinstance(value, bool):
+        return _label(criterion_id, value, spec) or str(value)
+    return str(value)
 
 
 def _decision_row(
@@ -70,7 +80,10 @@ def _decision_row(
         dist = _lookup(report.structured, dist_binding.field)
         labels = role_labels(spec)
         if isinstance(dist, Mapping):
-            dist_text = ", ".join(f"{labels.get(p, p)}: {v}" for p, v in dist.items()) or "none"
+            dist_text = ", ".join(
+                f"{labels.get(p, p)}: {_stance_text(b.ref, v, spec)}" for p, v in dist.items()
+            )
+            dist_text = dist_text or "none"
         if _is_edited(dist_binding.field, report.protected_fields):
             dist_text += " (edited)"
     if _is_edited(b.field, report.protected_fields):

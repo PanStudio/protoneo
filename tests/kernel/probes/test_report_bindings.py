@@ -60,6 +60,7 @@ TEMPLATE = ReportTemplate(
         FieldBinding(field="decisions.overall", source="decision", ref="overall"),
         FieldBinding(field="decisions.artifact", source="decision", ref="artifact"),
         FieldBinding(field="distributions.overall", source="distribution", ref="overall"),
+        FieldBinding(field="distributions.artifact", source="distribution", ref="artifact"),
         FieldBinding(field="metrics.changes", source="metric", ref="total_changes"),
         FieldBinding(field="weaknesses", source="event_list", ref="claims:tag=weakness"),
     ],
@@ -151,7 +152,7 @@ async def seed_run(store: Store, source_id: str) -> None:
             criterion_id="artifact",
             value=True,
             verification="not_applicable",
-            ext={"method": "majority"},
+            ext={"method": "majority", "distribution": {"a": True, "b": False}},
         ),  # fmt: skip
     ]
     run = RunRow(run_id=RUN, app="test_app", spec=spec.model_dump(mode="json"),
@@ -191,7 +192,10 @@ async def test_structured_fields_come_from_the_ledger_not_the_writer(env: Env) -
     assert summary.verification == "partially_verified"
     assert "| Overall | 2 (weak) | median | Technical: 2, Skeptic: 3 |" in report.body
     assert report.structured["decisions"]["artifact"]["label"] == "Yes (reports measurements)"
-    assert "| Artifact | Yes (reports measurements) | majority |" in report.body
+    assert (
+        "| Artifact | Yes (reports measurements) | majority "
+        "| Technical: Yes (reports measurements), Skeptic: No (no measurements) |"
+    ) in report.body
     assert "5/5" not in report.body.split("## Summary")[0]
     assert "**Unverified citations**" in report.body and "the cache never fails" in report.body
     assert "Machine-generated and advisory." in report.body
