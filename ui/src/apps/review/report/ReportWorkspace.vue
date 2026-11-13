@@ -57,11 +57,15 @@ const anchors = computed<Anchor[]>(() =>
   ),
 )
 
+const viewer = ref<InstanceType<typeof SourceViewer> | null>(null)
 function openCitation(c: LedgerCitation, from?: HTMLElement | null): void {
   if (!c.spanId) return
+  // The same citation again changes nothing the viewer watches, so ask it directly.
+  const again = focusSpan.value === c.spanId && sourceOf(c.spanId) === activeSource.value
   activeSource.value = sourceOf(c.spanId)
   focusSpan.value = c.spanId
   origin.value = from ?? null
+  if (again) void viewer.value?.reveal(c.spanId)
 }
 
 provideRecord({
@@ -110,7 +114,7 @@ watch(
           <div v-if="sourceIds.length > 1" class="stabs">
             <button v-for="id in sourceIds" :key="id" type="button" :class="{ on: id === activeSource }" @click="activeSource = id">{{ id }}</button>
           </div>
-          <SourceViewer v-if="activeSource" :source-id="activeSource" :anchors="anchors" :focus-span-id="focusSpan" :rail="false" @span-click="focusSpan = $event" />
+          <SourceViewer v-if="activeSource" ref="viewer" :source-id="activeSource" :anchors="anchors" :focus-span-id="focusSpan" :rail="false" @span-click="focusSpan = $event" />
         </div>
       </template>
     </PaperSplit>

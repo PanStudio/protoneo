@@ -106,6 +106,8 @@ watch(
     void reveal(id)
   },
 )
+// For a second click on the span already in focus, which changes no prop.
+defineExpose({ reveal })
 onBeforeUnmount(() => {
   observer?.disconnect()
   void doc?.destroy()
