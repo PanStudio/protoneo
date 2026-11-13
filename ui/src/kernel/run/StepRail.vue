@@ -115,37 +115,46 @@ const TURN_KINDS: Record<string, string> = {
 .rail {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
+  gap: var(--pn-space-3);
 }
 
 .step {
-  padding-bottom: var(--pn-space-2);
-  border-bottom: 1px solid var(--pn-border);
+  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-2);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
 }
 
 .step-bar {
   display: block;
-  height: 6px;
-  margin-bottom: var(--pn-space-1);
-  border: 1px solid var(--pn-border-strong);
-  background-color: var(--pn-surface);
+  height: 4px;
+  margin-bottom: var(--pn-space-2);
+  border-radius: 2px;
+  background-color: var(--pn-border);
 }
 
 .is-done .step-bar {
-  border-color: var(--pn-text);
-  background: var(--pn-text);
+  background: var(--pn-text-faint);
 }
 
 .is-running .step-bar {
-  border-color: var(--pn-own-panel);
+  height: 6px;
+  margin-top: -1px;
+  margin-bottom: calc(var(--pn-space-2) - 1px);
+  background-color: transparent;
+  outline: 1px solid var(--pn-own-panel);
+  outline-offset: -1px;
 }
 
 .is-waiting .step-bar {
-  border: 2px solid var(--pn-text);
+  background: var(--pn-own-you);
+}
+
+.is-waiting.step {
+  border-color: var(--pn-text);
 }
 
 .is-failed .step-bar {
-  border-color: var(--pn-danger);
   background: var(--pn-danger);
 }
 
@@ -157,9 +166,10 @@ const TURN_KINDS: Record<string, string> = {
 }
 
 .owner {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   flex: none;
+  border-radius: 1px;
   background: var(--pn-hatch);
 }
 
@@ -188,8 +198,9 @@ const TURN_KINDS: Record<string, string> = {
   gap: 7px;
   width: 100%;
   min-height: var(--pn-control-height-sm);
-  padding: 4px 6px 4px 14px;
+  padding: 4px 8px 4px 12px;
   border: 0;
+  border-radius: var(--pn-radius);
   background: none;
   font: inherit;
   text-align: left;
@@ -203,7 +214,7 @@ const TURN_KINDS: Record<string, string> = {
 }
 
 .turn.on {
-  box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you);
+  box-shadow: inset 2px 0 0 var(--pn-own-you);
 }
 
 .dot {
@@ -251,7 +262,9 @@ const TURN_KINDS: Record<string, string> = {
 .bar {
   display: flex;
   gap: 2px;
-  height: 6px;
+  height: 5px;
+  border-radius: 2px;
+  overflow: hidden;
 }
 
 .v {

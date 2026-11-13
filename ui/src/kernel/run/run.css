@@ -1,10 +1,10 @@
-/* Shared run console primitives (v2 Three Inks) inside the apps cascade layer. */
+/* Shared run console primitives inside the apps cascade layer. */
 @layer apps {
   .pn-panel {
     container-type: inline-size;
     background: var(--pn-surface);
     border: 1px solid var(--pn-border);
-    border-radius: var(--pn-radius);
+    border-radius: var(--pn-radius-md);
     padding: var(--pn-space-4);
     display: flex;
     flex-direction: column;
@@ -16,8 +16,9 @@
   .pn-panel > header h2 {
     font-family: var(--pn-font);
     font-size: var(--pn-label-size);
-    font-weight: 600;
-    letter-spacing: 0.01em;
+    font-weight: 550;
+    font-stretch: 92%;
+    letter-spacing: 0.012em;
     color: var(--pn-text-faint);
   }
 
@@ -37,36 +38,32 @@
     gap: var(--pn-space-1);
     padding: 0 6px;
     border-radius: var(--pn-radius-pill);
-    font-size: var(--pn-text-xs);
+    font-size: 12.5px;
     font-weight: 500;
     line-height: 20px;
     white-space: nowrap;
-    border: 1px solid var(--pn-border);
+    border: 1px solid transparent;
     background: var(--pn-surface-muted);
     color: var(--pn-text-muted);
   }
 
   .pn-badge[data-tone='ok'] {
     color: var(--pn-ok);
-    border-color: var(--pn-ok);
     background: var(--pn-ok-soft);
   }
 
   .pn-badge[data-tone='warn'] {
     color: var(--pn-warn);
-    border-color: var(--pn-warn);
     background: var(--pn-warn-soft);
   }
 
   .pn-badge[data-tone='danger'] {
     color: var(--pn-danger);
-    border-color: var(--pn-danger);
     background: var(--pn-danger-soft);
   }
 
   .pn-badge[data-tone='accent'] {
     color: var(--pn-accent);
-    border-color: var(--pn-accent);
     background: var(--pn-accent-soft);
   }
 
@@ -74,9 +71,11 @@
     font: inherit;
     min-height: var(--pn-control-height-sm);
     padding: 4px var(--pn-space-3);
-    border: 1px solid var(--pn-border-strong);
+    border: 1px solid var(--pn-border-control);
     border-radius: var(--pn-radius);
     background: var(--pn-surface);
+    font-size: var(--pn-text-sm);
+    font-weight: 500;
     color: var(--pn-text);
     cursor: pointer;
     transition: background var(--pn-dur-1) var(--pn-ease);

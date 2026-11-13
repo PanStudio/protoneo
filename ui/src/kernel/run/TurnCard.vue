@@ -76,10 +76,10 @@ watch(
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-2);
-  padding: var(--pn-space-3);
+  padding: var(--pn-space-4);
   background: var(--pn-surface);
   border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius);
+  border-radius: var(--pn-radius-md);
 }
 
 .turn[data-status='running'] {
