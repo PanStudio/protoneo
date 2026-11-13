@@ -1,45 +1,31 @@
 <script setup lang="ts">
-// The writer's steps on one turn, in order, as the server saved them. A quiet
-// log inside the turn: the act, its words, the time. Only the newest status of
-// a turn still in that state draws the live lamp; older ones are history.
+// The writer's steps on one turn, in order, folded from what the server saved
+// into what the writer did: thought, said, read, searched, edited, finished.
+// Only the newest status of a turn still in that state draws the live lamp;
+// older ones are history.
 import { computed } from 'vue'
 import { clockTime } from '../../kernel/run/display'
 import PStatus from '../../kernel/ui/PStatus.vue'
 import { statusTone } from '../../kernel/ui/status'
+import { writerSteps, type WriterStep } from './steps'
 import type { WriteEvent, WriteTurn } from './store'
 
 const props = defineProps<{ turn: WriteTurn; events: WriteEvent[]; following: boolean }>()
-const shown = computed(() => props.events.slice(-250))
-const hidden = computed(() => Math.max(0, props.events.length - shown.value.length))
+const steps = computed(() => writerSteps(props.events))
+const shown = computed(() => steps.value.slice(-250))
+const hidden = computed(() => Math.max(0, steps.value.length - shown.value.length))
 const liveStatusId = computed(() => {
-  const last = [...props.events].reverse().find((e) => e.body.type === 'write_status')
-  return last && String(last.body.status) === props.turn.status ? last.event_id : null
+  const last = [...steps.value].reverse().find((s) => s.kind === 'status')
+  return last && last.status === props.turn.status ? last.id : null
 })
 
-function logStatus(event: WriteEvent): string {
-  const status = String(event.body.status ?? 'pending')
-  return statusTone(status) === 'live' && event.event_id !== liveStatusId.value ? 'settled' : status
+function logStatus(step: WriterStep): string {
+  const status = step.status ?? 'pending'
+  return statusTone(status) === 'live' && step.id !== liveStatusId.value ? 'settled' : status
 }
 
-function label(event: WriteEvent): string {
-  const body = event.body
-  const type = typeof body.type === 'string' ? body.type : 'event'
-  if (type === 'write_status') return logStatus(event) === 'settled' ? 'Turn started' : `Turn ${String(body.status ?? 'updated')}`
-  if (type === 'tool_execution_start') return `Started ${String(body.toolName ?? 'tool')}`
-  if (type === 'tool_execution_end') return `Finished ${String(body.toolName ?? 'tool')}`
-  if (type === 'session') return 'Agent session opened'
-  if (type === 'receipt') return 'Agent receipt'
-  const raw = type.replaceAll('_', ' ')
-  return raw.charAt(0).toUpperCase() + raw.slice(1)
-}
-
-function detail(event: WriteEvent): string {
-  const body = event.body
-  if (typeof body.error === 'string') return body.error
-  if (typeof body.text === 'string') return body.text
-  if (typeof body.message === 'string') return body.message
-  if (typeof body.outcome === 'string') return `Outcome: ${body.outcome}`
-  return ''
+function label(step: WriterStep): string {
+  return logStatus(step) === 'settled' ? 'Turn started' : step.act
 }
 </script>
 
@@ -49,14 +35,14 @@ function detail(event: WriteEvent): string {
       {{ turn.status === 'pending' || turn.status === 'running' ? 'The writer has not reported a step yet.' : 'No steps were recorded for this turn.' }}
     </p>
     <template v-else>
-      <p v-if="hidden" class="quiet pn-num">The latest 250 of {{ events.length }} steps.</p>
+      <p v-if="hidden" class="quiet pn-num">The latest 250 of {{ steps.length }} steps.</p>
       <ol class="timeline">
-        <li v-for="event in shown" :key="event.event_id" :class="{ status: event.body.type === 'write_status' }">
-          <span class="at pn-num">{{ clockTime(event.created_at) }}</span>
+        <li v-for="step in shown" :key="step.id" :class="[step.kind, { failed: step.failed, pending: step.pending }]">
+          <span class="at pn-num">{{ clockTime(step.at) }}</span>
           <div class="content">
-            <PStatus v-if="event.body.type === 'write_status'" :status="logStatus(event)" :label="label(event)" />
-            <span v-else class="act">{{ label(event) }}</span>
-            <p v-if="detail(event)">{{ detail(event) }}</p>
+            <PStatus v-if="step.kind === 'status'" :status="logStatus(step)" :label="label(step)" />
+            <span v-else class="act">{{ step.act }}</span>
+            <p v-if="step.detail.trim()">{{ step.detail.trim() }}</p>
           </div>
         </li>
       </ol>
@@ -102,6 +88,28 @@ function detail(event: WriteEvent): string {
 
 .act {
   color: var(--pn-text-muted);
+}
+
+.tool .act {
+  color: var(--pn-text);
+}
+
+.pending .act::after {
+  content: '…';
+}
+
+.thought .content p {
+  font-style: italic;
+}
+
+.said .content p {
+  max-height: none;
+  color: var(--pn-text);
+}
+
+.failed .act,
+.failed .content p {
+  color: var(--pn-danger);
 }
 
 .content :deep(.pn-status) {
