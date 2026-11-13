@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 WriteStatus = Literal["pending", "running", "completed", "failed", "cancelled"]
+Verdict = Literal["kept", "set_aside"]
 
 
 class Session(BaseModel):
@@ -37,6 +38,36 @@ class Turn(BaseModel):
     error: str | None = None
     created_at: str
     completed_at: str | None = None
+    verdict: Verdict | None = None
+    verdict_at: str | None = None
+
+
+class TurnBrief(BaseModel):
+    """A turn as a session list shows it: no prompt, no diff."""
+
+    turn_id: str
+    status: WriteStatus
+    changed: int
+    verdict: Verdict | None = None
+    error: str | None = None
+    created_at: str
+    completed_at: str | None = None
+
+
+class SessionSummary(Session):
+    """A session with where its turns stand, for the session list in one request."""
+
+    turns: int
+    edits: int
+    waiting: int
+    latest: TurnBrief | None = None
+    active: TurnBrief | None = None
+
+
+class SetVerdict(BaseModel):
+    """Your word on a proposed edit; ``null`` takes it back."""
+
+    verdict: Verdict | None
 
 
 class WriteEvent(BaseModel):

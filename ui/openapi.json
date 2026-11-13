@@ -1524,6 +1524,64 @@
         "title": "CheckResult",
         "type": "object"
       },
+      "Choice": {
+        "description": "The option you chose for a decision run; ``option_id`` is null until you choose.",
+        "properties": {
+          "chosen_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen At"
+          },
+          "option_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option Id"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "Choice",
+        "type": "object"
+      },
+      "ChooseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "option_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option Id"
+          }
+        },
+        "required": [
+          "option_id"
+        ],
+        "title": "ChooseBody",
+        "type": "object"
+      },
       "Citation": {
         "additionalProperties": false,
         "description": "Evidence reference: a source span, or a ledger event (for synthesis and reports).",
@@ -8696,6 +8754,122 @@
         "title": "Session",
         "type": "object"
       },
+      "SessionSummary": {
+        "description": "A session with where its turns stand, for the session list in one request.",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_file": {
+            "title": "Active File",
+            "type": "string"
+          },
+          "agent_session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Session Id"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "edits": {
+            "title": "Edits",
+            "type": "integer"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin_review_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Review Run Id"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "turns": {
+            "title": "Turns",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "workspace_path": {
+            "title": "Workspace Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "workspace_path",
+          "active_file",
+          "created_at",
+          "updated_at",
+          "turns",
+          "edits",
+          "waiting"
+        ],
+        "title": "SessionSummary",
+        "type": "object"
+      },
+      "SetVerdict": {
+        "description": "Your word on a proposed edit; ``null`` takes it back.",
+        "properties": {
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "kept",
+                  "set_aside"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "verdict"
+        ],
+        "title": "SetVerdict",
+        "type": "object"
+      },
       "SkippedPacket": {
         "properties": {
           "packet_key": {
@@ -9333,6 +9507,32 @@
             "title": "Turn Id",
             "type": "string"
           },
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "kept",
+                  "set_aside"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "verdict_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict At"
+          },
           "weakness_ids": {
             "default": [],
             "items": {
@@ -9350,6 +9550,79 @@
           "created_at"
         ],
         "title": "Turn",
+        "type": "object"
+      },
+      "TurnBrief": {
+        "description": "A turn as a session list shows it: no prompt, no diff.",
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "kept",
+                  "set_aside"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "turn_id",
+          "status",
+          "changed",
+          "created_at"
+        ],
+        "title": "TurnBrief",
         "type": "object"
       },
       "TurnDetail": {
@@ -10596,6 +10869,32 @@
         ]
       }
     },
+    "/api/v1/apps/decision/choices": {
+      "get": {
+        "description": "Every option you have chosen, newest first.",
+        "operationId": "choices_api_v1_apps_decision_choices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Choice"
+                  },
+                  "title": "Response Choices Api V1 Apps Decision Choices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Choices",
+        "tags": [
+          "Decision"
+        ]
+      }
+    },
     "/api/v1/apps/decision/programs": {
       "get": {
         "operationId": "programs_api_v1_apps_decision_programs_get",
@@ -10663,6 +10962,59 @@
           }
         },
         "summary": "Launch",
+        "tags": [
+          "Decision"
+        ]
+      }
+    },
+    "/api/v1/apps/decision/runs/{run_id}/choice": {
+      "put": {
+        "description": "Record the option you take once the panel has finished; ``null`` takes it back.",
+        "operationId": "choose_api_v1_apps_decision_runs__run_id__choice_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Choice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose",
         "tags": [
           "Decision"
         ]
@@ -12748,6 +13100,55 @@
         ]
       }
     },
+    "/api/v1/apps/write/sessions/summary": {
+      "get": {
+        "operationId": "list_session_summaries_api_v1_apps_write_sessions_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionSummary"
+                  },
+                  "title": "Response List Session Summaries Api V1 Apps Write Sessions Summary Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Session Summaries",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
     "/api/v1/apps/write/sessions/{session_id}": {
       "get": {
         "operationId": "get_session_api_v1_apps_write_sessions__session_id__get",
@@ -13183,6 +13584,58 @@
           }
         },
         "summary": "Stream",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/turns/{turn_id}/verdict": {
+      "put": {
+        "operationId": "set_verdict_api_v1_apps_write_turns__turn_id__verdict_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVerdict"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Verdict",
         "tags": [
           "ProtoNeo Write"
         ]

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from apps.decision.api import decision_router
 from apps.decision.orchestrate import program_for_spec
 from apps.decision.policy import DecisionPolicy
@@ -22,6 +24,7 @@ manifest = AppManifest(
     description="Weigh a decision record: assessors, one advocate per option and a judge "
     "decide which option the evidence favors and whether the record supports its choice.",
     policies={"decision": lambda ctx: DecisionPolicy()},
+    migrations_dir=Path(__file__).resolve().parent / "migrations",
     router=decision_router,
     ui=UIPlugin(route_prefix="/decision", nav_label="Decide", icon="scale"),
     report_templates=report_templates,

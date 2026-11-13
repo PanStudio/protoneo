@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/decision/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices
+         * @description Every option you have chosen, newest first.
+         */
+        get: operations["choices_api_v1_apps_decision_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/decision/programs": {
         parameters: {
             query?: never;
@@ -72,6 +92,26 @@ export interface paths {
          * @description Build the spec from the options, create the run and start it.
          */
         post: operations["launch_api_v1_apps_decision_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/decision/runs/{run_id}/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose
+         * @description Record the option you take once the panel has finished; ``null`` takes it back.
+         */
+        put: operations["choose_api_v1_apps_decision_runs__run_id__choice_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -756,6 +796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/write/sessions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Session Summaries */
+        get: operations["list_session_summaries_api_v1_apps_write_sessions_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/write/sessions/{session_id}": {
         parameters: {
             query?: never;
@@ -902,6 +959,23 @@ export interface paths {
         /** Stream */
         get: operations["stream_api_v1_apps_write_turns__turn_id__stream_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/write/turns/{turn_id}/verdict": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Verdict */
+        put: operations["set_verdict_api_v1_apps_write_turns__turn_id__verdict_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2512,6 +2586,23 @@ export interface components {
              * @enum {string}
              */
             status: "pass" | "warn" | "fail" | "not_applicable";
+        };
+        /**
+         * Choice
+         * @description The option you chose for a decision run; ``option_id`` is null until you choose.
+         */
+        Choice: {
+            /** Chosen At */
+            chosen_at?: string | null;
+            /** Option Id */
+            option_id?: string | null;
+            /** Run Id */
+            run_id: string;
+        };
+        /** ChooseBody */
+        ChooseBody: {
+            /** Option Id */
+            option_id: string | null;
         };
         /**
          * Citation
@@ -5318,6 +5409,42 @@ export interface components {
             /** Workspace Path */
             workspace_path: string;
         };
+        /**
+         * SessionSummary
+         * @description A session with where its turns stand, for the session list in one request.
+         */
+        SessionSummary: {
+            active?: components["schemas"]["TurnBrief"] | null;
+            /** Active File */
+            active_file: string;
+            /** Agent Session Id */
+            agent_session_id?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Edits */
+            edits: number;
+            latest?: components["schemas"]["TurnBrief"] | null;
+            /** Origin Review Run Id */
+            origin_review_run_id?: string | null;
+            /** Session Id */
+            session_id: string;
+            /** Turns */
+            turns: number;
+            /** Updated At */
+            updated_at: string;
+            /** Waiting */
+            waiting: number;
+            /** Workspace Path */
+            workspace_path: string;
+        };
+        /**
+         * SetVerdict
+         * @description Your word on a proposed edit; ``null`` takes it back.
+         */
+        SetVerdict: {
+            /** Verdict */
+            verdict: ("kept" | "set_aside") | null;
+        };
         /** SkippedPacket */
         SkippedPacket: {
             /** Packet Key */
@@ -5574,11 +5701,38 @@ export interface components {
             task_prompt: string;
             /** Turn Id */
             turn_id: string;
+            /** Verdict */
+            verdict?: ("kept" | "set_aside") | null;
+            /** Verdict At */
+            verdict_at?: string | null;
             /**
              * Weakness Ids
              * @default []
              */
             weakness_ids: string[];
+        };
+        /**
+         * TurnBrief
+         * @description A turn as a session list shows it: no prompt, no diff.
+         */
+        TurnBrief: {
+            /** Changed */
+            changed: number;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Error */
+            error?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "completed" | "failed" | "cancelled";
+            /** Turn Id */
+            turn_id: string;
+            /** Verdict */
+            verdict?: ("kept" | "set_aside") | null;
         };
         /**
          * TurnDetail
@@ -6088,6 +6242,26 @@ export interface operations {
             };
         };
     };
+    choices_api_v1_apps_decision_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choice"][];
+                };
+            };
+        };
+    };
     programs_api_v1_apps_decision_programs_get: {
         parameters: {
             query?: never;
@@ -6132,6 +6306,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_api_v1_apps_decision_runs__run_id__choice_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choice"];
                 };
             };
             /** @description Validation Error */
@@ -7576,6 +7785,37 @@ export interface operations {
             };
         };
     };
+    list_session_summaries_api_v1_apps_write_sessions_summary_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_session_api_v1_apps_write_sessions__session_id__get: {
         parameters: {
             query?: never;
@@ -7860,6 +8100,41 @@ export interface operations {
                         /** Turn Id */
                         turn_id: string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_verdict_api_v1_apps_write_turns__turn_id__verdict_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVerdict"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Turn"];
                 };
             };
             /** @description Validation Error */

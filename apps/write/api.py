@@ -18,6 +18,8 @@ from apps.write.models import (
     DiffView,
     FromReview,
     Session,
+    SessionSummary,
+    SetVerdict,
     StreamEnd,
     Turn,
     Verification,
@@ -94,6 +96,12 @@ def write_router(ctx: KernelContext, service: WriteService) -> APIRouter:
     async def list_sessions(limit: int = Query(100, ge=1, le=1000)) -> list[Session]:
         return await service.store.sessions(limit)
 
+    @router.get("/sessions/summary")
+    async def list_session_summaries(
+        limit: int = Query(100, ge=1, le=1000),
+    ) -> list[SessionSummary]:
+        return await service.store.summaries(limit)
+
     @router.get("/sessions/{session_id}")
     async def get_session(session_id: str) -> Session:
         return await service.store.session(session_id)
@@ -169,6 +177,10 @@ def write_router(ctx: KernelContext, service: WriteService) -> APIRouter:
         return StreamingResponse(events(), media_type="text/event-stream", headers={
             "Cache-Control": "no-cache", "X-Accel-Buffering": "no",
         })
+
+    @router.put("/turns/{turn_id}/verdict")
+    async def set_verdict(turn_id: str, body: SetVerdict) -> Turn:
+        return await service.store.set_verdict(turn_id, body.verdict)
 
     @router.post("/turns/{turn_id}/cancel")
     async def cancel(turn_id: str) -> Turn:

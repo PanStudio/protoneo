@@ -7,9 +7,20 @@ import sqlite3
 import uuid
 from typing import Any
 
-from apps.write.models import Session, Turn, Verification, WriteEvent, WriteStatus
+from apps.write.models import (
+    Session,
+    SessionSummary,
+    Turn,
+    TurnBrief,
+    Verdict,
+    Verification,
+    WriteEvent,
+    WriteStatus,
+)
 from apps.write.preflight import AgentSelection
 from protoneo.sdk import Conflict, KernelContext, NotFound, now_iso
+
+LIVE = ("pending", "running")
 
 
 def new_id(prefix: str) -> str:
@@ -50,6 +61,35 @@ class WriteStore:
             "SELECT * FROM app_write_sessions ORDER BY created_at DESC LIMIT ?", (limit,)
         )
         return [Session.model_validate(dict(row)) for row in rows]
+
+    async def summaries(self, limit: int = 100) -> list[SessionSummary]:
+        """The newest sessions with where their turns stand, in two reads."""
+        sessions = await self.sessions(limit)
+        rows = await self.tables.fetchall(
+            "SELECT turn_id,session_id,status,changed_files,verdict,error,created_at,completed_at "
+            "FROM app_write_turns WHERE session_id IN (SELECT session_id FROM "
+            "app_write_sessions ORDER BY created_at DESC LIMIT ?) ORDER BY created_at, turn_id",
+            (limit,),
+        )
+        briefs: dict[str, list[TurnBrief]] = {}
+        for row in rows:
+            briefs.setdefault(row["session_id"], []).append(TurnBrief(
+                turn_id=row["turn_id"], status=row["status"],
+                changed=len(json.loads(row["changed_files"])), verdict=row["verdict"],
+                error=row["error"], created_at=row["created_at"],
+                completed_at=row["completed_at"],
+            ))
+        out = []
+        for session in sessions:
+            turns = briefs.get(session.session_id, [])
+            edits = [t for t in turns if t.status not in LIVE and t.changed]
+            out.append(SessionSummary(
+                **session.model_dump(), turns=len(turns), edits=len(edits),
+                waiting=sum(1 for t in edits if t.verdict is None),
+                latest=turns[-1] if turns else None,
+                active=next((t for t in reversed(turns) if t.status in LIVE), None),
+            ))
+        return out
 
     async def set_agent_session(self, session_id: str, agent_id: str) -> None:
         async with self.ctx.store.tx() as tx:
@@ -129,6 +169,20 @@ class WriteStore:
                  json.dumps(changed_files or []), error, completed, turn_id),
             )
         return changed == 1
+
+    async def set_verdict(self, turn_id: str, verdict: Verdict | None) -> Turn:
+        """Keep or set aside the edit a settled turn proposed; ``None`` takes it back."""
+        turn = await self.turn(turn_id)
+        if turn.status in LIVE:
+            raise Conflict("the writer is still on this turn")
+        if not turn.changed_files:
+            raise Conflict("this turn changed no file, so there is no edit to keep or set aside")
+        async with self.ctx.store.tx() as tx:
+            await self.tables.execute(
+                tx, "UPDATE app_write_turns SET verdict=?, verdict_at=? WHERE turn_id=?",
+                (verdict, now_iso() if verdict else None, turn_id),
+            )
+        return await self.turn(turn_id)
 
     async def event(self, turn_id: str, body: dict[str, Any]) -> None:
         async with self.ctx.store.tx() as tx:
