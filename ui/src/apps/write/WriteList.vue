@@ -15,7 +15,7 @@ import PStatus from '../../kernel/ui/PStatus.vue'
 import PTally, { type TallyItem } from '../../kernel/ui/PTally.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
 import { formatWhen } from '../../kernel/ui/status'
-import { byUrgency, plural, sessionAsk as ask, sessionStanding, type SessionLane, type SessionStanding } from './progress'
+import { byUrgency, plural, sessionAsk as ask, sessionStanding, stoppedSay, turnTrouble, type SessionLane, type SessionStanding } from './progress'
 import { useWriteStore, type WriteSessionSummary } from './store'
 
 const FIRST_SESSION: FirstStop[] = [
@@ -93,7 +93,7 @@ onMounted(() => write.loadSessions())
     </PFirstTime>
     <template v-else>
       <PDecision v-if="yours.length === 1" :title="lead(yours[0]!)" class="block">
-        <template v-if="yours[0]!.p.stopped">{{ yours[0]!.p.stopped.error || 'The last turn ended without an edit.' }}</template>
+        <template v-if="yours[0]!.p.stopped">{{ stoppedSay(yours[0]!.p.stopped) }}</template>
         <template v-else-if="yours[0]!.p.waiting">The writer changed the file in place. Keep each edit or set it aside.</template>
         <template v-else>The session has no instruction yet. Say what to change; the edits wait for you.</template>
         <template #primary>
@@ -135,7 +135,7 @@ onMounted(() => write.loadSessions())
                 <span :class="['yours', { stopped: r.p.stopped && !r.p.waiting }]">
                   <span :class="['pn-sign', r.p.stopped && !r.p.waiting ? 'stop' : 'pn-sign--ink']" aria-hidden="true" />{{ ask(r.p).say }}
                 </span>
-                <span v-if="r.p.stopped && !r.p.waiting && r.p.stopped.error" class="why">{{ r.p.stopped.error }}</span>
+                <span v-if="r.p.stopped && !r.p.waiting && r.p.stopped.error" class="why" :title="turnTrouble(r.p.stopped.error).full ?? turnTrouble(r.p.stopped.error).say">{{ turnTrouble(r.p.stopped.error).say }}</span>
                 <PWorking v-else-if="r.p.drafting" inline label="The writer drafts another" :since="r.p.drafting.created_at" />
               </template>
               <PWorking v-else-if="r.p.lane === 'work'" inline label="The writer is drafting" :since="r.p.drafting?.created_at ?? null" />

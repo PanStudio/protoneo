@@ -5,7 +5,7 @@ import { createApiClient, type ApiClient } from '../../kernel/api/client'
 import { kernelServicesKey } from '../../kernel/services'
 import { matchingScores } from './comparison'
 import { parseDiff } from './diff'
-import { outcomeNote, sessionStanding, sessionsWaiting } from './progress'
+import { outcomeNote, sessionStanding, sessionsWaiting, stoppedSay, turnTrouble } from './progress'
 import { useWriteStore, type ReviewJob, type TurnBrief, type WriteSessionSummary } from './store'
 
 describe('Write presentation contracts', () => {
@@ -81,6 +81,22 @@ describe('Write presentation contracts', () => {
     expect(outcomeNote(null)).toBeNull()
     expect(outcomeNote('nothing_to_change')).toBe('The writer reported: Nothing to change.')
     expect(outcomeNote('The abstract is already two sentences.')).toBe('The writer reported: The abstract is already two sentences.')
+  })
+
+  it('says why a turn stopped in one sentence, keeping the whole print aside', () => {
+    const esc = String.fromCharCode(27)
+    const said = 'error: model target refused the request'
+    const stderr = `Traceback (most recent call last):\n  File "agent.py", line 9\n${esc}[31m${said}${esc}[0m\n`
+    expect(turnTrouble(stderr)).toEqual({ say: 'Model target refused the request.', full: `Traceback (most recent call last):\n  File "agent.py", line 9\n${said}` })
+    expect(turnTrouble('server restarted during this turn')).toEqual({ say: 'The server restarted during this turn.', full: null })
+    expect(turnTrouble('No such file')).toEqual({ say: 'No such file.', full: null })
+    expect(turnTrouble("agent.errors.TargetRefused: model target 'q' refused: 429").say).toBe("Model target 'q' refused: 429.")
+    const long = `x ${'word '.repeat(60)}`
+    expect(turnTrouble(long).say).toMatch(/^X word.*word…$/)
+    expect(turnTrouble(long).say.length).toBeLessThanOrEqual(141)
+    expect(turnTrouble(long).full).toBe(long.trim())
+    expect(stoppedSay({ status: 'cancelled', error: null })).toBe('You stopped the last turn before it changed anything.')
+    expect(stoppedSay({ status: 'failed', error: '' })).toBe('The last turn ended without an edit.')
   })
 })
 

@@ -16,7 +16,7 @@ import PSteer from '../../kernel/ui/PSteer.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
 import EditTurn from './EditTurn.vue'
 import HandoffPanel from './HandoffPanel.vue'
-import { chronological, isLive, plural, sessionProgress, writerPhase } from './progress'
+import { chronological, isLive, plural, sessionProgress, stoppedSay, writerPhase } from './progress'
 import { useWriteStore, type WriteEvent, type WriteTurn } from './store'
 
 const props = defineProps<{ sessionId: string }>()
@@ -64,7 +64,7 @@ const move = computed<Move<Go>>(() => {
       state: 'blocked',
       eyebrow: t.status === 'cancelled' ? 'Stopped by you' : 'The writer stopped',
       title: 'Ask again, or change the instructions',
-      why: t.status === 'cancelled' ? 'You stopped the last turn before it changed the manuscript.' : `${t.error || 'The last turn ended without an edit.'} Nothing in ${file} changed.`,
+      why: t.status === 'cancelled' ? 'You stopped the last turn before it changed the manuscript.' : `${stoppedSay(t)} Nothing in ${file} changed.`,
       step: null,
       go: { id: 'retry', label: 'Ask again', icon: 'chat' },
     }

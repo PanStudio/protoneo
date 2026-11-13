@@ -56,6 +56,33 @@ export function outcomeNote(outcome: string | null | undefined): string | null {
   return `The writer reported: ${words.charAt(0).toUpperCase()}${words.slice(1)}${/[.!?]$/.test(words) ? '' : '.'}`
 }
 
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, 'g')
+const SAY_MAX = 140
+
+/**
+ * Why a turn stopped, in one sentence: the last line the writer printed, which is
+ * where a tool puts its error. `full` keeps the whole print (up to 8 KB of stderr)
+ * when the sentence is only part of it.
+ */
+export function turnTrouble(error: string | null | undefined): { say: string; full: string | null } {
+  const raw = (error ?? '').replace(ANSI, '').trim()
+  if (!raw) return { say: '', full: null }
+  if (/^server restarted during this turn$/i.test(raw)) return { say: 'The server restarted during this turn.', full: null }
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  // A tool's last line often leads with its error class ('agent.errors.TargetRefused: ', 'error: '); the sentence keeps what follows.
+  const last = lines.at(-1)!.replace(/^[A-Za-z_][\w.]*:\s+(?=\S)/, '')
+  const cut = last.length > SAY_MAX
+  const line = cut ? `${last.slice(0, SAY_MAX).replace(/\s+\S*$/, '')}…` : last
+  const say = `${line.charAt(0).toUpperCase()}${line.slice(1)}${/[.!?…]$/.test(line) ? '' : '.'}`
+  return { say, full: cut || lines.length > 1 || last !== lines.at(-1) ? raw : null }
+}
+
+/** A stopped turn in a sentence: you stopped it, or the writer did and why. */
+export function stoppedSay(turn: { status: string; error?: string | null }): string {
+  if (turn.status === 'cancelled') return 'You stopped the last turn before it changed anything.'
+  return turnTrouble(turn.error).say || 'The last turn ended without an edit.'
+}
+
 export function chronological(turns: readonly WriteTurn[]): WriteTurn[] {
   return [...turns].sort((a, b) => a.created_at.localeCompare(b.created_at))
 }

@@ -11,7 +11,7 @@ import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
 import { formatWhen } from '../../kernel/ui/status'
 import DiffViewer from './DiffViewer.vue'
-import { isLive, outcomeNote, plural, proposesEdit } from './progress'
+import { isLive, outcomeNote, plural, proposesEdit, turnTrouble } from './progress'
 import { useWriteStore, type Verdict, type WriteEvent, type WriteSession, type WriteTurn } from './store'
 import TurnActivity from './TurnActivity.vue'
 import VerificationPanel from './VerificationPanel.vue'
@@ -47,8 +47,9 @@ const state = computed<ExchangeState>(() => {
   return 'idle'
 })
 
+const trouble = computed(() => turnTrouble(props.turn.error))
 const stopped = computed(() =>
-  props.turn.status === 'cancelled' ? 'You stopped this turn before it changed anything.' : `The writer stopped without an edit. ${props.turn.error || 'It gave no reason.'}`,
+  props.turn.status === 'cancelled' ? 'You stopped this turn before it changed anything.' : `The writer stopped without an edit. ${trouble.value.say || 'It gave no reason.'}`,
 )
 
 const WHERE = new Set<string>(['local', 'network', 'cloud'])
@@ -117,17 +118,21 @@ function undoAsk(): string {
       <PWorking v-if="live" inline :label="turn.status === 'pending' ? 'Waiting to start' : `Working in ${session.active_file}`" :phase="phase" :since="turn.created_at" />
       <template v-else-if="edits">
         <p v-if="turn.status !== 'completed'" class="partial">
-          {{ turn.status === 'cancelled' ? 'You stopped this turn; these changes were already written.' : `The writer stopped partway (${turn.error || 'no reason given'}); these changes were already written.` }}
+          {{ turn.status === 'cancelled' ? 'You stopped this turn; these changes were already written.' : `The writer stopped partway; these changes were already written. ${trouble.say || 'It gave no reason.'}` }}
         </p>
         <DiffViewer :diff-text="turn.diff_text" :changed-files="turn.changed_files" />
       </template>
       <p v-else class="quiet">Finished without changing the manuscript.{{ note ? ` ${note}` : '' }}</p>
 
-      <template v-if="open || checking || turn.verdict === 'set_aside' || unsaved" #note>
+      <template v-if="open || checking || turn.verdict === 'set_aside' || unsaved || (!live && trouble.full)" #note>
         <p v-if="unsaved" class="unsaved" role="alert"><b>Your word on this edit did not save; try again.</b> {{ unsaved }}</p>
         <p v-if="turn.verdict === 'set_aside'" class="quiet">
           Setting it aside does not change the file; the edit is still in {{ turn.changed_files.join(', ') }}. Ask the writer to undo it, or undo it yourself.
         </p>
+        <details v-if="!live && trouble.full" class="printed">
+          <summary>What the writer printed</summary>
+          <pre class="pn-mono">{{ trouble.full }}</pre>
+        </details>
         <VerificationPanel v-if="checking" :session="session" :turn="turn" @close="emit('check')" />
         <template v-if="open">
           <PSkeleton v-if="loading && !events.length" :lines="2" />
@@ -236,6 +241,27 @@ function undoAsk(): string {
 .partial {
   margin-bottom: var(--pn-space-2);
   color: var(--pn-warn);
+}
+
+/* The writer's own output, kept whole for whoever needs more than the sentence above. */
+.printed > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-muted);
+}
+
+.printed > pre {
+  max-height: 16rem;
+  margin: var(--pn-space-2) 0 0;
+  padding: var(--pn-space-2) var(--pn-space-3);
+  overflow: auto;
+  border-left: 2px solid var(--pn-border-strong);
+  background: var(--pn-surface-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
 @container write-session (max-width: 560px) {
