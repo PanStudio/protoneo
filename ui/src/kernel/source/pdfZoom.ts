@@ -40,12 +40,15 @@ function keepZoom(sourceId: string, scale: number | null): void {
 export function usePdfZoom(source?: () => string) {
   const scale = ref(1)
   const fitted = ref(true)
+  /** False until a fit is measured or a kept zoom restored: the default 1 is no reading. */
+  const known = ref(false)
   let last: { room: number; natural: number } | null = null
   let travel = 0
 
   function restore(): void {
     const kept = source ? readZooms()[source()] : undefined
     fitted.value = !(typeof kept === 'number' && kept >= MIN && kept <= MAX)
+    known.value = !fitted.value
     if (fitted.value) apply()
     else scale.value = kept!
   }
@@ -57,9 +60,11 @@ export function usePdfZoom(source?: () => string) {
   function apply(): void {
     if (!fitted.value || !last || last.room <= 0 || last.natural <= 0) return
     scale.value = Math.max(MIN, Math.min(FIT_MAX, last.room / last.natural))
+    known.value = true
   }
   function step(delta: number): void {
     fitted.value = false
+    known.value = true
     // Steps land on whole multiples, so a fitted 140% goes to 150%, then 175%.
     const snapped = delta > 0 ? Math.floor(scale.value / delta + 1e-6) * delta + delta : Math.ceil(scale.value / -delta - 1e-6) * -delta + delta
     scale.value = Math.min(MAX, Math.max(MIN, snapped))
@@ -73,6 +78,7 @@ export function usePdfZoom(source?: () => string) {
   return {
     scale,
     fitted,
+    known,
     /** The pane has `room` pixels for a page `natural` points wide. */
     measure(room: number, natural: number): void {
       last = { room, natural }
