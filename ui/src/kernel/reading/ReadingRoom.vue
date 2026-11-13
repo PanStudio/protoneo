@@ -111,8 +111,9 @@ const layers = computed<SourceLayer[]>(() => [
   ...(aiPassages.value.length ? [{ id: AI_TEXT_LAYER, label: 'Machine-typical passages', on: aiTextOn.value, count: aiPassages.value.length }] : []),
 ])
 const marks = computed(() => [
-  ...props.marks,
+  // Yours first: a crowded gutter row folds the panel's marks into +n, never your notes.
   ...(margin.value ? [] : noteMarks(notes.value.notes)),
+  ...props.marks,
   ...(aiTextOn.value ? aiTextMarks(aiPassages.value) : []),
 ])
 

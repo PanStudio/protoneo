@@ -17,7 +17,7 @@ import PdfPage from './PdfPage.vue'
 import GutterMarks from './GutterMarks.vue'
 import { smooth, usePdfScroll, useZoomPlace } from './pdfScroll'
 import type { PdfZoom } from './pdfZoom'
-import { placeMarks } from './placement'
+import { gutterFit, placeMarks } from './placement'
 import { usePdfGround } from './pdfGround'
 import { usePdfSelection } from './pdfSelection'
 
@@ -104,7 +104,7 @@ const { highlight, onPointerDown, clear: clearPassage, show: showPassage } = use
 const rects = computed(() => pageRects(props.spans, markBySpan.value, heights.value, props.origin))
 const cell = computed(() => (props.compact || coarse.value ? TOUCH_CELL : CELL))
 const rows = computed(() => {
-  const opts = { scale: scale.value, rowHeight: cell.value, maxVisible: props.compact ? 1 : 3, stacked: props.compact }
+  const opts = { scale: scale.value, rowHeight: cell.value, ...gutterFit(GUTTER, cell.value, props.compact) }
   return new Map(sizes.value.map((s, i) => [i + 1, placeMarks(props.marks, boxes.value.get(i + 1) ?? [], s.width, opts)]))
 })
 
