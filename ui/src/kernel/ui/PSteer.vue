@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Steering (spec 09, human controls): where you ask or instruct a machine. It
 // sits on your ground with an ink rule, names who will answer, and sends on
-// Ctrl or Cmd + Enter. While a machine answers, Send becomes Stop.
+// Ctrl or Cmd + Enter. While a machine answers, Send becomes Stop and Escape
+// stops it. A soft limit counts down near the end and holds Send when over.
 import { computed, ref, useId } from 'vue'
 import PButton from './PButton.vue'
 
@@ -19,19 +20,31 @@ const props = withDefaults(
     rows?: number
     /** Send is a secondary button, when the surface already has a primary. */
     quiet?: boolean
+    /** Soft character limit: typing past it is allowed, sending is not. */
+    limit?: number
+    /** Ids of elements that describe the field, such as a caller's error. */
+    describedby?: string
   }>(),
   { placeholder: '', targets: () => [], target: null, sendLabel: 'Send', rows: 3 },
 )
 const emit = defineEmits<{ 'update:modelValue': [value: string]; 'update:target': [value: string]; send: []; stop: [] }>()
 const id = useId()
 const field = ref<HTMLTextAreaElement | null>(null)
-const ready = computed(() => props.modelValue.trim().length > 0 && !props.disabled)
+const left = computed(() => (props.limit ? props.limit - props.modelValue.length : null))
+const over = computed(() => left.value !== null && left.value < 0)
+const counting = computed(() => left.value !== null && props.limit !== undefined && left.value <= Math.max(20, props.limit * 0.1))
+const described = computed(() => [counting.value ? `${id}-count` : '', props.describedby ?? ''].filter(Boolean).join(' ') || undefined)
+const ready = computed(() => props.modelValue.trim().length > 0 && !props.disabled && !over.value)
 const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
 function key(event: KeyboardEvent): void {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
     event.preventDefault()
     if (ready.value && !props.busy) emit('send')
+  } else if (event.key === 'Escape' && props.busy) {
+    event.preventDefault()
+    event.stopPropagation()
+    emit('stop')
   }
 }
 defineExpose({ focus: () => field.value?.focus() })
@@ -48,6 +61,8 @@ defineExpose({ focus: () => field.value?.focus() })
       :value="modelValue"
       :placeholder="placeholder"
       :disabled="disabled"
+      :aria-invalid="over || undefined"
+      :aria-describedby="described"
       @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
       @keydown="key"
     />
@@ -59,7 +74,8 @@ defineExpose({ focus: () => field.value?.focus() })
         </select>
       </label>
       <slot name="extra" />
-      <span class="hint" aria-hidden="true">{{ mod }} ↵</span>
+      <span v-if="counting" :id="`${id}-count`" :class="['count', { over }]">{{ over ? `${-left!} over the limit` : `${left} left` }}</span>
+      <span class="hint" aria-hidden="true">{{ busy ? 'Esc' : `${mod} ↵` }}</span>
       <PButton v-if="busy" size="sm" icon="stop" @click="emit('stop')">Stop</PButton>
       <PButton v-else size="sm" :variant="quiet ? 'secondary' : 'primary'" icon="send" :disabled="!ready" @click="emit('send')">{{ sendLabel }}</PButton>
     </div>
@@ -141,6 +157,18 @@ defineExpose({ focus: () => field.value?.focus() })
   background: var(--pn-surface);
   font: inherit;
   color: var(--pn-text);
+}
+
+.count {
+  font-family: var(--pn-font-mono);
+  font-size: 11.5px;
+  color: var(--pn-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.count.over {
+  color: var(--pn-danger);
+  font-weight: 600;
 }
 
 .hint {

@@ -157,7 +157,19 @@ const word = computed(() => WORDS[props.state])
   padding: var(--pn-space-3);
 }
 
+/* The container query folds it inside a sized container; the media query is the
+   fallback where no ancestor declares one. */
 @container (max-width: 560px) {
+  .pn-gate {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .acts {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 600px) {
   .pn-gate {
     grid-template-columns: auto minmax(0, 1fr);
   }

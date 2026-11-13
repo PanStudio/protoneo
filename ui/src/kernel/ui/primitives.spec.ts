@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import PCombobox from './PCombobox.vue'
 import PIcon from './PIcon.vue'
+import PSteer from './PSteer.vue'
 import PTabs from './PTabs.vue'
 import PVirtualList from './PVirtualList.vue'
 
@@ -75,5 +76,26 @@ describe('modernized kernel UI primitives', () => {
     expect(host.querySelectorAll('.v-item')).toHaveLength(3)
     app.unmount()
     host.remove()
+  })
+
+  it('holds Send past a soft limit and stops a busy answer on Escape', async () => {
+    const host = document.createElement('div')
+    const busy = ref(false)
+    let stops = 0
+    const app = createApp({
+      render: () => h(PSteer, { modelValue: 'x'.repeat(105), label: 'Ask', limit: 100, busy: busy.value, onStop: () => stops++ }),
+    })
+    app.mount(host)
+    const field = host.querySelector('textarea')!
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(host.textContent).toContain('5 over the limit')
+    expect(host.querySelector('button')!.disabled).toBe(true)
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(stops).toBe(0)
+    busy.value = true
+    await nextTick()
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(stops).toBe(1)
+    app.unmount()
   })
 })
