@@ -47,6 +47,12 @@ NO_NUMBERS_RULE = (
 _MARK = r"(?:s:\d+|e\d+|src_[0-9a-z]+:\d+)"
 _MARKER = rf"[\[⟦(]\s*{_MARK}(?:\s*[,;]\s*{_MARK})*\s*[\]⟧)]"
 _MARKERS = re.compile(rf"[ \t]*{_MARKER}(?:\s*[,;]\s*{_MARKER})*")
+_PLACEHOLDER = re.compile(r"\b(?:[Xx]{3,}|TODO|TBD|FIXME)\b|\?{2,}")
+
+
+def placeholders(text: str) -> list[str]:
+    """Placeholder text left in ``text``, such as ``xxx``, ``TODO``, ``TBD`` or ``??``."""
+    return list(dict.fromkeys(m.group(0) for m in _PLACEHOLDER.finditer(text)))
 
 
 def strip_markers(text: str) -> str:
@@ -141,6 +147,12 @@ class ReportWriterPolicy(Policy):
         problems: list[str] = []
         if not body:
             problems.append("body_md is empty; write the section text")
+        found = placeholders(body)
+        if found:
+            problems.append(
+                f"body_md holds placeholder text {found}; write the actual words from the "
+                "record, or drop the statement if the record does not give them"
+            )
         words = len(body.split())
         limit = int(self.section.max_words * WORD_SLACK)
         if words > limit:

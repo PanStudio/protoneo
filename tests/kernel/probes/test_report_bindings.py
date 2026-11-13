@@ -220,6 +220,19 @@ async def test_section_events_and_failed_sections(env: Env) -> None:
     ]  # fmt: skip
 
 
+async def test_placeholder_text_is_sent_back_to_the_writer(env: Env) -> None:
+    draft = writer_reply(env.spans) | {"body_md": "The cache is xxx faster (TBD)."}
+    env.llm.add(Rule(contains='report section "Details"', content=draft, times=1))
+
+    report = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
+
+    details = report.section("details")
+    assert details is not None and details.status == "done" and "xxx" not in details.body_md
+    prompts = ["\n".join(m.content for m in r.messages) for r in env.llm.calls]
+    retries = [p for p in prompts if "placeholder text ['xxx', 'TBD']" in p]
+    assert len(retries) == 1
+
+
 async def test_sections_are_written_at_once_and_committed_in_order(env: Env) -> None:
     import asyncio
 
