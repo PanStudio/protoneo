@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // Where a machine's words come from (spec 09, the exchange): who said it, which
-// model, whether it ran on this machine or in the cloud, what it cost and when.
+// model, whether it ran on this machine, the local network or the cloud, what it
+// cost and when.
 // Set in pencil, so it never outranks the words or your controls.
 import { computed } from 'vue'
 import PIcon from './PIcon.vue'
 
-export type Where = 'local' | 'cloud'
+export type Where = 'local' | 'network' | 'cloud'
 
 const props = defineProps<{
   /** The role that wrote it: a seat, a reader, a writer. */
@@ -18,7 +19,12 @@ const props = defineProps<{
   when?: string | null
 }>()
 
-const whereWord = computed(() => (props.where === 'local' ? 'This machine' : props.where === 'cloud' ? 'Cloud' : null))
+const WHERE: Readonly<Record<Where, { word: string; title: string; icon: string }>> = {
+  local: { word: 'This machine', title: 'Ran on this machine', icon: 'server' },
+  network: { word: 'Local network', title: 'Ran on another machine on your network', icon: 'network' },
+  cloud: { word: 'Cloud', title: 'Ran on a cloud model', icon: 'cloud' },
+}
+const place = computed(() => (props.where ? WHERE[props.where] : null))
 // A model id is long and mostly prefix; the tail names it, the tooltip keeps the rest.
 const short = computed(() => props.model?.split('/').pop() ?? null)
 </script>
@@ -29,8 +35,8 @@ const short = computed(() => props.model?.split('/').pop() ?? null)
     <span class="pn-sr-only">From a machine: </span>
     <span v-if="who" class="who">{{ who }}</span>
     <span v-if="short" class="model" :title="`Model ${model}`">{{ short }}</span>
-    <span v-if="whereWord" :class="['where', where]" :title="where === 'local' ? 'Ran on this machine' : 'Ran on a cloud model'">
-      <PIcon :name="where === 'cloud' ? 'cloud' : 'server'" :size="12" />{{ whereWord }}
+    <span v-if="place" :class="['where', where]" :title="place.title">
+      <PIcon :name="place.icon" :size="12" />{{ place.word }}
     </span>
     <span v-if="cost" class="cost">{{ cost }}</span>
     <span v-if="when" class="when">{{ when }}</span>
