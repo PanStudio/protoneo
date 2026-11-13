@@ -111,9 +111,35 @@ const pct = (yours: number, total: number) => `${total ? Math.round((yours / tot
 
 .act { text-align: right; white-space: nowrap; }
 
-@media (max-width: 1100px) and (min-width: 601px) {
-  .queue :deep(.papers) { table-layout: auto; }
-  .queue :deep(.papers th) { width: auto !important; }
+/* A narrow sheet (tablet, or a laptop with the sidebar open): the title takes its own line and the
+   five readings sit under it, each named, so the serif title never wraps a word a line. */
+.queue { container: papers / inline-size; }
+@media (min-width: 601px) {
+  @container papers (max-width: 1000px) {
+    .queue :deep(.papers), .queue :deep(.papers tbody) { display: block; width: 100%; }
+    .queue :deep(.papers thead) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .queue :deep(.papers tbody tr) {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr) auto;
+      gap: 10px var(--pn-space-4);
+      padding: var(--pn-space-4) 0;
+      border-bottom: 1px solid var(--pn-border);
+    }
+    .queue :deep(.papers tbody tr:last-child) { border-bottom: 0; }
+    .queue :deep(.papers td) { display: block; padding: 0; border: 0; min-width: 0; }
+    .queue :deep(.papers td.paper), .queue :deep(.papers .spacer td) { grid-column: 1 / -1; }
+    .queue :deep(.papers td:not(.paper):not(.act))::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 6px;
+      font-size: var(--pn-label-size);
+      font-weight: 550;
+      font-stretch: 92%;
+      color: var(--pn-text-faint);
+    }
+    .paper { padding-right: 0; }
+    .act { align-self: center; }
+  }
 }
 @media (max-width: 600px) {
   .queue :deep(.papers), .queue :deep(.papers td) { width: 100%; }
