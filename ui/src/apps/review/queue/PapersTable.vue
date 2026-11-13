@@ -8,7 +8,7 @@ import { useRouter } from 'vue-router'
 import PScoreStrip from '../../../kernel/ui/PScoreStrip.vue'
 import PVirtualList from '../../../kernel/ui/PVirtualList.vue'
 import type { QueueItem } from './format'
-import { ownership, paperGlance, scoreSummary, stageSummary, type PaperDetails, type PaperRow } from './papers'
+import { ownership, paperGlance, scoreSummary, stageSummary, stoppedWords, type PaperDetails, type PaperRow } from './papers'
 import QueueAction from './QueueAction.vue'
 import StageMeter from './StageMeter.vue'
 
@@ -55,12 +55,11 @@ function open(event: MouseEvent, item: PaperRow): void {
               <span class="glance">{{ paperGlance(item) }}</span>
             </span>
           </div>
-          <span v-if="item.error" class="error detail">{{ item.error }}</span>
           <span v-if="item.job_id && errors[item.job_id]" class="error detail" role="status">Record details unavailable: {{ errors[item.job_id] }}</span>
         </td>
-        <td data-label="Stage">
+        <td data-label="Stage" :title="item.stage === 'failed' && item.error ? item.error : undefined">
           <StageMeter
-            :summary="stageSummary(item)"
+            :summary="item.stage === 'failed' ? stoppedWords(item) : stageSummary(item)"
             :yours="item.needs_you"
             :failed="item.stage === 'failed'"
             :live="item.runStatus !== 'paused' && LIVE.includes(item.stage)"

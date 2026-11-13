@@ -147,7 +147,7 @@ export type PaperGroup = 'yours' | 'panel' | 'stopped' | 'done'
 export function stoppedWords(item: PaperRow): string {
   if (item.runStatus === 'cancelled') return runWords('cancelled').label!
   if (item.runStatus === 'completed') return 'Stopped: the report failed'
-  return runWords('failed', item.error).label ?? 'Stopped'
+  return item.error ? (runWords('failed', item.error).label ?? 'Stopped') : 'Stopped'
 }
 
 export function paperGroup(item: PaperRow): PaperGroup {
@@ -163,7 +163,7 @@ export function paperGroup(item: PaperRow): PaperGroup {
 export function paperGlance(item: PaperRow, now: Date = new Date()): string {
   const d = headline(item)
   let lead: string
-  if (item.stage === 'failed') lead = item.error ? `Stopped: ${item.error}` : 'Stopped'
+  if (item.stage === 'failed') lead = stoppedWords(item)
   else if (d && d.value !== null && d.value !== undefined) {
     // A venue's scale label runs on after a colon ("2. Weak reject: I have concerns..."); its name is enough here.
     const reading = quietCaps(d.label?.split(':')[0]?.trim() ?? '') || (typeof d.value === 'number' && d.scale_max !== null ? `${d.value} of ${d.scale_max}` : String(d.value))

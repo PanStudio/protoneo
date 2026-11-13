@@ -107,7 +107,8 @@ describe('Papers records', () => {
     expect(paperGlance({ ...base, decisions: [reading] }, now)).toBe('Panel leans 3 of 5 for Merit, seats 2 points apart · moved yesterday')
     expect(paperGlance({ ...base, decisions: [{ ...reading, spread: 1, decided: true, label: '4. Accept: sound work' }] }, now)).toBe('Panel settled on 4. Accept for Merit · moved yesterday')
     expect(paperGlance({ ...base, stage: 'panel', decisions: [] }, now)).toBe('Panel in progress · moved yesterday')
-    expect(paperGlance({ ...base, stage: 'failed', error: 'Out of memory', updated_at: '' }, now)).toBe('Stopped: Out of memory')
+    expect(paperGlance({ ...base, stage: 'failed', runStatus: 'failed', error: 'Out of memory', updated_at: '' }, now)).toBe('Stopped: Out of memory')
+    expect(paperGlance({ ...base, stage: 'failed', runStatus: 'failed', error: 'independent:quorum_failed (2 of 3 turns accepted, 3 needed)', updated_at: '' }, now)).toBe('Stopped: 2 turns accepted, 3 needed')
   })
 
   it('does not present a max-minus-min spread as a plus-or-minus interval', () => {
