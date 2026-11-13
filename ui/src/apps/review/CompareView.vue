@@ -103,7 +103,7 @@ onMounted(load)
       <table class="pn-table pn-table--stack">
         <thead>
           <tr>
-            <th>Paper</th>
+            <th class="p">Paper</th>
             <th v-for="c in criteria" :key="c.id" class="c" :aria-sort="sortBy === c.id ? 'descending' : 'none'">{{ c.title }}</th>
             <th>Role</th>
             <th>State</th>
@@ -111,7 +111,7 @@ onMounted(load)
         </thead>
         <tbody>
           <tr v-for="j in rows" :key="j.jobId" class="is-link" @click="router.push({ name: 'review-job', params: { jobId: j.jobId } })">
-            <td data-label="Paper" class="t"><RouterLink :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink></td>
+            <td data-label="Paper" class="t pn-source-title"><RouterLink :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink></td>
             <td v-for="c in criteria" :key="c.id" :data-label="c.title" class="c"><POwn by="panel" label="Panel decision" inline><PScoreCell :value="valueOf(j.jobId, c.id)" :min="scale(c.id)?.min ?? undefined" :max="scale(c.id)?.max ?? undefined" /></POwn></td>
             <td data-label="Role">{{ roleLabel(j.role) }}</td>
             <td data-label="State"><PStatus :status="jobStatus(j).status" :label="jobStatus(j).label" /></td>
@@ -159,5 +159,24 @@ onMounted(load)
 @media (max-width: 600px) {
   .bar .pn-field { flex-basis: 100%; }
   .c { text-align: left; }
+}
+
+/* The paper's own title keeps a readable measure beside the score columns. */
+.p {
+  min-width: 260px;
+}
+
+th.c {
+  min-width: 96px;
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+.t {
+  font-size: var(--pn-text-md);
+}
+
+.t a {
+  color: var(--pn-text);
 }
 </style>
