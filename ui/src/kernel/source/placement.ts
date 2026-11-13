@@ -24,6 +24,13 @@ export interface PlacementOptions {
   stacked?: boolean
 }
 
+/** How a row fits a gutter: as many cells as fit across it, the last one a +n when crowded; where not even two fit, they stack down it. */
+export function gutterFit(gutter: number, cell: number, compact = false): Pick<PlacementOptions, 'maxVisible' | 'stacked'> {
+  const across = Math.floor(gutter / cell)
+  const stacked = compact || across < 2
+  return { maxVisible: stacked ? 1 : across, stacked }
+}
+
 // A span wider than this share of the page runs across both columns.
 const FULL_WIDTH_SHARE = 0.6
 
