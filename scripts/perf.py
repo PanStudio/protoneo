@@ -75,7 +75,8 @@ async function measurePage(context, baseUrl, route) {
   });
   await page.goto(baseUrl + route.path, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction((expectPdf) => {
-    if (document.querySelectorAll('.pn-skeleton').length > 0) return false;
+    // A skeleton in a tab nobody has opened (display: none) is not waiting on anything shown.
+    if ([...document.querySelectorAll('.pn-skeleton')].some((e) => e.checkVisibility())) return false;
     if (!document.querySelector('main h1, [data-page], .desk')) return false;
     const c = document.querySelector('[data-page] canvas');
     return !expectPdf || Boolean(c && c.width > 0 && c.height > 0);
