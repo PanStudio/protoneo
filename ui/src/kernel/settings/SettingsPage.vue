@@ -90,7 +90,7 @@ const hints = computed<Record<SettingsSectionId, { text: string; tone: Tone }>>(
     subscriptions: { text: signedIn ? `${signedIn} signed in` : 'None signed in', tone: 'muted' },
     documents: { text: pdf.do_ocr ? 'Text recognition on' : 'Text recognition off', tone: 'muted' },
     appearance: {
-      text: `${theme.choice === 'system' ? 'System' : theme.choice === 'dark' ? 'Dark' : 'Light'} · ${theme.density === 'compact' ? 'Dense' : 'Roomy'}`,
+      text: `${theme.choice === 'system' ? 'System' : theme.choice === 'dark' ? 'Dark' : 'Light'} · ${theme.density === 'compact' ? 'Dense' : 'Roomy'}${theme.size === 'default' ? '' : theme.size === 'large' ? ' · Large' : ' · Small'}`,
       tone: 'muted',
     },
     storage: { text: 'This machine', tone: 'muted' },
