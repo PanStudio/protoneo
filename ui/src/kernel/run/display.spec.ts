@@ -18,6 +18,7 @@ describe('runWords', () => {
       detail: code,
       sentence: 'The independent phase needed 5 accepted turns and got 4, so the run stopped.',
     })
+    expect(runWords('failed', `quorum_failed: ${code}`).sentence).toBe('The independent phase needed 5 accepted turns and got 4, so the run stopped.')
     expect(runWords('failed', 'moderated_debate:budget').label).toBe('Stopped: the moderated debate phase hit its budget')
   })
 

@@ -49,8 +49,8 @@ function link(row: CohortRow) {
       <tbody>
         <template v-for="row in rows" :key="row.itemKey">
           <tr :class="{ failed: row.status !== 'completed' }">
-            <td data-label="Rank" class="r pn-mono">{{ row.rank ?? '–' }}</td>
-            <td data-label="Paper" class="sub">
+            <td data-label="Rank" :class="['r pn-mono', { 'pn-cell-empty': row.rank === null }]">{{ row.rank ?? '–' }}</td>
+            <td data-label="Paper" class="sub pn-cell-bare">
               <RouterLink v-if="link(row)" :to="link(row)!">{{ row.title || row.itemKey }}</RouterLink>
               <span v-else>{{ row.title || row.itemKey }}</span>
               <span v-if="row.title && row.title !== row.itemKey" class="pn-mono pn-faint key">{{ row.itemKey }}</span>
@@ -70,7 +70,7 @@ function link(row: CohortRow) {
                 </span>
               </td>
             </template>
-            <td v-else data-label="State" :colspan="criteria.length + 4">
+            <td v-else data-label="State" class="pn-cell-bare" :colspan="criteria.length + 4">
               <PStatus :status="row.status" :label="ITEM_STATUS[row.status] ?? row.status" />
               <span v-if="row.error" class="err" :title="row.error">{{ runWords('failed', row.error).sentence ?? row.error }}</span>
             </td>

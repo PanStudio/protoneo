@@ -62,7 +62,7 @@ function why(i: BatchItem) {
           <span class="file pn-mono">{{ i.inputName }}</span>
         </span>
         <PWorking v-if="i.status === 'running'" inline label="A panel is reading" />
-        <PStatus v-else :status="TONE[i.status] ?? i.status" :label="why(i).label ?? ITEM_STATUS[i.status] ?? i.status" />
+        <PStatus v-else :status="TONE[i.status] ?? i.status" :label="ITEM_STATUS[i.status] ?? i.status" />
         <p v-if="why(i).sentence" class="why">{{ why(i).sentence }}</p>
         <details v-if="why(i).detail" class="raw">
           <summary>The raw code</summary>
@@ -124,7 +124,7 @@ function why(i: BatchItem) {
 
 .item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(12ch, 1fr) auto;
   align-content: start;
   align-items: baseline;
   gap: 4px var(--pn-space-3);
