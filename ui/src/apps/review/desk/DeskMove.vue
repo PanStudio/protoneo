@@ -17,7 +17,10 @@ const WHO: Record<Move['state'], string> = {
   done: 'Nothing waits on you',
   blocked: 'Stopped',
 }
+/* Beside a button on a phone the long words would be cut; the short ones say the same. */
+const SHORT: Partial<Record<Move['state'], string>> = { done: 'Nothing due' }
 const eyebrow = computed(() => (props.move ? (props.move.eyebrow ?? WHO[props.move.state]) : ''))
+const short = computed(() => (props.move && !props.move.eyebrow && props.move.go ? (SHORT[props.move.state] ?? null) : null))
 </script>
 
 <template>
@@ -26,7 +29,8 @@ const eyebrow = computed(() => (props.move ? (props.move.eyebrow ?? WHO[props.mo
     <div class="say">
       <p class="eyebrow">
         <span class="sign" aria-hidden="true" />
-        <span>{{ eyebrow }}</span><span v-if="move.step" class="step">{{ move.step }}</span>
+        <span :class="{ long: short }">{{ eyebrow }}</span><span v-if="short" class="short" aria-hidden="true">{{ short }}</span>
+        <span v-if="move.step" class="step">{{ move.step }}</span>
       </p>
       <p class="title">{{ move.title }}</p>
       <p v-if="move.why" class="why" :title="move.why">{{ move.why }}</p>
@@ -192,6 +196,20 @@ const eyebrow = computed(() => (props.move ? (props.move.eyebrow ?? WHO[props.mo
 @container desk-move (max-width: 389px) {
   .step {
     display: none;
+  }
+}
+
+.short {
+  display: none;
+}
+
+@container desk-move (max-width: 369px) {
+  .eyebrow .long {
+    display: none;
+  }
+
+  .eyebrow .short {
+    display: inline;
   }
 }
 </style>
