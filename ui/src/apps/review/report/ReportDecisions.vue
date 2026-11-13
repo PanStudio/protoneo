@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The decision forecast: the headline decision as the panel's pencil slip,
+// The panel's scores: the headline decision as the panel's pencil slip,
 // then every criterion by panelist. In edit mode a person can override a
 // decided value; the override becomes a protected field (rule 9).
 import { computed } from 'vue'
@@ -61,7 +61,7 @@ function onInput(row: GridRow, e: Event): void {
 
 <template>
   <section v-if="rows.length" id="rep-decision" class="decisions" aria-labelledby="dec-h">
-    <h2 id="dec-h">Decision forecast</h2>
+    <h2 id="dec-h">The panel's scores</h2>
     <div v-if="head" class="forecast pn-pencil">
       <PProvenance who="The panel" :cost="`${head.decision?.method || 'no method recorded'} of ${participants.length} seats`" />
       <div class="big">

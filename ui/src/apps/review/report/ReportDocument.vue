@@ -74,9 +74,9 @@ async function save(): Promise<void> {
 const yours = computed(() => !!report.value.editedBy || report.value.status === 'edited' || report.value.protectedFields.length > 0)
 const writing = computed(() => !['completed', 'edited'].includes(report.value.status))
 const models = computed(() => props.provenance.models)
-// The contents: the forecast and the split lead, then the numbered sections, then the comments.
+// The contents: the panel's scores and its split lead, then the numbered sections, then the comments.
 const contents = computed(() => [
-  ...(props.rows.length ? [{ id: 'rep-decision', title: 'Decision forecast', n: null }] : []),
+  ...(props.rows.length ? [{ id: 'rep-decision', title: "The panel's scores", n: null }] : []),
   ...(props.cruxes.length ? [{ id: 'rep-split', title: 'Where the panel split', n: null }] : []),
   ...report.value.sections.map((s, i) => ({ id: `sec-${s.sectionId}`, title: s.title, n: i + 1 })),
   ...(props.weaknesses.length || props.strengths.length ? [{ id: 'rep-comments', title: 'Comments on passages', n: null }] : []),
