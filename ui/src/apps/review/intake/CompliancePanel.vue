@@ -33,6 +33,15 @@ function note(f: { note?: string | null; page?: number | null }): string {
   return f.page == null ? text : text.replace(new RegExp(`,?\\s*(on )?page ${f.page}\\b`, 'i'), '').trim()
 }
 const passed = computed(() => props.result.checks.filter((c) => c.status === 'pass').length)
+// A rule the program does not set is not a miss, so it is counted apart.
+const skipped = computed(() => props.result.checks.filter((c) => c.status === 'not_applicable').length)
+const sum = computed(() => {
+  const asked = props.result.checks.length - skipped.value
+  const parts = [asked ? `${passed.value} of ${asked} ${asked === 1 ? 'check' : 'checks'} passed` : 'No check applies']
+  if (failed.value) parts.push(`${failed.value} failed`)
+  if (skipped.value) parts.push(`${skipped.value} not set by this program`)
+  return parts.join(' · ')
+})
 const weigh = computed(() => props.result.checks.filter((c) => c.status === 'fail' || c.status === 'warn').length)
 const read = computed(() => `rules v${props.result.version} · ${props.result.pages === null ? 'no page count' : `${props.result.pages} pages`} · ${props.result.words.toLocaleString()} words read`)
 </script>
@@ -40,7 +49,7 @@ const read = computed(() => `rules v${props.result.version} · ${props.result.pa
 <template>
   <div class="compliance">
     <p class="head">
-      <span class="sum">{{ passed }} of {{ result.checks.length }} checks passed<template v-if="failed"> · {{ failed }} failed</template></span>
+      <span class="sum">{{ sum }}</span>
       <PProvenance who="Compliance check" :cost="read" />
     </p>
     <p v-if="weigh" class="weigh">
