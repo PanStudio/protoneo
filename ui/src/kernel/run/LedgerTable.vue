@@ -5,7 +5,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import VerifyMark from '../record/VerifyMark.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import { formatValue, type CitationSelection, type Criterion, type LedgerEntry } from './adapters'
-import { isFlagged, type Roster } from './display'
+import { eventText, isFlagged, type Roster } from './display'
 import EventItem from './EventItem.vue'
 
 const props = defineProps<{
@@ -45,9 +45,14 @@ const rows = computed(() => {
       (!filters.validity || (filters.validity === 'valid' ? e.valid !== false : e.valid === false)) &&
       (!filters.verification ||
         (filters.verification === 'flagged' ? isFlagged(e.verification) : e.verification === filters.verification)) &&
-      (!text || e.text.toLowerCase().includes(text) || e.eventId === text),
+      (!text || eventText(e).toLowerCase().includes(text) || e.text.toLowerCase().includes(text) || e.eventId === text),
   )
 })
+// A column no event fills is left out rather than printed as a row of dashes.
+const show = computed(() => ({
+  criterion: props.entries.some((e) => e.criterionId),
+  evidence: props.entries.some((e) => e.verification !== 'not_applicable' || e.citations.length > 0),
+}))
 const flaggedCount = computed(() => props.entries.filter((e) => isFlagged(e.verification)).length)
 
 function toggle(eventId: string): void {
@@ -125,9 +130,9 @@ watch(
             <th scope="col" class="c-id">Event</th>
             <th scope="col" class="c-who">Speaker</th>
             <th scope="col" class="c-kind">Kind</th>
-            <th scope="col" class="c-crit">Criterion</th>
+            <th v-if="show.criterion" scope="col" class="c-crit">Criterion</th>
             <th scope="col">Text</th>
-            <th scope="col" class="c-ev">Evidence</th>
+            <th v-if="show.evidence" scope="col" class="c-ev">Evidence</th>
           </tr>
         </thead>
         <tbody>
@@ -145,20 +150,20 @@ watch(
                 <span class="pn-who" :style="{ '--who': roster.color(e.speaker) }" :title="roster.label(e.speaker)">{{ roster.short(e.speaker) }}</span>
               </td>
               <td data-label="Kind" class="pn-cell-meta">{{ e.kind }}</td>
-              <td data-label="Criterion" :class="['crit pn-cell-meta', { 'pn-cell-empty': !e.criterionId }]">
+              <td v-if="show.criterion" data-label="Criterion" :class="['crit pn-cell-meta', { 'pn-cell-empty': !e.criterionId }]">
                 <template v-if="e.criterionId">{{ criteria.find((c) => c.criterionId === e.criterionId)?.title ?? e.criterionId }}<template v-if="e.value !== null">: {{ formatValue(e.value) }}</template></template>
                 <span v-else class="pn-faint">–</span>
               </td>
               <td data-label="Text" class="text pn-cell-bare">
-                <span class="clamp"><span v-if="e.valid === false" class="withdrawn">Withdrawn · </span>{{ e.text }}</span>
+                <span class="clamp"><span v-if="e.valid === false" class="withdrawn">Withdrawn · </span>{{ eventText(e) }}</span>
               </td>
-              <td data-label="Evidence" :class="['ev pn-cell-bare', { empty: e.verification === 'not_applicable' && !e.citations.length }]">
+              <td v-if="show.evidence" data-label="Evidence" :class="['ev pn-cell-bare', { empty: e.verification === 'not_applicable' && !e.citations.length }]">
                 <VerifyMark :status="e.verification === 'not_applicable' ? null : e.verification" />
                 <span v-if="e.citations.length > 0" class="cites pn-num">{{ e.citations.length }} cited</span>
               </td>
             </tr>
             <tr v-if="open.has(e.eventId)" class="detail">
-              <td colspan="6"><EventItem :event="e" :roster="roster" show-speaker @citation="emit('citation', $event)" /></td>
+              <td :colspan="4 + Number(show.criterion) + Number(show.evidence)"><EventItem :event="e" :roster="roster" show-speaker @citation="emit('citation', $event)" /></td>
             </tr>
           </template>
         </tbody>
@@ -363,6 +368,15 @@ watch(
 
   .ev.empty {
     display: none;
+  }
+
+  /* A criterion is a title, too long to join the meta line: it takes a line of its own, with no leading dot. */
+  td.crit {
+    flex-basis: 100%;
+  }
+
+  td.crit::before {
+    content: none;
   }
 }
 </style>

@@ -329,3 +329,29 @@ export function streamProse(raw: string): string[] | null {
   }
   return out
 }
+
+const DECISION_WORDS: [RegExp, (...m: string[]) => string][] = [
+  [/^no current stances; not assessed$/, () => 'Not assessed. No seat took a stance on it.'],
+  [/^median of (\d+) current stances?$/, (n) => `The median of ${n} stances.`],
+  [/^confidence-weighted mean of (\d+) stances?$/, (n) => `The mean of ${n} stances, weighted by confidence.`],
+  [/^majority of (\d+) current stances?$/, (n) => `The majority of ${n} stances.`],
+  [/^majority tied between (\d+) values; unresolved$/, (n) => `Unresolved. The stances tie between ${n} values.`],
+  [/^no chair decision; median of current stances$/, () => 'No chair decision, so the median of the stances.'],
+  [/^no chair decision and no order to take a median; unresolved$/, () => 'Unresolved. No chair decision, and the scale has no order to take a median of.'],
+  [/^chair decision (\S+) by .+$/, (id) => `The chair's decision, ${id}.`],
+  [/^no decision rule; distribution of (\d+) stances recorded$/, (n) => `No decision rule. The ${n} stances stand as recorded.`],
+]
+
+/**
+ * An event's text as it reads on the page. The system's decisions are terse
+ * notes from the aggregator ("median of 2 current stances"); they read as
+ * sentences. Everything a seat said shows exactly as it was said.
+ */
+export function eventText(event: { speaker: string; kind: string; text: string }): string {
+  if (event.speaker !== 'system' || event.kind !== 'decision') return event.text
+  for (const [re, say] of DECISION_WORDS) {
+    const m = re.exec(event.text.trim())
+    if (m) return say(...m.slice(1))
+  }
+  return event.text
+}

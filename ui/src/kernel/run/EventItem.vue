@@ -3,7 +3,7 @@
 // verification is always visible (rule 6).
 import { computed } from 'vue'
 import { formatValue, type CitationSelection, type LedgerEntry } from './adapters'
-import { isFlagged, verificationLabel, verificationTone, type Roster } from './display'
+import { eventText, isFlagged, verificationLabel, verificationTone, type Roster } from './display'
 import EventRef from '../record/EventRef.vue'
 import PCite from '../record/PCite.vue'
 import SynthesisView from '../record/SynthesisView.vue'
@@ -47,7 +47,7 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
       <span v-if="invalid" class="pn-badge" data-tone="danger">Withdrawn</span>
       <span class="seq">{{ event.eventId }}</span>
     </div>
-    <p v-if="event.text" class="text">{{ event.text }}</p>
+    <p v-if="event.text" class="text">{{ eventText(event) }}</p>
     <SynthesisView v-if="synthesis" :synthesis="synthesis" compact />
     <p v-else-if="refIds.length" class="refs">
       <span class="pn-faint">Draws on</span>

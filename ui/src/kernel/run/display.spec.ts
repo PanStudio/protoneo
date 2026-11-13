@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupViolations, modelWhere, runWords, streamProse, turnFailure } from './display'
+import { eventText, groupViolations, modelWhere, runWords, streamProse, turnFailure } from './display'
 
 describe('runWords', () => {
   it('keeps a raw exception out of the headline', () => {
@@ -74,5 +74,18 @@ describe('turnFailure', () => {
     expect(turnFailure('TimeoutError: the model took longer than 600 s.').says).toBe('This turn failed: the model took longer than 600 s.')
     expect(turnFailure('RuntimeError: ').says).toBe('This turn stopped on an error.')
     expect(turnFailure('The seat gave up.')).toEqual({ says: 'The seat gave up.', fix: null, detail: null })
+  })
+})
+
+describe('eventText', () => {
+  it("reads the system's decisions as sentences", () => {
+    expect(eventText({ speaker: 'system', kind: 'decision', text: 'no current stances; not assessed' })).toBe('Not assessed. No seat took a stance on it.')
+    expect(eventText({ speaker: 'system', kind: 'decision', text: 'median of 2 current stances' })).toBe('The median of 2 stances.')
+    expect(eventText({ speaker: 'system', kind: 'decision', text: 'chair decision e14 by chair' })).toBe("The chair's decision, e14.")
+  })
+
+  it('leaves what a seat said, and unknown notes, as written', () => {
+    expect(eventText({ speaker: 'reader_1', kind: 'decision', text: 'median of 2 current stances' })).toBe('median of 2 current stances')
+    expect(eventText({ speaker: 'system', kind: 'decision', text: 'something new' })).toBe('something new')
   })
 })
