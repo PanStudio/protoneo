@@ -124,7 +124,9 @@ const glyph = (kind: string) => shape({ x: 9, y: 9, entry: { kind } } as unknown
 
 <style scoped>
 .map {
+  overflow: hidden;
   border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface);
 }
 
@@ -194,8 +196,9 @@ svg {
   flex-wrap: wrap;
   gap: var(--pn-space-1) var(--pn-space-4);
   margin: 0;
-  padding: var(--pn-space-2) var(--pn-space-3);
+  padding: var(--pn-space-3) var(--pn-space-4);
   border-top: 1px solid var(--pn-border);
+  background: var(--pn-bg);
   list-style: none;
   font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);

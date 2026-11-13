@@ -56,8 +56,7 @@ const later = (e: LedgerEntry) => asOf.value !== null && e.seq > asOf.value.seq
           <li v-for="e in shown(b)" :key="e.eventId">
             <button type="button" :class="['ev', { on: asOf?.eventId === e.eventId, later: later(e) }]" :aria-pressed="asOf?.eventId === e.eventId" @click="choose(e, b)">
               <span class="pn-mono id">{{ e.eventId }}</span>
-              <span class="dot" :style="{ background: who.color(e.speaker) }" aria-hidden="true" />
-              <span class="meta"><b>{{ who.short(e.speaker) }}</b> {{ e.kind }}</span>
+              <span class="meta"><b class="pn-who" :style="{ '--who': who.color(e.speaker) }">{{ who.short(e.speaker) }}</b> {{ e.kind }}</span>
               <span class="text">{{ e.text || e.kind }}</span>
             </button>
           </li>
@@ -102,6 +101,7 @@ const later = (e: LedgerEntry) => asOf.value !== null && e.seq > asOf.value.seq
 .life {
   display: flex;
   flex-direction: column;
+  gap: var(--pn-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -110,7 +110,11 @@ const later = (e: LedgerEntry) => asOf.value !== null && e.seq > asOf.value.seq
 /* The owner rule in the gutter: hatched for the machine, solid ink for you. */
 .band {
   position: relative;
-  padding: var(--pn-space-2) 0 var(--pn-space-4) var(--pn-space-4);
+  overflow: hidden;
+  padding: var(--pn-space-3) var(--pn-space-3) 0 calc(var(--pn-rule-own) + var(--pn-space-3));
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
 }
 
 .band::before {
@@ -127,15 +131,22 @@ const later = (e: LedgerEntry) => asOf.value !== null && e.seq > asOf.value.seq
   background: var(--pn-own-you);
 }
 
-.band + .band {
-  border-top: 1px solid var(--pn-border);
-}
-
 header {
   display: flex;
   align-items: baseline;
   gap: var(--pn-space-2);
-  margin-bottom: var(--pn-space-1);
+  margin-bottom: var(--pn-space-2);
+  padding-inline: var(--pn-space-1);
+}
+
+header b {
+  font-size: var(--pn-text-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+header .pn-num {
+  font-size: var(--pn-text-xs);
 }
 
 .you {
@@ -153,13 +164,13 @@ header {
 
 .ev {
   display: grid;
-  grid-template-columns: 3.2em 8px minmax(0, 1fr);
+  grid-template-columns: 2.6em minmax(0, 1fr);
   gap: 2px var(--pn-space-2);
   align-items: baseline;
   width: 100%;
-  padding: var(--pn-space-1) var(--pn-space-1);
+  padding: 6px var(--pn-space-1);
   border: 0;
-  border-left: 2px solid transparent;
+  border-radius: var(--pn-radius);
   background: none;
   color: var(--pn-text);
   font: inherit;
@@ -173,8 +184,8 @@ header {
 }
 
 .ev.on {
-  border-left-color: var(--pn-accent);
   background: var(--pn-accent-soft);
+  box-shadow: inset 2px 0 0 var(--pn-accent);
 }
 
 .ev.later {
@@ -188,23 +199,24 @@ header {
 
 .id {
   color: var(--pn-text-faint);
-  font-size: var(--pn-text-xs);
-}
-
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  font-size: 12px;
 }
 
 .meta {
-  color: var(--pn-text-muted);
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+.meta b {
+  margin-right: 4px;
   font-size: var(--pn-text-xs);
 }
 
 .text {
   display: -webkit-box;
-  grid-column: 3;
+  grid-column: 2;
+  color: var(--pn-text-muted);
+  line-height: 1.4;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -213,13 +225,14 @@ header {
 
 .none {
   margin: 0;
+  padding-inline: var(--pn-space-1);
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
 }
 
 .all {
   margin: var(--pn-space-1) 0 0;
-  padding: 0;
+  padding: 0 var(--pn-space-1);
   border: 0;
   background: none;
   color: var(--pn-accent);
@@ -228,13 +241,23 @@ header {
   cursor: pointer;
 }
 
+/* The stage's cost, on a strip along the card's foot. */
 .foot {
   display: flex;
   flex-wrap: wrap;
   gap: 2px var(--pn-space-3);
-  margin-top: var(--pn-space-2);
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-xs);
+  margin: var(--pn-space-3) calc(-1 * var(--pn-space-3)) 0 calc(-1 * var(--pn-space-3));
+  padding: var(--pn-space-2) var(--pn-space-3) var(--pn-space-2) calc(var(--pn-space-3) + var(--pn-space-1));
+  border-top: 1px solid var(--pn-border);
+  background: var(--pn-bg);
+  color: var(--pn-text-faint);
+  font-size: 12px;
+}
+
+.foot:empty {
+  padding-block: var(--pn-space-1);
+  border: 0;
+  background: none;
 }
 
 .asof {
@@ -246,9 +269,11 @@ header {
   align-items: center;
   gap: var(--pn-space-2) var(--pn-space-4);
   margin-bottom: var(--pn-space-3);
-  padding: var(--pn-space-2) var(--pn-space-3);
-  border: 1px solid var(--pn-accent);
-  background: var(--pn-surface);
+  padding: var(--pn-space-2) var(--pn-space-2) var(--pn-space-2) var(--pn-space-4);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-accent-soft);
+  box-shadow: inset 3px 0 0 var(--pn-accent);
+  font-size: var(--pn-text-sm);
 }
 
 .asof .pn-faint {

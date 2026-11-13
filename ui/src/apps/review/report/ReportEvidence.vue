@@ -26,7 +26,7 @@ const items = computed(() => (tab.value === 'weak' ? props.weaknesses : props.st
     />
     <article v-for="(it, i) in items" :key="it.eventId ?? i" class="item">
       <div class="meta">
-        <span v-if="it.speaker" class="who" :style="{ color: record?.roster.color(it.speaker) }">
+        <span v-if="it.speaker" class="who">
           <span class="dot" :style="{ background: record?.roster.color(it.speaker) }" />{{ record?.roster.short(it.speaker) ?? it.speaker }}
         </span>
         <span v-if="it.criterionId" class="pn-faint">{{ it.criterionId.replace(/_/g, ' ') }}</span>

@@ -62,7 +62,6 @@ watch(() => props.focus, (f) => f && (selected.value = f))
         <button v-for="k in KINDS" :key="k.id" type="button" :class="['chip', { on: kinds.has(k.id) }]" :disabled="!counts.get(k.id)" @click="toggle(k.id)">
           {{ k.label }} <span class="pn-mono">{{ counts.get(k.id) ?? 0 }}</span>
         </button>
-        <span class="legend pn-faint">● claim ▼ question ▲ challenge ■ answer ◆ concession ▮ decision · hollow: quote failed the check</span>
       </div>
       <ArgumentMap v-if="record" :entries="ledger" :roster="record.roster" :kinds="kinds" :selected="selected" @select="selected = $event" />
       <div class="detail">
@@ -73,7 +72,7 @@ watch(() => props.focus, (f) => f && (selected.value = f))
             <span class="pn-label">Connected events</span>
             <button v-for="r in related" :key="r.eventId" type="button" class="rel" @click="selected = r.eventId">
               <span class="pn-mono">{{ r.eventId }}</span>
-              <span :style="{ color: record?.roster.color(r.speaker) }">{{ record?.roster.short(r.speaker) }}</span>
+              <span class="pn-who" :style="{ '--who': record?.roster.color(r.speaker) }">{{ record?.roster.short(r.speaker) }}</span>
               <span class="pn-faint">{{ r.kind }}</span>
               <span class="t">{{ r.text }}</span>
             </button>
@@ -99,28 +98,43 @@ watch(() => props.focus, (f) => f && (selected.value = f))
   align-items: center;
 }
 
+/* A kind on show is a filled pill; one switched off keeps only its outline. */
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--pn-control-height-sm);
+  padding: 0 10px;
   border: 1px solid var(--pn-border);
-  background: var(--pn-surface);
-  color: var(--pn-text-muted);
-  padding: 3px 8px;
-  font: 400 var(--pn-text-sm) var(--pn-font);
+  border-radius: var(--pn-radius-pill);
+  background: none;
+  color: var(--pn-text-faint);
+  font: 500 var(--pn-text-xs) var(--pn-font);
   cursor: pointer;
+  transition: background var(--pn-dur-1) var(--pn-ease), color var(--pn-dur-1) var(--pn-ease);
+}
+
+.chip .pn-mono {
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .chip.on {
-  border-color: var(--pn-text);
+  border-color: transparent;
+  background: var(--pn-surface-muted);
+  color: var(--pn-text);
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--pn-border-control);
   color: var(--pn-text);
 }
 
 .chip:disabled {
-  opacity: 0.4;
+  border: 1px dashed var(--pn-border);
+  background: none;
+  color: var(--pn-text-faint);
   cursor: default;
-}
-
-.legend {
-  margin-left: auto;
-  font-size: var(--pn-text-xs);
 }
 
 .detail {
@@ -128,8 +142,9 @@ watch(() => props.focus, (f) => f && (selected.value = f))
   flex-direction: column;
   gap: 14px;
   max-width: 820px;
-  padding: 14px 16px;
+  padding: var(--pn-space-4);
   border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface);
 }
 
@@ -141,10 +156,12 @@ watch(() => props.focus, (f) => f && (selected.value = f))
 
 .rel {
   display: grid;
-  grid-template-columns: 44px 90px 90px minmax(0, 1fr);
+  grid-template-columns: 44px 110px 90px minmax(0, 1fr);
+  align-items: baseline;
   gap: 8px;
-  padding: 5px 4px;
+  padding: 6px;
   border: 0;
+  border-radius: var(--pn-radius);
   background: none;
   text-align: left;
   font: 400 var(--pn-text-sm) var(--pn-font);

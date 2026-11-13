@@ -62,7 +62,7 @@ watch(stream, () => void nextTick(() => pane.value && (pane.value.scrollTop = pa
     <ul class="seats" aria-label="Panel seats">
       <li v-for="s in seats" :key="s.id" class="seat">
         <span class="sw" :style="{ background: people.color(s.id) }" aria-hidden="true" />
-        <b :style="{ color: people.color(s.id) }">{{ people.short(s.id) }}</b>
+        <b>{{ people.short(s.id) }}</b>
         <span :class="['st', s.status]">{{ WORDS[s.status] }}</span>
         <span class="cells">
           <PScoreCell v-for="c in run.criteria" :key="c.criterionId" size="sm" :value="stance(s.id, c)" :min="range(c).min" :max="range(c).max" :title="`${people.short(s.id)} on ${c.title}`" />
@@ -71,7 +71,7 @@ watch(stream, () => void nextTick(() => pane.value && (pane.value.scrollTop = pa
     </ul>
 
     <section v-if="speaking" class="now" aria-label="Speaking now">
-      <span class="pn-label" :style="{ color: people.color(speaking.participantId) }">{{ people.label(speaking.participantId) }}</span>
+      <span class="pn-label pn-who" :style="{ '--who': people.color(speaking.participantId) }">{{ people.label(speaking.participantId) }}</span>
       <pre ref="pane">{{ stream || 'Waiting for output.' }}</pre>
     </section>
 
@@ -82,7 +82,7 @@ watch(stream, () => void nextTick(() => pane.value && (pane.value.scrollTop = pa
           <KindMark :kind="e.kind" :hollow="e.verification === 'unverified'" :color="people.color(e.speaker)" />
           <span class="body">
             <span class="meta">
-              <b :style="{ color: people.color(e.speaker) }">{{ people.short(e.speaker) }}</b>
+              <b>{{ people.short(e.speaker) }}</b>
               <span class="pn-faint">{{ e.kind }}</span>
               <VerifyMark :status="e.verification" />
             </span>

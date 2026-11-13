@@ -31,7 +31,7 @@ function camps(values: Record<string, number | boolean | null>): { value: number
       <div class="camps">
         <div v-for="(camp, k) in camps(c.values)" :key="k" class="camp">
           <PScoreCell :value="camp.value" size="sm" />
-          <span v-for="pid in camp.who" :key="pid" class="who" :style="{ color: record?.roster.color(pid) }">
+          <span v-for="pid in camp.who" :key="pid" class="who pn-who" :style="{ '--who': record?.roster.color(pid) }">
             {{ record?.roster.short(pid) ?? pid }}
           </span>
         </div>

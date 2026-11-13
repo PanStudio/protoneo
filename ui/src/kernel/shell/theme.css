@@ -422,6 +422,26 @@
     text-decoration: none;
   }
 
+  /* A seat's name: its series color is the marker, the name stays in ink. */
+  .pn-who {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    color: var(--pn-text);
+    font-weight: 550;
+    white-space: nowrap;
+  }
+
+  .pn-who::before {
+    content: '';
+    flex: none;
+    align-self: center;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--who, var(--pn-text-faint));
+  }
+
   /* A card on the sheet. */
   .pn-card {
     border: 1px solid var(--pn-border);

@@ -162,7 +162,7 @@ async function submit(): Promise<void> {
 
       <div v-if="target && !answering" class="target">
         <span class="pn-label">{{ choice === 'challenge' ? 'Challenging' : 'About' }}</span>
-        <p><b :style="{ color: people.color(target.speaker) }">{{ people.short(target.speaker) }}</b> {{ preview(target.text) }}</p>
+        <p><b class="pn-who" :style="{ '--who': people.color(target.speaker) }">{{ people.short(target.speaker) }}</b> {{ preview(target.text) }}</p>
       </div>
 
       <template v-if="!answering">
@@ -185,7 +185,7 @@ async function submit(): Promise<void> {
           <label class="pn-check"><input v-model="whole" type="checkbox" /><span>Whole panel</span></label>
           <label v-for="s in seats" :key="s.participantId" class="pn-check">
             <input type="checkbox" :checked="whole || chosen.includes(s.participantId)" :disabled="whole" @change="setAddressee(s.participantId, ($event.target as HTMLInputElement).checked)" />
-            <span :style="{ color: people.color(s.participantId) }">{{ people.short(s.participantId) }}</span>
+            <span class="pn-who" :style="{ '--who': people.color(s.participantId) }">{{ people.short(s.participantId) }}</span>
           </label>
         </fieldset>
       </template>
@@ -206,7 +206,7 @@ async function submit(): Promise<void> {
     </div>
 
     <article v-if="answer" class="answer" aria-live="polite">
-      <span class="pn-label" :style="{ color: people.color(answer.participantId) }">{{ people.label(answer.participantId) }}</span>
+      <span class="pn-label pn-who" :style="{ '--who': people.color(answer.participantId) }">{{ people.label(answer.participantId) }}</span>
       <p v-if="answer.status !== 'accepted'" class="bad">{{ answer.error ?? (answer.violations.join('; ') || 'The panelist could not answer.') }}</p>
       <p v-if="answer.text" class="pn-read">{{ answer.text }}</p>
       <ul v-if="answer.citations.length" class="cites">

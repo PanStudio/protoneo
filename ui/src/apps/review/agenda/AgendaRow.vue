@@ -3,7 +3,7 @@
 // and the chair's own words if they want to put it differently.
 import { computed } from 'vue'
 import { useRecord } from '../../../kernel/record/context'
-import VerifyMark from '../../../kernel/record/VerifyMark.vue'
+import PCite from '../../../kernel/record/PCite.vue'
 import type { Roster } from '../../../kernel/run/display'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import type { AgendaItem, ContestedScores } from './model'
@@ -27,14 +27,14 @@ const spread = computed(() => {
   return n === 1 ? '1 point apart' : `${n} points apart`
 })
 
-function openQuote(): void {
+const citation = computed(() => {
   const { span_id: spanId, quote } = props.item
-  if (spanId) record?.openCitation({ spanId, eventId: props.item.event_ids?.[0] ?? null, quote: quote ?? '', status: verification.value ?? 'not_checked' })
-}
+  return spanId ? { spanId, eventId: props.item.event_ids?.[0] ?? null, quote: quote ?? '', status: verification.value ?? 'not_checked' } : null
+})
 </script>
 
 <template>
-  <li class="row" :class="{ picked, settled }">
+  <li class="row pn-card" :class="{ picked, settled }">
     <p v-if="settled" class="pick done">
       <span :class="['box', { on: picked }]" aria-hidden="true" />
       <span class="title">{{ item.title }}</span>
@@ -50,24 +50,21 @@ function openQuote(): void {
       <div v-if="scores && scores.seats.length" class="scores">
         <ul aria-label="Scores on this criterion">
           <li v-for="s in scores.seats" :key="s.participantId">
-            <span class="seat" :style="{ color: people.color(s.participantId) }">{{ people.short(s.participantId) }}</span>
+            <span class="seat pn-who" :style="{ '--who': people.color(s.participantId) }">{{ people.short(s.participantId) }}</span>
             <PScoreCell :value="s.value" :min="scores.min" :max="scores.max" :title="people.label(s.participantId)" />
           </li>
         </ul>
-        <span v-if="spread" class="spread">{{ spread }}</span>
+        <span v-if="spread" class="spread"><span aria-hidden="true">◆</span> {{ spread }}</span>
       </div>
 
-      <div v-if="item.quote" class="cited">
-        <button type="button" class="quote" :disabled="!item.span_id" title="Open this passage on the paper" @click="openQuote">“{{ item.quote }}”</button>
-        <VerifyMark :status="verification" />
-      </div>
+      <PCite v-if="item.quote" class="cited" :quote="item.quote" :status="verification" :citation="citation" :lines="3" />
 
       <p v-if="showRaised || ask.length" class="seats">
         <span v-if="showRaised">
-          Raised by <b v-for="id in raisedBy" :key="id" :style="{ color: people.color(id) }">{{ people.short(id) }}</b>
+          Raised by <b v-for="id in raisedBy" :key="id" class="pn-who" :style="{ '--who': people.color(id) }">{{ people.short(id) }}</b>
         </span>
         <span v-if="ask.length">
-          Goes to <b v-for="id in ask" :key="id" :style="{ color: people.color(id) }">{{ people.short(id) }}</b>
+          Goes to <b v-for="id in ask" :key="id" class="pn-who" :style="{ '--who': people.color(id) }">{{ people.short(id) }}</b>
         </span>
       </p>
 
@@ -80,20 +77,23 @@ function openQuote(): void {
 .row {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-1);
-  padding: var(--pn-space-3) 0;
-  border-top: 1px solid var(--pn-border);
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-3) var(--pn-space-4);
+  transition: border-color var(--pn-dur-1) var(--pn-ease);
 }
 
-.row:first-child {
-  border-top: 0;
-}
-
-/* The chair's pick is the human's mark on the agenda: a solid ink rule. */
+/* The chair's pick is the human's mark on the agenda: a solid ink edge. */
 .row.picked {
-  margin-left: calc(-1 * var(--pn-space-3));
-  padding-left: calc(var(--pn-space-3) - 3px);
-  border-left: 3px solid var(--pn-own-you);
+  border-left: var(--pn-rule-own) solid var(--pn-own-you);
+  padding-left: calc(var(--pn-space-4) - var(--pn-rule-own) + 1px);
+}
+
+.row:not(.picked, .settled):hover {
+  border-color: var(--pn-border-control);
+}
+
+.row.settled:not(.picked) {
+  background: none;
 }
 
 .row.picked .title {
@@ -110,8 +110,9 @@ function openQuote(): void {
   flex: none;
   width: 12px;
   height: 12px;
-  margin: 5px 4px 0 2px;
+  margin: 5px 6px 0 2px;
   border: 1.5px solid var(--pn-text-faint);
+  border-radius: 2px;
 }
 
 .box.on {
@@ -120,31 +121,39 @@ function openQuote(): void {
 }
 
 .pick {
-  min-height: var(--pn-control-height);
-  align-items: center;
+  align-items: flex-start;
 }
 
 .pick input {
-  margin: 0;
+  margin: 3px 4px 0 0;
   flex: none;
 }
 
 .title {
+  font-size: var(--pn-text-md);
   font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.006em;
   overflow-wrap: anywhere;
 }
 
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
+  gap: var(--pn-space-3);
   padding-left: 28px;
   min-width: 0;
 }
 
+.body:empty {
+  display: none;
+}
+
 .detail {
+  max-width: 76ch;
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -158,7 +167,7 @@ function openQuote(): void {
 .scores ul {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--pn-space-2);
+  gap: var(--pn-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -167,7 +176,7 @@ function openQuote(): void {
 .scores li {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .seat {
@@ -175,56 +184,36 @@ function openQuote(): void {
   font-weight: 500;
 }
 
+/* Disagreement is a shape: the diamond carries the signal, the words stay in ink. */
 .spread {
-  color: var(--pn-text);
   font-size: var(--pn-text-sm);
-  font-weight: 500;
-  text-decoration: underline 2px var(--pn-signal);
-  text-underline-offset: 3px;
+  font-weight: 550;
+}
+
+.spread span {
+  color: var(--pn-signal);
 }
 
 .cited {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px var(--pn-space-2);
-}
-
-.quote {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--pn-accent);
-  font: italic 400 var(--pn-text-md) / 1.5 var(--pn-font-read);
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.quote:disabled {
-  color: var(--pn-text-muted);
-  cursor: default;
-}
-
-.quote:focus-visible {
-  outline: 2px solid var(--pn-accent);
-  outline-offset: 2px;
+  max-width: 76ch;
 }
 
 .seats {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px var(--pn-space-4);
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
+  align-items: baseline;
+  gap: var(--pn-space-1) var(--pn-space-5);
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
 }
 
 .seats b {
+  margin-left: var(--pn-space-2);
+  font-size: var(--pn-text-sm);
   font-weight: 500;
-  margin-left: 6px;
 }
 
 .note {
-  font-size: var(--pn-text-sm);
+  max-width: 76ch;
 }
 </style>

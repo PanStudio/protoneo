@@ -78,7 +78,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
     <ul v-if="live && listOpen && questions.length" class="questions">
       <li v-for="q in questions" :key="q.eventId">
-        <p><b :style="{ color: people.color(q.speaker) }">{{ people.short(q.speaker) }}</b> {{ q.text }} <VerifyMark :status="q.verification" /></p>
+        <p><b class="pn-who" :style="{ '--who': people.color(q.speaker) }">{{ people.short(q.speaker) }}</b> {{ q.text }} <VerifyMark :status="q.verification" /></p>
         <ChairComposer v-if="answering === q.eventId" :run="run" :passage="null" :target="q" kind="answer" @sent="onAnswered" @cancel="answering = null" />
         <PButton v-else size="sm" @click="answering = q.eventId">Answer</PButton>
       </li>

@@ -192,7 +192,8 @@ async function pass(how: 'send' | 'skip'): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-5);
-  max-width: 980px;
+  max-width: 920px;
+  margin-inline: auto;
 }
 
 header {
@@ -202,38 +203,36 @@ header {
 }
 
 h2 {
-  font-size: var(--pn-text-lg);
+  font-size: var(--pn-text-xl);
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.024em;
+  line-height: 1.15;
 }
 
 /* The gate is the human's: a solid ink rule, not the panel's hatch. */
 header.yours {
-  padding-left: var(--pn-space-3);
-  border-left: 3px solid var(--pn-own-you);
-}
-
-.yours .pn-label {
-  color: var(--pn-text);
-  font-weight: 600;
-}
-
-.kept summary {
-  color: var(--pn-text-muted);
-  cursor: pointer;
+  padding-left: calc(var(--pn-rule-own) + var(--pn-space-4));
+  box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you);
 }
 
 header p,
 .plain {
+  max-width: 68ch;
   color: var(--pn-text-muted);
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-3);
 }
 
 h3 {
   display: flex;
   align-items: baseline;
   gap: var(--pn-space-2);
-  padding-top: var(--pn-space-2);
-  border-top: 1px solid var(--pn-border-strong);
+  padding-bottom: var(--pn-space-2);
+  border-bottom: 1px solid var(--pn-border-strong);
   font-size: var(--pn-text-md);
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -242,32 +241,55 @@ h3 {
 .n {
   color: var(--pn-text-faint);
   font-family: var(--pn-font-mono);
-  font-size: var(--pn-text-xs);
+  font-size: 12px;
   font-weight: 400;
 }
 
 .items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-section > h3 + :deep(.added) {
-  margin-top: var(--pn-space-2);
+.kept summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--pn-control-height);
+  padding-inline: var(--pn-space-3);
+  border: 1px solid var(--pn-border-control);
+  border-radius: var(--pn-radius);
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+  font-weight: 500;
+  cursor: pointer;
 }
 
-/* The decision stays in reach however long the agenda runs. */
+.kept summary:hover {
+  color: var(--pn-text);
+  background: var(--pn-surface-muted);
+}
+
+.kept[open] summary {
+  margin-bottom: var(--pn-space-3);
+}
+
+/* The decision stays in reach however long the agenda runs: a bar lifted off the sheet. */
 footer {
   position: sticky;
-  bottom: 0;
+  bottom: var(--pn-space-3);
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--pn-space-2) var(--pn-space-4);
-  padding: var(--pn-space-3) 0;
-  border-top: 2px solid var(--pn-own-you);
-  background: var(--pn-bg);
+  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-3) var(--pn-space-4);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface-raised);
+  box-shadow: var(--pn-shadow-float);
 }
 
 .lines {
@@ -297,7 +319,8 @@ footer {
 /* A phone keeps its height for the agenda: the buttons share one row. */
 @media (max-width: 700px) {
   footer {
-    padding-block: var(--pn-space-2);
+    bottom: var(--pn-space-2);
+    padding: var(--pn-space-2) var(--pn-space-3);
   }
 
   .actions {

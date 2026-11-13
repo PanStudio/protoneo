@@ -91,7 +91,7 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
       <ul class="list">
         <li v-for="c in facts.citing" :key="`${c.event.eventId}:${c.citation.quote}`" class="item" :class="{ gone: c.event.valid === false }" :data-citing="c.event.eventId">
           <p class="meta">
-            <b :style="{ color: who?.color(c.event.speaker) }">{{ who?.short(c.event.speaker) ?? c.event.speaker }}</b>
+            <b class="pn-who" :style="{ '--who': who?.color(c.event.speaker) }">{{ who?.short(c.event.speaker) ?? c.event.speaker }}</b>
             <span class="kind">{{ c.event.kind }}</span>
             <VerifyMark :status="c.citation.status" />
             <EventRef :ids="[c.event.eventId]" :label="c.event.eventId" />
@@ -110,7 +110,7 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
           <p class="text">{{ c.text }}</p>
           <ul v-if="c.camps.length" class="camps">
             <li v-for="camp in c.camps" :key="camp.participantId" class="camp">
-              <span :style="{ color: who?.color(camp.participantId) }">{{ who?.short(camp.participantId) ?? camp.participantId }}</span>
+              <span class="pn-who" :style="{ '--who': who?.color(camp.participantId) }">{{ who?.short(camp.participantId) ?? camp.participantId }}</span>
               <PScoreCell size="sm" :value="camp.value" :min="camp.min" :max="camp.max" />
             </li>
           </ul>

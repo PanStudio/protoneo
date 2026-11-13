@@ -108,12 +108,12 @@ watch(
       <table class="pn-table pn-table--stack">
         <thead>
           <tr>
-            <th scope="col">Event</th>
-            <th scope="col">Speaker</th>
-            <th scope="col">Kind</th>
-            <th scope="col">Criterion</th>
+            <th scope="col" class="c-id">Event</th>
+            <th scope="col" class="c-who">Speaker</th>
+            <th scope="col" class="c-kind">Kind</th>
+            <th scope="col" class="c-crit">Criterion</th>
             <th scope="col">Text</th>
-            <th scope="col">Evidence</th>
+            <th scope="col" class="c-ev">Evidence</th>
           </tr>
         </thead>
         <tbody>
@@ -129,7 +129,7 @@ watch(
             >
               <td data-label="Event" class="mono">{{ e.eventId }}</td>
               <td data-label="Speaker">
-                <span class="pn-dot" :style="{ background: roster.color(e.speaker) }" aria-hidden="true" /> {{ roster.label(e.speaker) }}
+                <span class="pn-who" :style="{ '--who': roster.color(e.speaker) }" :title="roster.label(e.speaker)">{{ roster.short(e.speaker) }}</span>
               </td>
               <td data-label="Kind">{{ e.kind }}</td>
               <td data-label="Criterion">
@@ -137,7 +137,7 @@ watch(
                 <span v-else class="pn-faint">–</span>
               </td>
               <td data-label="Text" class="text">
-                <span v-if="e.valid === false" class="withdrawn">Withdrawn · </span>{{ e.text }}
+                <span class="clamp"><span v-if="e.valid === false" class="withdrawn">Withdrawn · </span>{{ e.text }}</span>
               </td>
               <td data-label="Evidence" class="ev">
                 <VerifyMark :status="e.verification === 'not_applicable' ? null : e.verification" />
@@ -164,6 +164,11 @@ watch(
 
 .top h2 {
   font-size: var(--pn-text-md);
+  font-weight: 600;
+}
+
+.top {
+  margin-bottom: var(--pn-space-2);
 }
 
 .count {
@@ -174,12 +179,18 @@ watch(
   display: flex;
   flex-wrap: wrap;
   gap: var(--pn-space-2);
+  margin-bottom: var(--pn-space-3);
 }
 
 .filters .pn-input {
   width: auto;
-  flex: 0 1 180px;
+  flex: 0 1 150px;
   min-width: 0;
+  height: var(--pn-control-height-sm);
+  min-height: var(--pn-control-height-sm);
+  padding-block: 0;
+  border-color: var(--pn-border-control);
+  font-size: var(--pn-text-xs);
 }
 
 .filters .search {
@@ -188,7 +199,43 @@ watch(
 
 .scroll {
   overflow: auto;
-  max-height: 560px;
+  max-height: 640px;
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+}
+
+.scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--pn-surface);
+}
+
+@media (min-width: 601px) {
+  .scroll table {
+    table-layout: fixed;
+  }
+
+  .c-id {
+    width: 64px;
+  }
+
+  .c-who {
+    width: 136px;
+  }
+
+  .c-kind {
+    width: 96px;
+  }
+
+  .c-crit {
+    width: 128px;
+  }
+
+  .c-ev {
+    width: 148px;
+  }
 }
 
 .row {
@@ -221,21 +268,22 @@ watch(
   color: var(--pn-text-faint);
 }
 
-.text {
-  max-width: 480px;
+.clamp {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.4;
 }
 
-.ev {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-1);
+.row[aria-expanded='true'] .clamp {
+  display: block;
 }
 
 .cites {
+  display: inline-block;
+  margin-left: var(--pn-space-1);
   font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
@@ -247,11 +295,6 @@ watch(
 @media (max-width: 600px) {
   .filters .pn-input {
     flex: 1 1 100%;
-  }
-
-  .text {
-    max-width: none;
-    white-space: normal;
   }
 }
 </style>
