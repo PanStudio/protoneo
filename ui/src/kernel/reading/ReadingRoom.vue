@@ -346,7 +346,8 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   position: sticky;
   z-index: 5;
   top: 0;
-  padding-inline: var(--pn-space-3);
+  gap: var(--pn-space-4);
+  padding-inline: var(--pn-space-4);
   border-bottom: 1px solid var(--pn-border);
   background: var(--pn-bg);
 }
@@ -371,7 +372,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
 }
 
 .pane {
-  padding: var(--pn-space-3);
+  padding: var(--pn-space-4);
   min-width: 0;
 }
 

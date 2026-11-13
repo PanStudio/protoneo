@@ -70,58 +70,88 @@ const columns = computed(() => [
 </template>
 
 <style scoped>
+/* A crux is the one place vermilion leads: a card with a signal edge, the
+   question as its headline, the two camps side by side, then what would settle it. */
 .crux {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-3);
+  gap: var(--pn-space-3);
+  padding: 14px var(--pn-space-4) var(--pn-space-3) calc(var(--pn-space-4) + 3px);
   border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface);
   font-size: var(--pn-text-sm);
   min-width: 0;
+  overflow: hidden;
   container-type: inline-size;
 }
 
+.crux::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--pn-signal);
+}
+
+.crux.is-agenda::before {
+  background: var(--pn-accent);
+}
+
 .crux.is-agenda {
-  border-color: var(--pn-accent);
-  box-shadow: inset 0 0 0 1px var(--pn-accent);
+  border-color: color-mix(in oklch, var(--pn-accent) 50%, var(--pn-border));
 }
 
-.crux.is-settled {
-  border-color: var(--pn-own-you);
+.crux.is-settled::before {
+  background: var(--pn-own-you);
 }
 
-.crux.is-left {
-  border: 1px dashed var(--pn-signal);
+.crux.is-left::before {
+  background: repeating-linear-gradient(180deg, var(--pn-signal) 0 5px, transparent 5px 9px);
 }
 
 .head {
   display: flex;
   align-items: center;
   gap: var(--pn-space-2);
+  font-size: 13px;
+}
+
+.head b {
+  font-weight: 600;
 }
 
 .spread {
-  color: var(--pn-text-muted);
+  color: var(--pn-text-faint);
 }
 
 .spread.wide {
-  padding: 0 4px;
-  border: 1px solid var(--pn-signal);
+  padding: 0 6px;
+  border-radius: var(--pn-radius-sm);
+  background: var(--pn-signal-soft);
+  color: var(--pn-text);
+  font-weight: 550;
 }
 
 .state {
   margin-left: auto;
+  padding: 1px 8px;
+  border-radius: var(--pn-radius-pill);
+  background: var(--pn-surface-muted);
   color: var(--pn-text-muted);
+  font-size: 12px;
 }
 
 .question {
   margin: 0;
   color: var(--pn-text);
   font-size: var(--pn-text-md);
-  font-weight: 500;
-  line-height: 1.4;
+  font-weight: 550;
+  line-height: 1.38;
+  letter-spacing: -0.008em;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .more {
@@ -143,25 +173,25 @@ const columns = computed(() => [
 .sides {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--pn-space-3);
+  gap: var(--pn-space-4);
 }
 
-@container (max-width: 360px) {
+@container (max-width: 420px) {
   .sides {
     grid-template-columns: 1fr;
   }
 }
 
 .side h4 {
-  margin: 0 0 var(--pn-space-1);
-  padding-bottom: 2px;
+  margin: 0 0 var(--pn-space-2);
+  padding-bottom: 4px;
   border-bottom: 1px solid var(--pn-border);
 }
 
 .side ul {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
+  gap: var(--pn-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -169,18 +199,24 @@ const columns = computed(() => [
 
 .reason {
   display: -webkit-box;
-  margin: 0 0 2px;
+  margin: 0 0 6px;
   overflow: hidden;
+  color: var(--pn-text-muted);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.reason b {
+  color: var(--pn-text);
+  font-weight: 600;
 }
 
 .dot {
   display: inline-block;
   width: 7px;
   height: 7px;
-  margin-right: 4px;
+  margin-right: 5px;
   border-radius: 50%;
   vertical-align: 1px;
 }
@@ -191,9 +227,11 @@ const columns = computed(() => [
 
 .settle {
   margin: 0;
-  padding-top: var(--pn-space-2);
-  border-top: 1px solid var(--pn-border);
+  padding: 10px var(--pn-space-3);
+  border-radius: var(--pn-radius);
+  background: var(--pn-surface-muted);
   color: var(--pn-text);
+  line-height: 1.5;
 }
 
 .settle .pn-label {
@@ -207,16 +245,22 @@ const columns = computed(() => [
   flex-wrap: wrap;
   align-items: center;
   gap: var(--pn-space-3);
+  font-size: 13px;
 }
 
 .go {
-  min-height: var(--pn-control-height);
+  min-height: var(--pn-control-height-sm);
   padding: 0;
   border: 0;
   background: none;
   color: var(--pn-accent);
   font: inherit;
   cursor: pointer;
+}
+
+.go:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .go:focus-visible {

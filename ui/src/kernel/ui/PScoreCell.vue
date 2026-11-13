@@ -42,6 +42,7 @@ const text = computed(() => {
   font-size: var(--pn-text-xs);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  border-radius: var(--pn-radius-sm);
   background: var(--pn-surface-muted);
   color: var(--pn-text-faint);
   flex: none;

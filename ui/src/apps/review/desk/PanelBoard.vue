@@ -30,63 +30,73 @@ function cell(seat: string, criterionId: string): number | null {
 
 <template>
   <div class="board">
-    <section class="seats" aria-labelledby="seats-h">
-      <h3 id="seats-h" class="pn-label">Seats <span class="pn-num">{{ seats.length }}</span></h3>
-      <ul>
-        <li v-for="s in seats" :key="s.id" class="seat">
-          <span class="dot" :style="{ background: who.color(s.id) }" aria-hidden="true" />
-          <div class="who">
-            <b>{{ s.role }}</b>
-            <span class="pn-mono model">{{ s.model ?? 'model not recorded' }}</span>
-            <span class="pn-num pn-faint">{{ s.turns }} turns · {{ formatTokens(s.tokens) }} tokens</span>
-          </div>
-          <span class="cells" :aria-label="`${s.role}: scores`">
-            <PScoreCell v-for="c in strips" :key="c.criterionId" size="sm" :value="cell(s.id, c.criterionId)" :min="c.min" :max="c.max" :title="`${s.role} on ${c.title}`" />
-          </span>
-          <p :class="['quotes', { miss: s.quotes.unmatched > 0 }]">{{ s.quotes.text }}</p>
-          <div v-if="s.cites.length" class="cites">
-            <PCite v-for="q in s.cites" :key="q.eventId + q.citation.spanId" :quote="q.citation.quote" :status="q.citation.status" :citation="q.citation" :numbers="q.numbers" :lines="1" />
-          </div>
-        </li>
-      </ul>
-    </section>
-
     <section class="scores" aria-labelledby="scores-h">
       <h3 id="scores-h" class="pn-label">Scores by criterion</h3>
       <p v-if="!strips.length" class="pn-faint">No seat has scored yet.</p>
-      <div v-for="c in strips" :key="c.criterionId" class="strip">
-        <span class="title">{{ c.title }}</span>
-        <PScoreStrip :min="c.min" :max="c.max" :values="c.values" :median="c.median" :label="`${c.title}: each seat`" />
-        <span class="pn-num spread" :class="{ wide: (c.spread ?? 0) >= 2 }">{{ c.spread === null ? '' : `spread ${c.spread}` }}</span>
+      <div v-else class="strips">
+        <div v-for="c in strips" :key="c.criterionId" :class="['strip', 'pn-card', { wide: (c.spread ?? 0) >= 2 }]">
+          <div class="strip-head">
+            <span class="title">{{ c.title }}</span>
+            <span v-if="c.spread !== null" class="pn-num spread"><i v-if="(c.spread ?? 0) >= 2" class="diamond" aria-hidden="true" />spread {{ c.spread }}</span>
+          </div>
+          <PScoreStrip :min="c.min" :max="c.max" :values="c.values" :median="c.median" :label="`${c.title}: each seat`" />
+        </div>
       </div>
     </section>
 
     <section v-if="note" class="concluded" aria-labelledby="concl-h">
       <h3 id="concl-h" class="pn-label">What the panel concluded</h3>
-      <div class="lede"><RecordProse :text="note.text" /></div>
+      <div class="lede pn-own--panel"><RecordProse :text="note.text" /></div>
       <SynthesisView v-if="synthesis" :synthesis="synthesis" />
+    </section>
+
+    <section class="seats" aria-labelledby="seats-h">
+      <h3 id="seats-h" class="pn-label">Seats <span class="pn-num">{{ seats.length }}</span></h3>
+      <ul>
+        <li v-for="s in seats" :key="s.id" class="seat pn-card">
+          <header class="seat-head">
+            <span class="dot" :style="{ background: who.color(s.id) }" aria-hidden="true" />
+            <b>{{ s.role }}</b>
+            <span class="cells" :aria-label="`${s.role}: scores`">
+              <PScoreCell v-for="c in strips" :key="c.criterionId" size="sm" :value="cell(s.id, c.criterionId)" :min="c.min" :max="c.max" :title="`${s.role} on ${c.title}`" />
+            </span>
+          </header>
+          <p class="facts">
+            <span class="pn-mono model">{{ s.model ?? 'model not recorded' }}</span>
+            <span class="pn-num">{{ s.turns }} turns · {{ formatTokens(s.tokens) }} tokens</span>
+          </p>
+          <p :class="['quotes', { miss: s.quotes.unmatched > 0 }]">{{ s.quotes.text }}</p>
+          <div v-if="s.cites.length" class="cites">
+            <PCite v-for="q in s.cites" :key="q.eventId + q.citation.spanId" :quote="q.citation.quote" :status="q.citation.status" :citation="q.citation" :numbers="q.numbers" :lines="2" />
+          </div>
+        </li>
+      </ul>
     </section>
   </div>
 </template>
 
 <style scoped>
+/* Scores across the top, then the panel's conclusion as a document beside the
+   seats that wrote it. */
 .board {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  grid-template-areas: 'seats concluded' 'scores concluded';
+  grid-template-columns: minmax(0, 6fr) minmax(320px, 5fr);
+  grid-template-areas: 'scores scores' 'concluded seats';
   align-items: start;
-  gap: var(--pn-space-5) var(--pn-space-6);
+  gap: var(--pn-space-6) var(--pn-space-7);
+  max-width: 1500px;
+  margin-inline: auto;
 }
 
 @media (max-width: 1100px) {
   .board {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'concluded' 'seats' 'scores';
+    grid-template-areas: 'scores' 'concluded' 'seats';
   }
 }
 
 h3 {
-  margin: 0 0 var(--pn-space-2);
+  margin: 0 0 var(--pn-space-3);
   color: var(--pn-text-muted);
 }
 
@@ -100,54 +110,60 @@ h3 {
 
 .concluded {
   grid-area: concluded;
-  padding-left: var(--pn-space-5);
-  border-left: 1px solid var(--pn-border);
-}
-
-@media (max-width: 1100px) {
-  .concluded {
-    padding-left: 0;
-    border-left: 0;
-  }
+  min-width: 0;
 }
 
 ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .seat {
-  display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto;
-  gap: 4px var(--pn-space-2);
-  padding: var(--pn-space-2) 0;
-  border-top: 1px solid var(--pn-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px var(--pn-space-4) var(--pn-space-4);
   font-size: var(--pn-text-sm);
 }
 
-.dot {
-  width: 10px;
-  height: 10px;
-  margin-top: 5px;
-  border-radius: 50%;
-}
-
-.who {
+.seat-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px var(--pn-space-2);
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 
-.model {
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-xs);
+.seat-head b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: var(--pn-text-md);
+  letter-spacing: -0.01em;
 }
 
-.who .pn-num {
-  font-size: var(--pn-text-xs);
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--pn-space-3);
+  margin: 0;
+  color: var(--pn-text-faint);
+  font-size: 12.5px;
+}
+
+.model {
+  font-size: 12px;
+  color: var(--pn-text-muted);
 }
 
 .cells {
@@ -155,55 +171,79 @@ ul {
   gap: 2px;
 }
 
-.quotes,
-.cites {
-  grid-column: 2 / -1;
-  margin: 0;
-}
-
 .quotes {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--pn-border);
   color: var(--pn-text-muted);
-  font-size: var(--pn-text-xs);
+  font-size: 13px;
 }
 
 .quotes.miss {
   color: var(--pn-text);
-  font-weight: 600;
+  font-weight: 550;
 }
 
 .cites {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-1);
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.strips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--pn-space-3);
 }
 
 .strip {
-  display: grid;
-  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) 4.5rem;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
   gap: var(--pn-space-3);
-  padding: var(--pn-space-2) 0;
-  border-top: 1px solid var(--pn-border);
+  padding: 14px var(--pn-space-4) var(--pn-space-4);
   font-size: var(--pn-text-sm);
 }
 
-.spread {
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-xs);
-  text-align: right;
+.strip.wide {
+  border-color: color-mix(in oklch, var(--pn-signal) 45%, var(--pn-border));
 }
 
-.spread.wide {
+.strip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pn-space-3);
+}
+
+.title {
+  font-weight: 550;
+}
+
+.spread {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pn-text-faint);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.wide .spread {
   color: var(--pn-text);
-  text-decoration: underline 2px var(--pn-signal);
-  text-underline-offset: 3px;
+  font-weight: 550;
+}
+
+.diamond {
+  width: 7px;
+  height: 7px;
+  background: var(--pn-signal);
+  transform: rotate(45deg);
 }
 
 .lede {
-  margin-bottom: var(--pn-space-4);
+  margin-bottom: var(--pn-space-6);
   color: var(--pn-text);
-  font-size: var(--pn-text-md);
-  line-height: 1.6;
   max-width: var(--pn-read-measure);
 }
 

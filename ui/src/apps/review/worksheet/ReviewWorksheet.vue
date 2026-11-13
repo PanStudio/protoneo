@@ -98,8 +98,11 @@ void ws.load()
           <PEmpty v-else-if="!sheet" title="Could not load the form" tone="bad" icon="alert">{{ ws.error.value }}</PEmpty>
           <template v-else>
             <header class="bar">
-              <PStatus :status="status[0]!" :label="status[1]" />
-              <span class="count"><b class="pn-num">{{ mine }} of {{ requiredCount }}</b> answers are yours</span>
+              <div class="tally">
+                <span class="count"><b class="pn-num">{{ mine }}</b> of {{ requiredCount }} answers are yours</span>
+                <PStatus :status="status[0]!" :label="status[1]" />
+                <span class="own-bar" aria-hidden="true"><span :style="{ width: `${requiredCount ? (mine / requiredCount) * 100 : 0}%` }" /></span>
+              </div>
               <PButton class="paper-toggle" size="sm" icon="document" @click="paperOpen = !paperOpen">{{ paperOpen ? 'Hide paper' : 'Show paper' }}</PButton>
               <PButton variant="primary" icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export the form</PButton>
               <p v-if="missingNames.length" class="missing" role="status">
@@ -142,9 +145,12 @@ void ws.load()
 }
 
 .doc {
-  padding: var(--pn-space-3) var(--pn-space-6) var(--pn-space-6);
+  max-width: 860px;
+  margin-inline: auto;
+  padding: 0 var(--pn-space-6) var(--pn-space-7);
 }
 
+/* The tally stays in view: how much of the form is in your ink, drawn as ink. */
 .bar {
   position: sticky;
   top: 0;
@@ -152,36 +158,91 @@ void ws.load()
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--pn-space-2) var(--pn-space-3);
-  padding-block: var(--pn-space-2);
+  gap: var(--pn-space-3);
+  margin-bottom: var(--pn-space-4);
+  padding-block: var(--pn-space-4) var(--pn-space-3);
   background: var(--pn-bg);
-  border-bottom: 2px solid var(--pn-text);
+  border-bottom: 1px solid var(--pn-border);
   font-size: var(--pn-text-sm);
 }
 
+.tally {
+  flex: 1;
+  min-width: 220px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 8px var(--pn-space-3);
+}
+
 .count {
-  margin-right: auto;
+  font-size: var(--pn-text-md);
+  color: var(--pn-text-muted);
+}
+
+.count b {
+  font-size: var(--pn-text-xl);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--pn-text);
+  margin-right: 2px;
+}
+
+.own-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 6px;
+  max-width: 340px;
+  border-radius: 2px;
+  background: var(--pn-hatch);
+  background-size: 7.07px 7.07px;
+  overflow: hidden;
+}
+
+.own-bar span {
+  display: block;
+  height: 100%;
+  background: var(--pn-own-you);
+  transition: width var(--pn-dur-3) var(--pn-ease);
 }
 
 .missing {
   display: flex;
   flex-basis: 100%;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px var(--pn-space-3);
+  align-items: center;
+  gap: 6px;
   margin: 0;
   color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
+  font-size: 13px;
+}
+
+.missing .pn-label {
+  margin-right: 4px;
 }
 
 .jump {
-  color: var(--pn-text);
-  text-decoration: underline 1px var(--pn-border-strong);
-  text-underline-offset: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 7px;
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-pill);
+  background: var(--pn-surface);
+  color: var(--pn-text-muted);
+}
+
+.jump::before {
+  content: '';
+  width: 4px;
+  height: 11px;
+  background: var(--pn-hatch);
 }
 
 .jump:hover {
-  text-decoration-color: var(--pn-own-you);
+  border-color: var(--pn-border-strong);
+  color: var(--pn-text);
+  text-decoration: none;
 }
 
 .paper-toggle {
@@ -199,9 +260,13 @@ void ws.load()
 }
 
 .fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
   list-style: none;
-  margin: 0;
+  margin: var(--pn-space-4) 0 0;
   padding: 0;
+  counter-reset: field;
 }
 
 .back {
@@ -225,7 +290,7 @@ void ws.load()
 .source {
   min-height: 100%;
   padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-5);
-  background: var(--pn-surface);
+  background: var(--pn-well);
 }
 
 @media (max-width: 960px) {

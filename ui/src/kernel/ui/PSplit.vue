@@ -79,9 +79,29 @@ const autoSaveId = computed(() => (props.storageKey ? `protoneo.split.${props.st
   inset: 0 -4px;
 }
 
+.handle::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -2px;
+  width: 5px;
+  height: 36px;
+  border-radius: 3px;
+  background: var(--pn-border-strong);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity var(--pn-dur-1) var(--pn-ease);
+}
+
+.handle:hover::before,
+.handle:focus-visible::before,
+.handle[data-state='drag']::before {
+  opacity: 1;
+}
+
 .handle:hover,
 .handle:focus-visible,
 .handle[data-state='drag'] {
-  background: var(--pn-text);
+  background: var(--pn-border-strong);
 }
 </style>

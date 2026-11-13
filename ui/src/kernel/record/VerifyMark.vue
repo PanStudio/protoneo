@@ -29,6 +29,7 @@ const tip = computed(() => (state.value ? `${state.value.word}. ${state.value.de
         y="0.75"
         width="12.5"
         height="12.5"
+        rx="2.5"
         :class="['box', { fill: state.key === 'contradicted' }]"
         :stroke-dasharray="state.key === 'unchecked' ? '2.5 2' : undefined"
       />
@@ -50,7 +51,7 @@ const tip = computed(() => (state.value ? `${state.value.word}. ${state.value.de
   align-items: center;
   gap: 5px;
   vertical-align: -2px;
-  font: 500 var(--pn-text-xs) / 1.2 var(--pn-font);
+  font: 500 12.5px / 1.2 var(--pn-font);
   white-space: nowrap;
   color: var(--pn-warn);
 }
@@ -90,7 +91,8 @@ const tip = computed(() => (state.value ? `${state.value.word}. ${state.value.de
 }
 
 .k-missing {
-  padding: 1px 6px 1px 3px;
+  padding: 1px 7px 1px 4px;
+  border-radius: var(--pn-radius-sm);
   background: var(--pn-warn-soft);
 }
 

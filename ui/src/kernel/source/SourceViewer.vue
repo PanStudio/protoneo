@@ -180,6 +180,10 @@ onBeforeUnmount(() => {
 
 .title {
   overflow-wrap: anywhere;
+  font-family: var(--pn-font-source);
+  font-weight: 500;
+  font-size: var(--pn-text-md);
+  line-height: 1.3;
 }
 
 .muted {
@@ -209,12 +213,18 @@ onBeforeUnmount(() => {
 
 .z {
   font: inherit;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--pn-border-strong);
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--pn-border-control);
   border-radius: var(--pn-radius);
   background: var(--pn-surface);
+  color: var(--pn-text-muted);
   cursor: pointer;
+}
+
+.z:hover {
+  border-color: var(--pn-border-strong);
+  color: var(--pn-text);
 }
 
 .pages {

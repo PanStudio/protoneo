@@ -80,7 +80,7 @@ provideRecord({
 
 <style scoped>
 .pad {
-  padding: 28px 40px 56px;
+  padding: var(--pn-space-6) var(--pn-space-7) var(--pn-space-7);
 }
 
 @media (max-width: 700px) {

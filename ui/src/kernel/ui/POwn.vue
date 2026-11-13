@@ -61,12 +61,15 @@ const showHead = computed(() => !props.bare && (props.label !== undefined || pro
 }
 
 .who {
-  font-weight: 600;
+  font-weight: 550;
+  font-stretch: 92%;
+  letter-spacing: 0.012em;
   color: var(--pn-text-muted);
 }
 
 .meta {
   font-family: var(--pn-font-mono);
+  font-size: 12px;
   color: var(--pn-text-faint);
 }
 

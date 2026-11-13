@@ -304,7 +304,7 @@ defineExpose({
   position: relative;
   flex: 1;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 420px;
+  grid-template-columns: 264px minmax(0, 1fr) clamp(400px, 31vw, 540px);
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
@@ -343,7 +343,7 @@ defineExpose({
 }
 
 .is-medium .panes {
-  grid-template-columns: minmax(0, 1fr) 420px;
+  grid-template-columns: minmax(0, 1fr) clamp(380px, 36vw, 480px);
 }
 
 .is-medium .nav,

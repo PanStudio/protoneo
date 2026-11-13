@@ -37,6 +37,7 @@ const groups = computed(() =>
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-4);
+  gap: var(--pn-space-5);
   font-size: var(--pn-text-sm);
   line-height: 1.55;
 }
@@ -46,31 +47,44 @@ const groups = computed(() =>
 }
 
 .group h4 {
-  margin: 0 0 var(--pn-space-1);
+  margin: 0 0 var(--pn-space-2);
+  padding-bottom: var(--pn-space-2);
+  border-bottom: 1px solid var(--pn-border);
   color: var(--pn-text-muted);
 }
 
 ol {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
+  gap: var(--pn-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
+  counter-reset: item;
 }
 
+/* Numbered like a ledger: the figure hangs in the margin, the finding reads on. */
 li {
-  padding-left: var(--pn-space-3);
-  border-left: 2px solid var(--pn-border);
+  position: relative;
+  padding-left: 30px;
   color: var(--pn-text);
+  counter-increment: item;
+  max-width: var(--pn-read-measure);
 }
 
-.agree li {
-  border-left-color: var(--pn-own-you);
+li::before {
+  content: counter(item);
+  position: absolute;
+  left: 0;
+  top: 0.15em;
+  width: 20px;
+  font: 500 12px / 1.55 var(--pn-font-mono);
+  color: var(--pn-text-faint);
+  text-align: right;
 }
 
-.split li {
-  border-left-color: var(--pn-signal);
+.split li::before {
+  color: var(--pn-signal);
 }
 
 .compact li {

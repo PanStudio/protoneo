@@ -147,43 +147,60 @@ const cite = (c: FieldCitation) => ({ spanId: c.spanId, eventId: null, quote: c.
 </template>
 
 <style scoped>
+/* One question of the form, as a card: its number, the question, then the
+   answer in the ink of whoever owns it. */
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-5) 0;
-  border-bottom: 1px solid var(--pn-border);
-  scroll-margin-top: 9rem;
+  gap: var(--pn-space-3);
+  padding: var(--pn-space-5);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+  scroll-margin-top: 11rem;
+  counter-increment: field;
 }
 
 .field.private {
-  padding-inline: var(--pn-space-4);
   background: var(--pn-surface-muted);
-  border: 1px dashed var(--pn-border-strong);
+  border-style: dashed;
+  border-color: var(--pn-border-strong);
 }
 
 .head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-1) var(--pn-space-2);
+  align-items: baseline;
+  gap: var(--pn-space-1) var(--pn-space-3);
 }
 
 h3 {
   margin-right: auto;
   font-size: var(--pn-text-lg);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.016em;
+}
+
+h3::before {
+  content: counter(field, decimal-leading-zero);
+  margin-right: 12px;
+  font: 500 13px var(--pn-font-mono);
+  letter-spacing: 0;
+  color: var(--pn-text-faint);
+  vertical-align: 0.15em;
 }
 
 .req,
 .opt {
-  font-size: var(--pn-text-sm);
+  font-size: 12.5px;
+  font-stretch: 92%;
+  letter-spacing: 0.012em;
   color: var(--pn-text-faint);
 }
 
 .hint {
   max-width: var(--pn-reading-measure);
   font-size: var(--pn-text-sm);
+  line-height: 1.5;
   color: var(--pn-text-muted);
 }
 
@@ -232,6 +249,8 @@ h3 {
 
 .text {
   width: 100%;
+  border-color: var(--pn-border);
+  background: var(--pn-bg);
   font-size: var(--pn-text-md);
   line-height: 1.6;
 }
@@ -266,9 +285,10 @@ h3 {
   flex-direction: column;
   gap: var(--pn-space-2);
   max-width: var(--pn-reading-measure);
-  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-3) var(--pn-space-3);
+  padding: var(--pn-space-3) var(--pn-space-4);
   border-left: 3px solid var(--pn-accent);
-  background: var(--pn-surface-muted);
+  border-radius: var(--pn-radius);
+  background: var(--pn-accent-soft);
 }
 
 .text-body {
@@ -281,15 +301,18 @@ h3 {
 .cites {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
-  margin: 0;
-  padding: 0;
+  gap: 10px;
+  margin: var(--pn-space-1) 0 0;
+  padding: var(--pn-space-3) 0 0;
+  border-top: 1px solid var(--pn-border);
   max-width: var(--pn-reading-measure);
   list-style: none;
 }
 
 .cites li {
-  padding: 2px 4px;
+  padding: 3px 6px;
+  margin-inline: -6px;
+  border-radius: var(--pn-radius-sm);
 }
 
 .cites li.active {
@@ -301,8 +324,8 @@ h3 {
     padding-block: var(--pn-space-4);
   }
 
-  .field.private {
-    padding-inline: var(--pn-space-3);
+  .field {
+    padding: var(--pn-space-4);
   }
 }
 </style>

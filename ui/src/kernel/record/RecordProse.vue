@@ -74,6 +74,7 @@ function Render(): VNode[] {
   margin: 0 1px;
   padding: 0 4px;
   border: 0;
+  border-radius: var(--pn-radius-sm);
   background: var(--pn-accent-soft);
   color: var(--pn-accent);
   font: 500 max(13px, 0.8em) / 1.35 var(--pn-font-mono);
