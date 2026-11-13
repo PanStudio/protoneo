@@ -9,8 +9,8 @@ export type RoomAction =
   | 'help' | 'alone' | 'outline' | 'leave'
 
 export const ROOM_KEYS: readonly { keys: string; action: RoomAction; label: string; shown?: string }[] = [
-  { keys: 'j', action: 'next', label: 'Next marked passage, or section where none is marked; in Notes the next note, in Ask the next answer' },
-  { keys: 'k', action: 'previous', label: 'Previous marked passage, section, note or answer' },
+  { keys: 'j', action: 'next', label: 'Next marked passage; in Notes or Ask, the next note or answer' },
+  { keys: 'k', action: 'previous', label: 'Previous marked passage, note or answer' },
   { keys: 'J', action: 'next-section', label: 'Next section, from any tab', shown: 'Shift j' },
   { keys: 'K', action: 'previous-section', label: 'Previous section, from any tab', shown: 'Shift k' },
   { keys: ']', action: 'next-figure', label: 'Next figure or table' },
