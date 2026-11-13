@@ -5,11 +5,15 @@
 import { computed, onMounted } from 'vue'
 import { runWords } from '../run/display'
 import { useRunsStore } from '../stores/runs'
+import { useWaitingStore } from '../stores/waiting'
 import PIcon from '../ui/PIcon.vue'
+import PSkeleton from '../ui/PSkeleton.vue'
 import PWorking from '../ui/PWorking.vue'
 import { formatWhen } from '../ui/status'
 
 const runs = useRunsStore()
+// The runs at work are read with what waits on you; until then "idle" is a guess.
+const waiting = useWaitingStore()
 const active = computed(() => runs.active.slice(0, 5))
 const stopped = computed(() => runs.items.filter((r) => ['failed', 'interrupted'].includes(r.status)).slice(0, 4))
 const known = computed(() => runs.status === 'ready' || runs.items.length > 0)
@@ -30,7 +34,8 @@ onMounted(() => {
   <aside class="bench" aria-labelledby="bench-h">
     <h2 id="bench-h" class="lane"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />In the background</h2>
 
-    <ul v-if="active.length" class="working">
+    <PSkeleton v-if="waiting.status !== 'ready' && !active.length" :lines="3" />
+    <ul v-else-if="active.length" class="working">
       <li v-for="r in active" :key="r.runId" class="w pn-open-row">
         <RouterLink :to="{ name: 'run', params: { runId: r.runId } }" class="pn-cover" :aria-label="`Open ${r.title || r.runId}`" />
         <PWorking :label="r.title || r.runId" :since="r.startedAt" />

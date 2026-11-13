@@ -113,6 +113,9 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
 
 /** Routes to the 401 page, remembering where the user was. Safe to call repeatedly. */
 export async function routeToUnauthorized(router: Router): Promise<void> {
+  // A read started at boot can be refused before the first navigation lands;
+  // wait for it, so the page still knows where to send you back.
+  if (router.currentRoute.value.matched.length === 0) await router.isReady().catch(() => undefined)
   const current = router.currentRoute.value
   if (current.name === UNAUTHORIZED_ROUTE) return
   let from: string | undefined

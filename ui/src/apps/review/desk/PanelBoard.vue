@@ -16,6 +16,7 @@ import type { RunStore } from '../../../kernel/stores/run'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PExchange from '../../../kernel/ui/PExchange.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
+import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import { formatTokens } from '../../../kernel/ui/status'
 import { boardSeats, criterionStrips, seatRows } from './board'
 import CruxDeck from './CruxDeck.vue'
@@ -93,7 +94,21 @@ function showSpan(span: string): void {
 </script>
 
 <template>
-  <div class="board">
+  <!-- Until the record is read, nothing here may say the panel wrote nothing:
+       the board keeps its frame and a pencil sketch of what is coming. -->
+  <div v-if="!run.ledgerKnown" class="board wait" aria-busy="true">
+    <div class="main">
+      <section class="concluded">
+        <h2 class="pn-eyebrow">What the panel concluded</h2>
+        <PSkeleton :lines="9" />
+      </section>
+    </div>
+    <section class="seats">
+      <h2 class="pn-eyebrow">The seats</h2>
+      <PSkeleton v-for="s in seats" :key="s.id" :lines="4" class="seat-wait" />
+    </section>
+  </div>
+  <div v-else class="board">
     <div class="main">
       <section class="concluded" aria-labelledby="concl-h">
         <h2 id="concl-h" class="pn-eyebrow">What the panel concluded</h2>
@@ -180,6 +195,17 @@ function showSpan(span: string): void {
   .board {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Tall enough that what follows the board waits below the fold, not in view. */
+.board.wait {
+  min-height: 46rem;
+}
+
+.seat-wait {
+  padding: var(--pn-space-4);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius);
 }
 
 .main {

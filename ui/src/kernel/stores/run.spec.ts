@@ -191,6 +191,23 @@ describe('run event store', () => {
     expect(paths).toContain('/api/v1/runs/{id}/state')
   })
 
+  it('knows the ledger only once its first read settles, after the run itself is ready', async () => {
+    const { store, get } = setup()
+    let release!: () => void
+    const held = new Promise<void>((r) => (release = r))
+    const plain = get.getMockImplementation()!
+    get.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/runs/{id}/ledger') await held
+      return plain(path)
+    })
+    const loading = store.load()
+    await vi.waitFor(() => expect(store.status).toBe('ready'))
+    expect(store.ledgerKnown).toBe(false)
+    release()
+    await loading
+    expect(store.ledgerKnown).toBe(true)
+  })
+
   it('tracks run status through pause, resume and completion', () => {
     const { store, last } = setup()
     store.connect()

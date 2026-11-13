@@ -27,6 +27,7 @@ let timer: ReturnType<typeof setInterval> | null = null
 const load = (force = false) => void waiting.load(force)
 
 const count = computed(() => waiting.count)
+const known = computed(() => waiting.status === 'ready')
 const atWork = computed(() => runs.active)
 const machWord = computed(() => (atWork.value.length ? `${atWork.value.length} at work` : 'Machines idle'))
 const themeLabel = computed(() => (theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'))
@@ -76,7 +77,10 @@ onBeforeUnmount(() => timer && clearInterval(timer))
 
       <PPopover v-model:open="youOpen" width="400px">
         <template #trigger>
-          <button type="button" :class="['you', { has: count }]" :aria-label="count ? `${count} waiting on you. Show them` : 'Nothing waits on you'">
+          <button v-if="!known && !count" type="button" class="you pending" aria-label="Checking what waits on you">
+            <span class="n" aria-hidden="true">·</span>{{ ' ' }}<span class="word">Checking</span>
+          </button>
+          <button v-else type="button" :class="['you', { has: count }]" :aria-label="count ? `${count} waiting on you. Show them` : 'Nothing waits on you'">
             <span v-if="count" class="ring pn-waiting-ring" aria-hidden="true" />
             <span class="n">{{ count || 'Nothing' }}</span>{{ ' ' }}<span class="word">{{ count ? 'waiting on you' : 'waits on you' }}</span>
           </button>
@@ -91,6 +95,7 @@ onBeforeUnmount(() => timer && clearInterval(timer))
               </RouterLink>
             </li>
           </ol>
+          <p v-else-if="!known" class="none">Checking what waits on you.</p>
           <p v-else class="none">Nothing waits on you. When a machine needs your decision, it shows here first.</p>
           <RouterLink to="/" class="all">Open Home <PIcon name="right" :size="14" /></RouterLink>
         </div>

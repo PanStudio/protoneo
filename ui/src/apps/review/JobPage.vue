@@ -45,6 +45,7 @@ const failure = ref<string | null>(null)
 const starting = ref<string | null>(null)
 const exporting = ref(false)
 const sheet = shallowRef<SheetState | null>(null)
+const sheetRead = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
 
 const state = computed(() => (job.value ? jobStatus(job.value) : null))
@@ -84,6 +85,9 @@ function gateAt(stops: { gate: boolean; state: string }[]): { at: number; of: nu
   return at < 0 ? null : { at: at + 1, of: gates.length }
 }
 const next = computed(() => nextAction(stages.value, sheet.value))
+// The route says whose move it is, so it waits for the run and the review form;
+// read without them it would claim every step done before the form is.
+const routeKnown = computed(() => !!job.value && sheetRead.value && (!run.value || !['idle', 'loading'].includes(run.value.status)))
 const stopped = computed(() => (job.value && ['failed', 'cancelled'].includes(job.value.runStatus ?? '') ? (job.value.runError ?? (job.value.stopReason ? stopReasonText(job.value.stopReason) : 'It ended before the last step.')) : null))
 const activeReport = computed({
   get: () => (typeof route.query.report === 'string' ? route.query.report : job.value?.reportTemplate ?? null),
@@ -101,12 +105,16 @@ function showSheet(next: Worksheet): void {
 }
 
 async function loadSheet(): Promise<void> {
-  if (!reviewer.value || job.value?.runStatus !== 'completed') return
+  if (!reviewer.value || job.value?.runStatus !== 'completed') {
+    sheetRead.value = true
+    return
+  }
   try {
     showSheet(toWorksheet(await api.get('/api/v1/apps/review/jobs/{job_id}/worksheet', { path: { job_id: props.jobId } })))
   } catch {
     sheet.value = null
   }
+  sheetRead.value = true
 }
 
 async function refresh(): Promise<void> {
@@ -163,13 +171,16 @@ onBeforeUnmount(() => {
 
 <template>
   <PPage :class="{ 'on-paper': tab === 'paper' || tab === 'review' || tab === 'report' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" :source-title="!!job" wide flush compact>
-    <template v-if="job" #meta>
-      <PStatus :status="state!.status" :label="state!.label" />
-      <span>{{ roleLabel(job.role) }}</span>
-      <span v-if="run?.participants.length">{{ run.participants.length }} participants</span>
-      <span v-if="Number.isFinite(wall) && wall > 0">{{ formatDuration(wall) }}</span>
-      <span>{{ formatWhen(job.createdAt) }}</span>
-      <span v-if="job.stopReason && job.runStatus !== 'completed'" class="pn-faint">{{ stopReasonText(job.stopReason) }}</span>
+    <template v-if="job || !failure" #meta>
+      <span v-if="!job" class="pn-faint">Opening the review</span>
+      <template v-else>
+        <PStatus :status="state!.status" :label="state!.label" />
+        <span>{{ roleLabel(job.role) }}</span>
+        <span v-if="run?.participants.length">{{ run.participants.length }} participants</span>
+        <span v-if="Number.isFinite(wall) && wall > 0">{{ formatDuration(wall) }}</span>
+        <span>{{ formatWhen(job.createdAt) }}</span>
+        <span v-if="job.stopReason && job.runStatus !== 'completed'" class="pn-faint">{{ stopReasonText(job.stopReason) }}</span>
+      </template>
     </template>
     <template v-if="job" #actions>
       <PButton v-if="job.ensembleId" icon="scale" :to="{ name: 'ensemble', params: { ensembleId: job.ensembleId } }">Panel agreement</PButton>
@@ -178,8 +189,9 @@ onBeforeUnmount(() => {
         Revise with Write
       </PButton>
     </template>
-    <template v-if="job" #route>
-      <JobRoute v-model="tab" :stages="stages" :next="next" :doc-tab="docTab" :live="!settled" :stopped="stopped" :events="run?.feed.events.length ?? 0" />
+    <template v-if="job || !failure" #route>
+      <div v-if="!routeKnown" class="route-wait" aria-hidden="true" />
+      <JobRoute v-else v-model="tab" :stages="stages" :next="next" :doc-tab="docTab" :live="!settled" :stopped="stopped" :events="run?.feed.events.length ?? 0" />
     </template>
 
     <PEmpty v-if="failure && !job" title="Could not load this review" tone="bad" icon="alert" class="pad">
@@ -262,6 +274,17 @@ onBeforeUnmount(() => {
 
   :deep(> .head .meta) {
     display: none;
+  }
+}
+
+/* The route's own height, held while the review is read, so the page below does not jump. */
+.route-wait {
+  height: 102px;
+}
+
+@media (max-width: 700px) {
+  .route-wait {
+    height: 140px;
   }
 }
 

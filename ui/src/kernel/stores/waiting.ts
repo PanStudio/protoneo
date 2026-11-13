@@ -28,18 +28,28 @@ export const useWaitingStore = defineStore('waiting', () => {
       .map((r) => ({ id: r.runId, title: r.title || r.runId, action: 'Answer the run', to: `/runs/${r.runId}`, from: 'Runs', where: r.app, since: r.createdAt })),
   ])
   const count = computed(() => items.value.length)
+  let inflight: Promise<void> | null = null
 
-  /** Reads again at most every 15 seconds unless forced. */
-  async function load(force = false): Promise<void> {
-    if (!force && Date.now() - last < 15000) return
+  /** Reads again at most every 15 seconds unless forced. One read at a time. */
+  function load(force = false): Promise<void> {
+    if (inflight) return inflight
+    if (!force && Date.now() - last < 15000) return Promise.resolve()
     last = Date.now()
     if (status.value === 'idle') status.value = 'loading'
-    const lists = await Promise.all(
-      owners.value.map(async (a) => (await a.waiting!().catch(() => [] as AppWaitingItem[])).map((i) => ({ ...i, from: a.label }))),
-    )
-    listed.value = lists.flat()
-    await Promise.all([runs.loadWaiting(), runs.loadActive()])
-    status.value = 'ready'
+    inflight = (async () => {
+      // The owners are the served apps; reading before the manifests arrive
+      // would report an empty list as "nothing waits on you".
+      if (apps.status === 'idle' || apps.status === 'loading') await apps.load()
+      const lists = await Promise.all(
+        owners.value.map(async (a) => (await a.waiting!().catch(() => [] as AppWaitingItem[])).map((i) => ({ ...i, from: a.label }))),
+      )
+      await Promise.all([runs.loadWaiting(), runs.loadActive()])
+      listed.value = lists.flat()
+      status.value = 'ready'
+    })().finally(() => {
+      inflight = null
+    })
+    return inflight
   }
 
   return { items, count, status, load }

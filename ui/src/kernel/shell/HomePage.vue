@@ -5,7 +5,10 @@
 // the background. Under both, your work, one panel per served app.
 import { computed, defineAsyncComponent, onMounted } from 'vue'
 import SetupChecklist from '../setup/SetupChecklist.vue'
+import { useKernelServices } from '../services'
 import { useAppsStore } from '../stores/apps'
+import { useRunsStore } from '../stores/runs'
+import { useSourcesStore } from '../stores/sources'
 import { useWaitingStore } from '../stores/waiting'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
@@ -14,16 +17,30 @@ import PSkeleton from '../ui/PSkeleton.vue'
 import HomeBench from './HomeBench.vue'
 import HomeMove from './HomeMove.vue'
 
+const { apps: registry } = useKernelServices()
 const appsStore = useAppsStore()
 const waiting = useWaitingStore()
+const sources = useSourcesStore()
+const runs = useRunsStore()
+
+// The panels' code is fetched while the manifests are still on the wire, so
+// "Your work" does not wait for one round trip and then another.
+for (const app of registry) void app.home?.().catch(() => undefined)
 
 const panels = computed(() =>
   appsStore.nav.filter((a) => a.home).map((a) => ({ name: a.name, component: defineAsyncComponent(a.home!) })),
 )
 const today = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
 const ready = computed(() => waiting.status === 'ready')
+const settled = (status: string) => status === 'ready' || status === 'error'
+// The setup strip counts sources and runs; shown before both are read, it
+// would flash its steps as undone and then fold away.
+const setupKnown = computed(() => settled(sources.status) && settled(runs.status))
 
-onMounted(() => void waiting.load())
+onMounted(() => {
+  void waiting.load()
+  if (sources.status === 'idle') void sources.load()
+})
 </script>
 
 <template>
@@ -37,8 +54,8 @@ onMounted(() => void waiting.load())
     </template>
     <template #meta>{{ today }}</template>
 
-    <div class="desk">
-      <div id="setup-checklist" class="setup"><SetupChecklist /></div>
+    <div :class="['desk', { settled: ready }]">
+      <div id="setup-checklist" class="setup"><SetupChecklist v-if="setupKnown" /></div>
       <HomeMove class="yours" />
       <HomeBench class="theirs" />
 
@@ -65,6 +82,9 @@ onMounted(() => void waiting.load())
   display: flex;
   align-items: baseline;
   gap: 0.28em;
+  /* Holds the line box of the big numeral from the first paint, so the count
+     arriving does not push the desk down. */
+  min-height: 1.38em;
   font-size: var(--pn-title-size);
   font-weight: 600;
   line-height: 1.04;
@@ -93,6 +113,18 @@ onMounted(() => void waiting.load())
 
 .setup {
   grid-column: 1 / -1;
+}
+
+/* What sits under your lane shows once your lane has its height: your list
+   arriving would otherwise push it down under the reader's eye. */
+.desk > .work,
+.desk > .theirs {
+  transition: opacity var(--pn-dur-2) var(--pn-ease);
+}
+
+.desk:not(.settled) > .work {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .setup:empty {
@@ -153,6 +185,11 @@ onMounted(() => void waiting.load())
   .theirs {
     position: relative;
     top: 0;
+  }
+
+  .desk:not(.settled) > .theirs {
+    visibility: hidden;
+    opacity: 0;
   }
 
   .apps.n2,

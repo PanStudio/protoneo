@@ -20,13 +20,24 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     return api.get(`${R}/programs/{program_id}/queue`, { path: { program_id: programId } })
   }
 
+  let overviewInFlight: Promise<QueueOverview> | null = null
+
+  /** The nav badge, the waiting list and Papers ask at once; they share one read. */
   async function overview(force = false): Promise<QueueOverview> {
     if (!force && cachedOverview && Date.now() - cachedOverview.at < OVERVIEW_TTL_MS) {
       return cachedOverview.value
     }
-    const value = await api.get(`${R}/queue/overview`)
-    cachedOverview = { at: Date.now(), value }
-    return value
+    if (!force && overviewInFlight) return overviewInFlight
+    const read = api.get(`${R}/queue/overview`).then((value) => {
+      cachedOverview = { at: Date.now(), value }
+      return value
+    })
+    overviewInFlight = read
+    try {
+      return await read
+    } finally {
+      if (overviewInFlight === read) overviewInFlight = null
+    }
   }
 
   async function scan(programId: string): Promise<ScanReport> {

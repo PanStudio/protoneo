@@ -8,31 +8,36 @@ const metadata = readFileSync(new URL('../pyproject.toml', import.meta.url), 'ut
 const version = metadata.match(/^version\s*=\s*"([^"]+)"/m)?.[1]
 if (!version) throw new Error('Missing project version in pyproject.toml')
 
-function preloadPrimaryFont(): Plugin {
+// The faces every first paint sets: the interface sans, the display face of
+// each page's title, and the source serif of paper titles. Without a preload the
+// last two are found only after data renders, and their swap reflows the page.
+const FIRST_PAINT_FONTS = [
+  'instrument-sans-latin-wdth-normal',
+  'bricolage-grotesque-latin-opsz-normal',
+  'newsreader-latin-opsz-normal',
+]
+
+function preloadFirstPaintFonts(): Plugin {
   return {
-    name: 'protoneo-preload-font',
+    name: 'protoneo-preload-fonts',
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
         if (!ctx.bundle) return html
-        const font = Object.keys(ctx.bundle).find((name) =>
-          name.includes('instrument-sans-latin-wdth-normal') && name.endsWith('.woff2'),
-        )
-        if (!font) return html
-        return [
-          {
-            tag: 'link',
-            attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${font}`, crossorigin: '' },
-            injectTo: 'head',
-          },
-        ]
+        const names = Object.keys(ctx.bundle)
+        return FIRST_PAINT_FONTS.flatMap((face) => {
+          const font = names.find((name) => name.includes(`${face}-`) && name.endsWith('.woff2'))
+          return font
+            ? [{ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${font}`, crossorigin: '' }, injectTo: 'head' as const }]
+            : []
+        })
       },
     },
   }
 }
 
 export default defineConfig({
-  plugins: [vue(), preloadPrimaryFont()],
+  plugins: [vue(), preloadFirstPaintFonts()],
   define: { __APP_VERSION__: JSON.stringify(version) },
   build: {
     modulePreload: {
@@ -44,6 +49,10 @@ export default defineConfig({
         moduleSideEffects: (id) => !/\/node_modules\/d3(-|\/)/.test(id),
       },
       output: {
+        // Folds the many tiny shared chunks (a primitive, a store) into their
+        // neighbours: over HTTP/1.1 thirty small requests queue behind six
+        // connections and cost more than the bytes they save.
+        experimentalMinChunkSize: 8_000,
         manualChunks(id) {
           if (id.includes('/node_modules/pdfjs-dist/')) return 'pdf'
           return undefined

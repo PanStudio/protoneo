@@ -176,6 +176,11 @@ kbd {
   font-weight: 500;
 }
 
+/* Before the first read the pill makes no claim either way. */
+.you.pending {
+  cursor: progress;
+}
+
 .sep {
   width: 1px;
   height: 20px;

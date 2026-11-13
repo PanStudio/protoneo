@@ -77,6 +77,9 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
   const ledger = shallowRef<LedgerEntry[]>([])
   const snapshot = shallowRef<LedgerSnapshot | null>(null)
   const snapshotError = shallowRef<ApiError | null>(null)
+  // False until the first ledger read settles, so views can tell "nothing was
+  // written" from "not read yet" and not claim the former before they know.
+  const ledgerKnown = ref(false)
   const turnDetails = reactive<Record<string, TurnDetail>>({})
   const pendingAction = ref<RunAction | null>(null)
   const actionError = shallowRef<ApiError | null>(null)
@@ -116,6 +119,7 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     } catch (cause) {
       snapshotError.value = asApiError(cause)
     }
+    ledgerKnown.value = true
   })
 
   let loadTask: Promise<void> | null = null
@@ -301,6 +305,7 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     feed,
     connection,
     ledger,
+    ledgerKnown,
     snapshot,
     snapshotError,
     turnDetails,

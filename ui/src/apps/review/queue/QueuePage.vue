@@ -212,16 +212,17 @@ onBeforeUnmount(() => {
   <PPage title="Papers">
     <template #meta>
       <span v-if="overview">{{ papers.length }} paper{{ papers.length === 1 ? '' : 's' }}<template v-if="needsYou"> · {{ needsYou }} need{{ needsYou === 1 ? 's' : '' }} you</template></span>
+      <span v-else-if="loading">Counting papers</span>
       <RouterLink :to="{ name: 'review-list' }">All reviews</RouterLink>
       <RouterLink :to="{ name: 'review-compare' }">Compare papers</RouterLink>
     </template>
     <template #actions>
-      <select v-if="choices.length" class="pn-input program" aria-label="Program" :value="programId" @change="pick">
+      <select v-if="loading || choices.length" class="pn-input program" aria-label="Program" :value="programId" :disabled="!choices.length" @change="pick">
         <option value="">All programs</option>
         <option v-for="p in choices" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
     </template>
-    <template v-if="papers.length" #primary><PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: programId || undefined } }">Add papers</PButton></template>
+    <template v-if="loading || papers.length" #primary><PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: programId || undefined } }">Add papers</PButton></template>
     <input ref="folder" class="pn-sr-only" type="file" webkitdirectory multiple tabindex="-1" aria-label="Folder of packets" @change="upload" />
 
     <PSkeleton v-if="loading" :lines="6" />
@@ -247,7 +248,7 @@ onBeforeUnmount(() => {
         The others are still in the full list.<template #actions><PButton @click="showAll">Show all papers</PButton></template>
       </PEmpty>
     </div>
-    <details class="folder-tools">
+    <details v-if="!loading" class="folder-tools">
       <summary>Folder tools</summary>
       <p class="pn-muted">Choose a program above to import a folder of packets or scan its existing packet directory.</p>
       <div class="filters">

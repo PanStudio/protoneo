@@ -25,6 +25,16 @@ describe('kernel router', () => {
     expect(router.currentRoute.value.query.from).toBe('/some/page?tab=2')
   })
 
+  it('routes a 401 from before the first navigation once it lands', async () => {
+    const router = createKernelRouter([], createMemoryHistory())
+    const refused = routeToUnauthorized(router)
+    await router.push('/some/page?tab=2')
+    await refused
+
+    expect(router.currentRoute.value.name).toBe(UNAUTHORIZED_ROUTE)
+    expect(router.currentRoute.value.query.from).toBe('/some/page?tab=2')
+  })
+
   it('resolves /setup and /settings/:section routes', () => {
     const router = createKernelRouter([], createMemoryHistory())
     expect(router.resolve('/setup').name).toBe('setup')

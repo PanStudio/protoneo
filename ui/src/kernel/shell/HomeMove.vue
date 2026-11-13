@@ -23,7 +23,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 <template>
   <section class="move" aria-labelledby="move-h">
     <h2 id="move-h" class="lane"><span class="pn-sign pn-sign--ink" aria-hidden="true" />Your move</h2>
-    <PSkeleton v-if="waiting.status !== 'ready' && !first" :lines="4" />
+    <div v-if="waiting.status !== 'ready' && !first" class="now-wait"><PSkeleton :lines="4" /></div>
     <PDecision v-else-if="first" class="now pn-rise" eyebrow="Start here" :step="waiting.count > 1 ? `1 of ${waiting.count}` : null" :title="first.action">
       <span :class="['what', { 'pn-source-title': first.sourceTitle }]">{{ first.title }}</span>
       <span class="where">{{ place(first) }}<template v-if="first.since"> · waiting since {{ formatWhen(first.since).toLowerCase() }}</template></span>
@@ -64,6 +64,20 @@ const pad = (n: number) => String(n).padStart(2, '0')
   font-size: var(--pn-text-sm);
   font-weight: 650;
   color: var(--pn-ink);
+}
+
+/* Holds about the decision card's height until the list is read. */
+.now-wait {
+  display: flex;
+  align-items: center;
+  min-height: 13.5rem;
+  padding: var(--pn-space-6);
+  border-radius: var(--pn-radius-md);
+  box-shadow: inset 0 0 0 1px var(--pn-border);
+}
+
+.now-wait > * {
+  flex: 1;
 }
 
 /* The decision to take now: wide margins, the source's title in its own face. */
