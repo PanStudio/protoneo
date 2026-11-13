@@ -42,18 +42,22 @@ const byId = computed(() => new Map(props.run.ledger.map((e) => [e.eventId, e]))
 const sheet = ws.sheet
 const STATUS: Record<string, [string, string]> = { draft: ['draft', 'Draft'], ready: ['completed', 'Ready to export'], exported: ['completed', 'Exported'] }
 const status = computed(() => STATUS[sheet.value?.status ?? 'draft'] ?? STATUS.draft!)
-const missingNames = computed(() => {
-  const s = sheet.value
-  const name = (id: string) => (s?.fields.find((f) => f.fieldId === id)?.question ?? id).replace(/\s*\(required\)\s*$/i, '')
-  return s ? s.missing.map((id) => ({ id, name: name(id) })) : []
-})
+function fieldName(id: string): string {
+  return (sheet.value?.fields.find((f) => f.fieldId === id)?.question ?? id).replace(/\s*\(required\)\s*$/i, '')
+}
+const missingNames = computed(() => (sheet.value?.missing ?? []).map((id) => ({ id, name: fieldName(id) })))
 const mine = computed(() => sheet.value?.fields.filter((f) => f.required && !sheet.value!.missing.includes(f.fieldId)).length ?? 0)
 const requiredCount = computed(() => sheet.value?.fields.filter((f) => f.required).length ?? 0)
 // One mark per required answer: ink when it is yours, hatched while it is the panel's draft.
+// The bar doubles as a map of the form: a mark names its answer and goes to it.
+const OWNER = { you: 'yours', panel: "the panel's draft", none: 'not answered' } as const
 const marks = computed(() =>
   (sheet.value?.fields ?? [])
     .filter((f) => f.required)
-    .map((f) => ({ id: f.fieldId, by: !sheet.value!.missing.includes(f.fieldId) ? 'you' : f.origin === 'panel' && f.value ? 'panel' : 'none' })),
+    .map((f) => {
+      const by = !sheet.value!.missing.includes(f.fieldId) ? 'you' : f.origin === 'panel' && f.value ? 'panel' : 'none'
+      return { id: f.fieldId, by, title: `${fieldName(f.fieldId)}: ${OWNER[by]}` }
+    }),
 )
 const gate = computed(() => {
   const s = sheet.value
@@ -119,7 +123,7 @@ void ws.load()
             <header class="bar">
               <div class="tally">
                 <span class="count"><b class="pn-num">{{ mine }}</b> of {{ requiredCount }} answers are yours</span>
-                <span class="own-bar" aria-hidden="true"><i v-for="m in marks" :key="m.id" :class="m.by" /></span>
+                <span class="own-bar" aria-hidden="true"><i v-for="m in marks" :key="m.id" :class="m.by" :title="m.title" @click="jump(m.id)" /></span>
                 <PStatus :status="status[0]!" :label="status[1]" />
               </div>
               <PButton class="paper-toggle" size="sm" icon="document" @click="paperOpen = !paperOpen">{{ paperOpen ? 'Hide paper' : 'Show paper' }}</PButton>
@@ -130,9 +134,10 @@ void ws.load()
                 </PMenu>
                 <PButton variant="primary" icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export the form</PButton>
               </span>
-              <p v-if="missingNames.length" class="missing" role="status">
+              <p v-if="missingNames[0]" class="missing" role="status">
                 <span class="pn-label">Not yet yours</span>
-                <a v-for="m in missingNames" :key="m.id" :href="`#ws-${m.id}-q`" class="jump" @click.prevent="jump(m.id)">{{ m.name }}</a>
+                <a :href="`#ws-${missingNames[0].id}-q`" class="jump" :title="missingNames[0].name" @click.prevent="jump(missingNames[0].id)"><span class="nm">{{ missingNames[0].name }}</span></a>
+                <span v-if="missingNames.length > 1" class="more">and {{ missingNames.length - 1 }} more</span>
               </p>
             </header>
             <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
@@ -236,7 +241,12 @@ void ws.load()
   height: 8px;
   border-radius: 2px;
   box-shadow: inset 0 0 0 1px var(--pn-border-strong);
-  transition: background-color var(--pn-dur-3) var(--pn-ease);
+  cursor: pointer;
+  transition: background-color var(--pn-dur-3) var(--pn-ease), transform var(--pn-dur-2) var(--pn-ease);
+}
+
+.own-bar i:hover {
+  transform: scaleY(1.5);
 }
 
 .own-bar i.you {
@@ -256,27 +266,25 @@ void ws.load()
   gap: 6px;
   min-width: 0;
   margin: 0;
-  /* One row that scrolls sideways: ten open questions must not pin four rows of chips. */
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  padding-right: 32px;
+  /* The first open answer and a count: the bar above maps the rest. */
   color: var(--pn-text-muted);
   font-size: 13px;
 }
 
 .missing .pn-label {
-  position: sticky;
-  left: 0;
-  z-index: 1;
   flex: none;
-  padding-right: 10px;
-  background: var(--pn-bg);
+  padding-right: 4px;
+}
+
+.missing .more {
+  flex: none;
+  white-space: nowrap;
 }
 
 .jump {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 6px;
   padding: 2px 9px 2px 7px;
@@ -287,8 +295,14 @@ void ws.load()
   color: var(--pn-text-muted);
 }
 
+.jump .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .jump::before {
   content: '';
+  flex: none;
   width: 4px;
   height: 11px;
   background: var(--pn-hatch-fine);
