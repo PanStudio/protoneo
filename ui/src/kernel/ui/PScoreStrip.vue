@@ -135,11 +135,12 @@ const dotColor = (v: StripValue) => `var(--pn-series-${v.series ?? 0})`
 
 .median {
   position: absolute;
-  top: -3px;
-  bottom: -3px;
+  top: -4px;
+  bottom: -4px;
   width: 2px;
   margin-left: -1px;
-  background: var(--pn-text);
+  /* Two short ticks, above and below the box, so the numeral under the median stays whole. */
+  background: linear-gradient(var(--pn-text) 0 4px, transparent 4px calc(100% - 4px), var(--pn-text) calc(100% - 4px));
 }
 
 .under {

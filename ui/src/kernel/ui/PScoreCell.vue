@@ -44,7 +44,9 @@ const text = computed(() => {
   font-variant-numeric: tabular-nums;
   border-radius: var(--pn-radius-sm);
   background: var(--pn-surface-muted);
-  color: var(--pn-text-faint);
+  /* A held value without a stance colour still has to read on a card, in dark most of all. */
+  box-shadow: inset 0 0 0 1px var(--pn-border);
+  color: var(--pn-text-muted);
   flex: none;
 }
 
@@ -53,6 +55,14 @@ const text = computed(() => {
   min-height: 26px;
   padding: 0 4px;
   font-size: var(--pn-text-xs);
+}
+
+.s-1,
+.s-2,
+.s-3,
+.s-4,
+.s-5 {
+  box-shadow: none;
 }
 
 .s-1 {

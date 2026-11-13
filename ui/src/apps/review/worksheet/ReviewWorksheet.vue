@@ -236,7 +236,7 @@ void ws.load()
   content: '';
   width: 4px;
   height: 11px;
-  background: var(--pn-hatch);
+  background: var(--pn-hatch-fine);
 }
 
 .jump:hover {

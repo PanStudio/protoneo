@@ -7,7 +7,6 @@ import { fullLabel, shortLabel } from '../../kernel/record/label'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PPage from '../../kernel/ui/PPage.vue'
-import POwn from '../../kernel/ui/POwn.vue'
 import PScoreCell from '../../kernel/ui/PScoreCell.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
@@ -112,10 +111,10 @@ onMounted(load)
               <RouterLink class="pn-source-title" :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink>
             </td>
             <td data-label="Panel decisions">
-              <POwn v-if="j.decisions.length" by="panel" label="Panel decisions" inline><span class="cells">
+              <span v-if="j.decisions.length" class="cells">
                 <PScoreCell v-for="d in j.decisions" :key="d.criterionId" :value="d.value" :min="scale(j.programId, d.criterionId)?.min ?? undefined" :max="scale(j.programId, d.criterionId)?.max ?? undefined" size="sm" :title="d.title" />
                 <span v-if="j.decisions[0]?.label" class="lbl" :title="fullLabel(j.decisions[0].label)">{{ shortLabel(j.decisions[0].label) }}</span>
-              </span></POwn>
+              </span>
               <span v-else class="pn-faint">No decisions yet</span>
             </td>
             <td data-label="Program">{{ programName(j.programId) }}</td>

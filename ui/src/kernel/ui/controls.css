@@ -119,7 +119,10 @@
   .pn-seg > .on,
   .pn-seg > [aria-pressed='true'] {
     background: var(--pn-surface-raised);
-    box-shadow: var(--pn-shadow-control);
+    /* The ring keeps the chosen option apart from its track in dark, where the two grounds are a step apart. */
+    box-shadow:
+      var(--pn-shadow-control),
+      0 0 0 1px var(--pn-border-control);
     color: var(--pn-text);
   }
 

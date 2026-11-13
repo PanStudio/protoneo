@@ -10,7 +10,6 @@ import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PField from '../../kernel/ui/PField.vue'
 import PPage from '../../kernel/ui/PPage.vue'
-import POwn from '../../kernel/ui/POwn.vue'
 import PScoreCell from '../../kernel/ui/PScoreCell.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
@@ -93,7 +92,7 @@ onMounted(load)
           <option v-for="c in criteria" :key="c.id" :value="c.id">{{ c.title }} (descending)</option>
         </select>
       </PField>
-      <span v-if="pending" class="pn-faint">{{ pending }} {{ pending === 1 ? 'review has' : 'reviews have' }} no decisions yet.</span>
+      <span v-if="pending" class="pn-faint pending">{{ pending }} {{ pending === 1 ? 'review has' : 'reviews have' }} no decisions yet.</span>
     </div>
     <PEmpty v-if="error" title="Could not load decisions" tone="bad">{{ error }}<template #actions><PButton @click="load">Reload decisions</PButton></template></PEmpty>
     <PSkeleton v-else-if="loading" :lines="6" />
@@ -112,7 +111,7 @@ onMounted(load)
         <tbody>
           <tr v-for="j in rows" :key="j.jobId" class="is-link" @click="router.push({ name: 'review-job', params: { jobId: j.jobId } })">
             <td data-label="Paper" class="t pn-source-title"><RouterLink :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink></td>
-            <td v-for="c in criteria" :key="c.id" :data-label="c.title" class="c"><POwn by="panel" label="Panel decision" inline><PScoreCell :value="valueOf(j.jobId, c.id)" :min="scale(c.id)?.min ?? undefined" :max="scale(c.id)?.max ?? undefined" /></POwn></td>
+            <td v-for="c in criteria" :key="c.id" :data-label="c.title" class="c"><PScoreCell :value="valueOf(j.jobId, c.id)" :min="scale(c.id)?.min ?? undefined" :max="scale(c.id)?.max ?? undefined" /></td>
             <td data-label="Role">{{ roleLabel(j.role) }}</td>
             <td data-label="State"><PStatus :status="jobStatus(j).status" :label="jobStatus(j).label" /></td>
           </tr>
@@ -126,6 +125,15 @@ onMounted(load)
 </template>
 
 <style scoped>
+/* Sits on the controls' centre line: the fields above it carry a label row. */
+.pending {
+  align-self: flex-end;
+  min-height: var(--pn-control-height);
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--pn-text-sm);
+}
+
 .bar {
   display: flex;
   align-items: end;

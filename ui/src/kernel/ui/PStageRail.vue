@@ -188,7 +188,7 @@ const current = computed(() => props.stages[currentIndex.value])
   width: 7px;
   height: 7px;
   border-radius: 1px;
-  background: var(--pn-hatch);
+  background: var(--pn-hatch-fine);
   background-color: transparent;
   opacity: 0.8;
 }

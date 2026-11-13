@@ -185,6 +185,8 @@
     --pn-dur-march: 900ms;
     --pn-march: var(--pn-dur-march);
     --pn-hatch: repeating-linear-gradient(135deg, var(--pn-own-panel) 0 2px, transparent 2px 5px);
+    /* For marks under 8px, where the 5px hatch shows one stripe and reads as specks. */
+    --pn-hatch-fine: repeating-linear-gradient(135deg, var(--pn-own-panel) 0 1px, transparent 1px 3px);
     --pn-hatch-soft: repeating-linear-gradient(135deg, var(--pn-border) 0 2px, transparent 2px 5px);
   }
 
@@ -692,6 +694,7 @@
     .pn-table--stack td[data-label]::before {
       content: attr(data-label);
       display: block;
+      font-family: var(--pn-font);
       font-size: var(--pn-label-size);
       font-weight: 600;
       color: var(--pn-text-faint);

@@ -145,10 +145,12 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
   max-width: none;
 }
 
+/* A capped page sits in the middle of the sheet, not against its left edge. */
 .pn-page:not(.wide) .body,
 .pn-page:not(.wide) .head {
   width: 100%;
   max-width: var(--pn-page-max);
+  margin-inline: auto;
 }
 
 .flush .body {

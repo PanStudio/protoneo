@@ -170,7 +170,7 @@ const TURN_KINDS: Record<string, string> = {
   height: 7px;
   flex: none;
   border-radius: 1px;
-  background: var(--pn-hatch);
+  background: var(--pn-hatch-fine);
 }
 
 .by-human .owner {

@@ -119,7 +119,7 @@ const showHead = computed(() => !props.bare && (props.label !== undefined || pro
 }
 
 .is-panel .tick {
-  background: var(--pn-hatch);
+  background: var(--pn-hatch-fine);
 }
 
 .is-you .tick {
