@@ -36,12 +36,15 @@ export function gatewayWhere(g: GatewayHealth): Where | null {
 
 type Trouble = 'refused' | 'lineup' | 'down'
 
-function troubleOf(g: GatewayHealth): Trouble {
-  const d = g.detail ?? ''
+/** What kept the gateway from answering, read from what the server said. */
+export function gatewayTrouble(detail: string | null): Trouble {
+  const d = detail ?? ''
   if (/\b(401|403)\b|unauthori[sz]ed|forbidden/i.test(d)) return 'refused'
   if (!/gateway at /.test(d) && /lineup/i.test(d)) return 'lineup'
   return 'down'
 }
+
+const troubleOf = (g: GatewayHealth): Trouble => gatewayTrouble(g.detail)
 
 /** The gateway's state as one plain sentence: what it means for the seats. */
 export function gatewaySays(g: GatewayHealth, lineup: Lineup | null): string {

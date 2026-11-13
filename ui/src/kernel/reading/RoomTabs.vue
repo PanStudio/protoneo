@@ -43,6 +43,13 @@ const ownCount = computed(() => Math.max(1, Math.min(4, props.own ?? 4)))
   gap: var(--pn-space-4);
 }
 
+/* On a phone the four views stay in sight rather than scroll off the edge. */
+@container room-head (max-width: 400px) {
+  .room-head .strip {
+    gap: var(--pn-space-3);
+  }
+}
+
 .grid.split {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

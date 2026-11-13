@@ -30,8 +30,10 @@ const props = withDefaults(
     margin?: number
     /** Only the document: the navigator and inspector step aside. */
     alone?: boolean
+    /** The inspector's tab on a narrow screen, named for what it holds. */
+    inspectorLabel?: string
   }>(),
-  { focusSpanId: null, storageKey: undefined, margin: 0, alone: false },
+  { focusSpanId: null, storageKey: undefined, margin: 0, alone: false, inspectorLabel: 'Details' },
 )
 const emit = defineEmits<{
   select: [selection: PassageSelection]
@@ -58,11 +60,7 @@ const current = ref<string | null>(null)
 const { layout, width } = useSurfaceLayout(root)
 const navOpen = ref(false)
 const tab = ref('document')
-const tabs = computed(() => [
-  { id: 'document', label: 'Document' },
-  { id: 'navigator', label: 'Contents' },
-  { id: 'inspector', label: 'Details' },
-])
+const tabs = computed(() => [{ id: 'document', label: 'Document' }, { id: 'navigator', label: 'Contents' }, { id: 'inspector', label: props.inspectorLabel }])
 const showNav = computed(() => !props.alone && (layout.value === 'tabs' ? tab.value === 'navigator' : layout.value === 'wide' || navOpen.value))
 const showDoc = computed(() => props.alone || layout.value !== 'tabs' || tab.value === 'document')
 const showInspector = computed(() => !props.alone && (layout.value !== 'tabs' || tab.value === 'inspector'))

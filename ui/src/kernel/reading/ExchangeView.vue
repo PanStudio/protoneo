@@ -11,6 +11,7 @@ import { useSourceNoun } from '../record/verify'
 import PButton from '../ui/PButton.vue'
 import PExchange from '../ui/PExchange.vue'
 import type { Where } from '../ui/PProvenance.vue'
+import AnswerFailed from './AnswerFailed.vue'
 import { answerCost, answerPassage, answerText, answerWhen, numberCites, type SpanInfo } from './answer'
 import type { LiveExchange } from './exchange'
 import ReadingText from './ReadingText.vue'
@@ -179,9 +180,7 @@ async function copy(): Promise<void> {
       </template>
     </PExchange>
 
-    <PExchange v-else-if="exchange?.status === 'failed'" kind="Answer" state="error" who="Reader" :model="model" :when="answerWhen(exchange)" :error="`The reader could not answer. ${exchange.error ?? ''}`.trim()">
-      <template #actions><PButton size="sm" icon="refresh" @click="emit('again', question, anchor)">Ask again</PButton></template>
-    </PExchange>
+    <AnswerFailed v-else-if="exchange?.status === 'failed'" :error="exchange.error" :model="model" :where="where" :when="answerWhen(exchange)" @again="emit('again', question, anchor)" />
     <PExchange v-else-if="exchange?.status === 'interrupted'" kind="Answer" who="Reader" :model="model" :when="answerWhen(exchange)" :lines="0">
       <p class="end">Stopped before the answer finished. Nothing it wrote was kept.</p>
       <template #actions><PButton size="sm" icon="refresh" @click="emit('again', question, anchor)">Ask again</PButton></template>

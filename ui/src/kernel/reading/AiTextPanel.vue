@@ -41,8 +41,7 @@ const where = (page: number | null | undefined) => (page == null ? '' : `p. ${pa
         kind="Estimate"
         who="Text-pattern check"
         :model="report.version"
-        :cost="`${report.words.toLocaleString()} words read`"
-        when="at parse"
+        where="local"
         :title="BAND_LABEL[report.band]"
         :level="report.confidence"
         :confidence-label="sureLabel"
@@ -69,7 +68,7 @@ const where = (page: number | null | undefined) => (page == null ? '' : `p. ${pa
         </section>
         <template #note>
           <p class="hint">
-            <b>A hint for you to weigh, not a verdict.</b> Nothing the panel writes reads it, and machine help is not a fault. Patterns recur in {{ report.sections_recurring }} of {{ report.sections_measured }} sections.
+            <b>A hint for you to weigh, not a verdict.</b> Counted from the words when the {{ noun() }} came in, with no model involved. The panel never sees it, and machine help is not a fault.
           </p>
         </template>
         <template #actions>

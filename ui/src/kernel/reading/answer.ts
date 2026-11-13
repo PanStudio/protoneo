@@ -2,6 +2,7 @@
 // card shows. Every figure comes from the exchange; what it does not carry is
 // said as not recorded, never guessed.
 import { whereOfRole } from '../settings/adapters'
+import { gatewayAddress, gatewayTrouble } from '../settings/gateway'
 import type { Where } from '../ui/PProvenance.vue'
 import { formatDuration, formatTokens, formatWhen } from '../ui/status'
 import type { Anchor, Citation, Passage, ReaderAnswer, ReaderExchange } from './types'
@@ -44,6 +45,26 @@ export function answerCost(x: ReaderExchange | null | undefined): string {
 }
 
 export const answerWhen = (x: ReaderExchange | null | undefined): string | null => (x ? formatWhen(x.completed_at ?? x.created_at) || null : null)
+
+export interface AnswerFailure {
+  /** What stopped the answer, in one sentence. */
+  says: string
+  /** The one thing to do before asking again, when it is known. */
+  next: string | null
+  /** The server's own words, when they say more than `says`. */
+  detail: string | null
+}
+
+/** Why an answer failed, in plain words: a gateway that refused or did not answer is named with what to do. */
+export function answerFailure(error: string | null | undefined, lead = 'The reader could not answer'): AnswerFailure {
+  const detail = error?.trim() || null
+  const at = gatewayAddress(detail)
+  if (at && gatewayTrouble(detail) === 'refused')
+    return { says: `${lead}: the gateway at ${at.label} refused the server's key.`, next: 'Restart the server with the key the gateway expects.', detail }
+  if (at) return { says: `${lead}: the gateway at ${at.label} does not answer.`, next: 'Start the gateway, or check its address.', detail }
+  if (detail && detail.length <= 120 && !/https?:\/\//.test(detail)) return { says: `${lead}: ${detail.replace(/^the reader\b/i, 'it').replace(/\.$/, '')}.`, next: null, detail: null }
+  return { says: `${lead}.`, next: null, detail }
+}
 
 /** Where the model ran (this machine, the local network, the cloud), from the lineup the reader seat uses; null when the lineup does not say. */
 export function localityOf(model: string | null | undefined, roles: readonly { role: string; modelKey: string; route: string; locality: string; node?: string }[]): Where | null {

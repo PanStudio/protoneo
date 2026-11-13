@@ -14,6 +14,7 @@ import PSkeleton from '../ui/PSkeleton.vue'
 import PSteer from '../ui/PSteer.vue'
 import { localityOf } from './answer'
 import ExchangeView from './ExchangeView.vue'
+import ReaderStopped from './ReaderStopped.vue'
 import type { ReaderStore } from './reader'
 import type { Anchor, Passage } from './types'
 
@@ -138,9 +139,12 @@ defineExpose({ focus: () => steer.value?.focus(), step })
 
       <div v-if="!exchanges.length && !store.live" class="starts">
         <div class="who">
-          <p class="who-says">Answers come back in pencil, signed by the machine that wrote them. You decide what to keep.</p>
+          <p class="who-says">
+            Answers come back in pencil from the {{ noun() }} alone<template v-if="store.runId"> and the run's record</template>, every quote checked. You decide what to keep.
+          </p>
           <PProvenance who="Reader" :model="model" :where="where(null)" />
         </div>
+        <ReaderStopped :where="where(null)" />
         <p class="pn-label">Start with</p>
         <button v-for="s in suggestions" :key="s" type="button" class="start" @click="ask(s)">
           <span>{{ s }}</span><PIcon name="right" :size="14" />
@@ -153,8 +157,8 @@ defineExpose({ focus: () => steer.value?.focus(), step })
         <PSteer
           ref="steer"
           v-model="question"
-          :label="`Ask the ${noun()}`"
-          :placeholder="anchor ? 'Ask about this passage' : `Ask the ${noun()} a question`"
+          label="Your question"
+          placeholder="What do you want to know?"
           :rows="2"
           :busy="asking"
           send-label="Ask"
@@ -171,7 +175,7 @@ defineExpose({ focus: () => steer.value?.focus(), step })
             <span v-if="over" class="over" role="status">{{ over }} characters over the limit</span>
           </template>
         </PSteer>
-        <p class="lede">
+        <p v-if="exchanges.length || store.live" class="lede">
           The reader answers from the {{ noun() }} only, and every quote it gives is checked against it.<template v-if="store.runId"> This conversation may also cite the run's record.</template>
         </p>
       </div>

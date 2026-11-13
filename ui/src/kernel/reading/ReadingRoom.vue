@@ -296,6 +296,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       :storage-key="storageKey"
       :margin="margin"
       :alone="alone"
+      inspector-label="Notes and Ask"
       @select="onSelect"
       @mark-click="onMark"
       @object="(e) => { onSpanOf(e); emit('object', e) }"
