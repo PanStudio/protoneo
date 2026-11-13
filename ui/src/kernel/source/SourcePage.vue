@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One source on its own, in the reading room: one built-in layer marks the
 // document's figures, tables and equations, beside the reader's own notes.
+// Opened from a run, the room can send a note to that run's panel.
 import { computed, ref } from 'vue'
 import ReadingRoom from '../reading/ReadingRoom.vue'
 import { useSourceStore } from '../stores/source'
@@ -10,7 +11,7 @@ import { rememberedLayers, saveLayers, type SourceLayer, type SpanMark } from '.
 
 const LAYER_KEY = 'protoneo.source.layers'
 
-const props = defineProps<{ sourceId: string; focusSpanId: string | null }>()
+const props = defineProps<{ sourceId: string; focusSpanId: string | null; runId?: string | null }>()
 const store = computed(() => useSourceStore(props.sourceId))
 const objectsOn = ref(rememberedLayers(LAYER_KEY, [{ id: 'objects', label: 'Objects', on: true, count: 0 }]))
 
@@ -40,8 +41,19 @@ function toggle(id: string): void {
       />
       <span v-if="store.source" class="pn-num">{{ store.spans.length }} spans</span>
       <span class="pn-faint id">{{ sourceId }}</span>
+      <RouterLink v-if="runId" class="from-run" :to="{ name: 'run', params: { runId } }" title="Notes can be sent to this run's panel">
+        from run <span class="pn-mono">{{ runId }}</span>
+      </RouterLink>
     </template>
-    <ReadingRoom :source-id="sourceId" :layers="layers" :marks="marks" :focus-span-id="focusSpanId" storage-key="protoneo.source" @toggle-layer="toggle" />
+    <ReadingRoom
+      :source-id="sourceId"
+      :run-id="runId"
+      :layers="layers"
+      :marks="marks"
+      :focus-span-id="focusSpanId"
+      storage-key="protoneo.source"
+      @toggle-layer="toggle"
+    />
   </PPage>
 </template>
 
@@ -67,6 +79,16 @@ function toggle(id: string): void {
   font-family: var(--pn-font-mono);
   font-size: var(--pn-text-xs);
   overflow-wrap: anywhere;
+}
+
+.from-run {
+  color: var(--pn-own-panel);
+  font-size: var(--pn-text-xs);
+  text-decoration: none;
+}
+
+.from-run:hover {
+  text-decoration: underline;
 }
 
 @media (max-width: 900px) {

@@ -4,6 +4,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
 import { useKernelServices } from '../services'
+import type { NoteSendBody, SentEvent } from './send'
 import type { LoadStatus, Note, Passage } from './types'
 
 export function problemText(cause: unknown): string {
@@ -93,7 +94,12 @@ export function notesStoreSetup(sourceId: string) {
     }
   }
 
-  return { sourceId, notes, bySpan, status, error, load, add, update, remove }
+  /** A copy of the note becomes an event of the run's chair; the note itself stays private and unchanged. */
+  async function send(noteId: string, body: NoteSendBody): Promise<SentEvent> {
+    return api.post('/api/v1/sources/{id}/notes/{note_id}/send', { path: { id: sourceId, note_id: noteId }, body })
+  }
+
+  return { sourceId, notes, bySpan, status, error, load, add, update, remove, send }
 }
 
 export function useNotesStore(sourceId: string) {

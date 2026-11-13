@@ -14,7 +14,7 @@ const run = computed(() => useRunStore(props.runId))
 function openCitation(selection: CitationSelection): void {
   const span = selection.citation.spanId
   if (!span) return
-  void router.push({ name: 'source', params: { sourceId: span.replace(/:[^:]*$/, '') }, query: { span } })
+  void router.push({ name: 'source', params: { sourceId: span.replace(/:[^:]*$/, '') }, query: { span, run: props.runId } })
 }
 </script>
 

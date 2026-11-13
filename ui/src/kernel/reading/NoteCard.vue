@@ -10,8 +10,8 @@ import ReadingText from './ReadingText.vue'
 import { problemText, type NotesStore } from './notes'
 import type { Note } from './types'
 
-const props = defineProps<{ note: Note; page: number | null; active: boolean; store: NotesStore }>()
-const emit = defineEmits<{ span: [spanId: string] }>()
+const props = defineProps<{ note: Note; page: number | null; active: boolean; store: NotesStore; sendable?: boolean }>()
+const emit = defineEmits<{ span: [spanId: string]; send: [] }>()
 const noun = useSourceNoun()
 
 const editing = ref(false)
@@ -71,6 +71,7 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
         <PButton v-if="anchored && !note.anchor.quote" size="sm" variant="ghost" @click="emit('span', anchored)">Show</PButton>
         <PButton size="sm" variant="ghost" @click="edit">Edit</PButton>
         <PButton size="sm" variant="ghost" @click="confirming = true">Delete</PButton>
+        <PButton v-if="sendable" class="send" size="sm" variant="ghost" title="Send a copy into the run" @click="emit('send')">Send to the panel</PButton>
       </template>
     </div>
   </article>
@@ -81,6 +82,8 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-1);
+  /* Scrolled to by j and k, clear of the inspector's sticky tabs. */
+  scroll-margin-top: 48px;
   padding: var(--pn-space-3);
   border-bottom: 1px solid var(--pn-border);
 }
