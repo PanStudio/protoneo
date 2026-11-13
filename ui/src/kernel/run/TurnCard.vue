@@ -5,7 +5,7 @@
 // its live token stream shows instead.
 import { computed, nextTick, ref, watch } from 'vue'
 import type { CitationSelection, LedgerEntry } from './adapters'
-import { clockTime, formatMs, modelWhere, tokenCount, turnTitle, type Roster } from './display'
+import { clockTime, formatMs, groupViolations, modelWhere, tokenCount, turnTitle, type Roster } from './display'
 import EventItem from './EventItem.vue'
 import type { TurnView } from './feed'
 import PExchange, { type ExchangeState } from '../ui/PExchange.vue'
@@ -85,8 +85,8 @@ watch(
     :class="{ failed }"
   >
     <template v-if="modelMismatch || turn.attempts > 1" #aside>
-      <span v-if="modelMismatch" class="mismatch" :title="`Requested ${turn.modelRequested}`">model swapped</span>
-      <span v-if="turn.attempts > 1" class="pn-num">attempt {{ turn.attempts }}</span>
+      <span v-if="modelMismatch" class="stamp mismatch" :title="`Requested ${turn.modelRequested}`">model swapped</span>
+      <span v-if="turn.attempts > 1" class="stamp pn-num">attempt {{ turn.attempts }}</span>
     </template>
     <pre v-if="stream" ref="streamEl" class="stream" aria-live="polite">{{ stream }}</pre>
     <template v-else-if="live" />
@@ -99,7 +99,7 @@ watch(
     <template v-if="turn.error || turn.violations.length" #note>
       <p v-if="turn.error" class="pn-error">{{ turn.error }}</p>
       <ul v-if="turn.violations.length" class="violations">
-        <li v-for="(v, i) in turn.violations" :key="i">{{ v }}</li>
+        <li v-for="(v, i) in groupViolations(turn.violations)" :key="i">{{ v }}</li>
       </ul>
     </template>
     <template #actions>
@@ -143,6 +143,13 @@ watch(
 
 .link:hover {
   color: var(--pn-text);
+}
+
+/* Stamps beside the provenance: small and on one line. */
+.stamp {
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-muted);
+  white-space: nowrap;
 }
 
 .mismatch {

@@ -244,3 +244,31 @@ export function clockTime(iso: string | null | undefined): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 }
+
+/**
+ * A rejected turn's violations, one line per kind of problem: the same message
+ * about different names ("addressed_to 'cost' …", "addressed_to 'risk' …")
+ * becomes one line naming them all, with the contributions it was found in.
+ * The turn's details keep every line as the server sent it.
+ */
+export function groupViolations(list: readonly string[]): string[] {
+  const groups = new Map<string, { head: string; tail: string; names: string[]; where: string[] }>()
+  for (const line of list) {
+    const at = /^(\S+) \([^)]*\): (.*)$/s.exec(line)
+    const body = at ? at[2]! : line
+    const quoted = /'[^']*'/.exec(body)
+    const head = quoted ? body.slice(0, quoted.index) : body
+    const tail = quoted ? body.slice(quoted.index + quoted[0].length) : ''
+    const key = `${head}\u0000${tail}`
+    const g = groups.get(key) ?? { head, tail, names: [], where: [] }
+    groups.set(key, g)
+    if (quoted && !g.names.includes(quoted[0])) g.names.push(quoted[0])
+    if (at && !g.where.includes(at[1]!)) g.where.push(at[1]!)
+  }
+  const either = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} or ${xs.at(-1)}`)
+  const both = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
+  return [...groups.values()].map((g) => {
+    const said = `${g.head}${either(g.names)}${g.tail}`
+    return g.where.length ? `${said} (in ${both(g.where)})` : said
+  })
+}

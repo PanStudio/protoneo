@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { modelWhere, runWords } from './display'
+import { groupViolations, modelWhere, runWords } from './display'
 
 describe('runWords', () => {
   it('keeps a raw exception out of the headline', () => {
@@ -35,5 +35,17 @@ describe('modelWhere', () => {
     expect(modelWhere('gpu/qwopus3.8-27b')).toBe('network')
     expect(modelWhere('localhost/qwen3')).toBe('local')
     expect(modelWhere(null)).toBeNull()
+  })
+})
+
+describe('groupViolations', () => {
+  it('folds one problem about many names into one line, with where it was found', () => {
+    const tail = " is not a participant; use a label shown in the ledger, such as 'Panelist A'"
+    const list = ['c1', 'c2'].flatMap((c) => ['cost', 'risk'].map((n) => `${c} (claim): addressed_to '${n}'${tail}`))
+    expect(groupViolations([...list, 'c2 (claim): cites a span that does not exist', 'output is not JSON'])).toEqual([
+      `addressed_to 'cost' or 'risk'${tail} (in c1 and c2)`,
+      'cites a span that does not exist (in c2)',
+      'output is not JSON',
+    ])
   })
 })
