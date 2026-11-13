@@ -33,7 +33,7 @@ export function noteMarks(notes: readonly Note[]): SpanMark[] {
     const spanId = note.anchor.span_ids[0]
     if (!spanId) return []
     const words = note.body.length > 80 ? `${note.body.slice(0, 79)}…` : note.body
-    return [{ id: `note:${note.note_id}`, spanId, layer: NOTES_LAYER, shape: 'note' as const, color: 'var(--pn-own-you)', label: `Your note: ${words}` }]
+    return [{ id: `note:${note.note_id}`, spanId, layer: NOTES_LAYER, shape: 'memo' as const, color: 'var(--pn-own-you)', label: `Your note: ${words}` }]
   })
 }
 

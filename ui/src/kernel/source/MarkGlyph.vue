@@ -20,6 +20,7 @@ const SHAPES: Record<SpanMark['shape'], string> = {
   tick: 'M-6.5-2.5h13v5h-13Z',
   diamond: 'M0-6L6 0L0 6L-6 0Z',
   square: 'M-5-5h10v10h-10Z',
+  memo: 'M-5-6.5h6.5l3.5 3.5v9.5h-10ZM1.5-6.5v3.5h3.5M-2.5 0.5h5M-2.5 3.5h5',
 }
 const HATCH = 'M-4.5 2.5l3-5M-0.5 2.5l3-5M3.5 2.5l2.4-4'
 </script>
@@ -27,7 +28,7 @@ const HATCH = 'M-4.5 2.5l3-5M-0.5 2.5l3-5M3.5 2.5l2.4-4'
 <template>
   <svg
     class="glyph"
-    :class="{ hollow: mark.hollow, faded: mark.faded, fresh: mark.fresh, open: mark.shape === 'object' || mark.shape === 'tick' }"
+    :class="{ hollow: mark.hollow, faded: mark.faded, fresh: mark.fresh, open: mark.shape === 'object' || mark.shape === 'tick' || mark.shape === 'memo' }"
     viewBox="-8 -8 16 16"
     width="14"
     height="14"

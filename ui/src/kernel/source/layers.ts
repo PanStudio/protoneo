@@ -4,6 +4,8 @@ export type MarkShape =
   | 'claim' | 'question' | 'challenge' | 'answer' | 'concession' | 'note' | 'object' | 'finding' | 'entity'
   // The margin's three: a hatched tick for a citation, a diamond for a crux, a square for a quote not found.
   | 'tick' | 'diamond' | 'square'
+  // The reader's own note: a dog-eared page, apart from the panel's notes.
+  | 'memo'
 
 export interface SourceLayer {
   id: string
