@@ -5,6 +5,8 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
+import { useAiTextStore } from '../../../kernel/reading/aitext'
+import type { AiTextReport } from '../../../kernel/reading/types'
 import { useRunsStore } from '../../../kernel/stores/runs'
 import { useSourcesStore } from '../../../kernel/stores/sources'
 import { useToastsStore } from '../../../kernel/stores/toasts'
@@ -88,7 +90,14 @@ const summaryLine = computed(() => {
   return chosen.value.length === 0 ? 'None chosen' : chosen.value.length === 1 ? chosen.value[0]!.title : `${chosen.value.length} files, one review each`
 })
 const defaultTitle = computed(() => (mode.value === 'upload' ? (submission.value?.submission.title ?? null) : chosen.value.length === 1 ? chosen.value[0]!.title : null))
-const aiNote = computed(() => (mode.value === 'upload' && ready.value ? aiSeatNote(submission.value!.compliance, casting.value?.seats.filter((s) => s.locality === 'cloud').length ?? 0) : null))
+// The papers' AI-text estimates, read for the note beside the cloud seats; computed at parse, so a read is cheap.
+const aiReports = shallowRef<AiTextReport[]>([])
+const launchSources = computed(() => (mode.value === 'upload' ? (ready.value ? submission.value!.submission.source_ids : []) : sourceIds.value))
+watch(launchSources, async (ids) => {
+  const reports = await Promise.all(ids.map((id) => useAiTextStore(id).load()))
+  if (ids === launchSources.value) aiReports.value = reports.filter((r): r is AiTextReport => !!r)
+}, { immediate: true })
+const aiNote = computed(() => (launchSources.value.length ? aiSeatNote(aiReports.value, casting.value?.seats.filter((s) => s.locality === 'cloud').length ?? 0) : null))
 const notes = computed(() => {
   const failed = mode.value === 'upload' && ready.value ? failedChecks(submission.value!.compliance) : []
   const out: string[] = []

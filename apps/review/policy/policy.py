@@ -158,8 +158,11 @@ def venue_rules(venue: dict[str, Any]) -> str:
 _SHOWN_FINDINGS = 5
 
 
-_LEADS = frozenset({"consistency", "ai_writing"})
+_LEADS = frozenset({"consistency"})
 """Checks whose warnings the panel sees in full: leads to weigh, not settled facts."""
+_HIDDEN = frozenset({"ai_writing"})
+"""Checks a stored result may still carry from before they left compliance; the panel never
+sees them. Whether a model wrote the prose is the human reader's hint, not a review input."""
 
 
 def compliance_rules(compliance: dict[str, Any]) -> str:
@@ -175,6 +178,8 @@ def compliance_rules(compliance: dict[str, Any]) -> str:
     names = set()
     for check in compliance.get("checks") or []:
         name = check.get("check")
+        if name in _HIDDEN:
+            continue
         names.add(name)
         lines.append(f"- {name}: {check.get('status')}. {check.get('detail')}")
         if check.get("status") != "fail" and not (name in _LEADS and check.get("status") == "warn"):
@@ -193,16 +198,6 @@ def compliance_rules(compliance: dict[str, Any]) -> str:
             "places. Each is a lead: read both spans. When they report the same quantity with "
             "different values, raise a weakness that cites both; when they are different "
             "quantities, ignore the lead."
-        )
-    if "ai_writing" in names:
-        lines.append(
-            "The ai_writing check estimates whether AI wrote or edited the prose. Using AI is "
-            "not a weakness in itself. Judge the work, not who or what wrote its sentences: do "
-            "not lower a criterion for prose that reads as machine-written, and do not cite "
-            "this score as evidence about the "
-            "science. What AI use can harm is the record, so check what an AI-use statement "
-            "covers: a number, result or citation the paper cannot trace to its own "
-            "experiments or sources is a weakness whoever wrote it."
         )
     return "\n".join(lines)
 

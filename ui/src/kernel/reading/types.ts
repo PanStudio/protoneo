@@ -28,3 +28,5 @@ export interface Passage {
 
 /** 501 from a route that is declared but not built yet, so the room says so calmly. */
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'unavailable' | 'error'
+export type AiTextReport = S['AiTextReport']
+export type AiTextPassage = S['AiTextPassage']

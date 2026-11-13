@@ -2,6 +2,7 @@
 // view the server returns carries compliance only once every source is ready.
 import { defineStore } from 'pinia'
 import type { components } from '../../../kernel/api/schema'
+import type { AiTextReport } from '../../../kernel/reading/types'
 import { useKernelServices } from '../../../kernel/services'
 import type { PaperAnalysis, SourceRow, SourceStructure } from '../api'
 
@@ -29,7 +30,6 @@ const CHECKS: Record<string, string> = {
   anonymity: 'Anonymity',
   references: 'References',
   sections: 'Required sections',
-  ai_writing: 'AI writing',
   consistency: 'Number consistency',
 }
 
@@ -41,17 +41,19 @@ export function failedChecks(result: ComplianceResult | null): CheckResult[] {
   return result?.checks.filter((c) => c.status === 'fail') ?? []
 }
 
-// What the AI-writing check means for the models on the panel. Local models are
-// ProtoNeo's default; any model is the reviewer's call. When the authors disclose
-// using an AI vendor, a cloud seat sends the paper where they already sent it.
-export function aiSeatNote(result: ComplianceResult | null, cloudSeats: number): string | null {
-  const check = result?.checks.find((c) => c.check === 'ai_writing')
-  if (!check?.ai || cloudSeats === 0) return null
+// What the papers' AI-text estimates mean for the models on the panel. Local
+// models are ProtoNeo's default; any model is the reviewer's call. When the
+// authors disclose using an AI vendor, a cloud seat sends the paper where they
+// already sent it. The estimate itself never reaches the panel.
+export function aiSeatNote(reports: readonly AiTextReport[], cloudSeats: number): string | null {
+  if (!reports.length || cloudSeats === 0) return null
   const seats = cloudSeats === 1 ? 'The cloud seat sends' : `The ${cloudSeats} cloud seats send`
-  const { disclosed, vendors } = check.ai
+  const vendors = [...new Set(reports.flatMap((r) => r.disclosure.vendors))]
+  const disclosed = reports.some((r) => r.disclosure.disclosed && !r.disclosure.denied)
   if (disclosed && vendors.length) return `The authors disclose using ${vendors.join(', ')}. ${seats} the paper to a vendor, consistent with what they already shared.`
   if (disclosed) return `The authors disclose using AI. ${seats} the paper to a vendor; local models stay the default, the choice is yours.`
-  const style = (check.score ?? 0) >= 40 ? ` The prose scores ${check.score}/100 on AI-writing patterns, without a disclosure.` : ''
+  const top = Math.max(...reports.map((r) => r.likelihood))
+  const style = top >= 40 ? ` Its prose estimates ${top}/100 on AI-writing patterns, without a disclosure.` : ''
   return `No AI-use statement in the paper. ${seats} it to a vendor; local models are the default, the choice is yours.${style}`
 }
 

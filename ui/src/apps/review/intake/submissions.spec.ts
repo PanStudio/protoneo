@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { aiSeatNote, intakeCounts, intakeState, type ComplianceResult, type SubmissionView } from './submissions'
+import type { AiTextReport } from '../../../kernel/reading/types'
+import { aiSeatNote, intakeCounts, intakeState, type SubmissionView } from './submissions'
 import { intakeRail, readingProgress } from './progress'
 
 const view = (statuses: string[], compliance: boolean): SubmissionView => ({
   submission: { submission_id: 's', program_id: 'p', title: 't', source_ids: statuses.map((_, i) => `src${i}`), created_at: '' },
   sources: statuses.map((status, i) => ({ source_id: `src${i}`, title: `f${i}`, mime: 'text/plain', status })),
-  compliance: compliance ? { program_id: 'p', source_ids: [], pages: null, words: 0, checks: [], version: 2 } : null,
+  compliance: compliance ? { program_id: 'p', source_ids: [], pages: null, words: 0, checks: [], version: 4 } : null,
 })
 
 describe('intakeState', () => {
@@ -31,10 +32,12 @@ describe('intakeState', () => {
   })
 
   it('frames cloud seats by what the authors disclosed, never blocking', () => {
-    const result = (disclosed: boolean, vendors: string[], score: number): ComplianceResult => ({
-      program_id: 'p', source_ids: [], pages: null, words: 0, version: 3,
-      checks: [{ check: 'ai_writing', status: 'pass', detail: '', findings: [], omitted: 0, score, ai: { disclosed, scopes: [], vendors, style_score: score, signals: [], sections: 0, recurring_in: 0 } }],
-    })
+    const result = (disclosed: boolean, vendors: string[], likelihood: number): AiTextReport[] => [{
+      version: 'patterns-3', source_id: 'src0', likelihood, confidence: 'medium', band: 'mixed', basis: 'style', summary: '', words: 5000,
+      style_likelihood: likelihood, style_ceiling: 85, disclosure: { disclosed, denied: false, scopes: [], vendors, statements: [] },
+      signals: [], sections_measured: 0, sections_recurring: 0, sections: [], passages: [], limits: [],
+    }]
+    expect(aiSeatNote([], 2)).toBeNull()
     expect(aiSeatNote(result(true, ['OpenAI'], 90), 0)).toBeNull()
     expect(aiSeatNote(result(true, ['OpenAI', 'Anthropic'], 90), 2)).toContain('disclose using OpenAI, Anthropic. The 2 cloud seats send')
     expect(aiSeatNote(result(false, [], 47), 1)).toMatch(/^No AI-use statement.*The cloud seat sends.*47\/100/)

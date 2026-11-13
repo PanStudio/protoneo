@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/ai-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ai Text Of
+         * @description The same estimate for pasted text, which is not stored.
+         */
+        post: operations["ai_text_of_api_v1_ai_text_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps": {
         parameters: {
             query?: never;
@@ -1625,6 +1645,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sources/{id}/ai-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ai Text
+         * @description How likely it is that a model wrote or edited the prose, with what the writers
+         *     state about AI use. Computed when the source is parsed; a hint for the reader that
+         *     no assessment reads.
+         */
+        get: operations["ai_text_api_v1_sources__id__ai_text_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources/{id}/aids": {
         parameters: {
             query?: never;
@@ -1953,45 +1995,108 @@ export interface components {
             items: components["schemas"]["AgendaItem"][];
         };
         /**
-         * AiEvidence
-         * @description What the AI-writing estimate rests on. It informs the reviewer; it never scores.
+         * AiTextPassage
+         * @description A prose span dense in AI-typical patterns.
          */
-        AiEvidence: {
-            /** Disclosed */
-            disclosed: boolean;
+        AiTextPassage: {
+            /** Density */
+            density: number;
+            /** Markers */
+            markers: string[];
+            /** Page */
+            page?: number | null;
+            /** Span Id */
+            span_id: string;
+        };
+        /** AiTextReport */
+        AiTextReport: {
             /**
-             * Recurring In
-             * @default 0
+             * Band
+             * @enum {string}
              */
-            recurring_in: number;
+            band: "ai_stated" | "ai_typical" | "mixed" | "human_typical";
             /**
-             * Scopes
+             * Basis
+             * @enum {string}
+             */
+            basis: "statement" | "style";
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "low" | "medium" | "high";
+            disclosure: components["schemas"]["AiUseDisclosure"];
+            /** Likelihood */
+            likelihood: number;
+            /**
+             * Limits
              * @default []
              */
-            scopes: string[];
+            limits: string[];
+            /**
+             * Passages
+             * @default []
+             */
+            passages: components["schemas"]["AiTextPassage"][];
             /**
              * Sections
+             * @default []
+             */
+            sections: components["schemas"]["AiTextSection"][];
+            /**
+             * Sections Measured
              * @default 0
              */
-            sections: number;
+            sections_measured: number;
+            /**
+             * Sections Recurring
+             * @default 0
+             */
+            sections_recurring: number;
             /**
              * Signals
              * @default []
              */
-            signals: components["schemas"]["AiSignal"][];
-            /** Style Score */
-            style_score: number;
-            /**
-             * Vendors
-             * @default []
-             */
-            vendors: string[];
+            signals: components["schemas"]["AiTextSignal"][];
+            /** Source Id */
+            source_id?: string | null;
+            /** Style Ceiling */
+            style_ceiling: number;
+            /** Style Likelihood */
+            style_likelihood: number;
+            /** Summary */
+            summary: string;
+            /** Version */
+            version: string;
+            /** Words */
+            words: number;
         };
         /**
-         * AiSignal
-         * @description One family of AI-typical patterns, measured over the whole paper.
+         * AiTextRequest
+         * @description ``POST /ai-text``: text to estimate without storing it as a source.
          */
-        AiSignal: {
+        AiTextRequest: {
+            /** Text */
+            text: string;
+        };
+        /** AiTextSection */
+        AiTextSection: {
+            /** Likelihood */
+            likelihood?: number | null;
+            /** Page */
+            page?: number | null;
+            /** Span Id */
+            span_id: string;
+            /** Title */
+            title: string;
+            /** Words */
+            words: number;
+        };
+        /**
+         * AiTextSignal
+         * @description One family of AI-typical patterns, measured over the whole text.
+         */
+        AiTextSignal: {
             /**
              * Examples
              * @default []
@@ -2007,6 +2112,58 @@ export interface components {
             unit: string;
             /** Value */
             value: number;
+        };
+        /** AiUseDisclosure */
+        AiUseDisclosure: {
+            /**
+             * Denied
+             * @default false
+             */
+            denied: boolean;
+            /** Disclosed */
+            disclosed: boolean;
+            /**
+             * Scopes
+             * @default []
+             */
+            scopes: ("text" | "code" | "method")[];
+            /**
+             * Statements
+             * @default []
+             */
+            statements: components["schemas"]["AiUseStatement"][];
+            /**
+             * Vendors
+             * @default []
+             */
+            vendors: string[];
+        };
+        /**
+         * AiUseStatement
+         * @description A sentence where the writers say they did, or did not, use AI.
+         */
+        AiUseStatement: {
+            /**
+             * Denies
+             * @default false
+             */
+            denies: boolean;
+            /** Page */
+            page?: number | null;
+            /** Quote */
+            quote: string;
+            /**
+             * Scopes
+             * @default []
+             */
+            scopes: ("text" | "code" | "method")[];
+            /** Span Id */
+            span_id: string;
+            /**
+             * Vendors
+             * @default []
+             */
+            vendors: string[];
         };
         /**
          * AidCitation
@@ -2336,11 +2493,8 @@ export interface components {
         };
         /** CheckResult */
         CheckResult: {
-            ai?: components["schemas"]["AiEvidence"] | null;
             /** Check */
             check: string;
-            /** Confidence */
-            confidence?: ("low" | "medium" | "high") | null;
             /** Detail */
             detail: string;
             /**
@@ -2353,8 +2507,6 @@ export interface components {
              * @default 0
              */
             omitted: number;
-            /** Score */
-            score?: number | null;
             /**
              * Status
              * @enum {string}
@@ -5883,6 +6035,39 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ai_text_of_api_v1_ai_text_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiTextRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTextReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     apps_api_v1_apps_get: {
         parameters: {
             query?: never;
@@ -9050,6 +9235,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ai_text_api_v1_sources__id__ai_text_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTextReport"];
                 };
             };
             /** @description Validation Error */

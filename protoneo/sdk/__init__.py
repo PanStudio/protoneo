@@ -53,6 +53,13 @@ from protoneo.runtime.context import KernelContext, build_context, open_kernel
 from protoneo.runtime.export import Exporter, ExportResult
 from protoneo.runtime.manifest import AppManifest, UIPlugin
 from protoneo.runtime.record import RunRecord
+from protoneo.sources.anatomy import (
+    DocumentAnatomy,
+    Reference,
+    extract_metadata,
+    is_reference_heading,
+    unspace_numbers,
+)
 from protoneo.sources.parsers import IngestOptions
 from protoneo.sources.render import span_marker
 from protoneo.sources.verify import (
@@ -151,4 +158,9 @@ __all__: list[str] = [
     "verify_citations",
     "verify_quote",
     "vision_options",
+    "DocumentAnatomy",
+    "Reference",
+    "extract_metadata",
+    "is_reference_heading",
+    "unspace_numbers",
 ]

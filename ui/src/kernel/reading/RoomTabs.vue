@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The inspector's views. The room's own three come first; when an app adds its
+// The inspector's views. The room's own four come first; when an app adds its
 // own they take a second row, the two rows aligned in columns and each named
 // for whose words it shows.
 import PTabs, { type TabItem } from '../ui/PTabs.vue'
@@ -32,7 +32,7 @@ const model = defineModel<string>({ required: true })
 
 .room-tabs.split {
   display: grid;
-  grid-template-columns: repeat(4, max-content) 1fr;
+  grid-template-columns: repeat(5, max-content) 1fr;
   gap: 0 var(--pn-space-4);
   overflow: visible;
   /* The hairline between the two rows. */
@@ -59,11 +59,11 @@ const model = defineModel<string>({ required: true })
   grid-row: 2;
 }
 
-.room-tabs.split :deep(.tab:nth-child(-n + 3)) {
+.room-tabs.split :deep(.tab:nth-child(-n + 4)) {
   grid-row: 1;
 }
 
-.room-tabs.split :deep(.tab:nth-child(n + 4)) {
+.room-tabs.split :deep(.tab:nth-child(n + 5)) {
   grid-row: 2;
 }
 </style>

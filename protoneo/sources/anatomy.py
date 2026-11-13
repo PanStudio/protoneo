@@ -1,4 +1,4 @@
-"""Paper metadata read from spans: title, front matter, abstract, sections, references.
+"""Document anatomy read from spans: title, front matter, abstract, sections, references.
 
 Works on the spans of any source format. PDF spans carry pages, Markdown spans
 character ranges and LaTeX spans file lines; every format carries the heading
@@ -13,9 +13,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from protoneo.sdk import Span
+from protoneo.core.spec import Span
 
-__all__ = ["PaperMetadata", "Reference", "extract_metadata", "is_reference_heading"]
+__all__ = [
+    "DocumentAnatomy", "Reference", "extract_metadata", "is_reference_heading", "unspace_numbers",
+]  # fmt: skip
 
 _REF_HEADING = re.compile(
     r"^\s*#*\s*(?:[\dIVXivx]+\.?\s+)?(?:references|bibliography|works cited|literature cited)"
@@ -57,16 +59,16 @@ class Reference:
         return bool(_DOI.search(self.text) or _URL.search(self.text))
 
     @property
-    def abbreviates_authors(self) -> bool:
+    def abbreviates_names(self) -> bool:
         return bool(_ET_AL.search(self.text))
 
 
 @dataclass(frozen=True)
-class PaperMetadata:
+class DocumentAnatomy:
     title: str
     title_span: Span | None
     front_matter: list[Span]
-    """Spans between the title and the abstract or first section: the author block."""
+    """Spans between the title and the abstract or first section: the byline."""
     abstract: list[Span]
     headings: list[Span]
     body: list[Span]
@@ -98,14 +100,14 @@ def _in_references(span: Span) -> bool:
     return any(is_reference_heading(p) for p in span.locator.section_path)
 
 
-def extract_metadata(spans: list[Span]) -> PaperMetadata:
+def extract_metadata(spans: list[Span]) -> DocumentAnatomy:
     ordered = sorted(spans, key=lambda s: s.seq)
     refs = [s for s in ordered if _in_references(s)]
     body = [s for s in ordered if not _in_references(s)]
     title = next((s for s in body if s.kind == "heading"), None)
     front, abstract = _front(body, title)
     markers = [(s.span_id, m.group(0)) for s in body for m in _CITE.finditer(s.text)]
-    return PaperMetadata(
+    return DocumentAnatomy(
         title=_heading_text(title.text) if title else "",
         title_span=title, front_matter=front, abstract=abstract,
         headings=[s for s in ordered if s.kind == "heading"], body=body,
@@ -118,7 +120,7 @@ def _heading_text(text: str) -> str:
 
 
 def _front(body: list[Span], title: Span | None) -> tuple[list[Span], list[Span]]:
-    """The author block after the title, and the abstract spans."""
+    """The byline after the title, and the abstract spans."""
     start = 0 if title is None else body.index(title) + 1
     front: list[Span] = []
     abstract: list[Span] = []
@@ -164,3 +166,11 @@ def _entries(refs: list[Span]) -> list[Reference]:
             if len(piece) >= 20 and (not loose or _YEAR.search(piece) or _ET_AL.search(piece)):
                 out.append(Reference((span.span_id,), piece, span.locator.page))
     return out
+
+
+def unspace_numbers(text: str) -> str:
+    """Undo the PDF parser's spaced numbers ("0 . 76", "2 , 398", "3 . 4 ×") and "R 2"."""
+    text = re.sub(r"(\d)\s+\.\s+(\d)", r"\1.\2", text)
+    text = re.sub(r"(?<![\d,])(\d{1,3}) , (\d{3})\b", r"\1,\2", text)
+    text = re.sub(r"(\d)\s+(×|%)", r"\1\2", text)
+    return re.sub(r"\bR\s?(?:\^\s?)?2\b", "R²", text)

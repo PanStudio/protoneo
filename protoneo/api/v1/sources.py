@@ -10,6 +10,7 @@ fallback title) are kept. Parsing runs in the background; the route answers
 
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 import shutil
@@ -25,6 +26,7 @@ from starlette.datastructures import UploadFile
 from starlette.types import Message, Receive
 
 from protoneo.api.v1.schemas import (
+    AiTextRequest,
     LatexFile,
     Page,
     SearchHitOut,
@@ -32,10 +34,12 @@ from protoneo.api.v1.schemas import (
     SourceOut,
     TextSource,
 )
+from protoneo.core.aitext import AiTextReport
 from protoneo.core.errors import NotFound
 from protoneo.core.spec import Span
 from protoneo.core.structure import SourceStructure
 from protoneo.runtime.context import KernelContext
+from protoneo.sources.aitext import analyze_text
 from protoneo.sources.latex import latex_files
 from protoneo.sources.parsers import DOCLING_FORMATS, IngestOptions, detect_format
 from protoneo.sources.segment import row_to_span
@@ -237,6 +241,18 @@ def sources_router(ctx: KernelContext) -> APIRouter:
         row = await ctx.sources.get(source_id)
         spans = await ctx.sources.spans(source_id)
         return build_structure(source_id, spans, row.meta.get("crops", {}))
+
+    @router.get("/sources/{id}/ai-text")
+    async def ai_text(source_id: SourceId) -> AiTextReport:
+        """How likely it is that a model wrote or edited the prose, with what the writers
+        state about AI use. Computed when the source is parsed; a hint for the reader that
+        no assessment reads."""
+        return await ctx.sources.ai_text(source_id)
+
+    @router.post("/ai-text")
+    async def ai_text_of(body: AiTextRequest) -> AiTextReport:
+        """The same estimate for pasted text, which is not stored."""
+        return await asyncio.to_thread(analyze_text, body.text)
 
     @router.get(
         "/sources/{id}/figures/{span_id}/image",

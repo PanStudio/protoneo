@@ -21,14 +21,11 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from apps.review.intake import integrity
-from apps.review.intake.metadata import PaperMetadata, extract_metadata
 from apps.review.programs.models import VenueProfile
-from protoneo.sdk import Span
+from protoneo.sdk import DocumentAnatomy, Span, extract_metadata
 
 __all__ = [
     "CHECKS_VERSION",
-    "AiEvidence",
-    "AiSignal",
     "FLAGS",
     "WORDS_PER_PAGE",
     "CheckResult",
@@ -37,7 +34,7 @@ __all__ = [
     "check_compliance",
 ]
 
-CHECKS_VERSION = 3
+CHECKS_VERSION = 4
 """Bumped when a check is added or changes, so a stored result older than it is rerun."""
 
 WORDS_PER_PAGE = 800
@@ -52,7 +49,6 @@ FLAGS = {
 """The cohort flag each failed check raises."""
 
 CheckStatus = Literal["pass", "warn", "fail", "not_applicable"]
-Confidence = Literal["low", "medium", "high"]
 
 _REQUIRED_SECTIONS = {
     "abstract": re.compile(r"\babstract\b", re.I),
@@ -111,44 +107,17 @@ class Finding(_Model):
     note: str
 
 
-class AiSignal(_Model):
-    """One family of AI-typical patterns, measured over the whole paper."""
-
-    name: str
-    label: str
-    value: float
-    unit: str
-    strength: float
-    """0 at typical human academic prose, 1 at typical model prose."""
-    examples: list[str] = []
-
-
-class AiEvidence(_Model):
-    """What the AI-writing estimate rests on. It informs the reviewer; it never scores."""
-
-    disclosed: bool
-    """The authors state they used AI for the text, code or method."""
-    scopes: list[str] = []
-    vendors: list[str] = []
-    """The AI vendors the authors name, so the reviewer can weigh cloud models."""
-    style_score: int
-    signals: list[AiSignal] = []
-    sections: int = 0
-    recurring_in: int = 0
-    """Sections where the patterns are model-typical on their own."""
-
-
 class CheckResult(_Model):
+    # Results stored by checks version 2 and 3 carry the retired AI-writing fields
+    # (score, confidence, ai); they read as before until the checks rerun.
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
     check: str
     status: CheckStatus
     detail: str
     findings: list[Finding] = []
     omitted: int = 0
     """Findings past the per-check cap, counted so nothing is dropped silently."""
-    score: int | None = None
-    """A 0-100 likelihood, for a check that estimates rather than decides (``ai_writing``)."""
-    confidence: Confidence | None = None
-    ai: AiEvidence | None = None
 
     @property
     def flag(self) -> str | None:
@@ -189,7 +158,6 @@ def check_compliance(
         _anonymity(venue, metas),
         _references(venue, metas),
         _sections(main),
-        _ai_writing(main),
         _consistency(main),
     ]
     return ComplianceResult(
@@ -234,7 +202,7 @@ def _na(check: str, detail: str) -> CheckResult:
 # Page limit
 
 
-def _counted_pages(meta: PaperMetadata, venue: VenueProfile | None) -> tuple[int, list[Span]]:
+def _counted_pages(meta: DocumentAnatomy, venue: VenueProfile | None) -> tuple[int, list[Span]]:
     counted = meta.body + (
         meta.reference_spans if venue and venue.references_count_toward_limit else []
     )
@@ -242,7 +210,7 @@ def _counted_pages(meta: PaperMetadata, venue: VenueProfile | None) -> tuple[int
     return max((s.locator.page or 0 for s in paged), default=0), paged
 
 
-def _page_limit(venue: VenueProfile | None, meta: PaperMetadata, paged: bool) -> CheckResult:
+def _page_limit(venue: VenueProfile | None, meta: DocumentAnatomy, paged: bool) -> CheckResult:
     if venue is None or venue.page_limit is None:
         return _na("page_limit", "the program states no page limit")
     limit = venue.page_limit
@@ -269,7 +237,7 @@ def _page_limit(venue: VenueProfile | None, meta: PaperMetadata, paged: bool) ->
 # Anonymity
 
 
-def _anonymity(venue: VenueProfile | None, metas: list[tuple[str, PaperMetadata]]) -> CheckResult:
+def _anonymity(venue: VenueProfile | None, metas: list[tuple[str, DocumentAnatomy]]) -> CheckResult:
     if venue is None or not venue.double_blind:
         return _na("anonymity", "the program is not double-blind")
     findings: list[Finding] = []
@@ -284,7 +252,7 @@ def _anonymity(venue: VenueProfile | None, metas: list[tuple[str, PaperMetadata]
     return _result("anonymity", detail, findings, bool(findings))
 
 
-def _front_matter(meta: PaperMetadata) -> list[Finding]:
+def _front_matter(meta: DocumentAnatomy) -> list[Finding]:
     out = []
     for span in meta.front_matter:
         if _ANON_MARK.search(span.text) or len(span.text) > 400:
@@ -334,7 +302,9 @@ def _repo_leaks(span: Span) -> list[Finding]:
 # References
 
 
-def _references(venue: VenueProfile | None, metas: list[tuple[str, PaperMetadata]]) -> CheckResult:
+def _references(
+    venue: VenueProfile | None, metas: list[tuple[str, DocumentAnatomy]]
+) -> CheckResult:
     if venue is None or not (venue.references_need_link or venue.references_need_all_authors):
         return _na("references", "the program states no requirement for references")
     entries = [r for _, m in metas for r in m.references]
@@ -347,7 +317,7 @@ def _references(venue: VenueProfile | None, metas: list[tuple[str, PaperMetadata
         missing = []
         if venue.references_need_link and not ref.has_link:
             missing.append("no DOI or link")
-        if venue.references_need_all_authors and ref.abbreviates_authors:
+        if venue.references_need_all_authors and ref.abbreviates_names:
             missing.append("authors abbreviated with et al.")
         if missing:
             span = spans[ref.span_id]
@@ -363,7 +333,7 @@ def _references(venue: VenueProfile | None, metas: list[tuple[str, PaperMetadata
 # Sections
 
 
-def _sections(meta: PaperMetadata) -> CheckResult:
+def _sections(meta: DocumentAnatomy) -> CheckResult:
     titles = [(h, h.text) for h in meta.headings]
     titles += [(s, s.text[:40]) for s in meta.abstract]
     found: list[Finding] = []
@@ -394,35 +364,7 @@ def _locate(span: Span, literal: str) -> re.Match[str] | None:
     return re.search(pattern, span.text)
 
 
-def _ai_writing(meta: PaperMetadata) -> CheckResult:
-    found = integrity.ai_writing(meta)
-    findings = []
-    for d in found.disclosures:
-        if d.denies:
-            note = "statement limiting or denying AI use"
-        else:
-            note = f"AI-use statement covering {', '.join(d.scopes) or 'an unspecified use'}"
-        findings.append(_finding(d.span, note, d.match))
-    for span, hits in found.style_spans:
-        shown = ", ".join(f"'{h}'" for h in dict.fromkeys(hits))
-        findings.append(_finding(span, f"style markers: {shown}", _locate(span, hits[0])))
-    result = _result("ai_writing", found.detail, findings, False, warn=found.warn)
-    style = found.style
-    ai = AiEvidence(
-        disclosed=found.disclosed, scopes=list(found.scopes), vendors=list(found.vendors),
-        style_score=found.style_score, sections=style.sections, recurring_in=style.recurring_in,
-        signals=[
-            AiSignal(name=x.name, label=x.label, value=x.value, unit=x.unit,
-                     strength=round(x.strength, 2), examples=list(x.examples))
-            for x in style.signals
-        ],
-    )  # fmt: skip
-    return result.model_copy(
-        update={"score": found.score, "confidence": found.confidence, "ai": ai}
-    )
-
-
-def _consistency(meta: PaperMetadata) -> CheckResult:
+def _consistency(meta: DocumentAnatomy) -> CheckResult:
     found = integrity.consistency(meta)
     findings = []
     for mismatch in found.drift:

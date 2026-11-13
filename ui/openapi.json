@@ -202,63 +202,240 @@
         "title": "AgendaView",
         "type": "object"
       },
-      "AiEvidence": {
+      "AiTextPassage": {
         "additionalProperties": false,
-        "description": "What the AI-writing estimate rests on. It informs the reviewer; it never scores.",
+        "description": "A prose span dense in AI-typical patterns.",
         "properties": {
-          "disclosed": {
-            "title": "Disclosed",
-            "type": "boolean"
+          "density": {
+            "title": "Density",
+            "type": "number"
           },
-          "recurring_in": {
-            "default": 0,
-            "title": "Recurring In",
+          "markers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Markers",
+            "type": "array"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "span_id",
+          "density",
+          "markers"
+        ],
+        "title": "AiTextPassage",
+        "type": "object"
+      },
+      "AiTextReport": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "enum": [
+              "ai_stated",
+              "ai_typical",
+              "mixed",
+              "human_typical"
+            ],
+            "title": "Band",
+            "type": "string"
+          },
+          "basis": {
+            "enum": [
+              "statement",
+              "style"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "disclosure": {
+            "$ref": "#/components/schemas/AiUseDisclosure"
+          },
+          "likelihood": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Likelihood",
             "type": "integer"
           },
-          "scopes": {
+          "limits": {
             "default": [],
             "items": {
               "type": "string"
             },
-            "title": "Scopes",
+            "title": "Limits",
+            "type": "array"
+          },
+          "passages": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AiTextPassage"
+            },
+            "title": "Passages",
             "type": "array"
           },
           "sections": {
-            "default": 0,
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AiTextSection"
+            },
             "title": "Sections",
+            "type": "array"
+          },
+          "sections_measured": {
+            "default": 0,
+            "title": "Sections Measured",
+            "type": "integer"
+          },
+          "sections_recurring": {
+            "default": 0,
+            "title": "Sections Recurring",
             "type": "integer"
           },
           "signals": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/AiSignal"
+              "$ref": "#/components/schemas/AiTextSignal"
             },
             "title": "Signals",
             "type": "array"
           },
-          "style_score": {
-            "title": "Style Score",
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "style_ceiling": {
+            "title": "Style Ceiling",
             "type": "integer"
           },
-          "vendors": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Vendors",
-            "type": "array"
+          "style_likelihood": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Style Likelihood",
+            "type": "integer"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
           }
         },
         "required": [
-          "disclosed",
-          "style_score"
+          "version",
+          "likelihood",
+          "confidence",
+          "band",
+          "basis",
+          "summary",
+          "words",
+          "style_likelihood",
+          "style_ceiling",
+          "disclosure"
         ],
-        "title": "AiEvidence",
+        "title": "AiTextReport",
         "type": "object"
       },
-      "AiSignal": {
+      "AiTextRequest": {
+        "description": "``POST /ai-text``: text to estimate without storing it as a source.",
+        "properties": {
+          "text": {
+            "maxLength": 500000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AiTextRequest",
+        "type": "object"
+      },
+      "AiTextSection": {
         "additionalProperties": false,
-        "description": "One family of AI-typical patterns, measured over the whole paper.",
+        "properties": {
+          "likelihood": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likelihood"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title",
+          "span_id",
+          "words"
+        ],
+        "title": "AiTextSection",
+        "type": "object"
+      },
+      "AiTextSignal": {
+        "additionalProperties": false,
+        "description": "One family of AI-typical patterns, measured over the whole text.",
         "properties": {
           "examples": {
             "default": [],
@@ -277,6 +454,8 @@
             "type": "string"
           },
           "strength": {
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Strength",
             "type": "number"
           },
@@ -296,7 +475,112 @@
           "unit",
           "strength"
         ],
-        "title": "AiSignal",
+        "title": "AiTextSignal",
+        "type": "object"
+      },
+      "AiUseDisclosure": {
+        "additionalProperties": false,
+        "properties": {
+          "denied": {
+            "default": false,
+            "title": "Denied",
+            "type": "boolean"
+          },
+          "disclosed": {
+            "title": "Disclosed",
+            "type": "boolean"
+          },
+          "scopes": {
+            "default": [],
+            "items": {
+              "enum": [
+                "text",
+                "code",
+                "method"
+              ],
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "statements": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AiUseStatement"
+            },
+            "title": "Statements",
+            "type": "array"
+          },
+          "vendors": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Vendors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "disclosed"
+        ],
+        "title": "AiUseDisclosure",
+        "type": "object"
+      },
+      "AiUseStatement": {
+        "additionalProperties": false,
+        "description": "A sentence where the writers say they did, or did not, use AI.",
+        "properties": {
+          "denies": {
+            "default": false,
+            "title": "Denies",
+            "type": "boolean"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "scopes": {
+            "default": [],
+            "items": {
+              "enum": [
+                "text",
+                "code",
+                "method"
+              ],
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          },
+          "vendors": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Vendors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "span_id",
+          "quote"
+        ],
+        "title": "AiUseStatement",
         "type": "object"
       },
       "AidCitation": {
@@ -1199,37 +1483,10 @@
         "type": "object"
       },
       "CheckResult": {
-        "additionalProperties": false,
         "properties": {
-          "ai": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AiEvidence"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "check": {
             "title": "Check",
             "type": "string"
-          },
-          "confidence": {
-            "anyOf": [
-              {
-                "enum": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confidence"
           },
           "detail": {
             "title": "Detail",
@@ -1247,17 +1504,6 @@
             "default": 0,
             "title": "Omitted",
             "type": "integer"
-          },
-          "score": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Score"
           },
           "status": {
             "enum": [
@@ -10287,6 +10533,48 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/ai-text": {
+      "post": {
+        "description": "The same estimate for pasted text, which is not stored.",
+        "operationId": "ai_text_of_api_v1_ai_text_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiTextRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTextReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ai Text Of",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
     "/api/v1/apps": {
       "get": {
         "operationId": "apps_api_v1_apps_get",
@@ -14995,6 +15283,51 @@
           }
         },
         "summary": "Get Source",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/ai-text": {
+      "get": {
+        "description": "How likely it is that a model wrote or edited the prose, with what the writers\nstate about AI use. Computed when the source is parsed; a hint for the reader that\nno assessment reads.",
+        "operationId": "ai_text_api_v1_sources__id__ai_text_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTextReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ai Text",
         "tags": [
           "sources"
         ]

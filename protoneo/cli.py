@@ -8,8 +8,9 @@ parser default. The kernel discovers commands through package metadata only,
 so it never imports an app by name.
 
 ``protoneo serve`` (the local server), ``protoneo run`` (one spec, events printed),
-``protoneo openapi`` (the API document), ``protoneo data`` and ``protoneo
-cassette`` (LLM cassette export and import) are kernel built-ins. The bare
+``protoneo openapi`` (the API document), ``protoneo data``, ``protoneo
+cassette`` (LLM cassette export and import) and ``protoneo ai-text`` (the AI-text
+estimate of a file, a stored source or stdin) are kernel built-ins. The bare
 ``protoneo`` (no command) is a deprecated alias for ``protoneo serve``.
 """
 
@@ -190,9 +191,94 @@ async def _cassette(args: argparse.Namespace) -> str:
         await store.close()
 
 
+def ai_text_main(argv: Sequence[str]) -> int:
+    """``protoneo ai-text TARGET [--json]``: how likely it is that a model wrote a text.
+
+    TARGET is a file (PDF or any format ProtoNeo parses; ``.txt`` and ``.md`` are read as
+    text), a stored source id (``src_...``), or ``-`` for stdin. Nothing is stored. The
+    estimate is a hint for a human reader, not evidence about the work.
+    """
+    parser = argparse.ArgumentParser(prog="protoneo ai-text", description=ai_text_main.__doc__)
+    parser.add_argument("target", help="A file, a source id, or - for stdin")
+    parser.add_argument("--json", action="store_true", help="Print the full report as JSON")
+    args = parser.parse_args(list(argv))
+    _load_env()
+    import asyncio
+
+    from protoneo.core.errors import ProtoNeoError
+
+    try:
+        report = asyncio.run(_ai_text(args.target))
+    except (ProtoNeoError, OSError, ValueError) as exc:
+        print(f"protoneo ai-text: {exc}", file=sys.stderr)
+        return 1
+    print(report.model_dump_json(indent=2) if args.json else _ai_text_lines(report))
+    return 0
+
+
+async def _ai_text(target: str) -> Any:
+    from protoneo.sources.aitext import analyze, analyze_text
+
+    if target == "-":
+        return analyze_text(sys.stdin.read())
+    if target.startswith("src_") and not Path(target).exists():
+        from protoneo.sources.aitext.service import AiTextService
+        from protoneo.store import Store
+        from protoneo.store.paths import db_path
+
+        store = await Store.open(db_path())
+        try:
+            return await AiTextService(store).get(target)
+        finally:
+            await store.close()
+    path = Path(target)
+    if not path.is_file():
+        raise ValueError(f"{target} is not a file or a source id")
+    if path.suffix.lower() in (".txt", ".md", ".markdown"):
+        return analyze_text(path.read_text(encoding="utf-8"))
+    import asyncio
+
+    from protoneo.sources.parsers import IngestOptions, ParseRequest, detect_format, parse
+    from protoneo.sources.segment import assemble
+
+    request = ParseRequest(
+        fmt=detect_format(path.name, path=path), filename=path.name,
+        options=IngestOptions(fast=True), path=str(path),
+    )  # fmt: skip
+    output = await asyncio.to_thread(parse, request)
+    spans, _ = assemble("src_cli", output.segments)
+    return analyze(spans)
+
+
+def _ai_text_lines(report: Any) -> str:
+    band = {
+        "ai_stated": "AI-assisted, as the writers state", "ai_typical": "AI-typical",
+        "mixed": "mixed signals", "human_typical": "human-typical",
+    }[report.band]  # fmt: skip
+    lines = [
+        f"AI-text likelihood {report.likelihood}/100 ({band}, {report.confidence} confidence)",
+        report.summary,
+    ]
+    if report.disclosure.vendors:
+        lines.append(f"Vendors the writers name: {', '.join(report.disclosure.vendors)}")
+    lines.append("")
+    for s in report.signals:
+        bar = "#" * round(10 * s.strength)
+        examples = f"  {' · '.join(s.examples)}" if s.examples else ""
+        lines.append(f"  {s.label:<45} {bar:<10} {s.value}{examples}")
+    measured = [s for s in report.sections if s.likelihood is not None]
+    if measured:
+        lines.append("")
+        lines.append("Sections, most AI-typical first:")
+        for s in sorted(measured, key=lambda s: -(s.likelihood or 0))[:6]:
+            lines.append(f"  {s.likelihood:>3}  {s.title}")
+    lines += ["", *(f"Note: {x}" for x in report.limits)]
+    return "\n".join(lines)
+
+
 _BUILTINS = {
     "serve": serve_main, "run": run_main, "openapi": openapi_main, "data": data_main,
-    "cassette": cassette_main,
+    "cassette": cassette_main, "ai-text": ai_text_main,
 }  # fmt: skip
 
 

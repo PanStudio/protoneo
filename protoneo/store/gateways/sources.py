@@ -41,6 +41,8 @@ def fts_query(text: str) -> str:
     return " OR ".join(f'"{t}"' for t in tokens[:_MAX_TOKENS])
 
 
+_DERIVED_CACHES = frozenset({"aids_cache", "ai_text_cache"})
+
 class SourceGateway:
     def __init__(self, db: Database) -> None:
         self._db = db
@@ -99,13 +101,21 @@ class SourceGateway:
         self, tx: Tx, source_id: str, key: str, artifact: str
     ) -> None:
         """Merge only the derived cache pointer, preserving concurrent metadata updates."""
+        await self.set_derived_cache(tx, source_id, "aids_cache", key, artifact)
+
+    async def set_derived_cache(
+        self, tx: Tx, source_id: str, field: str, key: str, artifact: str
+    ) -> None:
+        """Point ``meta[field]`` at a derived artifact of a ready source, merging only it."""
+        if field not in _DERIVED_CACHES:
+            raise ValueError(f"unknown derived cache {field!r}")
         changed = await tx.execute(
-            "UPDATE sources SET meta = json_set(meta, '$.aids_cache', json(?)) "
+            f"UPDATE sources SET meta = json_set(meta, '$.{field}', json(?)) "
             "WHERE source_id = ? AND status = 'ready'",
             (canonical_json({"key": key, "artifact": artifact}), source_id),
         )
         if changed != 1:
-            raise Conflict(f"source {source_id} is no longer ready; aids were not saved")
+            raise Conflict(f"source {source_id} is no longer ready; {field} was not saved")
 
     async def set_markdown_artifact(self, tx: Tx, source_id: str, artifact_id: str) -> None:
         sets = {"markdown_artifact": artifact_id}

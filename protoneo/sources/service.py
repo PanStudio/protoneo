@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import inspect
+import logging
 import multiprocessing
 import time
 from collections import Counter
@@ -30,6 +31,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from protoneo.core.aids import SourceAids
+from protoneo.core.aitext import AiTextReport
 from protoneo.core.canonical import sha256_hex
 from protoneo.core.clock import now_iso
 from protoneo.core.errors import NotFound, ValidationFailed
@@ -37,6 +39,7 @@ from protoneo.core.ids import encode_ulid
 from protoneo.core.spec import OutlineEntry, SourceKind, SourceSummary, Span
 from protoneo.core.structure import SourceProgress
 from protoneo.sources.aids.service import SourceAidsService
+from protoneo.sources.aitext.service import AiTextService
 from protoneo.sources.parsers import (
     DOCLING_FORMATS,
     IngestOptions,
@@ -62,6 +65,7 @@ from protoneo.store import SourceRow, Store
 
 __all__ = ["EmptySource", "EventCallback", "IngestOptions", "ParseFn", "SourceService"]
 
+_log = logging.getLogger(__name__)
 EventCallback = Callable[[str, dict[str, Any]], Awaitable[None] | None]
 ParseFn = Callable[[ParseRequest], ParseOutput]
 
@@ -83,6 +87,7 @@ class SourceService:
     ) -> None:
         self._store = store
         self._aids = SourceAidsService(store)
+        self._ai_text = AiTextService(store)
         self._parse_fn = parse_fn
         self._describe = describe
         self._on_event = on_event
@@ -295,6 +300,11 @@ class SourceService:
             await self._store.sources.update_meta(tx, row.source_id, meta)
             await self._store.sources.update_title(tx, row.source_id, title)
             await self._store.sources.update_status(tx, row.source_id, "ready")
+        try:
+            # Part of preparing the source, like its spans; a failure here never fails the parse.
+            await self._ai_text.get(row.source_id)
+        except Exception:  # noqa: BLE001
+            _log.exception("AI-text estimate failed for %s", row.source_id)
         await self._emit(
             "source_ready",
             {
@@ -357,6 +367,10 @@ class SourceService:
 
     async def aids(self, source_id: str) -> SourceAids:
         return await self._aids.get(source_id)
+
+    async def ai_text(self, source_id: str) -> AiTextReport:
+        """How likely it is that a model wrote the prose: a hint for the reader."""
+        return await self._ai_text.get(source_id)
 
     async def markdown(self, source_id: str) -> str:
         """The source's Markdown: its span texts joined by blank lines."""

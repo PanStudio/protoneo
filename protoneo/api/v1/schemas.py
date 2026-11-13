@@ -90,6 +90,12 @@ class TextSource(BaseModel):
     mime: Literal["text/markdown", "text/plain"] = "text/markdown"
 
 
+class AiTextRequest(BaseModel):
+    """``POST /ai-text``: text to estimate without storing it as a source."""
+
+    text: str = Field(min_length=1, max_length=500_000)
+
+
 class SearchHitOut(BaseModel):
     span_id: str
     source_id: str

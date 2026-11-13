@@ -44,6 +44,7 @@ EXTRAS = frozenset(
     BuiltinTool SpanLookup check_context_budget render_retry render_source span_marker
     vision_options Tx event_verification unsupported_numbers verify_citations
     reduce_ledger
+    DocumentAnatomy Reference extract_metadata is_reference_heading unspace_numbers
     """.split()
 )
 

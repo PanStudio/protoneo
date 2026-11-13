@@ -44,29 +44,9 @@ const passed = computed(() => props.result.checks.filter((c) => c.status === 'pa
         <div class="row">
           <h3>{{ checkLabel(c.check) }}</h3>
           <PBadge :tone="STATUS[c.status]?.tone ?? 'neutral'">{{ STATUS[c.status]?.label ?? c.status }}</PBadge>
-          <p v-if="c.score != null" class="score" :title="`Likelihood ${c.score} of 100, ${c.confidence ?? 'unknown'} confidence`">
-            <span class="meter" aria-hidden="true"><span :style="{ width: `${c.score}%` }" /></span>
-            <span class="num">{{ c.score }}<span class="pn-faint">/100</span></span>
-            <span v-if="c.confidence" class="pn-faint">{{ c.confidence }} confidence</span>
-          </p>
         </div>
         <div class="body">
           <p class="detail">{{ c.detail }}</p>
-          <details v-if="c.ai" class="ai">
-            <summary>
-              <span>What the estimate rests on</span>
-              <span class="pn-faint">patterns model-typical in {{ c.ai.recurring_in }} of {{ c.ai.sections }} sections<template v-if="c.ai.vendors.length"> · authors name {{ c.ai.vendors.join(', ') }}</template></span>
-            </summary>
-            <ul class="signals">
-              <li v-for="s in c.ai.signals" :key="s.name" class="signal">
-                <span class="label">{{ s.label }}</span>
-                <span class="meter" aria-hidden="true"><span :style="{ width: `${Math.round(s.strength * 100)}%` }" /></span>
-                <span class="val pn-faint">{{ s.unit === 'per 1k words' ? `${s.value} / 1k words` : s.value }}</span>
-                <span v-if="s.examples.length" class="ex pn-faint">{{ s.examples.join(' · ') }}</span>
-              </li>
-            </ul>
-            <p class="pn-faint legend">Each bar runs from typical human academic prose (empty) to typical model prose (full). The estimate informs the review and never changes a score.</p>
-          </details>
           <ul v-if="c.findings.length || c.omitted" class="findings">
             <li v-for="(f, i) in c.findings" :key="i" class="finding">
               <template v-if="f.span_id && f.source_id">
@@ -127,37 +107,6 @@ const passed = computed(() => props.result.checks.filter((c) => c.status === 'pa
   gap: 6px;
 }
 
-.score {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  font-size: var(--pn-text-xs);
-}
-
-.meter {
-  width: 64px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--pn-border);
-  overflow: hidden;
-}
-
-.meter > span {
-  display: block;
-  height: 100%;
-  background: var(--pn-text-faint);
-}
-
-.is-warn .meter > span {
-  background: var(--pn-warn);
-}
-
-.num {
-  font-variant-numeric: tabular-nums;
-  font-weight: 550;
-}
-
 h3 {
   font-size: var(--pn-text-sm);
   font-weight: 550;
@@ -177,50 +126,6 @@ h3 {
 
 .detail::first-letter {
   text-transform: uppercase;
-}
-
-.ai {
-  font-size: var(--pn-text-xs);
-}
-
-.ai summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  cursor: pointer;
-  font-weight: 550;
-}
-
-.ai summary .pn-faint {
-  font-weight: 400;
-}
-
-.signals {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, max-content) 64px max-content;
-  gap: 6px 10px;
-  align-items: center;
-}
-
-.signal {
-  display: contents;
-}
-
-.signal .ex {
-  grid-column: 1 / -1;
-  margin: -4px 0 2px;
-}
-
-.val {
-  font-variant-numeric: tabular-nums;
-}
-
-.legend {
-  margin-top: 8px;
-  line-height: 1.5;
 }
 
 .findings {

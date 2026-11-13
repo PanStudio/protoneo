@@ -17,6 +17,7 @@ import { useSurfaceLayout } from '../source/surfaceLayout'
 import { useSourceStore } from '../stores/source'
 import PButton from '../ui/PButton.vue'
 import { useAidsStore } from './aids'
+import { AI_TEXT_LAYER, aiTextMarks, useAiTextStore } from './aitext'
 import AskPanel from './AskPanel.vue'
 import { useRoomKeys, type RoomAction } from './keys'
 import NotationList from './NotationList.vue'
@@ -65,6 +66,7 @@ const passage = defineModel<PassageSelection | null>('passage', { default: null 
 const MARGIN = 232
 // Opened on demand, so they stay out of the room's first load.
 const KeyHelp = defineAsyncComponent(() => import('./KeyHelp.vue'))
+const AiTextPanel = defineAsyncComponent(() => import('./AiTextPanel.vue'))
 const SelectionMenu = defineAsyncComponent(() => import('./SelectionMenu.vue'))
 
 const noun = useSourceNoun()
@@ -72,6 +74,7 @@ const store = computed(() => useSourceStore(props.sourceId))
 const notes = computed(() => useNotesStore(props.sourceId))
 const reader = computed(() => useReaderStore(props.sourceId, props.runId))
 const aids = computed(() => useAidsStore(props.sourceId))
+const aiText = computed(() => useAiTextStore(props.sourceId))
 
 const root = ref<HTMLElement | null>(null)
 const surface = ref<InstanceType<typeof SourceSurface> | null>(null)
@@ -88,6 +91,8 @@ const activeNote = ref<string | null>(null)
 const question = ref('')
 const menu = shallowRef<{ rect: DOMRect; quote: string | null; page: number | null; definitions: DefinitionAid[] | null } | null>(null)
 const notesOn = ref(notesLayerOn())
+// Off until asked for: the reader chooses when to see the page through this lens.
+const aiTextOn = ref(false)
 let lastObject = -1
 
 const { width, layout } = useSurfaceLayout(root)
@@ -97,8 +102,17 @@ const docWidth = computed(() => (alone.value || layout.value === 'tabs' || layou
 const placeable = computed(() => notes.value.notes.some((n) => !!spanById.value.get(n.anchor.span_ids[0] ?? '')?.locator.bbox))
 const margin = computed(() => (notesOn.value && placeable.value && store.value.mode === 'pdf' && docWidth.value >= 980 ? MARGIN : 0))
 
-const layers = computed<SourceLayer[]>(() => [...props.layers, { id: NOTES_LAYER, label: 'Your notes', on: notesOn.value, count: notes.value.notes.length }])
-const marks = computed(() => (margin.value ? props.marks : [...props.marks, ...noteMarks(notes.value.notes)]))
+const aiPassages = computed(() => aiText.value.report?.passages ?? [])
+const layers = computed<SourceLayer[]>(() => [
+  ...props.layers,
+  { id: NOTES_LAYER, label: 'Your notes', on: notesOn.value, count: notes.value.notes.length },
+  ...(aiPassages.value.length ? [{ id: AI_TEXT_LAYER, label: 'AI-typical passages', on: aiTextOn.value, count: aiPassages.value.length }] : []),
+])
+const marks = computed(() => [
+  ...props.marks,
+  ...(margin.value ? [] : noteMarks(notes.value.notes)),
+  ...(aiTextOn.value ? aiTextMarks(aiPassages.value) : []),
+])
 
 const spanById = computed(() => new Map(store.value.spans.map((s) => [s.spanId, s])))
 const order = computed(() => new Map(store.value.spans.map((s, i) => [s.spanId, i])))
@@ -112,6 +126,7 @@ const tabList = computed(() => [
   { id: 'passage', label: 'Passage' },
   { id: 'notes', label: 'Notes', count: notes.value.notes.length || null },
   { id: 'ask', label: `Ask the ${noun()}` },
+  { id: 'ai-text', label: 'AI text' },
   ...props.tabs,
 ])
 
@@ -141,6 +156,10 @@ function onSelect(next: PassageSelection): void {
 
 function onMark(mark: SpanMark): void {
   if (mark.layer === NOTES_LAYER) return openNote(mark.id.slice('note:'.length), false)
+  if (mark.layer === AI_TEXT_LAYER) {
+    hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
+    return show('ai-text')
+  }
   hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
   emit('mark-click', mark)
 }
@@ -191,6 +210,7 @@ function askMeaning(): void {
 }
 
 function toggleLayer(id: string): void {
+  if (id === AI_TEXT_LAYER) return void (aiTextOn.value = !aiTextOn.value)
   if (id !== NOTES_LAYER) return emit('toggle-layer', id)
   notesOn.value = !notesOn.value
   saveNotesLayer(notesOn.value)
@@ -245,6 +265,7 @@ function load(): void {
   hold(null)
   void notes.value.load()
   void aids.value.load()
+  void aiText.value.load()
 }
 onMounted(load)
 watch(() => props.sourceId, load)
@@ -316,6 +337,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
           :run-id="sendable ? runId : null"
           @span="(id) => surface?.reveal(id)"
         />
+        <AiTextPanel v-if="tab === 'ai-text'" :store="aiText" @span="showSpan" />
         <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" />
         <div v-for="t in tabs" v-show="tab === t.id" :key="t.id" class="pane"><slot :name="t.id" :passage="passage" /></div>
       </template>
