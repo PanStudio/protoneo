@@ -3,11 +3,11 @@
 // split that holds the paper beside the review form.
 export type RevealBlock = 'start' | 'center' | 'nearest'
 
-/** The nearest ancestor of `el` that scrolls vertically. */
-export function paneOf(el: Element): HTMLElement | null {
+/** The nearest ancestor of `el` that scrolls vertically; with `idle`, one that would, though its content fits now. */
+export function paneOf(el: Element, idle = false): HTMLElement | null {
   for (let at = el.parentElement; at; at = at.parentElement) {
     const { overflowY } = getComputedStyle(at)
-    if ((overflowY === 'auto' || overflowY === 'scroll') && at.scrollHeight > at.clientHeight) return at
+    if ((overflowY === 'auto' || overflowY === 'scroll') && (idle || at.scrollHeight > at.clientHeight)) return at
   }
   return null
 }

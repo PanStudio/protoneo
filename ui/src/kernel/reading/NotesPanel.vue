@@ -4,6 +4,7 @@
 // unless the reader sends one into the run the room was opened from.
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
+import { revealInPane } from '../source/reveal'
 import { useSourceStore } from '../stores/source'
 import PButton from '../ui/PButton.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
@@ -108,7 +109,7 @@ async function save(body: string): Promise<void> {
 }
 
 watch(() => props.active, (id) => {
-  if (id) root.value?.querySelector(`[data-note="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'nearest' })
+  if (id) revealInPane(root.value?.querySelector(`[data-note="${CSS.escape(id)}"]`), 'nearest')
 }, { flush: 'post' })
 
 function excerpt(quote: string): string {
