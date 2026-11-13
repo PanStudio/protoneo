@@ -341,4 +341,11 @@ h3 {
     height: 3px;
   }
 }
+
+/* Where the tally scrolls away, a question needs no room kept above it. */
+@media (max-width: 600px) {
+  .field {
+    scroll-margin-top: var(--pn-space-3);
+  }
+}
 </style>
