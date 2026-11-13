@@ -6,7 +6,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import { useSourceStore } from '../stores/source'
-import { describedAs, excerpt, findIn } from './find'
+import { excerpt, findIn } from './find'
+import { describedAs } from './navigator'
 
 const props = defineProps<{ sourceId: string; activeSpanId: string | null }>()
 const emit = defineEmits<{ open: [spanId: string, quote: string] }>()
