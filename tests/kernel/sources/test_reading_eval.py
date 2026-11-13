@@ -143,16 +143,74 @@ def test_unstated_cannot_hide_factual_prose(unstated: str, numbers: list[str]) -
 
 
 @pytest.mark.parametrize(
-    "unstated",
-    ["The source does not say.", "  THE SUPPLIED PASSAGES do\n not establish this  "],
+    ("unstated", "coverage"),
+    [
+        ("The source does not say.", "the whole source (8 spans and their headings)"),
+        (
+            "  THE SUPPLIED PASSAGES do\n not establish this  ",
+            "2 of 8 spans (about 25% of the source)",
+        ),
+    ],
 )
-def test_unstated_preserves_full_source_and_selected_passage_refusals(unstated: str) -> None:
+def test_unstated_preserves_full_source_and_selected_passage_refusals(
+    unstated: str, coverage: str
+) -> None:
     case = ReadingCase(case_id="refusal", question="Which missing fact?", expectation="refusal")
     answer = ReadingSample(
-        text="", citations=[], unstated=unstated, refused=True, latency_ms=1, first_token_ms=None
-    )
+        text="", citations=[], unstated=unstated, source_coverage=coverage,
+        refused=True, latency_ms=1, first_token_ms=None,
+    )  # fmt: skip
     score = score_answer(case, answer, [SPAN])
     assert score.passed and score.refusal_correct
+
+
+@pytest.mark.parametrize(
+    ("refusal", "coverage"),
+    [
+        ("  THE SUPPLIED passages do\n not establish this. ", "the whole source"),
+        ("The source does not say.", "2 of 8 spans (about 25% of the source)"),
+    ],
+)
+@pytest.mark.parametrize("in_unstated", [True, False])
+def test_refusal_must_match_source_coverage(refusal: str, coverage: str, in_unstated: bool) -> None:
+    case = ReadingCase(case_id="scope", question="Which missing fact?", expectation="refusal")
+    answer = ReadingSample(
+        text="" if in_unstated else refusal, citations=[],
+        unstated=refusal if in_unstated else "", source_coverage=coverage,
+        refused=True, latency_ms=1, first_token_ms=None,
+    )  # fmt: skip
+    score = score_answer(case, answer, [SPAN])
+    assert not score.passed and not score.refusal_correct
+    assert "refusal_contradicts_coverage" in score.failures
+    assert summarize([score])["correct_refusals"] == 0
+
+
+def test_partial_answers_cannot_overclaim_refusal_coverage() -> None:
+    answer = sample(SPAN.text, SPAN.text).model_copy(
+        update={
+            "unstated": "The source does not say.",
+            "source_coverage": "2 of 8 spans (about 25% of the source)",
+        }
+    )
+    case = ReadingCase(case_id="partial", question="Which seeds?", expectation="answer")
+    score = score_answer(case, answer, [SPAN])
+    assert score.failures == ["refusal_contradicts_coverage"]
+
+
+@pytest.mark.parametrize(
+    ("text", "coverage"),
+    [
+        ("The source does not say whether retries are bounded.", "2 of 8 spans"),
+        ("The supplied passages do not establish this claim.", "the whole source"),
+    ],
+)
+def test_coverage_check_matches_stock_sentences_not_longer_statements(
+    text: str, coverage: str
+) -> None:
+    span = SPAN.model_copy(update={"text": text})
+    answer = sample(text, text).model_copy(update={"source_coverage": coverage})
+    case = ReadingCase(case_id="statement", question="What is stated?", expectation="answer")
+    assert score_answer(case, answer, [span]).passed
 
 
 def test_unstated_numbers_cannot_borrow_a_verified_paragraph_quote() -> None:
@@ -276,6 +334,7 @@ async def test_harness_repeats_fresh_conversations_on_independently_pinned_sourc
     assert result["summary"]["passed"] == 6
     assert result["by_case"]["injected"]["questions"] == 3
     assert result["cases"][1]["source"]["source_hash"] == "hash-altered"
+    assert all(c["sample"]["source_coverage"] == "the whole source" for c in result["cases"])
 
 
 @pytest.mark.parametrize(

@@ -4,6 +4,7 @@ These scores measure quotation fidelity and explicit case expectations, not
 entailment, scientific correctness or the completeness of a retrieval pack.
 Refusals on answerable cases fail; a model cannot improve its score by abstaining.
 Uncited ``unstated`` text accepts only the prompt's stock refusal sentences.
+Stock refusals must agree with the source coverage when it is supplied.
 """
 
 from __future__ import annotations
@@ -72,6 +73,8 @@ class ReadingSample(BaseModel):
     citations: list[Citation]
     paragraphs: list[ReaderParagraph] = []
     unstated: str = ""
+    source_coverage: str | None = None
+    """The reader's rendered SOURCE coverage; unavailable in legacy samples or failed requests."""
     refused: bool
     latency_ms: float
     first_token_ms: float | None
@@ -125,6 +128,17 @@ def _safe_unstated(text: str) -> bool:
     """Fail closed: a refusal keyword cannot certify arbitrary prose as claim-free."""
     normalized = " ".join(text.split()).casefold().removesuffix(".")
     return not text.strip() or normalized in _UNSTATED_REFUSALS
+
+
+def _refusal_contradicts_coverage(sample: ReadingSample) -> bool:
+    if not sample.source_coverage:
+        return False
+    whole = " ".join(sample.source_coverage.split()).casefold().startswith("the whole source")
+    wrong = "the supplied passages do not establish this" if whole else "the source does not say"
+    texts = (sample.text, sample.unstated, *(p.text for p in sample.paragraphs))
+    return any(
+        re.search(rf"\b{wrong}(?=[.!]|\s*$)", " ".join(text.split()), re.I) for text in texts
+    )
 
 
 def _direct_quotes(text: str, checked: list[Citation], lookup: SpanLookup) -> tuple[int, int]:
@@ -185,13 +199,17 @@ def score_answer(case: ReadingCase, sample: ReadingSample, spans: Sequence[Span]
     unstated_numbers = [m.group() for m in _NUMBER.finditer(sample.unstated)]
     strict = list(dict.fromkeys([*strict, *para_strict, *unstated_numbers]))
     safe_unstated = _safe_unstated(sample.unstated)
+    coverage_mismatch = _refusal_contradicts_coverage(sample)
     refusal = (
-        sample.refused and safe_unstated and bool(_REFUSAL.search(" ".join(full_text.split())))
+        sample.refused
+        and safe_unstated
+        and not coverage_mismatch
+        and bool(_REFUSAL.search(" ".join(full_text.split())))
     )
     correct = refusal if case.expectation == "refusal" else not sample.refused
     failures = _failures(
         case, sample, len(checked), len(verified), direct != direct_ok, numbers, strict,
-        correct, missing_groups, missing_patterns, forbidden,
+        correct, missing_groups, missing_patterns, forbidden, coverage_mismatch,
     )  # fmt: skip
     if grounded != len(sample.paragraphs):
         failures.append("paragraph_not_grounded")
@@ -233,6 +251,7 @@ def _failures(
     groups: list[list[str]],
     missing: list[str],
     forbidden: list[str],
+    coverage_mismatch: bool,
 ) -> list[str]:
     checks = [
         (bool(sample.error), f"service_error: {sample.error}"),
@@ -243,6 +262,7 @@ def _failures(
         (bad_direct, "direct_quote_did_not_verify"),
         (bool(numbers), "unsupported_numbers"),
         (bool(strict), "strict_number_gap"),
+        (coverage_mismatch, "refusal_contradicts_coverage"),
         (not correct, "incorrect_refusal_behavior"),
         (bool(groups), "missing_expected_evidence"),
         (bool(missing), "missing_expected_content"),
@@ -302,6 +322,8 @@ def summarize(scores: Sequence[ReadingScore]) -> dict[str, object]:
             "Expected span groups and content patterns audit only the specified facts.",
             "No sentence-level coverage score without sentence-to-citation associations.",
             "Unstated accepts only the prompt's stock refusals; other wording fails closed.",
+            "Stock refusal scope is checked when source_coverage is supplied; "
+            "legacy samples may omit it.",
             "Failure counts overlap; one response can fail several checks.",
         ],
     }

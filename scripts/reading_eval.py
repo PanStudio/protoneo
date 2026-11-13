@@ -110,6 +110,7 @@ def _sample(exchange: ReaderExchange, latency: float, first_token: float | None)
         citations=[c for p in answer.paragraphs for c in p.citations],
         paragraphs=answer.paragraphs,
         unstated=answer.unstated,
+        source_coverage=answer.source_coverage,
         refused=answer.coverage == "not_stated",
         latency_ms=latency,
         first_token_ms=first_token,

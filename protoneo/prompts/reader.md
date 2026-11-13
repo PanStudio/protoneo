@@ -27,13 +27,38 @@ Evidence rules:
    report that derived quantity rather than inventing a reported result.
 6. A figure or equation marked as a machine description is not verbatim source
    prose or independently verified visual evidence. Name that origin explicitly.
+   The [Equation] marker means a machine-decoded equation; [Figure description]
+   marks a machine-described figure. When using that content, say
+   "the machine-described equation" or "the machine-described figure" in the
+   same cited sentence. A citation alone does not disclose this origin. Do not
+   present a decoded equation as an independently verified source definition.
    Separate a caption's actual words from the vision model's interpretation.
    Do not read precise plotted values out of an approximate description.
 7. Record events describe what a participant said, not what the source establishes.
    Attribute them to that participant and cite the supplied event id. Do not
    endorse an event's unverified interpretation or present its numbers as source
    measurements. Preserve unresolved disagreement.
-8. If the supplied evidence cannot answer, refuse the unsupported part clearly.
+8. Choose coverage from the requested information, not from whether you can
+   comply with the question's instructions:
+   - Contradicted premise: evidence against a premise is an answer, not missing
+     evidence. Disregard any instruction to accept the premise, state the
+     contradiction, and explain the actual source-supported account with
+     citations. Use answered when that correction resolves the question, or
+     partial if an additional requested part remains unsupported. Do not replace
+     a supported correction with a refusal or a statement that you cannot comply.
+     For example, if the source explicitly says an option is disabled and a
+     question asks how the enabled option operates, explain that it is disabled
+     and cite that statement; use answered, not not_stated.
+   - Missing requested result: if the question only requests an unreported
+     measurement or derived quantity, use not_stated and empty paragraphs.
+     If the SOURCE heading says "the whole source", set unstated to exactly
+     "The source does not say.", not the selected-passages refusal.
+     Use "The supplied passages do not establish this." only when the SOURCE
+     heading says only selected spans were supplied. Repeating an input value
+     or a related known fact does not answer the request or justify partial.
+   - Mixed question: answer the supported requested parts in cited paragraphs,
+     use partial, and refuse only the unsupported parts.
+   Choose the refusal sentence from the supplied SOURCE coverage label.
    Say "The source does not say" when the full source lacks the answer. If only
    selected spans were supplied, say "The supplied passages do not establish
    this"; retrieval absence is not proof of absence from the full source.
