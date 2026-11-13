@@ -87,7 +87,7 @@ onMounted(() => {
             </td>
             <td data-label="Program">{{ programName(b.programId) }}</td>
             <td data-label="Role">{{ roleLabel(b.role) }}</td>
-            <td data-label="Done" class="r pn-mono">{{ b.counts.completed ?? 0 }} / {{ total(b) }}<span v-if="b.counts.failed" class="bad"> · {{ b.counts.failed }} failed</span></td>
+            <td data-label="Done" class="r pn-num">{{ b.counts.completed ?? 0 }} of {{ total(b) }}<span v-if="b.counts.failed" class="bad"> · {{ b.counts.failed }} failed</span></td>
             <td data-label="State"><PProgress v-if="b.running" :label="state(b).label" :done="b.counts.completed ?? 0" :total="total(b)" /><PStatus v-else :status="state(b).status" :label="state(b).label" /></td>
             <td data-label="Started" class="r pn-faint">{{ formatWhen(b.createdAt) }}</td>
           </tr>
@@ -100,7 +100,7 @@ onMounted(() => {
 <style scoped>
 .title a {
   color: var(--pn-text);
-  font-weight: 500;
+  font-weight: 550;
 }
 
 .id {

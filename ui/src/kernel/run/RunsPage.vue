@@ -146,7 +146,7 @@ onMounted(() => {
               <span class="pn-mono pn-faint id">{{ r.runId }}</span>
             </div>
           </td>
-          <td data-label="Application">{{ r.app }}</td>
+          <td data-label="Application">{{ apps.all.find((a) => a.name === r.app)?.label ?? r.app }}</td>
           <td data-label="State">
             <PStatus :status="r.status" :label="peopleStatus(r)" />
             <span v-if="r.status === 'completed' && completedDetail(r.stopReason)" class="pn-faint reason">
@@ -201,7 +201,10 @@ tr.wait td:first-child {
 
 .filters .pn-input {
   width: auto;
-  min-width: 180px;
+  min-width: 160px;
+  min-height: 32px;
+  padding-block: 0;
+  font-size: var(--pn-text-sm);
 }
 
 .t {
@@ -210,9 +213,14 @@ tr.wait td:first-child {
   max-width: 460px;
 }
 
+.t {
+  gap: 2px;
+}
+
 .t a {
   color: var(--pn-text);
-  font-weight: 500;
+  font-weight: 550;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
