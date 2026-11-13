@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One side of a page's gutter. Each row sits at its span's height, and a row
 // too crowded to show in full opens the rest from a +n button.
-import { ref } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import type { SpanMark } from './layers'
 import MarkGlyph from './MarkGlyph.vue'
 import type { GutterRow, GutterSide } from './placement'
@@ -9,15 +9,41 @@ import type { GutterRow, GutterSide } from './placement'
 defineProps<{ rows: readonly GutterRow[]; side: GutterSide }>()
 const emit = defineEmits<{ 'mark-click': [mark: SpanMark] }>()
 const open = ref<string | null>(null)
+const root = ref<HTMLElement | null>(null)
+let opener: HTMLElement | null = null
 
 function pick(mark: SpanMark): void {
   open.value = null
   emit('mark-click', mark)
 }
+
+// The list is a disclosure: Esc closes it back onto its +n button, and a press
+// anywhere else closes it where it stands.
+function toggle(spanId: string, event: MouseEvent): void {
+  opener = event.currentTarget as HTMLElement
+  open.value = open.value === spanId ? null : spanId
+}
+
+function close(refocus: boolean): void {
+  open.value = null
+  if (refocus) opener?.focus()
+}
+
+function outside(event: PointerEvent): void {
+  const target = event.target as Node | null
+  if (target && (root.value?.querySelector('.list')?.contains(target) || opener?.contains(target))) return
+  close(false)
+}
+
+watch(open, (value) => {
+  if (value) document.addEventListener('pointerdown', outside, true)
+  else document.removeEventListener('pointerdown', outside, true)
+})
+onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true))
 </script>
 
 <template>
-  <div class="gutter" :class="side" :data-gutter="side">
+  <div ref="root" class="gutter" :class="side" :data-gutter="side" @keydown.esc="open && close(true)">
     <div v-for="row in rows" :key="row.spanId" class="row" :style="{ top: `${row.top}px` }" :data-gutter-span="row.spanId">
       <button
         v-for="mark in row.visible"
@@ -37,12 +63,12 @@ function pick(mark: SpanMark): void {
         class="mark more"
         :aria-label="`${row.overflow.length} more marks on this span`"
         :aria-expanded="open === row.spanId"
-        @click="open = open === row.spanId ? null : row.spanId"
+        @click="toggle(row.spanId, $event)"
       >
         <span class="chip">+{{ row.overflow.length }}</span>
       </button>
-      <div v-if="open === row.spanId" class="list" role="menu">
-        <button v-for="mark in row.overflow" :key="mark.id" type="button" role="menuitem" class="item" :data-mark-id="mark.id" @click="pick(mark)">
+      <div v-if="open === row.spanId" class="list" role="group" :aria-label="`${row.overflow.length} more marks`">
+        <button v-for="mark in row.overflow" :key="mark.id" type="button" class="item" :data-mark-id="mark.id" @click="pick(mark)">
           <MarkGlyph :mark="mark" />
           <span>{{ mark.label }}</span>
         </button>
@@ -189,6 +215,15 @@ function pick(mark: SpanMark): void {
 
 .overlay.left {
   left: 0;
+}
+
+/* Over the page the gutter meets the screen's edge, so its list keeps a step in. */
+.overlay.left .list {
+  left: 4px;
+}
+
+.overlay.right .list {
+  right: 4px;
 }
 
 .overlay.right {
