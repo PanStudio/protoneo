@@ -1,6 +1,7 @@
-// An answer as it streams. Text arrives per attempt and paragraph; a restart
-// drops everything an earlier attempt wrote, and only the final exchange from
-// `done` carries verified citations. Until then the draft is just words.
+// An answer as it streams. Text arrives per attempt and paragraph, and the
+// unstated sentence whole; a restart drops everything an earlier attempt wrote,
+// and only the final exchange from `done` carries verified citations. Until
+// then the draft is just words.
 import type { Anchor, ReaderEvent, ReaderExchange, ReaderPhase } from './types'
 
 export interface LiveExchange {
@@ -13,13 +14,20 @@ export interface LiveExchange {
   attempt: number
   /** Paragraphs of the current attempt, unverified. */
   draft: string[]
+  /** What the current attempt says the source does not say, unverified; '' until it arrives. */
+  unstated: string
   restarts: string[]
   error: string | null
   finished: boolean
 }
 
 export function startLive(question: string, anchor: Anchor): LiveExchange {
-  return { question, anchor, exchange: null, phase: 'reading', detail: '', attempt: 1, draft: [], restarts: [], error: null, finished: false }
+  return { question, anchor, exchange: null, phase: 'reading', detail: '', attempt: 1, draft: [], unstated: '', restarts: [], error: null, finished: false }
+}
+
+/** The live answer for `attempt`: a later attempt without its restart event still replaces the old text. */
+function at(live: LiveExchange, attempt: number): LiveExchange {
+  return attempt > live.attempt ? { ...live, attempt, draft: [], unstated: '' } : live
 }
 
 export function parseEvent(data: string): ReaderEvent | null {
@@ -41,17 +49,23 @@ export function applyEvent(live: LiveExchange, event: ReaderEvent): LiveExchange
       return { ...live, phase: event.phase, detail: event.detail ?? '' }
     case 'delta': {
       if (event.attempt < live.attempt) return live
-      // A later attempt without its restart event still replaces the old text.
-      const draft = event.attempt > live.attempt ? [] : [...live.draft]
+      const next = at(live, event.attempt)
+      const draft = [...next.draft]
       while (draft.length <= event.paragraph) draft.push('')
       draft[event.paragraph] += event.text
-      return { ...live, attempt: event.attempt, draft, phase: 'writing' }
+      return { ...next, draft, phase: 'writing' }
     }
+    case 'unstated':
+      if (event.attempt < live.attempt) return live
+      return { ...at(live, event.attempt), unstated: event.text }
     case 'restart':
-      return { ...live, attempt: event.attempt, draft: [], restarts: [...live.restarts, event.reason], phase: 'thinking' }
+      return { ...live, attempt: event.attempt, draft: [], unstated: '', restarts: [...live.restarts, event.reason], phase: 'thinking' }
     case 'done':
       return { ...live, exchange: event.exchange, phase: null, detail: '', finished: true }
     case 'error':
       return { ...live, error: event.detail, phase: null, finished: true }
+    default:
+      // A kind added to the stream after this client was built changes nothing here.
+      return live
   }
 }

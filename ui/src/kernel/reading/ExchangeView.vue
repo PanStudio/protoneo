@@ -36,12 +36,15 @@ const asked = computed(() => {
 // room shows the reader's own words, naming the source the way the app does.
 // Anything else in `unstated` is a failed check listed in `problems`, never shown as a refusal.
 const STOCK = /^(the source does not say|the supplied passages do not establish this)\.?$/i
-const unsaid = computed(() => {
-  const said = answer.value?.unstated.trim() ?? ''
-  if (!STOCK.test(said)) return `The ${noun()} does not say.`
-  const named = said.replace(/^the source\b/i, `The ${noun()}`)
-  return named.endsWith('.') ? named : `${named}.`
-})
+function refusal(text: string): string | null {
+  const said = text.trim()
+  return STOCK.test(said) ? sentence(said.replace(/^the source\b/i, `The ${noun()}`)) : null
+}
+const unsaid = computed(() => refusal(answer.value?.unstated ?? '') ?? `The ${noun()} does not say.`)
+// While streaming, a claim in `unstated` is only draft words: the check will send it back.
+const liveUnsaid = computed(() => (props.live ? refusal(props.live.unstated) : null))
+const liveClaim = computed(() => (props.live && !liveUnsaid.value ? props.live.unstated.trim() : ''))
+const liveParas = computed(() => props.live?.draft.some((d) => d.trim()) ?? false)
 
 // A problem ends with its repair instruction to the model ("…; quote the words…"); the reader needs the finding.
 const finding = (problem: string) => sentence(problem.split(';')[0] ?? problem)
@@ -87,9 +90,14 @@ function open(c: Citation): void {
         <span class="dot" aria-hidden="true" />{{ live.phase ? PHASE[live.phase] : 'Waiting' }}<template v-if="live.detail"> · {{ live.detail }}</template>
       </p>
       <p v-for="(r, i) in live.restarts" :key="i" class="restart">Started over: {{ r }}</p>
-      <div v-if="live.draft.some((d) => d.trim())" class="draft">
+      <div v-if="liveParas || liveClaim || liveUnsaid" class="draft">
         <ReadingText v-for="(d, i) in live.draft" :key="i" :text="d" />
-        <p class="pn-faint unchecked">Draft. Quotes are checked when it finishes.</p>
+        <ReadingText v-if="liveClaim" :text="liveClaim" />
+        <div v-if="liveUnsaid" class="unsaid">
+          <template v-if="liveParas"><strong>Partly answered.</strong> {{ liveUnsaid }}</template>
+          <strong v-else>{{ liveUnsaid }}</strong>
+        </div>
+        <p class="pn-faint unchecked">Draft. {{ liveParas || liveClaim ? 'Quotes are checked' : 'Checked' }} when it finishes.</p>
       </div>
       <PButton size="sm" icon="stop" @click="emit('stop')">Stop</PButton>
     </div>
@@ -250,6 +258,10 @@ function open(c: Citation): void {
 .unsaid strong {
   display: block;
   font-weight: 600;
+}
+
+.draft .unsaid {
+  border-style: dashed;
 }
 
 .loose-note,

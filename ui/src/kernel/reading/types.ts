@@ -11,7 +11,7 @@ export type ReaderExchange = S['ReaderExchange']
 export type ReaderAnswer = S['ReaderAnswer']
 export type ReaderParagraph = S['ReaderParagraph']
 export type ReaderInfo = S['ReaderInfo']
-export type ReaderEvent = S['ReaderStarted'] | S['ReaderStatus'] | S['ReaderDelta'] | S['ReaderRestart'] | S['ReaderDone'] | S['ReaderError']
+export type ReaderEvent = S['ReaderStreamEvent']
 export type ReaderPhase = S['ReaderStatus']['phase']
 export type Citation = S['Citation']
 

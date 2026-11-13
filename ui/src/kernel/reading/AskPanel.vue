@@ -20,7 +20,7 @@ const emit = defineEmits<{ span: [spanId: string]; event: [eventId: string] }>()
 const question = defineModel<string>('question', { default: '' })
 const noun = useSourceNoun()
 
-const root = ref<HTMLElement | null>(null)
+const tail = ref<HTMLElement | null>(null)
 const editor = ref<InstanceType<typeof NoteEditor> | null>(null)
 const detached = ref(false)
 
@@ -51,8 +51,7 @@ function again(text: string, was: Anchor): void {
 
 async function follow(): Promise<void> {
   await nextTick()
-  const end = root.value?.querySelector('.thread > :last-child')
-  end?.scrollIntoView?.({ block: 'end' })
+  tail.value?.scrollIntoView?.({ block: 'end' })
 }
 
 function pick(event: Event): void {
@@ -61,13 +60,13 @@ function pick(event: Event): void {
   else props.store.startOver()
 }
 
-watch(() => props.store.live?.draft.length, () => void follow())
+watch([() => props.store.live?.draft.length, () => props.store.live?.unstated], () => void follow())
 
 defineExpose({ focus: () => editor.value?.focus() })
 </script>
 
 <template>
-  <section ref="root" class="ask" :aria-label="`Ask the ${noun()}`">
+  <section class="ask" :aria-label="`Ask the ${noun()}`">
     <p v-if="store.status === 'loading' || store.status === 'idle'" class="state pn-faint">Loading.</p>
     <PEmpty v-else-if="store.status === 'unavailable'" class="state" title="Asking is not available yet">This server does not answer questions yet.</PEmpty>
     <PEmpty v-else-if="store.status === 'error'" class="state" title="Could not reach the reader" tone="bad">{{ store.error }}</PEmpty>
@@ -123,6 +122,8 @@ defineExpose({ focus: () => editor.value?.focus() })
           @cancel="question = ''"
         />
       </div>
+      <!-- The end of the content: the composer sticks over the thread, so following scrolls here. -->
+      <span ref="tail" aria-hidden="true" />
     </template>
   </section>
 </template>
