@@ -25,7 +25,7 @@ const table = computed(() => (props.object?.kind === 'table' && objectSpan.value
 const description = computed(() => (props.object?.kind === 'table' ? '' : descriptionText(objectSpan.value)))
 const machineWritten = computed(() => props.object?.status === 'described' || props.object?.status === 'decoded')
 const passageSpans = computed(() => (props.selection ? known(props.selection.spanIds) : []))
-const passageText = computed(() => props.selection?.quote ?? passageSpans.value[0]?.text ?? '')
+const passageText = computed(() => props.selection?.quote ?? passageSpans.value[0]?.text.replace(/^#+\s+/, '') ?? '')
 </script>
 
 <template>
