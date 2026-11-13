@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PPage :class="{ 'on-paper': tab === 'paper' || tab === 'review' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" wide flush compact>
+  <PPage :class="{ 'on-paper': tab === 'paper' || tab === 'review' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" :source-title="!!job" wide flush compact>
     <template v-if="job" #meta>
       <PStatus :status="state!.status" :label="state!.label" />
       <span>{{ roleLabel(job.role) }}</span>
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
       <PButton variant="primary" :icon="next.tab === 'agenda' ? 'right' : 'check'" @click="tab = next.tab">{{ next.label }}</PButton>
     </template>
     <template v-if="job && stages.length" #rail>
-      <PStageRail :stages="stages" label="Stages of this paper" :selected="stageTab" @select="tab = STAGE_TABS[$event] ?? 'record'" />
+      <PStageRail compact :stages="stages" label="Stages of this paper" :selected="stageTab" @select="tab = STAGE_TABS[$event] ?? 'record'" />
     </template>
     <template v-if="job" #tabs>
       <PTabs v-model="tab" label="Review views" :tabs="tabs" />

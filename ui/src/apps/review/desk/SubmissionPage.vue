@@ -40,7 +40,7 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
 </script>
 
 <template>
-  <PPage class="submission-page" :crumbs="[{ label: 'Reviews', to: '/review' }]" :title="submission?.submission.title ?? 'Paper'" flush wide>
+  <PPage class="submission-page" :crumbs="[{ label: 'Reviews', to: '/review' }]" :title="submission?.submission.title ?? 'Paper'" :source-title="!!submission" flush wide compact>
     <template v-if="submission" #meta>
       <span>{{ submission.sources.length }} {{ submission.sources.length === 1 ? 'file' : 'files' }}</span>
       <span>No review yet</span>

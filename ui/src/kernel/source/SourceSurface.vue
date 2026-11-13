@@ -313,7 +313,8 @@ defineExpose({
 .inspect {
   min-height: 0;
   overflow: auto;
-  background: var(--pn-surface);
+  background: var(--pn-bg);
+  scrollbar-width: thin;
 }
 
 .nav {

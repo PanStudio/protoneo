@@ -348,7 +348,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   top: 0;
   padding-inline: var(--pn-space-3);
   border-bottom: 1px solid var(--pn-border);
-  background: var(--pn-surface);
+  background: var(--pn-bg);
 }
 
 /* The app's tabs take a row of their own under the room's; six never fit one row. */

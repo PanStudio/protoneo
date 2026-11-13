@@ -132,6 +132,13 @@ const objectGroups = computed(() => [
   padding-block: var(--pn-space-1);
 }
 
+/* Headings are the source's own words, so the outline is set like a contents page. */
+.heading {
+  font-family: var(--pn-font-source);
+  font-size: calc(var(--pn-text-sm) * 1.08);
+  line-height: 1.3;
+}
+
 .thumb {
   flex: none;
   width: 56px;
@@ -139,6 +146,7 @@ const objectGroups = computed(() => [
   object-fit: contain;
   background: var(--pn-page-ground);
   border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-sm);
 }
 
 .what {

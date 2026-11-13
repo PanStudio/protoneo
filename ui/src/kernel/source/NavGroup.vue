@@ -38,17 +38,21 @@ function toggle(): void {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 0 var(--pn-space-2);
+  min-height: 36px;
+  padding: 0 var(--pn-space-3);
   border: 0;
   background: none;
   color: var(--pn-text-faint);
   cursor: pointer;
 }
 
+.head:hover {
+  color: var(--pn-text);
+}
+
 .count {
   margin-left: auto;
-  font: 400 var(--pn-text-xs) var(--pn-font-mono);
+  font: 400 12px var(--pn-font-mono);
   color: var(--pn-text-faint);
 }
 </style>
@@ -64,25 +68,29 @@ function toggle(): void {
 .pn-nav-row {
   display: flex;
   gap: var(--pn-space-2);
-  width: 100%;
-  min-height: 40px;
-  padding: 8px var(--pn-space-2);
+  width: calc(100% - 12px);
+  min-height: 32px;
+  margin-inline: 6px;
+  padding: 6px var(--pn-space-2);
   border: 0;
-  border-left: 2px solid transparent;
+  border-radius: var(--pn-radius);
   background: none;
-  color: var(--pn-text);
+  color: var(--pn-text-muted);
   font: 400 var(--pn-text-sm) / 1.35 var(--pn-font);
   text-align: left;
   cursor: pointer;
+  transition: background var(--pn-dur-1) var(--pn-ease);
 }
 
 .pn-nav-row:hover {
   background: var(--pn-surface-muted);
+  color: var(--pn-text);
 }
 
 .pn-nav-row.on {
-  border-left-color: var(--pn-accent);
   background: var(--pn-surface-muted);
-  font-weight: 600;
+  color: var(--pn-text);
+  font-weight: 550;
+  box-shadow: inset 2px 0 0 var(--pn-text);
 }
 </style>

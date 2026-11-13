@@ -2,7 +2,8 @@
 // One rail for a run's lifecycle (spec 08, section 7). Done stages are ink,
 // the running stage marches, a stage waiting for you is outlined in ink, a
 // failed stage is filled with danger and says why. Narrow containers show
-// "Stage 6 of 9 · Debate" over a segmented bar.
+// "Stage 6 of 9 · Debate" over a segmented bar. `compact` is that same meter
+// on one line, for a workspace bar: the words, then the ticks.
 import { computed } from 'vue'
 
 export type StageOwner = 'machine' | 'human'
@@ -17,7 +18,7 @@ export interface Stage {
   detail?: string | null
 }
 
-const props = withDefaults(defineProps<{ stages: readonly Stage[]; label?: string; selected?: string | null }>(), {
+const props = withDefaults(defineProps<{ stages: readonly Stage[]; label?: string; selected?: string | null; compact?: boolean }>(), {
   label: 'Stages',
   selected: null,
 })
@@ -45,10 +46,12 @@ const current = computed(() => props.stages[currentIndex.value])
 </script>
 
 <template>
-  <nav class="pn-rail" :aria-label="label">
+  <nav :class="['pn-rail', { compact }]" :aria-label="label">
     <p v-if="current" class="summary" aria-hidden="true">
-      <span class="pn-num">Stage {{ currentIndex + 1 }} of {{ stages.length }}</span> · <b>{{ current.label }}</b>
-      <span v-if="current.detail" class="detail"> · {{ current.detail }}</span>
+      <span class="step pn-num">Stage {{ currentIndex + 1 }} of {{ stages.length }}</span>
+      <b :class="`by-${current.owner}`"><span class="owner" />{{ current.label }}</b>
+      <span v-if="current.detail" class="detail">{{ current.detail }}</span>
+      <span v-else-if="current.state === 'waiting'" class="detail">Waiting for you</span>
     </p>
     <ol class="list">
       <li
@@ -57,7 +60,7 @@ const current = computed(() => props.stages[currentIndex.value])
         :class="['stage', `is-${s.state}`, `by-${s.owner}`, { 'is-selected': selected === s.id }]"
         :aria-current="i === currentIndex ? 'step' : undefined"
       >
-        <button type="button" class="hit" @click="emit('select', s.id)">
+        <button type="button" class="hit" :title="`${s.label} · ${stateWords[s.state]}`" @click="emit('select', s.id)">
           <span :class="['bar', { 'pn-march': s.state === 'running' }]" aria-hidden="true" />
           <span class="name">
             <span class="owner" aria-hidden="true" />{{ s.label }}
@@ -79,19 +82,63 @@ const current = computed(() => props.stages[currentIndex.value])
 
 .summary {
   display: none;
+  align-items: baseline;
+  gap: 10px;
   margin-bottom: var(--pn-space-2);
-  font-size: var(--pn-text-sm);
+  font-size: 13px;
   color: var(--pn-text-muted);
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .summary b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--pn-text);
   font-weight: 600;
 }
 
+.summary .step {
+  font-stretch: 92%;
+  color: var(--pn-text-faint);
+}
+
+.summary .detail {
+  margin: 0;
+  font-size: 13px;
+}
+
+.compact {
+  container-type: normal;
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-4);
+}
+
+.compact .summary {
+  display: flex;
+  margin: 0;
+}
+
+.compact .list {
+  flex: none;
+  width: 150px;
+  gap: 2px;
+}
+
+.compact .name,
+.compact .hit > .detail {
+  display: none;
+}
+
+.compact .hit {
+  padding: 8px 0;
+}
+
 .list {
   display: flex;
-  gap: 2px;
+  gap: 3px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -105,22 +152,25 @@ const current = computed(() => props.stages[currentIndex.value])
 .hit {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-1);
+  gap: 6px;
   width: 100%;
   padding: 0 0 var(--pn-space-1);
   border: 0;
   background: none;
-  color: var(--pn-text-muted);
-  font: 400 var(--pn-text-xs) / 1.4 var(--pn-font);
+  color: var(--pn-text-faint);
+  font: 400 13px / 1.35 var(--pn-font);
   text-align: left;
   cursor: pointer;
 }
 
+/* The bar is the stage's ink: muted once done, hatched and marching while the
+   machine works, solid while it waits for you. */
 .bar {
   display: block;
-  height: 8px;
-  border: 1px solid var(--pn-border-strong);
-  background-color: var(--pn-surface);
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--pn-border);
+  transition: background-color var(--pn-dur-2) var(--pn-ease);
 }
 
 .name {
@@ -135,10 +185,12 @@ const current = computed(() => props.stages[currentIndex.value])
 /* Owner glyph: a solid square for your stages, a hatched one for machine stages. */
 .owner {
   flex: none;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
   background: var(--pn-hatch);
   background-color: transparent;
+  opacity: 0.8;
 }
 
 .by-human .owner {
@@ -146,23 +198,29 @@ const current = computed(() => props.stages[currentIndex.value])
 }
 
 .detail {
+  margin-top: -3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 12.5px;
   color: var(--pn-text-faint);
 }
 
 .is-done .bar {
-  border-color: var(--pn-text);
-  background: var(--pn-text);
+  background: var(--pn-text-faint);
 }
 
 .is-done .name {
-  color: var(--pn-text);
+  color: var(--pn-text-muted);
 }
 
 .is-running .bar {
-  border-color: var(--pn-own-panel);
+  height: 6px;
+  margin-top: -1px;
+  margin-bottom: -1px;
+  background-color: transparent;
+  outline: 1px solid var(--pn-own-panel);
+  outline-offset: -1px;
 }
 
 .is-running .name,
@@ -177,15 +235,14 @@ const current = computed(() => props.stages[currentIndex.value])
 }
 
 .is-waiting .bar {
-  border: 2px solid var(--pn-text);
+  background: var(--pn-own-you);
 }
 
 .is-waiting .detail {
-  color: var(--pn-text);
+  color: var(--pn-text-muted);
 }
 
 .is-failed .bar {
-  border-color: var(--pn-danger);
   background: var(--pn-danger);
 }
 
@@ -195,8 +252,7 @@ const current = computed(() => props.stages[currentIndex.value])
 }
 
 .is-skipped .bar {
-  border-color: var(--pn-border);
-  background: linear-gradient(to top right, transparent calc(50% - 0.5px), var(--pn-border-strong) 50%, transparent calc(50% + 0.5px));
+  background: repeating-linear-gradient(90deg, var(--pn-border-strong) 0 3px, transparent 3px 6px);
 }
 
 .is-skipped .name {
@@ -204,13 +260,12 @@ const current = computed(() => props.stages[currentIndex.value])
   color: var(--pn-text-faint);
 }
 
-.is-queued .bar {
-  border-color: var(--pn-border);
+.is-selected .name {
+  color: var(--pn-text);
 }
 
-.is-selected .name {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.is-selected .bar {
+  box-shadow: 0 0 0 2px var(--pn-bg), 0 0 0 3px var(--pn-border-strong);
 }
 
 .hit:hover .name {
@@ -219,7 +274,7 @@ const current = computed(() => props.stages[currentIndex.value])
 
 @container (max-width: 640px) {
   .summary {
-    display: block;
+    display: flex;
   }
 
   .name,

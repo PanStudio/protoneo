@@ -3,8 +3,11 @@
 // line, secondary `actions` then the one ink-filled `primary` action at the top
 // right, an optional `rail` (PStageRail), `tabs`, then the body. `flush` removes
 // body padding for split layouts. `compact` gives a document surface the
-// height: one line of title, no breadcrumb.
-withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string }[]; flush?: boolean; wide?: boolean; compact?: boolean }>(), {
+// height: one line of title, no breadcrumb. `sourceTitle` says the title is a
+// source's own words, so it is set in the source serif.
+import PIcon from './PIcon.vue'
+
+withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string }[]; flush?: boolean; wide?: boolean; compact?: boolean; sourceTitle?: boolean }>(), {
   title: undefined,
   crumbs: () => [],
 })
@@ -21,8 +24,11 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
         </template>
       </nav>
       <div class="row">
+        <RouterLink v-if="compact && crumbs[0]?.to" class="back" :to="crumbs[0].to" :aria-label="`Back to ${crumbs[0].label}`" :title="`Back to ${crumbs[0].label}`">
+          <PIcon name="left" :size="16" />
+        </RouterLink>
         <div class="titles">
-          <slot name="title"><h1 class="title">{{ title }}</h1></slot>
+          <slot name="title"><h1 :class="['title', { 'pn-source-title': sourceTitle }]">{{ title }}</h1></slot>
           <div v-if="$slots.meta" class="meta"><slot name="meta" /></div>
         </div>
         <div v-if="$slots.actions || $slots.primary" class="actions">
@@ -30,8 +36,14 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
           <slot name="primary" />
         </div>
       </div>
-      <div v-if="$slots.rail" class="rail"><slot name="rail" /></div>
-      <div v-if="$slots.tabs" class="tabs"><slot name="tabs" /></div>
+      <div v-if="compact && ($slots.tabs || $slots.rail)" class="strip">
+        <div v-if="$slots.tabs" class="tabs"><slot name="tabs" /></div>
+        <div v-if="$slots.rail" class="rail"><slot name="rail" /></div>
+      </div>
+      <template v-else>
+        <div v-if="$slots.rail" class="rail"><slot name="rail" /></div>
+        <div v-if="$slots.tabs" class="tabs"><slot name="tabs" /></div>
+      </template>
     </header>
     <div class="body"><slot /></div>
   </div>
@@ -143,19 +155,51 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
   padding: 0;
 }
 
+.title.pn-source-title {
+  font-weight: 500;
+  letter-spacing: -0.012em;
+}
+
+/* Compact: the bar over a workspace. One line of title with a way back, then
+   one strip holding the views on the left and the stage meter on the right. */
 .compact .head {
-  padding-top: var(--pn-space-3);
-  gap: 0;
+  padding: 10px var(--pn-space-4) 0 var(--pn-space-3);
+  gap: 6px;
+  background: var(--pn-bg);
+}
+
+.compact .head:not(:has(.strip)) {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--pn-border);
 }
 
 .compact .row {
   align-items: center;
   flex-wrap: nowrap;
+  gap: var(--pn-space-3);
+}
+
+.back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--pn-radius);
+  color: var(--pn-text-faint);
+  transition:
+    background var(--pn-dur-1) var(--pn-ease),
+    color var(--pn-dur-1) var(--pn-ease);
+}
+
+.back:hover {
+  background: var(--pn-surface-muted);
+  color: var(--pn-text);
 }
 
 .compact .titles {
   min-width: 0;
-  gap: 2px;
+  gap: 1px;
 }
 
 .compact .title {
@@ -165,8 +209,39 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
   white-space: nowrap;
 }
 
-.compact .tabs {
-  margin-top: var(--pn-space-1);
+.compact .title.pn-source-title {
+  font-size: calc(var(--pn-text-lg) * 1.06);
+  line-height: 1.3;
+}
+
+.compact .meta {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 13px;
+  column-gap: var(--pn-space-3);
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pn-space-5);
+  margin-inline: calc(-1 * var(--pn-space-3)) calc(-1 * var(--pn-space-4));
+  padding-inline: calc(var(--pn-space-3) + 42px) var(--pn-space-4);
+  border-bottom: 1px solid var(--pn-border);
+}
+
+.strip .tabs {
+  flex: none;
+  margin-top: 0;
+  border-bottom: 0;
+}
+
+.strip .rail {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-top: 0;
 }
 
 @media (max-width: 700px) {
@@ -188,6 +263,10 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 
   .compact .head {
     padding-top: var(--pn-space-2);
+  }
+
+  .strip {
+    padding-left: var(--pn-space-3);
   }
 }
 </style>
