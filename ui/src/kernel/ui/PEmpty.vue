@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // An empty or failed state in plain words: one sentence of fact (`title`), one
 // of reason (default slot), one action (`actions` slot) and an optional
-// secondary link (`secondary` slot). A neutral state may carry one small icon on
-// a tile; a failure draws the alert. No placeholder boxes, no illustrations.
+// secondary link (`secondary` slot). A neutral state may carry one small icon,
+// hung beside its title like a marginal mark; a failure draws the alert. No
+// placeholder boxes, no illustrations.
 import PIcon from './PIcon.vue'
 
 withDefaults(
@@ -17,8 +18,8 @@ withDefaults(
 </script>
 
 <template>
-  <div :class="['pn-empty', `tone-${tone}`]" :role="tone === 'bad' ? 'alert' : undefined">
-    <span v-if="icon && tone !== 'bad'" class="tile" aria-hidden="true"><PIcon :name="icon" :size="18" /></span>
+  <div :class="['pn-empty', `tone-${tone}`, { marked: icon && tone !== 'bad' }]" :role="tone === 'bad' ? 'alert' : undefined">
+    <span v-if="icon && tone !== 'bad'" class="mark" aria-hidden="true"><PIcon :name="icon" :size="18" /></span>
     <p class="title">
       <PIcon v-if="tone === 'bad'" name="alert" :size="16" class="icon" />{{ title }}
     </p>
@@ -32,12 +33,29 @@ withDefaults(
 
 <style scoped>
 .pn-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--pn-space-1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  row-gap: 6px;
   padding: var(--pn-space-5) 0;
   color: var(--pn-text-muted);
+}
+
+/* The icon hangs in its own column, so the title, reason and action share one edge. */
+.marked {
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: var(--pn-space-3);
+}
+
+.marked > :not(.mark) {
+  grid-column: 2;
+}
+
+.mark {
+  grid-row: 1;
+  padding-top: 0.2em;
+  color: var(--pn-text-faint);
+  line-height: 1;
 }
 
 .tone-bad {
@@ -47,27 +65,21 @@ withDefaults(
   background: var(--pn-danger-soft);
 }
 
-.tile {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  margin-bottom: var(--pn-space-2);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
-  box-shadow: var(--pn-shadow-control);
-  color: var(--pn-text-muted);
-}
-
 .title {
   display: flex;
   align-items: center;
   gap: var(--pn-space-2);
   font-family: var(--pn-font-display);
+  font-size: calc(var(--pn-text-md) * 1.2);
+  font-weight: 520;
+  line-height: 1.25;
+  letter-spacing: -0.008em;
+  color: var(--pn-text);
+}
+
+.tone-bad .title {
   font-size: calc(var(--pn-text-md) * 1.08);
   font-weight: 560;
-  color: var(--pn-text);
 }
 
 .icon {
@@ -77,14 +89,15 @@ withDefaults(
 
 .body {
   font-size: var(--pn-text-sm);
-  max-width: 64ch;
+  line-height: 1.55;
+  max-width: 60ch;
 }
 
 .actions {
   display: flex;
   align-items: center;
   gap: var(--pn-space-3);
-  margin-top: var(--pn-space-2);
+  margin-top: var(--pn-space-3);
   flex-wrap: wrap;
 }
 
