@@ -384,11 +384,13 @@
     flex: 1;
     min-width: min(100%, 200px);
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--pn-space-3);
+    gap: 2px var(--pn-space-3);
   }
 
   .pn-section-head h2 {
+    flex: none;
     font-size: var(--pn-text-lg);
   }
 
@@ -580,11 +582,6 @@
     border: 1px solid var(--pn-border);
     border-radius: var(--pn-radius-md);
     background: var(--pn-surface);
-  }
-
-  .pn-section-rule {
-    padding-bottom: var(--pn-space-2);
-    border-bottom: 1px solid var(--pn-border-strong);
   }
 
   .pn-own--source,

@@ -127,7 +127,7 @@ const rate = computed(() => {
       <AdrDecisions :structured="report.structured" :labels="labels" :roster="roster" />
 
       <section v-for="sec in report.sections" :key="sec.sectionId" class="sec">
-        <h2 class="pn-section-rule">{{ sec.title }}</h2>
+        <h2>{{ sec.title }}</h2>
         <p v-if="sec.error" class="pn-error">{{ sec.error }}</p>
         <POwn v-else by="panel" label="Panel draft">
           <RecordProse :text="sec.bodyMd" />

@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import POwn from '../../kernel/ui/POwn.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import { formatWhen } from '../../kernel/ui/status'
 import { useWriteStore } from './store'
@@ -23,16 +24,45 @@ onMounted(() => void write.loadSessions())
     <PEmpty v-else-if="!recent.length" title="No Write sessions yet" icon="edit">Choose a text manuscript to start.</PEmpty>
     <div v-else class="pn-rows">
       <RouterLink v-for="s in recent" :key="s.session_id" class="row" :to="{ name: 'write-session', params: { sessionId: s.session_id } }">
-        <strong class="pn-mono">{{ s.active_file }}</strong><span>{{ s.origin_review_run_id ? 'Review handoff' : 'Author task' }}</span><small>{{ formatWhen(s.updated_at) }}</small>
+        <strong>{{ s.active_file }}</strong>
+        <POwn v-if="s.origin_review_run_id" by="panel" label="From review" inline>From review</POwn>
+        <POwn v-else by="you" label="Yours" inline>Your task</POwn>
+        <small>{{ formatWhen(s.updated_at) }}</small>
       </RouterLink>
     </div>
   </section>
 </template>
 
 <style scoped>
-.panel { display: flex; flex-direction: column; }
-.row strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.row:hover strong { color: var(--pn-accent); }
-.row span, .row small { color: var(--pn-text-muted); font-size: 12.5px; }
-@media (max-width: 600px) { .row small { display: none; } }
+.panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.row strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+
+.row:hover strong {
+  color: var(--pn-accent);
+}
+
+.row small {
+  flex: none;
+  width: 72px;
+  text-align: right;
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+@media (max-width: 600px) {
+  .row small {
+    display: none;
+  }
+}
 </style>

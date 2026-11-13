@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import NoteEditor from '../../kernel/reading/NoteEditor.vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import POwn from '../../kernel/ui/POwn.vue'
@@ -113,65 +114,207 @@ onBeforeUnmount(() => write.stopFollowing())
         <PEmpty v-else-if="write.error && tab !== 'task'" title="Could not load turn data" tone="bad" class="err-box">{{ write.error }}</PEmpty>
         <template v-if="tab === 'task'">
           <HandoffPanel v-if="write.session.origin_review_run_id" :session-id="sessionId" :run-id="write.session.origin_review_run_id" @launched="launched" />
-          <POwn v-else by="you" label="Yours · task" class="composer-own">
-            <section class="composer">
-              <div class="section-head pn-section-rule">
+          <section v-else class="composer">
+            <div class="pn-section-head">
+              <div>
                 <h2>Task</h2>
                 <p>Describe the manuscript change. The writer uses local file tools in this workspace.</p>
               </div>
-              <label for="write-task">Instructions</label>
-              <textarea
-                id="write-task"
-                v-model="task"
-                class="pn-input pn-prose"
-                rows="10"
-                maxlength="16000"
-                placeholder="Describe the change, the relevant section, and any facts that must stay unchanged."
-              />
-              <div class="composer-foot">
-                <span class="pn-num">{{ task.length }} / 16,000 characters</span>
-                <PButton variant="primary" icon="play" :disabled="!task.trim()" :loading="write.busy" @click="launchTask">Start turn</PButton>
-              </div>
-            </section>
-          </POwn>
+            </div>
+            <NoteEditor
+              v-model="task"
+              verb="Start turn"
+              icon="play"
+              label="Instructions"
+              placeholder="Describe the change, the relevant section, and any facts that must stay unchanged."
+              :rows="8"
+              :max="16000"
+              :busy="write.busy"
+              :cancel="false"
+              @submit="launchTask"
+              @cancel="task = ''"
+            >
+              <template #extra><span class="count pn-num">{{ task.length.toLocaleString() }} / 16,000</span></template>
+            </NoteEditor>
+          </section>
         </template>
         <TurnActivity v-else-if="tab === 'activity' && current" :turn="current" :events="write.events" :following="write.following" />
         <DiffViewer v-else-if="tab === 'changes' && current" :view="write.diff" :settled="settled" />
         <VerificationPanel v-else-if="tab === 'verification' && current" :session="write.session" :turn="current" />
         <PEmpty v-else title="Choose a turn">Select a turn from the history to inspect its activity and file changes.</PEmpty>
       </div></template>
-      <template #right><aside class="history"><div class="history-head"><h2>Turn history</h2><span class="pn-num">{{ write.turns.length }}</span></div><PEmpty v-if="!write.turns.length" title="No turns yet" class="hist-empty">Start a task on the left to record the first turn.</PEmpty><ol v-else><li v-for="(item, index) in write.turns" :key="item.turn_id"><button type="button" :class="['turn-row', { chosen: selectedId === item.turn_id }]" @click="openTurn(item.turn_id)"><span class="ordinal">{{ String(write.turns.length - index).padStart(2, '0') }}</span><span class="turn-body"><strong>{{ item.task_prompt.split('\n')[0] }}</strong><small>{{ formatWhen(item.created_at) }}</small></span><PStatus :status="item.status" :label="item.status === 'failed' ? 'Stopped' : undefined" /></button></li></ol><div v-if="write.session.origin_review_run_id" class="origin"><small>Origin Review run</small><RouterLink :to="{ name: 'run', params: { runId: write.session.origin_review_run_id } }" class="pn-mono">{{ write.session.origin_review_run_id }}</RouterLink></div></aside></template>
+      <template #right>
+        <aside class="history">
+          <div class="history-head"><h2 class="pn-label">Turns</h2><span class="pn-num">{{ write.turns.length }}</span></div>
+          <PEmpty v-if="!write.turns.length" title="No turns yet" class="hist-empty">Start a task on the left to record the first turn.</PEmpty>
+          <ol v-else>
+            <li v-for="(item, index) in write.turns" :key="item.turn_id">
+              <button type="button" :class="['turn-row', { chosen: selectedId === item.turn_id }]" :aria-current="selectedId === item.turn_id || undefined" @click="openTurn(item.turn_id)">
+                <span class="ordinal pn-num">{{ write.turns.length - index }}</span>
+                <span class="turn-body">
+                  <strong>{{ item.task_prompt.split('\n')[0] }}</strong>
+                  <span class="turn-meta"><PStatus :status="item.status" :label="item.status === 'failed' ? 'Stopped' : undefined" /><small>{{ formatWhen(item.created_at) }}</small></span>
+                </span>
+              </button>
+            </li>
+          </ol>
+          <div v-if="write.session.origin_review_run_id" class="origin">
+            <span class="pn-label">Origin review run</span>
+            <RouterLink :to="{ name: 'run', params: { runId: write.session.origin_review_run_id } }" class="pn-mono">{{ write.session.origin_review_run_id }}</RouterLink>
+          </div>
+        </aside>
+      </template>
     </PSplit>
   </PPage>
 </template>
 
 <style scoped>
-.pad { margin: 24px 32px; }
-.split { min-height: 560px; }
-.main { padding: 32px 40px 56px; max-width: 1040px; }
-.path { font-family: var(--pn-font-mono); overflow-wrap: anywhere; }
-.err-box { margin-bottom: var(--pn-space-4); }
-.hist-empty { padding-inline: var(--pn-space-4); }
-.composer { display: flex; flex-direction: column; gap: 20px; }
-.section-head { border-bottom: 1px solid var(--pn-border-strong); padding-bottom: 10px; margin-bottom: 6px; }
-.section-head h2 { font-size: var(--pn-text-lg); }
-.section-head p { color: var(--pn-text-muted); margin-top: 4px; }
-.composer label { font-weight: 500; font-size: var(--pn-text-sm); }
-.composer textarea { width: 100%; min-height: 230px; resize: vertical; line-height: 1.55; }
-.composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--pn-text-faint); font-size: var(--pn-text-sm); }
-.history { height: 100%; border-left: 1px solid var(--pn-border); background: var(--pn-surface); }
-.history-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--pn-border-strong); }
-.history-head h2 { font-size: var(--pn-text-md); }
-.history-head span, .ordinal { font: var(--pn-text-sm) var(--pn-font-mono); color: var(--pn-text-faint); }
-.history ol { margin: 0; padding: 0; list-style: none; }
-.turn-row { width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: 6px 10px; padding: 18px 20px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--pn-border); color: var(--pn-text); cursor: pointer; font: inherit; }
-.turn-row:hover, .turn-row.chosen { background: var(--pn-surface-muted); }
-.turn-row.chosen { box-shadow: inset var(--pn-rule-own) 0 var(--pn-own-you); }
-.turn-body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px; }
-.turn-body strong { font-size: var(--pn-text-sm); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.turn-body small { color: var(--pn-text-faint); font-size: var(--pn-text-xs); }
-.turn-row :deep(.pn-status) { grid-column: 2; justify-self: start; }
-.origin { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-top: 1px solid var(--pn-border); overflow-wrap: anywhere; }
-.origin small { color: var(--pn-text-faint); font: var(--pn-text-xs) var(--pn-font-mono); }
-@media (max-width: 960px) { .main { padding: 20px 16px 32px; } .history { border-left: 0; border-top: 1px solid var(--pn-border); } }
+.pad {
+  margin: 24px 32px;
+}
+
+.split {
+  min-height: 560px;
+}
+
+.main {
+  padding: var(--pn-space-5) 40px 56px;
+  max-width: 1000px;
+}
+
+.path {
+  font-family: var(--pn-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.err-box {
+  margin-bottom: var(--pn-space-4);
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+}
+
+.composer :deep(.field) {
+  min-height: 200px;
+}
+
+.count {
+  margin-right: var(--pn-space-2);
+  color: var(--pn-text-faint);
+  font-size: 12px;
+}
+
+/* The turns of this session, newest first; the one in view is lifted like the current place in the nav. */
+.history {
+  height: 100%;
+  padding: var(--pn-space-3) var(--pn-space-2);
+  border-left: 1px solid var(--pn-border);
+}
+
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 2px var(--pn-space-3) var(--pn-space-2);
+}
+
+.history-head span,
+.ordinal {
+  color: var(--pn-text-faint);
+  font-size: 12px;
+}
+
+.history ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.turn-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px var(--pn-space-3);
+  border: 0;
+  border-radius: var(--pn-radius-md);
+  background: transparent;
+  color: var(--pn-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.turn-row:hover {
+  background: var(--pn-surface-muted);
+}
+
+.turn-row.chosen {
+  background: var(--pn-surface);
+  box-shadow: var(--pn-shadow-sheet);
+}
+
+.turn-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.turn-body strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--pn-text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.turn-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: var(--pn-text-xs);
+}
+
+.turn-meta small {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+.hist-empty {
+  padding-inline: var(--pn-space-3);
+}
+
+.origin {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--pn-space-4);
+  padding: var(--pn-space-3) var(--pn-space-3) 0;
+  border-top: 1px solid var(--pn-border);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+  .main {
+    padding: 20px 16px 32px;
+  }
+
+  .history {
+    border-left: 0;
+    border-top: 1px solid var(--pn-border);
+  }
+}
 </style>

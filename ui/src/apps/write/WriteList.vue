@@ -35,90 +35,86 @@ onMounted(() => void write.loadSessions())
       <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'write-new' }">Start a session</PButton></template>
     </PEmpty>
     <section v-else aria-labelledby="ws-h">
-      <div class="section-head pn-section-rule">
-        <h2 id="ws-h">Sessions</h2>
-        <span class="pn-faint">Most recent first</span>
+      <div class="pn-section-head">
+        <div>
+          <h2 id="ws-h">Sessions</h2>
+          <p>Most recent first</p>
+        </div>
       </div>
-      <table class="pn-table pn-table--stack">
-        <thead>
-          <tr>
-            <th scope="col">Manuscript</th>
-            <th scope="col">Workspace</th>
-            <th scope="col">Origin</th>
-            <th scope="col" class="when">Updated</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="s in recent"
-            :key="s.session_id"
-            class="is-link"
-            @click="router.push({ name: 'write-session', params: { sessionId: s.session_id } })"
-          >
-            <td data-label="Manuscript" class="file-col">
-              <RouterLink :to="{ name: 'write-session', params: { sessionId: s.session_id } }" @click.stop>{{ s.active_file }}</RouterLink>
-            </td>
-            <td data-label="Workspace" class="path">{{ s.workspace_path }}</td>
-            <td data-label="Origin">
-              <POwn v-if="s.origin_review_run_id" by="panel" label="From review" inline>From review</POwn>
-              <POwn v-else by="you" label="Yours" inline>Your task</POwn>
-            </td>
-            <td data-label="Updated" class="when pn-faint">{{ formatWhen(s.updated_at) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <ul class="pn-rows">
+        <li v-for="s in recent" :key="s.session_id" class="row" @click="router.push({ name: 'write-session', params: { sessionId: s.session_id } })">
+          <span class="file">
+            <RouterLink :to="{ name: 'write-session', params: { sessionId: s.session_id } }" @click.stop>{{ s.active_file }}</RouterLink>
+            <span class="path">{{ s.workspace_path }}</span>
+          </span>
+          <POwn v-if="s.origin_review_run_id" by="panel" label="From review" inline>From review</POwn>
+          <POwn v-else by="you" label="Yours" inline>Your task</POwn>
+          <span class="when">{{ formatWhen(s.updated_at) }}</span>
+        </li>
+      </ul>
     </section>
   </PPage>
 </template>
 
 <style scoped>
-.section-head {
+.row {
+  cursor: pointer;
+}
+
+.row:hover .file a {
+  text-decoration: underline;
+}
+
+.file {
+  flex: 1;
+  min-width: 0;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--pn-space-3);
-  margin-bottom: var(--pn-space-1);
+  flex-direction: column;
+  gap: 3px;
 }
 
-.section-head h2 {
-  font-size: var(--pn-text-lg);
-}
-
-.section-head span {
-  font-size: var(--pn-text-sm);
-}
-
-.file-col a {
+.file a {
   color: var(--pn-text);
-  font-weight: 500;
+  font-size: var(--pn-text-md);
+  font-weight: 550;
   overflow-wrap: anywhere;
 }
 
 .path {
-  max-width: 420px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--pn-text-muted);
-  font-family: var(--pn-font-mono);
-  font-size: var(--pn-text-sm);
+  color: var(--pn-text-faint);
+  font: 12px var(--pn-font-mono);
 }
 
 .when {
+  flex: none;
+  width: 96px;
   text-align: right;
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
   white-space: nowrap;
 }
 
 @media (max-width: 600px) {
+  .row {
+    flex-wrap: wrap;
+    gap: var(--pn-space-2) var(--pn-space-4);
+  }
+
+  .file {
+    flex-basis: 100%;
+  }
+
   .path {
-    max-width: none;
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
   .when {
-    text-align: left;
-    white-space: normal;
+    width: auto;
+    margin-left: auto;
   }
 }
 </style>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import PBadge from '../../kernel/ui/PBadge.vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PScoreCell from '../../kernel/ui/PScoreCell.vue'
@@ -54,15 +53,14 @@ onBeforeUnmount(() => timer && clearInterval(timer))
 
 <template>
   <section class="verification">
-    <div class="head pn-section-rule">
+    <div class="pn-section-head">
       <div>
         <h2>Verification</h2>
         <p>Run Review again on the edited manuscript, then compare criteria shared by both runs.</p>
       </div>
-      <PBadge v-if="link" tone="ok">Review linked</PBadge>
     </div>
     <PEmpty v-if="failure" title="Could not run verification" tone="bad">{{ failure }}</PEmpty>
-    <div v-if="canVerify" class="start pn-own--you">
+    <div v-if="canVerify" class="start pn-card">
       <div>
         <strong>Review the revision</strong>
         <p>Starts a new Review run over the edited manuscript.</p>
@@ -82,14 +80,14 @@ onBeforeUnmount(() => timer && clearInterval(timer))
       A verification run requires a completed turn that modified the manuscript.
     </PEmpty>
     <template v-else>
-      <div class="links pn-own--panel">
+      <div class="links pn-card">
         <div>
-          <small>Origin run</small>
+          <span class="pn-label">Origin run</span>
           <RouterLink v-if="origin" :to="{ name: 'review-job', params: { jobId: origin.job_id } }">{{ origin.title }}</RouterLink>
           <span v-else class="pn-mono">{{ session.origin_review_run_id || 'No linked Review run' }}</span>
         </div>
         <div>
-          <small>Verification run</small>
+          <span class="pn-label">Verification run</span>
           <RouterLink v-if="revised" :to="{ name: 'review-job', params: { jobId: revised.job_id } }">{{ revised.title }}</RouterLink>
           <span v-else class="pn-mono">{{ link.review_run_id }}</span>
         </div>
@@ -98,8 +96,8 @@ onBeforeUnmount(() => timer && clearInterval(timer))
           :label="revised?.run_status === 'failed' ? 'Stopped' : undefined"
         />
       </div>
-      <div class="score-head">
-        <h3>Matching criteria</h3>
+      <div class="pn-section-head">
+        <div><h2>Matching criteria</h2></div>
         <PButton size="sm" icon="refresh" @click="refresh">Refresh scores</PButton>
       </div>
       <PEmpty v-if="revised?.run_status === 'failed' || revised?.run_status === 'cancelled'" title="Verification run stopped" tone="bad">
@@ -132,19 +130,64 @@ onBeforeUnmount(() => timer && clearInterval(timer))
 </template>
 
 <style scoped>
-.verification { display: flex; flex-direction: column; gap: 16px; }
-.head, .score-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--pn-border-strong); padding-bottom: 8px; }
-.head h2, .score-head h3 { font-size: var(--pn-text-lg); }
-.head p { color: var(--pn-text-faint); font-size: var(--pn-text-sm); margin-top: 3px; }
-.start { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 18px; background: var(--pn-surface); border: 1px solid var(--pn-border); flex-wrap: wrap; }
-.start p { color: var(--pn-text-muted); font-size: var(--pn-text-sm); margin-top: 4px; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.actions select { width: auto; }
-.links { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 16px; border: 1px solid var(--pn-border); background: var(--pn-surface); }
-.links div { display: flex; flex-direction: column; min-width: 0; }
-.links small { font: 500 var(--pn-text-xs) var(--pn-font-mono); color: var(--pn-text-faint); }
-.links a, .links span { overflow-wrap: anywhere; }
-.score-head { border-bottom: 1px solid var(--pn-border); }
-.error { color: var(--pn-danger); }
-@media (max-width: 650px) { .links { grid-template-columns: 1fr; } }
+.verification {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+}
+
+.start {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--pn-space-4);
+  flex-wrap: wrap;
+  padding: var(--pn-space-4);
+}
+
+.start strong {
+  font-weight: 550;
+}
+
+.start p {
+  margin-top: 2px;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions select {
+  width: auto;
+}
+
+.links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--pn-space-4);
+  align-items: center;
+  padding: var(--pn-space-4);
+}
+
+.links div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.links a,
+.links span {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 650px) {
+  .links {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

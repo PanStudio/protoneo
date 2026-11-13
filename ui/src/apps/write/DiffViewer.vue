@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import PBadge from '../../kernel/ui/PBadge.vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import { parseDiff } from './diff'
@@ -15,12 +14,11 @@ const visible = (length: number) => showAll.value ? length : Math.min(limit, len
 
 <template>
   <div class="diff-view">
-    <div class="summary pn-section-rule">
+    <div class="pn-section-head">
       <div>
         <h2>Changed files</h2>
-        <p class="pn-num">{{ view?.changed_files.length ?? 0 }} files in this turn</p>
+        <p>{{ view?.changed_files.length ?? 0 }} {{ view?.changed_files.length === 1 ? 'file' : 'files' }} in this turn</p>
       </div>
-      <PBadge v-if="view?.diff_text" tone="ok">Unified diff</PBadge>
     </div>
     <PEmpty v-if="!view && !settled" title="Waiting for the turn">The diff appears after the writer finishes.</PEmpty>
     <PEmpty v-else-if="!view?.changed_files.length" title="No text changes captured">
@@ -47,23 +45,112 @@ const visible = (length: number) => showAll.value ? length : Math.min(limit, len
 </template>
 
 <style scoped>
-.diff-view { display: flex; flex-direction: column; gap: 16px; }
-.summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--pn-border-strong); padding-bottom: 8px; }
-.summary h2 { font-size: var(--pn-text-lg); }
-.summary p { color: var(--pn-text-faint); font-size: var(--pn-text-sm); margin-top: 2px; }
-.files { display: flex; flex-direction: column; gap: 20px; }
-.file { min-width: 0; border: 1px solid var(--pn-border); background: var(--pn-surface); }
-.file header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; border-bottom: 1px solid var(--pn-border); background: var(--pn-surface-muted); font-size: var(--pn-text-sm); }
-.file header strong { font-family: var(--pn-font-mono); overflow-wrap: anywhere; }
-.file header span { color: var(--pn-text-faint); white-space: nowrap; }
-.code { max-height: 620px; overflow: auto; font: var(--pn-text-xs) / 1.5 var(--pn-font-mono); }
-.line { display: grid; grid-template-columns: 48px max-content; min-height: 18px; white-space: pre; }
-.line code { display: block; font: inherit; padding: 0 12px 0 0; }
-.num { padding: 0 10px; text-align: right; user-select: none; color: var(--pn-text-faint); border-right: 1px solid var(--pn-border); margin-right: 12px; }
-.line.header { color: var(--pn-text-muted); background: var(--pn-surface-muted); }
-.line.hunk { color: var(--pn-accent); background: var(--pn-accent-soft); }
-.line.add { color: var(--pn-ok); background: var(--pn-ok-soft); }
-.line.remove { color: var(--pn-danger); background: var(--pn-danger-soft); }
-.more { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-top: 1px solid var(--pn-border); color: var(--pn-text-muted); font-size: var(--pn-text-sm); }
-@media (max-width: 600px) { .code { font-size: var(--pn-text-xs); } .line { grid-template-columns: 36px max-content; } .num { padding: 0 5px; margin-right: 8px; } }
+.diff-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+}
+
+/* A changed file is a card: its path on the head, the lines under it. */
+.file {
+  min-width: 0;
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+  overflow: hidden;
+}
+
+.file header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--pn-border);
+  font-size: var(--pn-text-sm);
+}
+
+.file header strong {
+  font: 500 13px var(--pn-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.file header span {
+  color: var(--pn-text-faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.code {
+  max-height: 620px;
+  overflow: auto;
+  padding-block: 6px;
+  font: 13px / 1.55 var(--pn-font-mono);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 48px minmax(max-content, 1fr);
+  min-height: 20px;
+  white-space: pre;
+}
+
+.line code {
+  display: block;
+  font: inherit;
+  padding: 0 14px 0 0;
+}
+
+.num {
+  padding: 0 10px;
+  margin-right: 12px;
+  text-align: right;
+  user-select: none;
+  color: var(--pn-text-faint);
+  font-size: 12px;
+}
+
+.line.header {
+  color: var(--pn-text-faint);
+}
+
+.line.hunk {
+  color: var(--pn-accent);
+  background: var(--pn-accent-soft);
+}
+
+.line.add {
+  background: var(--pn-ok-soft);
+}
+
+.line.remove {
+  background: var(--pn-danger-soft);
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-top: 1px solid var(--pn-border);
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
+@media (max-width: 600px) {
+  .line {
+    grid-template-columns: 36px minmax(max-content, 1fr);
+  }
+
+  .num {
+    padding: 0 5px;
+    margin-right: 8px;
+  }
+}
 </style>

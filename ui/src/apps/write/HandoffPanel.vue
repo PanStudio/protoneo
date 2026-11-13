@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import PCite from '../../kernel/record/PCite.vue'
 import PBadge from '../../kernel/ui/PBadge.vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
@@ -49,9 +50,11 @@ async function launch(): Promise<void> {
 
 <template>
   <div class="handoff">
-    <div class="intro pn-section-rule">
-      <h2>Standing findings</h2>
-      <p>Select the panel weaknesses you want to address in this turn. The task preview carries their quoted passages.</p>
+    <div class="pn-section-head">
+      <div>
+        <h2>Standing findings</h2>
+        <p>Pick the panel's weaknesses to address in this turn. The task carries their quoted passages.</p>
+      </div>
       <RouterLink :to="{ name: 'run', params: { runId } }">Open origin run</RouterLink>
     </div>
     <PEmpty v-if="write.error && !write.weaknesses.length" title="Could not load findings" tone="bad">
@@ -66,7 +69,7 @@ async function launch(): Promise<void> {
       <label
         v-for="item in write.weaknesses"
         :key="item.event_id"
-        :class="['finding', selected.includes(item.event_id) ? 'pn-own--you active' : 'pn-own--panel']"
+        :class="['finding', 'pn-choice', { 'is-selected': selected.includes(item.event_id) }]"
       >
         <input type="checkbox" :checked="selected.includes(item.event_id)" @change="toggle(item.event_id)" />
         <span class="body">
@@ -74,8 +77,8 @@ async function launch(): Promise<void> {
             <strong>{{ item.text }}</strong>
             <PBadge v-if="item.severity" tone="warn">{{ item.severity }}</PBadge>
           </span>
-          <span class="meta">{{ item.target_section || 'Section unspecified' }} · {{ item.verification }}</span>
-          <POwn v-if="item.quotes.length" by="source" inline>{{ item.quotes[0] }}</POwn>
+          <span class="meta">{{ item.target_section || 'Section unspecified' }}</span>
+          <PCite v-if="item.quotes.length" :quote="item.quotes[0]!" :status="item.verification" />
         </span>
       </label>
     </div>
@@ -89,7 +92,7 @@ async function launch(): Promise<void> {
       <section class="preview" aria-labelledby="preview-title">
         <div class="preview-head">
           <h3 id="preview-title">Task preview</h3>
-          <PBadge :tone="write.preview.source_match === true ? 'ok' : 'warn'">
+          <PBadge :tone="write.preview.source_match === true ? 'neutral' : 'warn'">
             {{ write.preview.source_match === true ? 'Source matches' : write.preview.source_match === false ? 'Source differs' : 'Source not matched' }}
           </PBadge>
         </div>
@@ -108,25 +111,105 @@ async function launch(): Promise<void> {
 </template>
 
 <style scoped>
-.handoff { display: flex; flex-direction: column; gap: var(--pn-space-4); }
-.intro h2 { font-size: var(--pn-text-lg); }
-.intro p { margin-top: 4px; color: var(--pn-text-muted); }
-.intro a { display: inline-block; margin-top: 8px; font-size: var(--pn-text-sm); }
-.findings { display: flex; flex-direction: column; border-top: 1px solid var(--pn-border); }
-.finding { display: flex; gap: 12px; align-items: flex-start; padding: 14px 12px 14px calc(var(--pn-rule-own) + 12px); border-bottom: 1px solid var(--pn-border); cursor: pointer; }
-.finding:hover, .finding.active { background: var(--pn-surface-muted); }
-.finding input { margin-top: 4px; accent-color: var(--pn-text); }
-.body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.heading { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.heading strong { font-weight: 600; }
-.meta { color: var(--pn-text-faint); font: var(--pn-text-xs) var(--pn-font-mono); }
-.controls, .preview-foot, .preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.controls span, .preview-foot span { color: var(--pn-text-faint); font-size: var(--pn-text-sm); }
-.preview { border: 1px solid var(--pn-border-strong); background: var(--pn-surface); }
-.preview-head { padding: 12px 16px; border-bottom: 1px solid var(--pn-border); }
-.preview-head h3 { font-size: var(--pn-text-lg); }
-.preview pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 16px; margin: 0; max-height: 420px; overflow: auto; font: var(--pn-text-sm) / 1.55 var(--pn-font-mono); }
-.preview-foot { padding: 12px 16px; border-top: 1px solid var(--pn-border); background: var(--pn-surface-muted); }
-.warning { padding: 10px 16px; color: var(--pn-warn); background: var(--pn-warn-soft); font-size: var(--pn-text-sm); }
-.error { color: var(--pn-danger); font-size: var(--pn-text-sm); }
+.handoff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+}
+
+.findings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+}
+
+.finding {
+  gap: var(--pn-space-3);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  line-height: 1.4;
+}
+
+.heading strong {
+  font-weight: 550;
+}
+
+.meta {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+.controls,
+.preview-foot,
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.controls span,
+.preview-foot span {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-sm);
+}
+
+/* The task the writer will get, as one sheet with its verb along the foot. */
+.preview {
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+  overflow: hidden;
+}
+
+.preview-head {
+  padding: 12px var(--pn-space-4);
+  border-bottom: 1px solid var(--pn-border);
+}
+
+.preview-head h3 {
+  font-size: var(--pn-text-md);
+  font-weight: 600;
+}
+
+.preview pre {
+  margin: 0;
+  padding: var(--pn-space-4);
+  max-height: 420px;
+  overflow: auto;
+  font: var(--pn-text-sm) / 1.55 var(--pn-font);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.preview-foot {
+  padding: 10px var(--pn-space-4);
+  border-top: 1px solid var(--pn-border);
+  background: var(--pn-surface-muted);
+}
+
+.warning {
+  padding: 10px var(--pn-space-4);
+  background: var(--pn-warn-soft);
+  font-size: var(--pn-text-sm);
+  line-height: 1.45;
+}
+
+.error {
+  color: var(--pn-danger);
+  font-size: var(--pn-text-sm);
+}
 </style>

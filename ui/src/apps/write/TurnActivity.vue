@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import PBadge from '../../kernel/ui/PBadge.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import POwn from '../../kernel/ui/POwn.vue'
 import PProgress from '../../kernel/ui/PProgress.vue'
@@ -36,7 +35,7 @@ function detail(event: WriteEvent): string {
 
 <template>
   <section class="activity">
-    <div class="head pn-section-rule">
+    <div class="pn-section-head">
       <div>
         <h2>Activity</h2>
         <p>Events are saved as the turn runs. Reopen this page to replay them.</p>
@@ -56,19 +55,14 @@ function detail(event: WriteEvent): string {
       <p v-if="hidden" class="trimmed pn-num">Showing the latest 250 of {{ events.length }} events.</p>
       <ol class="timeline">
         <li v-for="event in shown" :key="event.event_id" :class="{ status: event.body.type === 'write_status' }">
-          <div class="index pn-num">{{ String(event.event_id).padStart(3, '0') }}</div>
+          <div class="index pn-num">{{ event.event_id }}</div>
           <div class="content">
             <div class="event-head">
-              <strong>{{ label(event) }}</strong>
+              <PStatus v-if="event.body.type === 'write_status'" :status="String(event.body.status ?? 'pending')" :label="label(event)" />
+              <strong v-else>{{ label(event) }}</strong>
               <span>{{ formatWhen(event.created_at) }}</span>
             </div>
             <p v-if="detail(event)">{{ detail(event) }}</p>
-            <PBadge
-              v-if="event.body.type === 'write_status'"
-              :tone="event.body.status === 'completed' ? 'ok' : event.body.status === 'failed' ? 'bad' : 'neutral'"
-            >
-              {{ event.body.status }}
-            </PBadge>
           </div>
         </li>
       </ol>
@@ -77,22 +71,82 @@ function detail(event: WriteEvent): string {
 </template>
 
 <style scoped>
-.activity { display: flex; flex-direction: column; gap: 16px; }
-.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--pn-border-strong); padding-bottom: 8px; }
-.head h2 { font-size: var(--pn-text-lg); }
-.head p { color: var(--pn-text-faint); font-size: var(--pn-text-sm); margin-top: 3px; }
-.notice { padding: 10px 12px; border-left: 3px solid var(--pn-border-strong); background: var(--pn-surface-muted); color: var(--pn-text-muted); }
-.notice.bad { border-color: var(--pn-danger); background: var(--pn-danger-soft); color: var(--pn-danger); }
-.notice.live { border-color: var(--pn-accent); background: var(--pn-accent-soft); color: var(--pn-accent); }
-.trimmed { color: var(--pn-text-faint); font-size: var(--pn-text-sm); }
-.timeline { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--pn-border); }
-.timeline li { display: grid; grid-template-columns: 54px minmax(0, 1fr); border-bottom: 1px solid var(--pn-border); }
-.timeline li.status { background: var(--pn-surface-muted); }
-.index { padding: 10px 8px; color: var(--pn-text-faint); border-right: 1px solid var(--pn-border); font: var(--pn-text-xs) var(--pn-font-mono); text-align: center; }
-.content { padding: 9px 12px; min-width: 0; }
-.event-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.event-head strong { font-size: var(--pn-text-sm); font-weight: 600; }
-.event-head span { font-size: var(--pn-text-xs); color: var(--pn-text-faint); }
-.content p { margin: 4px 0 0; color: var(--pn-text-muted); font-size: var(--pn-text-sm); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 140px; overflow: auto; }
-.content :deep(.pn-badge) { margin-top: 6px; }
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+}
+
+.notice {
+  padding: 10px 14px;
+  border-radius: var(--pn-radius);
+  background: var(--pn-surface-muted);
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
+.trimmed {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-sm);
+}
+
+/* What the writer did, in order: a number, the act, when; its words under it. */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--pn-space-2);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--pn-border);
+}
+
+.timeline li:last-child {
+  border-bottom: 0;
+}
+
+.index {
+  padding-top: 2px;
+  color: var(--pn-text-faint);
+  font-size: 12px;
+  text-align: right;
+}
+
+.content {
+  min-width: 0;
+}
+
+.event-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.event-head strong {
+  font-size: var(--pn-text-sm);
+  font-weight: 500;
+}
+
+.event-head span:last-child {
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-faint);
+}
+
+.content p {
+  margin: 4px 0 0;
+  max-width: 76ch;
+  max-height: 140px;
+  overflow: auto;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 </style>
