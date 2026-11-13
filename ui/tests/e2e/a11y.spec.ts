@@ -11,6 +11,15 @@ const PAPER = fileURLToPath(
 const AUTH = { Authorization: 'Bearer smoke-token' }
 
 async function checkNoSeriousA11y(page: Page, contextLabel: string): Promise<void> {
+  // Let entrance motion settle first: axe measures contrast as painted, mid-fade included.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity))
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  )
   const results = await new AxeBuilder({ page }).analyze()
   const bad = results.violations.filter(
     (v) => v.impact === 'serious' || v.impact === 'critical',

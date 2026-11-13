@@ -8,6 +8,11 @@ import { readFile } from 'node:fs/promises'
 
 const PAPER = fileURLToPath(new URL('../../../tests/fixtures/sources/synthetic_systems_paper.md', import.meta.url))
 
+/** A leg of the paper's route: a view you open, current when you are on it. */
+function leg(page: Page, name: string) {
+  return page.getByRole('navigation', { name: 'Views of this paper, along its route' }).getByRole('button', { name: new RegExp(`^${name}\\b`) })
+}
+
 /** Upload the paper as the submission under the chosen program and wait until it can start. */
 async function submit(page: Page): Promise<void> {
   await page.locator('.intake input[type=file]').setInputFiles(PAPER)
@@ -27,7 +32,7 @@ test('launch a review, read the report, export it', async ({ page }) => {
   await page.getByRole('button', { name: 'Start panel' }).click()
 
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
-  await page.getByRole('tab', { name: 'Report' }).click()
+  await leg(page, 'Report').click()
   await expect(page.locator('#dec-h')).toBeVisible()
   await expect(page.locator('.grid tbody tr').first()).toBeVisible()
 
@@ -115,7 +120,7 @@ test('review as a reviewer and fill the venue form', async ({ page, request }) =
   await page.getByRole('button', { name: 'Start panel' }).click()
 
   await expect(page.getByText('Report ready')).toBeVisible({ timeout: 120_000 })
-  await page.getByRole('tab', { name: 'Your review', exact: true }).click()
+  await leg(page, 'Your review').click()
   const merit = page.locator('li.field', { hasText: 'Overall Merit' })
   await expect(merit.getByText('Panel median', { exact: true })).toBeVisible()
   await expect(merit.locator('input:checked')).toHaveCount(0)
@@ -161,7 +166,7 @@ test('chair a review through its agendas', async ({ page }) => {
 
   const bar = page.getByRole('region', { name: 'Chair' })
   const ready = bar.getByRole('link', { name: 'Your agenda is ready' })
-  const panelTab = page.getByRole('tablist', { name: 'Review views' }).getByRole('tab', { name: 'Panel', exact: true })
+  const panelTab = leg(page, 'Panel')
   await expect(ready).toBeVisible({ timeout: 60_000 })
   await page.reload()
   await expect(ready).toBeVisible({ timeout: 30_000 })
@@ -171,10 +176,10 @@ test('chair a review through its agendas', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Where the panel split' })).toBeVisible()
   await expect(page.getByText(/At most \d+ debate rounds? can answer these/)).toBeVisible()
   await page.getByRole('button', { name: /^Send \d+ to the panel/ }).click()
-  await expect(panelTab).toHaveAttribute('aria-selected', 'true')
+  await expect(panelTab).toHaveAttribute('aria-current', 'page')
 
-  // The stage rail names the gate that holds the run; the last of them sits before the synthesis.
-  const lastGate = page.getByRole('navigation', { name: 'Stages of this paper' }).locator('.stage.is-waiting', { hasText: /Agenda (\d+) of \1 · waiting for you/ })
+  // The route's agenda leg names the gate that holds the run; the last of them sits before the synthesis.
+  const lastGate = leg(page, 'Agenda').filter({ hasText: /Agenda (\d+) of \1 · waiting for you/ })
   await expect(lastGate).toBeVisible({ timeout: 60_000 })
   await bar.getByRole('button', { name: /1 panelist question is waiting/ }).click()
   await bar.getByRole('button', { name: 'Answer', exact: true }).click()
@@ -200,8 +205,11 @@ test('chair a review through its agendas', async ({ page }) => {
   await ready.click()
   await expect(page.getByText(/already put to the panel/)).toBeVisible()
   await page.getByRole('button', { name: 'Skip the debate' }).click()
-  await expect(panelTab).toHaveAttribute('aria-selected', 'true')
+  await expect(panelTab).toHaveAttribute('aria-current', 'page')
   await expect.poll(() => steps.count(), { timeout: 60_000 }).toBeGreaterThan(seen)
+  // The timeline folds finished steps; open the debate that just ran to read it.
+  const debate = page.getByRole('region', { name: 'Timeline' }).getByRole('button', { name: /Moderated debate/ }).last()
+  if ((await debate.getAttribute('aria-expanded')) !== 'true') await debate.click()
   await expect(page.getByText("As the source states, on the chair's item.").locator('visible=true').first()).toBeVisible()
 
   await ready.click()
@@ -221,7 +229,7 @@ test('ask from a passage and see the answer on the paper', async ({ page }) => {
   const bar = page.getByRole('region', { name: 'Chair' })
   const ready = bar.getByRole('link', { name: 'Your agenda is ready' })
   await expect(ready).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByRole('tab', { name: 'Paper', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(leg(page, 'Paper')).toHaveAttribute('aria-current', 'page')
   const cited = page.locator('.span.marked').first()
   await expect(cited).toBeVisible({ timeout: 30_000 })
   const before = await page.locator('.span.marked').count()
@@ -247,8 +255,8 @@ test('ask from a passage and see the answer on the paper', async ({ page }) => {
   await expect(passage.getByText('It goes to the panel when you send your agenda.')).toBeVisible()
   await ready.click()
   await page.getByRole('button', { name: 'Skip the debate' }).click()
-  await expect(page.getByRole('tablist', { name: 'Review views' }).getByRole('tab', { name: 'Panel', exact: true })).toHaveAttribute('aria-selected', 'true')
-  await page.getByRole('tab', { name: 'Paper', exact: true }).click()
+  await expect(leg(page, 'Panel')).toHaveAttribute('aria-current', 'page')
+  await leg(page, 'Paper').click()
 
   const inspector = page.locator('aside.inspect')
   await inspector.getByRole('tab', { name: 'Seats', exact: true }).click()
@@ -272,7 +280,7 @@ test('read a source in the reading room', async ({ page, request }) => {
 
   await page.goto(`/sources/${id}?token=smoke-token`)
   const views = page.getByRole('tablist', { name: 'Reading views' })
-  await expect(views.getByRole('tab')).toHaveText(['Passage', 'Notes', 'Ask the source'])
+  await expect(views.getByRole('tab')).toHaveText(['Passage', 'Notes', 'Ask the source', 'Machine text'])
   await expect(page.locator('.span[data-span-id]').first()).toBeVisible({ timeout: 30_000 })
 
   await page.keyboard.press('?')

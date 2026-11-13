@@ -103,6 +103,8 @@
 
   /* Paper: the input, a page lying on the desk. */
   .pn-paper {
+    /* The page stays white in a dark room, so the tokens inside it read as light. */
+    color-scheme: light;
     background: var(--pn-page-ground);
     color: var(--pn-page-ink);
     font-family: var(--pn-font-source);
