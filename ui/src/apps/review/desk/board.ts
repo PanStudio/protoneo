@@ -1,7 +1,7 @@
 // The Panel tab as data: one row per seat (model, turns, tokens, how its
 // quotes checked out) and one score strip per criterion with every seat on it.
 import type { Criterion, LedgerCitation, LedgerEntry, LedgerSnapshot, Participant, TurnRow } from '../../../kernel/run/adapters'
-import type { Roster } from '../../../kernel/run/display'
+import { seriesIndex, type Roster } from '../../../kernel/run/display'
 import { citationSummary, unsupportedNumbers, type CitationSummary } from '../../../kernel/record/verify'
 import type { StripValue } from '../../../kernel/ui/PScoreStrip.vue'
 
@@ -68,7 +68,7 @@ export function criterionStrips(criteria: readonly Criterion[], snapshot: Ledger
     const levels = c.scale.labels.length || c.scale.options.length
     const values = Object.entries(snapshot?.stances ?? {}).flatMap(([id, row]) => {
       const value = row[c.criterionId]?.value
-      return typeof value === 'number' ? [{ who: who.short(id), value, series: Math.max(who.ids.indexOf(id), 0) }] : []
+      return typeof value === 'number' ? [{ who: who.short(id), value, series: seriesIndex(who.ids.indexOf(id)) }] : []
     })
     if (!values.length) return []
     const nums = values.map((v) => v.value)
