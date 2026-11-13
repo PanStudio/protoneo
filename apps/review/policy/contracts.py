@@ -16,11 +16,13 @@ from protoneo.sdk import AgendaItem, Criterion, RunSpec, ScaleValue
 
 __all__ = [
     "ACTION_TYPES",
+    "CEILING",
     "FIXABILITY",
     "SEVERITY",
     "assess_instructions",
     "assess_schema",
     "chair_criteria",
+    "ceiling",
     "concedable",
     "criteria_block",
     "graded",
@@ -121,6 +123,20 @@ def graded(criterion: Criterion) -> bool:
     return criterion.scale.kind in ("ordinal", "numeric")
 
 
+CEILING = {"hard": 0.25, "moderate": 0.5}
+"""The highest position on a graded scale that a major or critical decisive weakness of
+each fixability allows: one that needs work that could change the conclusions keeps a
+score in the lowest quarter, one that needs work that would not keeps it at most middling."""
+
+
+def ceiling(criterion: Criterion, severity: str | None, fixability: str | None) -> Any:
+    """The highest score a decisive weakness of this severity and fixability allows, if any."""
+    if not graded(criterion) or severity not in ("major", "critical"):
+        return None
+    position = CEILING.get(str(fixability))
+    return None if position is None else criterion.scale.denormalize(position)
+
+
 def assess_schema(criteria: Sequence[Criterion]) -> dict[str, Any]:
     score = _object(
         {
@@ -144,7 +160,14 @@ def assess_schema(criteria: Sequence[Criterion]) -> dict[str, Any]:
     )
     return _object(
         {
-            "strongest_reason_to_reject": _object({"text": _STR, "evidence": _EVIDENCE}),
+            "strongest_reason_to_reject": _object(
+                {
+                    "text": _STR,
+                    "severity": weakness["properties"]["severity"],
+                    "fixability": weakness["properties"]["fixability"],
+                    "evidence": _EVIDENCE,
+                }
+            ),
             "summary": _STR,
             "strengths": _array(_object({"text": _STR, "evidence": _EVIDENCE})),
             "weaknesses": _array(weakness),
@@ -271,9 +294,10 @@ def criteria_block(criteria: Sequence[Criterion]) -> str:
 _ASSESS = """\
 Task: assess the source independently. You cannot see the other panelists yet.
 Answer with one JSON object with these fields, in this order:
-- strongest_reason_to_reject: {{"text", "evidence"}}. Before anything else, make the strongest \
-case for rejecting this work, with at least one exact quote. A reason that fits any paper does \
-not count. If it fails to hold, your scores say so.
+- strongest_reason_to_reject: {{"text", "severity", "fixability", "evidence"}}. Before \
+anything else, make the strongest case for rejecting this work, with at least one exact \
+quote. A reason that fits any paper does not count. severity and fixability are as for \
+weaknesses below; if the case fails to hold, call it minor.
 - summary: two to four sentences on what the work claims and contributes.
 - strengths: [{{"text", "evidence"}}]. Real strengths only; do not fill a quota.
 - weaknesses: at least one, as [{{"text", "severity", "fixability", "section", "evidence"}}]. \
@@ -288,13 +312,19 @@ revise, such as "Evaluation".
 "reason"}}. Your reject case is "r1", your weaknesses are "w1", "w2", ... and your strengths \
 "s1", "s2", ... in the order you listed them. The other criteria belong to other panelists.
   - decisive_weakness: the reject case or weakness that most limits the work on this \
-criterion. strongest_strength: the strength that most supports it. Leave one null only for \
-a score at the top or the bottom of the scale, or on a yes/no criterion.
+criterion. strongest_strength: the strength that most supports it. Each must be about what \
+the criterion judges: a flaw in how claims are tested does not limit how well the work fits \
+a topic list or how clearly it is written. If none of your weaknesses is about this \
+criterion and its score is below the top, list one that is. Leave one null only for a score \
+at the top or the bottom of the scale, or on a yes/no criterion.
   - value: read the level labels as conditions and take the level that these two events \
-meet. Where a label turns on whether concerns can be addressed in a revision, the decisive \
-weakness decides: a major or critical weakness that is hard to fix cannot be. Where a label \
-asks for new insights or contributions, the strongest strength must show one; careful \
-execution alone is not an insight. A middle level is a finding, not a default.
+meet. Where a label asks for new insights or contributions, the strongest strength must show \
+one; careful execution alone is not an insight. A middle level is a finding, not a default.
+  - The decisive weakness caps the value. If it is major or critical and hard to fix, the \
+concerns cannot be addressed in a revision and the value is at most the "hard" cap listed \
+under the criterion; if it is major or critical and moderate to fix, at most the "moderate" \
+cap. A value over its cap is sent back: lower it, or, if the weakness is in fact less severe \
+or easier to fix than you said, correct its severity or fixability.
   - confidence: a number from 0 to 1.
   - reason: why the decisive weakness keeps the score below the next level up, and why the \
 strongest strength keeps it above the next level down.
@@ -353,7 +383,17 @@ _DECISIONS = """\
 
 
 def assess_instructions(criteria: Sequence[Criterion]) -> str:
-    return _ASSESS.format(criteria=criteria_block(criteria))
+    caps = [
+        f'- "{c.criterion_id}": a major or critical decisive weakness that is hard to fix '
+        f"allows at most {ceiling(c, 'major', 'hard')!r}; one that is moderate to fix, at most "
+        f"{ceiling(c, 'major', 'moderate')!r}."
+        for c in criteria
+        if graded(c)
+    ]
+    block = criteria_block(criteria)
+    if caps:
+        block += "\n\nCaps:\n" + "\n".join(caps)
+    return _ASSESS.format(criteria=block)
 
 
 _CONCEDE = """\

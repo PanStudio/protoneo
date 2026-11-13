@@ -225,11 +225,12 @@ def _assess(req: LLMRequest, pid: str) -> dict[str, Any]:
         for i, (c, levels) in enumerate(_levels(req).items())
     ]  # fmt: skip
     weakness = {"text": f"{pid} finds the evaluation thin.", "severity": "major",
-                "fixability": "moderate", "section": "Evaluation",
+                "fixability": "easy", "section": "Evaluation",
                 "evidence": _evidence(req, 3)}  # fmt: skip
     return {
         "summary": "A client-side checkpoint aggregation layer.",
         "strongest_reason_to_reject": {"text": "The evaluation may not generalize.",
+                                       "severity": "minor", "fixability": "easy",
                                        "evidence": _evidence(req, 1)},
         "strengths": [{"text": "The design is clear.", "evidence": _evidence(req, 1)}],
         "weaknesses": [weakness], "questions": [], "scores": scores,

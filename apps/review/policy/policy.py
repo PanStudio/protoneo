@@ -320,8 +320,9 @@ def _reject_case(item: dict[str, Any], problems: list[str]) -> LedgerEventDraft:
     citations = _citations(item["evidence"], where, problems)
     if not citations:
         problems.append(f"{where}.evidence is empty; quote the text the case rests on")
+    review = {"severity": item["severity"], "fixability": item["fixability"]}
     return LedgerEventDraft(
-        local_id="r1", kind="claim", tags=["weakness", REJECT_CASE],
+        local_id="r1", kind="claim", tags=["weakness", REJECT_CASE], ext={"review": review},
         text=_nonempty(item["text"], where, problems), citations=citations,
     )  # fmt: skip
 
@@ -338,7 +339,9 @@ def _assess_stances(
         problems.append(f"output.scores is missing criteria {missing}; score each exactly once")
     if repeated:
         problems.append(f"output.scores repeats criteria {repeated}; score each exactly once")
-    weak = ["r1", *(f"w{i}" for i in range(1, len(output["weaknesses"]) + 1))]
+    rated = [output["strongest_reason_to_reject"], *output["weaknesses"]]
+    ids = ["r1", *(f"w{i}" for i in range(1, len(output["weaknesses"]) + 1))]
+    weak = {i: (w["severity"], w["fixability"]) for i, w in zip(ids, rated, strict=True)}
     strong = [f"s{i}" for i in range(1, len(output["strengths"]) + 1)]
     by_id = {cr.criterion_id: cr for cr in scored}
     stances = []
@@ -352,7 +355,7 @@ def _assess_stances(
 def _score_basis(
     s: dict[str, Any],
     criterion: Criterion | None,
-    weak: list[str],
+    weak: dict[str, tuple[str, str]],
     strong: list[str],
     where: str,
     problems: list[str],
@@ -361,9 +364,10 @@ def _score_basis(
 
     A graded score below the top of its scale must name the weakness that keeps it from
     the level above, and one above the bottom the strength that keeps it from the level
-    below, so every score points at the evidence that sets it."""
+    below, so every score points at the evidence that sets it. The decisive weakness's
+    severity and fixability cap the score (``contracts.ceiling``)."""
     refs: dict[str, str | None] = {}
-    for field, allowed in (("decisive_weakness", weak), ("strongest_strength", strong)):
+    for field, allowed in (("decisive_weakness", list(weak)), ("strongest_strength", strong)):
         ref = (s.get(field) or "").strip().lower() or None
         if ref is not None and ref not in allowed:
             problems.append(
@@ -379,6 +383,17 @@ def _score_basis(
                 f"decisive_weakness; name the weakness that keeps it from the level above "
                 f"({', '.join(weak)})"
             )
+        decisive = refs["decisive_weakness"]
+        if decisive is not None:
+            severity, fixability = weak[decisive]
+            cap = c.ceiling(criterion, severity, fixability)
+            if cap is not None and position > criterion.scale.normalize(cap) + 1e-9:
+                problems.append(
+                    f"{where} scores {s['value']!r} on {criterion.criterion_id}, but its "
+                    f"decisive weakness {decisive} is {severity} and {fixability} to fix, which "
+                    f"allows at most {cap!r}; lower the score, or correct {decisive}'s severity "
+                    "or fixability if it is less serious than you said"
+                )
         if position > 0 and s.get("strongest_strength") in (None, ""):
             fix = f"({', '.join(strong)})" if strong else "(you listed no strengths)"
             problems.append(

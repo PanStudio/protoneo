@@ -90,6 +90,8 @@
     ],
     "strongest_reason_to_reject": {
       "text": "The evaluation may not generalize.",
+      "severity": "major",
+      "fixability": "moderate",
       "evidence": [
         {
           "span": "s:9",

@@ -82,6 +82,8 @@
     ],
     "strongest_reason_to_reject": {
       "text": "The evaluation may not generalize.",
+      "severity": "major",
+      "fixability": "moderate",
       "evidence": [
         {
           "span": "s:9",
@@ -108,6 +110,12 @@
         }
       ],
       "local_id": "r1",
+      "ext": {
+        "review": {
+          "severity": "major",
+          "fixability": "moderate"
+        }
+      },
       "text": "The evaluation may not generalize.",
       "tags": [
         "weakness",
