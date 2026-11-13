@@ -14,7 +14,7 @@ import PStatus from '../../kernel/ui/PStatus.vue'
 import PTally, { type TallyItem } from '../../kernel/ui/PTally.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
 import { formatWhen } from '../../kernel/ui/status'
-import { plural, sessionStanding, type SessionLane, type SessionStanding } from './progress'
+import { byUrgency, plural, sessionAsk as ask, sessionStanding, type SessionLane, type SessionStanding } from './progress'
 import { useWriteStore, type WriteSessionSummary } from './store'
 
 const write = useWriteStore()
@@ -37,7 +37,7 @@ const shown = computed(() => (show.value ? rows.value.filter((r) => r.p.lane ===
 const yours = computed(() =>
   rows.value
     .filter((r) => r.p.lane === 'yours')
-    .sort((a, b) => (b.p.waiting > 0 ? 1 : 0) - (a.p.waiting > 0 ? 1 : 0) || a.s.updated_at.localeCompare(b.s.updated_at)),
+    .sort(byUrgency),
 )
 
 const tally = computed<TallyItem[]>(() => [
@@ -53,13 +53,6 @@ const tally = computed<TallyItem[]>(() => [
 ])
 
 const to = (s: WriteSessionSummary) => ({ name: 'write-session', params: { sessionId: s.session_id } })
-
-/** What waits on you in a session, as the row's state and its verb. */
-function ask(p: SessionStanding): { say: string; verb: string } {
-  if (p.waiting) return { say: `${plural(p.waiting, 'edit')} ${p.waiting === 1 ? 'waits' : 'wait'} for you`, verb: 'Review edits' }
-  if (p.stopped) return { say: 'The writer stopped', verb: 'Ask again' }
-  return { say: 'Waiting for your first instruction', verb: 'Ask for an edit' }
-}
 
 function lead(r: Row): string {
   const p = r.p

@@ -89,6 +89,13 @@ export const useDecisionStore = defineStore('decision', () => {
     }
   }
 
+  /** This app's runs and your choices again, without the programs: what the drive bar counts. */
+  async function refresh(): Promise<void> {
+    const [r, c] = await Promise.all([api.get('/api/v1/runs', { query: { app: 'decision', limit: 50 } }), api.get('/api/v1/apps/decision/choices')])
+    runs.value = toPage(r, toRunInfo).items
+    keep(c)
+  }
+
   /** Creates and starts the run; returns its id. */
   async function launch(req: LaunchRequest): Promise<string> {
     const body = await api.post('/api/v1/apps/decision/runs', {
@@ -103,5 +110,5 @@ export const useDecisionStore = defineStore('decision', () => {
     return String((body as Record<string, unknown>).run_id ?? '')
   }
 
-  return { programs, runs, choices, choosing, choiceError, status, error, load, loadChoices, choiceOf, choose, launch }
+  return { programs, runs, choices, choosing, choiceError, status, error, load, refresh, loadChoices, choiceOf, choose, launch }
 })

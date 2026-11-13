@@ -127,6 +127,12 @@ export const apps: AppRegistry = [
       { label: 'Sessions', to: '/write', icon: 'edit' },
     ],
     home: () => import('./write/WriteHomePanel.vue'),
+    waiting: async () => {
+      const [{ useWriteStore }, { sessionsWaiting }] = await Promise.all([import('./write/store'), import('./write/progress')])
+      const write = useWriteStore()
+      await write.loadSessions()
+      return sessionsWaiting(write.sessions)
+    },
     commands: () => [
       { id: 'write:new', label: 'Start a Write session', group: 'Actions', detail: 'Write', icon: 'edit', to: '/write/new' },
     ],
@@ -149,6 +155,12 @@ export const apps: AppRegistry = [
       { label: 'Decisions', to: '/decision', icon: 'scale' },
     ],
     home: () => import('./decision/DecisionHomePanel.vue'),
+    waiting: async () => {
+      const [{ useDecisionStore }, { decisionsWaiting }] = await Promise.all([import('./decision/store'), import('./decision/lanes')])
+      const decisions = useDecisionStore()
+      await decisions.refresh()
+      return decisionsWaiting(decisions.runs, decisions.choiceOf)
+    },
     runPage: ({ id }) => ({ to: `/decision/runs/${encodeURIComponent(id)}`, label: 'Open the decision' }),
     commands: () => [
       { id: 'dec:new', label: 'Start a decision', group: 'Actions', detail: 'Decide', icon: 'scale', to: '/decision/new' },

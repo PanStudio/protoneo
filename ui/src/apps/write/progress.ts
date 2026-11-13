@@ -1,6 +1,7 @@
 // Whose move a session is on, read from its turns and your verdicts: an edit
 // the writer finished waits for you until you keep it or set it aside. The
 // session page reads the full turns; the list reads the server's summary.
+import type { AppWaitingItem } from '../../kernel/shell/registry'
 import type { TurnBrief, WriteSessionSummary, WriteTurn } from './store'
 
 export type SessionLane = 'yours' | 'work' | 'done'
@@ -63,6 +64,35 @@ export function sessionStanding(s: WriteSessionSummary): SessionStanding {
   const drafting = s.active ?? null
   const stopped = s.latest && STOPPED.has(s.latest.status) && !s.latest.changed ? s.latest : null
   return { lane: laneOf(s.waiting, !!drafting, s.turns, !!stopped), edits: s.edits, waiting: s.waiting, drafting, stopped, total: s.turns }
+}
+
+/** What waits on you in a session, as the row's state and its verb. */
+export function sessionAsk(p: SessionStanding): { say: string; verb: string } {
+  if (p.waiting) return { say: `${plural(p.waiting, 'edit')} ${p.waiting === 1 ? 'waits' : 'wait'} for you`, verb: 'Review edits' }
+  if (p.stopped) return { say: 'The writer stopped', verb: 'Ask again' }
+  return { say: 'Waiting for your first instruction', verb: 'Ask for an edit' }
+}
+
+/** Yours first by kind: edits to review, then the oldest. */
+export function byUrgency(a: { s: WriteSessionSummary; p: SessionStanding }, b: { s: WriteSessionSummary; p: SessionStanding }): number {
+  return Number(b.p.waiting > 0) - Number(a.p.waiting > 0) || a.s.updated_at.localeCompare(b.s.updated_at)
+}
+
+/** The sessions waiting on you, as the drive bar and Home list them. */
+export function sessionsWaiting(sessions: readonly WriteSessionSummary[]): AppWaitingItem[] {
+  return sessions
+    .map((s) => ({ s, p: sessionStanding(s) }))
+    .filter((r) => r.p.lane === 'yours')
+    .sort(byUrgency)
+    .map(({ s, p }) => ({
+      id: s.session_id,
+      title: s.active_file,
+      action: sessionAsk(p).verb,
+      to: `/write/sessions/${encodeURIComponent(s.session_id)}`,
+      sourceTitle: true,
+      where: s.workspace_path.split('/').filter(Boolean).at(-1) ?? null,
+      since: s.updated_at,
+    }))
 }
 
 export function plural(n: number, one: string, many = `${one}s`): string {

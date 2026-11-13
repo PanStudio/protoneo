@@ -2,6 +2,7 @@
 // is yours; a finished panel is yours until you choose an option; a failed or
 // cancelled one stopped; anything else is still with the panel.
 import type { RunInfo } from '../../kernel/run/adapters'
+import type { AppWaitingItem } from '../../kernel/shell/registry'
 import { optionLabels } from './api'
 import type { Choice } from './store'
 
@@ -31,4 +32,19 @@ export function decisionChosen(r: RunInfo, c: Choice | null): string {
 /** Yours first: answers (the panel holds for them), then choices, oldest first. */
 export function byUrgency(a: RunInfo, b: RunInfo): number {
   return Number(b.status === 'awaiting_human') - Number(a.status === 'awaiting_human') || (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
+}
+
+/** The decisions waiting on you, as the drive bar and Home list them: answers first. */
+export function decisionsWaiting(runs: readonly RunInfo[], choiceOf: (runId: string) => Choice | null): AppWaitingItem[] {
+  return runs
+    .filter((r) => decisionLane(r, choiceOf(r.runId)) === 'yours')
+    .sort(byUrgency)
+    .map((r) => ({
+      id: r.runId,
+      title: r.title || r.runId,
+      action: decisionAsk(r).verb,
+      to: `/decision/runs/${encodeURIComponent(r.runId)}`,
+      sourceTitle: true,
+      since: r.status === 'completed' ? (r.finishedAt ?? r.createdAt) : r.createdAt,
+    }))
 }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createApiClient } from '../../kernel/api/client'
 import { matchingScores } from './comparison'
 import { parseDiff } from './diff'
-import { sessionStanding } from './progress'
+import { sessionStanding, sessionsWaiting } from './progress'
 import type { ReviewJob, TurnBrief, WriteSessionSummary } from './store'
 
 describe('Write presentation contracts', () => {
@@ -62,5 +62,14 @@ describe('Write presentation contracts', () => {
     expect(sessionStanding(summary({ turns: 1, latest: brief('failed') })).stopped?.status).toBe('failed')
     expect(sessionStanding(summary({ turns: 1, edits: 1, latest: brief('failed', 1) })).lane).toBe('done')
     expect(sessionStanding(summary({ turns: 3, edits: 2, latest: brief('completed', 1) }))).toMatchObject({ lane: 'done', edits: 2, waiting: 0 })
+
+    // The drive bar lists only the sessions waiting on you, edits to review first.
+    const waiting = sessionsWaiting([
+      summary({ session_id: 'new', workspace_path: '/home/me/thesis/', updated_at: '2025-01-01' }),
+      summary({ session_id: 'busy', turns: 1, latest: brief('running'), active: brief('running') }),
+      summary({ session_id: 'edits', turns: 1, edits: 1, waiting: 1, latest: brief('completed', 1), updated_at: '2025-01-02' }),
+    ])
+    expect(waiting.map((w) => [w.id, w.action])).toEqual([['edits', 'Review edits'], ['new', 'Ask for an edit']])
+    expect(waiting[1]).toMatchObject({ to: '/write/sessions/new', where: 'thesis', title: 'paper.tex' })
   })
 })
