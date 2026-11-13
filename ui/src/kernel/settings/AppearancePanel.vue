@@ -2,7 +2,7 @@
 // Settings › Appearance: theme (System, Light, Dark) and display size
 // (Compact, Default, Large) wired directly to --pn-scale via the theme store,
 // plus a live sample of the three authorship inks.
-import { useThemeStore, type SizeChoice, type ThemeChoice } from '../stores/theme'
+import { useThemeStore, type DensityChoice, type SizeChoice, type ThemeChoice } from '../stores/theme'
 import POwn from '../ui/POwn.vue'
 
 const theme = useThemeStore()
@@ -11,6 +11,11 @@ const themes: { id: ThemeChoice; label: string; detail: string }[] = [
   { id: 'system', label: 'System', detail: 'Match this device preference.' },
   { id: 'light', label: 'Light', detail: 'Neutral light grounds with high-contrast ink.' },
   { id: 'dark', label: 'Dark', detail: 'True-black surfaces with hairline borders.' },
+]
+
+const densities: { id: DensityChoice; label: string; detail: string }[] = [
+  { id: 'comfortable', label: 'Comfortable', detail: 'Generous spacing for long reading and review sessions.' },
+  { id: 'compact', label: 'Compact', detail: 'Tighter row padding and control height for high-density queues.' },
 ]
 
 const sizes: { id: SizeChoice; label: string; scale: string; detail: string }[] = [
@@ -33,6 +38,22 @@ const sizes: { id: SizeChoice; label: string; scale: string; detail: string }[] 
           <span class="col">
             <b>{{ t.label }}</b>
             <span class="pn-muted detail">{{ t.detail }}</span>
+          </span>
+        </label>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="density-h">
+      <div class="pn-section-rule">
+        <h2 id="density-h">Density</h2>
+        <p class="pn-muted sub">Adjusts spacing, table padding and control heights across lists and workspaces.</p>
+      </div>
+      <div class="choices two" role="radiogroup" aria-labelledby="density-h">
+        <label v-for="d in densities" :key="d.id" :class="['pn-choice', { 'is-selected': theme.density === d.id }]">
+          <input v-model="theme.density" type="radio" name="pn-density-choice" :value="d.id" />
+          <span class="col">
+            <b>{{ d.label }}</b>
+            <span class="pn-muted detail">{{ d.detail }}</span>
           </span>
         </label>
       </div>
@@ -100,6 +121,10 @@ h2 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--pn-space-3);
+}
+
+.choices.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .col {

@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { readFileSync } from 'node:fs'
 
@@ -8,8 +8,31 @@ const metadata = readFileSync(new URL('../pyproject.toml', import.meta.url), 'ut
 const version = metadata.match(/^version\s*=\s*"([^"]+)"/m)?.[1]
 if (!version) throw new Error('Missing project version in pyproject.toml')
 
+function preloadPrimaryFont(): Plugin {
+  return {
+    name: 'protoneo-preload-font',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (!ctx.bundle) return html
+        const font = Object.keys(ctx.bundle).find((name) =>
+          name.includes('geist-latin-wght-normal') && name.endsWith('.woff2'),
+        )
+        if (!font) return html
+        return [
+          {
+            tag: 'link',
+            attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${font}`, crossorigin: '' },
+            injectTo: 'head',
+          },
+        ]
+      },
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), preloadPrimaryFont()],
   define: { __APP_VERSION__: JSON.stringify(version) },
   build: {
     modulePreload: {

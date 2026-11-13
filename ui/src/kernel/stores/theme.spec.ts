@@ -7,6 +7,7 @@ describe('theme store', () => {
   beforeEach(() => {
     window.localStorage.clear()
     document.documentElement.removeAttribute('data-theme')
+    document.documentElement.removeAttribute('data-density')
     document.documentElement.style.removeProperty('--pn-scale')
     setActivePinia(createPinia())
   })
@@ -51,5 +52,16 @@ describe('theme store', () => {
     await nextTick()
     expect(document.documentElement.style.getPropertyValue('--pn-scale')).toBe('')
     expect(window.localStorage.getItem('protoneo.size')).toBeNull()
+  })
+
+  it('persists layout density on data-density via useStorage', async () => {
+    const theme = useThemeStore()
+    expect(theme.density).toBe('comfortable')
+    expect(document.documentElement.getAttribute('data-density')).toBe('comfortable')
+
+    theme.density = 'compact'
+    await nextTick()
+    expect(document.documentElement.getAttribute('data-density')).toBe('compact')
+    expect(window.localStorage.getItem('protoneo.density')).toBe('compact')
   })
 })

@@ -141,6 +141,12 @@ onMounted(() => {
   cursor: pointer;
 }
 
+@container shell-main (max-width: 920px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 1100px) {
   .home {
     grid-template-columns: minmax(0, 1fr);

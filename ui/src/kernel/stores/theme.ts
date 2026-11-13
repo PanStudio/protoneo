@@ -1,14 +1,18 @@
-// Theme and scale preference: follow the system, or force light or dark, and
-// choose Compact (0.9), Default (1) or Large (1.15) UI scale. Choices are
-// stamped on <html> (theme.css reads them) and kept per browser.
+// Theme, density, and scale preferences: follow the system or force light/dark,
+// pick comfortable or compact layout density, and choose Compact (0.9),
+// Default (1) or Large (1.15) UI scale. Choices are stamped on <html> and
+// persisted per browser via @vueuse/core useStorage.
+import { usePreferredDark, useStorage } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
 export type SizeChoice = 'compact' | 'default' | 'large'
+export type DensityChoice = 'comfortable' | 'compact'
 
 const KEY = 'protoneo.theme'
 const SIZE_KEY = 'protoneo.size'
+const DENSITY_KEY = 'protoneo.density'
 
 export const SIZE_SCALES: Readonly<Record<SizeChoice, number>> = {
   compact: 0.9,
@@ -44,15 +48,24 @@ export function applySize(size: SizeChoice, root: HTMLElement = document.documen
   else root.style.setProperty('--pn-scale', String(SIZE_SCALES[size]))
 }
 
-function systemDark(): boolean {
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+export function applyDensity(density: DensityChoice, root: HTMLElement = document.documentElement): void {
+  root.setAttribute('data-density', density === 'compact' ? 'compact' : 'comfortable')
 }
 
 export const useThemeStore = defineStore('theme', () => {
   const choice = ref<ThemeChoice>(readChoice())
   const size = ref<SizeChoice>(readSize())
+  const density = useStorage<DensityChoice>(DENSITY_KEY, 'comfortable', undefined, {
+    serializer: {
+      read: (v) => (v === 'compact' ? 'compact' : 'comfortable'),
+      write: (v) => v,
+    },
+  })
+  const preferredDark = usePreferredDark()
+
   applyTheme(choice.value)
   applySize(size.value)
+  applyDensity(density.value)
 
   watch(choice, (c) => {
     applyTheme(c)
@@ -60,7 +73,7 @@ export const useThemeStore = defineStore('theme', () => {
       if (c === 'system') window.localStorage.removeItem(KEY)
       else window.localStorage.setItem(KEY, c)
     } catch {
-      // Storage can be unavailable (private mode); the choice still applies this session.
+      // Storage can be unavailable; the choice still applies this session.
     }
   })
 
@@ -74,8 +87,10 @@ export const useThemeStore = defineStore('theme', () => {
     }
   })
 
+  watch(density, (d) => applyDensity(d))
+
   function isDark(): boolean {
-    return choice.value === 'dark' || (choice.value === 'system' && systemDark())
+    return choice.value === 'dark' || (choice.value === 'system' && preferredDark.value)
   }
 
   /** Flips between light and dark from whatever is showing now. */
@@ -83,5 +98,5 @@ export const useThemeStore = defineStore('theme', () => {
     choice.value = isDark() ? 'light' : 'dark'
   }
 
-  return { choice, size, toggle, isDark }
+  return { choice, size, density, toggle, isDark }
 })

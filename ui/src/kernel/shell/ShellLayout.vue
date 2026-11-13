@@ -76,6 +76,7 @@ watch(() => route.meta.workspace === true, (w) => nav.enter(w), { immediate: tru
 }
 
 .main {
+  container: shell-main / inline-size;
   flex: 1;
   min-width: 0;
   display: flex;

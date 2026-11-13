@@ -1,95 +1,104 @@
-/* Native form controls styled once. Components use class="pn-input" on
-   <input>, <select> and <textarea>, and wrap them in PField for labels. */
-.pn-input {
-  width: 100%;
-  min-height: var(--pn-control-height);
-  padding: var(--pn-space-2) var(--pn-space-3);
-  border: 1px solid var(--pn-border-strong);
-  border-radius: var(--pn-radius);
-  background: var(--pn-surface);
-  color: var(--pn-text);
-  font: 400 var(--pn-text-md) / 1.4 var(--pn-font);
-  transition: border-color var(--pn-dur-1) var(--pn-ease);
-}
+/* Native form controls styled once inside the primitives cascade layer.
+   Components use class="pn-input" on <input>, <select> and <textarea>,
+   and wrap them in PField for labels. */
+@layer primitives {
+  .pn-input {
+    width: 100%;
+    min-height: var(--pn-control-height);
+    padding: var(--pn-space-2) var(--pn-space-3);
+    border: 1px solid var(--pn-border-strong);
+    border-radius: var(--pn-radius);
+    background: var(--pn-surface);
+    color: var(--pn-text);
+    font: 400 var(--pn-text-md) / 1.4 var(--pn-font);
+    transition: border-color var(--pn-dur-1) var(--pn-ease);
+  }
 
-.pn-input:hover {
-  border-color: var(--pn-text-muted);
-}
+  .pn-input:hover {
+    border-color: var(--pn-text-muted);
+  }
 
-.pn-input:focus {
-  outline: none;
-  border-color: var(--pn-accent);
-  box-shadow: 0 0 0 1px var(--pn-accent);
-}
+  .pn-input:focus {
+    outline: var(--pn-focus-ring);
+    outline-offset: 0;
+    border-color: var(--pn-accent);
+  }
 
-.pn-input::placeholder {
-  color: var(--pn-text-faint);
-}
+  .pn-input::placeholder {
+    color: var(--pn-text-faint);
+  }
 
-.pn-input:disabled {
-  border-color: var(--pn-border);
-  background: var(--pn-surface-muted);
-  color: var(--pn-text-faint);
-}
+  .pn-input:disabled {
+    border-color: var(--pn-border);
+    background: var(--pn-surface-muted);
+    color: var(--pn-text-faint);
+  }
 
-.pn-input[aria-invalid='true'] {
-  border-color: var(--pn-danger);
-}
+  .pn-input[aria-invalid='true'] {
+    border-color: var(--pn-danger);
+  }
 
-select.pn-input {
-  appearance: none;
-  padding-right: 28px;
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position:
-    calc(100% - 14px) 50%,
-    calc(100% - 10px) 50%;
-  background-size: 4px 4px;
-  background-repeat: no-repeat;
-}
+  select.pn-input {
+    appearance: none;
+    padding-right: 28px;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position:
+      calc(100% - 14px) 50%,
+      calc(100% - 10px) 50%;
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+  }
 
-textarea.pn-input {
-  resize: vertical;
-  min-height: calc(112px * var(--pn-scale));
-  line-height: 1.5;
-}
+  textarea.pn-input {
+    resize: vertical;
+    min-height: calc(112px * var(--pn-scale) * var(--pn-density));
+    line-height: 1.5;
+  }
 
-.pn-check {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: var(--pn-space-2);
-  cursor: pointer;
-}
+  .pn-check {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: var(--pn-space-2);
+    cursor: pointer;
+  }
 
-.pn-check input {
-  margin: 4px 0 0;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--pn-text);
-}
+  .pn-check input {
+    margin: 4px 0 0;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--pn-text);
+  }
 
-.pn-choice {
-  display: flex;
-  gap: var(--pn-space-2);
-  align-items: flex-start;
-  padding: var(--pn-space-3) var(--pn-space-4);
-  border: 1px solid var(--pn-border);
-  cursor: pointer;
-  background: var(--pn-surface);
-}
+  .pn-choice {
+    display: flex;
+    gap: var(--pn-space-2);
+    align-items: flex-start;
+    padding: var(--pn-space-3) var(--pn-space-4);
+    border: 1px solid var(--pn-border);
+    cursor: pointer;
+    background: var(--pn-surface);
+    transition: border-color var(--pn-dur-1) var(--pn-ease);
+  }
 
-.pn-choice:hover {
-  border-color: var(--pn-text-muted);
-}
+  .pn-choice:hover {
+    border-color: var(--pn-text-muted);
+  }
 
-.pn-choice.is-selected {
-  border-color: var(--pn-text);
-  box-shadow: inset 0 0 0 1px var(--pn-text);
-}
+  .pn-choice:focus-within {
+    outline: var(--pn-focus-ring);
+    outline-offset: var(--pn-focus-ring-offset);
+  }
 
-.pn-choice input {
-  margin-top: 4px;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--pn-text);
+  .pn-choice.is-selected {
+    border-color: var(--pn-text);
+    box-shadow: inset 0 0 0 1px var(--pn-text);
+  }
+
+  .pn-choice input {
+    margin-top: 4px;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--pn-text);
+  }
 }

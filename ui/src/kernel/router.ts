@@ -8,6 +8,7 @@ import {
 } from 'vue-router'
 import { TOKEN_PARAM } from './api/auth'
 import type { AppRegistry } from './shell/registry'
+import { withViewTransition } from './shell/viewTransition'
 
 export const UNAUTHORIZED_ROUTE = 'unauthorized'
 const SETUP_VISITED_KEY = 'protoneo.setup.visited'
@@ -93,6 +94,16 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
       // Bare router in tests without provided kernel services stays on the requested route.
     }
     return undefined
+  })
+
+  let firstNav = true
+  router.beforeResolve((to, from) => {
+    if (firstNav) {
+      firstNav = false
+      return
+    }
+    if (to.path === from.path && to.query.tab === from.query.tab) return
+    withViewTransition(() => undefined)
   })
 
   return router
