@@ -4,6 +4,7 @@ import { onMounted } from 'vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
+import { runWords } from '../../kernel/run/display'
 import PStatus from '../../kernel/ui/PStatus.vue'
 import { formatWhen } from '../../kernel/ui/status'
 import { useDecisionStore } from './store'
@@ -27,7 +28,7 @@ onMounted(() => {
     <div v-else class="pn-rows">
       <RouterLink v-for="r in store.runs.slice(0, 3)" :key="r.runId" :to="`/decision/runs/${r.runId}`" class="row">
         <span class="t">{{ r.title || r.runId }}</span>
-        <PStatus :status="r.status" />
+        <PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
         <span class="pn-faint when">{{ formatWhen(r.createdAt) }}</span>
       </RouterLink>
     </div>

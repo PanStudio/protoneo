@@ -116,6 +116,7 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
 
 .text {
   margin: 0;
+  max-width: 80ch;
   white-space: pre-wrap;
 }
 

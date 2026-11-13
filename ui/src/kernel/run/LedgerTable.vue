@@ -132,14 +132,14 @@ watch(
                 <span class="pn-who" :style="{ '--who': roster.color(e.speaker) }" :title="roster.label(e.speaker)">{{ roster.short(e.speaker) }}</span>
               </td>
               <td data-label="Kind">{{ e.kind }}</td>
-              <td data-label="Criterion">
-                <template v-if="e.criterionId">{{ e.criterionId }}<template v-if="e.value !== null">: {{ formatValue(e.value) }}</template></template>
+              <td data-label="Criterion" class="crit">
+                <template v-if="e.criterionId">{{ criteria.find((c) => c.criterionId === e.criterionId)?.title ?? e.criterionId }}<template v-if="e.value !== null">: {{ formatValue(e.value) }}</template></template>
                 <span v-else class="pn-faint">–</span>
               </td>
               <td data-label="Text" class="text">
                 <span class="clamp"><span v-if="e.valid === false" class="withdrawn">Withdrawn · </span>{{ e.text }}</span>
               </td>
-              <td data-label="Evidence" class="ev">
+              <td data-label="Evidence" :class="['ev', { empty: e.verification === 'not_applicable' && !e.citations.length }]">
                 <VerifyMark :status="e.verification === 'not_applicable' ? null : e.verification" />
                 <span v-if="e.citations.length > 0" class="cites pn-num">{{ e.citations.length }} cited</span>
               </td>
@@ -230,7 +230,7 @@ watch(
   }
 
   .c-crit {
-    width: 128px;
+    width: 168px;
   }
 
   .c-ev {
@@ -292,9 +292,22 @@ watch(
   background: var(--pn-surface-muted);
 }
 
+.crit {
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 600px) {
   .filters .pn-input {
     flex: 1 1 100%;
+  }
+
+  /* Stacked rows keep clear of the card's edge, and a row without evidence prints no empty label. */
+  tbody tr {
+    padding-inline: var(--pn-space-3);
+  }
+
+  .ev.empty {
+    display: none;
   }
 }
 </style>

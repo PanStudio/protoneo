@@ -16,13 +16,16 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ citation: [selection: CitationSelection]; 'open-turn': [turnId: string] }>()
 
-// User toggles win over the default of "open while running, and the last step".
+// User toggles win over the default: open while running or waiting, and the
+// last step unless it finished. A finished run opens folded, because its
+// outcome is already stated above the timeline.
 const toggled = reactive<Record<number, boolean>>({})
 const lastIndex = computed(() => props.steps[props.steps.length - 1]?.stepIndex ?? -1)
 
 function isOpen(step: TimelineStep): boolean {
   if (step.stepIndex in toggled) return toggled[step.stepIndex]!
-  return step.status === 'running' || step.stepIndex === lastIndex.value || step.turns.some((t) => t.status === 'awaiting_human')
+  const done = step.status === 'completed' || step.status === 'accepted'
+  return step.status === 'running' || (step.stepIndex === lastIndex.value && !done) || step.turns.some((t) => t.status === 'awaiting_human')
 }
 
 function toggle(step: TimelineStep): void {

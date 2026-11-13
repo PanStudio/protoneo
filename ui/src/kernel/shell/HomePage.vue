@@ -11,6 +11,7 @@ import PPage from '../ui/PPage.vue'
 import PProgress from '../ui/PProgress.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import PStatus from '../ui/PStatus.vue'
+import { runWords } from '../run/display'
 import { formatWhen } from '../ui/status'
 
 const appsStore = useAppsStore()
@@ -58,7 +59,7 @@ onMounted(() => {
           <div class="section-head"><h2 id="att-h">Needs you</h2><RouterLink :to="{ name: 'runs' }">All activity</RouterLink></div>
           <RouterLink v-for="r in attention" :key="r.runId" :to="`/runs/${r.runId}`" class="att">
             <span class="t">{{ r.title || r.runId }}</span>
-            <span class="m"><PStatus :status="r.status" /><span class="pn-faint">{{ formatWhen(r.createdAt) }}</span></span>
+            <span class="m"><PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" /><span class="pn-faint">{{ formatWhen(r.createdAt) }}</span></span>
           </RouterLink>
         </section>
         <section v-if="running.length" class="attention" aria-labelledby="running-h">
