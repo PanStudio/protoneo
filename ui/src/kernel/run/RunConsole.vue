@@ -11,7 +11,7 @@ import { ApiError } from '../api/problem'
 import { useRunStore, type RunAction, type RunStore } from '../stores/run'
 import { hasClerk, type CitationSelection, type LedgerEntry } from './adapters'
 import CruxList from './CruxList.vue'
-import { roster as makeRoster } from './display'
+import { humanTurnTitle, roster as makeRoster } from './display'
 import HumanTurnPanel from './HumanTurnPanel.vue'
 import InterventionBox from './InterventionBox.vue'
 import LedgerTable from './LedgerTable.vue'
@@ -40,8 +40,10 @@ const props = withDefaults(
     ledger?: boolean
     /** The embedding page answers gate turns itself, so the console does not offer them. */
     gatesElsewhere?: boolean
+    /** The console is the page: lead with its decision bar (one per page, so off when embedded). */
+    decision?: boolean
   }>(),
-  { live: true, controls: true, interventions: false, ledger: false, gatesElsewhere: false },
+  { live: true, controls: true, interventions: false, ledger: false, gatesElsewhere: false, decision: false },
 )
 const emit = defineEmits<{
   status: [status: string]
@@ -121,6 +123,19 @@ function stepOf(turnId: string): string | null {
   return i < 0 ? null : `Step ${i + 1}`
 }
 
+const waiting = computed(() =>
+  humanTurns.value.map((t) => ({ title: humanTurnTitle(t.kind, s.value.feed.humanTasks[t.turnId]?.label, people.value.label(t.participantId)), step: stepOf(t.turnId) })),
+)
+const moveEl = ref<HTMLElement | null>(null)
+const recordEl = ref<HTMLElement | null>(null)
+
+function go(to: 'answer' | 'record'): void {
+  const el = to === 'answer' ? moveEl.value : (recordEl.value ?? null)
+  if (!el) return
+  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+  if (to === 'answer') el.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true })
+}
+
 function act(action: RunAction): void {
   void s.value.control(action)
 }
@@ -139,12 +154,12 @@ function selectEvent(eventId: string): void {
       <template #actions><PButton size="sm" icon="refresh" @click="s.load()">Try again</PButton></template>
     </PEmpty>
     <template v-else>
-      <RunHead :s="s" :live="live" :controls="controls" :phase-now="phaseNow" @action="act" />
+      <RunHead :s="s" :live="live" :controls="controls" :phase-now="phaseNow" :decision="decision" :waiting="waiting" @action="act" @go="go" />
 
       <div :class="['grid', { 'no-move': !hasMove }]">
         <StepRail class="rail" :steps="s.steps" :roster="people" :ledger="s.ledger" :selected="detail.turnId" :ahead="ahead" :stopped="s.isTerminal" @open="openTurn" />
 
-        <div v-if="hasMove" class="move">
+        <div v-if="hasMove" ref="moveEl" class="move">
           <HumanTurnPanel
             v-for="turn in humanTurns"
             :key="turn.turnId"
@@ -212,7 +227,9 @@ function selectEvent(eventId: string): void {
         </aside>
       </div>
 
-      <LedgerTable v-if="ledger" :entries="s.ledger" :roster="people" :criteria="s.criteria" :highlight="highlight" :ended="s.isTerminal" @citation="emit('citation', $event)" />
+      <div v-if="ledger" ref="recordEl" class="record">
+        <LedgerTable :entries="s.ledger" :roster="people" :criteria="s.criteria" :highlight="highlight" :ended="s.isTerminal" @citation="emit('citation', $event)" />
+      </div>
     </template>
   </div>
 </template>
@@ -244,6 +261,11 @@ function selectEvent(eventId: string): void {
 
 .rail {
   grid-area: rail;
+}
+
+.record,
+.move {
+  scroll-margin-top: calc(var(--pn-above, 0px) + 12px);
 }
 
 .move {

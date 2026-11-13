@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runWords } from './display'
+import { modelWhere, runWords } from './display'
 
 describe('runWords', () => {
   it('keeps a raw exception out of the headline', () => {
@@ -26,5 +26,14 @@ describe('runWords', () => {
     expect(runWords('paused').label).toBe('Paused by you')
     expect(runWords('cancelled').label).toBe('Stopped: cancelled by you')
     expect(runWords('completed')).toEqual({})
+  })
+})
+
+describe('modelWhere', () => {
+  it('reads the node a route names', () => {
+    expect(modelWhere('claude/claude-sonnet-5-5')).toBe('cloud')
+    expect(modelWhere('gpu/qwopus3.8-27b')).toBe('network')
+    expect(modelWhere('localhost/qwen3')).toBe('local')
+    expect(modelWhere(null)).toBeNull()
   })
 })

@@ -3,22 +3,31 @@
 // the machines at work (phase, step, time spent); a finished one states its
 // outcome; a stopped one leads with the stop in people words and keeps the raw
 // code folded underneath. Controls sit at the end of the line.
+// With `decision` (a run on its own page) the outcome is the page's decision
+// bar instead: your move, the machines', the stop, or done and what next.
 import { computed } from 'vue'
 import type { RunAction, RunStore } from '../stores/run'
+import PButton from '../ui/PButton.vue'
+import PDecision from '../ui/PDecision.vue'
 import PStatus from '../ui/PStatus.vue'
 import PWorking from '../ui/PWorking.vue'
 import { formatDuration, formatTokens } from '../ui/status'
 import { runWords, stopReasonText } from './display'
 import RunControls from './RunControls.vue'
-import { phaseName } from './speaking'
+import { runMove, type RunMoveAct } from './runMove'
+import { citationTally, phaseName } from './speaking'
 
 const props = defineProps<{
   s: RunStore
   live: boolean
   controls: boolean
   phaseNow: { index: number; total: number; name: string } | null
+  /** Lead with the page's decision bar. */
+  decision?: boolean
+  /** Turns waiting on you, with what each asks. */
+  waiting?: readonly { title: string; step: string | null }[]
 }>()
-const emit = defineEmits<{ action: [action: RunAction] }>()
+const emit = defineEmits<{ action: [action: RunAction]; go: [to: 'answer' | 'record'] }>()
 
 // The stream's state in words: anything but "Live" means the page may be behind.
 const CONNECTION_WORDS: Record<string, string> = {
@@ -47,22 +56,60 @@ const stoppedAt = computed(() => {
 })
 const workLabel = computed(() => (props.phaseNow?.name ? `At work on the ${props.phaseNow.name}` : 'The panel is at work'))
 const workPhase = computed(() => (props.phaseNow ? `Step ${props.phaseNow.index} of ${props.phaseNow.total}` : null))
+
+const move = computed(() => {
+  if (!props.decision) return null
+  const t = citationTally(props.s.ledger)
+  return runMove({
+    status: status.value,
+    waiting: props.waiting ?? [],
+    phaseNow: props.phaseNow,
+    stoppedAt: stoppedAt.value,
+    words: words.value,
+    turns: props.s.steps.reduce((n, step) => n + step.turns.length, 0),
+    quotes: { verified: t.verified, checked: t.verified + t.unverified },
+    completedNote: completedNote.value,
+  })
+})
+
+function act(to: RunMoveAct): void {
+  if (to === 'start' || to === 'resume') emit('action', to)
+  else emit('go', to)
+}
 </script>
 
 <template>
   <header class="head">
-    <div class="line">
+    <PDecision v-if="move" :state="move.state" :eyebrow="move.eyebrow" :step="move.step" :title="move.title" class="decision">
+      <p>{{ move.why }}</p>
+      <details v-if="s.run?.error" class="raw">
+        <summary>What the system reported</summary>
+        <code class="pn-mono">{{ s.run.error }}</code>
+      </details>
+      <template v-if="move.act" #primary>
+        <PButton
+          :variant="move.state === 'waiting' ? 'primary' : 'secondary'"
+          :icon-right="move.act.to === 'answer' || move.act.to === 'record' ? 'down' : undefined"
+          :icon="move.act.to === 'start' || move.act.to === 'resume' ? 'play' : undefined"
+          :loading="(move.act.to === 'start' || move.act.to === 'resume') && s.pendingAction === move.act.to"
+          @click="act(move.act.to)"
+        >
+          {{ move.act.label }}
+        </PButton>
+      </template>
+    </PDecision>
+    <div :class="['line', { quiet: move }]">
       <PWorking v-if="working" :label="workLabel" :phase="workPhase" :since="s.run?.startedAt ?? null" inline />
-      <PStatus v-else :status="status" :label="!status && !s.run ? 'Loading run…' : words.label" />
-      <span v-if="!working && Number.isFinite(wall) && wall > 0" class="fact pn-num">{{ formatDuration(wall) }}</span>
+      <PStatus v-else-if="!move" :status="status" :label="!status && !s.run ? 'Loading run…' : words.label" />
+      <span v-if="!working && Number.isFinite(wall) && wall > 0" class="fact pn-num">{{ move ? `Ran for ${formatDuration(wall)}` : formatDuration(wall) }}</span>
       <span v-if="Number.isFinite(tokens) && tokens > 0" class="fact pn-num">{{ formatTokens(tokens) }} tokens</span>
       <span v-if="live && !s.isTerminal" class="conn" :data-state="s.connection">{{ CONNECTION_WORDS[s.connection] ?? s.connection }}</span>
-      <span v-if="completedNote" class="fact">{{ completedNote }}</span>
+      <span v-if="completedNote && !move" class="fact">{{ completedNote }}</span>
       <span class="grow" />
       <RunControls v-if="controls" :status="status" :pending="s.pendingAction" @action="emit('action', $event)" />
     </div>
 
-    <section v-if="s.run?.error" class="stop" role="status">
+    <section v-if="s.run?.error && !move" class="stop" role="status">
       <p class="eyebrow"><span class="sign" aria-hidden="true" />Stopped<template v-if="stoppedAt"> · {{ stoppedAt }}</template></p>
       <h2 class="why">{{ words.sentence ?? 'The run stopped on an error.' }}</h2>
       <p class="kept">Everything recorded before it is kept below.</p>
@@ -98,6 +145,23 @@ const workPhase = computed(() => (props.phaseNow ? `Step ${props.phaseNow.index}
 
 .grow {
   flex: 1;
+}
+
+/* Under the decision the line keeps only the facts and the controls. */
+.line.quiet {
+  padding-bottom: var(--pn-space-2);
+}
+
+.line.quiet:not(:has(> :not(.grow))) {
+  display: none;
+}
+
+.decision p {
+  margin: 0;
+}
+
+.decision .raw {
+  margin-top: var(--pn-space-2);
 }
 
 .conn {

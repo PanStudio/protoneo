@@ -199,11 +199,27 @@ export function formatTime(iso: string | null): string {
 
 // Routes served by a hosted provider; every other node runs on your own hardware.
 const CLOUD_ROUTE = /^(codex|claude|copilot)\//
+const LOOPBACK_NODE = /^(localhost|local|127\.0\.0\.1|::1)\//i
 
-/** Where a model route runs, for provenance: "cloud" or "local". */
-export function modelWhere(route: string | null | undefined): 'local' | 'cloud' | null {
+/** Where a model route runs, for provenance: this machine ("local"), another on the local network, or the cloud. */
+export function modelWhere(route: string | null | undefined): 'local' | 'network' | 'cloud' | null {
   if (!route) return null
-  return CLOUD_ROUTE.test(route) ? 'cloud' : 'local'
+  if (CLOUD_ROUTE.test(route)) return 'cloud'
+  return LOOPBACK_NODE.test(route) || !route.includes('/') ? 'local' : 'network'
+}
+
+const HUMAN_TURN_TITLES: Record<string, string> = {
+  moderate: 'Steer the panel before it goes on',
+  assess: 'Give your assessment',
+  respond: 'Respond to the panel',
+  vote: 'Cast your vote',
+  synthesize: 'Write the synthesis',
+  write: 'Write your part',
+}
+
+/** What a turn waiting on you asks, as an instruction: the checkpoint's own name, else its kind. */
+export function humanTurnTitle(kind: string, label: string | null | undefined, who: string): string {
+  return label || HUMAN_TURN_TITLES[kind] || `Answer as ${who}`
 }
 
 const TURN_TITLES: Record<string, string> = {

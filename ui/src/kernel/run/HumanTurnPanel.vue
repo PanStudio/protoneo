@@ -8,6 +8,7 @@ import { ApiError } from '../api/problem'
 import PGate from '../ui/PGate.vue'
 import PSteer from '../ui/PSteer.vue'
 import PTabs from '../ui/PTabs.vue'
+import { humanTurnTitle } from './display'
 import type { HumanTask } from './feed'
 import HumanTurnForm from './HumanTurnForm.vue'
 
@@ -26,15 +27,7 @@ const props = defineProps<{
   step?: string | null
 }>()
 
-const KIND_WORDS: Record<string, string> = {
-  moderate: 'Steer the panel before it goes on',
-  assess: 'Give your assessment',
-  respond: 'Respond to the panel',
-  vote: 'Cast your vote',
-  synthesize: 'Write the synthesis',
-  write: 'Write your part',
-}
-const title = computed(() => props.task?.label || KIND_WORDS[props.kind] || `Answer as ${props.who}`)
+const title = computed(() => humanTurnTitle(props.kind, props.task?.label, props.who))
 const where = computed(() => [props.who, props.step].filter(Boolean).join(' · '))
 
 const mode = ref<'form' | 'text'>(props.task?.schema ? 'form' : 'text')
