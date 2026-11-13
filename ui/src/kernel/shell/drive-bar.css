@@ -241,6 +241,9 @@ kbd {
 /* Before the first read the chip makes no claim either way. */
 .you.pending {
   cursor: progress;
+  /* Holds the width of the likeliest answer, a count, so the machines' slip
+     beside it does not slide when the count arrives. */
+  min-width: 153px;
 }
 
 /* Out of touch: the wire is cut. The slip goes warn and its nib dashes; the
@@ -466,6 +469,11 @@ kbd {
   .mach,
   .you {
     padding: 0 12px;
+  }
+
+  .you.pending {
+    min-width: 47px;
+    justify-content: center;
   }
 }
 

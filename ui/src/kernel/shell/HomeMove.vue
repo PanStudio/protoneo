@@ -13,6 +13,8 @@ import PSkeleton from '../ui/PSkeleton.vue'
 import { formatWhen } from '../ui/status'
 import { useSetupMove } from './setupMove'
 
+/** Home holds the lane until the desk is settled, so nothing lands above it. */
+const props = defineProps<{ hold?: boolean }>()
 const waiting = useWaitingStore()
 const connection = useConnectionStore()
 const setup = useSetupMove()
@@ -21,7 +23,9 @@ const unread = computed(() => connection.lost || waiting.unread)
 const step = computed(() => setup.next.value)
 const guide = computed(() => setup.guide.value)
 // Nothing waiting is only all clear once setup is known to ask nothing either.
-const pending = computed(() => !first.value && !unread.value && (waiting.status !== 'ready' || !setup.known.value))
+const pending = computed(
+  () => props.hold || (!first.value && !unread.value && (waiting.status !== 'ready' || !setup.known.value)),
+)
 const SHOWN = 8
 const first = computed(() => waiting.items[0] ?? null)
 const rest = computed(() => waiting.items.slice(1, SHOWN))

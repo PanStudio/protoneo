@@ -3,7 +3,7 @@
 // things wait on you. Two lanes follow: yours in ink, the decision to take now
 // and the queue under it, and the machines' in pencil, what they are doing in
 // the background. Under both, your work, one panel per served app.
-import { computed, defineAsyncComponent, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onMounted, watch } from 'vue'
 import SetupChecklist from '../setup/SetupChecklist.vue'
 import { useKernelServices } from '../services'
 import { useAppsStore } from '../stores/apps'
@@ -34,7 +34,31 @@ const { known: setupRead, next: setupNext, left: stepsLeft, firstRun } = useSetu
 // With something waiting the count is the headline; with nothing, setup may
 // still be waiting on you, so the desk holds until that is known too. The
 // setup strip waits for the same reads, or it would flash its steps as undone.
-const ready = computed(() => waiting.status === 'ready' && (waiting.count > 0 || unread.value || setupRead.value))
+// Setup open on the last visit is likely open still; then the desk waits for
+// it even with work waiting, or the strip lands above your lane once it has drawn.
+const SETUP_OPEN = 'protoneo.home.setupOpen'
+const setupWasOpen = (() => {
+  try {
+    return localStorage.getItem(SETUP_OPEN) === '1'
+  } catch {
+    return false
+  }
+})()
+watch(
+  () => (setupRead.value ? !!setupNext.value : null),
+  (open) => {
+    if (open === null) return
+    try {
+      localStorage.setItem(SETUP_OPEN, open ? '1' : '0')
+    } catch {
+      // Private mode: the desk only waits a little longer next time.
+    }
+  },
+  { immediate: true },
+)
+const ready = computed(
+  () => waiting.status === 'ready' && (setupRead.value || (!setupWasOpen && (waiting.count > 0 || unread.value))),
+)
 
 onMounted(() => {
   void waiting.load()
@@ -58,7 +82,7 @@ onMounted(() => {
 
     <div :class="['desk', { settled: ready }]">
       <div id="setup-checklist" class="setup"><SetupChecklist v-if="setupRead" /></div>
-      <HomeMove class="yours" />
+      <HomeMove class="yours" :hold="!ready" />
       <HomeBench class="theirs" />
 
       <section class="work" aria-labelledby="work-h">
@@ -83,12 +107,13 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  /* Holds the line box of the big numeral from the first paint, so the count
-     arriving does not push the desk down. A headline without the numeral sits
-     at the foot of that box, on its dateline, with the air above it. */
+  /* Holds the line box of the big numeral, and the sentence's descent below
+     it, from the first paint, so the count arriving does not push the desk
+     down. A headline without the numeral sits at the foot of that box, on its
+     dateline, with the air above it. */
   align-content: flex-end;
   column-gap: 0.22em;
-  min-height: calc(var(--pn-text-4xl) * 0.9);
+  min-height: calc(var(--pn-text-4xl) * 0.9 + 0.1em);
   font-size: var(--pn-title-size);
   font-weight: 560;
   line-height: var(--pn-display-lead);
