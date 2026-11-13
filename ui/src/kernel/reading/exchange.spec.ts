@@ -81,6 +81,18 @@ describe('ExchangeView while streaming', () => {
   })
 })
 
+describe('ExchangeView when done', () => {
+  afterEach(() => document.body.replaceChildren())
+
+  it('names a reworded refusal in the coverage line', () => {
+    const answer = { coverage: 'not_stated', paragraphs: [], unstated: 'The supplied passages do not establish this.', problems: [], grounded: true, attempts: 1, flags: ['refusal_normalized', 'odd_rewrite'], source_coverage: '3 selected spans' }
+    const host = document.body.appendChild(document.createElement('div'))
+    createApp({ render: () => h(ExchangeView, { exchange: exchange({ status: 'complete', answer } as Partial<ReaderExchange>), spanInfo: () => null }) }).mount(host)
+    expect(host.querySelector('.unsaid')?.textContent?.trim()).toBe('The supplied passages do not establish this.')
+    expect(host.querySelector('.coverage')?.textContent).toBe('3 selected spans · refusal reworded to match what the reader saw · odd rewrite')
+  })
+})
+
 describe('parseEvent', () => {
   it('reads an event and skips frames that are not events', () => {
     expect(parseEvent('{"event":"status","exchange_id":"x","phase":"reading"}')?.event).toBe('status')

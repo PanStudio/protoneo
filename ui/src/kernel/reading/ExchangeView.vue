@@ -52,11 +52,15 @@ const sentence = (text: string) => {
   const t = text.trim()
   return t ? `${t[0]!.toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? '' : '.'}` : t
 }
+// The kernel's own rewrites of the answer, named so nothing changes silently.
+// The coverage just before says what the reader saw, which decides the wording.
+const FLAGS: Record<string, string> = { refusal_normalized: 'refusal reworded to match what the reader saw' }
 const coverage = computed(() => {
   const a = answer.value
   if (!a) return ''
   const parts = [a.source_coverage, a.record_coverage ? `record: ${a.record_coverage}` : null].filter((x): x is string => !!x)
   if (a.attempts > 1) parts.push(`rewritten ${a.attempts - 1}× after a failed check`)
+  for (const flag of a.flags) parts.push(FLAGS[flag] ?? flag.replace(/_/g, ' '))
   const line = parts.join(' · ')
   return line && `${line[0]!.toUpperCase()}${line.slice(1)}`
 })
