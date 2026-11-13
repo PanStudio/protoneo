@@ -98,5 +98,20 @@ export function deskMove({ stages, next, tab, live, stopped }: MoveInput): Move 
     const title = running ? `${running.label}${running.detail ? ` · ${running.detail}` : ''}` : 'The panel is working'
     return { state: 'working', step, title, why: 'Read the paper meanwhile; this page fills in as turns land.', go: tab === 'panel' ? null : { id: 'panel', label: GO.panel! } }
   }
+  // A finished report not yet downloaded: nothing waits on you, but say where the file is.
+  if (stages.some((s) => s.id === 'export' && s.state === 'queued') && stages.some((s) => s.id === 'review' && s.state === 'done')) {
+    return { state: 'done', step: null, title: 'The report is ready', why: 'Download it from the report when you want it.', go: tab === 'report' ? null : { id: 'report', label: GO.report! } }
+  }
   return { state: 'done', step: null, title: 'Every step is done', why: null, go: null }
+}
+
+/**
+ * How long the run took, start to finish, in seconds. The usage's wall seconds
+ * add up every turn, and turns overlap, so they say how much model time the
+ * panel spent, not how long you waited. Nothing until the run has finished.
+ */
+export function ranFor(run: { startedAt: string | null; createdAt: string | null; finishedAt: string | null } | null | undefined): number | null {
+  const from = Date.parse(run?.startedAt ?? run?.createdAt ?? '')
+  const to = Date.parse(run?.finishedAt ?? '')
+  return Number.isFinite(from) && Number.isFinite(to) && to > from ? (to - from) / 1000 : null
 }

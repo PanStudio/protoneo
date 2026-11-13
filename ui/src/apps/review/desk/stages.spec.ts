@@ -35,7 +35,7 @@ describe('jobStages', () => {
   it('marks an author export done once the report file is written', () => {
     const turns = [turn('independent', 'accepted'), turn('synthesize', 'accepted')]
     const author = { ...base, reviewer: false, runStatus: 'completed', turns, reportReady: true }
-    expect(state(author).export).toBe('queued')
+    expect(jobStages(author).slice(-2).map((s) => [s.label, s.state, s.detail])).toEqual([['Report', 'done', 'Written'], ['Download', 'queued', 'When you want it']])
     const exported = jobStages({ ...author, reportExported: true }).find((s) => s.id === 'export')
     expect(exported).toMatchObject({ state: 'done', detail: 'File written' })
     expect(state({ ...author, reportReady: false, reportExported: true }).export).toBe('queued')

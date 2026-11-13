@@ -37,9 +37,10 @@ function range(r: GridRow): { lo: string; hi: string; width: number } | null {
 }
 const agreement = computed(() => {
   const open = props.rows.filter((r) => r.contested)
-  if (!open.length) return 'The panel left no dispute open.'
+  // Counted as scores, so it never reads as the room's list of open cruxes.
+  if (!open.length) return 'No score stays split.'
   const n = open.length
-  const lead = `${n} ${n === 1 ? 'dispute stays' : 'disputes stay'} open`
+  const lead = `${n} ${n === 1 ? 'score stays' : 'scores stay'} split`
   const ranged = open.map((r) => ({ r, s: range(r) })).filter((x) => x.s !== null)
   const widest = ranged.sort((a, b) => b.s!.width - a.s!.width)[0]
   return widest ? `${lead}; the widest is ${widest.r.title.toLowerCase()}, scored ${widest.s!.lo} to ${widest.s!.hi}.` : `${lead}.`

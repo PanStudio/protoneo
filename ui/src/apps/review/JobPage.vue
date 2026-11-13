@@ -20,10 +20,10 @@ import PStatus from '../../kernel/ui/PStatus.vue'
 import { formatDuration, formatWhen } from '../../kernel/ui/status'
 import type { Job } from './api'
 import ChairBar from './chair/ChairBar.vue'
-import { phaseRail } from './chair/model'
+import { phaseRail, scoringSeats } from './chair/model'
 import DeskMove from './desk/DeskMove.vue'
 import DeskRoute from './desk/DeskRoute.vue'
-import { deskMove, routeLegs } from './desk/route'
+import { deskMove, ranFor, routeLegs } from './desk/route'
 import { jobStages, nextAction } from './desk/stages'
 import { useJob } from './desk/useJob'
 import GoneState from './GoneState.vue'
@@ -95,7 +95,7 @@ const next = computed(() => nextAction(stages.value, sheet.value))
 // read without them it would claim every step done before the form is.
 const routeKnown = computed(() => !!job.value && sheetRead.value && (!run.value || !['idle', 'loading'].includes(run.value.status)))
 const stopped = computed(() => (job.value && ['failed', 'cancelled'].includes(job.value.runStatus ?? '') ? (job.value.runError ?? (job.value.stopReason ? stopReasonText(job.value.stopReason) : 'It ended before the last step.')) : null))
-const legs = computed(() => routeLegs(stages.value, docTab.value, run.value?.feed.events.length ?? 0))
+const legs = computed(() => routeLegs(stages.value, docTab.value, run.value?.ledger.length ?? 0))
 const move = computed(() => deskMove({ stages: stages.value, next: next.value, tab: tab.value, live: !settled.value, stopped: stopped.value }))
 const activeReport = computed({
   get: () => (typeof route.query.report === 'string' ? route.query.report : job.value?.reportTemplate ?? null),
@@ -105,7 +105,13 @@ const program = computed(() => review.programs.find((p) => p.programId === job.v
 // The reviewer completes the form on the Review tab; other roles keep the one-off fill.
 const canExport = computed(() => !reviewer.value && !!program.value?.hasForm && job.value?.runStatus === 'completed')
 const programName = computed(() => program.value?.name ?? job.value?.programId ?? '')
-const wall = computed(() => Number(run.value?.run?.usage.wall_seconds))
+const took = computed(() => ranFor(run.value?.run))
+const tookTitle = computed(() => {
+  const model = Number(run.value?.run?.usage.wall_seconds)
+  return Number.isFinite(model) && model > 0 ? `From start to finish. The panel's turns took ${formatDuration(model)} between them.` : 'From start to finish'
+})
+// The seats that score, as the Seats tab counts them; the chair and the synthesizer are not seats.
+const seats = computed(() => (run.value ? scoringSeats(run.value.participants).length : 0))
 
 function forgetRun(): void {
   run.value?.detach()
@@ -161,8 +167,8 @@ onBeforeUnmount(() => run.value?.detach())
           <PStatus :status="state!.status" :label="state!.label" />
           <span>{{ roleLabel(job.role) }}</span>
           <span v-if="programName" class="program">{{ programName }}</span>
-          <span v-if="run?.participants.length" class="more">{{ run.participants.length }} participants</span>
-          <span v-if="Number.isFinite(wall) && wall > 0" class="more">{{ formatDuration(wall) }}</span>
+          <span v-if="seats" class="more">{{ seats }} {{ seats === 1 ? 'panelist' : 'panelists' }}</span>
+          <span v-if="took" class="more" :title="tookTitle">Took {{ formatDuration(took) }}</span>
           <span class="more">{{ formatWhen(job.createdAt) }}</span>
           <span v-if="job.stopReason && job.runStatus !== 'completed'" class="pn-faint">{{ stopReasonText(job.stopReason) }}</span>
         </template>
