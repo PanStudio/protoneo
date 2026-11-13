@@ -57,7 +57,7 @@ const object = shallowRef<ObjectEntry | null>(null)
 const reference = shallowRef<ReferenceEntry | null>(null)
 const current = ref<string | null>(null)
 
-const { layout, navOpen, tab, rail, showNav, showDoc, showInspector, toggleNav, settle, showInspectorTab } = useSurfacePanes(root, () => props.alone)
+const { layout, navOpen, tab, rail, showNav, showDoc, showInspector, toggleNav, settle, showInspectorTab, showDocTab } = useSurfacePanes(root, () => props.alone)
 const { width: docWidth } = useSurfaceLayout(docEl)
 const tabs = computed(() => [{ id: 'document', label: 'Document' }, { id: 'navigator', label: 'Contents' }, { id: 'inspector', label: props.inspectorLabel }])
 
@@ -180,6 +180,7 @@ defineExpose({
   goHeading,
   goObject,
   showInspectorTab,
+  showDocTab,
   toggleNav,
   /** The document pane's width, for a wrapper sizing what sits beside the pages. */
   docWidth,
