@@ -1,9 +1,12 @@
+import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { createApiClient } from '../../kernel/api/client'
+import { createApp, defineComponent } from 'vue'
+import { createApiClient, type ApiClient } from '../../kernel/api/client'
+import { kernelServicesKey } from '../../kernel/services'
 import { matchingScores } from './comparison'
 import { parseDiff } from './diff'
 import { sessionStanding, sessionsWaiting } from './progress'
-import type { ReviewJob, TurnBrief, WriteSessionSummary } from './store'
+import { useWriteStore, type ReviewJob, type TurnBrief, type WriteSessionSummary } from './store'
 
 describe('Write presentation contracts', () => {
   it('replays split SSE frames through the authenticated typed client', async () => {
@@ -71,5 +74,31 @@ describe('Write presentation contracts', () => {
     ])
     expect(waiting.map((w) => [w.id, w.action])).toEqual([['edits', 'Review edits'], ['new', 'Ask for an edit']])
     expect(waiting[1]).toMatchObject({ to: '/write/sessions/new', where: 'thesis', title: 'paper.tex' })
+  })
+})
+
+describe('Write store', () => {
+  it('keeps a failed verdict on its turn and leaves the session error to the session', async () => {
+    const put = vi.fn(async () => {
+      throw new Error('the server is busy')
+    })
+    const get = vi.fn(async () => [])
+    const app = createApp(defineComponent({ render: () => null }))
+    app.provide(kernelServicesKey, { api: { get, put } as unknown as ApiClient, apps: [] })
+    app.use(createPinia())
+    const write = app.runWithContext(() => useWriteStore())
+    write.error = 'This session did not load'
+
+    await write.setVerdict('t1', 'kept')
+    expect(write.verdictError).toEqual({ t1: 'the server is busy' })
+    expect(write.error).toBe('This session did not load')
+
+    await write.summaries()
+    expect(get).toHaveBeenCalledWith('/api/v1/apps/write/sessions/summary')
+    expect([write.error, write.loading]).toEqual(['This session did not load', false])
+
+    put.mockResolvedValueOnce({ turn_id: 't1', verdict: 'kept' } as never)
+    await write.setVerdict('t1', 'kept')
+    expect(write.verdictError).toEqual({})
   })
 })

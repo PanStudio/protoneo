@@ -3,7 +3,7 @@
 // ledger (the adr_review report). Your decision leads it, in ink; what the
 // panel proposes and every section the writer drafted follow, in pencil, each
 // grounded in the quotes it cites. The run page owns whose move it is.
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { provideSourceNoun } from '../../kernel/record/verify'
 import type { LedgerCitation, LedgerEntry } from '../../kernel/run/adapters'
 import type { Roster } from '../../kernel/run/display'
@@ -70,6 +70,16 @@ function focusChoice(): void {
   yours.value?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   yours.value?.querySelector<HTMLInputElement>('input[type="radio"]')?.focus({ preventScroll: true })
 }
+// The radios check themselves when clicked; a choice that did not save redraws
+// them at the saved one, focus on the option tried, so picking it again fires.
+const attempt = ref(0)
+async function pick(option: string): Promise<void> {
+  await decisions.choose(props.runId, option)
+  if (!decisions.choiceError) return
+  attempt.value += 1
+  await nextTick()
+  yours.value?.querySelector<HTMLInputElement>(`input[type="radio"][value="${CSS.escape(option)}"]`)?.focus({ preventScroll: true })
+}
 defineExpose({ focusChoice })
 </script>
 
@@ -92,8 +102,9 @@ defineExpose({ focusChoice })
       <section ref="yours" class="yours pn-yours" aria-labelledby="adr-yours">
         <h2 id="adr-yours" class="pn-sr-only">Your decision</h2>
         <PVerdict
+          :key="attempt"
           :model-value="choice?.option ?? null" :options="options" label="Your decision: the option to take"
-          :suggested="proposed" suggested-by="What the panel proposes" :disabled="decisions.choosing === runId" @update:model-value="(v) => decisions.choose(runId, String(v))"
+          :suggested="proposed" suggested-by="What the panel proposes" :disabled="decisions.choosing === runId" @update:model-value="(v) => pick(String(v))"
         />
         <p class="note">
           <template v-if="choice">

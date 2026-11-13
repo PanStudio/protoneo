@@ -129,9 +129,7 @@ export const apps: AppRegistry = [
     home: () => import('./write/WriteHomePanel.vue'),
     waiting: async () => {
       const [{ useWriteStore }, { sessionsWaiting }] = await Promise.all([import('./write/store'), import('./write/progress')])
-      const write = useWriteStore()
-      await write.loadSessions()
-      return sessionsWaiting(write.sessions)
+      return sessionsWaiting(await useWriteStore().summaries())
     },
     commands: () => [
       { id: 'write:new', label: 'Start a Write session', group: 'Actions', detail: 'Write', icon: 'edit', to: '/write/new' },

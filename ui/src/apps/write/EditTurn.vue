@@ -34,6 +34,7 @@ const write = useWriteStore()
 const live = computed(() => isLive(props.turn))
 const edits = computed(() => proposesEdit(props.turn))
 const deciding = computed(() => write.deciding === props.turn.turn_id)
+const unsaved = computed(() => write.verdictError[props.turn.turn_id] ?? null)
 
 const state = computed<ExchangeState>(() => {
   const t = props.turn
@@ -110,7 +111,8 @@ function undoAsk(): string {
       </template>
       <p v-else class="quiet">Finished without changing the manuscript.<template v-if="turn.outcome"> {{ turn.outcome }}</template></p>
 
-      <template v-if="open || checking || turn.verdict === 'set_aside'" #note>
+      <template v-if="open || checking || turn.verdict === 'set_aside' || unsaved" #note>
+        <p v-if="unsaved" class="unsaved" role="alert"><b>Your word on this edit did not save; try again.</b> {{ unsaved }}</p>
         <p v-if="turn.verdict === 'set_aside'" class="quiet">
           Setting it aside does not change the file; the edit is still in {{ turn.changed_files.join(', ') }}. Ask the writer to undo it, or undo it yourself.
         </p>
@@ -195,6 +197,20 @@ function undoAsk(): string {
 
 .steps:hover {
   color: var(--pn-text);
+}
+
+.unsaved {
+  margin: 0;
+  padding: var(--pn-space-2) var(--pn-space-3);
+  border-left: 2px solid var(--pn-danger);
+  background: var(--pn-danger-soft);
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
+.unsaved b {
+  color: var(--pn-text);
+  font-weight: 600;
 }
 
 .quiet,

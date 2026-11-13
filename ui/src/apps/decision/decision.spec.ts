@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { createPinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick } from 'vue'
+import type { ApiClient } from '../../kernel/api/client'
+import { ApiError } from '../../kernel/api/problem'
 import type { RunInfo } from '../../kernel/run/adapters'
+import { kernelServicesKey } from '../../kernel/services'
+import AdrReport from './AdrReport.vue'
 import { checkOptions } from './api'
 import { decisionsWaiting } from './lanes'
 
@@ -30,5 +36,38 @@ describe('decisionsWaiting', () => {
     )
     expect(waiting.map((w) => [w.id, w.action])).toEqual([['answer', 'Answer the panel'], ['choose', 'Choose the option']])
     expect(waiting[0]).toMatchObject({ title: 'ADR answer', to: '/decision/runs/answer' })
+  })
+})
+
+describe('AdrReport', () => {
+  afterEach(() => document.body.replaceChildren())
+
+  it('redraws the radios at the saved choice when one does not save, so picking it again sends again', async () => {
+    const put = vi.fn(async () => {
+      throw new ApiError({ type: 'about:blank', title: 'Conflict', status: 409, detail: 'the run moved on' })
+    })
+    const api = { get: vi.fn(async () => []), put } as unknown as ApiClient
+    const record = { report: { structured: {}, sections: [], createdAt: '' }, checked: true, busy: false, store: null, failure: null, build: () => undefined }
+    const app = createApp({
+      render: () => h(AdrReport, { runId: 'r1', record, finished: true, stopped: null, proposed: 'A', labels: { A: 'Postgres', B: 'SQLite' }, roster: { resolve: () => null }, event: () => null } as never),
+    })
+    app.provide(kernelServicesKey, { api, apps: [] })
+    app.use(createPinia())
+    app.mount(document.body.appendChild(document.createElement('div')))
+    const radio = (v: string) => document.querySelector<HTMLInputElement>(`input[type="radio"][value="${v}"]`)!
+    const settle = async () => {
+      for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r))
+      await nextTick()
+    }
+
+    radio('B').click()
+    await settle()
+    expect(radio('B').checked).toBe(false)
+    expect(document.activeElement).toBe(radio('B'))
+    expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/not saved: Conflict: the run moved on/)
+
+    radio('B').click()
+    await settle()
+    expect(put).toHaveBeenCalledTimes(2)
   })
 })

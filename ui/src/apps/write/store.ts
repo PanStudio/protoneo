@@ -42,6 +42,8 @@ export const useWriteStore = defineStore('app-write', () => {
   const reviewJobs = shallowRef<ReviewJob[]>([])
   /** The turn whose verdict is being saved. */
   const deciding = ref<string | null>(null)
+  /** Why a turn's verdict did not save, by turn; cleared when it is tried again. */
+  const verdictError = shallowRef<Readonly<Record<string, string>>>({})
   const loading = ref(false)
   const busy = ref(false)
   const following = ref(false)
@@ -59,6 +61,11 @@ export const useWriteStore = defineStore('app-write', () => {
     } finally {
       busy.value = false
     }
+  }
+
+  /** The session summaries alone, for counts kept elsewhere: the list, its loading and its error stay untouched. */
+  function summaries(): Promise<WriteSessionSummary[]> {
+    return api.get('/api/v1/apps/write/sessions/summary')
   }
 
   async function loadSessions(): Promise<void> {
@@ -251,13 +258,14 @@ export const useWriteStore = defineStore('app-write', () => {
   /** Keeps or sets aside the edit a turn proposed; `null` takes your word back. */
   async function setVerdict(turnId: string, verdict: Verdict | null): Promise<void> {
     deciding.value = turnId
-    error.value = null
+    const { [turnId]: _was, ...rest } = verdictError.value
+    verdictError.value = rest
     try {
       const saved = await api.put('/api/v1/apps/write/turns/{turn_id}/verdict', { path: { turn_id: turnId }, body: { verdict } })
       turns.value = turns.value.map((item) => (item.turn_id === turnId ? saved : item))
       if (turn.value?.turn_id === turnId) turn.value = saved
     } catch (cause) {
-      error.value = failure(cause)
+      verdictError.value = { ...verdictError.value, [turnId]: failure(cause) }
     } finally {
       deciding.value = null
     }
@@ -288,8 +296,8 @@ export const useWriteStore = defineStore('app-write', () => {
 
   return {
     sessions, session, turns, turn, events, diff, weaknesses, preview, browseResult,
-    verifications, reviewJobs, deciding, loading, busy, following, error,
-    loadSessions, browse, createSession, loadSession, loadWeaknesses, previewHandoff,
+    verifications, reviewJobs, deciding, verdictError, loading, busy, following, error,
+    summaries, loadSessions, browse, createSession, loadSession, loadWeaknesses, previewHandoff,
     clearPreview, launchHandoff, launchTask, loadTurn, loadDiff, turnEvents, loadEvents, follow,
     stopFollowing, setVerdict, cancel, verify, loadReviewJobs,
   }
