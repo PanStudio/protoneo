@@ -38,6 +38,8 @@ const programName = computed(() => review.programs.find((p) => p.programId === b
 const jobs = computed(() => new Map((batch.value?.items ?? []).map((i) => [i.itemKey, i.jobId])))
 const doneCount = computed(() => batch.value?.counts.completed ?? 0)
 const resumable = computed(() => !!batch.value && !batch.value.running && batch.value.items.some((i) => i.status !== 'completed'))
+// Until a paper finishes there is nothing to rank; the progress above already names each paper's state.
+const ranked = computed(() => cohort.value?.rows.some((r) => r.status === 'completed') ?? false)
 
 function message(cause: unknown): string {
   if (!(cause instanceof ApiError)) throw cause
@@ -117,7 +119,7 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
       <span>{{ formatWhen(batch.createdAt) }}</span>
       <span class="pn-mono pn-faint">{{ batch.batchId }}</span>
     </template>
-    <template v-if="cohort" #actions>
+    <template v-if="cohort && ranked" #actions>
       <label class="rank">
         Rank by
         <select class="pn-input" :value="cohort.rankBy ?? ''" aria-label="Rank by" @change="router.replace({ query: { rank_by: ($event.target as HTMLSelectElement).value || undefined } })">
@@ -136,12 +138,15 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
       <section class="part" aria-labelledby="cohort-h">
         <header class="part-head">
           <h2 id="cohort-h">Cohort</h2>
+          <template v-if="!cohort?.rows.length || ranked">
           <p>Ranked by {{ shown.find((c) => c.criterionId === cohort?.rankBy)?.title ?? 'the first criterion' }}, then by the other criteria. Choose a column to rank by it.</p>
           <p class="note">Every number comes from the run's ledger. Spread is how far the panel's final scores ended apart; a split names the criterion.</p>
+          </template>
         </header>
         <PEmpty v-if="cohortError" title="Could not load the cohort" tone="bad" :retry="loadCohort" retry-label="Reload cohort">{{ cohortError }}</PEmpty>
         <PSkeleton v-else-if="!cohort" :lines="4" />
         <PEmpty v-else-if="!cohort.rows.length" title="No papers in this batch" icon="runs">Choose a folder of papers to start a new batch.<template #actions><PButton :to="{ name: 'review-batch-new' }">Start a batch</PButton></template></PEmpty>
+        <PEmpty v-else-if="!ranked" title="Nothing to rank yet" icon="runs">{{ batch.running ? 'No paper has finished so far. Each one takes its place here when its panel is done.' : 'No paper finished. Resume the batch above to rank them.' }}</PEmpty>
         <CohortTable v-else :rows="cohort.rows" :criteria="shown" :rank-by="cohort.rankBy" :job-of="(k) => jobs.get(k) ?? null" @rank="(id) => router.replace({ query: { rank_by: id } })" />
       </section>
       <section v-if="cohort && Object.values(cohort.calibration).some((c) => Object.keys(c).length)" class="part" aria-labelledby="cal-h">
