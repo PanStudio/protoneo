@@ -110,7 +110,7 @@ li::before {
   color: var(--pn-signal);
 }
 
-.compact li {
+.synth.compact li {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

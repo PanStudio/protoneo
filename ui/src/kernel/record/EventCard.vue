@@ -161,7 +161,7 @@ const numbers = computed(() => unsupportedNumbers(props.entry.ext))
 }
 
 
-.compact .text {
+.event.compact .text {
   display: -webkit-box;
   -webkit-line-clamp: 4;
   line-clamp: 4;
