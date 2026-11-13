@@ -1,0 +1,69 @@
+// What a launch tends to take, read from the review runs that finished on this
+// server rather than from a model, and where its seats run.
+import type { Casting, Seat } from '../api'
+
+export interface LaunchEstimate {
+  /** Median wall time of one panel, in seconds. */
+  seconds: number
+  /** Median tokens of one panel, when recorded. */
+  tokens: number | null
+  /** Median metered cost of one panel in US dollars; 0 when nothing was metered. */
+  cost: number | null
+  n: number
+}
+
+interface FinishedRun {
+  app: string
+  status: string
+  usage: Record<string, unknown>
+}
+
+function median(values: number[]): number | null {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.floor(sorted.length / 2)]!
+}
+
+function numbers(runs: readonly FinishedRun[], key: string): number[] {
+  return runs.map((r) => Number(r.usage[key])).filter((v) => Number.isFinite(v) && v >= 0)
+}
+
+export function launchEstimate(runs: readonly FinishedRun[]): LaunchEstimate | null {
+  const done = runs.filter((r) => r.app === 'review' && r.status === 'completed' && Number(r.usage.wall_seconds) > 0)
+  const seconds = median(numbers(done, 'wall_seconds'))
+  if (seconds === null) return null
+  return { seconds, tokens: median(numbers(done, 'total_tokens')), cost: median(numbers(done, 'cost_usd')), n: done.length }
+}
+
+export interface SeatPlaces {
+  local: Seat[]
+  cloud: Seat[]
+  /** The nodes the local seats are served from. */
+  nodes: string[]
+}
+
+export function seatPlaces(casting: Casting | null): SeatPlaces {
+  const seats = casting?.seats ?? []
+  const local = seats.filter((s) => s.locality !== 'cloud')
+  return { local, cloud: seats.filter((s) => s.locality === 'cloud'), nodes: [...new Set(local.map((s) => s.node).filter(Boolean))] }
+}
+
+function list(items: string[]): string {
+  return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+}
+
+/** "4 seats run on your nodes (gpu and edge), 2 in the cloud." */
+export function whereLine(places: SeatPlaces): string | null {
+  const { local, cloud, nodes } = places
+  if (!local.length && !cloud.length) return null
+  const seats = (n: number): string => `${n} ${n === 1 ? 'seat' : 'seats'}`
+  const on = nodes.length ? ` (${list(nodes)})` : ''
+  if (!cloud.length) return `All ${seats(local.length)} run on your own nodes${on}. Nothing goes to a cloud model.`
+  if (!local.length) return `All ${seats(cloud.length)} run in the cloud.`
+  return `${seats(local.length)} run on your own nodes${on}, ${cloud.length} in the cloud.`
+}
+
+/** An estimate is rough: past two minutes it rounds to the minute. */
+export function roughly(seconds: number): number {
+  return seconds >= 120 ? Math.round(seconds / 60) * 60 : Math.round(seconds)
+}

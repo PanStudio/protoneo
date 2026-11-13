@@ -46,7 +46,7 @@ function pick(event: Event): void {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--pn-space-2);
 }
 
 .file {
@@ -92,27 +92,22 @@ function pick(event: Event): void {
   width: 100%;
   max-height: 320px;
   overflow: auto;
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
+  border-top: 1px solid var(--pn-border-strong);
 }
 
+/* What will be sent, a ruled row a submission. */
 .plan li {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
-  padding: 8px var(--pn-space-3);
-  border-top: 1px solid var(--pn-border);
+  gap: 4px var(--pn-space-3);
+  padding: var(--pn-space-2) 0;
+  border-bottom: 1px solid var(--pn-border);
   font-size: var(--pn-text-sm);
 }
 
-.plan li:first-child {
-  border-top: 0;
-}
-
 .key {
-  font-weight: 500;
+  font-weight: 550;
 }
 
 .err {

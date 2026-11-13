@@ -3,6 +3,7 @@
 // panel ended apart, open disputes, evidence quality and flags. Clicking a
 // criterion's header ranks by it.
 import { fullLabel, shortLabel } from '../../../kernel/record/label'
+import { runWords } from '../../../kernel/run/display'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import POwn from '../../../kernel/ui/POwn.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
@@ -62,7 +63,7 @@ function link(row: CohortRow) {
               <td data-label="Spread" class="r pn-mono" :title="widest(row) ? title(widest(row)!.criterion) : undefined">{{ widest(row)?.value.toFixed(1) ?? '–' }}</td>
               <td data-label="Open cruxes" :class="['r', 'pn-mono', { signal: row.openCruxes > 0 }]">{{ row.openCruxes }}</td>
               <td data-label="Verified quotes" class="r pn-mono">{{ row.citationRate === null ? '–' : `${Math.round(row.citationRate * 100)}%` }}</td>
-              <td data-label="Flags">
+              <td data-label="Flags" :class="{ 'pn-cell-empty': !rowFlags(row.flags, row.compliance, title).split && !rowFlags(row.flags, row.compliance, title).others.length }">
                 <span class="flags">
                   <span v-if="rowFlags(row.flags, row.compliance, title).split" class="split"><span class="crux-label">Crux</span> · {{ rowFlags(row.flags, row.compliance, title).split }}</span>
                   <PBadge v-for="f in rowFlags(row.flags, row.compliance, title).others" :key="f" tone="warn">{{ f }}</PBadge>
@@ -71,7 +72,7 @@ function link(row: CohortRow) {
             </template>
             <td v-else data-label="State" :colspan="criteria.length + 4">
               <PStatus :status="row.status" :label="ITEM_STATUS[row.status] ?? row.status" />
-              <span v-if="row.error" class="err">{{ row.error }}</span>
+              <span v-if="row.error" class="err" :title="row.error">{{ runWords('failed', row.error).sentence ?? row.error }}</span>
             </td>
           </tr>
         </template>
@@ -114,9 +115,12 @@ function link(row: CohortRow) {
   min-width: 220px;
 }
 
-.sub a {
+.sub a,
+.sub > span:first-child {
   color: var(--pn-text);
-  font-weight: 500;
+  font-family: var(--pn-font-source);
+  font-size: var(--pn-text-md);
+  line-height: 1.3;
 }
 
 .key {
@@ -158,21 +162,33 @@ function link(row: CohortRow) {
 .crux-label { color: var(--pn-signal); }
 .pn-mono { font-size: var(--pn-text-xs); }
 
+.crit {
+  min-width: 9ch;
+}
+
 .flags {
-  min-width: 320px;
+  min-width: 180px;
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
 }
 
 .err {
-  margin-left: 10px;
-  color: var(--pn-danger);
+  margin-left: var(--pn-space-3);
+  color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
 }
 @media (max-width: 600px) {
   .sub, .flags { min-width: 0; max-width: 100%; }
   .r, .score { text-align: left; white-space: normal; }
   .lbl { white-space: normal; max-width: 100%; }
+
+  /* Stacked, the decisions and measures pair up two to a line so a paper stays short. */
+  .cohort td.score,
+  .cohort td.r:not([data-label='Rank']) {
+    display: inline-block;
+    width: 50%;
+    vertical-align: top;
+  }
 }
 </style>

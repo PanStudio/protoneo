@@ -36,13 +36,13 @@ const rows = computed(() =>
 .cal {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 24px 40px;
+  gap: var(--pn-space-5) var(--pn-gutter);
 }
 
 h3 {
   font-size: var(--pn-text-sm);
   font-weight: 600;
-  margin-bottom: 8px;
+  margin-bottom: var(--pn-space-2);
 }
 
 ul {

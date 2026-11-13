@@ -133,26 +133,22 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
     <PSkeleton v-else-if="!batch" :lines="8" />
     <div v-else class="body">
       <BatchProgress v-if="batch.running || batch.items.some((i) => i.status !== 'completed')" :batch="batch" :resuming="resuming" @resume="resume" />
-      <section aria-labelledby="cohort-h">
-        <div class="pn-section-head">
-          <div>
-            <h2 id="cohort-h">Cohort</h2>
-            <p>Ranked by {{ shown.find((c) => c.criterionId === cohort?.rankBy)?.title ?? 'the first criterion' }}, then by the other criteria.</p>
-          </div>
-        </div>
-        <p class="pn-faint note">Every number comes from the run's ledger. Spread is how far the panel's final scores ended apart; a split names the criterion.</p>
+      <section class="part" aria-labelledby="cohort-h">
+        <header class="part-head">
+          <h2 id="cohort-h">Cohort</h2>
+          <p>Ranked by {{ shown.find((c) => c.criterionId === cohort?.rankBy)?.title ?? 'the first criterion' }}, then by the other criteria. Choose a column to rank by it.</p>
+          <p class="note">Every number comes from the run's ledger. Spread is how far the panel's final scores ended apart; a split names the criterion.</p>
+        </header>
         <PEmpty v-if="cohortError" title="Could not load the cohort" tone="bad">{{ cohortError }}<template #actions><PButton @click="loadCohort">Reload cohort</PButton></template></PEmpty>
         <PSkeleton v-else-if="!cohort" :lines="4" />
         <PEmpty v-else-if="!cohort.rows.length" title="No papers in this batch" icon="runs">Choose a folder of papers to start a new batch.<template #actions><PButton :to="{ name: 'review-batch-new' }">Start a batch</PButton></template></PEmpty>
         <CohortTable v-else :rows="cohort.rows" :criteria="shown" :rank-by="cohort.rankBy" :job-of="(k) => jobs.get(k) ?? null" @rank="(id) => router.replace({ query: { rank_by: id } })" />
       </section>
-      <section v-if="cohort && Object.values(cohort.calibration).some((c) => Object.keys(c).length)" aria-labelledby="cal-h">
-        <div class="pn-section-head">
-          <div>
-            <h2 id="cal-h">Calibration</h2>
-            <p>How many completed papers received each decision value.</p>
-          </div>
-        </div>
+      <section v-if="cohort && Object.values(cohort.calibration).some((c) => Object.keys(c).length)" class="part" aria-labelledby="cal-h">
+        <header class="part-head">
+          <h2 id="cal-h">Calibration</h2>
+          <p>How many finished papers received each decision value, so you can see whether the panel used the whole scale.</p>
+        </header>
         <CalibrationChart :calibration="cohort.calibration" :criteria="shown" />
       </section>
     </div>
@@ -163,19 +159,37 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
 .body {
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: var(--pn-rhythm);
 }
 
-.note {
-  font-size: var(--pn-text-xs);
-  margin: var(--pn-space-2) 0 var(--pn-space-3);
+.part-head {
+  display: grid;
+  gap: var(--pn-space-1);
+  margin-bottom: var(--pn-space-4);
+  padding-bottom: var(--pn-space-3);
+  border-bottom: 1px solid var(--pn-border-strong);
+}
+
+.part-head h2 {
+  margin: 0;
+  font-size: var(--pn-text-lg);
+}
+
+.part-head p {
+  margin: 0;
   max-width: var(--pn-reading-measure);
+  color: var(--pn-text-muted);
+}
+
+.part-head .note {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
 }
 
 .rank {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--pn-space-2);
   font-size: var(--pn-text-sm);
 }
 
@@ -184,12 +198,23 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
 }
 
 .err {
+  margin-bottom: var(--pn-space-4);
   color: var(--pn-danger);
-  margin-bottom: 16px;
 }
-.pn-mono { font-size: var(--pn-text-xs); }
+
+.pn-mono {
+  font-size: var(--pn-text-xs);
+}
+
 @media (max-width: 600px) {
-  .rank { flex-wrap: wrap; max-width: 100%; }
-  .rank .pn-input { width: 100%; max-width: 100%; }
+  .rank {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .rank .pn-input {
+    width: 100%;
+    max-width: 100%;
+  }
 }
 </style>

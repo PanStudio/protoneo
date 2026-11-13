@@ -1,22 +1,24 @@
 <script setup lang="ts">
-// Start a review: the program first, then the submission uploaded under it and
-// checked for compliance, your role, and the panel it will run on. Sources
-// already in the library can still be reviewed without the check. Draft programs cannot launch until confirmed.
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+// Start a review, a path of three steps the human walks: what the panel reads
+// (the program, then the submission uploaded under it and checked for
+// compliance, or sources already in the library without the check), how the
+// panel works for you, and the cast with what it costs. The start bar beside
+// them turns to ink once nothing blocks it. Draft programs cannot launch until confirmed.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
 import { useAiTextStore } from '../../../kernel/reading/aitext'
 import type { AiTextReport } from '../../../kernel/reading/types'
 import { useRunsStore } from '../../../kernel/stores/runs'
 import { useSourcesStore } from '../../../kernel/stores/sources'
+import { useShortcutsStore } from '../../../kernel/shell/shortcuts'
 import { useToastsStore } from '../../../kernel/stores/toasts'
-import PBadge from '../../../kernel/ui/PBadge.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import PStepHead from '../../../kernel/ui/PStepHead.vue'
 import { ROLES, type Casting, type GateId, type JobRole, type PaperAnalysis } from '../api'
 import ChairOptions from '../chair/ChairOptions.vue'
-import { kindLabel } from '../format'
 import SubmissionIntake from '../intake/SubmissionIntake.vue'
 import { aiSeatNote, analysisOpen, failedChecks, intakeState, type SubmissionView } from '../intake/submissions'
 import { useReviewStore } from '../store'
@@ -24,6 +26,7 @@ import CastingPreview from './CastingPreview.vue'
 import LaunchSummary from './LaunchSummary.vue'
 import LibraryPicker from './LibraryPicker.vue'
 import PanelCount from './PanelCount.vue'
+import ProgramChoice from './ProgramChoice.vue'
 
 const review = useReviewStore()
 const sources = useSourcesStore()
@@ -56,6 +59,14 @@ const draft = computed(() => program.value?.status === 'draft')
 const chosen = computed(() => sources.items.filter((s) => sourceIds.value.includes(s.sourceId)))
 const ready = computed(() => !!submission.value && intakeState(submission.value).kind === 'ready' && submission.value.submission.program_id === programId.value)
 const count = computed(() => (mode.value === 'library' ? chosen.value.length : 1))
+
+// The first step that still needs you; null once the start bar can start.
+const open = computed(() => {
+  if (!program.value || draft.value) return 1
+  if (mode.value === 'upload' ? !ready.value : !chosen.value.length) return 1
+  return casting.value ? null : 3
+})
+const castStatus = computed(() => (castingLoading.value ? 'Loading the cast' : castingError.value ? 'Not available' : casting.value ? 'Ready' : null))
 
 const blocker = computed(() => {
   if (!program.value) return 'Choose a program.'
@@ -111,10 +122,16 @@ const notes = computed(() => {
   return out
 })
 
+// Experts start from the keyboard once every step is set.
+const shortcuts = useShortcutsStore()
+const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+let unregister: (() => void) | null = null
 onMounted(() => {
   void review.loadPrograms()
   if (runs.status === 'idle') void runs.load({})
+  unregister = shortcuts.register({ id: 'review-launch-start', keys: 'mod+enter', display: `${mod}+Enter`, label: 'Start the panel', group: 'Add papers', allowInInputs: true, run: () => void start() })
 })
+onBeforeUnmount(() => unregister?.())
 
 // Keep the program and submission in the URL so a finding opened in the
 // source viewer can come back to the same launch state.
@@ -180,81 +197,146 @@ async function launch(): Promise<void> {
 
 <template>
   <PPage title="Add papers" :crumbs="[{ label: 'Papers', to: '/review' }]">
+    <template #meta>Three steps, then you start the panel. Nothing runs before you do, and the defaults suit a first review.</template>
     <PEmpty v-if="review.error" title="Could not load programs" tone="bad">{{ review.error.message }}<template #actions><PButton @click="review.loadPrograms()">Reload programs</PButton></template></PEmpty>
-    <div class="pn-flow">
-      <div class="pn-steps">
-        <section class="pn-step">
-          <h2><span class="pn-step-n">1</span>Program</h2>
-          <div v-if="program && !choosingProgram" class="chosen-program">
-            <div class="col"><b>{{ program.name }}</b><span class="pn-faint">{{ program.criteria }} criteria · {{ program.panel }} seats</span></div>
-            <PButton size="sm" @click="choosingProgram = true">Change program</PButton>
-          </div>
-          <div v-else class="programs">
-            <label v-for="p in review.programs" :key="p.programId" :class="['pn-choice', { 'is-selected': programId === p.programId }]">
-              <input v-model="programId" type="radio" :value="p.programId" name="program" @change="choosingProgram = false" />
-              <span class="col">
-                <b>{{ p.name }} <PBadge v-if="p.status === 'draft'" tone="warn" mono>Draft</PBadge></b>
-                <span class="pn-faint">{{ kindLabel(p.kind) }} · {{ p.criteria }} criteria · {{ p.panel }} seats</span>
-              </span>
-            </label>
-          </div>
-          <p v-if="draft" class="warn">
-            {{ program?.name }} is a draft import. Review its criteria and evidence, then confirm it
-            <RouterLink :to="{ name: 'review-program', params: { programId } }">on its page</RouterLink>.
-          </p>
-        </section>
+    <div class="frame">
+      <div class="launch">
+        <ol class="guide">
+          <li id="launch-input" class="step">
+            <PStepHead title="Choose what the panel reads" :step="1" :of="3" :status="open === 1 ? 'Waiting on you' : 'Done'">
+              The program sets the criteria and who sits on the panel. The submission is what they read; a new upload is checked against the program's rules first.
+            </PStepHead>
+            <div class="body">
+              <section class="part" aria-labelledby="launch-program">
+                <h3 id="launch-program" class="pn-label">Program</h3>
+                <ProgramChoice v-model="programId" v-model:choosing="choosingProgram" :programs="review.programs" />
+              </section>
+              <section class="part" aria-labelledby="launch-source">
+                <h3 id="launch-source" class="pn-label">Submission</h3>
+                <div class="modes" role="radiogroup" aria-label="Where the submission comes from">
+                  <label :class="['pn-choice', 'mode', { 'is-selected': mode === 'upload' }]">
+                    <input v-model="mode" type="radio" value="upload" name="mode" />
+                    <span class="col"><b>Upload new files</b><span class="pn-faint">Checked against the program's page limit, anonymity and reference rules first.</span></span>
+                  </label>
+                  <label :class="['pn-choice', 'mode', { 'is-selected': mode === 'library' }]">
+                    <input v-model="mode" type="radio" value="library" name="mode" />
+                    <span class="col"><b>Already uploaded</b><span class="pn-faint">Review sources from the library, without a compliance check.</span></span>
+                  </label>
+                </div>
+                <SubmissionIntake v-show="mode === 'upload'" v-model="submission" v-model:analysis="analysis" :program-id="programId" :program-name="program?.name ?? ''" :restore-id="restoreId" />
+                <LibraryPicker v-if="mode === 'library'" v-model="sourceIds" />
+              </section>
+            </div>
+          </li>
 
-        <section class="pn-step">
-          <h2><span class="pn-step-n">2</span>Submission</h2>
-          <div class="modes" role="radiogroup" aria-label="Where the submission comes from">
-            <label :class="['pn-choice', 'mode', { 'is-selected': mode === 'upload' }]">
-              <input v-model="mode" type="radio" value="upload" name="mode" />
-              <span class="col"><b>Upload new files</b><span class="pn-faint">Checked against the program's page limit, anonymity and reference rules first.</span></span>
-            </label>
-            <label :class="['pn-choice', 'mode', { 'is-selected': mode === 'library' }]">
-              <input v-model="mode" type="radio" value="library" name="mode" />
-              <span class="col"><b>Already uploaded</b><span class="pn-faint">Review sources from the library, without a compliance check.</span></span>
-            </label>
-          </div>
-          <SubmissionIntake v-show="mode === 'upload'" v-model="submission" v-model:analysis="analysis" :program-id="programId" :program-name="program?.name ?? ''" :restore-id="restoreId" />
-          <LibraryPicker v-if="mode === 'library'" v-model="sourceIds" />
-        </section>
+          <li id="launch-panel" class="step">
+            <PStepHead title="Choose how the panel works for you" :step="2" :of="3" status="Optional">
+              Your role sets what the panel writes for you. One panel, chaired by you with one stop, is the usual start; change these only when you need to.
+            </PStepHead>
+            <div class="body">
+              <fieldset class="part">
+                <legend class="pn-label">Your role</legend>
+                <div class="roles">
+                  <label v-for="r in ROLES" :key="r.id" :class="['pn-choice', 'role', { 'is-selected': role === r.id }]">
+                    <input v-model="role" type="radio" :value="r.id" name="role" @change="rolePicked = true" />
+                    <span class="col"><b>{{ r.label }}</b><span class="pn-faint">{{ r.hint }}</span></span>
+                  </label>
+                </div>
+              </fieldset>
+              <div class="part"><PanelCount v-model="panels" /></div>
+              <div class="part"><ChairOptions v-model:chair="chair" v-model:gates="gates" :panels="panels" /></div>
+            </div>
+          </li>
 
-        <section class="pn-step">
-          <h2><span class="pn-step-n">3</span>Your role</h2>
-          <div class="roles">
-            <label v-for="r in ROLES" :key="r.id" :class="['pn-choice', { 'is-selected': role === r.id }]">
-              <input v-model="role" type="radio" :value="r.id" name="role" @change="rolePicked = true" />
-              <span class="col"><b>{{ r.label }}</b><span class="pn-faint">{{ r.hint }}</span></span>
-            </label>
-          </div>
-        </section>
+          <li id="launch-cast" class="step">
+            <PStepHead title="Check the cast and the cost" :step="3" :of="3" :status="castStatus">
+              The seats below read and debate the submission. Local seats run on your own nodes; a cloud seat sends the text to its provider.
+            </PStepHead>
+            <div class="body">
+              <p v-if="!programId" class="pn-faint">Choose a program in step 1 to see who sits on the panel and on which models.</p>
+              <CastingPreview v-else :casting="casting" :error="castingError" :loading="castingLoading" :ai-note="aiNote" />
+            </div>
+          </li>
+        </ol>
 
-        <section class="pn-step">
-          <h2><span class="pn-step-n">4</span>Panel</h2>
-          <p v-if="!programId" class="pn-faint">Choose a program to see who will review and on which models.</p>
-          <CastingPreview v-else :casting="casting" :error="castingError" :loading="castingLoading" :ai-note="aiNote" />
-          <PanelCount v-model="panels" />
-          <ChairOptions v-model:chair="chair" v-model:gates="gates" :panels="panels" />
-        </section>
+        <LaunchSummary
+          v-model:title="title" class="side" :submission="summaryLine" :program="program?.name ?? 'None chosen'" :role="ROLES.find((r) => r.id === role)?.label ?? role"
+          :count="count" :panels="panels" :chair="chairLine" :default-title="defaultTitle" :blocker="blocker" :analysis-hold="analysisHold" :notes="notes" :failure="failure" :launching="launching"
+          :casting="casting" :open="open" @start="start" @skip-analysis="skipAnalysis = true"
+        />
       </div>
-
-      <LaunchSummary
-        v-model:title="title" :submission="summaryLine" :program="program?.name ?? 'None chosen'" :role="ROLES.find((r) => r.id === role)?.label ?? role"
-        :count="count" :panels="panels" :chair="chairLine" :default-title="defaultTitle" :blocker="blocker" :analysis-hold="analysisHold" :notes="notes" :failure="failure" :launching="launching" @start="start" @skip-analysis="skipAnalysis = true"
-      />
     </div>
   </PPage>
 </template>
 
 <style scoped>
-/* Four steps down the shared numbered spine (.pn-flow); your choices ride alongside on the slip. */
-.programs,
-.roles,
-.modes {
+/* Three steps of yours under strong rules; your choices and the start bar ride beside them. */
+.frame {
+  container: launch / inline-size;
+}
+
+.launch {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--pn-space-7);
+  align-items: start;
+}
+
+.guide {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  padding: var(--pn-space-5) 0 var(--pn-space-7);
+  border-top: 1px solid var(--pn-border-strong);
+  scroll-margin-top: calc(var(--pn-above, 0px) + var(--pn-space-4));
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-5);
+  margin-top: var(--pn-space-5);
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.part > legend {
+  margin-bottom: var(--pn-space-3);
+  padding: 0;
+}
+
+.modes,
+.roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--pn-space-3);
+}
+
+.roles {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--pn-space-2);
+}
+
+.role {
+  padding-block: var(--pn-space-2);
 }
 
 .col {
@@ -265,25 +347,29 @@ async function launch(): Promise<void> {
 }
 
 .col b {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
   font-size: var(--pn-text-md);
 }
 
-.warn {
-  padding: 10px 14px;
-  font-size: var(--pn-text-sm);
-  border-radius: var(--pn-radius);
-  background: var(--pn-warn-soft);
-  color: var(--pn-warn);
+.side {
+  position: sticky;
+  top: calc(var(--pn-above, 0px) + var(--pn-space-5));
 }
 
-.chosen-program { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px var(--pn-space-4); border: 1px solid var(--pn-border); border-radius: var(--pn-radius-md); background: var(--pn-surface); }
+@container launch (max-width: 900px) {
+  .launch {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--pn-space-6);
+  }
 
-@media (max-width: 600px) {
-  .programs, .roles, .modes { grid-template-columns: minmax(0, 1fr); }
-  .chosen-program { flex-wrap: wrap; }
+  .side {
+    position: static;
+  }
+}
+
+@container launch (max-width: 520px) {
+  .modes,
+  .roles {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

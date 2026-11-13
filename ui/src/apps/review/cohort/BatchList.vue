@@ -1,35 +1,58 @@
 <script setup lang="ts">
-// Every batch, newest first, with how far each has got.
-import { onMounted, ref, shallowRef } from 'vue'
-import { useRouter } from 'vue-router'
+// Every batch: what waits on you (a stopped batch to resume), what is at work
+// now, then the history, newest first.
+import { computed, onMounted, ref, shallowRef } from 'vue'
+import { useRoute } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
 import PButton from '../../../kernel/ui/PButton.vue'
+import PDecision from '../../../kernel/ui/PDecision.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import PIcon from '../../../kernel/ui/PIcon.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
-import PProgress from '../../../kernel/ui/PProgress.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
-import PStatus from '../../../kernel/ui/PStatus.vue'
+import PTally, { type TallyItem } from '../../../kernel/ui/PTally.vue'
 import PVirtualList from '../../../kernel/ui/PVirtualList.vue'
-import { formatWhen } from '../../../kernel/ui/status'
+import PWorking from '../../../kernel/ui/PWorking.vue'
 import { roleLabel } from '../format'
 import { useReviewStore } from '../store'
+import BatchRow from './BatchRow.vue'
+import { PHASE_WORDS, batchCount, batchPhase, batchTotal, type BatchPhase } from './batchState'
 import type { Batch } from './model'
 import { useBatchStore } from './store'
 
 const batches = useBatchStore()
+const route = useRoute()
 const review = useReviewStore()
-const router = useRouter()
 const rows = shallowRef<Batch[] | null>(null)
 const error = ref<string | null>(null)
 const programName = (id: string) => review.programs.find((p) => p.programId === id)?.name ?? id
-const total = (b: Batch) => Object.values(b.counts).reduce((a, n) => a + n, 0)
+const toBatch = (b: Batch) => ({ name: 'review-batch', params: { batchId: b.batchId } })
 
-function state(b: Batch): { status: string; label: string } {
-  if (b.running) return { status: 'running', label: `Running, ${b.concurrency ?? 1} at a time` }
-  if (b.counts.failed || b.counts.stopped) return { status: 'paused', label: 'Stopped with unfinished items' }
-  if ((b.counts.completed ?? 0) === total(b)) return { status: 'completed', label: 'Done' }
-  return { status: 'pending', label: 'Not running' }
-}
+const running = computed(() => (rows.value ?? []).filter((b) => batchPhase(b) === 'running'))
+const stopped = computed(() => (rows.value ?? []).filter((b) => batchPhase(b) === 'stopped'))
+const filter = computed(() => {
+  const q = route.query.state
+  return typeof q === 'string' && q in PHASE_WORDS ? (q as BatchPhase) : null
+})
+const shownRows = computed(() => (rows.value ?? []).filter((b) => !filter.value || batchPhase(b) === filter.value))
+const tally = computed<TallyItem[]>(() => {
+  const all = rows.value ?? []
+  const count = (phase: BatchPhase): TallyItem => ({
+    id: phase,
+    value: all.filter((b) => batchPhase(b) === phase).length,
+    label: phase === 'stopped' ? 'Stopped' : PHASE_WORDS[phase].label,
+    tone: phase === 'stopped' ? 'you' : PHASE_WORDS[phase].tone,
+    to: { query: filter.value === phase ? {} : { state: phase } },
+    active: filter.value === phase,
+    hint: filter.value === phase ? 'Show every batch' : `Show only these`,
+  })
+  return [
+    count('stopped'),
+    count('running'),
+    count('done'),
+    { id: 'papers', value: all.reduce((a, b) => a + (b.counts.completed ?? 0), 0), label: 'Papers reviewed', tone: 'muted' },
+  ]
+})
 
 async function load(): Promise<void> {
   try {
@@ -48,8 +71,10 @@ onMounted(() => {
 
 <template>
   <PPage title="Batches" :crumbs="[{ label: 'Papers', to: '/review' }]">
-    <template #meta><span v-if="rows?.length">{{ rows.length }} {{ rows.length === 1 ? 'batch' : 'batches' }}</span></template>
-    <template v-if="rows?.length" #primary><PButton variant="primary" icon="plus" :to="{ name: 'review-batch-new' }">Start a batch</PButton></template>
+    <template #lede>A batch puts one program over a whole folder of papers, then ranks them in a cohort table.</template>
+    <template v-if="rows?.length" #primary>
+      <PButton :variant="stopped.length ? 'secondary' : 'primary'" icon="plus" :to="{ name: 'review-batch-new' }">Start a batch</PButton>
+    </template>
 
     <PEmpty v-if="error" title="Could not load batches" tone="bad" icon="alert">
       {{ error }}
@@ -57,67 +82,182 @@ onMounted(() => {
     </PEmpty>
     <PSkeleton v-else-if="!rows" :lines="5" />
     <PEmpty v-else-if="!rows.length" title="No batches yet" icon="runs">
-      A batch reviews a whole folder of submissions under one program, then ranks them in a cohort table.
+      Choose a program and a folder of submissions. Each paper gets its own panel, and the cohort table ranks them as they finish.
       <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'review-batch-new' }">Start a batch</PButton></template>
     </PEmpty>
-    <div v-else class="pn-scroll-x">
-      <PVirtualList
-        :items="rows"
-        mode="table"
-        table-class="pn-table pn-table--stack"
-        :colspan="6"
-        :estimate-size="60"
-        :key-of="(b) => b.batchId"
+    <template v-else>
+      <PDecision
+        v-if="stopped.length"
+        class="block"
+        :title="stopped.length === 1 ? 'A batch stopped with papers unfinished' : `${stopped.length} batches stopped with papers unfinished`"
       >
-        <template #head>
-          <tr>
-            <th>Batch</th>
-            <th>Program</th>
-            <th>Role</th>
-            <th class="r">Done</th>
-            <th>State</th>
-            <th class="r">Started</th>
-          </tr>
+        <p v-if="stopped.length === 1" class="lead">
+          <RouterLink :to="toBatch(stopped[0]!)">{{ stopped[0]!.label }}</RouterLink>
+          <span class="when">{{ batchCount(stopped[0]!) }}. Read what failed, then resume the rest.</span>
+        </p>
+        <template v-else>
+          <p class="lead-in">Open a batch to read what failed, then resume the rest.</p>
+          <ul class="asks">
+            <li v-for="b in stopped" :key="b.batchId" class="ask pn-open-row">
+              <span class="ink" aria-hidden="true" />
+              <RouterLink class="name pn-cover" :to="toBatch(b)">{{ b.label }}</RouterLink>
+              <span class="when pn-num">{{ batchCount(b) }}</span>
+              <PIcon class="pn-chev" name="right" :size="16" />
+            </li>
+          </ul>
         </template>
-        <template #default="{ item: b }">
-          <tr class="is-link" @click="router.push({ name: 'review-batch', params: { batchId: b.batchId } })">
-            <td data-label="Batch" class="title pn-cell-bare">
-              <RouterLink :to="{ name: 'review-batch', params: { batchId: b.batchId } }" @click.stop>{{ b.label }}</RouterLink>
-              <span class="pn-mono pn-faint id">{{ b.batchId }}</span>
-            </td>
-            <td data-label="Program" class="pn-cell-meta">{{ programName(b.programId) }}</td>
-            <td data-label="Role" class="pn-cell-meta">{{ roleLabel(b.role) }}</td>
-            <td data-label="Done" class="r pn-num pn-cell-meta">{{ b.counts.completed ?? 0 }} of {{ total(b) }}<span class="pn-stack-only"> done</span><span v-if="b.counts.failed" class="bad"> · {{ b.counts.failed }} failed</span></td>
-            <td data-label="State" class="pn-cell-bare"><PProgress v-if="b.running" :label="state(b).label" :done="b.counts.completed ?? 0" :total="total(b)" /><PStatus v-else :status="state(b).status" :label="state(b).label" /></td>
-            <td data-label="Started" class="r pn-faint pn-cell-meta">{{ formatWhen(b.createdAt) }}</td>
-          </tr>
+        <template v-if="stopped.length === 1" #primary>
+          <PButton variant="primary" icon-right="right" :to="toBatch(stopped[0]!)">Open to resume</PButton>
         </template>
-      </PVirtualList>
-    </div>
+      </PDecision>
+
+      <section v-if="running.length" class="block" aria-labelledby="work-h">
+        <h2 id="work-h" class="pn-eyebrow">At work now</h2>
+        <ul class="work">
+          <li v-for="b in running" :key="b.batchId" class="job pn-open-row">
+            <span class="say">
+              <RouterLink class="name pn-cover" :to="toBatch(b)">{{ b.label }}</RouterLink>
+              <span class="when">{{ programName(b.programId) }} · {{ roleLabel(b.role) }}</span>
+            </span>
+            <PWorking
+              inline
+              :label="`Panels reviewing ${batchTotal(b)} papers`"
+              :phase="`${b.concurrency ?? 1} at a time`"
+              :since="b.createdAt"
+              :done="b.counts.completed ?? 0"
+              :total="batchTotal(b)"
+            />
+            <PIcon class="pn-chev" name="right" :size="16" />
+          </li>
+        </ul>
+      </section>
+      <PDecision v-else-if="!stopped.length" class="block" state="done" compact title="No batch is at work">
+        Start one to review a folder of papers under one program. Every batch so far is below.
+      </PDecision>
+
+      <section class="block" aria-labelledby="hist-h">
+        <h2 id="hist-h" class="pn-sr-only">{{ filter ? PHASE_WORDS[filter].label : 'Every batch' }}</h2>
+        <PTally :items="tally" label="Batches by state; choose one to filter" class="tally" />
+        <p v-if="filter && !shownRows.length" class="none">No batch is {{ PHASE_WORDS[filter].label.toLowerCase() }}. <RouterLink :to="{ query: {} }">Show every batch</RouterLink></p>
+        <div role="list" class="history">
+          <PVirtualList :items="shownRows" :estimate-size="76" :key-of="(b) => b.batchId">
+            <template #default="{ item: b }">
+              <BatchRow :batch="b" :program="programName(b.programId)" :role="roleLabel(b.role)" />
+            </template>
+          </PVirtualList>
+        </div>
+      </section>
+    </template>
   </PPage>
 </template>
 
 <style scoped>
-.title a {
+.block + .block {
+  margin-top: var(--pn-rhythm);
+}
+
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.lead a {
   color: var(--pn-text);
+  font-size: var(--pn-row-title);
   font-weight: 550;
 }
 
-.id {
-  display: block;
-  font-size: var(--pn-text-xs);
+.lead-in {
+  margin: 0 0 var(--pn-space-2);
 }
 
-.r {
-  text-align: right;
-  white-space: nowrap;
+.asks,
+.work {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.bad {
-  color: var(--pn-danger);
+.ask {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: var(--pn-space-3);
+  padding: var(--pn-space-2) 0;
+  border-top: 1px solid var(--pn-ink-soft);
 }
-.pn-mono { font-size: var(--pn-text-xs); }
+
+.ink {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pn-ink);
+}
+
+.name {
+  color: var(--pn-text);
+  font-size: var(--pn-row-title);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.name:hover {
+  text-decoration: none;
+}
+
+.when {
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
+.pn-eyebrow {
+  margin-bottom: var(--pn-space-2);
+}
+
+.job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 40%) auto;
+  align-items: center;
+  gap: var(--pn-space-2) var(--pn-gutter);
+  padding: var(--pn-row-y) 0;
+  border-bottom: 1px solid var(--pn-border);
+}
+
+.say {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tally {
+  margin-bottom: var(--pn-space-4);
+}
+
+.none {
+  color: var(--pn-text-muted);
+}
+
+.history {
+  container-type: inline-size;
+  border-top: 1px solid var(--pn-border-strong);
+}
+
 @media (max-width: 600px) {
-  .r { text-align: left; white-space: normal; }
+  .job {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .job > :deep(.pn-working),
+  .job > :nth-child(2) {
+    grid-column: 1;
+  }
+
+  .job .pn-chev {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }
 </style>

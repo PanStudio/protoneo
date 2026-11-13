@@ -64,7 +64,8 @@ onMounted(() => void sources.load())
 .src-t {
   flex: 1;
   min-width: 0;
-  font-weight: 500;
+  font-family: var(--pn-font-source);
+  font-size: var(--pn-text-md);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
