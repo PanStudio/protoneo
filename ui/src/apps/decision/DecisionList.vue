@@ -1,9 +1,12 @@
 <script setup lang="ts">
 // Decision runs on this server, newest first, and the programs a new one can
-// use. What waits on you leads; then what the machines hold; then what is done.
+// use. The tally says how many wait on you, how many panels are at work, how
+// many you decided and how many stopped, and filters the list; each row says
+// whose move it is and ends on the verb that takes it.
 import { computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import type { RunInfo } from '../../kernel/run/adapters'
-import { runWords, seriesColor, stopReasonText } from '../../kernel/run/display'
+import { runWords, seriesColor } from '../../kernel/run/display'
 import PButton from '../../kernel/ui/PButton.vue'
 import PDecision from '../../kernel/ui/PDecision.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
@@ -11,96 +14,125 @@ import PIcon from '../../kernel/ui/PIcon.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
+import PTally, { type TallyItem } from '../../kernel/ui/PTally.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
-import { formatWhen } from '../../kernel/ui/status'
+import { formatDuration, formatWhen } from '../../kernel/ui/status'
+import { optionLabels } from './api'
+import { byUrgency, decisionAsk, decisionChosen, decisionLane, type DecisionLane } from './lanes'
 import { useDecisionStore } from './store'
 
 const store = useDecisionStore()
+const route = useRoute()
 onMounted(() => void store.load())
 
-const WAITS = new Set(['awaiting_human', 'paused'])
-const WORKS = new Set(['created', 'queued', 'running'])
-const waiting = computed(() => store.runs.filter((r) => WAITS.has(r.status)))
-const first = computed(() => waiting.value[0] ?? null)
-const groups = computed(() => [
-  { id: 'waits', title: 'Waiting on you', lede: 'The panel holds until you answer.', list: waiting.value },
-  { id: 'works', title: 'At work', lede: 'Panels still reading or arguing. Nothing here needs you yet.', list: store.runs.filter((r) => WORKS.has(r.status)) },
-  {
-    id: 'done',
-    title: 'Done',
-    lede: 'Finished panels propose an option and say whether the record supports its choice. The decision stays yours.',
-    list: store.runs.filter((r) => !WAITS.has(r.status) && !WORKS.has(r.status)),
-  },
-].filter((g) => g.list.length))
+const LANES: { id: DecisionLane; label: string; tone: TallyItem['tone'] }[] = [
+  { id: 'yours', label: 'Waiting on you', tone: 'you' },
+  { id: 'work', label: 'At work', tone: 'live' },
+  { id: 'decided', label: 'Decided', tone: 'ok' },
+  { id: 'stopped', label: 'Stopped', tone: 'bad' },
+]
+const lane = decisionLane
+const ask = decisionAsk
 
-function to(r: RunInfo): string {
-  return `/decision/runs/${r.runId}`
-}
+const show = computed(() => (typeof route.query.show === 'string' && LANES.some((l) => l.id === route.query.show) ? (route.query.show as DecisionLane) : null))
+const shown = computed(() => (show.value ? store.runs.filter((r) => lane(r) === show.value) : store.runs))
+const yours = computed(() => store.runs.filter((r) => lane(r) === 'yours').sort(byUrgency))
+const tally = computed<TallyItem[]>(() => [
+  ...LANES.map((l) => ({
+    id: l.id,
+    value: store.runs.filter((r) => lane(r) === l.id).length,
+    label: l.label,
+    tone: l.tone,
+    to: { query: { ...route.query, show: show.value === l.id ? undefined : l.id } },
+    active: show.value === l.id,
+  })),
+  { id: 'all', value: store.runs.length, label: 'All decisions', to: { query: { ...route.query, show: undefined } }, active: !show.value },
+])
 
-function finishedNote(r: RunInfo): string {
-  if (r.status !== 'completed' || !r.stopReason) return ''
-  const text = stopReasonText(r.stopReason)
-  return text === 'Completed.' ? '' : text.replace(/^Completed\.\s*/, '')
+const to = (r: RunInfo) => `/decision/runs/${r.runId}`
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+function facts(r: RunInfo): string[] {
+  const n = Object.keys(optionLabels(r.meta)).length
+  const took = r.finishedAt ? formatDuration(num(r.usage.wall_seconds)) : ''
+  return [formatWhen(r.createdAt), n ? `${n} ${n === 1 ? 'option' : 'options'}` : '', took ? `argued for ${took}` : ''].filter(Boolean)
 }
 </script>
 
 <template>
   <PPage title="Decisions">
-    <template #meta>A panel weighs a decision record: which option its evidence favors, and whether it supports the choice made. You decide.</template>
+    <template #lede>A panel weighs a decision record: which option its evidence favors, and whether the record supports the choice it made. You decide.</template>
     <template v-if="store.runs.length" #primary>
-      <PButton :variant="waiting.length ? 'secondary' : 'primary'" icon="plus" to="/decision/new">Start a decision</PButton>
+      <PButton :variant="yours.length ? 'secondary' : 'primary'" icon="plus" to="/decision/new">Start a decision</PButton>
     </template>
 
-    <PEmpty v-if="store.status === 'error'" title="Could not load decisions" tone="bad">
+    <PEmpty v-if="store.status === 'error'" title="The decisions did not load" tone="bad">
       {{ store.error?.message }}
-      <template #actions><PButton size="sm" variant="primary" @click="store.load()">Retry</PButton></template>
+      <template #actions><PButton size="sm" @click="store.load()">Load them again</PButton></template>
     </PEmpty>
     <PSkeleton v-else-if="store.status !== 'ready' && !store.runs.length" :lines="5" />
-    <PEmpty v-else-if="!store.runs.length" title="No decisions yet">
-      Upload a decision record, list its options and start a panel.
+    <PEmpty v-else-if="!store.runs.length" title="No decisions yet." icon="scale">
+      Put a decision record to a panel: assessors read it, an advocate argues each option, and a judge weighs them. The choice stays yours.
       <template #actions><PButton variant="primary" icon="plus" to="/decision/new">Start a decision</PButton></template>
     </PEmpty>
-    <div v-else class="list">
-      <PDecision
-        v-if="first"
-        :title="waiting.length === 1 ? `${first.title || first.runId} waits on you` : `${waiting.length} decisions wait on you`"
-      >
-        The panel stopped at a point that needs your answer before it goes on.
-        <template #primary><PButton variant="primary" icon="right" :to="to(first)">Open {{ waiting.length === 1 ? 'it' : 'the first' }}</PButton></template>
+    <template v-else>
+      <PDecision v-if="yours.length === 1" :title="`${ask(yours[0]!).verb}: ${yours[0]!.title || yours[0]!.runId}`" class="block">
+        <template v-if="yours[0]!.status === 'awaiting_human'">A seat on this panel is yours; it holds until you answer.</template>
+        <template v-else-if="yours[0]!.status === 'paused'">You paused it; it goes on when you resume it.</template>
+        <template v-else>The panel has proposed an option. Read its record and choose.</template>
+        <template #primary>
+          <PButton variant="primary" icon-right="right" :to="to(yours[0]!)">{{ ask(yours[0]!).verb }}</PButton>
+        </template>
+      </PDecision>
+      <PDecision v-else-if="yours.length" :title="`${yours.length} decisions wait on you`" class="block">
+        <p class="lead-in">Answers first, since the panel holds for them; then the oldest.</p>
+        <ul class="asks">
+          <li v-for="r in yours" :key="r.runId" class="pn-open-row ask">
+            <span class="pn-sign pn-sign--ink" aria-hidden="true" />
+            <RouterLink class="name pn-source-title pn-cover" :to="to(r)">{{ r.title || r.runId }}</RouterLink>
+            <PIcon class="pn-chev" name="right" :size="16" />
+            <span class="when">{{ ask(r).say }}</span>
+          </li>
+        </ul>
       </PDecision>
 
-      <section v-for="g in groups" :key="g.id" class="group" :aria-labelledby="`dl-${g.id}`">
-        <header class="pn-section-head">
-          <div>
-            <h2 :id="`dl-${g.id}`">{{ g.title }}</h2>
-            <span class="count pn-num">{{ g.list.length }}</span>
-            <p>{{ g.lede }}</p>
-          </div>
-        </header>
-        <ul class="rows" role="list">
-          <li v-for="r in g.list" :key="r.runId" :class="['row', 'pn-open-row', `is-${g.id}`]">
-            <div class="t">
-              <RouterLink :to="to(r)" class="pn-cover name">{{ r.title || r.runId }}</RouterLink>
-              <span class="pn-mono pn-faint id">{{ r.runId }}</span>
+      <section class="block" aria-labelledby="dl-h">
+        <h2 id="dl-h" class="pn-sr-only">Every decision</h2>
+        <PTally :items="tally" label="Decisions by whose move it is; pick one to show only those" />
+        <PEmpty v-if="!shown.length" title="No decision in this state">
+          Pick another count above, or show every decision.
+          <template #actions><PButton size="sm" :to="{ query: { ...route.query, show: undefined } }">Show all decisions</PButton></template>
+        </PEmpty>
+        <ul v-else class="rows">
+          <li v-for="r in shown" :key="r.runId" :class="['row', 'pn-open-row', `is-${lane(r)}`]">
+            <div class="say">
+              <RouterLink :to="to(r)" class="pn-cover pn-source-title name">{{ r.title || r.runId }}</RouterLink>
+              <p class="facts">
+                <span v-for="f in facts(r)" :key="f">{{ f }}</span>
+                <span class="pn-mono id">{{ r.runId }}</span>
+              </p>
             </div>
             <div class="state">
+              <span v-if="lane(r) === 'yours'" class="yours"><span class="pn-sign pn-sign--ink" aria-hidden="true" />{{ ask(r).say }}</span>
               <PWorking
-                v-if="g.id === 'works'" inline :state="r.status === 'running' ? 'working' : 'queued'"
+                v-else-if="lane(r) === 'work'" inline :state="r.status === 'running' ? 'working' : 'queued'"
                 :label="r.status === 'running' ? 'The panel is deliberating' : 'Waiting for a machine'" :since="r.startedAt"
               />
-              <span v-else-if="r.status === 'completed'" class="said"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />The panel has proposed</span>
-              <PStatus v-else :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
-              <span v-if="runWords(r.status, r.error, r.stopReason).detail" class="pn-mono pn-faint reason">{{ runWords(r.status, r.error, r.stopReason).detail }}</span>
-              <span v-if="finishedNote(r)" class="pn-faint reason">{{ finishedNote(r) }}</span>
+              <PStatus v-else-if="lane(r) === 'decided'" status="completed" :label="decisionChosen(r)" />
+              <template v-else>
+                <PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
+                <span v-if="runWords(r.status, r.error, r.stopReason).sentence" class="why">{{ runWords(r.status, r.error, r.stopReason).sentence }}</span>
+              </template>
             </div>
-            <span class="when pn-faint">{{ formatWhen(r.createdAt) }}</span>
+            <PButton size="sm" :variant="lane(r) === 'yours' ? 'secondary' : 'ghost'" :to="to(r)">
+              {{ lane(r) === 'yours' ? ask(r).verb : lane(r) === 'work' ? 'Watch' : lane(r) === 'stopped' ? 'See why' : 'Open' }}
+            </PButton>
             <PIcon name="right" :size="16" class="pn-chev" />
           </li>
         </ul>
       </section>
-    </div>
+    </template>
 
-    <section v-if="store.programs.length" class="group programs" aria-labelledby="dp-h">
+    <section v-if="store.programs.length" class="block programs" aria-labelledby="dp-h">
       <header class="pn-section-head">
         <div>
           <h2 id="dp-h">Programs</h2>
@@ -112,7 +144,7 @@ function finishedNote(r: RunInfo): string {
           <h3>{{ p.name }} <span class="pn-mono pn-faint">{{ p.programId }}</span></h3>
           <p class="pn-muted">{{ p.description }}</p>
         </div>
-        <dl class="facts">
+        <dl class="pfacts">
           <dt>Assessors</dt>
           <dd>
             <span v-for="(a, i) in p.assessors" :key="a.roleId" class="pn-who" :style="{ '--who': seriesColor(i) }">{{ a.displayRole }}</span>
@@ -128,52 +160,63 @@ function finishedNote(r: RunInfo): string {
 </template>
 
 <style scoped>
-/* Ruled rows in three groups by who holds the work; programs below as a ruled ledger. */
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-6);
-  container: decision-list / inline-size;
+/* One move on top, the tally that filters, ruled rows with the verb at the right edge; programs below as a ruled ledger. */
+.block + .block {
+  margin-top: var(--pn-rhythm);
 }
 
-.group {
-  display: flex;
-  flex-direction: column;
+.lead-in {
+  margin: 0 0 var(--pn-space-2);
 }
 
-.count {
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-faint);
-}
-
-.pn-section-head p {
-  flex-basis: 100%;
-}
-
+.asks,
 .rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.ask {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--pn-space-3);
+  padding: var(--pn-space-2) 0;
+  border-top: 1px solid var(--pn-ink-soft);
+}
+
+.ask .when {
+  grid-column: 2;
+}
+
+.ask .name {
+  font-size: var(--pn-text-md);
+}
+
+.when {
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 300px) 120px 16px;
-  gap: var(--pn-space-4);
-  align-items: baseline;
-  padding: var(--pn-space-3) 0;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 32%) auto auto;
+  align-items: center;
+  gap: var(--pn-space-2) var(--pn-gutter);
+  padding: var(--pn-row-y) 0;
   border-bottom: 1px solid var(--pn-border);
 }
 
-.t {
+.say {
   display: flex;
   flex-direction: column;
+  gap: 6px;
   min-width: 0;
 }
 
 .name {
   color: var(--pn-text);
-  font-weight: 550;
+  font-size: var(--pn-row-title);
   overflow-wrap: anywhere;
 }
 
@@ -181,35 +224,44 @@ function finishedNote(r: RunInfo): string {
   text-decoration: none;
 }
 
-.id,
-.reason,
-.pn-mono {
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--pn-space-3);
+  margin: 0;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
+.id {
+  color: var(--pn-text-faint);
   font-size: var(--pn-text-xs);
 }
 
 .state {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
   font-size: var(--pn-text-sm);
 }
 
-.said {
+.yours {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--pn-text-muted);
+  gap: var(--pn-space-2);
+  color: var(--pn-ink);
+  font-weight: 600;
 }
 
-.when {
-  font-size: var(--pn-text-sm);
-  text-align: right;
-  white-space: nowrap;
+.why {
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
+  line-height: 1.45;
 }
 
 .programs {
-  margin-top: var(--pn-space-7);
+  margin-top: var(--pn-rhythm);
 }
 
 .prog {
@@ -230,12 +282,16 @@ function finishedNote(r: RunInfo): string {
   letter-spacing: -0.01em;
 }
 
+.prog h3 .pn-mono {
+  font-size: var(--pn-text-xs);
+}
+
 .about p {
   margin-top: 2px;
   font-size: var(--pn-text-sm);
 }
 
-.facts {
+.pfacts {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
   gap: var(--pn-space-1) var(--pn-space-3);
@@ -243,43 +299,41 @@ function finishedNote(r: RunInfo): string {
   font-size: var(--pn-text-sm);
 }
 
-.facts dt {
+.pfacts dt {
   color: var(--pn-text-faint);
 }
 
-.facts dd {
+.pfacts dd {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 14px;
   margin: 0;
 }
 
-@container decision-list (max-width: 640px) {
+@container shell-main (max-width: 700px) {
+  /* On a phone the title takes the whole line; whose move it is and the verb share the next. */
   .row {
-    grid-template-columns: minmax(0, 1fr) 16px;
-    gap: var(--pn-space-1) var(--pn-space-3);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: var(--pn-space-3);
   }
 
-  .t {
+  .row > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .state {
     grid-column: 1;
   }
 
-  .state,
-  .when {
-    grid-column: 1;
+  .row > :deep(.pn-btn) {
+    grid-column: 2;
   }
 
   .pn-chev {
-    grid-column: 2;
-    grid-row: 1;
+    display: none;
   }
 
-  .when {
-    text-align: left;
-  }
-}
-
-@media (max-width: 700px) {
   .prog {
     grid-template-columns: minmax(0, 1fr);
   }

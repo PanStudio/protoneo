@@ -33,7 +33,7 @@ const span = (c: LedgerCitation): string | null => (c.spanId ? `s:${c.spanId.spl
   <section class="sec" :aria-labelledby="`adr-${sec.sectionId}`">
     <h2 :id="`adr-${sec.sectionId}`">{{ sec.title }}</h2>
     <PExchange
-      kind="Draft" who="The writer" :when="when" :lines="12" :state="sec.error ? 'error' : 'idle'" :error="sec.error"
+      kind="Draft" who="The writer" :when="when" :lines="sec.bodyMd.length > 900 ? 12 : 0" :state="sec.error ? 'error' : 'idle'" :error="sec.error"
       :statuses="sec.citations.map((c) => c.status)"
     >
       <RecordProse :text="sec.bodyMd" />
@@ -53,17 +53,20 @@ const span = (c: LedgerCitation): string | null => (c.spanId ? `s:${c.spanId.spl
       </template>
     </div>
 
-    <ul v-if="cruxes.length" class="cruxes" aria-label="Where the panel still disagrees">
-      <li v-for="(c, i) in cruxes" :key="i" class="crux">
-        <h3><span class="diamond" aria-hidden="true" />{{ c.title }}</h3>
-        <div class="camps">
-          <div v-for="(camp, k) in c.camps" :key="k" class="camp">
-            <PScoreCell :value="camp.value" size="sm" />
-            <span v-for="pid in camp.who" :key="pid" class="pn-who" :style="{ '--who': roster.color(pid) }">{{ roster.short(pid) }}</span>
+    <div v-if="cruxes.length" class="ledger">
+      <h3 id="adr-cruxes">Where the panel still disagrees</h3>
+      <ul class="cruxes" aria-labelledby="adr-cruxes">
+        <li v-for="(c, i) in cruxes" :key="i" class="crux">
+          <h3><span class="diamond" aria-hidden="true" />{{ c.title }}</h3>
+          <div class="camps">
+            <div v-for="(camp, k) in c.camps" :key="k" class="camp">
+              <PScoreCell :value="camp.value" size="sm" />
+              <span v-for="pid in camp.who" :key="pid" class="pn-who" :style="{ '--who': roster.color(pid) }">{{ roster.short(pid) }}</span>
+            </div>
           </div>
-        </div>
-      </li>
-    </ul>
+        </li>
+      </ul>
+    </div>
   </section>
 </template>
 
@@ -99,7 +102,7 @@ const span = (c: LedgerCitation): string | null => (c.spanId ? `s:${c.spanId.spl
   border-left: 1px solid var(--pn-border);
 }
 
-.ledger h3 {
+.ledger > h3 {
   font-size: var(--pn-label-size);
   font-weight: 600;
   color: var(--pn-text-faint);
@@ -111,7 +114,7 @@ const span = (c: LedgerCitation): string | null => (c.spanId ? `s:${c.spanId.spl
   list-style: none;
 }
 
-/* A crux is a disagreement still open: the signal edge, the words in ink. */
+/* A crux is a disagreement the panel left open: the signal edge marks it; the seats keep their colours. */
 .crux {
   display: flex;
   flex-direction: column;

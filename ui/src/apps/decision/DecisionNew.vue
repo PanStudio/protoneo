@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Start a decision: the record (one source) that states the question, the
-// options it weighs, and the program that seats the panel. The run starts at
-// once and opens in its console.
+// options it weighs, and the program that seats the panel. The panel starts at
+// once and its run opens; the choice it ends on stays yours.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
@@ -86,12 +86,12 @@ async function start(): Promise<void> {
 </script>
 
 <template>
-  <PPage title="New decision" :crumbs="[{ label: 'Decisions', to: '/decision' }]">
-    <template #meta>A panel weighs your decision record and proposes which option its evidence favors. The decision stays yours.</template>
+  <PPage title="Start a decision" :crumbs="[{ label: 'Decisions', to: '/decision' }]">
+    <template #lede>Choose the record, list its options and seat the panel. The panel proposes the option its evidence favors; the decision stays yours.</template>
     <div class="new">
       <ol class="guide">
         <li class="step">
-          <PStepHead title="Choose the decision record" :step="1" :of="3">
+          <PStepHead title="Choose the decision record" :step="1" :of="3" :status="chosen ? 'Chosen' : null">
             The record states the question and the choice made, an ADR or a decision memo. The panel reads only this source.
           </PStepHead>
           <div class="body">
@@ -116,7 +116,7 @@ async function start(): Promise<void> {
           </div>
         </li>
         <li class="step">
-          <PStepHead title="List the options it weighs" :step="2" :of="3">
+          <PStepHead title="List the options it weighs" :step="2" :of="3" :status="optionsOk ? `${ids.length} options` : null">
             Every option the record considers, including the one it chose. Use the record's own names so the panel can find them.
           </PStepHead>
           <div class="body">
@@ -124,7 +124,7 @@ async function start(): Promise<void> {
           </div>
         </li>
         <li class="step">
-          <PStepHead title="Seat the panel" :step="3" :of="3">
+          <PStepHead title="Seat the panel" :step="3" :of="3" :status="program ? `${seats} seats` : null">
             Assessors read the record, one advocate argues for each option, and a judge weighs the arguments.
           </PStepHead>
           <div class="body programs" role="radiogroup" aria-label="Decision program">
@@ -144,7 +144,7 @@ async function start(): Promise<void> {
       </ol>
 
       <div v-if="failure" class="fail" role="alert">
-        <p><b>The decision did not start.</b> {{ failure.message }}</p>
+        <p><b>The panel did not start.</b> {{ failure.message }}</p>
         <ul v-if="failure.details.length">
           <li v-for="(d, i) in failure.details" :key="i">{{ d }}</li>
         </ul>
@@ -153,7 +153,7 @@ async function start(): Promise<void> {
       <PDecision
         :state="launching ? 'working' : 'waiting'"
         :title="chosen ? `Put ${title.trim() || chosen.title} to the panel` : 'Put the record to the panel'"
-        :eyebrow="launching ? 'Starting the panel' : missing.length ? `Still needed: ${missing.join(', ')}` : undefined"
+        :eyebrow="launching ? 'Seating the panel' : missing.length ? `Still needed: ${missing.join(', ')}` : undefined"
       >
         <dl class="sum">
           <dt>Record</dt>
@@ -165,7 +165,7 @@ async function start(): Promise<void> {
           <dd v-else>Choose a program</dd>
         </dl>
         <template #primary>
-          <PButton variant="primary" size="lg" icon="play" :disabled="!canLaunch" :loading="launching" @click="start">Start decision</PButton>
+          <PButton variant="primary" size="lg" icon="play" :disabled="!canLaunch" :loading="launching" @click="start">Start the panel</PButton>
         </template>
       </PDecision>
     </div>

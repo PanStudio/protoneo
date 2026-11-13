@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// One decision: the live deliberation (the kernel run console) and, once the
-// panel has decided, the ADR-style decision record.
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+// One decision: the route (the panel's phases, then the record and your
+// choice) with your move beside it, over the view of the leg you are on: the
+// live deliberation (the kernel run console) or the decision record.
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, toRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { provideRecord } from '../../kernel/record/context'
 import type { CitationSelection, LedgerCitation } from '../../kernel/run/adapters'
@@ -10,10 +11,14 @@ import RunConsole from '../../kernel/run/RunConsole.vue'
 import { useRunStore, type RunStore } from '../../kernel/stores/run'
 import PButton from '../../kernel/ui/PButton.vue'
 import PPage from '../../kernel/ui/PPage.vue'
-import PStatus from '../../kernel/ui/PStatus.vue'
-import PTabs from '../../kernel/ui/PTabs.vue'
+import type { RouteLeg } from '../../kernel/ui/PRoute.vue'
+import type { Stage } from '../../kernel/ui/PStageRail.vue'
 import AdrReport from './AdrReport.vue'
-import { optionLabels } from './api'
+import { CHOICE, optionLabels } from './api'
+import { choiceOf } from './choice'
+import DecisionRoute, { type DecisionMove } from './DecisionRoute.vue'
+import { useAdrRecord } from './record'
+import { panelStages } from './stages'
 
 const props = defineProps<{ runId: string }>()
 const router = useRouter()
@@ -33,16 +38,83 @@ onBeforeUnmount(() => s.value.detach())
 const labels = computed(() => optionLabels(s.value.run?.meta ?? {}))
 const people = computed(() => makeRoster(s.value.participants))
 const eventsById = computed(() => Object.fromEntries(s.value.ledger.map((e) => [e.eventId, e])))
-const finished = computed(() => s.value.runStatus === 'completed')
-const words = computed(() => runWords(s.value.runStatus, s.value.run?.error, s.value.run?.stopReason))
-const tab = ref(finished.value ? 'record' : 'deliberation')
-const tabs = computed(() => [
-  { id: 'deliberation', label: 'Deliberation' },
-  { id: 'record', label: 'Decision record' },
+const status = computed(() => s.value.runStatus)
+const finished = computed(() => status.value === 'completed')
+const words = computed(() => runWords(status.value, s.value.run?.error, s.value.run?.stopReason))
+const stopped = computed<string | null>(() => (status.value === 'failed' || status.value === 'cancelled' ? (words.value.sentence ?? s.value.run?.error ?? words.value.label ?? null) : null))
+const record = reactive(useAdrRecord(toRef(props, 'runId'), finished))
+const choice = computed(() => choiceOf(props.runId))
+
+const panel = computed(() => panelStages(s.value.run?.protocolPhases ?? [], s.value.steps.flatMap((step) => step.turns), status.value ?? ''))
+const recordStages = computed<Stage[]>(() => {
+  const written = !!record.report
+  const write: Stage['state'] = stopped.value ? 'skipped' : !finished.value || !record.checked ? 'queued' : record.busy ? 'running' : written ? 'done' : 'waiting'
+  const choose: Stage['state'] = choice.value ? 'done' : written ? 'waiting' : stopped.value ? 'skipped' : 'queued'
+  return [
+    { id: 'record', label: 'Write the record', owner: 'machine', state: write, detail: write === 'waiting' ? 'Ask the writer' : null },
+    { id: 'choose', label: 'Your choice', owner: 'human', state: choose, detail: choice.value ? `You chose ${choice.value.option}` : null },
+  ]
+})
+const legs = computed<RouteLeg[]>(() => [
+  { id: 'panel', label: 'Panel', stages: panel.value },
+  { id: 'record', label: 'Decision record', stages: recordStages.value },
 ])
+
+const tab = ref(finished.value ? 'record' : 'panel')
 watch(finished, (done, was) => {
   if (done && was === false) tab.value = 'record'
 })
+
+const proposed = computed(() => {
+  const d = ((record.report?.structured.decisions ?? {}) as Record<string, { value?: unknown }>)[CHOICE]
+  return d?.value === null || d?.value === undefined ? null : String(d.value)
+})
+const named = (id: string) => (labels.value[id] ? `${id}, ${labels.value[id]}` : id)
+
+function stepOf(state: Stage['state']): string | null {
+  const all = [...panel.value, ...recordStages.value]
+  const at = all.findIndex((x) => x.state === state)
+  return at >= 0 ? `Step ${at + 1} of ${all.length}` : null
+}
+
+const move = computed<DecisionMove>(() => {
+  const onPanel = tab.value === 'panel'
+  if (s.value.awaitingHuman.length) {
+    return { state: 'waiting', title: 'Answer the panel', why: 'A seat on this panel is yours; the panel holds until you answer.', step: stepOf('waiting'), go: onPanel ? null : { id: 'panel', label: 'Answer the panel' } }
+  }
+  if (stopped.value) {
+    const title = status.value === 'cancelled' ? 'The panel was cancelled before it decided' : 'The panel stopped before it decided'
+    return { state: 'blocked', title, why: `${stopped.value} There is no record to write; start the decision again for one.`, step: null, go: onPanel ? null : { id: 'panel', label: 'See where it stopped' } }
+  }
+  if (!finished.value) {
+    const at = panel.value.find((x) => x.state === 'running')
+    const title = status.value === 'paused' ? 'You paused the panel' : (at?.doing ?? 'The panel is at work')
+    return { state: 'working', title, why: 'The record is written once the panel decides; read the arguments meanwhile.', step: stepOf('running'), go: onPanel ? null : { id: 'panel', label: 'Watch the panel' } }
+  }
+  if (!record.checked) return { state: 'working', title: 'Opening the decision record', why: null, step: null, go: null }
+  if (record.busy) return { state: 'working', title: 'The writer is drafting the record', why: 'The decisions and the seats’ positions are copied from the ledger, not written.', step: stepOf('running'), go: null }
+  if (!record.report) return { state: 'waiting', title: 'Have the record written', why: 'The panel has decided. The writer drafts the record from its ledger; then you choose.', step: stepOf('waiting'), go: { id: 'build', label: 'Write the record', icon: 'edit' } }
+  if (!choice.value) {
+    const why = proposed.value ? `The panel proposes ${named(proposed.value)}. The decision is yours.` : 'The panel has proposed. The decision is yours.'
+    return { state: 'waiting', title: 'Choose the option', why, step: stepOf('waiting'), go: { id: 'choose', label: 'Choose the option' } }
+  }
+  return { state: 'done', title: `You chose ${named(choice.value.option)}`, why: 'Kept in this browser. Export the record to file it beside the ADR.', step: null, go: null }
+})
+
+const view = ref<InstanceType<typeof AdrReport> | null>(null)
+
+async function go(): Promise<void> {
+  const id = move.value.go?.id
+  if (id === 'panel') tab.value = 'panel'
+  else if (id === 'build') {
+    tab.value = 'record'
+    await record.build()
+  } else if (id === 'choose') {
+    tab.value = 'record'
+    await nextTick()
+    view.value?.focusChoice()
+  }
+}
 
 function openCitation(citation: LedgerCitation): void {
   const span = citation.spanId
@@ -60,20 +132,23 @@ provideRecord({
 </script>
 
 <template>
-  <PPage :crumbs="[{ label: 'Decisions', to: '/decision' }]" :title="s.run?.title || runId" :wide="tab === 'deliberation'">
+  <PPage :crumbs="[{ label: 'Decisions', to: '/decision' }]" :title="s.run?.title || runId" :wide="tab === 'panel'">
     <template #meta>
-      <!-- On the deliberation tab the console strip carries the status. -->
-      <PStatus v-if="tab === 'record'" :status="s.runStatus" :label="words.label" />
       <span v-for="(label, id) in labels" :key="id" class="opt"><b>{{ id }}</b>{{ label }}</span>
       <span class="pn-mono pn-faint">{{ runId }}</span>
     </template>
     <template #actions>
       <PButton size="sm" variant="ghost" :to="{ name: 'run', params: { runId } }">Open in Runs</PButton>
     </template>
-    <template #tabs><PTabs v-model="tab" :tabs="tabs" label="Decision views" /></template>
+    <template #route>
+      <DecisionRoute v-model="tab" :legs="legs" :move="move" @go="go" />
+    </template>
 
-    <RunConsole v-if="tab === 'deliberation'" :run-id="runId" ledger interventions @citation="(sel: CitationSelection) => openCitation(sel.citation)" />
-    <AdrReport v-else :run-id="runId" :finished="finished" :labels="labels" :roster="people" :event="(id) => eventsById[id] ?? null" @citation="openCitation" />
+    <RunConsole v-if="tab === 'panel'" :run-id="runId" ledger interventions @citation="(sel: CitationSelection) => openCitation(sel.citation)" />
+    <AdrReport
+      v-else ref="view" :run-id="runId" :record="record" :finished="finished" :stopped="stopped" :proposed="proposed"
+      :labels="labels" :roster="people" :event="(id) => eventsById[id] ?? null" @citation="openCitation"
+    />
   </PPage>
 </template>
 
