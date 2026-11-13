@@ -160,11 +160,14 @@ onBeforeUnmount(() => observer?.disconnect())
   gap: var(--pn-space-1);
 }
 
+/* Provenance takes the room and wraps inside it; the verdict and aside hold its first line. */
 .top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-1) var(--pn-space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: max-content;
+  grid-auto-flow: column;
+  align-items: baseline;
+  column-gap: var(--pn-space-3);
   min-width: 0;
 }
 
