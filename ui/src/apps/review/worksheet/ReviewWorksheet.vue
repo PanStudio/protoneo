@@ -14,6 +14,7 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PGate from '../../../kernel/ui/PGate.vue'
+import PMenu from '../../../kernel/ui/PMenu.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import PSplit from '../../../kernel/ui/PSplit.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
@@ -116,11 +117,17 @@ void ws.load()
             <header class="bar">
               <div class="tally">
                 <span class="count"><b class="pn-num">{{ mine }}</b> of {{ requiredCount }} answers are yours</span>
-                <PStatus :status="status[0]!" :label="status[1]" />
                 <span class="own-bar" aria-hidden="true"><i v-for="m in marks" :key="m.id" :class="m.by" /></span>
+                <PStatus :status="status[0]!" :label="status[1]" />
               </div>
               <PButton class="paper-toggle" size="sm" icon="document" @click="paperOpen = !paperOpen">{{ paperOpen ? 'Hide paper' : 'Show paper' }}</PButton>
-              <PButton variant="primary" icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export the form</PButton>
+              <span class="acts">
+                <PMenu label="Download" icon="document">
+                  <a :href="ws.documentUrl('markdown')" download>Your answers as Markdown<span class="hint">.md</span></a>
+                  <a :href="ws.documentUrl('pdf')" download>Your answers as PDF<span class="hint">.pdf</span></a>
+                </PMenu>
+                <PButton variant="primary" icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export the form</PButton>
+              </span>
               <p v-if="missingNames.length" class="missing" role="status">
                 <span class="pn-label">Not yet yours</span>
                 <a v-for="m in missingNames" :key="m.id" :href="`#ws-${m.id}-q`" class="jump" @click.prevent="jump(m.id)">{{ m.name }}</a>
@@ -188,16 +195,24 @@ void ws.load()
   font-size: var(--pn-text-sm);
 }
 
+/* The count on top, the ink bar and the status under it; the actions wrap together. */
 .tally {
-  flex: 1;
-  min-width: 220px;
+  flex: 1 1 220px;
+  min-width: 0;
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 8px var(--pn-space-3);
 }
 
+.acts {
+  display: flex;
+  gap: var(--pn-space-2);
+  margin-left: auto;
+}
+
 .count {
+  grid-column: 1 / -1;
   font-size: var(--pn-text-md);
   color: var(--pn-text-muted);
 }
@@ -212,7 +227,6 @@ void ws.load()
 }
 
 .own-bar {
-  grid-column: 1 / -1;
   display: flex;
   gap: 3px;
   max-width: 420px;
