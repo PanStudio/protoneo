@@ -76,10 +76,12 @@ watch(passage, (next) => {
 
 function onMark(mark: SpanMark): void {
   tab.value = 'passage'
-  // The span's highlight renders a moment after the click; the line starts at its last line.
+  // The span's highlight renders a moment after the click. The line leaves from its rule
+  // in the page's margin, so it never crosses the other column's words.
   setTimeout(() => {
-    const lines = frame.value?.querySelectorAll<HTMLElement>(`.focused[data-span-id="${CSS.escape(mark.spanId)}"]`)
-    if (passage.value?.spanIds[0] === mark.spanId) origin.value = lines?.length ? lines[0]! : null
+    const id = CSS.escape(mark.spanId)
+    const from = frame.value?.querySelector<HTMLElement>(`[data-side="${id}"]`) ?? frame.value?.querySelector<HTMLElement>(`.focused[data-span-id="${id}"]`)
+    if (passage.value?.spanIds[0] === mark.spanId) origin.value = from ?? null
   }, 150)
 }
 
