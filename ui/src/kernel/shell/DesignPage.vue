@@ -9,9 +9,14 @@ import PDecision from '../ui/PDecision.vue'
 import PExchange, { type ExchangeState } from '../ui/PExchange.vue'
 import PGate from '../ui/PGate.vue'
 import PGrounding from '../ui/PGrounding.vue'
+import PHolders, { type Holder } from '../ui/PHolders.vue'
+import PMaterials from '../ui/PMaterials.vue'
+import type { Move } from '../ui/move'
 import PPage from '../ui/PPage.vue'
+import PPageStrip from '../ui/PPageStrip.vue'
 import PProvenance from '../ui/PProvenance.vue'
 import PRoute, { type RouteLeg } from '../ui/PRoute.vue'
+import PRouteMove from '../ui/PRouteMove.vue'
 import PStepHead from '../ui/PStepHead.vue'
 import PSteer from '../ui/PSteer.vue'
 import PVerdict, { type VerdictValue } from '../ui/PVerdict.vue'
@@ -33,6 +38,14 @@ const legs: RouteLeg[] = [
   { id: 'export', label: 'Export', stages: [{ id: 'out', label: 'Export', owner: 'human', state: 'queued' }] },
   { id: 'record', label: 'Record', stages: [], detail: '128 events' },
 ]
+const move: Move = { state: 'waiting', step: 'Step 3 of 5', title: 'Settle the agenda: 4 questions', why: 'The debate takes only the questions you keep.', go: { id: 'agenda', label: 'Open the agenda' } }
+const holders: Holder[] = [
+  { id: 'yours', label: 'with you', n: 3, tone: 'yours' },
+  { id: 'work', label: 'with the panel', n: 5, tone: 'work' },
+  { id: 'stopped', label: 'stopped', n: 1, tone: 'stopped' },
+  { id: 'done', label: 'done', n: 8, tone: 'done' },
+  { id: 'set', label: 'set aside', n: 0, tone: 'done' },
+]
 const scale = [
   { value: 1, label: 'Reject' },
   { value: 2, label: 'Weak reject' },
@@ -48,20 +61,30 @@ const scale = [
     <div class="gallery">
       <section class="band">
         <h2 class="pn-eyebrow">Signs and materials</h2>
-        <div class="materials">
-          <div class="mat pn-paper"><p class="pn-label"><span class="pn-sign pn-sign--paper" /> Paper · the input</p><p class="src">“We bound the acquisition cost by the cadence of the controller.”</p></div>
-          <div class="mat pn-pencil"><p class="pn-label"><span class="pn-sign pn-sign--pencil" /> Pencil · a machine</p><p>Provisional, signed with where it came from, waiting on you.</p></div>
-          <div class="mat pn-yours"><p class="pn-label you"><span class="pn-sign pn-sign--ink" /> Ink · you</p><p>Your words, your controls, your decisions. Only you write in ink.</p></div>
-        </div>
+        <PMaterials :signer="{ who: 'Reader', model: 'qwen3-32b', where: 'network' }" />
+        <PMaterials variant="legend" />
       </section>
 
       <section class="band">
         <h2 class="pn-eyebrow">Route and step</h2>
         <PRoute v-model="view" :legs="legs" label="Sample route" />
+        <PRouteMove v-model="view" :legs="legs" :move="move" label="Sample route with its move" @go="(id) => (view = id)" />
         <PStepHead title="Settle the agenda before the debate" :step="3" :of="5" owner="human" status="Waiting on you">
           The panel listed what it disagrees on. Keep, drop or add questions; the debate takes only what you keep.
           <template #actions><PButton variant="ghost" icon="info">How this step works</PButton></template>
         </PStepHead>
+      </section>
+
+      <section class="band two">
+        <div class="band">
+          <h2 class="pn-eyebrow">Who holds it</h2>
+          <PHolders :groups="holders" />
+        </div>
+        <div class="band">
+          <h2 class="pn-eyebrow">Where you stand in a source</h2>
+          <p class="strip"><PPageStrip :pages="12" :read="[1, 2, 3, 4, 7]" label="5 of 12 pages read" /> 5 of 12 pages read</p>
+          <p class="strip"><PPageStrip :pages="140" :read="[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 60, 61]" label="12 of 140 pages read" /> 12 of 140, folded to 32 cells</p>
+        </div>
       </section>
 
       <section class="band">
@@ -171,39 +194,13 @@ const scale = [
   gap: var(--pn-gutter);
 }
 
-.materials {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--pn-space-4);
-}
-
-.mat {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-4);
-  border-radius: var(--pn-radius-md);
-  font-size: var(--pn-text-sm);
-}
-
-.mat.pn-pencil {
-  padding-left: calc(var(--pn-edge) + var(--pn-space-4));
-}
-
-.mat .pn-label {
+.strip {
   display: flex;
   align-items: center;
-  gap: var(--pn-space-2);
-}
-
-.mat .pn-label.you {
-  color: var(--pn-ink);
-}
-
-.src {
-  font-size: var(--pn-text-source);
-  font-style: italic;
-  line-height: 1.4;
+  gap: var(--pn-space-3);
+  margin: 0;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
 }
 
 .states {

@@ -2,7 +2,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import PCombobox from './PCombobox.vue'
 import PExchange from './PExchange.vue'
+import PHolders from './PHolders.vue'
 import PIcon from './PIcon.vue'
+import { stripCells } from './PPageStrip.vue'
 import PRoute from './PRoute.vue'
 import PSteer from './PSteer.vue'
 import PTabs from './PTabs.vue'
@@ -133,5 +135,29 @@ describe('modernized kernel UI primitives', () => {
     expect(long.host.querySelector('.body')!.classList.contains('cut')).toBe(true)
     long.app.unmount()
     tall.mockRestore()
+  })
+
+  it('folds a long source into strip cells, lit when any of their pages was read', () => {
+    expect(stripCells(3, new Set([2]))).toEqual([false, true, false])
+    const long = stripCells(100, new Set([5]), 32)
+    expect(long.length).toBe(25)
+    expect(long.filter(Boolean)).toHaveLength(1)
+    expect(long[1]).toBe(true)
+    expect(stripCells(0, new Set())).toEqual([])
+  })
+
+  it('draws who holds the work, saying only the holders that hold some', () => {
+    const host = document.createElement('div')
+    const groups = [
+      { id: 'y', label: 'with you', n: 2, tone: 'yours' as const },
+      { id: 'w', label: 'with the panel', n: 0, tone: 'work' as const },
+      { id: 'd', label: 'done', n: 5, tone: 'done' as const },
+    ]
+    const app = createApp({ render: () => h(PHolders, { groups }) })
+    app.mount(host)
+    expect(host.querySelector('.hold')?.getAttribute('aria-label')).toBe('2 with you, 5 done')
+    expect(host.querySelectorAll('.seg')).toHaveLength(2)
+    expect(host.querySelectorAll('.legend li.none')).toHaveLength(1)
+    app.unmount()
   })
 })

@@ -7,6 +7,7 @@ import { computed, onMounted, shallowRef } from 'vue'
 import { ApiError } from '../../kernel/api/problem'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import PHolders, { type HolderTone } from '../../kernel/ui/PHolders.vue'
 import PIcon from '../../kernel/ui/PIcon.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import type { Job } from './api'
@@ -20,11 +21,11 @@ const overview = shallowRef<QueueOverview | null>(null)
 const jobs = shallowRef<Job[]>([])
 const error = shallowRef<string | null>(null)
 const papers = computed(() => mergePapers(overview.value?.needs_you ?? [], jobs.value))
-const HOLDERS: { id: PaperGroup; label: string }[] = [
-  { id: 'yours', label: 'with you' },
-  { id: 'panel', label: 'with the panel' },
-  { id: 'stopped', label: 'stopped' },
-  { id: 'done', label: 'done' },
+const HOLDERS: { id: PaperGroup; label: string; tone: HolderTone }[] = [
+  { id: 'yours', label: 'with you', tone: 'yours' },
+  { id: 'panel', label: 'with the panel', tone: 'work' },
+  { id: 'stopped', label: 'stopped', tone: 'stopped' },
+  { id: 'done', label: 'done', tone: 'done' },
 ]
 const held = computed(() => HOLDERS.map((h) => ({ ...h, n: papers.value.filter((p) => paperGroup(p) === h.id).length })))
 const others = computed(() => papers.value.filter((p) => paperGroup(p) !== 'yours').slice(0, 4))
@@ -63,12 +64,7 @@ onMounted(load)
       Add a paper and pick a program. The panel reads it against the program's criteria, then hands it to you.
     </PEmpty>
     <template v-else>
-      <div class="hold" role="img" :aria-label="held.filter((h) => h.n).map((h) => `${h.n} ${h.label}`).join(', ')">
-        <span v-for="h in held.filter((x) => x.n)" :key="h.id" :class="['seg', h.id]" :style="{ flexGrow: h.n }" />
-      </div>
-      <ul class="legend">
-        <li v-for="h in held" :key="h.id" :class="[h.id, { none: !h.n }]"><span class="key" aria-hidden="true" /><b class="pn-num">{{ h.n }}</b> {{ h.label }}</li>
-      </ul>
+      <PHolders class="holders" :groups="held" />
 
       <ul v-if="others.length" class="rows">
         <li v-for="item in others" :key="item.submission_id" class="row pn-open-row">
@@ -88,91 +84,8 @@ onMounted(load)
   flex-direction: column;
 }
 
-/* Who holds the papers, as one strip: ink is yours, pencil the panel's. */
-.hold {
-  display: flex;
-  gap: 3px;
-  height: 14px;
+.holders {
   margin-top: var(--pn-space-5);
-}
-
-.seg {
-  flex-basis: 0;
-  min-width: 8px;
-  border-radius: 3px;
-  transition: flex-grow var(--pn-dur-3) var(--pn-ease);
-}
-
-.seg.yours,
-.legend .yours .key {
-  background: var(--pn-ink);
-}
-
-.seg.panel,
-.legend .panel .key {
-  background: var(--pn-hatch);
-  background-size: 10px 10px;
-  box-shadow: inset 0 0 0 1px var(--pn-pencil-line);
-}
-
-.seg.panel {
-  animation: pn-march var(--pn-dur-march) linear infinite;
-}
-
-.seg.stopped,
-.legend .stopped .key {
-  background: var(--pn-danger);
-}
-
-.seg.done,
-.legend .done .key {
-  background: var(--pn-graphite);
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pn-space-2) var(--pn-space-5);
-  margin: var(--pn-space-3) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-muted);
-}
-
-.legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.legend b {
-  color: var(--pn-text);
-  font-weight: 650;
-}
-
-.legend .yours b {
-  color: var(--pn-ink);
-}
-
-.legend .none {
-  color: var(--pn-text-faint);
-}
-
-.legend .none b {
-  color: var(--pn-text-faint);
-  font-weight: 500;
-}
-
-.key {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-}
-
-.legend .none .key {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--pn-border-strong);
 }
 
 .rows {
@@ -209,12 +122,6 @@ onMounted(load)
   margin-top: var(--pn-space-4);
   font-size: var(--pn-text-sm);
   color: var(--pn-text-muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .seg.panel {
-    animation: none;
-  }
 }
 
 @container shell-main (max-width: 700px) {
