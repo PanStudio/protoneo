@@ -13,7 +13,7 @@ import PIcon from '../ui/PIcon.vue'
 import POwn from '../ui/POwn.vue'
 import NoteCard from './NoteCard.vue'
 import NoteEditor from './NoteEditor.vue'
-import { download, exportName, notesDocument, notesMarkdown, type NotesDocument, type NotesExport } from './export'
+import { download, exportName, notesBySection, notesDocument, notesMarkdown, type NotesDocument, type NotesExport, type NotesGroup } from './export'
 import NotesPrint from './NotesPrint.vue'
 import { problemText, type NotesStore } from './notes'
 import { inReadingOrder } from './room'
@@ -46,6 +46,12 @@ const sending = ref<Note | null>(null)
 const source = computed(() => useSourceStore(props.store.sourceId))
 
 const notes = computed(() => inReadingOrder(props.store.notes, props.order))
+// Under the sections they sit in, as print and export have them; one plain list until the outline is known.
+const groups = computed<(Omit<NotesGroup, 'title'> & { title: string | null })[]>(() => {
+  const s = source.value
+  if (!s.spans.length || !s.structure.outline.length) return [{ title: null, spanId: null, notes: notes.value }]
+  return notesBySection(props.store.notes, s.spans, s.structure.outline, noun())
+})
 
 function exportContext(): NotesExport {
   const s = source.value
@@ -121,7 +127,7 @@ function excerpt(quote: string): string {
   <section ref="root" class="notes" aria-label="Your notes">
     <header class="top">
       <p class="lede"><PIcon name="lock" :size="14" /><span><b>Private to you.</b> {{ runId ? 'A note reaches the run only when you send it.' : 'Notes are never sent to a model.' }}</span></p>
-      <span v-if="notes.length" class="count">{{ notes.length === 1 ? '1 note' : `${notes.length} notes` }}<span v-if="notes.length > 1" class="order">, in reading order</span></span>
+      <span v-if="notes.length" class="count">{{ notes.length === 1 ? '1 note' : `${notes.length} notes` }}</span>
       <PButton v-if="store.notes.length" size="sm" variant="ghost" icon="document" title="Print your notes, or save them as a PDF" @click="printNotes">Print</PButton>
       <PButton v-if="store.notes.length" size="sm" variant="ghost" icon="export" title="Save your notes as a Markdown file" @click="exportNotes">Export</PButton>
       <PButton v-if="!composing && store.status === 'ready' && notes.length" size="sm" icon="plus" @click="composing = true">New note</PButton>
@@ -156,17 +162,20 @@ function excerpt(quote: string): string {
     </PEmpty>
     <!-- A long list moves to a virtualized list once the kernel has one. -->
     <div v-if="notes.length" class="list">
-      <NoteCard
-        v-for="n in notes"
-        :key="n.note_id"
-        :note="n"
-        :place="n.anchor.span_ids[0] ? placeOf(n.anchor.span_ids[0]) : null"
-        :active="n.note_id === active"
-        :store="store"
-        :sendable="!!runId"
-        @span="(id, quote) => { emit('update:active', n.note_id); emit('span', id, quote) }"
-        @send="sending = n"
-      />
+      <section v-for="g in groups" :key="g.title ?? ''" class="group" :aria-label="g.title ?? undefined">
+        <h3 v-if="g.title" :class="['section', { heading: g.spanId }]"><span class="title">{{ g.title }}</span><span class="n pn-num">{{ g.notes.length }}</span></h3>
+        <NoteCard
+          v-for="n in g.notes"
+          :key="n.note_id"
+          :note="n"
+          :place="n.anchor.span_ids[0] ? placeOf(n.anchor.span_ids[0]) : null"
+          :active="n.note_id === active"
+          :store="store"
+          :sendable="!!runId"
+          @span="(id, quote) => { emit('update:active', n.note_id); emit('span', id, quote) }"
+          @send="sending = n"
+        />
+      </section>
     </div>
     <SendNote
       v-if="sending && runId"
@@ -188,13 +197,6 @@ function excerpt(quote: string): string {
   container: notes / inline-size;
   display: flex;
   flex-direction: column;
-}
-
-/* A phone keeps the count and both actions on one line. */
-@container notes (max-width: 380px) {
-  .order {
-    display: none;
-  }
 }
 
 .top {
@@ -283,8 +285,42 @@ function excerpt(quote: string): string {
 .list {
   display: flex;
   flex-direction: column;
+  gap: var(--pn-space-4);
+  padding: var(--pn-space-1) var(--pn-space-3) var(--pn-space-4);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
   gap: var(--pn-space-2);
-  padding: 0 var(--pn-space-3) var(--pn-space-4);
+}
+
+/* A section of the source, named the way its outline names it, over the notes in it. */
+.section {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pn-space-2);
+  margin: 0;
+  padding: 0 var(--pn-space-1) var(--pn-space-1);
+  border-bottom: 1px solid var(--pn-border);
+  color: var(--pn-text-muted);
+  font: 600 var(--pn-text-xs) / 1.3 var(--pn-font);
+}
+
+.section .title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A heading is the source's own words, set as the outline sets it. */
+.section.heading .title {
+  color: var(--pn-text);
+  font: 400 var(--pn-text-sm) / 1.3 var(--pn-font-source);
+}
+
+.section .n {
+  color: var(--pn-text-faint);
+  font-weight: 500;
 }
 
 .state {

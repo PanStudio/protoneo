@@ -49,23 +49,44 @@ export interface NotesDocument {
   sections: { title: string; items: NotesItem[] }[]
 }
 
+export interface NotesGroup {
+  title: string
+  /** The heading the title is taken from; null when the group is named here, not by the source. */
+  spanId: string | null
+  notes: Note[]
+}
+
+/** Notes in reading order under the section each sits in: notes on the whole source first, lost passages last. */
+export function notesBySection(notes: readonly Note[], spans: readonly Span[], outline: readonly HeadingEntry[], noun: string): NotesGroup[] {
+  const index = new Map(spans.map((s, i) => [s.spanId, i]))
+  const headings = outline
+    .flatMap((h) => (index.has(h.span_id) ? [{ at: index.get(h.span_id)!, title: h.title, spanId: h.span_id }] : []))
+    .sort((a, b) => a.at - b.at)
+  const sectionOf = (at: number) => {
+    let found: { title: string; spanId: string | null } = { title: 'Before the first section', spanId: null }
+    for (const h of headings) if (h.at <= at) found = h
+    return found
+  }
+  const groups = new Map<string, NotesGroup>()
+  for (const note of inReadingOrder(notes, index)) {
+    const at = note.anchor.span_ids.flatMap((id) => (index.has(id) ? [index.get(id)!] : []))
+    const { title, spanId } = !note.anchor.span_ids.length
+      ? { title: `The whole ${noun}`, spanId: null }
+      : at.length
+        ? sectionOf(Math.min(...at))
+        : { title: 'Passages no longer in the source', spanId: null }
+    const group = groups.get(title) ?? groups.set(title, { title, spanId, notes: [] }).get(title)!
+    group.notes.push(note)
+  }
+  return [...groups.values()]
+}
+
 /** The notes as one document, grouped under the section each sits in, in reading order. */
 export function notesDocument(notes: readonly Note[], ctx: NotesExport): NotesDocument {
   const index = new Map(ctx.spans.map((s, i) => [s.spanId, i]))
-  const headings = ctx.outline
-    .flatMap((h) => (index.has(h.span_id) ? [{ at: index.get(h.span_id)!, title: h.title }] : []))
-    .sort((a, b) => a.at - b.at)
-  const sectionOf = (at: number) => {
-    let title = 'Before the first section'
-    for (const h of headings) if (h.at <= at) title = h.title
-    return title
-  }
-
-  const groups = new Map<string, NotesItem[]>()
-  for (const note of inReadingOrder(notes, index)) {
+  const item = (note: Note): NotesItem => {
     const spans = note.anchor.span_ids.flatMap((id) => (index.has(id) ? [ctx.spans[index.get(id)!]!] : [])).sort((a, b) => a.seq - b.seq)
-    const section = note.anchor.span_ids.length ? (spans.length ? sectionOf(index.get(spans[0]!.spanId)!) : 'Passages no longer in the source') : `The whole ${ctx.noun}`
-    const item: NotesItem = {
+    return {
       quote: note.anchor.quote || null,
       cite: spans.length ? citation(spans) : null,
       unchecked: !!note.anchor.quote && note.anchor.quote_status !== 'verified',
@@ -73,10 +94,10 @@ export function notesDocument(notes: readonly Note[], ctx: NotesExport): NotesDo
       noted: day(note.created_at),
       edited: note.updated_at !== note.created_at ? day(note.updated_at) : null,
     }
-    groups.set(section, [...(groups.get(section) ?? []), item])
   }
+  const sections = notesBySection(notes, ctx.spans, ctx.outline, ctx.noun).map(({ title, notes }) => ({ title, items: notes.map(item) }))
   const count = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`
-  return { title: ctx.title, count, sections: [...groups].map(([title, items]) => ({ title, items })) }
+  return { title: ctx.title, count, sections }
 }
 
 export function notesMarkdown(notes: readonly Note[], ctx: NotesExport): string {
