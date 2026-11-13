@@ -36,7 +36,7 @@ const router = useRouter()
       <ul v-if="(program.origin.evidence[c.criterion_id] ?? []).length" class="quotes">
         <li v-for="(q, i) in program.origin.evidence[c.criterion_id]" :key="i">
           <PBadge v-if="q.status === 'missing_span'" tone="warn" mono>Span missing</PBadge>
-          <PCite v-if="q.span_id" :quote="q.quote" :status="q.status" :span="q.span_id" @open="router.push({ path: `/sources/${program.origin.form_source_id}`, query: { span: q.span_id } })" />
+          <PCite v-if="q.span_id" :quote="q.quote" :status="q.status" :span="`s:${q.span_id.slice(q.span_id.lastIndexOf(':') + 1).replace(/^0+(?=\d{3})/, '')}`" @open="router.push({ path: `/sources/${program.origin.form_source_id}`, query: { span: q.span_id } })" />
           <POwn v-else by="source" inline>{{ q.quote }}</POwn>
         </li>
       </ul>

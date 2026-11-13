@@ -62,8 +62,10 @@ async function confirm(): Promise<void> {
   gap: 14px;
   align-items: center;
   padding: 16px 20px;
-  border: 1px solid var(--pn-border-strong);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface);
+  box-shadow: var(--pn-shadow-sheet);
 }
 
 .text {
@@ -75,7 +77,7 @@ async function confirm(): Promise<void> {
 
 .t {
   font-size: var(--pn-text-md);
-  font-weight: 600;
+  font-weight: 550;
 }
 
 .body {
@@ -95,17 +97,17 @@ ul {
 .warn,
 .bad {
   padding: 8px 12px;
+  border-radius: var(--pn-radius);
   font-size: var(--pn-text-sm);
+  line-height: 1.45;
 }
 
 .warn {
-  border: 1px solid var(--pn-warn);
   background: var(--pn-warn-soft);
-  color: var(--pn-warn);
 }
 
 .bad {
-  border: 1px solid var(--pn-danger);
+  background: var(--pn-danger-soft);
   color: var(--pn-danger);
 }
 

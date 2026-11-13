@@ -50,7 +50,7 @@ function num(v: unknown, d: number): number {
     <template v-if="phases">
       <ol class="phases">
         <li v-for="(p, i) in phases" :key="p.name + i" class="phase">
-          <span class="n pn-mono">{{ i + 1 }}</span>
+          <span class="pn-step-n n">{{ i + 1 }}</span>
           <div class="col">
             <b>{{ PHASES[p.name]?.title ?? p.name }}</b>
             <span class="pn-muted">{{ PHASES[p.name]?.text }}</span>
@@ -59,7 +59,7 @@ function num(v: unknown, d: number): number {
       </ol>
       <div v-if="!editing && debate" class="params pn-muted">
         Debate stops after {{ num(debate.params.max_steps, 4) }} rounds, or earlier when {{ num(debate.params.patience, 1) }}
-        round{{ num(debate.params.patience, 1) === 1 ? '' : 's' }} pass without a new dispute or change of position.
+        {{ num(debate.params.patience, 1) === 1 ? 'round passes' : 'rounds pass' }} without a new dispute or change of position.
         Panelists see each other {{ debate.params.visibility === 'named' ? 'by role' : 'anonymized' }}.
         {{ debate.params.require_basis_for_change === false ? 'A change of score needs no new basis.' : 'A change of score needs a new, verified basis.' }}
       </div>
@@ -85,35 +85,36 @@ function num(v: unknown, d: number): number {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-top: var(--pn-space-3);
 }
 
+/* The phases in order, a card each. */
 .phases {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  border-left: 1px solid var(--pn-border);
+  gap: var(--pn-space-3);
 }
 
 .phase {
   display: flex;
-  gap: 10px;
-  padding: 12px;
+  gap: 12px;
+  padding: 14px var(--pn-space-4);
   border: 1px solid var(--pn-border);
-  border-left: 0;
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
   font-size: var(--pn-text-sm);
+  line-height: 1.45;
 }
 
 .n {
-  display: grid;
-  place-items: center;
+  position: static;
   flex: none;
-  width: 20px;
-  height: 20px;
-  background: var(--pn-text);
-  color: var(--pn-on-strong);
-  font-size: var(--pn-text-xs);
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
 }
 
 .col {
@@ -122,8 +123,13 @@ function num(v: unknown, d: number): number {
   gap: 2px;
 }
 
+.col b {
+  font-weight: 550;
+}
+
 .params {
   font-size: var(--pn-text-sm);
+  line-height: 1.5;
   max-width: 80ch;
 }
 
@@ -131,6 +137,10 @@ function num(v: unknown, d: number): number {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding: var(--pn-space-4);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
 }
 
 .grid {
@@ -155,6 +165,7 @@ function num(v: unknown, d: number): number {
   font-family: var(--pn-font-mono);
   font-size: var(--pn-text-xs);
   padding: 12px;
+  border-radius: var(--pn-radius);
   background: var(--pn-surface-muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

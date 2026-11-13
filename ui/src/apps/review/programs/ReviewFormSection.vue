@@ -50,7 +50,7 @@ function sectionName(ref: string | null | undefined): string {
             <span v-else class="target pn-faint">criterion {{ f.ref }}</span>
             <ul v-if="f.kind === 'choice' && f.options.length" class="map">
               <li v-for="(o, k) in f.options" :key="o">
-                <PScoreCell v-if="typeof f.values[k] === 'number'" :value="f.values[k] as number" :min="byId.get(f.ref ?? '')?.scale.min ?? 1" :max="byId.get(f.ref ?? '')?.scale.max ?? 5" size="sm" />
+                <PScoreCell v-if="typeof f.values[k] === 'number' || typeof f.values[k] === 'boolean'" :value="f.values[k]" :min="byId.get(f.ref ?? '')?.scale.min ?? 1" :max="byId.get(f.ref ?? '')?.scale.max ?? 5" size="sm" />
                 <span v-else class="pn-mono val">{{ f.values[k] ?? '–' }}</span>
                 <span class="opt">{{ o }}</span>
               </li>

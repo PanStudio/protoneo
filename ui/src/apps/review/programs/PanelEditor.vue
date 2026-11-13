@@ -38,11 +38,11 @@ function remove(i: number): void {
     <p v-if="casting?.warnings.length" class="warn">
       <span v-for="w in casting.warnings" :key="w">{{ w }}</span>
     </p>
-    <div v-for="(seat, i) in panel" :key="i" :class="['seat', { edit: editing }]">
+    <div :class="['seats', { 'pn-card': !editing }]">
+    <div v-for="(seat, i) in panel" :key="i" :class="['seat', { 'edit pn-card': editing }]">
       <template v-if="!editing">
-        <span class="swatch" :style="{ background: `var(--pn-series-${(i % 6) + 1})` }" />
         <div class="who">
-          <b>{{ seat.display_role }}</b>
+          <b class="pn-who" :style="{ '--who': `var(--pn-series-${(i % 6) + 1})` }">{{ seat.display_role }}</b>
           <span class="pn-faint">{{ seat.capabilities.map((c) => CAPABILITIES.find((x) => x.id === c)?.label ?? c).join(', ') }}</span>
         </div>
         <template v-if="cast(seat.role_id)">
@@ -73,12 +73,13 @@ function remove(i: number): void {
             <label v-for="c in CAPABILITIES" :key="c.id" class="pn-check">
               <input type="checkbox" :checked="seat.capabilities.includes(c.id)" @change="toggle(seat, c.id)" />{{ c.label }}
             </label>
+            <PButton class="rm" size="sm" variant="ghost" icon="close" :disabled="panel.length <= 1" @click="remove(i)">Remove seat</PButton>
           </div>
         </div>
-        <PButton size="sm" variant="ghost" icon="close" :disabled="panel.length <= 1" @click="remove(i)">Remove seat</PButton>
       </template>
     </div>
-    <PButton v-if="editing" icon="plus" size="sm" @click="add">Add seat</PButton>
+    </div>
+    <PButton v-if="editing" class="add" icon="plus" @click="add">Add seat</PButton>
     <p v-if="casting && !editing" class="pn-faint foot">
       Cast from lineup <span class="pn-mono">{{ casting.lineup }}</span>. {{ casting.panelFamilies.length }} model
       {{ casting.panelFamilies.length === 1 ? 'family' : 'families' }} ({{ casting.panelFamilies.join(', ') }}); the program asks for at least {{ casting.minModelFamilies }}.
@@ -90,39 +91,48 @@ function remove(i: number): void {
 .panel {
   display: flex;
   flex-direction: column;
+  gap: var(--pn-space-3);
+  padding-top: var(--pn-space-3);
+}
+
+/* Reading: the seats as one card, a row a seat. Editing: a card a seat. */
+.seats {
+  display: flex;
+  flex-direction: column;
+}
+
+.seats:not(.pn-card) {
+  gap: var(--pn-space-3);
 }
 
 .seat {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--pn-border);
+  padding: 12px var(--pn-space-4);
   font-size: var(--pn-text-sm);
 }
 
-.seat.edit {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+.seat:not(.edit) + .seat {
+  border-top: 1px solid var(--pn-border);
 }
 
-.swatch {
-  width: 10px;
-  height: 10px;
+.seat.edit {
+  display: block;
+  padding: var(--pn-space-4);
 }
 
 .who,
 .model {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-.who b {
-  font-size: var(--pn-text-md);
-  font-weight: 600;
+.who .pn-faint {
+  padding-left: 14px;
 }
 
 .model .pn-mono {
@@ -134,7 +144,7 @@ function remove(i: number): void {
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .f {
@@ -151,7 +161,16 @@ function remove(i: number): void {
 .caps {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.rm {
+  margin-left: auto;
+}
+
+.add {
+  align-self: flex-start;
 }
 
 .warn {
@@ -159,26 +178,27 @@ function remove(i: number): void {
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  margin-bottom: 8px;
-  border: 1px solid var(--pn-warn);
+  border-radius: var(--pn-radius);
   background: var(--pn-warn-soft);
-  color: var(--pn-warn);
   font-size: var(--pn-text-sm);
+  line-height: 1.45;
 }
 
 .foot {
-  margin-top: 10px;
   font-size: var(--pn-text-sm);
 }
-.pn-mono { font-size: var(--pn-text-xs); }
+
+.pn-mono {
+  font-size: var(--pn-text-xs);
+}
 
 @media (max-width: 700px) {
   .seat {
-    grid-template-columns: 10px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .model {
-    grid-column: 2 / -1;
+    grid-column: 1 / -1;
     grid-row: 2;
   }
 

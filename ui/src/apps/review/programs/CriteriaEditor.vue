@@ -85,10 +85,10 @@ function remove(i: number): void {
             <input :value="c.scale.labels.join(', ')" class="pn-input" placeholder="Reject, Weak reject, Borderline, Accept, Strong accept" @change="setLabels(c, ($event.target as HTMLInputElement).value)" />
           </label>
         </div>
-        <PButton size="sm" variant="ghost" icon="close" :disabled="criteria.length <= 1" @click="remove(i)">Remove criterion</PButton>
+        <PButton class="rm" size="sm" variant="ghost" icon="close" :disabled="criteria.length <= 1" @click="remove(i)">Remove criterion</PButton>
       </template>
     </article>
-    <PButton v-if="editing" icon="plus" size="sm" @click="add">Add criterion</PButton>
+    <PButton v-if="editing" icon="plus" @click="add">Add criterion</PButton>
   </div>
 </template>
 
@@ -184,5 +184,9 @@ h3 {
   .wide {
     grid-column: 1 / -1;
   }
+}
+
+.rm {
+  align-self: flex-end;
 }
 </style>
