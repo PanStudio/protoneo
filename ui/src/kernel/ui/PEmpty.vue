@@ -64,7 +64,9 @@ withDefaults(
   display: flex;
   align-items: center;
   gap: var(--pn-space-2);
-  font-weight: 550;
+  font-family: var(--pn-font-display);
+  font-size: calc(var(--pn-text-md) * 1.08);
+  font-weight: 560;
   color: var(--pn-text);
 }
 

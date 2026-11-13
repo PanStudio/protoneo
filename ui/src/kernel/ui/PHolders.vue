@@ -39,21 +39,22 @@ const said = computed(() => held.value.map((g) => `${g.n} ${g.label}`).join(', '
   gap: var(--pn-space-3);
 }
 
+/* A stroke, not a slab: who holds the work is drawn as one ruled line. */
 .hold {
   display: flex;
   gap: 3px;
-  height: 14px;
+  height: 8px;
 }
 
 .hold.empty {
-  border-radius: 3px;
+  border-radius: 2px;
   box-shadow: inset 0 0 0 1px var(--pn-border-strong);
 }
 
 .seg {
   flex-basis: 0;
   min-width: 8px;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 
 .legend > .yours > .key,
@@ -101,7 +102,9 @@ const said = computed(() => held.value.map((g) => `${g.n} ${g.label}`).join(', '
 
 .legend b {
   color: var(--pn-text);
-  font-weight: 650;
+  font-family: var(--pn-font-display);
+  font-size: var(--pn-text-md);
+  font-weight: 600;
 }
 
 .legend > .yours > b {
