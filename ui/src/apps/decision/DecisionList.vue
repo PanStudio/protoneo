@@ -39,6 +39,7 @@ const LANES: { id: DecisionLane; label: string; tone: TallyItem['tone'] }[] = [
 ]
 const lane = (r: RunInfo) => decisionLane(r, store.choiceOf(r.runId))
 const ask = decisionAsk
+const words = (r: RunInfo) => runWords(r.status, r.error, r.stopReason)
 
 const show = computed(() => (typeof route.query.show === 'string' && LANES.some((l) => l.id === route.query.show) ? (route.query.show as DecisionLane) : null))
 const shown = computed(() => (show.value ? store.runs.filter((r) => lane(r) === show.value) : store.runs))
@@ -125,8 +126,8 @@ function facts(r: RunInfo): string[] {
               />
               <PStatus v-else-if="lane(r) === 'decided'" status="completed" :label="decisionChosen(r, store.choiceOf(r.runId))" />
               <template v-else>
-                <PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
-                <span v-if="runWords(r.status, r.error, r.stopReason).sentence" class="why">{{ runWords(r.status, r.error, r.stopReason).sentence }}</span>
+                <PStatus :status="r.status" :label="words(r).sentence ? 'Stopped' : words(r).label" />
+                <span v-if="words(r).sentence" class="why">{{ words(r).sentence }}</span>
               </template>
             </div>
             <PButton size="sm" :variant="lane(r) === 'yours' ? 'secondary' : 'ghost'" :to="to(r)">
