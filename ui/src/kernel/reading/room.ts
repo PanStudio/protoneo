@@ -126,6 +126,12 @@ export interface GroupCounts {
   appLabel: string
 }
 
+/** Where a span sits, as a note's card names it: "p. 6", or "s:042" for a source without pages. */
+export function spanPlace(span: Pick<Span, 'seq' | 'locator'> | undefined): string | null {
+  if (!span) return null
+  return span.locator.page === null ? `s:${String(span.seq).padStart(3, '0')}` : `p. ${span.locator.page}`
+}
+
 /**
  * The room's views in three kinds of work, in their materials: the source's own
  * tools, the app's machines, your notes. Counts say what waits in a view; an

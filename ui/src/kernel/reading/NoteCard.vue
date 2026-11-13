@@ -129,13 +129,17 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
   align-items: center;
   gap: 2px;
   margin: -4px -4px -4px auto;
+}
+
+/* The icons stay quiet until the card is in hand; a word keeps its full contrast. */
+.acts .tool {
   opacity: 0.6;
   transition: opacity var(--pn-dur-1) var(--pn-ease);
 }
 
-.card:hover .acts,
-.card:focus-within .acts,
-.card.active .acts {
+.card:hover .tool,
+.card:focus-within .tool,
+.card.active .tool {
   opacity: 1;
 }
 
@@ -208,7 +212,7 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
 }
 
 @media (pointer: coarse) {
-  .acts {
+  .acts .tool {
     opacity: 1;
   }
 }
