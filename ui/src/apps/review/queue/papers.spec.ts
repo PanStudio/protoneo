@@ -3,7 +3,7 @@ import { toRunInfo, toSnapshot } from '../../../kernel/run/adapters'
 import { toJob } from '../api'
 import { toWorksheet } from '../worksheet/api'
 import { spreadText, type QueueItem } from './format'
-import { mergePapers, ownership, paperAction, paperStatus, scoreSummary, stageSummary, withPaperDetails, type PaperDetails } from './papers'
+import { mergePapers, ownership, paperAction, paperGlance, paperStatus, scoreSummary, stageSummary, withPaperDetails, type PaperDetails } from './papers'
 
 const job = (id: string, submission: string, created: string, status = 'completed') => toJob({
   job_id: id, submission_id: submission, program_id: 'p', run_id: `run_${id}`,
@@ -91,6 +91,16 @@ describe('Papers records', () => {
     expect(summary.values).toEqual([{ who: 'Technical', value: 4, series: 1 }])
     expect(summary.available).toBe(true)
     expect(scoreSummary(item).available).toBe(false)
+  })
+
+  it('glances at a paper: the panel reading and a real split, else the stage, and when it moved', () => {
+    const now = new Date('2026-03-10T12:00:00')
+    const base = { ...mergePapers([], [job('j', 's', '')])[0]!, updated_at: '2026-03-09T09:00:00' }
+    const reading = { criterion_id: 'm', title: 'Merit', value: 3, label: null, spread: 2, decided: false, scale_min: 1, scale_max: 5 }
+    expect(paperGlance({ ...base, decisions: [reading] }, now)).toBe('Panel leans 3 of 5 for Merit, seats 2 points apart · moved yesterday')
+    expect(paperGlance({ ...base, decisions: [{ ...reading, spread: 1, decided: true, label: '4. Accept: sound work' }] }, now)).toBe('Panel settled on 4. Accept for Merit · moved yesterday')
+    expect(paperGlance({ ...base, stage: 'panel', decisions: [] }, now)).toBe('Panel in progress · moved yesterday')
+    expect(paperGlance({ ...base, stage: 'failed', error: 'Out of memory', updated_at: '' }, now)).toBe('Stopped: Out of memory')
   })
 
   it('does not present a max-minus-min spread as a plus-or-minus interval', () => {

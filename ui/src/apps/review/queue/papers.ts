@@ -1,7 +1,8 @@
 import type { LedgerSnapshot, RunInfo } from '../../../kernel/run/adapters'
 import type { Job } from '../api'
 import type { Worksheet } from '../worksheet/api'
-import { stageStatus, type QueueItem, type Stage } from './format'
+import { formatWhen } from '../../../kernel/ui/status'
+import { contested, headline, spreadText, stageStatus, type QueueItem, type Stage } from './format'
 
 export interface PaperRow extends QueueItem {
   packet: boolean
@@ -145,4 +146,20 @@ export function paperGroup(item: PaperRow): PaperGroup {
   if (item.stage === 'failed') return 'stopped'
   if (item.stage === 'exported' || (item.author && item.stage === 'your_review')) return 'done'
   return 'panel'
+}
+
+/** One line on where a paper stands, for a ledger row's glance: the panel's
+ *  headline reading (or the stage, before there is one), a split worth seeing,
+ *  and when the paper last moved. */
+export function paperGlance(item: PaperRow, now: Date = new Date()): string {
+  const d = headline(item)
+  let lead: string
+  if (item.stage === 'failed') lead = item.error ? `Stopped: ${item.error}` : 'Stopped'
+  else if (d && d.value !== null && d.value !== undefined) {
+    // A venue's scale label runs on after a colon ("2. Weak reject: I have concerns..."); its name is enough here.
+    const reading = d.label?.split(':')[0]?.trim() || (typeof d.value === 'number' && d.scale_max !== null ? `${d.value} of ${d.scale_max}` : String(d.value))
+    lead = `Panel ${d.decided ? 'settled on' : 'leans'} ${reading} for ${d.title}${contested(d) ? `, seats ${spreadText(d)} apart` : ''}`
+  } else lead = stageSummary(item).split(' · ').pop()!
+  const when = formatWhen(item.updated_at, now).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())
+  return when ? `${lead} · moved ${when}` : lead
 }

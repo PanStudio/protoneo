@@ -1,12 +1,14 @@
 <script setup lang="ts">
-// The queue as a contents page: each paper's own title in the paper's serif,
-// then where it stands, what the panel scored, how much of the form is yours,
-// and the one next action.
+// The queue as a ledger: each entry numbered in the margin, the paper's own
+// title in the paper's serif, then where it stands, what the panel scored, how
+// much of the form is yours, and the one next action. Columns share a first
+// baseline. A row under the pointer or focus glances at the paper's state in
+// the line under its title, in place, so nothing moves.
 import { useRouter } from 'vue-router'
 import PScoreStrip from '../../../kernel/ui/PScoreStrip.vue'
 import PVirtualList from '../../../kernel/ui/PVirtualList.vue'
 import type { QueueItem } from './format'
-import { ownership, scoreSummary, stageSummary, type PaperDetails, type PaperRow } from './papers'
+import { ownership, paperGlance, scoreSummary, stageSummary, type PaperDetails, type PaperRow } from './papers'
 import QueueAction from './QueueAction.vue'
 import StageMeter from './StageMeter.vue'
 
@@ -15,6 +17,7 @@ defineEmits<{ start: [item: QueueItem]; retry: [item: QueueItem] }>()
 
 const LIVE = ['panel', 'debate', 'drafting', 'preparing']
 const pct = (yours: number, total: number) => `${total ? Math.round((yours / total) * 100) : 0}%`
+const folio = (index: number) => String(index + 1).padStart(2, '0')
 const router = useRouter()
 const href = (item: PaperRow) => (item.job_id ? `/review/jobs/${item.job_id}` : `/review/submissions/${item.submission_id}`)
 // The whole row opens the paper; its own links and buttons keep their jobs.
@@ -35,13 +38,19 @@ function open(event: MouseEvent, item: PaperRow): void {
     :key-of="(item) => item.submission_id"
   >
     <template #head>
-      <tr><th>Paper</th><th>Stage</th><th>Panel scores</th><th>Open cruxes</th><th>Your review</th><th><span class="pn-sr-only">Next action</span></th></tr>
+      <tr><th>Paper</th><th>Stage</th><th>Panel scores</th><th class="num">Open cruxes</th><th>Your review</th><th><span class="pn-sr-only">Next action</span></th></tr>
     </template>
-    <template #default="{ item }">
-      <tr :class="['is-open-row', { waiting: item.needs_you }]" @click="open($event, item)">
+    <template #default="{ item, index }">
+      <tr :class="['is-open-row', 'entry', { waiting: item.needs_you }]" @click="open($event, item)">
         <td data-label="Paper" class="paper">
-          <RouterLink class="title pn-source-title" :to="href(item)">{{ item.title || item.packet_key }}</RouterLink>
-          <span class="detail pn-faint"><span class="pn-mono">{{ item.program_id }}</span><template v-if="item.track"> · {{ item.track }}</template></span>
+          <div class="head">
+            <span class="no" aria-hidden="true">{{ folio(index) }}</span>
+            <RouterLink class="title pn-source-title" :to="href(item)">{{ item.title || item.packet_key }}</RouterLink>
+            <span class="sub">
+              <span class="where pn-faint"><span class="pn-mono">{{ item.program_id }}</span><template v-if="item.track"> · {{ item.track }}</template></span>
+              <span class="glance">{{ paperGlance(item) }}</span>
+            </span>
+          </div>
           <span v-if="item.error" class="error detail">{{ item.error }}</span>
           <span v-if="item.job_id && errors[item.job_id]" class="error detail" role="status">Record details unavailable: {{ errors[item.job_id] }}</span>
         </td>
@@ -64,7 +73,7 @@ function open(event: MouseEvent, item: PaperRow): void {
           />
           <span v-else class="pn-faint none">{{ item.job_id && !details[item.job_id] && !errors[item.job_id] ? 'Loading scores…' : 'No numeric scores' }}</span>
         </td>
-        <td data-label="Open cruxes">
+        <td data-label="Open cruxes" class="num">
           <template v-if="item.job_id && details[item.job_id]">
             <span v-if="details[item.job_id]!.state.cruxes.length" class="crux"><span class="diamond" aria-hidden="true" />{{ details[item.job_id]!.state.cruxes.length }} open</span>
             <span v-else class="pn-faint none">None</span>
@@ -90,33 +99,68 @@ function open(event: MouseEvent, item: PaperRow): void {
 <style scoped>
 .queue :deep(.papers) { table-layout: fixed; width: calc(100% + 2 * var(--pn-space-3)); margin-inline: calc(-1 * var(--pn-space-3)); }
 .queue :deep(.papers tbody tr) { cursor: pointer; }
-.queue :deep(.papers th:first-child) { width: 40%; }
-.queue :deep(.papers th:nth-child(2)) { width: 13%; }
+/* The paper takes what the readings leave; the action keeps room for its longest label. */
+.queue :deep(.papers th:nth-child(2)) { width: 14%; }
 .queue :deep(.papers th:nth-child(3)) { width: 12%; }
 .queue :deep(.papers th:nth-child(4)) { width: 9%; }
-.queue :deep(.papers th:nth-child(5)) { width: 11%; }
-.queue :deep(.papers td) { padding-block: var(--pn-row-y); vertical-align: top; }
+.queue :deep(.papers th:nth-child(5)) { width: 12%; }
+.queue :deep(.papers th:nth-child(6)) { width: calc(11.5rem * var(--pn-scale)); }
+.queue :deep(.papers th.num), .queue :deep(.papers td.num) { text-align: right; }
+/* A ledger line: tighter than a card list, every column on the title's first baseline. */
+.queue :deep(.papers td) { padding-block: calc(var(--pn-row-y) * 0.72); vertical-align: baseline; }
 .queue :deep(.papers tbody tr) { transition: background var(--pn-dur-1) var(--pn-ease); }
 
 .paper { overflow-wrap: anywhere; padding-right: var(--pn-space-5); }
-.title { display: block; color: var(--pn-text); font-size: var(--pn-row-title); line-height: 1.22; letter-spacing: -0.006em; text-wrap: pretty; }
+/* The entry number hangs in the margin; the title and its line set beside it. */
+.head { display: grid; grid-template-columns: 2.4ch minmax(0, 1fr); column-gap: 10px; align-items: baseline; }
+.no { color: var(--pn-text-faint); font: 400 11px / 1 var(--pn-font-mono); font-variant-numeric: tabular-nums; transition: color var(--pn-dur-1) var(--pn-ease); }
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--pn-text);
+  font-size: min(var(--pn-row-title), calc(var(--pn-text-md) * 1.14));
+  line-height: 1.24;
+  letter-spacing: -0.004em;
+  text-wrap: pretty;
+}
 .title:hover { text-decoration: none; color: var(--pn-ink); }
-.detail { display: block; margin-top: 7px; font-size: 12.5px; }
-.detail .pn-mono { font-size: 12px; }
+/* Where it came from, and on a glance, where it stands: two lines in one place. */
+.sub { grid-column: 2; display: grid; margin-top: 5px; font-size: 12.5px; line-height: 1.35; }
+.where, .glance {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: opacity var(--pn-dur-2) var(--pn-ease), transform var(--pn-dur-2) var(--pn-ease-out);
+}
+.where .pn-mono { font-size: 12px; }
+.glance { opacity: 0; transform: translateY(4px); color: var(--pn-text-muted); }
+.entry:is(:hover, :focus-within) .where { opacity: 0; transform: translateY(-4px); }
+.entry:is(:hover, :focus-within) .glance { opacity: 1; transform: none; }
+.entry:is(:hover, :focus-within) .no { color: var(--pn-ink); }
+@media (hover: none) {
+  .glance { grid-area: 2 / 1; margin-top: 2px; opacity: 1; transform: none; }
+  .entry:is(:hover, :focus-within) .where { opacity: 1; transform: none; }
+}
+.detail { display: block; grid-column: 2; margin-top: 7px; font-size: 12.5px; }
 .none { font-size: var(--pn-text-sm); }
 .error { color: var(--pn-danger); }
 
-.crux { display: inline-flex; align-items: center; gap: 7px; font-size: var(--pn-text-sm); font-weight: 550; color: var(--pn-text); white-space: nowrap; }
-.diamond { width: 7px; height: 7px; background: var(--pn-signal); transform: rotate(45deg); }
+.crux { display: inline-flex; align-items: baseline; gap: 7px; font-size: var(--pn-text-sm); font-weight: 550; font-variant-numeric: tabular-nums; color: var(--pn-text); white-space: nowrap; }
+.diamond { align-self: center; width: 7px; height: 7px; background: var(--pn-signal); transform: rotate(45deg); }
 
 /* Ownership as ink: the solid run is yours, the hatched rest is still the panel's draft. */
 .own { display: flex; flex-direction: column; gap: 7px; max-width: 132px; }
-.own-words { font-size: var(--pn-text-sm); color: var(--pn-text-muted); white-space: nowrap; }
+.own-words { font-size: var(--pn-text-sm); color: var(--pn-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .own-words b { font-weight: 550; color: var(--pn-text); }
 .own-bar { display: block; height: 4px; border-radius: 1px; background: var(--pn-hatch); background-size: 7.07px 7.07px; overflow: hidden; }
 .own-bar span { display: block; height: 100%; background: var(--pn-own-you); }
 
 .act { text-align: right; white-space: nowrap; }
+.queue :deep(.papers td.act) { vertical-align: middle; }
 
 /* A narrow sheet (tablet, or a laptop with the sidebar open): the title takes its own line and the
    five readings sit under it, each named, so the serif title never wraps a word a line. */
@@ -145,6 +189,7 @@ function open(event: MouseEvent, item: PaperRow): void {
       font-weight: 550;
       color: var(--pn-text-faint);
     }
+    .queue :deep(.papers td.num) { text-align: left; }
     .paper { padding-right: 0; }
     .act { align-self: center; }
   }
@@ -156,6 +201,7 @@ function open(event: MouseEvent, item: PaperRow): void {
   .queue :deep(.papers td) { padding: 0; }
   .queue :deep(.papers td.paper), .queue :deep(.papers td.act), .queue :deep(.papers .spacer td) { grid-column: 1 / -1; }
   .queue :deep(.papers td.act::before), .queue :deep(.papers td.paper::before) { display: none; }
+  .queue :deep(.papers td.num) { text-align: left; }
   .act { text-align: left; }
   .own, .none { max-width: none; }
 }

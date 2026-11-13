@@ -275,8 +275,27 @@ onBeforeUnmount(() => {
 .queue-body { display: flex; flex-direction: column; gap: var(--pn-rhythm); }
 .queue-body > .tally { margin-bottom: calc(var(--pn-rhythm) * -0.4); }
 .ready { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border-radius: var(--pn-radius); background: var(--pn-surface-muted); font-size: var(--pn-text-sm); }
-.group .pn-eyebrow { align-items: baseline; margin-bottom: var(--pn-space-2); color: var(--pn-text); font: 560 var(--pn-text-lg) / 1.2 var(--pn-font-display); letter-spacing: -0.014em; }
-.group .pn-eyebrow .pn-num { margin-left: 6px; color: var(--pn-text-faint); font: 400 12px / 1 var(--pn-font-mono); letter-spacing: 0; }
+/* A section of the ledger: its name and its column heads stay together under
+   the drive bar while its entries scroll past, and give way to the next section's. */
+.group { --ledger-head: calc(48px * var(--pn-scale)); }
+.group .pn-eyebrow {
+  position: sticky;
+  top: var(--pn-above, 0px);
+  z-index: 2;
+  align-items: baseline;
+  height: var(--ledger-head);
+  margin: 0 calc(-1 * var(--pn-space-3));
+  padding-inline: var(--pn-space-3);
+  padding-top: calc(var(--ledger-head) - 1.2 * var(--pn-text-lg) - 8px);
+  background: var(--pn-grain) var(--pn-bg);
+  color: var(--pn-text);
+  font: 560 var(--pn-text-lg) / 1.2 var(--pn-font-display);
+  letter-spacing: -0.014em;
+}
+.group .pn-eyebrow::after { align-self: center; }
+.group .pn-eyebrow .pn-num { margin-left: -4px; color: var(--pn-text-faint); font: 400 12px / 1 var(--pn-font-mono); letter-spacing: 0; }
+.group :deep(.papers thead th) { top: calc(var(--pn-above, 0px) + var(--ledger-head)); }
+.group :deep(.pn-virtual-scroller .papers thead th) { top: 0; }
 .folder-tools { margin-top: var(--pn-rhythm); padding-top: var(--pn-space-4); border-top: 1px solid var(--pn-border); font-size: var(--pn-text-sm); color: var(--pn-text-muted); }
 .folder-tools summary { cursor: pointer; width: fit-content; }
 .folder-tools summary:hover { color: var(--pn-text); }
