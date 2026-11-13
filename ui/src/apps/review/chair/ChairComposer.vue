@@ -1,16 +1,21 @@
 <script setup lang="ts">
-// The chair's word on a passage or a claim. While the run is live it records an
+// The chair's word on a passage or a claim: you steering the panel. What it is
+// and who it goes to sit above your words, which you write in the steering
+// field, on your ground with an ink rule. While the run is live it records an
 // intervention and shows the kernel's check of the quote. After the run only a
-// question works, through the interview, because a finished run does not reopen.
+// question works, through the interview, because a finished run does not
+// reopen; the panelist's reply comes back as an exchange, in pencil.
 // No layout assumptions: the embedding page decides the width.
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import PCite from '../../../kernel/record/PCite.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import type { InterviewAnswer, LedgerEntry, PassageCitation } from '../../../kernel/run/adapters'
-import { roster } from '../../../kernel/run/display'
+import { modelWhere, roster } from '../../../kernel/run/display'
 import type { RunStore } from '../../../kernel/stores/run'
 import PButton from '../../../kernel/ui/PButton.vue'
+import PExchange from '../../../kernel/ui/PExchange.vue'
+import PSteer from '../../../kernel/ui/PSteer.vue'
 import { askableSeats, chairSeat, clipQuote, MAX_QUOTE, panelSeats } from './model'
 
 type Kind = 'question' | 'challenge' | 'note' | 'answer'
@@ -93,6 +98,8 @@ const missing = computed(() => {
 })
 const canSend = computed(() => !sending.value && !missing.value && text.value.trim().length > 0)
 const sendLabel = computed(() => (finished.value ? 'Ask' : { question: 'Send question', challenge: 'Send challenge', note: 'Send note', answer: 'Send answer' }[choice.value]))
+const steerLabel = computed(() => (finished.value ? 'Your question to a panelist' : { question: 'Your question', challenge: 'Your challenge', note: 'Your note', answer: 'Your answer' }[choice.value]))
+const tried = ref(false)
 const placeholder = computed(() => (finished.value ? 'What you want to ask' : { question: 'What you want to ask', challenge: 'Why this claim does not hold', note: 'What the panel should read', answer: 'Your answer' }[choice.value]))
 
 function preview(s: string, n = 180): string {
@@ -134,6 +141,7 @@ async function intervene(): Promise<void> {
 }
 
 async function submit(): Promise<void> {
+  tried.value = true
   if (!canSend.value) return
   sending.value = true
   failure.value = null
@@ -141,6 +149,7 @@ async function submit(): Promise<void> {
   answer.value = null
   try {
     await (finished.value ? ask() : intervene())
+    tried.value = false
   } catch (cause) {
     failure.value = describe(cause)
   } finally {
@@ -163,7 +172,7 @@ async function submit(): Promise<void> {
         </figcaption>
       </figure>
 
-      <div v-if="target && !answering" class="target">
+      <div v-if="target && !answering" class="target pn-pencil">
         <span class="pn-label">{{ choice === 'challenge' ? 'Challenging' : 'About' }}</span>
         <p><b class="pn-who" :style="{ '--who': people.color(target.speaker) }">{{ people.short(target.speaker) }}</b> {{ preview(target.text) }}</p>
       </div>
@@ -193,8 +202,12 @@ async function submit(): Promise<void> {
         </fieldset>
       </template>
 
-      <textarea v-model="text" class="pn-input" rows="3" :aria-label="placeholder" :placeholder="placeholder" :disabled="sending" @keydown.ctrl.enter="submit" @keydown.meta.enter="submit" />
-      <p v-if="missing" class="hint">{{ missing }}</p>
+      <PSteer v-model="text" :label="steerLabel" :placeholder="placeholder" :disabled="sending" :send-label="sendLabel" :rows="3" @send="submit">
+        <template #extra>
+          <PButton size="sm" variant="ghost" @click="emit('cancel')">Close</PButton>
+        </template>
+      </PSteer>
+      <p v-if="missing" class="hint" :role="tried ? 'alert' : undefined">{{ missing }}</p>
     </template>
 
     <div v-if="failure" class="bad" role="alert">
@@ -202,23 +215,35 @@ async function submit(): Promise<void> {
       <ul v-if="failure.details.length"><li v-for="(d, i) in failure.details" :key="i">{{ d }}</li></ul>
     </div>
 
-    <div v-if="recorded" class="verdict" role="status">
+    <p v-if="recorded" class="verdict" role="status">
+      <span class="pn-sign pn-sign--ink" aria-hidden="true" />
+      <b>Yours, in the record.</b>
       <VerifyMark :status="recorded.verification" />
       <span v-if="recorded.verification === 'unverified' || recorded.verification === 'partially_verified'">The quote did not match the source, so your item stays flagged.</span>
       <span>{{ recordedTiming }}</span>
-    </div>
+    </p>
 
-    <article v-if="answer && !(threaded && answer.status === 'accepted')" class="answer pn-own--panel" aria-live="polite">
-      <span class="pn-label pn-who" :style="{ '--who': people.color(answer.participantId) }">{{ people.label(answer.participantId) }}</span>
-      <p v-if="answer.status !== 'accepted'" class="bad">{{ answer.error ?? (answer.violations.join('; ') || 'The panelist could not answer.') }}</p>
+    <PExchange
+      v-if="answer && !(threaded && answer.status === 'accepted')"
+      kind="Answer"
+      :who="people.label(answer.participantId)"
+      :model="answer.modelServed"
+      :where="modelWhere(answer.modelServed)"
+      :state="answer.status !== 'accepted' ? 'error' : 'idle'"
+      :error="answer.status !== 'accepted' ? (answer.error ?? (answer.violations.join('; ') || 'The panelist could not answer.')) : null"
+      :statuses="answer.citations.length ? answer.citations.map((c) => c.status) : null"
+      :lines="10"
+      aria-live="polite"
+    >
       <p v-if="answer.text" class="pn-read">{{ answer.text }}</p>
-      <ul v-if="answer.citations.length" class="cites">
-        <li v-for="(c, i) in answer.citations" :key="i"><PCite :quote="c.quote" :status="c.status" /></li>
-      </ul>
-    </article>
+      <template v-if="answer.citations.length" #quotes>
+        <ul class="cites">
+          <li v-for="(c, i) in answer.citations" :key="i"><PCite :quote="c.quote" :status="c.status" /></li>
+        </ul>
+      </template>
+    </PExchange>
 
-    <div class="actions">
-      <PButton v-if="!noSeat" type="submit" variant="primary" :loading="sending" :disabled="!canSend">{{ sendLabel }}</PButton>
+    <div v-if="noSeat" class="actions">
       <PButton variant="ghost" @click="emit('cancel')">Close</PButton>
     </div>
   </form>
@@ -256,6 +281,11 @@ figcaption {
   margin-top: 4px;
   color: var(--pn-text-faint);
   font-size: var(--pn-text-xs);
+}
+
+.target {
+  padding-block: 8px;
+  padding-right: 12px;
 }
 
 .target p {
@@ -298,11 +328,6 @@ figcaption {
   margin: 0;
 }
 
-.composer textarea {
-  min-height: 84px;
-  font-size: var(--pn-text-sm);
-}
-
 .bad {
   padding: 8px 12px;
   border-radius: var(--pn-radius);
@@ -324,13 +349,11 @@ figcaption {
   color: var(--pn-text-muted);
 }
 
-.answer {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.verdict b {
+  color: var(--pn-ink);
 }
 
-.answer .pn-read {
+.pn-read {
   font-size: var(--pn-text-md);
   line-height: 1.5;
   overflow-wrap: anywhere;

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// The report as a document: toolbar, decisions, disagreement, written
-// sections, anchored comments and provenance. Editing turns sections and
-// decisions into fields; saving makes a new revision whose edited fields
-// later builds keep (rule 9).
+// The report as a document (spec 09): a masthead that says whose words these
+// are, a contents list, the panel's forecast and where it split, the written
+// sections as numbered pages, the comments on passages and the provenance.
+// The panel's writer drafts it in pencil; editing turns sections and decisions
+// into fields, and saving makes a new revision whose edited fields later
+// builds keep (rule 9), set in ink.
 import { computed, reactive, ref } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import { buildEdit, isSectionProtected } from '../../../kernel/report/edit'
@@ -10,6 +12,7 @@ import type { ExportFormat, ReportStore } from '../../../kernel/stores/report'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PMenu from '../../../kernel/ui/PMenu.vue'
+import PProvenance from '../../../kernel/ui/PProvenance.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
 import type { GridRow } from '../../../kernel/record/grid'
 import { formatWhen } from '../../../kernel/ui/status'
@@ -68,18 +71,41 @@ async function save(): Promise<void> {
   }
 }
 
+const yours = computed(() => !!report.value.editedBy || report.value.status === 'edited' || report.value.protectedFields.length > 0)
+const writing = computed(() => !['completed', 'edited'].includes(report.value.status))
+const models = computed(() => props.provenance.models)
+// The contents: the forecast and the split lead, then the numbered sections, then the comments.
+const contents = computed(() => [
+  ...(props.rows.length ? [{ id: 'rep-decision', title: 'Decision forecast', n: null }] : []),
+  ...(props.cruxes.length ? [{ id: 'rep-split', title: 'Where the panel split', n: null }] : []),
+  ...report.value.sections.map((s, i) => ({ id: `sec-${s.sectionId}`, title: s.title, n: i + 1 })),
+  ...(props.weaknesses.length || props.strengths.length ? [{ id: 'rep-comments', title: 'Comments on passages', n: null }] : []),
+])
+const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+function go(id: string): void {
+  document.getElementById(id)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+}
+
 defineExpose({ startEdit })
 </script>
 
 <template>
-  <article class="doc">
-    <div class="bar">
-      <span class="state" :title="`Revision ${report.revision}`">
-        <PStatus v-if="report.editedBy || report.status === 'edited'" status="completed" label="Edited by a person" />
-        <PStatus v-else-if="report.status === 'completed'" status="completed" label="Written by the panel's writer" />
-        <PStatus v-else :status="report.status" />
-        <span class="pn-faint">{{ formatWhen(report.createdAt) }}</span>
-      </span>
+  <article :class="['doc', { editing }]">
+    <header class="mast">
+      <div class="who">
+        <span class="pn-label">The report<template v-if="report.revision > 1">, revision {{ report.revision }}</template></span>
+        <p v-if="yours" class="ink">
+          <span class="pn-sign pn-sign--ink" aria-hidden="true" />Edited by you<span class="from">on the panel's draft, {{ formatWhen(report.createdAt) }}</span>
+        </p>
+        <PProvenance
+          v-else
+          who="Written by the panel's writer"
+          :model="models.length === 1 ? models[0] : null"
+          :cost="models.length > 1 ? `${models.length} models` : null"
+          :when="formatWhen(report.createdAt)"
+        />
+        <PStatus v-if="writing" :status="report.status" />
+      </div>
       <span class="acts">
         <template v-if="!editing">
           <PButton size="sm" icon="edit" @click="startEdit">Edit</PButton>
@@ -92,16 +118,26 @@ defineExpose({ startEdit })
           <PButton size="sm" variant="primary" icon="check" :loading="store.saving" @click="save">Save edit</PButton>
         </template>
       </span>
-    </div>
-    <p v-if="editing" class="editing">Fields you change are kept when the report is rebuilt. Scores you override are marked as edited.</p>
+    </header>
+    <p v-if="editing" class="editing pn-yours"><span class="pn-sign pn-sign--ink" aria-hidden="true" />Fields you change become yours and are kept when the report is rebuilt. Scores you override are marked as edited.</p>
     <p v-if="saveError" class="err" role="alert">{{ saveError }}</p>
+
+    <nav v-if="contents.length > 2" class="toc" aria-labelledby="toc-h">
+      <h2 id="toc-h" class="pn-label">In this report</h2>
+      <ol>
+        <li v-for="c in contents" :key="c.id">
+          <a :href="`#${c.id}`" @click.prevent="go(c.id)"><span class="n">{{ c.n ?? '' }}</span>{{ c.title }}</a>
+        </li>
+      </ol>
+    </nav>
 
     <ReportDecisions :rows="rows" :participants="participants" :editing="editing" :drafts="structuredDrafts" @draft="(p, v) => (structuredDrafts[p] = v)" />
     <ReportCruxes :cruxes="cruxes" />
     <ReportSection
-      v-for="s in report.sections"
+      v-for="(s, i) in report.sections"
       :key="s.sectionId"
       :section="s"
+      :index="i + 1"
       :edited="isSectionProtected(s.sectionId, report.protectedFields)"
       :editing="editing"
       :draft="sectionDrafts[s.sectionId] ?? ''"
@@ -111,8 +147,8 @@ defineExpose({ startEdit })
     <ReportEvidence :weaknesses="weaknesses" :strengths="strengths" :active-span="activeSpan" />
 
     <footer class="prov">
-      <span class="pn-label">Provenance</span>
-      <p>AI-assisted and advisory. The panel's output does not decide anything; a person does.</p>
+      <h2 class="pn-label">Where this came from</h2>
+      <p>Written with machine help and advisory only. The panel's words decide nothing; a person does.</p>
       <p v-for="n in provenance.notes" :key="n">{{ n.replace(/`/g, '') }}</p>
       <p>
         Lineup <span class="pn-mono">{{ provenance.lineup ?? 'none' }}</span>. Models: <span class="pn-mono">{{ provenance.models.join(', ') }}</span>.
@@ -129,29 +165,48 @@ defineExpose({ startEdit })
 .doc {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-6);
-  padding: var(--pn-space-4) 40px 64px;
-  max-width: 900px;
+  gap: var(--pn-space-7);
+  padding: var(--pn-space-6) 48px 72px;
+  max-width: 880px;
   /* In the middle of its pane, so a wide screen has no dead band beside the paper. */
   margin-inline: auto;
 }
 
-.bar {
+/* The masthead: whose words, then the two acts. The writer's line is pencil until you edit. */
+.mast {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-end;
   flex-wrap: wrap;
-  font-size: var(--pn-text-sm);
-  margin-bottom: calc(var(--pn-space-3) * -1);
+  gap: var(--pn-space-3) var(--pn-space-4);
+  padding-bottom: var(--pn-space-4);
+  border-bottom: 1px solid var(--pn-border);
+  margin-bottom: calc(var(--pn-space-4) * -1);
 }
 
-.state {
+.who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ink {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 8px;
+  font-size: var(--pn-text-sm);
+  font-weight: 600;
+  color: var(--pn-ink);
 }
 
-/* The actions wrap as one group, so a phone shows the state, then Edit and Export side by side. */
+.from {
+  font-weight: 400;
+  color: var(--pn-text-muted);
+}
+
+/* The actions wrap as one group, so a phone shows the byline, then Edit and Export side by side. */
 .acts {
   display: inline-flex;
   align-items: center;
@@ -160,17 +215,58 @@ defineExpose({ startEdit })
 }
 
 .editing {
-  margin-bottom: calc(var(--pn-space-3) * -1);
-  padding: 8px 12px;
-  border-radius: var(--pn-radius);
-  background: var(--pn-surface-muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: calc(var(--pn-space-4) * -1);
+  padding: 10px 14px;
   font-size: var(--pn-text-sm);
-  color: var(--pn-text-muted);
 }
 
 .err {
   color: var(--pn-danger);
   font-size: var(--pn-text-sm);
+}
+
+.toc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+}
+
+.toc ol {
+  columns: 2 240px;
+  column-gap: var(--pn-space-6);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.toc li {
+  break-inside: avoid;
+}
+
+.toc a {
+  display: flex;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px dotted var(--pn-border);
+  font-family: var(--pn-font-read);
+  font-size: var(--pn-text-md);
+  line-height: 1.35;
+  color: var(--pn-text);
+  text-decoration: none;
+}
+
+.toc a:hover {
+  color: var(--pn-accent);
+}
+
+.toc .n {
+  flex: none;
+  width: 1.4em;
+  font: 500 var(--pn-text-sm) / 1.6 var(--pn-font-mono);
+  color: var(--pn-text-faint);
 }
 
 .prov {
@@ -190,7 +286,8 @@ defineExpose({ startEdit })
 
 @media (max-width: 700px) {
   .doc {
-    padding: 20px 20px 48px;
+    gap: var(--pn-space-6);
+    padding: 20px 18px 48px;
   }
 }
 </style>

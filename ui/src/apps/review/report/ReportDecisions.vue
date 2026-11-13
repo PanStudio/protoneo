@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// The decision forecast: the headline decision, then every criterion by
-// panelist. In edit mode a person can override a decided value; the override
-// becomes a protected field (rule 9).
+// The decision forecast: the headline decision as the panel's pencil slip,
+// then every criterion by panelist. In edit mode a person can override a
+// decided value; the override becomes a protected field (rule 9).
 import { computed } from 'vue'
 import DecisionGrid from '../../../kernel/record/DecisionGrid.vue'
 import type { GridRow } from '../../../kernel/record/grid'
 import { besideCell, fullLabel, labelBody, shortLabel } from '../../../kernel/record/label'
+import PProvenance from '../../../kernel/ui/PProvenance.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 
 const props = defineProps<{ rows: readonly GridRow[]; participants: readonly string[]; editing: boolean; drafts: Readonly<Record<string, unknown>> }>()
@@ -58,30 +59,33 @@ function onInput(row: GridRow, e: Event): void {
 </script>
 
 <template>
-  <section class="decisions pn-card" aria-labelledby="dec-h">
-    <div v-if="head" class="headline">
-      <span id="dec-h" class="pn-label">Decision forecast</span>
+  <section v-if="rows.length" id="rep-decision" class="decisions" aria-labelledby="dec-h">
+    <h2 id="dec-h">Decision forecast</h2>
+    <div v-if="head" class="forecast pn-pencil">
+      <PProvenance who="The panel" :cost="`${head.decision?.method || 'no method recorded'} of ${participants.length} seats`" />
       <div class="big">
         <PScoreCell :value="head.decision?.value ?? null" :min="head.min" :max="head.max" />
-        <h2 :class="{ long: headShort.length > 40 }" :title="headLabel">{{ headShort }}</h2>
+        <p :class="['verdict', { long: headShort.length > 40 }]" :title="headLabel">{{ headShort }}</p>
       </div>
       <p v-if="headBody" class="full">{{ headBody }}</p>
       <p class="sum">
-        {{ head.title }}<template v-if="typeof head.decision?.value === 'number'">, {{ head.decision.value }} of {{ head.max }}</template>,
-        {{ head.decision?.method || 'no method recorded' }} of {{ participants.length }} panelists. {{ agreement }}
+        {{ head.title }}<template v-if="typeof head.decision?.value === 'number'">, {{ head.decision.value }} of {{ head.max }}</template>.
+        {{ agreement }} A forecast, not a decision: a person decides.
       </p>
     </div>
-    <DecisionGrid :rows="rows" :participants="participants">
-      <template v-if="editing" #decision="{ row }">
-        <input
-          class="pn-input edit"
-          :value="draftOf(row)"
-          inputmode="decimal"
-          :aria-label="`Decision on ${row.title}`"
-          @input="onInput(row, $event)"
-        />
-      </template>
-    </DecisionGrid>
+    <div class="table">
+      <DecisionGrid :rows="rows" :participants="participants">
+        <template v-if="editing" #decision="{ row }">
+          <input
+            class="pn-input edit"
+            :value="draftOf(row)"
+            inputmode="decimal"
+            :aria-label="`Decision on ${row.title}`"
+            @input="onInput(row, $event)"
+          />
+        </template>
+      </DecisionGrid>
+    </div>
     <p class="note">Scores and decisions are copied from the ledger. The report writer does not produce numbers.</p>
   </section>
 </template>
@@ -90,21 +94,31 @@ function onInput(row: GridRow, e: Event): void {
 .decisions {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  gap: var(--pn-space-3);
+  scroll-margin-top: var(--pn-space-4);
 }
 
-.headline {
+h2 {
+  font-family: var(--pn-font-read);
+  font-size: var(--pn-text-xl);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+/* The forecast is the panel's: tracing paper with a hatched edge, never ink. */
+.forecast {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: var(--pn-space-4) var(--pn-space-4) 18px;
-  border-bottom: 1px solid var(--pn-border);
+  gap: 8px;
+  padding-block: var(--pn-space-4);
+  padding-right: var(--pn-space-4);
 }
 
 .big {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   margin: 2px 0;
 }
 
@@ -115,32 +129,41 @@ function onInput(row: GridRow, e: Event): void {
   font-weight: 600;
 }
 
-.big h2 {
-  font-size: var(--pn-text-xl);
+.verdict {
+  font-family: var(--pn-font-display);
+  font-size: var(--pn-text-2xl);
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.05;
   letter-spacing: -0.02em;
+  color: var(--pn-text);
 }
 
 /* A label with no short head reads as a sentence, not a headline. */
-.big h2.long {
+.verdict.long {
+  font-family: var(--pn-font-read);
   font-size: var(--pn-text-lg);
+  font-weight: 500;
   line-height: 1.35;
   letter-spacing: 0;
 }
 
 /* The venue's wording of the scale point: the form's words, not the paper's. */
 .full {
-  max-width: 68ch;
-  font-size: var(--pn-text-md);
+  max-width: 64ch;
+  font-family: var(--pn-font-read);
+  font-size: var(--pn-text-read);
   line-height: 1.5;
 }
 
 .sum {
-  max-width: 76ch;
+  max-width: 72ch;
   font-size: var(--pn-text-sm);
   line-height: 1.5;
   color: var(--pn-text-muted);
+}
+
+.table {
+  border-block: 1px solid var(--pn-border);
 }
 
 .edit {
@@ -150,9 +173,6 @@ function onInput(row: GridRow, e: Event): void {
 }
 
 .note {
-  padding: 10px var(--pn-space-4);
-  border-top: 1px solid var(--pn-border);
-  background: var(--pn-surface-muted);
   font-size: var(--pn-text-xs);
   color: var(--pn-text-faint);
 }

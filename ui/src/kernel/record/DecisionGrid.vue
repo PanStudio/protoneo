@@ -39,7 +39,7 @@ function label(row: GridRow): string | null {
           <th scope="row" class="crit">
             {{ r.title }}
             <span v-if="r.contested" class="flag open" title="The panel left this open">Open<template v-if="spreadWords(Object.values(r.values))"> · {{ spreadWords(Object.values(r.values)) }}</template></span>
-            <span v-if="r.edited" class="flag edited">Edited</span>
+            <span v-if="r.edited" class="flag edited">Edited by you</span>
           </th>
           <td v-for="p in participants" :key="p" class="cell">
             <PScoreCell :value="r.values[p] ?? null" :min="r.min" :max="r.max" :title="`${record?.roster.label(p) ?? p} on ${r.title}`" />
@@ -167,5 +167,20 @@ td.dec {
   height: 7px;
   rotate: 45deg;
   background: var(--pn-signal);
+}
+
+/* A decision a person overrode is theirs: ink, like every other human mark. */
+.flag.edited {
+  background: var(--pn-ink-ground);
+  color: var(--pn-ink);
+  font-weight: 600;
+}
+
+.flag.edited::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 1.5px;
+  background: var(--pn-ink);
 }
 </style>

@@ -49,7 +49,7 @@ const yours = computed(() => props.edited || props.editing)
         <RecordProse v-if="section.bodyMd" :text="section.bodyMd" />
       </template>
     </div>
-    <PGrounding v-if="quotes.length" class="notes" :statuses="quotes.map((c) => c.status)">
+    <PGrounding v-if="quotes.length" class="notes" open :statuses="quotes.map((c) => c.status)">
       <ol>
         <li v-for="(c, i) in quotes" :key="i" :class="{ active: activeSpan === c.spanId }">
           <PCite :quote="c.quote" :status="c.status" :citation="c" :lines="3" />

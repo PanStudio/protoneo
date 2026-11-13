@@ -68,13 +68,13 @@ const stand = computed(() => {
 
     <!-- A rating: blank until you set it, the panel's median a pencil tick. -->
     <div v-if="field.kind === 'choice'" :class="['rate', { wordy, crowded }]">
-      <PVerdict :model-value="chosen" :options="scale" label="Your answer" :suggested="suggested" suggested-by="Panel median" @update:model-value="choose" />
+      <PVerdict :model-value="chosen" :options="scale" label="Your answer" :suggested="suggested" suggested-by="The panel's median" @update:model-value="choose" />
       <p v-if="reading" class="reading"><b>{{ reading.value }}</b> {{ reading.label }}</p>
       <p v-if="field.panelValue !== null" class="median">
         <span class="tick" aria-hidden="true" />
-        <span>Panel median <b>{{ median }}</b></span>
+        <span>Panel median</span> <b>{{ median }}</b>
         <span v-if="field.panelSpread !== null" :class="['spread', { hot: field.panelSpread >= 2 }]">spread {{ field.panelSpread }}</span>
-        <PButton size="sm" variant="ghost" :disabled="usedMedian" @click="emit('set', field.fieldId, { value: field.panelValue })">Use the panel median</PButton>
+        <PButton size="sm" variant="ghost" :disabled="usedMedian" @click="emit('set', field.fieldId, { value: field.panelValue })">Use panel median</PButton>
       </p>
       <details v-if="crowded" class="key">
         <summary>What each answer says</summary>

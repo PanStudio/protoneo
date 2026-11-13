@@ -1,21 +1,25 @@
 <script setup lang="ts">
-// The Record tab (spec 08, section 7): the run's lifecycle as one band per
-// stage with an owner rule, its weightiest events and what it cost; choosing
-// an event shows the whole record as it stood then, until "Back to now".
+// The Record tab (spec 08, section 7; spec 09): the provenance trail. One spine
+// runs through the run's stages; a machine's stretch of it is pencil, dotted and
+// signed with the models, where they ran and what they cost, and yours is ink.
+// Each stage shows its weightiest events as ticks on the spine; choosing one
+// shows the whole record as it stood then, until "Back to now".
 import { computed, ref, watch } from 'vue'
 import RecordExplorer from '../../../kernel/record/RecordExplorer.vue'
 import type { CitationSelection, LedgerEntry } from '../../../kernel/run/adapters'
-import { roster } from '../../../kernel/run/display'
+import { modelWhere, roster } from '../../../kernel/run/display'
 import type { RunStore } from '../../../kernel/stores/run'
 import PButton from '../../../kernel/ui/PButton.vue'
-import { formatDuration, formatTokens } from '../../../kernel/ui/status'
+import PIcon from '../../../kernel/ui/PIcon.vue'
 import { recordBands, type Band } from './record'
+import { signature } from './trail'
 
 const props = defineProps<{ run: RunStore; focus?: string | null }>()
 const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
 
 const who = computed(() => roster(props.run.participants))
 const bands = computed(() => recordBands(props.run.steps, props.run.ledger))
+const turns = computed(() => new Map(props.run.steps.flatMap((s) => s.turns.map((t) => [t.turnId, t] as const))))
 const asOf = ref<{ seq: number; eventId: string; band: string } | null>(null)
 const picked = ref<string | null>(props.focus ?? null)
 const open = ref(new Set<string>())
@@ -40,38 +44,59 @@ function toggle(id: string): void {
 const shown = (b: Band) => (open.value.has(b.id) ? b.events : b.top)
 const model = (name: string) => name.split('/').at(-1) ?? name
 const later = (e: LedgerEntry) => asOf.value !== null && e.seq > asOf.value.seq
+const mine = (e: LedgerEntry) => who.value.human?.(e.speaker) ?? false
+const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.modelServed ?? null) : null)
 </script>
 
 <template>
   <div class="record">
-    <ol class="life" aria-label="The run by stage">
-      <li v-for="b in bands" :key="b.id" :class="['band', `own-${b.owner}`]">
-        <header>
-          <b>{{ b.label }}</b>
-          <span v-if="b.events.length" class="pn-num pn-faint">{{ b.events.length }} {{ b.events.length === 1 ? 'event' : 'events' }}</span>
-          <span v-if="b.owner === 'human'" class="pn-label you">Yours</span>
-        </header>
-        <p v-if="!b.events.length && b.owner === 'human'" class="none">You chose what the panel would debate. The choice is in the Agenda tab.</p>
-        <ul v-else class="events">
-          <li v-for="e in shown(b)" :key="e.eventId">
-            <button type="button" :class="['ev', { on: asOf?.eventId === e.eventId, later: later(e) }]" :aria-pressed="asOf?.eventId === e.eventId" @click="choose(e, b)">
-              <span class="pn-mono id">{{ e.eventId }}</span>
-              <span class="meta"><b class="pn-who" :style="{ '--who': who.color(e.speaker) }">{{ who.short(e.speaker) }}</b> {{ e.kind }}</span>
-              <span class="text">{{ e.text || e.kind }}</span>
-            </button>
-          </li>
-        </ul>
-        <button v-if="b.events.length > b.top.length" type="button" class="all" @click="toggle(b.id)">
-          {{ open.has(b.id) ? 'Only the main events' : `All ${b.events.length} events` }}
-        </button>
-        <footer class="pn-mono foot">
-          <span v-for="m in b.models" :key="m.name" :title="m.name">{{ model(m.name) }} ×{{ m.turns }}</span>
-          <span v-if="b.tokens">{{ formatTokens(b.tokens) }} tok</span>
-          <span v-if="b.seconds">{{ formatDuration(b.seconds) }}</span>
-          <span v-if="!b.models.length && b.owner === 'human'">no model · your decision</span>
-        </footer>
-      </li>
-    </ol>
+    <section class="trail" aria-labelledby="trail-h">
+      <header class="trail-head">
+        <h2 id="trail-h">How this record was made</h2>
+        <p class="key">
+          <span><span class="pn-sign pn-sign--pencil" aria-hidden="true" />A machine</span>
+          <span><span class="pn-sign pn-sign--ink" aria-hidden="true" />You</span>
+        </p>
+      </header>
+      <ol class="life" aria-label="The run by stage">
+        <li v-for="b in bands" :key="b.id" :class="['stage', `own-${b.owner}`]">
+          <header class="node">
+            <span :class="['pn-sign', b.owner === 'human' ? 'pn-sign--ink' : 'pn-sign--pencil']" aria-hidden="true" />
+            <h3>{{ b.label }}</h3>
+            <span v-if="b.events.length" class="pn-num count">{{ b.events.length }} {{ b.events.length === 1 ? 'event' : 'events' }}</span>
+            <span v-if="b.owner === 'human'" class="you">Yours</span>
+          </header>
+          <p v-if="b.owner === 'human'" class="sig ink">No model. Your decision<template v-if="!b.events.length">; the choice is in the Agenda tab</template>.</p>
+          <p v-else-if="b.models.length" class="sig">
+            <span v-if="signature(b).model" class="pn-mono" :title="signature(b).model!">{{ model(signature(b).model!) }}</span>
+            <span v-if="signature(b).where" class="where"><PIcon :name="signature(b).where === 'cloud' ? 'cloud' : 'server'" :size="12" />{{ signature(b).where === 'cloud' ? 'Cloud' : 'This machine' }}</span>
+            <span>{{ signature(b).cost }}</span>
+            <span v-if="b.models.length > 1" class="models pn-mono">
+              <span v-for="m in b.models" :key="m.name" :title="m.name">{{ model(m.name) }} ×{{ m.turns }}</span>
+            </span>
+          </p>
+          <ol v-if="b.events.length" class="events">
+            <li v-for="e in shown(b)" :key="e.eventId" :class="['row', mine(e) ? 'by-you' : 'by-machine']">
+              <button type="button" :class="['ev', { on: asOf?.eventId === e.eventId, later: later(e) }]" :aria-pressed="asOf?.eventId === e.eventId" @click="choose(e, b)">
+                <span class="tick" aria-hidden="true" />
+                <span class="meta">
+                  <b class="pn-who" :style="{ '--who': who.color(e.speaker) }">{{ who.short(e.speaker) }}</b>
+                  <span>{{ e.kind }}</span>
+                  <span class="pn-mono id">{{ e.eventId }}</span>
+                </span>
+                <span class="text">{{ e.text || e.kind }}</span>
+                <span v-if="!mine(e) && served(e)" class="by pn-mono">
+                  {{ model(served(e)!) }}<PIcon :name="modelWhere(served(e)) === 'cloud' ? 'cloud' : 'server'" :size="11" />
+                </span>
+              </button>
+            </li>
+          </ol>
+          <button v-if="b.events.length > b.top.length" type="button" class="all" @click="toggle(b.id)">
+            {{ open.has(b.id) ? 'Only the main events' : `All ${b.events.length} events` }}
+          </button>
+        </li>
+      </ol>
+    </section>
 
     <div class="explore">
       <div v-if="asOf" class="asof" role="status">
@@ -98,77 +123,145 @@ const later = (e: LedgerEntry) => asOf.value !== null && e.seq > asOf.value.seq
   }
 }
 
-.life {
+.trail-head {
   display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-2);
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pn-space-2) var(--pn-space-4);
+  margin-bottom: var(--pn-space-4);
+}
+
+h2 {
+  font-family: var(--pn-font-read);
+  font-size: var(--pn-text-lg);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.key {
+  display: flex;
+  gap: var(--pn-space-3);
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-muted);
+}
+
+.key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.life,
+.events {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* The owner rule in the gutter: hatched for the machine, solid ink for you. */
-.band {
+/* The spine: a dotted pencil line through a machine's stage, solid ink through yours. */
+.stage {
+  --spine: 7px;
   position: relative;
-  overflow: hidden;
-  padding: var(--pn-space-3) var(--pn-space-3) 0 calc(var(--pn-rule-own) + var(--pn-space-3));
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
+  padding: 0 0 var(--pn-space-5) calc(var(--spine) * 2 + var(--pn-space-3));
 }
 
-.band::before {
+.stage::before {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 4px;
-  background: var(--pn-hatch);
+  top: 6px;
+  bottom: -6px;
+  left: calc(var(--spine) - 1px);
+  width: 2px;
+  background: repeating-linear-gradient(to bottom, var(--pn-graphite) 0 3px, transparent 3px 7px);
 }
 
-.band.own-human::before {
-  background: var(--pn-own-you);
+.stage:last-child::before {
+  bottom: var(--pn-space-5);
 }
 
-header {
+.stage.own-human::before {
+  background: var(--pn-ink);
+}
+
+.node {
+  position: relative;
   display: flex;
   align-items: baseline;
-  gap: var(--pn-space-2);
-  margin-bottom: var(--pn-space-2);
-  padding-inline: var(--pn-space-1);
+  flex-wrap: wrap;
+  gap: 4px var(--pn-space-2);
 }
 
-header b {
-  font-size: var(--pn-text-md);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+/* The stage's sign sits on the spine. */
+.node .pn-sign {
+  position: absolute;
+  left: calc(-1 * (var(--spine) + var(--pn-space-3)) - var(--pn-sign) / 2);
+  top: 0.3em;
+  box-shadow:
+    0 0 0 3px var(--pn-bg),
+    inset 0 0 0 1px var(--pn-graphite);
 }
 
-header .pn-num {
+.own-human .node .pn-sign {
+  box-shadow: 0 0 0 3px var(--pn-bg);
+}
+
+h3 {
+  font-family: var(--pn-font-read);
+  font-size: var(--pn-text-lg);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.count {
   font-size: var(--pn-text-xs);
+  color: var(--pn-text-faint);
 }
 
 .you {
   margin-left: auto;
-  color: var(--pn-text);
+  font-size: var(--pn-text-xs);
+  font-weight: 650;
+  color: var(--pn-ink);
 }
 
-.events {
+.sig {
   display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--pn-space-2);
+  margin: 4px 0 var(--pn-space-2);
+  font-size: var(--pn-text-xs);
+  color: var(--pn-pencil-text);
+}
+
+.where {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sig.ink {
+  font-size: var(--pn-text-sm);
+  color: var(--pn-ink);
+}
+
+.models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--pn-space-3);
+  flex-basis: 100%;
+  font-size: 11px;
+  color: var(--pn-text-faint);
 }
 
 .ev {
+  position: relative;
   display: grid;
-  grid-template-columns: 2.6em minmax(0, 1fr);
-  gap: 2px var(--pn-space-2);
-  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
   width: 100%;
-  padding: 6px var(--pn-space-1);
+  padding: 6px var(--pn-space-2);
   border: 0;
   border-radius: var(--pn-radius);
   background: none;
@@ -177,6 +270,23 @@ header .pn-num {
   font-size: var(--pn-text-sm);
   text-align: left;
   cursor: pointer;
+}
+
+/* Each event is a tick on the spine: hollow pencil for a machine, filled ink for you. */
+.tick {
+  position: absolute;
+  left: calc(-1 * (var(--spine) + var(--pn-space-3)) - 3px);
+  top: 12px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--pn-bg);
+  box-shadow: inset 0 0 0 1.5px var(--pn-graphite);
+}
+
+.by-you .tick {
+  background: var(--pn-ink);
+  box-shadow: none;
 }
 
 .ev:hover {
@@ -197,24 +307,26 @@ header .pn-num {
   outline-offset: -2px;
 }
 
-.id {
-  color: var(--pn-text-faint);
-  font-size: 12px;
-}
-
 .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
   color: var(--pn-text-faint);
   font-size: var(--pn-text-xs);
 }
 
 .meta b {
-  margin-right: 4px;
   font-size: var(--pn-text-xs);
+}
+
+.id {
+  margin-left: auto;
+  font-size: 11px;
 }
 
 .text {
   display: -webkit-box;
-  grid-column: 2;
   color: var(--pn-text-muted);
   line-height: 1.4;
   overflow: hidden;
@@ -223,16 +335,29 @@ header .pn-num {
   line-clamp: 2;
 }
 
-.none {
-  margin: 0;
-  padding-inline: var(--pn-space-1);
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
+/* Your words are ink: full contrast, never folded away. */
+.by-you .text {
+  color: var(--pn-text);
+  font-weight: 500;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.by-you .meta b {
+  color: var(--pn-ink);
+}
+
+.by {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--pn-text-faint);
 }
 
 .all {
   margin: var(--pn-space-1) 0 0;
-  padding: 0 var(--pn-space-1);
+  padding: 0 var(--pn-space-2);
   border: 0;
   background: none;
   color: var(--pn-accent);
@@ -241,28 +366,9 @@ header .pn-num {
   cursor: pointer;
 }
 
-/* The stage's cost, on a strip along the card's foot. */
-.foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px var(--pn-space-3);
-  margin: var(--pn-space-3) calc(-1 * var(--pn-space-3)) 0 calc(-1 * var(--pn-space-3));
-  padding: var(--pn-space-2) var(--pn-space-3) var(--pn-space-2) calc(var(--pn-space-3) + var(--pn-space-1));
-  border-top: 1px solid var(--pn-border);
-  background: var(--pn-bg);
-  color: var(--pn-text-faint);
-  font-size: 12px;
-}
-
-.foot:empty {
-  padding-block: var(--pn-space-1);
-  border: 0;
-  background: none;
-}
-
 .asof {
   position: sticky;
-  top: 0;
+  top: var(--pn-above, 0px);
   z-index: 2;
   display: flex;
   flex-wrap: wrap;

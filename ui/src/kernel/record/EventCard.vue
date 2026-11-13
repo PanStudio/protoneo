@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // One ledger event, readable: who said what, of what kind, with its quotes
-// and their check. The block carries its writer's ink (hatched for a model,
-// solid for a person); the series dot marks the seat. Quotes open their span.
+// and their check. A model's event is pencil: a hatched rule and the pencil
+// sign; a person's is ink: a solid rule, the ink sign and full contrast. The
+// series dot marks the seat. Quotes open their span.
 import { computed } from 'vue'
 import type { LedgerEntry } from '../run/adapters'
-import POwn from '../ui/POwn.vue'
 import { useRecord } from './context'
 import PCite from './PCite.vue'
 import { unsupportedNumbers } from './verify'
@@ -35,8 +35,10 @@ const numbers = computed(() => unsupportedNumbers(props.entry.ext))
 </script>
 
 <template>
-  <POwn :by="human ? 'you' : 'panel'" :label="who" bare :class="['event', { compact, invalid: entry.valid === false }]">
+  <article :class="['event', human ? 'by-you' : 'by-machine', { compact, invalid: entry.valid === false }]">
     <header class="head">
+      <span :class="['pn-sign', human ? 'pn-sign--ink' : 'pn-sign--pencil']" aria-hidden="true" />
+      <span class="pn-sr-only">{{ human ? 'A person:' : 'From a machine:' }}</span>
       <span class="dot" :style="{ background: color }" aria-hidden="true" />
       <b>{{ who }}</b>
       <span class="pn-faint">{{ kind }}<template v-if="entry.criterionId"> · {{ entry.criterionId.replace(/_/g, ' ') }}</template></span>
@@ -54,23 +56,51 @@ const numbers = computed(() => unsupportedNumbers(props.entry.ext))
         <PCite :quote="c.quote" :status="c.status" :citation="c" :lines="compact ? 2 : 4" />
       </li>
     </ul>
-  </POwn>
+  </article>
 </template>
 
 <style scoped>
 .event {
-  font-size: var(--pn-text-sm);
-}
-
-.event :deep(.body) {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  padding-left: calc(var(--pn-space-3) + 3px);
+  font-size: var(--pn-text-sm);
+}
+
+/* The writer's rule: hatched pencil for a model, solid ink for a person. */
+.event::before {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--pn-hatch-fine);
+  box-shadow: inset 0 0 0 1px var(--pn-pencil-line);
+}
+
+.by-you::before {
+  background: var(--pn-ink);
+  box-shadow: none;
+}
+
+.by-machine .text {
+  color: var(--pn-text-muted);
+}
+
+.by-you b {
+  color: var(--pn-ink);
+}
+
+.by-you .text {
+  font-weight: 500;
 }
 
 .head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }

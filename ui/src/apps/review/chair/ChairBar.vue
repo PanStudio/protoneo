@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // The chair's place in a review, under the tabs on every tab while the panel
-// works: who is working, the way to an open agenda, and what panelists have
-// asked. The stage rail lives in the page header. Read back from REST and
-// the replayed stream, so a reload lands on the same gate.
+// works: who is working (pencil, a status), the way to an open agenda (ink,
+// yours), and what panelists have asked, each an exchange you answer. Read
+// back from REST and the replayed stream, so a reload lands on the same gate.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
-import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
-import { roster } from '../../../kernel/run/display'
+import { modelWhere, roster } from '../../../kernel/run/display'
 import { speakingNow } from '../../../kernel/run/speaking'
 import type { RunStore } from '../../../kernel/stores/run'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PIcon from '../../../kernel/ui/PIcon.vue'
-import PStatus from '../../../kernel/ui/PStatus.vue'
+import PExchange from '../../../kernel/ui/PExchange.vue'
+import PWorking from '../../../kernel/ui/PWorking.vue'
+import PCite from '../../../kernel/record/PCite.vue'
 import ChairComposer from './ChairComposer.vue'
 import { chairSeat, questionsForChair } from './model'
 
@@ -47,6 +48,8 @@ const workLine = computed(() => {
   return now && now.participantId !== chair.value?.participantId ? `${people.value.label(now.participantId)} is speaking.` : 'The panel is working.'
 })
 
+const modelOf = (q: LedgerEntry) => (q.turnId ? (props.run.feed.turns[q.turnId]?.modelServed ?? null) : null)
+
 function onAnswered(event: LedgerEntry): void {
   lastAnswer.value = { event, atGate: !!gate.value }
   answering.value = null
@@ -64,26 +67,43 @@ onBeforeUnmount(() => clearInterval(timer))
   <section v-if="live" class="bar" :class="{ held: gate }" aria-label="Chair">
     <div class="top">
       <RouterLink v-if="gate" class="ready" :to="{ query: { ...$route.query, tab: 'agenda', span: undefined } }" replace>
+        <span class="pn-sign pn-sign--ink" aria-hidden="true" />
         Your agenda is ready
         <PIcon name="right" :size="14" />
       </RouterLink>
-      <div v-else-if="live" class="work" role="status">
-        <PStatus :status="run.runStatus === 'paused' ? 'paused' : 'running'" :label="workLine" />
-      </div>
-      <button v-if="live && questions.length" type="button" class="toggle" :aria-expanded="listOpen" @click="listOpen = !listOpen">
+      <PWorking v-else class="work" inline :label="workLine" :state="run.runStatus === 'paused' ? 'queued' : 'working'" />
+      <button v-if="questions.length" type="button" class="toggle" :aria-expanded="listOpen" @click="listOpen = !listOpen">
         <PIcon :name="listOpen ? 'down' : 'right'" :size="14" />
         {{ questions.length === 1 ? '1 panelist question is waiting for you' : `${questions.length} panelist questions are waiting for you` }}
       </button>
     </div>
 
-    <ul v-if="live && listOpen && questions.length" class="questions">
+    <ul v-if="listOpen && questions.length" class="questions">
       <li v-for="q in questions" :key="q.eventId">
-        <p><b class="pn-who" :style="{ '--who': people.color(q.speaker) }">{{ people.short(q.speaker) }}</b> {{ q.text }} <VerifyMark :status="q.verification" /></p>
-        <ChairComposer v-if="answering === q.eventId" :run="run" :passage="null" :target="q" kind="answer" @sent="onAnswered" @cancel="answering = null" />
-        <PButton v-else size="sm" @click="answering = q.eventId">Answer</PButton>
+        <PExchange
+          kind="Question"
+          :who="people.label(q.speaker)"
+          :model="modelOf(q)"
+          :where="modelWhere(modelOf(q))"
+          :statuses="q.citations.length ? q.citations.map((c) => c.status) : null"
+          :lines="4"
+          dense
+        >
+          <p class="q">{{ q.text }}</p>
+          <template v-if="q.citations.length" #quotes>
+            <PCite v-for="(c, i) in q.citations" :key="i" :quote="c.quote" :status="c.status" :citation="c" :lines="3" />
+          </template>
+          <template v-if="answering === q.eventId" #note>
+            <ChairComposer :run="run" :passage="null" :target="q" kind="answer" @sent="onAnswered" @cancel="answering = null" />
+          </template>
+          <template v-else #actions>
+            <PButton size="sm" @click="answering = q.eventId">Answer</PButton>
+          </template>
+        </PExchange>
       </li>
     </ul>
-    <p v-if="live && lastAnswer" class="line" role="status">
+    <p v-if="lastAnswer" class="line" role="status">
+      <span class="pn-sign pn-sign--ink" aria-hidden="true" />
       Your answer is in the record. {{ lastAnswer.atGate ? 'It goes to the panel when you send your agenda.' : 'The panel sees it on its next step.' }}
     </p>
   </section>
@@ -101,9 +121,10 @@ onBeforeUnmount(() => clearInterval(timer))
   font-size: var(--pn-text-sm);
 }
 
-/* Held for you: the solid rule, the same ink as everything that is yours. */
+/* Held for you: the ink rule and your ground, the same as everything that is yours. */
 .bar.held {
-  box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you);
+  background: var(--pn-ink-ground);
+  box-shadow: inset var(--pn-edge) 0 0 var(--pn-ink);
 }
 
 .top {
@@ -117,10 +138,10 @@ onBeforeUnmount(() => clearInterval(timer))
 .ready {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   min-height: 28px;
-  color: var(--pn-text);
-  font-weight: 550;
+  color: var(--pn-ink);
+  font-weight: 650;
   text-decoration: none;
 }
 
@@ -133,8 +154,9 @@ onBeforeUnmount(() => clearInterval(timer))
   outline-offset: 2px;
 }
 
-.work :deep(.pn-status) {
-  white-space: normal;
+.work {
+  flex: 1 1 16rem;
+  min-width: 0;
 }
 
 .toggle {
@@ -159,7 +181,11 @@ onBeforeUnmount(() => clearInterval(timer))
 }
 
 .line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 500;
+  color: var(--pn-ink);
 }
 
 .questions {
@@ -177,24 +203,9 @@ onBeforeUnmount(() => clearInterval(timer))
   padding-bottom: var(--pn-space-2);
 }
 
-.questions li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-3);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-bg);
+.q {
   line-height: 1.5;
-}
-
-.questions li > p {
   overflow-wrap: anywhere;
-}
-
-.questions li > :deep(.composer) {
-  width: 100%;
 }
 
 @media (max-width: 700px) {

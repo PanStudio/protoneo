@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// Asks once for the venue's offline file when the job has no packet.
+// Asks once for the venue's offline file when the job has no packet. Giving it
+// is your act, so the prompt sits on your ground with a dashed ink rule.
 import { ref } from 'vue'
 import PButton from '../../../kernel/ui/PButton.vue'
+import PIcon from '../../../kernel/ui/PIcon.vue'
 import type { FormBlock } from './api'
 
 const props = defineProps<{ blocks: readonly FormBlock[] }>()
@@ -23,9 +25,10 @@ function pick(): void {
 
 <template>
   <section class="prompt" aria-label="Offline review file">
-    <p>Give the venue's offline review file once. The form you complete here is written into it.</p>
+    <p><span class="pn-sign pn-sign--ink" aria-hidden="true" /><span>Give the venue's offline review file once. The form you complete here is written into it.</span></p>
     <label class="file">
       <input type="file" accept=".txt,text/plain" aria-label="Offline review file" @change="onFile" />
+      <PIcon name="upload" :size="15" />
       <span>Choose file</span>
     </label>
     <form v-if="props.blocks.length" class="blocks" @submit.prevent="pick">
@@ -34,7 +37,7 @@ function pick(): void {
         <input v-model="picked" type="radio" name="block" :value="b.submission" />
         <span><span class="pn-mono">{{ b.submission }}</span> {{ b.title }}</span>
       </label>
-      <PButton size="sm" variant="primary" type="submit" :disabled="!picked">Use this submission</PButton>
+      <PButton size="sm" type="submit" :disabled="!picked">Use this submission</PButton>
     </form>
   </section>
 </template>
@@ -46,21 +49,29 @@ function pick(): void {
   align-items: center;
   gap: var(--pn-space-2) var(--pn-space-4);
   padding: var(--pn-space-3) var(--pn-space-4);
-  border: 1px dashed var(--pn-border-strong);
+  border: 1px dashed var(--pn-ink-line);
   border-radius: var(--pn-radius-md);
-  background: var(--pn-surface-muted);
+  background: var(--pn-ink-ground);
   font-size: var(--pn-text-sm);
 }
 
 .prompt > p {
   flex: 1 1 280px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin: 0;
+}
+
+.prompt > p .pn-sign {
+  flex: none;
 }
 
 .file {
   position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   min-height: var(--pn-control-height);
   padding: 0 14px;
   border: 1px solid var(--pn-border-control);

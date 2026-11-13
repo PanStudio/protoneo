@@ -142,7 +142,7 @@ void ws.load()
             <PGate v-if="gate" class="last" :state="gate.state" title="Export the form" step="The last step">
               {{ gate.say }}
               <template #actions>
-                <PButton icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export the form</PButton>
+                <PButton icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export</PButton>
               </template>
             </PGate>
           </template>

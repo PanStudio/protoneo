@@ -109,9 +109,13 @@ function close(): void {
       </template>
     </div>
     <template #footer>
-      <p v-if="form.blocked.value.length" class="block" role="status">{{ form.blocked.value.join(' ') }}</p>
-      <PButton @click="close">Close</PButton>
-      <PButton variant="primary" icon="export" :disabled="form.blocked.value.length > 0 || form.loading.value" :loading="saving" @click="download">Export the form</PButton>
+      <div class="end">
+        <p v-if="form.blocked.value.length" class="block" role="status">{{ form.blocked.value.join(' ') }}</p>
+        <span class="btns">
+          <PButton @click="close">Close</PButton>
+          <PButton variant="primary" icon="export" :disabled="form.blocked.value.length > 0 || form.loading.value" :loading="saving" @click="download">Export the form</PButton>
+        </span>
+      </div>
     </template>
   </PDialog>
 </template>
@@ -244,7 +248,7 @@ h3 {
 }
 
 .rule {
-  width: var(--pn-rule-own);
+  width: var(--pn-edge);
   height: 14px;
 }
 
@@ -253,7 +257,7 @@ h3 {
 }
 
 .rule.you {
-  background: var(--pn-own-you);
+  background: var(--pn-ink);
 }
 
 .fields {
@@ -262,12 +266,27 @@ h3 {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-3);
 }
 
 .err {
   color: var(--pn-danger);
   font-size: var(--pn-text-sm);
+}
+
+/* The footer wraps: on a phone the reason sits above the buttons. */
+.end {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pn-space-2) var(--pn-space-3);
+  min-width: 0;
+}
+
+.btns {
+  display: flex;
+  gap: var(--pn-space-2);
 }
 
 /* Why the export is off: a reason, not an error. */
