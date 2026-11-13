@@ -142,7 +142,7 @@ async function ask(): Promise<void> {
         </POwn>
         <POwn by="panel" :label="people.label(x.participantId)">
           <p v-if="x.failed" class="err">{{ x.failed }}</p>
-          <RecordProse v-if="x.text" :text="x.text" />
+          <RecordProse v-if="x.text" :text="x.text" :speaker="x.participantId" />
           <ul v-if="x.citations.length" class="cites">
             <li v-for="(c, i) in x.citations" :key="i">
               <PCite
