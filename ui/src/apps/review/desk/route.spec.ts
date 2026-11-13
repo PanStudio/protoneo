@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Stage, StageState } from '../../../kernel/ui/PStageRail.vue'
-import { deskMove, routeLegs } from './route'
+import { deskMove, ranFor, routeLegs } from './route'
 
 const IDS = ['intake', 'read', 'analysis', 'panel', 'debate', 'synthesis', 'agenda', 'review', 'export']
 function stages(over: Record<string, [StageState, string?]> = {}): Stage[] {
@@ -40,5 +40,19 @@ describe('deskMove', () => {
     expect(deskMove({ stages: stages(), next: null, tab: 'paper', live: false, stopped: 'Out of budget' })).toMatchObject({ state: 'blocked', why: 'Out of budget', go: { id: 'record' } })
     const live = deskMove({ stages: stages({ debate: ['running', 'Round 2'] }), next: null, tab: 'paper', live: true, stopped: null })
     expect(live).toMatchObject({ state: 'working', title: 'debate · Round 2', go: { id: 'panel', label: 'Watch the panel' } })
+  })
+
+  it('points a finished, undownloaded report at its file rather than claim every step is done', () => {
+    const ready = deskMove({ stages: stages({ export: ['queued'] }), next: null, tab: 'paper', live: false, stopped: null })
+    expect(ready).toMatchObject({ state: 'done', title: 'The report is ready', go: { id: 'report' } })
+    expect(deskMove({ stages: stages(), next: null, tab: 'paper', live: false, stopped: null })).toMatchObject({ title: 'Every step is done', go: null })
+  })
+})
+
+describe('ranFor', () => {
+  it('measures start to finish, and says nothing while the run is out', () => {
+    expect(ranFor({ createdAt: '2026-01-01T00:00:00Z', startedAt: '2026-01-01T00:00:01Z', finishedAt: '2026-01-01T00:02:30Z' })).toBe(149)
+    expect(ranFor({ createdAt: '2026-01-01T00:00:00Z', startedAt: null, finishedAt: '2026-01-01T00:01:00Z' })).toBe(60)
+    expect(ranFor({ createdAt: '2026-01-01T00:00:00Z', startedAt: '2026-01-01T00:00:01Z', finishedAt: null })).toBeNull()
   })
 })

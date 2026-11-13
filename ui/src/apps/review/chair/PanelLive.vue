@@ -13,7 +13,7 @@ import PExchange from '../../../kernel/ui/PExchange.vue'
 import PWorking from '../../../kernel/ui/PWorking.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import KindMark from './KindMark.vue'
-import { panelSeats, seatStatus } from './model'
+import { scoringSeats, seatStatus } from './model'
 
 const props = defineProps<{ run: RunStore }>()
 const emit = defineEmits<{ 'focus-event': [entry: LedgerEntry] }>()
@@ -24,7 +24,7 @@ const WORDS = { speaking: 'Speaking', waiting: 'Waiting', done: 'Done' }
 const people = computed(() => roster(props.run.participants))
 const mine = (id: string) => !!people.value.human?.(id)
 const seats = computed(() =>
-  panelSeats(props.run.participants).map((p) => ({
+  scoringSeats(props.run.participants).map((p) => ({
     id: p.participantId,
     status: seatStatus(p.participantId, props.run.steps, props.run.isTerminal),
   })),

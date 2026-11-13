@@ -109,13 +109,30 @@ export function openCruxes(
       out.push({ id: `claim:${crux.eventId}`, text: claim?.text || 'A claim stands challenged.', criterionId: null, events: [crux.eventId, ...crux.openItems], spanIds: [] })
     }
   }
-  synthesisCruxes(ledger).forEach((raw, i) => {
-    if (raw.status === 'resolved' || !Array.isArray(raw.events)) return
+  const open = synthesisCruxes(ledger).flatMap((raw, i) => {
+    if (raw.status === 'resolved' || !Array.isArray(raw.events)) return []
     const events = raw.events.map(String)
+    const tally = new Map<string, number>()
+    for (const id of events) {
+      const c = byId.get(id)?.criterionId
+      if (c) tally.set(c, (tally.get(c) ?? 0) + 1)
+    }
+    const [criterionId, weight] = [...tally].reduce<[string | null, number]>((best, [c, n]) => (n > best[1] ? [c, n] : best), [null, 0])
+    return [{ raw, i, events, criterionId, weight }]
+  })
+  // A split on a criterion is one crux. Several synthesis cruxes may cite its
+  // stances; the one that cites the most of them speaks for it, and the rest
+  // stand on their own rather than overwrite it.
+  const claimant = new Map<string, number>()
+  for (const c of open) {
+    if (c.criterionId && byCriterion.has(c.criterionId) && c.weight > (open[claimant.get(c.criterionId) ?? -1]?.weight ?? 0)) {
+      claimant.set(c.criterionId, open.indexOf(c))
+    }
+  }
+  open.forEach(({ raw, i, events, criterionId }, at) => {
     const text = typeof raw.text === 'string' ? raw.text : ''
-    const criterionId = events.map((id) => byId.get(id)?.criterionId).find((c): c is string => !!c) ?? null
     const settle = typeof raw.resolution === 'string' && raw.resolution ? raw.resolution : null
-    const live = criterionId ? byCriterion.get(criterionId) : undefined
+    const live = criterionId && claimant.get(criterionId) === at ? byCriterion.get(criterionId) : undefined
     if (live) {
       live.events = [...new Set([...live.events, ...events])]
       if (text) live.text = text

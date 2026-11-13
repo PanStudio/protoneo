@@ -23,6 +23,11 @@ export function panelSeats(participants: readonly Participant[]): Participant[] 
   return participants.filter((p) => p.kind !== 'human' && p.capabilities.includes('respond'))
 }
 
+/** The seats that score the paper, whether or not the lineup lets them debate. */
+export function scoringSeats(participants: readonly Participant[]): Participant[] {
+  return participants.filter((p) => p.kind !== 'human' && (p.capabilities.includes('assess') || p.capabilities.includes('respond')))
+}
+
 /** Who can answer an interview after the run: any model seat but the clerk. */
 export function askableSeats(participants: readonly Participant[]): Participant[] {
   return participants.filter((p) => p.kind !== 'human' && !p.capabilities.includes('clerk'))

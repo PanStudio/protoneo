@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
-import { chairOpenItems, clipQuote, phaseRail, questionsForChair } from './model'
+import { chairOpenItems, clipQuote, phaseRail, questionsForChair, scoringSeats } from './model'
 
 const PHASES = ['independent', 'human_gate', 'moderated_debate', 'human_gate', 'synthesize']
 const PATHS = PHASES.map((name, i) => `sequence/${i}:${name}`)
@@ -54,5 +54,13 @@ describe('clipQuote', () => {
 
   it('cuts an unbroken string at the limit', () => {
     expect(clipQuote('abcdefghij', 4)).toEqual({ text: 'abcd', clipped: true })
+  })
+})
+
+describe('scoringSeats', () => {
+  it('counts the seats that assess or debate, not the chair, the synthesizer or you', () => {
+    const seat = (participantId: string, kind: string, capabilities: string[]) => ({ participantId, kind, capabilities }) as unknown as Parameters<typeof scoringSeats>[0][number]
+    const lineup = [seat('a', 'ai', ['assess']), seat('b', 'ai', ['respond', 'assess']), seat('s', 'ai', ['synthesize']), seat('c', 'human', ['moderate'])]
+    expect(scoringSeats(lineup).map((p) => p.participantId)).toEqual(['a', 'b'])
   })
 })
