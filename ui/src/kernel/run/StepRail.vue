@@ -111,8 +111,10 @@ const TURN_KINDS: Record<string, string> = {
                 @click="$emit('open', t.turnId)"
               >
                 <span class="dot" :style="{ background: roster.color(t.participantId) }" aria-hidden="true" />
-                <span class="who">{{ roster.short(t.participantId) }}</span>
-                <span class="kind">{{ TURN_KINDS[t.kind] ?? t.kind }}<template v-if="count > 1"> ×{{ count }}</template></span>
+                <span class="said">
+                  <span class="who">{{ roster.short(t.participantId) }}</span>
+                  <span class="kind">{{ TURN_KINDS[t.kind] ?? t.kind }}<template v-if="count > 1"> ×{{ count }}</template></span>
+                </span>
                 <span v-if="t.status === 'running'" class="sig live">speaking</span>
                 <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="sig fail">{{
                   t.violations.length ? `${t.violations.length} ${t.violations.length === 1 ? 'violation' : 'violations'}` : 'stopped'
@@ -290,7 +292,7 @@ const TURN_KINDS: Record<string, string> = {
 
 .turn {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 7px;
   width: 100%;
   min-height: var(--pn-control-height-sm);
@@ -322,15 +324,22 @@ const TURN_KINDS: Record<string, string> = {
   border-radius: 50%;
 }
 
+/* A narrow rail puts the kind under the name rather than cutting either. */
+.said {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 7px;
+  padding-block: 2px;
+  line-height: 1.3;
+}
+
 .who {
   font-weight: 600;
 }
 
 .kind {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--pn-text-faint);
 }
