@@ -7,9 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from protoneo.core.reading import Anchor
-from protoneo.core.spec import Span
+from protoneo.core.errors import ContextBudgetExceeded
+from protoneo.core.reading import Anchor, ReaderExchange
+from protoneo.core.spec import InferenceParams, Span
 from protoneo.eval.reading import ReadingCase, ReadingSample, score_answer
+from protoneo.llm.lineup import ModelBinding
+from protoneo.llm.types import ChatMessage
 from protoneo.probes.reader.check import (
     FULL_REFUSAL,
     PACK_REFUSAL,
@@ -18,8 +21,9 @@ from protoneo.probes.reader.check import (
     check_answer,
     parse_answer,
 )
-from protoneo.probes.reader.prompt import load_rules, named_spans, question_text
+from protoneo.probes.reader.prompt import build_prompt, load_rules, named_spans, question_text
 from protoneo.probes.reader.stream import ParagraphStream
+from protoneo.sources.render import estimate_tokens
 from protoneo.sources.verify import SpanLookup
 
 SPANS = [
@@ -260,3 +264,56 @@ def test_rules_load_from_the_prompt_file_with_a_fallback() -> None:
     shipped = Path(__file__).resolve().parents[3] / "protoneo" / "prompts" / "reader.md"
     assert load_rules() == shipped.read_text(encoding="utf-8").strip()
     assert "supplied source" in load_rules([Path("/nonexistent/reader.md")])
+
+
+def _prompt(
+    window: int, history: list[ReaderExchange] | None = None, *, spans: list[Span] = SPANS,
+    anchor: Anchor | None = None, max_tokens: int = 512,
+) -> list[ChatMessage]:
+    binding = ModelBinding(
+        role="reader", model_key="m", route="local/reader", node="local", family="fam",
+        context_window=window, capabilities=frozenset(),
+        inference=InferenceParams(max_tokens=max_tokens), thinking=False,
+    )
+    return build_prompt(
+        rules="Rules.", spans=spans, question="What rose?", anchor=anchor or Anchor(),
+        history=history or [], record=None, binding=binding,
+    ).messages  # fmt: skip
+
+
+def _asked(seq: int, text: str) -> ReaderExchange:
+    answer = {"paragraphs": [{"text": text, "citations": [], "grounded": False}],
+              "coverage": "answered", "grounded": False, "attempts": 1,
+              "source_coverage": "the whole source"}  # fmt: skip
+    return ReaderExchange.model_validate(
+        {"exchange_id": f"x{seq}", "conversation_id": "c", "seq": seq, "anchor": {},
+         "question": f"Question {seq}?", "status": "complete", "answer": answer,
+         "created_at": "2026-01-01T00:00:00+00:00"}
+    )  # fmt: skip
+
+
+def test_history_yields_to_the_source_oldest_turns_first() -> None:
+    history = [_asked(n, "Throughput rose. " * 700) for n in range(3)]  # ~3000 tokens each
+    base = sum(estimate_tokens(m.content) for m in _prompt(10**6))
+    kept = _prompt(base + 512 + 4500, history)
+    assert [m.role for m in kept] == ["system", "user", "assistant", "user"]
+    assert "\n\n(2 earlier exchanges are omitted.)\n\nQuestion: Question 2?" in kept[1].content
+    bare = _prompt(base + 512 + 1000, history)
+    assert [m.role for m in bare] == ["system", "user"]
+    assert "\n\n(3 earlier exchanges are omitted.)\n\nQuestion: What rose?" in bare[1].content
+    assert kept[1].content.startswith("SOURCE: the whole source")
+    with pytest.raises(ContextBudgetExceeded):
+        _prompt(400, history)
+
+
+def test_the_budget_counts_the_question_as_sent() -> None:
+    """Long anchored spans count as their capped passage; the quote counts too."""
+    body = [
+        Span(source_id="src", span_id=f"src:p{n}", seq=n, kind="paragraph",
+             text=f"Trial {n} kept the cache warm. " * 160)
+        for n in range(60)
+    ]  # fmt: skip
+    anchor = Anchor(span_ids=[s.span_id for s in body[:50]], quote="warm " * 800)
+    messages = _prompt(32768, spans=body, anchor=anchor, max_tokens=12000)
+    assert "Only these spans were supplied" in messages[1].content
+    assert sum(estimate_tokens(m.content) for m in messages) <= 32768 - 12000

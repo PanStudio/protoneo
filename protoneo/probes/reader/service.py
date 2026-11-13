@@ -273,31 +273,34 @@ class Reader:
         binding: ModelBinding,
         emit: Callable[[ReaderEvent], None],
     ) -> None:
-        cid, xid = conversation.conversation_id, exchange.exchange_id
+        xid = exchange.exchange_id
         started = now()
         stored: ReaderExchange | None = None
         detail = ""
+        # Whatever happens, even a store that cannot record the failure, the
+        # conversation is freed and the stream gets its final event.
         try:
-            async with asyncio.timeout(self._timeout):
-                outcome = await self._compose(conversation, exchange, spans, binding, emit)
-            stored = await self._complete(exchange, outcome, started)
-        except TimeoutError:
-            detail = f"the reader took longer than {self._timeout:.0f} s"
-        except ProtoNeoError as exc:
-            detail = sanitize_error_message(exc)
-        except asyncio.CancelledError:
-            detail = "the server stopped before the answer finished"
-            await self._fail(exchange, "interrupted", detail, started)
-            self._busy.discard(cid)
-            emit(ReaderError(exchange_id=xid, detail=detail))
-            raise
-        except Exception as exc:
-            log.exception("reader exchange %s failed", xid)
-            detail = sanitize_error_message(f"{type(exc).__name__}: {exc}")
-        if stored is None:
-            await self._fail(exchange, "failed", detail, started)
-        self._busy.discard(cid)
-        emit(ReaderDone(exchange=stored) if stored else ReaderError(exchange_id=xid, detail=detail))
+            try:
+                async with asyncio.timeout(self._timeout):
+                    outcome = await self._compose(conversation, exchange, spans, binding, emit)
+                stored = await self._complete(exchange, outcome, started)
+            except TimeoutError:
+                detail = f"the reader took longer than {self._timeout:.0f} s"
+            except ProtoNeoError as exc:
+                detail = sanitize_error_message(exc)
+            except asyncio.CancelledError:
+                detail = "the server stopped before the answer finished"
+                await self._fail(exchange, "interrupted", detail, started)
+                raise
+            except Exception as exc:
+                log.exception("reader exchange %s failed", xid)
+                detail = sanitize_error_message(f"{type(exc).__name__}: {exc}")
+            if stored is None:
+                await self._fail(exchange, "failed", detail, started)
+        finally:
+            self._busy.discard(conversation.conversation_id)
+            done = ReaderDone(exchange=stored) if stored else None
+            emit(done or ReaderError(exchange_id=xid, detail=detail or "the answer failed"))
 
     async def _compose(
         self,
@@ -340,8 +343,13 @@ class Reader:
     async def _fail(
         self, exchange: ReaderExchange, status: str, detail: str, started: datetime
     ) -> None:
+        """Store a failure; a store that fails too is logged, and the row reads as
+        ``interrupted`` once stale."""
         row = self._row(exchange, status, started, None)
-        await self._finish(row, status, error=detail)
+        try:
+            await self._finish(row, status, error=detail)
+        except Exception:
+            log.exception("could not store the %s reader exchange %s", status, row.exchange_id)
 
     def _row(
         self, exchange: ReaderExchange, status: str, started: datetime, answer: ReaderAnswer | None

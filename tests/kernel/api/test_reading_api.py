@@ -107,7 +107,9 @@ async def test_note_refuses_foreign_spans_and_sources(
     foreign = await api.post(url, json={"span_ids": ["s:999"], "body": "x"})
     assert foreign.status_code == 422 and "s:999" in foreign.json()["detail"]
     assert (await api.get("/api/v1/sources/src_nope/notes")).status_code == 404
-    assert (await api.get(url, params={"cursor": "abc"})).status_code == 422
+    for cursor in ("abc", "²", "9" * 20):
+        for listing in (url, f"/api/v1/sources/{sid}/conversations"):
+            assert (await api.get(listing, params={"cursor": cursor})).status_code == 422
     nested = await api.post(url, json={"anchor": {"span_ids": ["s:1"]}, "body": "x"})
     assert nested.status_code == 422 and "anchor" in nested.json()["detail"]
     assert (await api.get(url)).json()["items"] == []
@@ -223,14 +225,20 @@ async def test_answer_streams_verifies_and_persists(
 
     request = llm.calls[-1]
     assert request.tags["conversation_id"] == cid and request.response_format is not None
-    assert "SOURCE" in request.messages[0].content
-    assert "The question is about this passage" in request.messages[-1].content
+    system, first = request.messages
+    # Source text is data: it opens the user turn and never reaches the system role.
+    assert system.role == "system" and "Latency fell" not in system.content
+    assert first.role == "user" and first.content.startswith("SOURCE: the whole source")
+    assert "The question is about this passage" in first.content
+    source = first.content[: first.content.index("\n\nQuestion:")]
+    assert "Latency fell by 38 percent with batching" in source
 
     await _ask(api, cid, question="And the flush interval?")
     follow = llm.calls[-1]
     assert [m.role for m in follow.messages] == ["system", "user", "assistant", "user"]
     assert "Latency fell by 38 percent" in follow.messages[2].content
-    assert follow.messages[0].content == request.messages[0].content
+    assert follow.messages[0] == system
+    assert follow.messages[1].content.startswith(f"{source}\n\nQuestion: How much")
 
 
 async def test_failed_checks_get_one_repair(
@@ -290,7 +298,7 @@ async def test_a_supplied_passages_refusal_never_speaks_for_the_whole_source(
     assert not answer["source_coverage"].startswith("the whole source")
     assert answer["unstated"] == PACK_REFUSAL and answer["flags"] == ["refusal_normalized"]
     assert answer["grounded"] and answer["attempts"] == 1
-    assert "Only these spans were supplied" in llm.calls[-1].messages[0].content
+    assert "Only these spans were supplied" in llm.calls[-1].messages[1].content
 
 
 async def test_problems_left_after_the_last_repair_stay_on_the_answer(
@@ -342,6 +350,25 @@ async def test_unparseable_answers_fail_the_exchange(
     stored = (await api.get(f"/api/v1/conversations/{cid}")).json()["exchanges"][0]
     assert stored["status"] == "failed" and stored["answer"] is None
     assert "answer format" in stored["error"]
+
+
+async def test_a_store_that_cannot_record_the_answer_still_ends_the_stream(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sid = await _source(ctx)
+    writers = await _span(ctx, sid, "Writers")
+    _reader(llm, _answer(("Writers batch records.", writers, "Writers batch 64 records")))
+    cid = await _conversation(api, sid)
+
+    async def broken(*_: Any) -> bool:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ctx.store.reading, "finish_exchange", broken)
+        async with asyncio.timeout(5):
+            events = await _ask(api, cid, question="What do writers do?")
+    assert events[-1]["event"] == "error" and "disk full" in events[-1]["detail"]
+    assert (await _ask(api, cid, question="And now?"))[-1]["event"] == "done"
 
 
 async def test_one_question_at_a_time(
@@ -445,8 +472,9 @@ async def test_run_bound_conversation_cites_record_events(
     answer = events[-1]["exchange"]["answer"]
     assert answer["grounded"] and answer["record_coverage"] == "all 1 events"
     assert answer["paragraphs"][0]["citations"][0]["status"] == "verified"
-    system = llm.calls[-1].messages[0].content
-    assert "RECORD" in system and f"{stored.event_id} | p_a (member) | stance q1=3" in system
+    system, first = (m.content for m in llm.calls[-1].messages)
+    shown = f"{stored.event_id} | p_a (member) | stance q1=3"
+    assert "RECORD" in first and shown in first and shown not in system
 
 
 async def test_record_is_read_only_and_reloaded_for_each_question_of_a_live_run(
@@ -492,7 +520,7 @@ async def test_record_is_read_only_and_reloaded_for_each_question_of_a_live_run(
     again = (await _ask(api, cid, question="Any objection?"))[-1]["exchange"]["answer"]
     assert again["grounded"] and again["record_coverage"] == "all 2 events"
     assert again["paragraphs"][0]["citations"][1]["event_id"] == late.event_id
-    assert f"{late.event_id} | p_b (member) | challenge" in llm.calls[-1].messages[0].content
+    assert f"{late.event_id} | p_b (member) | challenge" in llm.calls[-1].messages[1].content
 
     cite.update(event_id="e99")
     missing = (await _ask(api, cid, question="And e99?"))[-1]["exchange"]["answer"]

@@ -4,13 +4,17 @@ The evidence rules are prose kept in ``protoneo/prompts/reader.md``; a short
 built-in fallback applies if that file is missing or empty. The answer format
 and schema are code-owned, next to the checks that enforce them.
 
-The system message holds what stays fixed across a conversation (rules,
-format, source, record) so a serving stack can reuse its cache; history and
-the question follow as chat turns. When the source does not fit, ``pack``
+The system message holds only the rules and the answer format. Source and
+record text are untrusted data, so, as for kernel participants, they go in a
+user turn: they open the first one, ahead of history and the question, which
+keeps the rules-then-source prefix stable for a serving stack's cache. When
+the source does not fit, ``pack``
 mode shows the outline and the spans that best match the question, and the
 SOURCE heading says only those spans were supplied. The
 passage asked about and any figure, table or section the question names are
 added to the question when the source section does not already show them.
+History yields first: when not even the outline fits beside it, the oldest
+turns are dropped until it does, so a long conversation stays answerable.
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from protoneo.core.errors import ContextBudgetExceeded
 from protoneo.core.reading import Anchor, ReaderExchange
 from protoneo.core.spec import Span
 from protoneo.llm.lineup import ModelBinding
@@ -89,38 +94,60 @@ def build_prompt(
     if record is not None:
         budget = int(RECORD_SHARE * binding.context_window)
         rendered = render_record(record, budget, anchor.span_ids)
-    turns = _history(history, spans)
     by_id = {s.span_id: s for s in spans}
     anchored = [by_id[i] for i in anchor.span_ids if i in by_id]
     named = [s for s in named_spans(spans, question) if s not in anchored]
-    extra = "\n".join(s.text for s in (*anchored, *named))
-    overhead = (
-        estimate_tokens(
-            "\n".join([head, rendered.text if rendered else "", extra, question])
-            + "".join(m.content for m in turns),
-            model_info,
-        )
-        + 64
+    # The question as sent with every named passage, an upper bound on the user turn.
+    fixed = "\n".join(
+        [head, rendered.text if rendered else "", question_text(question, anchor, anchored, named)]
     )
     query = " ".join([question, anchor.quote or "", *(s.text for s in anchored)])
-    plan = choose_source_mode(
-        spans, query=query, context_window=binding.context_window, overhead_tokens=overhead,
-        max_tokens=binding.inference.max_tokens, tool_calling=False, model_info=model_info,
-    )  # fmt: skip
+    done = [x for x in history if x.status == "complete" and x.answer is not None]
+    plan, turns = _fit(spans, query, fixed, done, binding, model_info)
     coverage = source_coverage(plan)
     scope = "" if plan.mode == "full" else "\nOnly these spans were supplied, not the full source."
-    system = f"{head}\n\nSOURCE: {coverage}{scope}\n{plan.text}"
+    data = f"SOURCE: {coverage}{scope}\n{plan.text}"
     if rendered is not None:
-        system += f"\n\nRECORD\n{rendered.text}"
+        data += f"\n\nRECORD\n{rendered.text}"
     shown_named = [s for s in named if span_marker(s.seq) not in plan.text]
     user = question_text(question, anchor, anchored, shown_named)
-    messages = [ChatMessage(role="system", content=system), *turns]
-    messages.append(ChatMessage(role="user", content=user))
+    if done and not turns:
+        user = f"({len(done)} earlier exchanges are omitted.)\n\n{user}"
+    chat = [*turns, ChatMessage(role="user", content=user)]
+    chat[0] = ChatMessage(role="user", content=f"{data}\n\n{chat[0].content}")
+    messages = [ChatMessage(role="system", content=head), *chat]
     return Prompt(
         messages, coverage, rendered.coverage if rendered else None,
         rendered.events if rendered else None, question,
         FULL_REFUSAL if plan.mode == "full" else PACK_REFUSAL,
     )  # fmt: skip
+
+
+def _fit(
+    spans: Sequence[Span],
+    query: str,
+    fixed: str,
+    done: Sequence[ReaderExchange],
+    binding: ModelBinding,
+    model_info: object | None,
+) -> tuple[SourcePlan, list[ChatMessage]]:
+    """The source plan beside the most history that lets it fit, oldest turns dropped first."""
+    keep = min(HISTORY_TURNS, len(done))
+    while True:
+        turns = _history(done, spans, keep)
+        overhead = estimate_tokens(fixed + "".join(m.content for m in turns), model_info) + 64
+        try:
+            plan = choose_source_mode(
+                spans, query=query, context_window=binding.context_window,
+                overhead_tokens=overhead, max_tokens=binding.inference.max_tokens,
+                tool_calling=False, model_info=model_info,
+            )  # fmt: skip
+        except ContextBudgetExceeded:
+            if keep == 0:
+                raise
+            keep -= 1
+            continue
+        return plan, turns
 
 
 def source_coverage(plan: SourcePlan) -> str:
@@ -178,10 +205,11 @@ def named_spans(spans: Sequence[Span], question: str, limit: int = 4) -> list[Sp
     return found[:limit]
 
 
-def _history(history: Sequence[ReaderExchange], spans: Sequence[Span]) -> list[ChatMessage]:
-    """Recent answered exchanges as chat turns; earlier ones are named, not shown."""
-    done = [x for x in history if x.status == "complete" and x.answer is not None]
-    recent = done[-HISTORY_TURNS:]
+def _history(
+    done: Sequence[ReaderExchange], spans: Sequence[Span], keep: int
+) -> list[ChatMessage]:
+    """The last ``keep`` answered exchanges as chat turns; earlier ones are named, not shown."""
+    recent = done[len(done) - keep :] if keep else []
     seqs = {s.span_id: s.seq for s in spans}
     turns: list[ChatMessage] = []
     for n, exchange in enumerate(recent):

@@ -14,6 +14,7 @@ repair attempt begins, then ``done`` or ``error``.
 # Annotations stay eager here: the stream route depends on a closure, which a
 # postponed annotation could not resolve.
 
+import re
 from collections.abc import AsyncIterable
 from typing import Annotated, Literal
 
@@ -94,11 +95,14 @@ class AskRequest(_Body):
     quote: str | None = Field(default=None, max_length=4000)
 
 
+_CURSOR = re.compile(r"[0-9]{1,9}")
+
+
 def _offset(cursor: str | None) -> int:
     """List cursors are offsets; a malformed one is a 422, not a silent restart."""
     if cursor is None:
         return 0
-    if not cursor.isdigit():
+    if _CURSOR.fullmatch(cursor) is None:
         raise ValidationFailed(f"cursor {cursor!r} is not one this listing returned")
     return int(cursor)
 
