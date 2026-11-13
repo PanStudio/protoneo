@@ -83,9 +83,11 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 0.22em;
   /* Holds the line box of the big numeral from the first paint, so the count
-     arriving does not push the desk down. */
+     arriving does not push the desk down. A headline without the numeral sits
+     at the foot of that box, on its dateline, with the air above it. */
+  align-content: flex-end;
+  column-gap: 0.22em;
   min-height: calc(var(--pn-text-4xl) * 0.9);
   font-size: var(--pn-title-size);
   font-weight: 560;
