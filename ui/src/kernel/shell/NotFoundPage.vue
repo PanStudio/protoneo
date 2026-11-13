@@ -32,6 +32,9 @@ const groups = computed<{ key: string; label: string; links: AppNavLink[] }[]>((
 
 <template>
   <PPage title="Nothing lives at this address">
+    <template #title>
+      <h1 class="title"><span class="folio">404</span><span class="words">Nothing lives at this address</span></h1>
+    </template>
     <template #meta>
       <span>You asked for <code class="addr">{{ route.path }}</code></span>
     </template>
@@ -70,6 +73,30 @@ const groups = computed<{ key: string; label: string; links: AppNavLink[] }[]>((
   display: grid;
   gap: var(--pn-rhythm);
   max-width: 960px;
+}
+
+/* The missing page's number is the one big ink numeral here, set like a folio
+   with the title on its baseline. */
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: last baseline;
+  gap: 0 var(--pn-space-5);
+  margin: 0;
+  font-family: var(--pn-font-display);
+  font-size: var(--pn-title-size);
+  font-weight: 560;
+  line-height: var(--pn-display-lead);
+  letter-spacing: var(--pn-display-track);
+}
+
+.folio {
+  color: var(--pn-ink);
+  font-size: var(--pn-text-4xl);
+  font-weight: 460;
+  font-variant-numeric: lining-nums proportional-nums;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
 }
 
 .addr {
