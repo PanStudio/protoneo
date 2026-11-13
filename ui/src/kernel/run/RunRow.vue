@@ -104,7 +104,8 @@ const glance = computed(() => words.value.sentence ?? (note.value || words.value
   color: var(--pn-danger);
 }
 
-.run-row:is(:hover, :focus-within) .where {
+/* Where it ran gives way only to a glance; a run with nothing to say keeps it. */
+.run-row:is(:hover, :focus-within) .where:not(:only-child) {
   opacity: 0;
   transform: translateY(-4px);
 }
