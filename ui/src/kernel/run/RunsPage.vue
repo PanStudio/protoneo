@@ -277,7 +277,7 @@ onMounted(() => {
 /* The history is a ledger: one set of columns down every run, heads held under the drive bar. */
 .history {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(15rem) max-content max-content max-content max-content;
+  grid-template-columns: minmax(min(12rem, 100%), 1fr) fit-content(17rem) max-content max-content max-content max-content;
   column-gap: var(--pn-gutter);
   margin-top: var(--pn-space-2);
 }

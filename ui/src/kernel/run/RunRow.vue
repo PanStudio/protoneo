@@ -133,8 +133,15 @@ const glance = computed(() => words.value.sentence ?? (note.value || words.value
   min-width: 0;
 }
 
+/* A stop reason wraps, balanced, rather than losing its last words; the dot keeps the first line. */
 .state :deep(.pn-status) {
   max-width: 100%;
+  align-items: baseline;
+  white-space: normal;
+}
+
+.state :deep(.pn-status .text) {
+  text-wrap: balance;
 }
 
 .c {
