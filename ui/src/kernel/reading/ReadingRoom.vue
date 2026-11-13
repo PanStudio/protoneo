@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// The reading room: one source to read, annotate and ask, before, during and after a run.
-// It wraps the source surface: notation and terms in the navigator, Passage · Ask · Notes in
-// the inspector, notes in the margin when there is room, single keys for moving, and it
-// reopens where the reader left off.
+// The reading room: one source to read, annotate and ask, before, during and after a run. It wraps the
+// source surface: notation and terms in the navigator, Passage · Ask · Notes in the inspector, notes in
+// the margin when there is room, single keys for moving and zoom, and it reopens where the reader left off.
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import type { ObjectEntry, ReferenceEntry } from '../source/adapters'
@@ -267,6 +266,7 @@ useRoomKeys(() => !!root.value?.getClientRects().length, (action) => {
     case 'alone': return void (alone.value = !alone.value)
     case 'outline': return void surface.value?.toggleNav()
     case 'help': return void (help.value = true)
+    case 'zoom-in': case 'zoom-out': case 'fit': return surface.value?.zoomKey(action) ?? false
     case 'next': case 'previous': {
       const panel = tab.value === 'notes' ? notesPanel.value : tab.value === 'ask' ? askPanel.value : undefined
       return panel ? panel.step(action === 'next' ? 1 : -1) : stepPassage(action === 'next' ? 1 : -1)

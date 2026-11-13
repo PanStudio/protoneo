@@ -7,6 +7,7 @@ export type RoomAction =
   | 'search' | 'note' | 'ask' | 'define'
   | 'next-figure' | 'previous-figure'
   | 'help' | 'alone' | 'outline' | 'leave'
+  | 'zoom-in' | 'zoom-out' | 'fit'
 
 export const ROOM_KEYS: readonly { keys: string; action: RoomAction; label: string; shown?: string }[] = [
   { keys: 'j', action: 'next', label: 'Next marked passage; in Notes or Ask, the next note or answer' },
@@ -21,11 +22,15 @@ export const ROOM_KEYS: readonly { keys: string; action: RoomAction; label: stri
   { keys: 'd', action: 'define', label: 'Define the selected term' },
   { keys: 'f', action: 'alone', label: 'Read: the page alone' },
   { keys: 'o', action: 'outline', label: 'Open or fold the contents' },
+  { keys: '+', action: 'zoom-in', label: 'Zoom in, as a pinch or Ctrl-wheel does' },
+  { keys: '-', action: 'zoom-out', label: 'Zoom out', shown: '−' },
+  { keys: '0', action: 'fit', label: 'Fit the page to the pane' },
   { keys: '?', action: 'help', label: 'These keys' },
   { keys: 'Esc', action: 'leave', label: 'Close a menu, leave focus, fold the side pane' },
 ]
 
-const BY_KEY = new Map(ROOM_KEYS.map((k) => [k.keys === 'Esc' ? 'Escape' : k.keys, k.action]))
+// = shares + its key on most layouts, so either zooms in without Shift.
+const BY_KEY = new Map<string, RoomAction>([...ROOM_KEYS.map((k) => [k.keys === 'Esc' ? 'Escape' : k.keys, k.action] as const), ['=', 'zoom-in']])
 
 function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
