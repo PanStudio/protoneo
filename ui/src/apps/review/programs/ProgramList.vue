@@ -119,6 +119,7 @@ onMounted(load)
               <span><b>{{ p.criteria.length }}</b> criteria</span>
             </p>
             <div class="acts">
+              <PButton v-if="p.status !== 'draft'" size="sm" variant="ghost" icon="plus" :to="{ name: 'review-new', query: { program: p.program_id } }" :aria-label="`Add papers to ${p.name}`">Add papers</PButton>
               <PButton size="sm" variant="ghost" icon="copy" @click="cloneFrom = p">Clone program</PButton>
               <PIcon name="right" :size="16" class="pn-chev" />
             </div>
