@@ -104,6 +104,31 @@ def test_curly_quotes_match_straight_quotes() -> None:
     assert verify_quote("“stripe‐aligned” and it’s fast", span) == "verified"
 
 
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        ("in shuffled order,", "verified"),
+        ('("in shuffled order.")', "verified"),
+        (" :in shuffled order!? ", "verified"),
+        ("... in shuffled order; all 480 windows completed.", "verified"),
+        ("in shuffled, order", "unverified"),
+        ("all 480.", "verified"),
+        ("all 48.", "unverified"),
+        ("rate was 41.", "unverified"),
+        ("2 ms", "unverified"),
+    ],
+)
+def test_edge_punctuation_is_trimmed_but_interior_and_numbers_count(
+    quote: str, expected: str
+) -> None:
+    span = _span(
+        0,
+        "Runs alternated active and idle controls in shuffled order; all 480 windows "
+        "completed. The rate was 41,000 events/s at 41.2 ms.",
+    )
+    assert verify_quote(quote, span) == expected
+
+
 def test_window_tolerates_small_differences_but_not_rewording() -> None:
     span = _span(0, "the flush daemon drains every aggregation buffer to the file system in order")
     near = "the flush daemon drains each aggregation buffer to the file system in order"

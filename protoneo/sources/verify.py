@@ -76,6 +76,9 @@ _SPACE_RE = re.compile(r"\s+")
 _TOKEN_RE = re.compile(r"[^\W_]+(?:[.,][^\W_]+)*")
 _ELLIPSIS_RE = re.compile(r"\s*[\[(]?\s*\.{3,}\s*[\])]?\s*")
 _EDGE = " \"'"
+# Quoting habits add these at the two outer ends of a quote ("in shuffled
+# order," or ("...")). Only those ends are trimmed; interior characters count.
+_OUTER = " ,.;:!?\"'()"
 _CONTRACTIONS = (
     (re.compile(r"\bcan't\b|\bcannot\b"), "can not"),
     (re.compile(r"\bwon't\b"), "will not"),
@@ -97,12 +100,16 @@ def tokens(normalized: str) -> list[str]:
 
 
 def _exact(fragment: str, text: str) -> bool:
-    """Substring match that cannot start or end inside a word or number."""
+    """Substring match that cannot start or end inside a word or number.
+
+    As in ``tokens``, 41.2 and 41,000 are single numbers, so "41" does not match
+    inside either.
+    """
     pattern = re.escape(fragment)
     if fragment[:1].isalnum():
-        pattern = r"(?<![^\W_])" + pattern
+        pattern = r"(?<![^\W_])(?<![^\W_][.,])" + pattern
     if fragment[-1:].isalnum():
-        pattern = pattern + r"(?![^\W_])"
+        pattern = pattern + r"(?![^\W_]|[.,][^\W_])"
     return re.search(pattern, text) is not None
 
 
@@ -199,7 +206,8 @@ def _fragment_matches(fragment: str, text: str, text_tokens: list[str]) -> bool:
 
 
 def _fragments(quote: str) -> list[str]:
-    parts = (part.strip(_EDGE) for part in _ELLIPSIS_RE.split(normalize(quote)))
+    trimmed = normalize(quote).strip(_OUTER)
+    parts = (part.strip(_EDGE) for part in _ELLIPSIS_RE.split(trimmed))
     return [part for part in parts if part]
 
 
