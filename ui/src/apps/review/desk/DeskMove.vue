@@ -44,6 +44,8 @@ const eyebrow = computed(() => (props.move ? (props.move.eyebrow ?? WHO[props.mo
   align-items: center;
   gap: var(--pn-space-4);
   width: clamp(320px, 32vw, 440px);
+  /* Sized from outside, so a long eyebrow or button never pushes the header wider. */
+  container: desk-move / inline-size;
   /* Eyebrow, title and two lines of why, whichever of them a move has. */
   min-height: calc(var(--pn-label-size) * 1.3 + var(--pn-text-md) * 1.3 + var(--pn-text-xs) * 2.8 + 8px);
   padding: 2px 0 2px var(--pn-space-4);
@@ -181,6 +183,13 @@ const eyebrow = computed(() => (props.move ? (props.move.eyebrow ?? WHO[props.mo
   }
 
   .why {
+    display: none;
+  }
+}
+
+/* Too narrow for the step beside the eyebrow: the route below already says where you are. */
+@container desk-move (max-width: 389px) {
+  .step {
     display: none;
   }
 }

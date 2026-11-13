@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
     <div ref="root" class="doc">
       <header class="bar">
         <strong class="title">{{ store.source?.title ?? sourceId }}</strong>
-        <span v-if="store.source" class="muted">{{ store.spans.length }} spans</span>
+        <span v-if="store.mode === 'pdf' && pages.length" class="muted">{{ pages.length }} {{ pages.length === 1 ? 'page' : 'pages' }}</span>
         <span v-if="store.mode === 'pdf' && pages.length" class="zoom">
           <button type="button" class="z" aria-label="Zoom out" @click="zoom(-0.25)">−</button>
           {{ Math.round(scale * 100) }}%
@@ -190,6 +190,10 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--pn-text-muted);
   font-size: 13px;
+}
+
+.bar .muted {
+  white-space: nowrap;
 }
 
 .error {
