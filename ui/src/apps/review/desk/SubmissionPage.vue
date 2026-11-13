@@ -50,10 +50,14 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
 </script>
 
 <template>
-  <PPage class="submission-page" :crumbs="[{ label: 'Reviews', to: '/review' }]" :title="submission?.submission.title ?? 'Paper'" :source-title="!!submission" flush wide compact>
-    <template v-if="submission" #meta>
-      <span>{{ submission.sources.length }} {{ submission.sources.length === 1 ? 'file' : 'files' }}</span>
-      <span>No review yet</span>
+  <PPage class="submission-page" :crumbs="[{ label: 'Reviews', to: '/review' }]" :title="submission?.submission.title ?? 'Paper'" source-title flush wide compact>
+    <!-- The meta line holds its row from the first paint so the page does not drop when it arrives. -->
+    <template #meta>
+      <template v-if="submission">
+        <span>{{ submission.sources.length }} {{ submission.sources.length === 1 ? 'file' : 'files' }}</span>
+        <span>No review yet</span>
+      </template>
+      <span v-else aria-hidden="true">&nbsp;</span>
     </template>
     <GoneState v-if="missing && !submission" what="paper" />
     <PEmpty v-else-if="error && !submission" title="Could not load this paper" tone="bad" icon="alert" class="pad">{{ error }}</PEmpty>
