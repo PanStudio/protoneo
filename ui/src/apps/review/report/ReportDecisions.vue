@@ -57,15 +57,15 @@ function onInput(row: GridRow, e: Event): void {
 </script>
 
 <template>
-  <section class="decisions" aria-labelledby="dec-h">
+  <section class="decisions pn-card" aria-labelledby="dec-h">
     <div v-if="head" class="headline">
-      <span class="pn-label" id="dec-h">Decision forecast</span>
+      <span id="dec-h" class="pn-label">Decision forecast</span>
       <div class="big">
         <PScoreCell :value="head.decision?.value ?? null" :min="head.min" :max="head.max" />
         <h2 :class="{ long: headShort.length > 40 }" :title="headLabel">{{ headShort }}</h2>
       </div>
       <p v-if="headShort !== headLabel" class="full">{{ headLabel }}</p>
-      <p class="pn-muted">
+      <p class="sum">
         {{ head.title }}<template v-if="typeof head.decision?.value === 'number'">, {{ head.decision.value }} of {{ head.max }}</template>,
         {{ head.decision?.method || 'no method recorded' }} of {{ participants.length }} panelists. {{ agreement }}
       </p>
@@ -81,7 +81,7 @@ function onInput(row: GridRow, e: Event): void {
         />
       </template>
     </DecisionGrid>
-    <p class="pn-faint note">Scores and decisions are copied from the ledger. The report writer does not produce numbers.</p>
+    <p class="note">Scores and decisions are copied from the ledger. The report writer does not produce numbers.</p>
   </section>
 </template>
 
@@ -89,15 +89,15 @@ function onInput(row: GridRow, e: Event): void {
 .decisions {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 14px;
-  border-top: 1px solid var(--pn-border-strong);
+  overflow: hidden;
 }
 
 .headline {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  padding: var(--pn-space-4) var(--pn-space-4) 18px;
+  border-bottom: 1px solid var(--pn-border);
 }
 
 .big {
@@ -108,36 +108,51 @@ function onInput(row: GridRow, e: Event): void {
 }
 
 .big :deep(.pn-score) {
-  width: 44px;
-  height: 36px;
-  font-size: 16px;
+  min-width: 48px;
+  min-height: 40px;
+  font-size: var(--pn-text-md);
+  font-weight: 600;
 }
 
 .big h2 {
-  font-size: 34px;
-  line-height: 1.05;
-  font-style: italic;
+  font-size: var(--pn-text-xl);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 /* A label with no short head reads as a sentence, not a headline. */
 .big h2.long {
   font-size: var(--pn-text-lg);
-  font-style: normal;
   line-height: 1.35;
+  letter-spacing: 0;
 }
 
+/* The venue's wording of the scale point: the form's words, not the paper's. */
 .full {
-  font: 400 var(--pn-read-size) / 1.5 var(--pn-font-read);
-  max-width: var(--pn-reading-measure);
+  max-width: 68ch;
+  font-size: var(--pn-text-md);
+  line-height: 1.5;
+}
+
+.sum {
+  max-width: 76ch;
+  font-size: var(--pn-text-sm);
+  line-height: 1.5;
+  color: var(--pn-text-muted);
 }
 
 .edit {
   width: 80px;
-  min-height: 26px;
+  min-height: 28px;
   padding: 2px 6px;
 }
 
 .note {
+  padding: 10px var(--pn-space-4);
+  border-top: 1px solid var(--pn-border);
+  background: var(--pn-surface-muted);
   font-size: var(--pn-text-xs);
+  color: var(--pn-text-faint);
 }
 </style>

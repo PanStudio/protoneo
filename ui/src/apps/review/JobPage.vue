@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PPage :class="{ 'on-paper': tab === 'paper' || tab === 'review' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" :source-title="!!job" wide flush compact>
+  <PPage :class="{ 'on-paper': tab === 'paper' || tab === 'review' || tab === 'report' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" :source-title="!!job" wide flush compact>
     <template v-if="job" #meta>
       <PStatus :status="state!.status" :label="state!.label" />
       <span>{{ roleLabel(job.role) }}</span>

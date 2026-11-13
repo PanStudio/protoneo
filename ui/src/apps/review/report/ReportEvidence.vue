@@ -3,6 +3,7 @@
 // raised it, links its ledger event, and opens its quote in the source.
 import { computed, ref } from 'vue'
 import { useRecord } from '../../../kernel/record/context'
+import PCite from '../../../kernel/record/PCite.vue'
 import EventRef from '../../../kernel/record/EventRef.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import PTabs from '../../../kernel/ui/PTabs.vue'
@@ -26,24 +27,15 @@ const items = computed(() => (tab.value === 'weak' ? props.weaknesses : props.st
     />
     <article v-for="(it, i) in items" :key="it.eventId ?? i" class="item">
       <div class="meta">
-        <span v-if="it.speaker" class="who">
-          <span class="dot" :style="{ background: record?.roster.color(it.speaker) }" />{{ record?.roster.short(it.speaker) ?? it.speaker }}
-        </span>
+        <span v-if="it.speaker" class="pn-who" :style="{ '--who': record?.roster.color(it.speaker) }">{{ record?.roster.short(it.speaker) ?? it.speaker }}</span>
         <span v-if="it.criterionId" class="pn-faint">{{ it.criterionId.replace(/_/g, ' ') }}</span>
         <EventRef v-if="it.eventId" :ids="[it.eventId]" :label="it.eventId" />
         <VerifyMark class="vm" :status="it.verification" />
       </div>
       <p class="text">{{ it.text }}</p>
-      <button
-        v-for="(c, k) in it.citations.filter((x) => x.spanId)"
-        :key="k"
-        type="button"
-        :class="['q', { active: activeSpan === c.spanId }]"
-        :data-connect="activeSpan === c.spanId ? 'from' : undefined"
-        @click="record?.openCitation(c, $event.currentTarget as HTMLElement)"
-      >
-        “{{ c.quote }}”
-      </button>
+      <div v-for="(c, k) in it.citations.filter((x) => x.spanId)" :key="k" :class="['q', { active: activeSpan === c.spanId }]">
+        <PCite :quote="c.quote" :status="c.status" :citation="c" :lines="3" />
+      </div>
     </article>
   </section>
 </template>
@@ -58,7 +50,7 @@ const items = computed(() => (tab.value === 'weak' ? props.weaknesses : props.st
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 0;
+  padding: 14px 0;
   border-bottom: 1px solid var(--pn-border);
 }
 
@@ -70,48 +62,23 @@ const items = computed(() => (tab.value === 'weak' ? props.weaknesses : props.st
   flex-wrap: wrap;
 }
 
-.who {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-}
-
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-
 .vm {
   margin-left: auto;
 }
 
 .text {
+  max-width: 72ch;
   font-size: var(--pn-text-md);
   line-height: 1.5;
 }
 
 .q {
-  align-self: flex-start;
-  border: 0;
-  border-left: 2px solid var(--pn-border);
-  padding: 1px 0 1px 10px;
-  background: none;
-  color: var(--pn-text-muted);
-  font: italic 400 var(--pn-read-size)/1.5 var(--pn-font-read);
-  text-align: left;
-  cursor: pointer;
-}
-
-.q:hover {
-  border-left-color: var(--pn-accent);
-  color: var(--pn-text);
+  margin-inline: -8px;
+  padding: 4px 8px;
+  border-radius: var(--pn-radius);
 }
 
 .q.active {
-  border-left-color: var(--pn-accent);
   background: var(--pn-hl-on);
-  color: var(--pn-text);
 }
 </style>

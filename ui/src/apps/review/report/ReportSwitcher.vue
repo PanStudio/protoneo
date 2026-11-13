@@ -24,10 +24,9 @@ const emit = defineEmits<{ pick: [templateId: string]; build: [templateId: strin
       >
         <span class="name">
           {{ v.state.title }}
-          <PBadge v-if="v.state.roleReport" tone="strong">This job's report</PBadge>
+          <PBadge v-if="v.state.roleReport">For your role</PBadge>
         </span>
-        <PStatus :status="v.status" :label="v.label" />
-        <span class="note">{{ v.note }}</span>
+        <span class="line"><PStatus :status="v.status" :label="v.label" /><span class="note">{{ v.note }}</span></span>
       </button>
       <PButton
         v-if="v.action"
@@ -44,30 +43,33 @@ const emit = defineEmits<{ pick: [templateId: string]; build: [templateId: strin
 </template>
 
 <style scoped>
+/* The reports as cards on a strip: the one in view is lifted with an ink border. */
 .switch {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--pn-space-3);
+  padding: var(--pn-space-3) 40px;
   border-bottom: 1px solid var(--pn-border);
 }
 
 .rep {
-  flex: 1 1 320px;
-  max-width: 560px;
+  flex: 0 1 380px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  padding: 16px 40px 14px;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  padding: 10px 14px;
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
 }
 
-.rep + .rep {
-  border-left: 1px solid var(--pn-border);
+.rep:hover {
+  border-color: var(--pn-border-control);
 }
 
 .rep.on {
-  border-bottom-color: var(--pn-text);
-  background: var(--pn-surface);
+  border-color: var(--pn-text);
+  box-shadow: var(--pn-shadow-sheet);
 }
 
 .pick {
@@ -75,7 +77,7 @@ const emit = defineEmits<{ pick: [templateId: string]; build: [templateId: strin
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 3px;
   border: 0;
   padding: 0;
   background: none;
@@ -83,7 +85,7 @@ const emit = defineEmits<{ pick: [templateId: string]; build: [templateId: strin
   text-align: left;
   cursor: pointer;
   font: inherit;
-  min-height: 40px;
+  font-size: var(--pn-text-sm);
 }
 
 .name {
@@ -91,29 +93,35 @@ const emit = defineEmits<{ pick: [templateId: string]; build: [templateId: strin
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: var(--pn-text-md);
-  font-weight: 600;
+  font-weight: 550;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
 }
 
 .note {
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-faint);
 }
 
 .pick:focus-visible {
   outline: 2px solid var(--pn-accent);
-  outline-offset: 4px;
+  outline-offset: 6px;
+  border-radius: var(--pn-radius-sm);
 }
 
 @media (max-width: 700px) {
-  .rep {
-    padding: 14px 20px 12px;
-    flex-wrap: wrap;
+  .switch {
+    padding-inline: 20px;
   }
 
-  .rep + .rep {
-    border-left: 0;
-    border-top: 1px solid var(--pn-border);
+  .rep {
+    flex-basis: 100%;
+    flex-wrap: wrap;
   }
 }
 </style>

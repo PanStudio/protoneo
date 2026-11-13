@@ -27,7 +27,7 @@ const landed = computed(() => current.value?.state.sections.filter((s) => s.stat
     <ReportSwitcher v-if="views.length > 1" :views="views" :active="current?.state.templateId ?? ''" :starting="starting" @pick="emit('pick', $event)" @build="emit('build', $event)" />
     <div v-if="!current" class="pad">
       <PEmpty v-if="!runDone" title="The panel is still deliberating" icon="runs">
-        The report is written when the deliberation ends. Follow it live under Deliberation.
+        The report is written when the deliberation ends. Follow it live under Panel.
         <template #actions><PButton @click="emit('watch')">Watch the deliberation</PButton></template>
       </PEmpty>
       <PEmpty v-else title="This program lists no report" icon="document">The deliberation record is complete; read it under Record.</PEmpty>
@@ -51,7 +51,7 @@ const landed = computed(() => current.value?.state.sections.filter((s) => s.stat
       />
       <div v-else-if="current.state.status !== 'building'" class="pad">
         <PEmpty v-if="!runDone" title="The panel is still deliberating" icon="runs">
-          {{ current.state.title }} is written when the deliberation ends. Follow it live under Deliberation.
+          {{ current.state.title }} is written when the deliberation ends. Follow it live under Panel.
           <template #actions><PButton @click="emit('watch')">Watch the deliberation</PButton></template>
         </PEmpty>
         <PEmpty v-else-if="current.state.status === 'not_built'" :title="`${current.state.title} is not built`" icon="document">
@@ -68,6 +68,14 @@ const landed = computed(() => current.value?.state.sections.filter((s) => s.stat
 </template>
 
 <style scoped>
+/* The report fills the page under the header and scrolls inside its two panes. */
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .pad {
   margin: 32px 40px;
 }

@@ -128,9 +128,9 @@ defineExpose({ startEdit })
 .doc {
   display: flex;
   flex-direction: column;
-  gap: 36px;
-  padding: 28px 40px 64px;
-  max-width: 960px;
+  gap: var(--pn-space-6);
+  padding: var(--pn-space-4) 40px 64px;
+  max-width: 900px;
 }
 
 .bar {
@@ -139,7 +139,7 @@ defineExpose({ startEdit })
   gap: 10px;
   flex-wrap: wrap;
   font-size: var(--pn-text-sm);
-  margin-bottom: -12px;
+  margin-bottom: calc(var(--pn-space-3) * -1);
 }
 
 .state {
@@ -153,11 +153,12 @@ defineExpose({ startEdit })
 }
 
 .editing {
-  font-size: var(--pn-text-sm);
+  margin-bottom: calc(var(--pn-space-3) * -1);
   padding: 8px 12px;
-  background: var(--pn-warn-soft);
-  color: var(--pn-warn);
-  border: 1px solid var(--pn-warn);
+  border-radius: var(--pn-radius);
+  background: var(--pn-surface-muted);
+  font-size: var(--pn-text-sm);
+  color: var(--pn-text-muted);
 }
 
 .err {
@@ -172,7 +173,12 @@ defineExpose({ startEdit })
   padding-top: 14px;
   border-top: 1px solid var(--pn-border);
   font-size: var(--pn-text-sm);
+  line-height: 1.5;
   color: var(--pn-text-muted);
+}
+
+.prov p {
+  max-width: 80ch;
 }
 
 @media (max-width: 700px) {

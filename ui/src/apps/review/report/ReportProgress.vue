@@ -41,8 +41,9 @@ const TONE: Record<string, string> = { pending: 'pending', writing: 'running', d
   margin: 24px 40px 0;
   padding: 16px 20px;
   border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface);
-  max-width: 880px;
+  max-width: 860px;
 }
 
 .prog.failed,
@@ -51,7 +52,7 @@ const TONE: Record<string, string> = { pending: 'pending', writing: 'running', d
 }
 
 .lead {
-  font-weight: 500;
+  font-weight: 550;
 }
 
 .lead.bad {
@@ -74,6 +75,7 @@ const TONE: Record<string, string> = { pending: 'pending', writing: 'running', d
 
 .secs li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding: 8px 0;

@@ -121,9 +121,8 @@ watch(
 <style scoped>
 .ws {
   position: relative;
-  height: calc(100vh - 190px);
-  min-height: 480px;
-  border-top: 1px solid var(--pn-border);
+  flex: 1;
+  min-height: 0;
 }
 
 .source {
@@ -139,7 +138,8 @@ watch(
 }
 
 .stabs button {
-  border: 1px solid var(--pn-border);
+  border: 1px solid var(--pn-border-control);
+  border-radius: var(--pn-radius);
   background: none;
   min-height: 34px;
   padding: 6px 10px;
@@ -157,7 +157,7 @@ watch(
 
 @media (max-width: 960px) {
   .ws {
-    height: auto;
+    flex: none;
   }
 }
 </style>

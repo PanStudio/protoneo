@@ -3,52 +3,49 @@
 // its anchored quotes as numbered notes. A note opens its span in the source
 // pane; an unverified quote is shown struck and labeled (rule 6).
 import { computed } from 'vue'
-import { useRecord } from '../../../kernel/record/context'
 import RecordProse from '../../../kernel/record/RecordProse.vue'
-import VerifyMark from '../../../kernel/record/VerifyMark.vue'
+import PCite from '../../../kernel/record/PCite.vue'
 import type { ReportSection } from '../../../kernel/report/adapters'
 import PBadge from '../../../kernel/ui/PBadge.vue'
+import POwn from '../../../kernel/ui/POwn.vue'
 
 const props = defineProps<{ section: ReportSection; edited: boolean; editing: boolean; draft: string; activeSpan: string | null }>()
 const emit = defineEmits<{ draft: [text: string] }>()
-const record = useRecord()
 // The venue's own title says when only the committee reads a section.
 const committeeOnly = computed(() => /\b(committee|confidential|chairs?|pc only)\b/i.test(props.section.title))
+const quotes = computed(() => props.section.citations.filter((c) => c.spanId))
 </script>
 
 <template>
   <section :class="['sec', { private: committeeOnly }]" :aria-labelledby="`sec-${section.sectionId}`">
     <h2 :id="`sec-${section.sectionId}`">
       {{ section.title }}
-      <PBadge v-if="committeeOnly" tone="strong" mono>Committee only</PBadge>
-      <PBadge v-if="edited" tone="warn">Edited by a person</PBadge>
+      <PBadge v-if="committeeOnly" tone="strong">Committee only</PBadge>
       <PBadge v-if="section.status === 'failed'" tone="bad">Not written</PBadge>
     </h2>
     <p v-if="committeeOnly" class="who">Only the committee reads this section. It is not sent to the authors.</p>
-    <textarea
-      v-if="editing"
-      class="pn-input edit"
-      rows="10"
-      :value="draft"
-      :aria-label="`Text of ${section.title}`"
-      @input="emit('draft', ($event.target as HTMLTextAreaElement).value)"
-    />
-    <template v-else>
-      <p v-if="section.error" class="err">{{ section.error }}</p>
-      <RecordProse v-if="section.bodyMd" :text="section.bodyMd" />
-    </template>
-    <ol v-if="section.citations.some((c) => c.spanId)" class="notes">
-      <li
-        v-for="(c, i) in section.citations.filter((x) => x.spanId)"
-        :key="i"
-        :class="['note', { active: activeSpan === c.spanId, off: c.status !== 'verified' }]"
-      >
-        <button type="button" class="q" :data-connect="activeSpan === c.spanId ? 'from' : undefined" @click="record?.openCitation(c, $event.currentTarget as HTMLElement)">
-          “{{ c.quote }}”
-        </button>
-        <VerifyMark :status="c.status" />
-      </li>
-    </ol>
+    <POwn :by="edited || editing ? 'you' : 'panel'" :label="editing ? 'Yours · editing' : edited ? 'Yours · edited' : 'Panel draft'">
+      <textarea
+        v-if="editing"
+        class="pn-input edit"
+        rows="10"
+        :value="draft"
+        :aria-label="`Text of ${section.title}`"
+        @input="emit('draft', ($event.target as HTMLTextAreaElement).value)"
+      />
+      <template v-else>
+        <p v-if="section.error" class="err">{{ section.error }}</p>
+        <RecordProse v-if="section.bodyMd" :text="section.bodyMd" />
+      </template>
+    </POwn>
+    <div v-if="quotes.length" class="quotes">
+      <span class="pn-label">{{ quotes.length }} {{ quotes.length === 1 ? 'quoted passage' : 'quoted passages' }}</span>
+      <ol>
+        <li v-for="(c, i) in quotes" :key="i" :class="{ active: activeSpan === c.spanId }">
+          <PCite :quote="c.quote" :status="c.status" :citation="c" :lines="3" />
+        </li>
+      </ol>
+    </div>
   </section>
 </template>
 
@@ -56,17 +53,18 @@ const committeeOnly = computed(() => /\b(committee|confidential|chairs?|pc only)
 .sec {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--pn-space-3);
 }
 
 .sec.private {
-  padding: 18px 20px;
+  padding: var(--pn-space-4);
   border: 1px dashed var(--pn-border-strong);
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface-muted);
 }
 
 .who {
-  margin-top: -8px;
+  margin-top: -6px;
   font-size: var(--pn-text-sm);
   color: var(--pn-text-muted);
 }
@@ -80,10 +78,9 @@ h2 {
 }
 
 .edit {
-  font-family: var(--pn-font-read);
-  font-size: var(--pn-read-size);
+  width: 100%;
+  font-size: var(--pn-text-md);
   line-height: 1.55;
-  max-width: var(--pn-reading-measure);
 }
 
 .err {
@@ -91,51 +88,32 @@ h2 {
   font-size: var(--pn-text-sm);
 }
 
-.notes {
-  margin: 0;
-  padding-left: 1.6em;
+/* The quotes the section rests on, as slips under it. */
+.quotes {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-faint);
+  gap: var(--pn-space-2);
+  margin-left: calc(var(--pn-rule-own) + var(--pn-space-3));
+  padding-top: var(--pn-space-3);
+  border-top: 1px solid var(--pn-border);
 }
 
-.note::marker {
-  font-family: var(--pn-font-mono);
-  font-size: var(--pn-text-xs);
+.quotes ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.note {
-  padding-left: 4px;
+.quotes li {
+  margin-inline: -8px;
+  padding: 5px 8px;
+  border-radius: var(--pn-radius);
 }
 
-.note > * {
-  vertical-align: middle;
-}
-
-.q {
-  border: 0;
-  padding: 1px 4px;
-  margin-right: 6px;
-  background: none;
-  color: var(--pn-text-muted);
-  font: italic 400 var(--pn-read-size)/1.5 var(--pn-font-read);
-  text-align: left;
-  cursor: pointer;
-}
-
-.q:hover {
-  color: var(--pn-accent);
-}
-
-.active .q {
-  color: var(--pn-text);
+.quotes li.active {
   background: var(--pn-hl-on);
-}
-
-.off .q {
-  text-decoration: line-through;
-  text-decoration-color: var(--pn-warn);
 }
 </style>
