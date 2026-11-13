@@ -68,9 +68,9 @@ function remove(i: number): void {
       <template v-else>
         <div class="grid">
           <label class="f wide"><span>Title</span><input v-model="c.title" class="pn-input" /></label>
-          <label class="f"><span>Id</span><input v-model="c.criterion_id" class="pn-input pn-mono" pattern="[a-z][a-z0-9_]*" /></label>
+          <label class="f id"><span>Id</span><input v-model="c.criterion_id" class="pn-input pn-mono" pattern="[a-z][a-z0-9_]*" /></label>
           <label class="f full"><span>What the panel judges</span><textarea v-model="c.description" class="pn-input" rows="2" /></label>
-          <label class="f"><span>Scale</span>
+          <label class="f kind"><span>Scale</span>
             <select v-model="c.scale.kind" class="pn-input">
               <option value="ordinal">Ordinal</option><option value="numeric">Numeric</option>
               <option value="categorical">Categories</option><option value="boolean">Yes or no</option><option value="text">Text</option>
@@ -78,7 +78,7 @@ function remove(i: number): void {
           </label>
           <label class="f"><span>From</span><input v-model.number="c.scale.min" class="pn-input" type="number" /></label>
           <label class="f"><span>To</span><input v-model.number="c.scale.max" class="pn-input" type="number" /></label>
-          <label class="f"><span>Decision</span>
+          <label class="f rule-f"><span>Decision</span>
             <select v-model="c.decision_rule" class="pn-input"><option v-for="r in RULES" :key="r.id" :value="r.id">{{ r.label }}</option></select>
           </label>
           <label class="f full"><span>Labels, low to high, comma separated</span>
@@ -181,7 +181,11 @@ h3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .wide {
+  /* From and To share a row; every other field takes the width. */
+  .wide,
+  .id,
+  .kind,
+  .rule-f {
     grid-column: 1 / -1;
   }
 }

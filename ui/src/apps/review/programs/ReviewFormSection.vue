@@ -52,7 +52,7 @@ function sectionName(ref: string | null | undefined): string {
               <li v-for="(o, k) in f.options" :key="o">
                 <PScoreCell v-if="typeof f.values[k] === 'number' || typeof f.values[k] === 'boolean'" :value="f.values[k]" :min="byId.get(f.ref ?? '')?.scale.min ?? 1" :max="byId.get(f.ref ?? '')?.scale.max ?? 5" size="sm" />
                 <span v-else class="pn-mono val">{{ f.values[k] ?? '–' }}</span>
-                <span class="opt">{{ o }}</span>
+                <span class="opt" :title="o">{{ o }}</span>
               </li>
             </ul>
           </template>
@@ -153,6 +153,13 @@ a.target {
 
   .who {
     grid-column: 2;
+  }
+
+  /* The criterion card above spells each level out; here one line each is enough. */
+  .opt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 </style>

@@ -189,7 +189,7 @@ function jumpTo(id: string): void {
 
       <section v-if="imported && !isDraft" id="evidence">
         <h2>Evidence from the form <span class="pn-faint">{{ imported.criteria.length - missingEvidence }} of {{ imported.criteria.length }} criteria quoted</span></h2>
-        <ImportEvidence :program="imported" />
+        <ImportEvidence :program="imported" folded />
       </section>
 
       <section id="sec-panel">

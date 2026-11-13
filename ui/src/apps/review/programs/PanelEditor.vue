@@ -59,12 +59,12 @@ function remove(i: number): void {
       </template>
       <template v-else>
         <div class="grid">
-          <label class="f"><span>Role name</span><input v-model="seat.display_role" class="pn-input" /></label>
+          <label class="f name"><span>Role name</span><input v-model="seat.display_role" class="pn-input" /></label>
           <label class="f"><span>Id</span><input v-model="seat.role_id" class="pn-input pn-mono" /></label>
           <label class="f"><span>Persona</span>
             <select v-model="seat.persona_file" class="pn-input"><option v-for="p in personas" :key="p" :value="p">{{ p.replace('.md', '') }}</option></select>
           </label>
-          <label class="f"><span>Model role in the lineup</span>
+          <label class="f lineup"><span>Model role in the lineup</span>
             <select v-model="seat.lineup_role" class="pn-input">
               <option v-for="r in lineupRoles.includes(seat.lineup_role) ? lineupRoles : [seat.lineup_role, ...lineupRoles]" :key="r" :value="r">{{ r }}</option>
             </select>
@@ -204,6 +204,11 @@ function remove(i: number): void {
 
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .name,
+  .lineup {
+    grid-column: 1 / -1;
   }
 }
 </style>
