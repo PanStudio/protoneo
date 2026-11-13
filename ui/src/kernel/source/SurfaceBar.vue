@@ -18,7 +18,7 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
     <PButton v-if="navToggle" icon="menu" label="Contents" title="Contents" :aria-expanded="navOpen" @click="emit('toggle-nav')"><span class="word">Contents</span></PButton>
     <span v-if="zoom" class="zoom">
       <PButton label="Zoom out" @click="zoom.step(-0.25)">−</PButton>
-      <span class="pct pn-num">{{ Math.round(zoom.scale.value * 100) }}%</span>
+      <span class="pct pn-num">{{ zoom.known.value ? `${Math.round(zoom.scale.value * 100)}%` : '' }}</span>
       <PButton label="Zoom in" @click="zoom.step(0.25)">+</PButton>
       <PButton v-if="!zoom.fitted.value" @click="zoom.fit()">Fit</PButton>
     </span>

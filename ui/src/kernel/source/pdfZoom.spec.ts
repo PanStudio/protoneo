@@ -6,7 +6,9 @@ const wheel = (deltaY: number, ctrlKey = true) => ({ deltaY, ctrlKey, deltaMode:
 describe('usePdfZoom', () => {
   it('steps a quarter on the keys and fits again on 0', () => {
     const zoom = usePdfZoom()
+    expect(zoom.known.value).toBe(false)
     zoom.measure(720, 600)
+    expect(zoom.known.value).toBe(true)
     expect(zoom.scale.value).toBeCloseTo(1.2)
     zoom.key('zoom-in')
     expect([zoom.scale.value, zoom.fitted.value]).toEqual([1.25, false])
@@ -42,6 +44,7 @@ describe('a kept zoom', () => {
     first.measure(600, 600)
     first.key('zoom-in')
     const again = usePdfZoom(() => 'src_a')
+    expect([again.scale.value, again.known.value]).toEqual([1.25, true])
     again.measure(600, 600)
     expect([again.scale.value, again.fitted.value]).toEqual([1.25, false])
     expect(usePdfZoom(() => 'src_b').fitted.value).toBe(true)
