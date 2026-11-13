@@ -180,3 +180,14 @@ def test_the_case_for_rejection_needs_a_quote(
             make_req(TurnKind.ASSESS, speaker, "open"),
             {**output, "strongest_reason_to_reject": bare}, make_view(speaker, "open"), spec,
         )  # fmt: skip
+
+
+def test_only_the_merit_criterion_lists_caps(spec: RunSpec) -> None:
+    merit = [cr for cr in spec.criteria if c.capped(cr)]
+    others = [cr for cr in spec.criteria if c.graded(cr) and not c.capped(cr)]
+    assert [cr.criterion_id for cr in merit] == ["overall_merit"] and others
+    assert "Caps:" not in c.assess_instructions(others)
+    assert "under Caps" not in c.assess_instructions(others)
+    text = c.assess_instructions(merit)
+    assert '"overall_merit": a major or critical decisive weakness' in text
+    assert "A higher value is lowered to the cap" in text

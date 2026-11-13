@@ -17,11 +17,13 @@ from protoneo.sdk import AgendaItem, Criterion, RunSpec, ScaleValue
 __all__ = [
     "ACTION_TYPES",
     "CEILING",
+    "MERIT_WORDS",
     "FIXABILITY",
     "SEVERITY",
     "assess_instructions",
     "assess_schema",
     "chair_criteria",
+    "capped",
     "ceiling",
     "concedable",
     "criteria_block",
@@ -117,21 +119,34 @@ def chair_criteria(spec: RunSpec) -> list[Criterion]:
 def graded(criterion: Criterion) -> bool:
     """True when a score on ``criterion`` sits between a level above and a level below.
 
-    Such a score must name the weakness that keeps it from the level above and the
-    strength that keeps it from the level below; a yes/no or unordered criterion needs neither.
+    Such a score must name the weakness that keeps it from the level above; a yes/no or
+    unordered criterion need not.
     """
     return criterion.scale.kind in ("ordinal", "numeric")
 
 
+MERIT_WORDS = ("merit", "overall")
+
+
+def capped(criterion: Criterion) -> bool:
+    """True for a graded criterion named for overall merit, which its decisive weakness caps.
+
+    Fixability says what a revision would take, so it bounds a judgment of the work as a
+    whole; a flaw in how claims are tested says nothing about topic fit or writing. A score
+    on it above the bottom must also name the strength that keeps it from the level below.
+    """
+    return graded(criterion) and any(w in criterion.criterion_id for w in MERIT_WORDS)
+
+
 CEILING = {"hard": 0.25, "moderate": 0.5}
-"""The highest position on a graded scale that a major or critical decisive weakness of
+"""The highest position on a capped scale that a major or critical decisive weakness of
 each fixability allows: one that needs work that could change the conclusions keeps a
 score in the lowest quarter, one that needs work that would not keeps it at most middling."""
 
 
 def ceiling(criterion: Criterion, severity: str | None, fixability: str | None) -> Any:
     """The highest score a decisive weakness of this severity and fixability allows, if any."""
-    if not graded(criterion) or severity not in ("major", "critical"):
+    if not capped(criterion) or severity not in ("major", "critical"):
         return None
     position = CEILING.get(str(fixability))
     return None if position is None else criterion.scale.denormalize(position)
@@ -320,12 +335,7 @@ at the top or the bottom of the scale, or on a yes/no criterion.
   - value: read the level labels as conditions and take the level that these two events \
 meet. Where a label asks for new insights or contributions, the strongest strength must show \
 one; careful execution alone is not an insight. A middle level is a finding, not a default.
-  - The decisive weakness caps the value. If it is major or critical and hard to fix, the \
-concerns cannot be addressed in a revision and the value is at most the "hard" cap listed \
-under the criterion; if it is major or critical and moderate to fix, at most the "moderate" \
-cap. A value over its cap is sent back: lower it, or, if the weakness is in fact less severe \
-or easier to fix than you said, correct its severity or fixability.
-  - confidence: a number from 0 to 1.
+{cap_rule}  - confidence: a number from 0 to 1.
   - reason: why the decisive weakness keeps the score below the next level up, and why the \
 strongest strength keeps it above the next level down.
 Every evidence list holds {{"span": "s:<n>", "quote": "<exact words copied from the source>"}}.
@@ -382,18 +392,27 @@ _DECISIONS = """\
 """
 
 
+_CAP_RULE = """\
+  - On a criterion listed under Caps, the decisive weakness caps the value. If it is major or \
+critical and hard to fix, the concerns cannot be addressed in a revision and the value is at \
+most the "hard" cap; if it is major or critical and moderate to fix, at most the "moderate" \
+cap. A higher value is lowered to the cap, so rate severity and fixability for what the \
+weakness is, not for the score you want.
+"""
+
+
 def assess_instructions(criteria: Sequence[Criterion]) -> str:
     caps = [
         f'- "{c.criterion_id}": a major or critical decisive weakness that is hard to fix '
         f"allows at most {ceiling(c, 'major', 'hard')!r}; one that is moderate to fix, at most "
         f"{ceiling(c, 'major', 'moderate')!r}."
         for c in criteria
-        if graded(c)
+        if capped(c)
     ]
     block = criteria_block(criteria)
     if caps:
         block += "\n\nCaps:\n" + "\n".join(caps)
-    return _ASSESS.format(criteria=block)
+    return _ASSESS.format(criteria=block, cap_rule=_CAP_RULE if caps else "")
 
 
 _CONCEDE = """\

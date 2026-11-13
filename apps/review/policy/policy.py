@@ -345,8 +345,8 @@ def _assess_stances(
     strong = [f"s{i}" for i in range(1, len(output["strengths"]) + 1)]
     by_id = {cr.criterion_id: cr for cr in scored}
     stances = []
-    for i, s in enumerate(scores, start=1):
-        where = f"scores[{i - 1}]"
+    for i, given in enumerate(scores, start=1):
+        where, s = f"scores[{i - 1}]", dict(given)
         basis = _score_basis(s, by_id.get(s["criterion_id"]), weak, strong, where, problems)
         stances.append(_stance(f"v{i}", s, where, problems, targets=basis))
     return stances
@@ -363,9 +363,10 @@ def _score_basis(
     """The decisive weakness and strongest strength an assess score rests on, as targets.
 
     A graded score below the top of its scale must name the weakness that keeps it from
-    the level above, and one above the bottom the strength that keeps it from the level
-    below, so every score points at the evidence that sets it. The decisive weakness's
-    severity and fixability cap the score (``contracts.ceiling``)."""
+    the level above, so every score points at the evidence that sets it. On a capped
+    criterion a score above the bottom must also name the strength that keeps it from the
+    level below, and a score over the cap its decisive weakness sets (``contracts.ceiling``)
+    is lowered to the cap in ``s``, which keeps the score it gave under ``capped_from``."""
     refs: dict[str, str | None] = {}
     for field, allowed in (("decisive_weakness", list(weak)), ("strongest_strength", strong)):
         ref = (s.get(field) or "").strip().lower() or None
@@ -388,13 +389,12 @@ def _score_basis(
             severity, fixability = weak[decisive]
             cap = c.ceiling(criterion, severity, fixability)
             if cap is not None and position > criterion.scale.normalize(cap) + 1e-9:
-                problems.append(
-                    f"{where} scores {s['value']!r} on {criterion.criterion_id}, but its "
-                    f"decisive weakness {decisive} is {severity} and {fixability} to fix, which "
-                    f"allows at most {cap!r}; lower the score, or correct {decisive}'s severity "
-                    "or fixability if it is less serious than you said"
+                s["capped_from"], s["value"] = s["value"], cap
+                s["cap_note"] = (
+                    f"Lowered from {s['capped_from']!r} to {cap!r}: {decisive} is {severity} "
+                    f"and {fixability} to fix."
                 )
-        if position > 0 and s.get("strongest_strength") in (None, ""):
+        if c.capped(criterion) and position > 0 and s.get("strongest_strength") in (None, ""):
             fix = f"({', '.join(strong)})" if strong else "(you listed no strengths)"
             problems.append(
                 f"{where} scores {s['value']!r}, above the bottom of the scale, but names no "
@@ -410,9 +410,12 @@ def _stance(
     reason = s["reason"].strip()
     if not reason:
         problems.append(f"{where}.reason is empty; explain the score")
+    ext = {"review": {"capped_from": s["capped_from"]}} if "capped_from" in s else {}
+    text = f"{reason} {s['cap_note']}" if "cap_note" in s else reason
     return LedgerEventDraft(
         local_id=local_id, kind="stance", criterion_id=s["criterion_id"], value=s["value"],
-        confidence=_confidence(s["confidence"], where, problems), text=reason, targets=targets,
+        confidence=_confidence(s["confidence"], where, problems), text=text, targets=targets,
+        ext=ext,
     )  # fmt: skip
 
 

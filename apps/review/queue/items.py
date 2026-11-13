@@ -19,6 +19,7 @@ from apps.review.analysis.store import AnalysisStore
 from apps.review.chair import CHAIR_ID
 from apps.review.intake.submissions import SubmissionStore, ensure_compliance
 from apps.review.orchestrate import program_for_run, role_reports
+from apps.review.policy.contracts import MERIT_WORDS
 from apps.review.programs import Program, ReviewJob
 from apps.review.programs.store import ProgramStore
 from apps.review.queue.packets import Packet, PacketStore, packets_root
@@ -62,7 +63,6 @@ __all__ = [
 ]
 
 APP = "review"
-_MERIT_WORDS = ("merit", "overall")
 
 Value = bool | float | int | str | None
 
@@ -259,7 +259,7 @@ def _panel_decisions(spec: RunSpec, state: LedgerState) -> list[PanelDecision]:
         if e.kind == "decision" and e.speaker == "system" and e.criterion_id
     }
     found = [d for c in spec.criteria if (d := _decision_of(c, decided, state)) is not None]
-    return sorted(found, key=lambda d: not any(w in d.criterion_id for w in _MERIT_WORDS))
+    return sorted(found, key=lambda d: not any(w in d.criterion_id for w in MERIT_WORDS))
 
 
 def _your_scores(worksheet: Any, program: Program) -> list[YourScore]:

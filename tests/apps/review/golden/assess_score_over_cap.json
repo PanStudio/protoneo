@@ -57,9 +57,9 @@
       },
       {
         "criterion_id": "soundness",
-        "decisive_weakness": "w1",
-        "strongest_strength": "s1",
-        "value": 2,
+        "decisive_weakness": "w2",
+        "strongest_strength": null,
+        "value": 3,
         "confidence": 0.8,
         "reason": "No variance."
       },
@@ -92,7 +92,148 @@
       ]
     }
   },
-  "violations": [
-    "scores[0] scores 4 on overall_merit, but its decisive weakness w2 is critical and hard to fix, which allows at most 2"
+  "drafts": [
+    {
+      "local_id": "n1",
+      "kind": "note",
+      "text": "The work proposes a batching layer for a storage service and reports a speedup.",
+      "tags": [
+        "summary"
+      ]
+    },
+    {
+      "local_id": "r1",
+      "kind": "claim",
+      "text": "The evaluation may not generalize.",
+      "citations": [
+        {
+          "span_id": "s:9",
+          "quote": "a 2.1x gain"
+        }
+      ],
+      "tags": [
+        "weakness",
+        "reject_case"
+      ],
+      "ext": {
+        "review": {
+          "severity": "major",
+          "fixability": "moderate"
+        }
+      }
+    },
+    {
+      "local_id": "s1",
+      "kind": "claim",
+      "text": "The design is explained step by step.",
+      "citations": [
+        {
+          "span_id": "s:4",
+          "quote": "we describe the design in three steps"
+        }
+      ],
+      "tags": [
+        "strength"
+      ]
+    },
+    {
+      "local_id": "w1",
+      "kind": "claim",
+      "text": "The headline speedup is reported without variance.",
+      "citations": [
+        {
+          "span_id": "s:9",
+          "quote": "a 2.1x gain"
+        }
+      ],
+      "tags": [
+        "weakness"
+      ],
+      "ext": {
+        "review": {
+          "severity": "major",
+          "fixability": "easy",
+          "target_section": "Evaluation"
+        }
+      }
+    },
+    {
+      "local_id": "w2",
+      "kind": "claim",
+      "text": "The scale claim is not measured.",
+      "citations": [
+        {
+          "span_id": "⟦s:2⟧",
+          "quote": "scales to any size"
+        }
+      ],
+      "tags": [
+        "weakness"
+      ],
+      "ext": {
+        "review": {
+          "severity": "critical",
+          "fixability": "hard",
+          "target_section": "Introduction"
+        }
+      }
+    },
+    {
+      "local_id": "q1",
+      "kind": "question",
+      "text": "How many runs does Table 2 average?"
+    },
+    {
+      "local_id": "v1",
+      "kind": "stance",
+      "targets": [
+        "w2",
+        "s1"
+      ],
+      "criterion_id": "overall_merit",
+      "text": "Evaluation gaps undermine the headline claim. Lowered from 4 to 2: w2 is critical and hard to fix.",
+      "value": 2,
+      "confidence": 0.7,
+      "ext": {
+        "review": {
+          "capped_from": 4
+        }
+      }
+    },
+    {
+      "local_id": "v2",
+      "kind": "stance",
+      "targets": [
+        "w2"
+      ],
+      "criterion_id": "soundness",
+      "text": "No variance.",
+      "value": 3,
+      "confidence": 0.8
+    },
+    {
+      "local_id": "v3",
+      "kind": "stance",
+      "targets": [
+        "r1",
+        "s1"
+      ],
+      "criterion_id": "novelty",
+      "text": "Incremental.",
+      "value": 3,
+      "confidence": 0.5
+    },
+    {
+      "local_id": "v4",
+      "kind": "stance",
+      "targets": [
+        "w1",
+        "s1"
+      ],
+      "criterion_id": "presentation",
+      "text": "Clear.",
+      "value": 4,
+      "confidence": 0.6
+    }
   ]
 }
