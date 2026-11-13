@@ -357,6 +357,60 @@
     text-wrap: balance;
   }
 
+  /* A section of a page: heading, an optional count, links, then one action,
+     over a strong hairline. Rows below it are ruled, never boxed. */
+  .pn-section-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--pn-space-4);
+    min-height: calc(var(--pn-control-height) + var(--pn-space-3));
+    padding-bottom: var(--pn-space-3);
+    border-bottom: 1px solid var(--pn-border-strong);
+  }
+
+  .pn-section-head > :first-child {
+    flex: 1;
+    min-width: min(100%, 200px);
+    display: flex;
+    align-items: baseline;
+    gap: var(--pn-space-3);
+  }
+
+  .pn-section-head h2 {
+    font-size: var(--pn-text-lg);
+  }
+
+  .pn-section-head p,
+  .pn-section-head a {
+    font-size: var(--pn-text-sm);
+  }
+
+  .pn-section-head p {
+    color: var(--pn-text-muted);
+  }
+
+  .pn-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .pn-rows > * {
+    display: flex;
+    align-items: center;
+    gap: var(--pn-space-4);
+    padding: 14px 0;
+    border-bottom: 1px solid var(--pn-border);
+    color: var(--pn-text);
+    font-size: var(--pn-text-sm);
+  }
+
+  a.pn-row:hover,
+  .pn-rows > a:hover {
+    text-decoration: none;
+  }
+
   /* A card on the sheet. */
   .pn-card {
     border: 1px solid var(--pn-border);

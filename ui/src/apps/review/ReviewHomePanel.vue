@@ -42,35 +42,30 @@ onMounted(load)
 
 <template>
   <section class="panel" aria-labelledby="rev-h">
-    <div class="top">
-      <div class="col">
+    <header class="pn-section-head">
+      <div>
         <h2 id="rev-h">Papers</h2>
-        <p v-if="overview" class="pn-muted">{{ papers.length }} papers<template v-if="needsYou"> · {{ needsYou }} need you</template></p>
+        <p v-if="overview">{{ papers.length }} paper{{ papers.length === 1 ? '' : 's' }}<template v-if="needsYou"> · {{ needsYou }} need{{ needsYou === 1 ? 's' : '' }} you</template></p>
       </div>
+      <RouterLink :to="{ name: 'review-queue' }">All papers</RouterLink>
       <PButton v-if="papers.length" variant="primary" icon="plus" :to="{ name: 'review-new' }">Add papers</PButton>
-    </div>
+    </header>
 
-    <div>
-      <div class="sub">
-        <h3>Recent papers</h3>
-        <RouterLink :to="{ name: 'review-queue' }">All papers</RouterLink>
-      </div>
-      <PEmpty v-if="error" title="Could not load papers" tone="bad" icon="alert">{{ error }}<template #actions><PButton @click="load">Reload papers</PButton></template></PEmpty>
-      <PSkeleton v-else-if="!overview" :lines="3" />
-      <PEmpty v-else-if="!papers.length" title="No papers yet" icon="document">
-        Add a paper to read it against a program's criteria.
-        <template #actions><PButton variant="primary" :to="{ name: 'review-new' }">Add papers</PButton></template>
-      </PEmpty>
-      <ul v-else class="rows">
-        <li v-for="item in papers.slice(0, 4)" :key="item.submission_id" class="row">
-          <div class="title">
-            <span class="name">{{ item.title || item.packet_key }}</span>
-          </div>
-          <PStatus v-bind="paperStatus(item)" />
-          <QueueAction :item="item" :details="details[item.job_id ?? '']" />
-        </li>
-      </ul>
-    </div>
+    <PEmpty v-if="error" title="Could not load papers" tone="bad" icon="alert">{{ error }}<template #actions><PButton @click="load">Reload papers</PButton></template></PEmpty>
+    <PSkeleton v-else-if="!overview" :lines="3" />
+    <PEmpty v-else-if="!papers.length" title="No papers yet" icon="document">
+      Add a paper to read it against a program's criteria.
+      <template #actions><PButton variant="primary" :to="{ name: 'review-new' }">Add papers</PButton></template>
+    </PEmpty>
+    <ul v-else class="rows">
+      <li v-for="item in papers.slice(0, 4)" :key="item.submission_id" class="row">
+        <div class="title">
+          <RouterLink class="name pn-source-title" :to="item.job_id ? `/review/jobs/${item.job_id}` : `/review/submissions/${item.submission_id}`">{{ item.title || item.packet_key }}</RouterLink>
+          <span class="meta"><PStatus v-bind="paperStatus(item)" /><span class="pn-mono pn-faint">{{ item.program_id }}</span></span>
+        </div>
+        <QueueAction :item="item" :details="details[item.job_id ?? '']" />
+      </li>
+    </ul>
   </section>
 </template>
 
@@ -78,43 +73,6 @@ onMounted(load)
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 36px;
-}
-
-.top {
-  display: flex;
-  gap: 12px;
-  align-items: flex-end;
-  flex-wrap: wrap;
-}
-
-.col {
-  flex: 1;
-  min-width: min(100%, 360px);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-h2 {
-  font-size: var(--pn-text-lg);
-}
-
-.sub {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--pn-text);
-}
-
-.sub h3 {
-  font-size: var(--pn-text-sm);
-  flex: 1;
-}
-
-.sub a {
-  font-size: var(--pn-text-sm);
 }
 
 .rows {
@@ -126,9 +84,9 @@ h2 {
 .row {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--pn-space-5);
   flex-wrap: wrap;
-  padding: 12px 0;
+  padding: 16px 0;
   border-bottom: 1px solid var(--pn-border);
 }
 
@@ -137,10 +95,28 @@ h2 {
   min-width: min(100%, 280px);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 7px;
 }
 
 .name {
-  font-weight: 500;
+  color: var(--pn-text);
+  font-size: var(--pn-text-lg);
+  text-wrap: pretty;
+}
+
+.name:hover {
+  color: var(--pn-accent);
+  text-decoration: none;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-3);
+  font-size: 12.5px;
+}
+
+.meta .pn-mono {
+  font-size: 12px;
 }
 </style>

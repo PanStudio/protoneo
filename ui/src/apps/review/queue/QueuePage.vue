@@ -214,8 +214,10 @@ onBeforeUnmount(() => {
     </PEmpty>
     <template v-else>
       <div class="filters">
-        <button type="button" class="filter" :aria-pressed="!onlyNeedsYou" @click="onlyNeedsYou = false">All papers <span class="pn-num">{{ papers.length }}</span></button>
-        <button type="button" class="filter" :aria-pressed="onlyNeedsYou" @click="onlyNeedsYou = true">Needs you <span class="pn-num">{{ needsYou }}</span></button>
+        <div class="seg" role="group" aria-label="Filter papers">
+          <button type="button" class="filter" :aria-pressed="!onlyNeedsYou" @click="onlyNeedsYou = false">All papers <span class="pn-num">{{ papers.length }}</span></button>
+          <button type="button" class="filter" :aria-pressed="onlyNeedsYou" @click="onlyNeedsYou = true">Needs you <span class="pn-num">{{ needsYou }}</span></button>
+        </div>
         <PButton v-if="ready.length" size="sm" :loading="starting" @click="startAll">Start {{ ready.length }} panel{{ ready.length === 1 ? '' : 's' }}</PButton>
       </div>
       <PapersTable v-if="items.length" :items="items" :details="details" :errors="detailErrors" :acting="acting" @start="(item) => act(item, () => queue.start(item.program_id, [item.submission_id]))" @retry="(item) => act(item, () => queue.retry(item.program_id, item.submission_id))" />
@@ -234,15 +236,24 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .program {
-  width: 280px;
+  width: 240px;
   max-width: 100%;
+  font-size: var(--pn-text-sm);
 }
 
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
-.filter { border: 0; border-bottom: 2px solid transparent; padding: 8px 0; background: none; font: inherit; color: var(--pn-text-muted); cursor: pointer; }
-.filter[aria-pressed='true'] { border-bottom-color: var(--pn-text); color: var(--pn-text); }
-.filter span { margin-left: 8px; }
-.folder-tools { border-top: 1px solid var(--pn-border); margin-top: 32px; padding-top: 16px; font-size: var(--pn-text-sm); }
-.folder-tools summary { cursor: pointer; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: var(--pn-space-4); }
+.seg { display: inline-flex; padding: 3px; border-radius: calc(var(--pn-radius) + 3px); background: var(--pn-surface-muted); }
+.filter {
+  display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px;
+  border: 0; border-radius: var(--pn-radius); background: none;
+  font: 500 var(--pn-text-sm) var(--pn-font); color: var(--pn-text-muted); cursor: pointer;
+  transition: color var(--pn-dur-1) var(--pn-ease), background var(--pn-dur-1) var(--pn-ease);
+}
+.filter:hover { color: var(--pn-text); }
+.filter[aria-pressed='true'] { background: var(--pn-surface-raised); color: var(--pn-text); box-shadow: var(--pn-shadow-control), 0 0 0 1px var(--pn-shade-edge); }
+.filter span { font-family: var(--pn-font-mono); font-size: 12px; color: var(--pn-text-faint); }
+.folder-tools { margin-top: var(--pn-space-6); padding-top: var(--pn-space-4); border-top: 1px solid var(--pn-border); font-size: var(--pn-text-sm); color: var(--pn-text-muted); }
+.folder-tools summary { cursor: pointer; width: fit-content; }
+.folder-tools summary:hover { color: var(--pn-text); }
 .folder-tools p { margin: 12px 0; }
 </style>

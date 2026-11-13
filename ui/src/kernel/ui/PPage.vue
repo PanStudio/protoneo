@@ -46,7 +46,7 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 }
 
 .head {
-  padding: var(--pn-space-6) var(--pn-page-pad) 0;
+  padding: calc(var(--pn-space-6) + 4px) var(--pn-page-pad) 0;
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-2);
@@ -58,8 +58,10 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 
 .crumbs {
   display: flex;
-  gap: var(--pn-space-1);
-  font-size: var(--pn-text-sm);
+  gap: 6px;
+  font-size: 13px;
+  font-stretch: 92%;
+  letter-spacing: 0.012em;
   color: var(--pn-text-faint);
 }
 
@@ -88,7 +90,9 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
 
 .title {
   font-size: var(--pn-text-xl);
-  line-height: 1.15;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.028em;
   text-wrap: balance;
 }
 
@@ -97,7 +101,7 @@ withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string
   flex-wrap: wrap;
   align-items: center;
   column-gap: var(--pn-space-4);
-  row-gap: var(--pn-space-2);
+  row-gap: var(--pn-space-1);
   font-size: var(--pn-text-sm);
   color: var(--pn-text-muted);
 }
