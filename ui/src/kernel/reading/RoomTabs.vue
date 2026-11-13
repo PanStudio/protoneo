@@ -133,7 +133,6 @@ watch(model, async () => {
   margin-right: calc(-1 * var(--pn-space-1));
   color: var(--pn-text-faint);
   font: 600 var(--pn-label-size) / 1 var(--pn-font);
-  font-stretch: 92%;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }

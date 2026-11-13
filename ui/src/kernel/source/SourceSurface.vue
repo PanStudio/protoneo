@@ -214,6 +214,7 @@ defineExpose({
           :zoom="store.mode === 'pdf' ? zoom : null"
           :nav-toggle="layout === 'stacked'"
           :nav-open="navOpen"
+          :settled="store.status === 'ready'"
           @toggle-nav="toggleNav"
           @toggle-layer="emit('toggle-layer', $event)"
         >
