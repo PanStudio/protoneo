@@ -54,10 +54,12 @@ export const useReviewStore = defineStore('app-review', () => {
     }
   }
 
-  async function loadPrograms(): Promise<void> {
-    await guard(async () => {
+  let programsInFlight: Promise<void> | null = null
+  function loadPrograms(): Promise<void> {
+    programsInFlight ??= guard(async () => {
       programs.value = items(await api.get('/api/v1/apps/review/programs'), toProgram)
-    })
+    }).then(() => undefined).finally(() => { programsInFlight = null })
+    return programsInFlight
   }
 
   async function loadJobs(): Promise<void> {

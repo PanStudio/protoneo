@@ -93,7 +93,8 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     return items(await api.get(`${R}/jobs`), toJob)
   }
 
-  async function details(jobId: string, runId: string, version?: string): Promise<PaperDetails> {
+  // A program without a review form has no worksheet; the backend answers 409.
+  async function details(jobId: string, runId: string, version?: string, withForm = true): Promise<PaperDetails> {
     const cacheKey = version ? `${jobId}:${version}` : ''
     if (cacheKey && detailCache.has(cacheKey)) return detailCache.get(cacheKey)!
     const worksheet = async () => {
@@ -107,7 +108,7 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     const [run, state, form] = await Promise.all([
       api.get('/api/v1/runs/{id}', { path: { id: runId } }),
       api.get('/api/v1/runs/{id}/state', { path: { id: runId } }),
-      worksheet(),
+      withForm ? worksheet() : null,
     ])
     const value = { run: toRunInfo(run), state: toSnapshot(state), worksheet: form }
     if (cacheKey) detailCache.set(cacheKey, value)
