@@ -35,7 +35,7 @@ export function useSetupMove() {
   const next = computed(() => (open.value ? (steps.value.find((s) => s.state !== 'done') ?? null) : null))
   const left = computed(() => steps.value.filter((s) => s.state !== 'done').length)
   const firstRun = computed(() => runs.items.length === 0)
-  const guide = computed(() => (next.value ? guideFor(next.value.id, next.value.state, system.health?.gateway.state === 'unreachable') : null))
+  const guide = computed(() => (next.value ? guideFor(next.value.id, next.value.state, system.health?.gateway) : null))
 
   onMounted(() => {
     if (system.status === 'idle') void system.load()
