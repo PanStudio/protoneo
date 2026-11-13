@@ -15,6 +15,7 @@ import {
   type SystemHealth,
 } from '../settings/adapters'
 import type { LoadStatus } from './apps'
+import { readChecks, saveChecks, toChecks, type LiveCheck } from './checks'
 
 export const useSystemStore = defineStore('system', () => {
   const { api } = useKernelServices()
@@ -29,6 +30,8 @@ export const useSystemStore = defineStore('system', () => {
   const error = shallowRef<ApiError | null>(null)
   const discovering = ref(false)
   const checkedAt = ref<string | null>(null)
+  /** Each endpoint's (or provider's) last live probe, kept across reloads; /providers never clears it. */
+  const liveChecks = shallowRef<Record<string, LiveCheck>>(readChecks())
   const latencies = shallowRef<{ health: number | null; models: number | null; providers: number | null }>({
     health: null,
     models: null,
@@ -122,15 +125,22 @@ export const useSystemStore = defineStore('system', () => {
   async function discover(): Promise<void> {
     discovering.value = true
     try {
-      await api.post('/api/v1/models/discover')
+      const body = await api.post('/api/v1/models/discover')
+      liveChecks.value = { ...liveChecks.value, ...toChecks(body, new Date().toISOString()) }
+      saveChecks(liveChecks.value)
       await load()
     } finally {
       discovering.value = false
     }
   }
 
+  /** The last live check of one endpoint or provider, or null if it was never probed. */
+  function liveCheck(id: string): LiveCheck | null {
+    return liveChecks.value[id] ?? null
+  }
+
   return {
     health, lineup, catalog, endpoints, subscriptions, status, summaryStatus,
-    error, discovering, checkedAt, latencies, load, loadSummary, discover,
+    error, discovering, checkedAt, latencies, liveChecks, liveCheck, load, loadSummary, discover,
   }
 })
