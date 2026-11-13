@@ -63,7 +63,9 @@ function fmt(n: number | null): string {
 </template>
 
 <style scoped>
+/* Positioned, so the hidden words scroll with the grid instead of widening the page. */
 .wrap {
+  position: relative;
   min-width: 0;
 }
 
