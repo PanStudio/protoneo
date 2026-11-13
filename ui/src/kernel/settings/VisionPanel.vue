@@ -4,30 +4,44 @@
 // model, so this view states what is in effect and shows how descriptions appear.
 import { computed } from 'vue'
 import { useSettingsStore } from '../stores/settings'
+import { useSystemStore } from '../stores/system'
 import POwn from '../ui/POwn.vue'
-import { modelName } from './adapters'
+import PStatus from '../ui/PStatus.vue'
+import { modelName, whereOfRole, WHERE_LABEL } from './adapters'
 
 const settings = useSettingsStore()
+const system = useSystemStore()
 const active = computed(() => settings.lineups.find((l) => l.active) ?? null)
 const route = computed(() => active.value?.roles.find((r) => r.role === 'vision')?.route ?? null)
+const where = computed(() => {
+  const r = system.lineup?.roles.find((x) => x.role === 'vision')
+  return r ? WHERE_LABEL[whereOfRole(r)] : null
+})
 </script>
 
 <template>
-  <div class="vision pn-card">
-    <p v-if="route" class="pn-prose">
-      Uploaded documents have their figures and equations described by <code class="pn-mono">{{ modelName(route) }}</code>
-      (<code class="pn-mono">{{ route }}</code>), the <b>vision</b> role of the <code class="pn-mono">{{ active?.name }}</code> lineup.
-      The description commits with the source spans so seats can read and quote it.
-    </p>
-    <p v-else class="pn-muted pn-prose">
-      The running lineup has no <b>vision</b> role, so figures keep a placeholder and equations stay undecoded. Add a
-      <code class="pn-mono">vision</code> role to the lineup file to describe them.
+  <div class="vision">
+    <div class="pn-rows">
+      <div class="state-row">
+        <span class="k">In use</span>
+        <span v-if="route" class="v">
+          <span class="pn-mono">{{ modelName(route) }}</span>
+          <span v-if="where" class="pn-faint">{{ where }}</span>
+          <span class="pn-faint">the vision seat of <span class="pn-mono">{{ active?.name }}</span></span>
+        </span>
+        <span v-else class="v pn-muted">No vision seat in the lineup</span>
+        <PStatus :status="route ? 'ready' : 'skipped'" :label="route ? 'Describing' : 'Figures keep a placeholder'" />
+      </div>
+    </div>
+    <p class="say">
+      <template v-if="route">The description is stored with the source, so seats read and quote it like any other text.</template>
+      <template v-else>Add a <code class="pn-mono">vision</code> seat to the lineup file to describe figures and decode equations.</template>
     </p>
     <POwn by="source" described label="Figure 3 · described by the vision model" class="sample">
-      Bar chart comparing latency across two configurations; every machine-described figure carries this hatched cap.
+      Bar chart comparing latency across two configurations. Every machine-described figure carries this hatched cap.
     </POwn>
     <p class="pn-faint note">
-      A fast parse skips description. Changing the vision model gives new uploads a new source identity because the description is part of the stored spans.
+      A fast parse skips description. Changing the vision model gives new uploads a new source identity, because the description is part of what is stored.
     </p>
   </div>
 </template>
@@ -37,13 +51,34 @@ const route = computed(() => active.value?.roles.find((r) => r.role === 'vision'
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-3);
-  padding: var(--pn-space-4) var(--pn-space-5);
 }
 
-.vision .pn-prose {
-  max-width: var(--pn-read-measure);
-  font-size: var(--pn-text-md);
-  line-height: 1.6;
+.vision > .pn-rows {
+  border-top: 1px solid var(--pn-border);
+}
+
+.state-row {
+  flex-wrap: wrap;
+}
+
+.k {
+  width: 120px;
+  color: var(--pn-text-muted);
+}
+
+.v {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--pn-space-3);
+  min-width: 0;
+}
+
+.say {
+  max-width: 66ch;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
 }
 
 .sample {

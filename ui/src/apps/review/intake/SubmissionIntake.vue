@@ -170,10 +170,11 @@ onBeforeUnmount(() => generation++)
     background var(--pn-dur-1) var(--pn-ease);
 }
 
+/* The files are yours to give: the page takes an ink edge as they arrive. */
 .zone.over,
 .zone:hover {
-  border-color: var(--pn-text);
-  background: var(--pn-surface-muted);
+  border-color: var(--pn-ink);
+  background: var(--pn-ink-ground);
 }
 
 .zone.over {
@@ -181,7 +182,7 @@ onBeforeUnmount(() => generation++)
 }
 
 .zone:focus-within {
-  outline: 2px solid var(--pn-accent);
+  outline: 2px solid var(--pn-ink);
   outline-offset: 2px;
 }
 
@@ -191,7 +192,7 @@ onBeforeUnmount(() => generation++)
 }
 
 .link {
-  color: var(--pn-text);
+  color: var(--pn-ink);
   text-decoration: underline;
 }
 

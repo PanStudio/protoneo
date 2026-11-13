@@ -1,11 +1,16 @@
 <script setup lang="ts">
 // The paper analysis as navigator groups: what the paper claims and how it argues
-// it, in reading order of an argument. A node whose quote failed says so.
+// it, in reading order of an argument. A node whose quote failed says so. It is a
+// machine's reading, so it sits in pencil under a line saying which machine.
 import { computed, ref } from 'vue'
+import { localityOf } from '../../../kernel/reading/answer'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import MarkGlyph from '../../../kernel/source/MarkGlyph.vue'
 import type { SpanMark } from '../../../kernel/source/layers'
+import { useSystemStore } from '../../../kernel/stores/system'
 import PIcon from '../../../kernel/ui/PIcon.vue'
+import PProvenance from '../../../kernel/ui/PProvenance.vue'
+import { formatTokens, formatWhen } from '../../../kernel/ui/status'
 import type { AnalysisNode, PaperAnalysis } from './layers'
 
 const props = defineProps<{ analysis: PaperAnalysis | null; error: string | null; active: AnalysisNode | null; storageKey: string }>()
@@ -49,6 +54,21 @@ function toggle(id: string): void {
   }
 }
 
+const system = useSystemStore()
+void system.loadSummary()
+const prov = computed(() => {
+  const a = props.analysis
+  if (a?.status !== 'done') return null
+  const tokens = Number(a.usage?.total_tokens ?? 0)
+  return {
+    model: a.model,
+    where: localityOf(a.model, system.lineup?.roles ?? []),
+    cost: tokens > 0 ? `${formatTokens(tokens)} tokens` : 'cost not recorded',
+    when: a.finished_at ? formatWhen(a.finished_at) : 'time not recorded',
+    dropped: a.dropped,
+  }
+})
+
 const groups = computed(() => GROUPS.map((g) => ({ ...g, nodes: (props.analysis?.nodes ?? []).filter((n) => n.type === g.type) })))
 
 const status = computed(() => {
@@ -70,6 +90,10 @@ const status = computed(() => {
 <template>
   <div class="analysis">
     <p v-if="status" class="status" :class="{ bad: status.bad }" :role="status.bad ? 'alert' : 'status'">{{ status.text }}</p>
+    <div v-else-if="prov" class="prov">
+      <PProvenance who="Paper analysis" :model="prov.model" :where="prov.where" :cost="prov.cost" :when="prov.when" />
+      <p class="read">A machine’s reading of the paper. Open an item to check it against the page.<template v-if="prov.dropped"> {{ prov.dropped }} {{ prov.dropped === 1 ? 'item was' : 'items were' }} dropped because the quote was not found.</template></p>
+    </div>
     <section v-for="g in groups" :key="g.type" class="group" :data-analysis-group="g.type">
       <button type="button" class="head" :aria-expanded="!closed.has(g.type)" @click="toggle(g.type)">
         <PIcon :name="closed.has(g.type) ? 'right' : 'down'" :size="14" />
@@ -102,6 +126,21 @@ const status = computed(() => {
 .analysis {
   display: flex;
   flex-direction: column;
+}
+
+.prov {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--pn-space-2);
+  border-bottom: 1px solid var(--pn-border);
+  background: var(--pn-pencil-ground);
+}
+
+.read {
+  color: var(--pn-pencil-text);
+  font-size: var(--pn-text-xs);
+  line-height: 1.4;
 }
 
 .status {
@@ -167,8 +206,8 @@ const status = computed(() => {
 }
 
 .row.on {
-  border-left-color: var(--pn-accent);
-  background: var(--pn-surface-muted);
+  border-left-color: var(--pn-ink);
+  background: var(--pn-ink-ground);
   font-weight: 600;
 }
 

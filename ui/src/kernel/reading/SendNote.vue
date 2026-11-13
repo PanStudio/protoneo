@@ -122,11 +122,12 @@ async function confirm(): Promise<void> {
 
         <section class="preview" aria-label="What the panel will read">
           <p class="pn-label">What the panel will read</p>
-          <div class="entry">
+          <div class="entry pn-yours">
+            <p class="said"><span class="pn-sign pn-sign--ink" aria-hidden="true" />Your words, spoken by the chair</p>
             <p class="line pn-mono">
               {{ chair.role }} · {{ kind }}<template v-if="addressed.length"> · to {{ addressed.map(roleOf).join(', ') }}</template> · #intervention
             </p>
-            <POwn by="you" bare><p class="text">{{ shownText(note.body) }}</p></POwn>
+            <p class="text">{{ shownText(note.body) }}</p>
             <ul v-if="outgoing.citations.length" class="cites" aria-label="Citations">
               <li v-for="c in outgoing.citations" :key="c.spanId">
                 <span class="at pn-mono">cites {{ where(c.spanId) }}</span>
@@ -143,7 +144,10 @@ async function confirm(): Promise<void> {
             <template v-if="!outgoing.sure"> The server matches quotes a little more loosely than this preview, so it may cite your quote where this shows opening words.</template>
           </p>
         </section>
-        <p class="final">Once sent it stays in the run’s record. Sending again adds another copy.</p>
+        <p class="final">
+          <span class="pn-sign pn-sign--ink" aria-hidden="true" />
+          <span>When you send it, the panel reads your {{ kind }} at its next step. It stays in the run’s record and cannot be unsent; sending again adds another copy.</span>
+        </p>
       </template>
       <p v-if="error" class="err" role="alert">{{ error }}</p>
     </template>
@@ -162,16 +166,24 @@ async function confirm(): Promise<void> {
 </template>
 
 <style scoped>
-.lede,
-.final {
+.lede {
   margin: 0 0 var(--pn-space-3);
   font-size: var(--pn-text-md);
   line-height: 1.5;
 }
 
+/* The consequence of the act, said once, right above the button that does it. */
 .final {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pn-space-2);
   margin: var(--pn-space-3) 0 0;
-  color: var(--pn-text-muted);
+  padding: var(--pn-space-2) var(--pn-space-3);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-ink-ground);
+  color: var(--pn-text);
+  font-size: var(--pn-text-sm);
+  line-height: 1.5;
 }
 
 .stop {
@@ -193,7 +205,9 @@ async function confirm(): Promise<void> {
 
 .kinds {
   display: inline-flex;
-  border: 1px solid var(--pn-border);
+  overflow: hidden;
+  border: 1px solid var(--pn-ink-line);
+  border-radius: var(--pn-radius-md);
 }
 
 .kind {
@@ -215,12 +229,12 @@ async function confirm(): Promise<void> {
 }
 
 .kind.on {
-  background: var(--pn-text);
+  background: var(--pn-ink);
   color: var(--pn-surface);
 }
 
 .kind:has(input:focus-visible) {
-  outline: 2px solid var(--pn-accent);
+  outline: 2px solid var(--pn-ink);
   outline-offset: 1px;
 }
 
@@ -250,12 +264,28 @@ async function confirm(): Promise<void> {
   margin-top: var(--pn-space-4);
 }
 
+/* What goes in is yours, so the preview is ink: raised, with an ink rule. */
 .entry {
   margin-top: var(--pn-space-1);
-  padding: var(--pn-space-3);
-  border: 1px solid var(--pn-border);
-  border-top: 2px solid var(--pn-own-panel);
-  background: var(--pn-surface-muted);
+  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-3) calc(var(--pn-space-3) + 3px);
+}
+
+.entry::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: var(--pn-radius-md) 0 0 var(--pn-radius-md);
+  background: var(--pn-ink);
+}
+
+.said {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 var(--pn-space-1);
+  color: var(--pn-ink);
+  font: 600 var(--pn-label-size) / 1.2 var(--pn-font);
 }
 
 .line {

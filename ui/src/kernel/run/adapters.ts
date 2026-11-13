@@ -78,6 +78,8 @@ export interface TurnRow {
   usage: Record<string, unknown>
   error: string | null
   violations: string[]
+  /** When the turn finished, from the REST row; events do not carry it. */
+  finishedAt?: string | null
 }
 
 export interface TurnDetail extends TurnRow {
@@ -285,6 +287,7 @@ export function toTurnRow(raw: unknown): TurnRow {
     usage: obj(o.usage),
     error: strOrNull(o.error),
     violations: messages(o.violations),
+    finishedAt: strOrNull(o.finished_at),
   }
 }
 

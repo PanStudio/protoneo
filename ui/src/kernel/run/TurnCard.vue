@@ -1,11 +1,15 @@
 <script setup lang="ts">
-// One turn: who spoke, in which phase, with which model, and what it added to
-// the ledger. While the turn runs, its live token stream is shown instead.
+// One turn as an exchange: the seat that wrote it, on which model, where it ran,
+// what it cost, and what it added to the ledger, folded after a few lines. A
+// person's turn is drawn as yours, not as a machine's slip. While a turn runs,
+// its live token stream shows instead.
 import { computed, nextTick, ref, watch } from 'vue'
 import type { CitationSelection, LedgerEntry } from './adapters'
-import { formatMs, statusLabel, statusTone, tokenCount, type Roster } from './display'
+import { clockTime, formatMs, modelWhere, tokenCount, turnTitle, type Roster } from './display'
 import EventItem from './EventItem.vue'
 import type { TurnView } from './feed'
+import PExchange, { type ExchangeState } from '../ui/PExchange.vue'
+import { formatTokens } from '../ui/status'
 
 const props = defineProps<{
   turn: TurnView
@@ -15,15 +19,29 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ citation: [selection: CitationSelection]; open: [turnId: string] }>()
 
-const expanded = ref(true)
 const streamEl = ref<HTMLElement | null>(null)
-
 const live = computed(() => props.turn.status === 'running')
+const human = computed(() => props.roster.human?.(props.turn.participantId) ?? false)
 const tokens = computed(() => tokenCount(props.turn.usage))
+const model = computed(() => props.turn.modelServed ?? props.turn.modelRequested)
 const modelMismatch = computed(
   () => props.turn.modelServed !== null && props.turn.modelRequested !== null && props.turn.modelServed !== props.turn.modelRequested,
 )
-const heading = computed(() => props.roster.label(props.turn.participantId) || props.turn.turnId)
+const who = computed(() => props.roster.label(props.turn.participantId) || props.turn.turnId)
+const title = computed(() => (props.turn.phase === 'gate' ? 'Your decision' : turnTitle(props.turn.kind, props.turn.round)))
+const cost = computed(() =>
+  [tokens.value ? `${formatTokens(tokens.value)} tokens` : '', props.turn.latencyMs ? formatMs(props.turn.latencyMs) : ''].filter(Boolean).join(' · ') || null,
+)
+const state = computed<ExchangeState>(() => (live.value ? 'streaming' : 'idle'))
+const statuses = computed(() => {
+  const all = props.events.flatMap((e) => e.citations.filter((c) => c.quote || c.spanId).map((c) => c.status))
+  return all.length ? all : null
+})
+const failed = computed(() => props.turn.status === 'failed' || props.turn.status === 'rejected')
+const STATE_NOTE: Record<string, string> = {
+  awaiting_human: 'Waiting for an answer.',
+  pending: 'Queued for its turn.',
+}
 
 // Keep the newest streamed text in view.
 watch(
@@ -36,103 +54,103 @@ watch(
 </script>
 
 <template>
-  <article class="turn" :data-status="turn.status">
-    <header class="head">
-      <span class="pn-dot" :style="{ background: roster.color(turn.participantId) }" />
-      <button type="button" class="who" :aria-expanded="expanded" @click="expanded = !expanded">{{ heading }}</button>
-      <span class="meta">
-        <template v-if="turn.phase === 'gate'">Your decision</template><template v-else>{{ turn.kind }}<template v-if="turn.phase"> · {{ turn.phase }}</template></template
-        ><template v-if="turn.round"> · round {{ turn.round }}</template>
-      </span>
-      <span class="pn-badge" :data-tone="statusTone(turn.status)">{{ statusLabel(turn.status) }}</span>
-      <span v-if="turn.attempts > 1" class="pn-badge" data-tone="warn">attempt {{ turn.attempts }}</span>
-      <span class="facts">
-        <span v-if="turn.modelServed ?? turn.modelRequested" :class="{ mismatch: modelMismatch }" :title="modelMismatch ? `Requested ${turn.modelRequested}` : ''">
-          {{ turn.modelServed ?? turn.modelRequested }}
-        </span>
-        <span v-if="turn.latencyMs !== null">{{ formatMs(turn.latencyMs) }}</span>
-        <span v-if="tokens !== null">{{ tokens }} tokens</span>
-        <button type="button" class="link" @click="emit('open', turn.turnId)">Details</button>
-      </span>
+  <article v-if="human" class="mine pn-yours" :data-status="turn.status" :aria-label="`${title} from ${who}`">
+    <header class="mine-head">
+      <span class="pn-sign pn-sign--ink" aria-hidden="true" />
+      <b>{{ who }}</b>
+      <span class="pn-faint">{{ title }}</span>
+      <span v-if="turn.finishedAt" class="pn-faint pn-num">{{ clockTime(turn.finishedAt) }}</span>
+      <button type="button" class="link" @click="emit('open', turn.turnId)">Details</button>
     </header>
+    <p v-if="STATE_NOTE[turn.status]" class="pn-muted">{{ STATE_NOTE[turn.status] }}</p>
+    <div v-if="events.length" class="events">
+      <EventItem v-for="event in events" :key="event.eventId" :event="event" :roster="roster" @citation="emit('citation', $event)" />
+    </div>
+  </article>
 
-    <template v-if="expanded">
-      <pre v-if="live || stream" ref="streamEl" class="stream" aria-live="polite">{{ stream || 'Waiting for output.' }}<span v-if="live" class="caret" /></pre>
-      <p v-if="turn.status === 'awaiting_human'" class="pn-muted">Waiting for a human response.</p>
-      <p v-if="turn.status === 'interrupted' && !events.length" class="pn-muted">Cut off when the run stopped. Nothing from this turn reached the record.</p>
+  <PExchange
+    v-else
+    kind="Turn"
+    :state="state"
+    :who="who"
+    :model="model"
+    :where="modelWhere(model)"
+    :cost="cost"
+    :when="clockTime(turn.finishedAt) || null"
+    :title="title"
+    :statuses="statuses"
+    :lines="10"
+    :phase="live ? (stream ? 'Writing' : 'Thinking') : null"
+    :data-status="turn.status"
+    :class="{ failed }"
+  >
+    <template v-if="modelMismatch || turn.attempts > 1" #aside>
+      <span v-if="modelMismatch" class="mismatch" :title="`Requested ${turn.modelRequested}`">model swapped</span>
+      <span v-if="turn.attempts > 1" class="pn-num">attempt {{ turn.attempts }}</span>
+    </template>
+    <pre v-if="stream" ref="streamEl" class="stream" aria-live="polite">{{ stream }}</pre>
+    <template v-else-if="live" />
+    <div v-else-if="events.length" class="events">
+      <EventItem v-for="event in events" :key="event.eventId" :event="event" :roster="roster" @citation="emit('citation', $event)" />
+    </div>
+    <p v-else-if="turn.status === 'interrupted'" class="pn-muted">Cut off when the run stopped. Nothing from this turn reached the record.</p>
+    <p v-else-if="STATE_NOTE[turn.status]" class="pn-muted">{{ STATE_NOTE[turn.status] }}</p>
+    <p v-else-if="turn.status === 'accepted'" class="pn-muted">No ledger events from this turn yet.</p>
+    <template v-if="turn.error || turn.violations.length" #note>
       <p v-if="turn.error" class="pn-error">{{ turn.error }}</p>
-      <ul v-if="turn.violations.length > 0" class="violations">
+      <ul v-if="turn.violations.length" class="violations">
         <li v-for="(v, i) in turn.violations" :key="i">{{ v }}</li>
       </ul>
-      <div v-if="events.length > 0" class="events">
-        <EventItem v-for="event in events" :key="event.eventId" :event="event" :roster="roster" @citation="emit('citation', $event)" />
-      </div>
-      <p v-else-if="turn.status === 'accepted'" class="pn-muted">No ledger events from this turn yet.</p>
     </template>
-  </article>
+    <template #actions>
+      <button type="button" class="link" @click="emit('open', turn.turnId)">Details</button>
+    </template>
+  </PExchange>
 </template>
 
 <style scoped>
-.turn {
+.mine {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-2);
-  padding: var(--pn-space-4);
-  background: var(--pn-surface);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
+  padding: var(--pn-space-3) var(--pn-space-4);
 }
 
-.turn[data-status='running'] {
-  border-color: color-mix(in srgb, var(--pn-accent) 50%, var(--pn-border));
-}
-
-.turn[data-status='failed'] {
-  border-color: color-mix(in srgb, var(--pn-danger) 40%, var(--pn-border));
-}
-
-.head {
+.mine-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--pn-space-2);
+  font-size: var(--pn-text-sm);
 }
 
-.who {
+.mine-head .link {
+  margin-left: auto;
+}
+
+.link {
   font: inherit;
-  font-weight: 600;
+  font-size: var(--pn-text-sm);
   border: 0;
   padding: 0;
   background: none;
-  cursor: pointer;
-  color: var(--pn-text);
-}
-
-.meta {
   color: var(--pn-text-muted);
-  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--pn-border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
-.facts {
-  margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pn-space-3);
-  font-size: var(--pn-text-xs);
-  color: var(--pn-text-faint);
+.link:hover {
+  color: var(--pn-text);
 }
 
 .mismatch {
   color: var(--pn-danger);
 }
 
-.link {
-  font: inherit;
-  border: 0;
-  padding: 0;
-  background: none;
-  color: var(--pn-accent);
-  cursor: pointer;
+.failed {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--pn-danger) 40%, var(--pn-border));
 }
 
 .stream {
@@ -148,27 +166,11 @@ watch(
   word-break: break-word;
 }
 
-.caret {
-  display: inline-block;
-  width: 6px;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: text-bottom;
-  background: var(--pn-accent);
-  animation: blink 1s steps(2) infinite;
-}
-
-@keyframes blink {
-  to {
-    visibility: hidden;
-  }
-}
-
 .violations {
   margin: 0;
   padding-left: var(--pn-space-5);
   color: var(--pn-warn);
-  font-size: 13px;
+  font-size: var(--pn-text-sm);
 }
 
 .events {

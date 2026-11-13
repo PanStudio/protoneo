@@ -60,21 +60,23 @@ defineProps<{ venue: VenueProfile }>()
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding-top: 12px;
 }
 
+/* The three rules intake checks, ruled apart in one band. */
 .facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--pn-space-3);
   margin: 0;
+  border-bottom: 1px solid var(--pn-border);
 }
 
 .facts > div {
-  padding: var(--pn-space-4);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
+  padding: 0 var(--pn-space-4) var(--pn-space-4) 0;
+}
+
+.facts > div + div {
+  padding-left: var(--pn-space-4);
+  border-left: 1px solid var(--pn-border);
 }
 
 dt {
@@ -92,7 +94,6 @@ dd {
 
 .note {
   font-size: var(--pn-text-sm);
-  margin-top: -8px;
 }
 
 .block {
@@ -157,12 +158,18 @@ ol {
 .rules, .topics { font-family: var(--pn-font-source); font-size: var(--pn-text-read); line-height: 1.5; }
 .aspects :deep(q) { color: var(--pn-text-muted); font-size: var(--pn-text-md); line-height: 1.45; }
 
-@media (max-width: 760px) {
+@container shell-main (max-width: 760px) {
   .facts {
     grid-template-columns: minmax(0, 1fr);
+    border-bottom: 0;
   }
 
-
+  .facts > div,
+  .facts > div + div {
+    padding: var(--pn-space-3) 0;
+    border-left: 0;
+    border-bottom: 1px solid var(--pn-border);
+  }
 
   .aspects li {
     grid-template-columns: minmax(0, 1fr);

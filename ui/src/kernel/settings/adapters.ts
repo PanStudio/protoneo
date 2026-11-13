@@ -114,7 +114,7 @@ export function toCatalogModel(raw: unknown): CatalogModel {
   return {
     id,
     label: str(o.display_name, str(o.label, id)),
-    provider: str(o.provider, str(o.endpoint)),
+    provider: str(o.provider, str(o.provider_id, str(o.endpoint))),
     locality: str(o.locality, str(o.location, 'unknown')),
     family: str(o.family),
     contextWindow: num(o.context_window) ?? num(o.context_length),
@@ -238,4 +238,66 @@ export function seatDiversityNotice(seats: readonly LineupRole[]): string | null
   if (!shared.length) return null
   const parts = shared.map(([m, n]) => `${n} seats share ${m}`).join(', ')
   return `${parts} (${counts.size} distinct models across ${seats.length} panel seats).`
+}
+
+/** Where a model runs, in the words a person uses for it. */
+export type Where = 'machine' | 'network' | 'cloud'
+
+export const WHERE_LABEL: Readonly<Record<Where, string>> = {
+  machine: 'This machine',
+  network: 'Local network',
+  cloud: 'Cloud',
+}
+
+const LOOPBACK = /^(localhost|local|127\.0\.0\.1|::1)$/i
+
+/** A lineup role runs on this machine, on another node of the local network, or in the cloud. */
+export function whereOfRole(r: Pick<LineupRole, 'node' | 'locality'>): Where {
+  if (r.locality === 'cloud') return 'cloud'
+  if (LOOPBACK.test(r.node) || r.locality === 'localhost') return 'machine'
+  return 'network'
+}
+
+/** A model server's `location` setting ("localhost" or "lan"). */
+export function whereOfEndpoint(location: string): Where {
+  return location === 'localhost' ? 'machine' : 'network'
+}
+
+/** The subscription a cloud route signs in through: by its route prefix, else by provider name. */
+export function subscriptionFor(route: string, subs: readonly Subscription[]): Subscription | null {
+  const live = subs.filter((s) => !s.legacy)
+  const byPrefix = live.find((s) => s.routePrefix && route.startsWith(s.routePrefix))
+  if (byPrefix) return byPrefix
+  const head = route.includes('/') ? route.slice(0, route.indexOf('/')) : ''
+  return head ? (live.find((s) => s.provider.toLowerCase().includes(head.toLowerCase())) ?? null) : null
+}
+
+export interface NodeModel {
+  route: string
+  name: string
+  roles: LineupRole[]
+}
+
+export interface LineupNode {
+  node: string
+  where: Where
+  models: NodeModel[]
+}
+
+/** The lineup seen from the machines: each node, where it runs, its models and the seats on each. */
+export function lineupNodes(lineup: Lineup | null): LineupNode[] {
+  const nodes = new Map<string, LineupNode>()
+  for (const r of lineup?.roles ?? []) {
+    const id = r.node || r.route.split('/')[0] || 'unknown'
+    const node = nodes.get(id) ?? { node: id, where: whereOfRole(r), models: [] }
+    let model = node.models.find((m) => m.route === r.route)
+    if (!model) {
+      model = { route: r.route, name: modelName(r.route) || r.modelKey, roles: [] }
+      node.models.push(model)
+    }
+    model.roles.push(r)
+    nodes.set(id, node)
+  }
+  const order: Record<Where, number> = { machine: 0, network: 1, cloud: 2 }
+  return [...nodes.values()].sort((a, b) => order[a.where] - order[b.where])
 }

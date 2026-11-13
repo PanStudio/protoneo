@@ -1,212 +1,220 @@
 <script setup lang="ts">
-// Settings › Models: active lineup grouped into Panel seats, Writers and
-// Reading, with model in mono, role id secondary, and a diversity notice when
-// panel seats share one model.
+// Settings › Models: the lineup in use, made concrete. First from the
+// machines' side (each node, where it runs, whether it is ready, the models on
+// it and the seats each model fills), then from the seats' side.
 import { computed } from 'vue'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
-import PBadge from '../ui/PBadge.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import PIcon from '../ui/PIcon.vue'
-import POwn from '../ui/POwn.vue'
-import { groupLineupRoles, modelName, roleLabel, seatDiversityNotice } from './adapters'
+import PStatus from '../ui/PStatus.vue'
+import { groupLineupRoles, lineupNodes, roleLabel, seatDiversityNotice, subscriptionFor, WHERE_LABEL, type LineupNode } from './adapters'
+import LineupSeats from './LineupSeats.vue'
+import SettingsGroup from './SettingsGroup.vue'
+import SettingsHead from './SettingsHead.vue'
 
 const settings = useSettingsStore()
 const system = useSystemStore()
 const active = computed(() => system.lineup)
-const groups = computed(() => (active.value ? groupLineupRoles(active.value.roles) : []))
-const seats = computed(() => groups.value.find((g) => g.id === 'seats')?.roles ?? [])
+const nodes = computed(() => lineupNodes(active.value))
+const seats = computed(() => (active.value ? (groupLineupRoles(active.value.roles).find((g) => g.id === 'seats')?.roles ?? []) : []))
 const diversity = computed(() => seatDiversityNotice(seats.value))
 const others = computed(() => settings.lineups.filter((l) => !l.active))
-const gateway = computed(() => system.health?.gateway ?? null)
+const gateway = computed(() => system.health?.gateway.state ?? 'unknown')
+
+function readiness(n: LineupNode): { status: string; label: string } {
+  if (gateway.value === 'unreachable') return { status: 'failed', label: 'Unreachable: the gateway is not answering' }
+  if (n.where === 'cloud') {
+    const subs = n.models.map((m) => subscriptionFor(m.route, system.subscriptions))
+    const missing = subs.filter((s) => s && !s.loggedIn).map((s) => s!.name)
+    if (missing.length) return { status: 'awaiting_human', label: 'Waits on your sign-in' }
+    return { status: 'ready', label: 'Ready: signed in' }
+  }
+  if (gateway.value === 'degraded') return { status: 'paused', label: 'Degraded: some routes fail' }
+  if (gateway.value === 'ok') return { status: 'ready', label: 'Ready: the gateway reaches it' }
+  return { status: 'pending', label: 'Not checked yet' }
+}
+
+function through(route: string): string | null {
+  const sub = subscriptionFor(route, system.subscriptions)
+  return sub ? `through ${sub.name}${sub.loggedIn ? '' : ', not signed in'}` : null
+}
+
+function seatNames(roles: readonly { role: string }[]): string {
+  const names = roles.slice(0, 4).map((r) => roleLabel(r.role))
+  return roles.length > 4 ? `${names.join(', ')} and ${roles.length - 4} more` : names.join(', ')
+}
 </script>
 
 <template>
-  <div class="lineups">
-    <PEmpty
-      v-if="gateway && gateway.state !== 'ok' && gateway.state !== 'unknown'"
-      :title="`The model gateway is ${gateway.state}`"
-      tone="bad"
-    >
-      {{ gateway.detail ?? 'Runs that route through the gateway will stop until it answers.' }}
-    </PEmpty>
+  <section class="set-panel" aria-labelledby="set-models-h">
+    <SettingsHead section="models">
+      <template v-if="active" #meta>
+        <span>Lineup <span class="pn-mono lineup">{{ active.name }}</span></span>
+        <span class="pn-num">{{ active.roles.length }} seats on {{ nodes.length }} {{ nodes.length === 1 ? 'node' : 'nodes' }}</span>
+      </template>
+    </SettingsHead>
 
-    <PEmpty v-if="!active" title="No lineup is active">
-      Set <code class="pn-mono">PROTONEO_LINEUP</code> to a profile in <code class="pn-mono">$PROTONEO_HOME/lineups</code> and restart the server.
+    <PEmpty v-if="!active" title="No lineup is in use" icon="server">
+      A lineup file names the model in each seat. Set <code class="pn-mono">PROTONEO_LINEUP</code> to a file in
+      <code class="pn-mono">$PROTONEO_HOME/lineups</code> and restart the server.
     </PEmpty>
     <template v-else>
-      <div class="pn-section-head">
-        <div>
-          <h2>Models</h2>
-          <p><span class="pn-mono name">{{ active.name }}</span> · {{ active.roles.length }} roles bound</p>
-        </div>
-        <PBadge tone="ok">Active lineup</PBadge>
-      </div>
-
-      <POwn v-if="diversity" by="panel" label="Seat model diversity" class="diversity">
-        <p class="pn-muted">{{ diversity }}</p>
-      </POwn>
-
-      <!-- The lineup as a seating chart: one card per seat, grouped by what the seat does. -->
-      <section v-for="g in groups" :key="g.id" class="group" :aria-labelledby="`grp-${g.id}`">
-        <div class="group-head">
-          <h3 :id="`grp-${g.id}`">{{ g.label }} <span class="pn-num count">{{ g.roles.length }}</span></h3>
-          <p class="pn-muted desc">{{ g.description }}</p>
-        </div>
-        <ul class="seats">
-          <li v-for="r in g.roles" :key="r.role" class="seat pn-card">
-            <div class="seat-head">
-              <b class="role-title">{{ roleLabel(r.role) }}</b>
-              <span class="pn-mono pn-faint role-id">{{ r.role }}</span>
+      <SettingsGroup title="Where your models run" :count="nodes.length" lede="Each node, where it is, whether it is ready, and the seats each of its models fills.">
+        <ul class="pn-rows nodes">
+          <li v-for="n in nodes" :key="n.node" :class="['node', `w-${n.where}`]">
+            <div class="n-head">
+              <span class="where">
+                <PIcon :name="n.where === 'cloud' ? 'cloud' : 'server'" :size="14" />
+                {{ WHERE_LABEL[n.where] }}
+              </span>
+              <b class="pn-mono name">{{ n.node }}</b>
+              <PStatus class="ready" :status="readiness(n).status" :label="readiness(n).label" />
             </div>
-            <span class="pn-mono model">{{ modelName(r.route) }}</span>
-            <div class="facts">
-              <span v-if="r.node" class="fact"><PIcon name="server" :size="13" />{{ r.node }}</span>
-              <span class="fact pn-num">{{ r.contextWindow ? `${Math.round(r.contextWindow / 1024)}K context` : 'Context unknown' }}</span>
-              <span :class="['fact', { on: r.thinking }]">{{ r.thinking ? 'Thinking on' : 'Thinking off' }}</span>
-              <PBadge v-if="r.locality === 'cloud'" tone="warn">Cloud</PBadge>
-            </div>
+            <ul class="models">
+              <li v-for="m in n.models" :key="m.route" class="model">
+                <span class="pn-mono m-name">{{ m.name }}</span>
+                <span v-if="n.where === 'cloud' && through(m.route)" class="via">{{ through(m.route) }}</span>
+                <span class="used">
+                  Fills <b class="pn-num">{{ m.roles.length }}</b> {{ m.roles.length === 1 ? 'seat' : 'seats' }}: {{ seatNames(m.roles) }}
+                </span>
+              </li>
+            </ul>
           </li>
         </ul>
-      </section>
+        <p v-if="diversity" class="pn-pencil note">
+          <span class="pn-sign pn-sign--pencil" aria-hidden="true" />
+          <span>{{ diversity }}</span>
+        </p>
+      </SettingsGroup>
+
+      <SettingsGroup title="Seats" :count="active.roles.length" lede="Every seat in the lineup, the model in it and where that model runs.">
+        <LineupSeats :roles="active.roles" />
+      </SettingsGroup>
     </template>
 
-    <section v-if="others.length" class="others" aria-labelledby="other-lu-h">
-      <h3 id="other-lu-h" class="pn-label">Other lineup files</h3>
-      <div v-for="l in others" :key="l.name" class="other">
-        <b class="pn-mono">{{ l.name }}</b>
-        <PBadge :tone="l.valid ? 'neutral' : 'bad'">{{ l.valid ? `${l.roles.length} roles` : 'Invalid' }}</PBadge>
-        <span v-if="l.error" class="err">{{ l.error }}</span>
-      </div>
-      <p class="pn-faint note">Switch profiles by setting <code class="pn-mono">PROTONEO_LINEUP</code> and restarting the server.</p>
-    </section>
-  </div>
+    <SettingsGroup v-if="others.length" title="Other lineup files" :count="others.length" lede="Lineups on this machine that are not in use.">
+      <ul class="pn-rows">
+        <li v-for="l in others" :key="l.name" class="other">
+          <b class="pn-mono">{{ l.name }}</b>
+          <span v-if="l.valid" class="pn-muted">{{ l.roles.length }} seats</span>
+          <span v-else class="err">Cannot be used: {{ l.error ?? 'the file does not parse' }}</span>
+        </li>
+      </ul>
+      <p class="pn-faint switch">To switch, set <code class="pn-mono">PROTONEO_LINEUP</code> to another file and restart the server.</p>
+    </SettingsGroup>
+  </section>
 </template>
 
 <style scoped>
-.lineups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-5);
-}
-
-.name {
+.lineup {
   color: var(--pn-text);
 }
 
-.diversity {
-  padding-block: var(--pn-space-1);
-}
-
-.diversity p {
-  font-size: var(--pn-text-sm);
-}
-
-.group {
-  display: flex;
+.node {
   flex-direction: column;
-  gap: var(--pn-space-3);
-}
-
-.group-head h3 {
-  font-size: var(--pn-text-md);
-}
-
-.count {
-  margin-left: 4px;
-  font: 400 12px var(--pn-font-mono);
-  color: var(--pn-text-faint);
-}
-
-.desc {
-  margin-top: 2px;
-  font-size: var(--pn-text-sm);
-}
-
-.seats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
-  gap: var(--pn-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.seat {
-  display: flex;
-  flex-direction: column;
+  align-items: stretch;
   gap: var(--pn-space-2);
-  padding: 14px var(--pn-space-4);
+  padding: var(--pn-space-4) 0;
 }
 
-.seat-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--pn-space-2);
-}
-
-.role-title {
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.role-id {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.model {
-  color: var(--pn-text);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.facts {
+.n-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px var(--pn-space-3);
-  margin-top: auto;
-  padding-top: var(--pn-space-2);
-  border-top: 1px solid var(--pn-border);
-  font-size: 12.5px;
-  color: var(--pn-text-faint);
+  gap: var(--pn-space-2) var(--pn-space-4);
 }
 
-.fact {
+.where {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-}
-
-.fact.on {
-  color: var(--pn-text);
+  gap: 6px;
+  width: 128px;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
   font-weight: 550;
 }
 
-.others {
+.w-cloud .where {
+  color: var(--pn-text);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--pn-text-sm) !important;
+}
+
+.ready {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.via {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+.models {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
-  padding-top: var(--pn-space-3);
-  border-top: 1px solid var(--pn-border);
+  gap: var(--pn-space-1);
+  margin: 0;
+  padding: 0 0 0 calc(128px + var(--pn-space-4));
+  list-style: none;
+}
+
+.model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--pn-space-4);
+}
+
+.m-name {
+  color: var(--pn-text);
+}
+
+.used {
+  flex-basis: 100%;
+  color: var(--pn-text-muted);
+}
+
+.used b {
+  color: var(--pn-text);
+  font-weight: 600;
+}
+
+.note {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pn-space-3);
+  margin-top: var(--pn-space-2);
+  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-3) calc(var(--pn-edge) + var(--pn-space-4));
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
 }
 
 .other {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-2);
-  font-size: var(--pn-text-sm);
 }
 
 .err {
   color: var(--pn-danger);
 }
 
-.note {
-  font-size: var(--pn-text-xs);
+.switch {
+  font-size: var(--pn-text-sm);
+}
+
+@container shell-main (max-width: 640px) {
+  .where {
+    width: auto;
+  }
+
+  .models {
+    padding-left: 0;
+  }
 }
 </style>

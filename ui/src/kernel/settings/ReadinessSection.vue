@@ -1,114 +1,166 @@
 <script setup lang="ts">
-// Settings › Readiness: a status board. One verdict line, then a card per
-// dependency with its state, what it serves, and the measured latency.
+// Settings › Readiness: the machines you drive, checked live. When something
+// waits on you it leads as the one decision, with why; then every check as a
+// ruled row in plain words, with what the server said folded underneath.
 import { computed } from 'vue'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
 import PButton from '../ui/PButton.vue'
+import PDecision from '../ui/PDecision.vue'
 import PStatus from '../ui/PStatus.vue'
+import PWorking from '../ui/PWorking.vue'
 import { formatWhen } from '../ui/status'
-import { modelName, nodesOf } from './adapters'
+import { lineupNodes, modelName, subscriptionFor, WHERE_LABEL } from './adapters'
+import SettingsGroup from './SettingsGroup.vue'
+import SettingsHead from './SettingsHead.vue'
 
 const system = useSystemStore()
 const settings = useSettingsStore()
 
 const checking = computed(() => system.status === 'loading' || system.discovering)
 
-interface DependencyRow {
+interface Check {
   id: string
   name: string
+  where: string | null
   detail: string
-  status: string
+  status: 'ready' | 'failed' | 'paused' | 'pending' | 'awaiting_human'
   statusLabel: string
+  raw: string | null
   latencyMs: number | null
 }
 
-const rows = computed<DependencyRow[]>(() => {
-  const out: DependencyRow[] = []
-  const g = system.health?.gateway ?? { state: 'unknown' as const, detail: null }
-  const gwStatus = g.state === 'ok' ? 'ready' : g.state === 'degraded' ? 'paused' : g.state === 'unreachable' ? 'failed' : 'pending'
-  const gwLabel =
-    g.state === 'ok'
-      ? 'Reachable'
-      : g.state === 'degraded'
-        ? 'Degraded'
-        : g.state === 'unreachable'
-          ? 'Not reachable'
-          : 'Answered discovery'
-  out.push({
-    id: 'gateway',
-    name: 'Model gateway',
-    detail: g.detail ?? (system.lineup ? `Serving lineup ${system.lineup.name}` : 'No active lineup'),
-    status: gwStatus,
-    statusLabel: gwLabel,
-    latencyMs: system.latencies.health,
-  })
+const gateway = computed(() => system.health?.gateway ?? { state: 'unknown' as const, detail: null })
+const nodes = computed(() => lineupNodes(system.lineup))
 
-  for (const n of nodesOf(system.lineup)) {
-    const summary = n.models.map((m) => `${modelName(m.route)} (${m.roles.length} ${m.roles.length === 1 ? 'role' : 'roles'})`).join(', ')
+// Cloud sign-ins the lineup routes seats through but nobody has signed in to.
+const missingSignIns = computed(() => {
+  const out = new Map<string, { name: string; seats: number }>()
+  for (const r of system.lineup?.roles ?? []) {
+    const sub = subscriptionFor(r.route, system.subscriptions)
+    if (!sub || sub.loggedIn) continue
+    const m = out.get(sub.provider) ?? { name: sub.name, seats: 0 }
+    m.seats += 1
+    out.set(sub.provider, m)
+  }
+  return [...out.values()]
+})
+
+const checks = computed<Check[]>(() => {
+  const g = gateway.value
+  const out: Check[] = [
+    {
+      id: 'gateway',
+      name: 'Model gateway',
+      where: 'This machine',
+      detail:
+        g.state === 'unreachable'
+          ? 'It is not answering, so no seat can reach its model. Runs stop until it answers.'
+          : g.state === 'degraded'
+            ? 'It answers, but some routes fail. Seats on those routes stop.'
+            : system.lineup
+              ? `Routes every seat to its model, for the ${system.lineup.name} lineup.`
+              : 'Routes every seat to its model once a lineup is in use.',
+      status: g.state === 'ok' ? 'ready' : g.state === 'degraded' ? 'paused' : g.state === 'unreachable' ? 'failed' : 'pending',
+      statusLabel: g.state === 'ok' ? 'Answers' : g.state === 'degraded' ? 'Degraded' : g.state === 'unreachable' ? 'Not answering' : 'Not reported',
+      raw: g.detail,
+      latencyMs: system.latencies.health,
+    },
+  ]
+
+  for (const n of nodes.value) {
+    const seats = n.models.reduce((sum, m) => sum + m.roles.length, 0)
+    const models = n.models.map((m) => m.name).join(', ')
+    const subs = n.where === 'cloud' ? n.models.map((m) => subscriptionFor(m.route, system.subscriptions)) : []
+    const needsSignIn = subs.some((s) => s && !s.loggedIn)
+    const down = g.state === 'unreachable'
     out.push({
       id: `node:${n.node}`,
-      name: `Node · ${n.node}`,
-      detail: summary,
-      status: g.state === 'unreachable' ? 'failed' : 'ready',
-      statusLabel: g.state === 'unreachable' ? 'Stopped: gateway offline' : 'Ready',
+      name: n.node,
+      where: WHERE_LABEL[n.where],
+      detail: `Runs ${models} for ${seats} ${seats === 1 ? 'seat' : 'seats'}.`,
+      status: down ? 'failed' : needsSignIn ? 'awaiting_human' : 'ready',
+      statusLabel: down ? 'Unreachable: gateway down' : needsSignIn ? 'Needs your sign-in' : n.where === 'cloud' ? 'Signed in' : 'Ready',
+      raw: n.models.map((m) => m.route).join('\n'),
       latencyMs: system.latencies.models,
     })
   }
 
-  const activeSubs = system.subscriptions.filter((s) => !s.legacy)
-  const signedIn = activeSubs.filter((s) => s.loggedIn)
+  const live = system.subscriptions.filter((s) => !s.legacy)
+  const signedIn = live.filter((s) => s.loggedIn)
   out.push({
     id: 'subscriptions',
-    name: 'Subscriptions',
-    detail: signedIn.length ? signedIn.map((s) => s.name).join(', ') : 'None signed in (optional)',
+    name: 'Cloud sign-ins',
+    where: 'Cloud',
+    detail: signedIn.length ? `Signed in to ${signedIn.map((s) => s.name).join(', ')}.` : 'None yet. They are optional: local models work without them.',
     status: signedIn.length ? 'ready' : 'pending',
-    statusLabel: signedIn.length ? `${signedIn.length} signed in` : 'Not signed in',
+    statusLabel: signedIn.length ? `${signedIn.length} of ${live.length} signed in` : 'None signed in',
+    raw: null,
     latencyMs: system.latencies.providers,
   })
 
-  const enabledEps = system.endpoints.filter((e) => e.enabled)
+  const eps = [...settings.endpoints().localhost, ...settings.endpoints().lan]
+  const on = eps.filter((e) => e.enabled).length
   out.push({
     id: 'endpoints',
     name: 'Model servers',
-    detail: enabledEps.length
-      ? `${enabledEps.length} enabled · ${system.catalog.length} models in catalog`
-      : `${system.catalog.length} models in catalog`,
-    status: enabledEps.length || system.catalog.length ? 'ready' : 'pending',
-    statusLabel: enabledEps.length ? 'Probed' : 'Idle',
+    where: null,
+    detail: eps.length
+      ? `${on} of ${eps.length} ${eps.length === 1 ? 'server is' : 'servers are'} switched on; ${system.catalog.length} models known.`
+      : `No local servers listed; ${system.catalog.length} models known from providers.`,
+    status: on || system.catalog.length ? 'ready' : 'pending',
+    statusLabel: on ? `${on} on` : 'None on',
+    raw: null,
     latencyMs: system.latencies.providers,
   })
 
-  const visionRoute = system.lineup?.roles.find((r) => r.role === 'vision')?.route ?? null
+  const vision = system.lineup?.roles.find((r) => r.role === 'vision')?.route ?? null
   out.push({
     id: 'vision',
     name: 'Figure reading',
-    detail: visionRoute ? `Vision model ${modelName(visionRoute)}` : 'No vision role in lineup; figures keep placeholders',
-    status: visionRoute ? 'ready' : 'pending',
-    statusLabel: visionRoute ? 'Ready' : 'Not configured',
+    where: null,
+    detail: vision ? `${modelName(vision)} describes figures and equations as sources come in.` : 'No vision seat in the lineup, so figures keep a placeholder.',
+    status: vision ? 'ready' : 'pending',
+    statusLabel: vision ? 'Ready' : 'Not set up',
+    raw: vision,
     latencyMs: system.latencies.models,
   })
-
   return out
 })
 
+const passed = computed(() => checks.value.filter((c) => c.status === 'ready').length)
+
+const decision = computed(() => {
+  if (gateway.value.state === 'unreachable')
+    return {
+      state: 'blocked' as const,
+      title: 'Start the model gateway',
+      why: 'Every seat reaches its model through the gateway, and it is not answering. Start it on this machine, then check again.',
+    }
+  if (!system.lineup)
+    return {
+      state: 'waiting' as const,
+      title: 'Choose a lineup',
+      why: 'No lineup is in use, so no seat has a model. Set PROTONEO_LINEUP to a lineup file and restart the server.',
+    }
+  const [first] = missingSignIns.value
+  if (first)
+    return {
+      state: 'waiting' as const,
+      title: `Sign in to ${first.name}`,
+      why: `${first.seats} ${first.seats === 1 ? 'seat runs' : 'seats run'} on its models and ${first.seats === 1 ? 'waits' : 'wait'} on your sign-in.`,
+      to: '/settings/subscriptions',
+      action: 'Open subscriptions',
+    }
+  return null
+})
+
 const lastChecked = computed(() => {
-  if (!system.checkedAt) return 'Not checked'
+  if (!system.checkedAt) return 'not yet'
   const d = new Date(system.checkedAt)
   if (Number.isNaN(d.getTime())) return formatWhen(system.checkedAt)
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 })
-
-const verdict = computed(() => {
-  const list = rows.value
-  const bad = list.filter((r) => r.status === 'failed').length
-  const soft = list.filter((r) => r.status === 'paused').length
-  const ok = list.filter((r) => r.status === 'ready').length
-  if (bad) return { tone: 'bad', title: `${bad} of ${list.length} dependencies stopped`, ok }
-  if (soft) return { tone: 'warn', title: `${soft} of ${list.length} dependencies degraded`, ok }
-  return { tone: 'ok', title: `${ok} of ${list.length} dependencies answer`, ok }
-})
-const slowest = computed(() => Math.max(1, ...rows.value.map((r) => r.latencyMs ?? 0)))
 
 async function checkAgain(): Promise<void> {
   await Promise.all([system.load(), settings.load()])
@@ -116,175 +168,152 @@ async function checkAgain(): Promise<void> {
 </script>
 
 <template>
-  <section class="readiness" aria-labelledby="readiness-h">
-    <header :class="['verdict', `is-${verdict.tone}`]">
-      <span class="lamp" aria-hidden="true" />
-      <div class="words">
-        <h2 id="readiness-h">{{ verdict.title }}</h2>
-        <p>Live checks of model routing, nodes, subscriptions and document reading. Last checked <span class="pn-mono">{{ lastChecked }}</span>.</p>
-      </div>
-      <RouterLink to="/setup" class="setup-link">Open setup guide</RouterLink>
-    </header>
+  <section class="set-panel" aria-labelledby="set-readiness-h">
+    <SettingsHead section="readiness">
+      <template #meta>
+        <span>Last checked <span class="pn-mono">{{ lastChecked }}</span></span>
+        <RouterLink to="/setup">Open the setup guide</RouterLink>
+      </template>
+      <template #actions>
+        <PButton :variant="decision ? 'secondary' : 'primary'" icon="refresh" :loading="checking" @click="checkAgain">Check again</PButton>
+      </template>
+    </SettingsHead>
 
-    <ul class="board">
-      <li v-for="row in rows" :key="row.id" :class="['dep', 'pn-card', `is-${row.status}`]">
-        <div class="dep-head">
-          <b class="dep-name">{{ row.name }}</b>
-          <PStatus :status="row.status" :label="row.statusLabel" />
-        </div>
-        <p class="dep-detail">{{ row.detail }}</p>
-        <div class="dep-foot">
-          <span class="lat" :title="row.latencyMs !== null ? `Answered in ${row.latencyMs} ms` : 'No latency measured'">
-            <span class="lat-bar" aria-hidden="true"><span :style="{ width: `${row.latencyMs !== null ? Math.max(4, (row.latencyMs / slowest) * 100) : 0}%` }" /></span>
-            <span class="pn-mono">{{ row.latencyMs !== null ? `${row.latencyMs} ms` : '–' }}</span>
+    <PWorking v-if="checking" label="Asking the gateway, each node and the providers" phase="Checking" />
+    <PDecision v-else-if="decision" :title="decision.title" :state="decision.state">
+      {{ decision.why }}
+      <template #primary>
+        <PButton v-if="decision.to" variant="primary" :to="decision.to">{{ decision.action }}</PButton>
+        <PButton v-else variant="primary" to="/setup">Open the setup guide</PButton>
+      </template>
+    </PDecision>
+    <p v-else class="verdict">
+      <PStatus status="ready" label="Everything answers" />
+      <span class="pn-muted"><span class="pn-num">{{ passed }} of {{ checks.length }}</span> checks passed. Nothing here waits on you.</span>
+    </p>
+
+    <SettingsGroup title="Checks" :count="checks.length" lede="What the machines answered, in plain words. Open a row for what the server said.">
+      <ul class="pn-rows">
+        <li v-for="c in checks" :key="c.id" :class="['check', `is-${c.status}`]">
+          <span class="pn-sign pn-sign--pencil" aria-hidden="true" />
+          <div class="what">
+            <p class="name">
+              <b :class="{ 'pn-mono': c.id.startsWith('node:') }">{{ c.name }}</b>
+              <span v-if="c.where" class="where">{{ c.where }}</span>
+            </p>
+            <p class="detail">{{ c.detail }}</p>
+            <details v-if="c.raw" class="raw">
+              <summary>What the server said</summary>
+              <pre class="pn-mono">{{ c.raw }}</pre>
+            </details>
+          </div>
+          <PStatus :status="c.status" :label="c.statusLabel" class="state" />
+          <span class="lat pn-mono pn-num" :title="c.latencyMs !== null ? `Answered in ${c.latencyMs} ms` : 'Not timed'">
+            {{ c.latencyMs !== null ? `${c.latencyMs} ms` : '–' }}
           </span>
-          <PButton size="sm" variant="ghost" icon="refresh" :loading="checking" @click="checkAgain">Check again</PButton>
-        </div>
-      </li>
-    </ul>
+        </li>
+      </ul>
+    </SettingsGroup>
   </section>
 </template>
 
 <style scoped>
-.readiness {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-5);
-}
-
 .verdict {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--pn-space-4);
-  padding: var(--pn-space-4) var(--pn-space-5);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
+  gap: var(--pn-space-2) var(--pn-space-4);
+  padding: var(--pn-space-3) 0;
+  font-size: var(--pn-text-sm);
 }
 
-.lamp {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--pn-ok);
-  box-shadow: 0 0 0 5px var(--pn-ok-soft);
+.check {
+  align-items: flex-start;
+  padding: var(--pn-space-4) 0;
 }
 
-.is-warn .lamp {
-  background: var(--pn-warn);
-  box-shadow: 0 0 0 5px var(--pn-warn-soft);
+.check > .pn-sign {
+  margin-top: 5px;
 }
 
-.is-bad .lamp {
-  background: var(--pn-danger);
-  box-shadow: 0 0 0 5px var(--pn-danger-soft);
-}
-
-.words {
+.what {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-h2 {
-  font-size: var(--pn-text-lg);
-}
-
-.words p {
-  margin-top: 2px;
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-muted);
-}
-
-.setup-link {
-  flex: none;
-  font-size: var(--pn-text-sm);
-}
-
-.board {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--pn-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dep {
+.name {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: var(--pn-space-4) var(--pn-space-4) var(--pn-space-3);
-}
-
-.dep.is-failed {
-  border-color: color-mix(in oklch, var(--pn-danger) 50%, var(--pn-border));
-}
-
-.dep-head {
-  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--pn-space-3);
+  gap: 2px var(--pn-space-3);
 }
 
-.dep-name {
+.name b {
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
-.dep-detail {
-  flex: 1;
-  font-size: 13px;
-  line-height: 1.45;
+.where {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+.detail {
+  max-width: 64ch;
   color: var(--pn-text-muted);
-  overflow-wrap: anywhere;
 }
 
-.dep-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--pn-space-3);
-  margin-top: var(--pn-space-2);
-  padding-top: var(--pn-space-2);
-  border-top: 1px solid var(--pn-border);
+.is-failed .detail {
+  color: var(--pn-text);
+}
+
+.raw {
+  margin-top: var(--pn-space-1);
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+.raw summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.raw pre {
+  margin: var(--pn-space-1) 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.state {
+  flex: none;
+  width: 190px;
+  margin-top: 1px;
 }
 
 .lat {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--pn-text-faint);
-}
-
-.lat .pn-mono {
-  font-size: 12px;
-}
-
-.lat-bar {
-  display: block;
+  flex: none;
   width: 64px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--pn-border);
-  overflow: hidden;
+  white-space: nowrap;
+  margin-top: 2px;
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+  text-align: right;
 }
 
-.lat-bar span {
-  display: block;
-  height: 100%;
-  background: var(--pn-text-faint);
-}
-
-@media (max-width: 600px) {
-  .verdict {
+@container shell-main (max-width: 640px) {
+  .check {
     flex-wrap: wrap;
   }
 
-  /* The words take the line beside the lamp; the link drops under them. */
-  .verdict .words {
-    flex: 1 1 calc(100% - 40px);
+  .state {
+    width: auto;
+    margin-left: calc(var(--pn-sign) + var(--pn-space-4));
+  }
+
+  .lat {
+    width: auto;
   }
 }
 </style>

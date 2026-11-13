@@ -69,7 +69,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDown, true))
       <button v-if="definable" type="button" role="menuitem" class="act" :aria-pressed="!!definitions" @click="emit('define')">Define <kbd>D</kbd></button>
       <button v-if="quote" type="button" role="menuitem" class="act" @click="copy">{{ copied ? 'Copied' : 'Quote' }}</button>
     </div>
-    <div v-if="definitions" class="defs" aria-live="polite">
+    <div v-if="definitions" class="defs pn-pencil" aria-live="polite">
+      <p class="from"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />From the {{ noun() }}’s notation and terms, matched by pattern</p>
       <template v-if="definitions.length">
         <div v-for="(d, i) in definitions.slice(0, 4)" :key="i" class="def">
           <p class="line"><span class="term">{{ d.term }}</span> <span class="meaning">{{ d.meaning }}</span></p>
@@ -83,16 +84,21 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDown, true))
 </template>
 
 <style scoped>
+/* Your tools for the words you picked: raised, edged in ink along the top. */
 .menu {
   position: fixed;
   z-index: 40;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   max-width: min(400px, calc(100vw - 16px));
   background: var(--pn-surface-raised);
   border: 0;
+  border-top: 2px solid var(--pn-ink);
   border-radius: var(--pn-radius-md);
-  box-shadow: var(--pn-shadow-float);
+  box-shadow:
+    inset 0 0 0 1px var(--pn-border),
+    var(--pn-shadow-float);
 }
 
 .acts {
@@ -119,7 +125,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDown, true))
 .act:hover,
 .act:focus-visible,
 .act[aria-pressed='true'] {
-  background: var(--pn-surface-muted);
+  background: var(--pn-ink-ground);
+  color: var(--pn-ink);
 }
 
 kbd {
@@ -133,12 +140,26 @@ kbd {
   }
 }
 
+/* What the lists say is a machine's match: pencil, and signed as one. */
 .defs {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-2);
-  padding: var(--pn-space-3);
-  border-top: 1px solid var(--pn-border);
+  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-3) calc(var(--pn-edge) + var(--pn-space-3));
+  border-radius: 0;
+}
+
+.defs::before {
+  border-radius: 0;
+}
+
+.from {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
 }
 
 .def {
@@ -160,13 +181,20 @@ kbd {
 
 .none {
   margin: 0;
-  color: var(--pn-text-muted);
+  color: var(--pn-pencil-text);
   font-size: var(--pn-text-sm);
 }
 
 .wide {
   justify-content: flex-start;
   padding: 0;
-  color: var(--pn-accent);
+  color: var(--pn-ink);
+}
+
+.wide:hover,
+.wide:focus-visible {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 </style>

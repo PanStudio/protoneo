@@ -1,17 +1,29 @@
 <script setup lang="ts">
-// The run at a glance: each protocol step with its PStageRail-style bar,
-// owner mark, one-line turn rows (series dots only, never series-colored text)
-// and the quote match tally. Clicking a turn opens its detail.
-import { computed } from 'vue'
+// The run's route, drawn down the side in the route's language: machine steps
+// are pencil circles, steps that wait on a person are ink diamonds, the step
+// waiting on you breathes. Under each step, one line per turn (series dots
+// only, never series-colored text). Clicking a turn opens its detail.
 import type { LedgerEntry } from './adapters'
 import type { Roster } from './display'
 import type { TimelineStep } from './feed'
-import { citationTally, phaseName } from './speaking'
+import QuoteMeter from './QuoteMeter.vue'
+import { phaseName } from './speaking'
 
-const props = defineProps<{ steps: readonly TimelineStep[]; roster: Roster; ledger: readonly LedgerEntry[]; selected: string | null }>()
+const props = withDefaults(
+  defineProps<{
+    steps: readonly TimelineStep[]
+    roster: Roster
+    ledger: readonly LedgerEntry[]
+    selected: string | null
+    /** Phases the run has not reached yet, drawn dashed. */
+    ahead?: readonly { name: string; gate: boolean }[]
+    /** The run ended, so the phases ahead were never reached. */
+    stopped?: boolean
+  }>(),
+  { ahead: () => [], stopped: false },
+)
 defineEmits<{ open: [turnId: string] }>()
 
-const tally = computed(() => citationTally(props.ledger))
 
 // Consecutive turns by the same participant and kind fold into one row.
 function rows(step: TimelineStep): { turn: TimelineStep['turns'][number]; count: number }[] {
@@ -26,10 +38,10 @@ function rows(step: TimelineStep): { turn: TimelineStep['turns'][number]; count:
 
 type StepState = 'done' | 'partial' | 'running' | 'waiting' | 'failed' | 'queued'
 const STATE_WORDS: Record<StepState, string> = {
-  waiting: 'Waiting for you',
-  running: 'Running',
-  failed: 'Stopped',
-  partial: 'Partial',
+  waiting: 'Waiting on you',
+  running: 'At work',
+  failed: 'Stopped here',
+  partial: 'Done, with gaps',
   done: 'Done',
   queued: 'Queued',
 }
@@ -49,13 +61,17 @@ function stepHuman(step: TimelineStep): boolean {
   return step.turns.some((t) => props.roster.human?.(t.participantId) || t.status === 'awaiting_human')
 }
 
+const cap = (raw: string) => raw.charAt(0).toUpperCase() + raw.slice(1)
+
 function stepTitle(step: TimelineStep): string {
-  const raw = phaseName(step) || 'Step'
-  return raw.charAt(0).toUpperCase() + raw.slice(1)
+  return cap(phaseName(step) || 'Step')
 }
 
-const checkedQuotes = computed(() => tally.value.verified + tally.value.unverified)
-const totalQuotes = computed(() => checkedQuotes.value + tally.value.other)
+function stepFacts(step: TimelineStep): string {
+  const n = step.turns.length
+  return n ? `${n} ${n === 1 ? 'turn' : 'turns'}` : ''
+}
+
 const TURN_KINDS: Record<string, string> = {
   assess: 'assesses',
   respond: 'responds',
@@ -69,46 +85,56 @@ const TURN_KINDS: Record<string, string> = {
 
 <template>
   <nav class="rail pn-dense" aria-label="Steps and turns">
-    <p v-if="!steps.length" class="pn-faint">Steps appear here once the run starts.</p>
-    <section v-for="step in steps" :key="step.stepIndex" :class="['step', `is-${stepState(step)}`, { 'by-human': stepHuman(step) }]">
-      <span :class="['step-bar', { 'pn-march': stepState(step) === 'running' }]" aria-hidden="true" />
-      <div class="head">
-        <span class="owner" aria-hidden="true" />
-        <span class="n pn-mono pn-num">{{ step.stepIndex + 1 }}</span>
-        <b>{{ stepTitle(step) }}</b>
-        <span class="st pn-faint">{{ STATE_WORDS[stepState(step)] }}</span>
-      </div>
-      <button
-        v-for="{ turn: t, count } in rows(step)"
-        :key="t.turnId"
-        type="button"
-        :class="['turn', { on: selected === t.turnId, bad: t.status === 'failed' || t.status === 'rejected' }]"
-        @click="$emit('open', t.turnId)"
+    <p class="pn-eyebrow">The route</p>
+    <p v-if="!steps.length" class="pn-faint empty">Steps appear here once the run starts.</p>
+    <ol class="stops">
+      <li
+        v-for="step in steps"
+        :key="step.stepIndex"
+        :class="['stop', `is-${stepState(step)}`, { human: stepHuman(step) }]"
+        :aria-current="stepState(step) === 'running' || stepState(step) === 'waiting' ? 'step' : undefined"
       >
-        <span class="dot" :style="{ background: roster.color(t.participantId) }" aria-hidden="true" />
-        <span class="who">{{ roster.short(t.participantId) }}</span>
-        <span class="pn-faint kind">{{ TURN_KINDS[t.kind] ?? t.kind }}<template v-if="count > 1"> ×{{ count }}</template></span>
-        <span v-if="t.status === 'running'" class="live">speaking</span>
-        <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="fail">{{ t.violations.length ? `${t.violations.length} ${t.violations.length === 1 ? 'violation' : 'violations'}` : 'stopped' }}</span>
-        <span v-else-if="t.status === 'accepted' || t.status === 'completed'" class="ok" aria-label="accepted">✓</span>
-        <span v-else-if="t.status === 'awaiting_human'" class="wait">Waiting for you</span>
-        <span v-else class="pn-faint">{{ t.status === 'interrupted' ? 'cut off' : t.status.replace(/_/g, ' ') }}</span>
-      </button>
-    </section>
+        <span :class="['pip', { 'pn-waiting-ring': stepState(step) === 'waiting' }]" aria-hidden="true" />
+        <div class="say">
+          <p class="name">
+            <span class="n pn-num">{{ step.stepIndex + 1 }}</span>{{ stepTitle(step) }}
+          </p>
+          <p class="state">
+            {{ STATE_WORDS[stepState(step)] }}<template v-if="stepFacts(step)"> · {{ stepFacts(step) }}</template>
+          </p>
+          <ul class="turns">
+            <li v-for="{ turn: t, count } in rows(step)" :key="t.turnId">
+              <button
+                type="button"
+                :class="['turn', { on: selected === t.turnId, bad: t.status === 'failed' || t.status === 'rejected' }]"
+                :aria-current="selected === t.turnId ? 'true' : undefined"
+                @click="$emit('open', t.turnId)"
+              >
+                <span class="dot" :style="{ background: roster.color(t.participantId) }" aria-hidden="true" />
+                <span class="who">{{ roster.short(t.participantId) }}</span>
+                <span class="kind">{{ TURN_KINDS[t.kind] ?? t.kind }}<template v-if="count > 1"> ×{{ count }}</template></span>
+                <span v-if="t.status === 'running'" class="sig live">speaking</span>
+                <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="sig fail">{{
+                  t.violations.length ? `${t.violations.length} ${t.violations.length === 1 ? 'violation' : 'violations'}` : 'stopped'
+                }}</span>
+                <span v-else-if="t.status === 'accepted' || t.status === 'completed'" class="sig ok" aria-label="accepted">✓</span>
+                <span v-else-if="t.status === 'awaiting_human'" class="sig wait">Your turn</span>
+                <span v-else class="sig">{{ t.status === 'interrupted' ? 'cut off' : t.status.replace(/_/g, ' ') }}</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </li>
+      <li v-for="(p, i) in ahead" :key="`ahead-${i}`" :class="['stop', 'is-ahead', { human: p.gate }]">
+        <span class="pip" aria-hidden="true" />
+        <div class="say">
+          <p class="name">{{ cap(p.name) }}</p>
+          <p class="state">{{ stopped ? 'Not reached' : p.gate ? 'Checkpoint ahead' : 'Ahead' }}</p>
+        </div>
+      </li>
+    </ol>
 
-    <section v-if="totalQuotes" class="meter" aria-label="Quote checks">
-      <span class="pn-label">Quotes checked</span>
-      <div class="bar">
-        <span class="v" :style="{ flex: tally.verified }" />
-        <span class="u" :style="{ flex: tally.unverified }" />
-        <span class="o" :style="{ flex: tally.other }" />
-      </div>
-      <div class="legend pn-num">
-        <span v-if="checkedQuotes" class="okc">{{ tally.verified }} of {{ checkedQuotes }} quotes match</span>
-        <span v-if="tally.unverified" class="warnc">{{ tally.unverified }} not matched</span>
-        <span v-if="tally.other" class="pn-faint">{{ tally.other }} not checked</span>
-      </div>
-    </section>
+    <QuoteMeter :ledger="ledger" />
   </nav>
 </template>
 
@@ -116,85 +142,150 @@ const TURN_KINDS: Record<string, string> = {
 .rail {
   display: flex;
   flex-direction: column;
+  gap: var(--pn-space-2);
+}
+
+.empty {
+  font-size: var(--pn-text-sm);
+}
+
+.stops {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each stop: a pip in a 16px lane, the line down to the next stop in the same lane. */
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
   gap: var(--pn-space-3);
+  padding-bottom: var(--pn-space-4);
 }
 
-.step {
-  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-2);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
+.stop:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: 2px;
+  left: 7px;
+  border-left: 1.5px dashed var(--pn-pencil-line);
 }
 
-.step-bar {
-  display: block;
-  height: 4px;
-  margin-bottom: var(--pn-space-2);
+.stop.is-done::before,
+.stop.is-partial::before {
+  border-left-style: solid;
+  border-left-color: var(--pn-graphite);
+}
+
+.pip {
+  width: 12px;
+  height: 12px;
+  margin: 4px 2px 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--pn-pencil-line);
+  background: var(--pn-bg);
+}
+
+.human .pip {
+  width: 11px;
+  height: 11px;
+  margin: 4px 2.5px 0;
   border-radius: 2px;
-  background-color: var(--pn-border);
+  transform: rotate(45deg);
+  box-shadow: inset 0 0 0 1.5px var(--pn-ink-line);
 }
 
-.is-done .step-bar {
-  background: var(--pn-text-faint);
+.is-done .pip,
+.is-partial .pip {
+  background: var(--pn-graphite);
+  box-shadow: none;
 }
 
-.is-running .step-bar {
-  height: 6px;
-  margin-top: -1px;
-  margin-bottom: calc(var(--pn-space-2) - 1px);
-  background-color: transparent;
-  outline: 1px solid var(--pn-own-panel);
-  outline-offset: -1px;
+.human.is-done .pip,
+.human.is-partial .pip {
+  background: var(--pn-ink);
 }
 
-.is-waiting .step-bar {
-  background: var(--pn-own-you);
-}
-
-.is-waiting.step {
-  border-color: var(--pn-text);
-}
-
-.is-failed .step-bar {
-  background: var(--pn-danger);
-}
-
-.is-partial .step-bar {
-  background: linear-gradient(90deg, var(--pn-text-faint) 70%, var(--pn-warn) 70%);
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.owner {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 1px;
+.is-running .pip {
   background: var(--pn-hatch-fine);
+  background-size: 6px 6px;
+  box-shadow: inset 0 0 0 1.5px var(--pn-graphite);
 }
 
-.by-human .owner {
-  background: var(--pn-own-you);
+.is-waiting .pip {
+  background: var(--pn-bg);
+  box-shadow: inset 0 0 0 2.5px var(--pn-ink);
+}
+
+.is-ahead .pip,
+.human.is-ahead .pip {
+  background: transparent;
+  box-shadow: none;
+  border: 1.5px dashed var(--pn-pencil-line);
+}
+
+.human.is-ahead .pip {
+  border-color: var(--pn-ink-line);
+}
+
+.is-ahead .name {
+  font-weight: 500;
+  color: var(--pn-text-muted);
+}
+
+.is-failed .pip {
+  background: var(--pn-danger);
+  box-shadow: none;
+}
+
+.say {
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pn-space-2);
+  font-size: var(--pn-text-sm);
+  font-weight: 650;
+  line-height: 1.3;
 }
 
 .n {
+  font-size: var(--pn-text-xs);
+  font-weight: 500;
   color: var(--pn-text-faint);
-  font-size: var(--pn-text-xs);
 }
 
-.st {
-  margin-left: auto;
-  font-size: var(--pn-text-xs);
+.is-waiting .name {
+  color: var(--pn-ink);
 }
 
-.is-waiting .st {
-  color: var(--pn-text);
-  font-weight: 600;
+.state {
+  margin-bottom: var(--pn-space-1);
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-faint);
+}
+
+.is-waiting .state {
+  font-weight: 650;
+  color: var(--pn-ink);
+}
+
+.is-failed .state {
+  color: var(--pn-danger);
+}
+
+.is-partial .state {
+  color: var(--pn-warn);
+}
+
+.turns {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .turn {
@@ -203,49 +294,61 @@ const TURN_KINDS: Record<string, string> = {
   gap: 7px;
   width: 100%;
   min-height: var(--pn-control-height-sm);
-  padding: 4px 8px 4px 12px;
+  margin-left: -8px;
+  padding: 2px 8px;
   border: 0;
   border-radius: var(--pn-radius);
   background: none;
   font: inherit;
+  font-size: var(--pn-text-sm);
   text-align: left;
   cursor: pointer;
   color: var(--pn-text);
 }
 
-.turn:hover,
-.turn.on {
+.turn:hover {
   background: var(--pn-surface-muted);
 }
 
 .turn.on {
-  box-shadow: inset 2px 0 0 var(--pn-own-you);
+  background: var(--pn-surface-muted);
+  box-shadow: inset 2px 0 0 var(--pn-ink);
 }
 
 .dot {
   width: 7px;
   height: 7px;
-  border-radius: 50%;
   flex: none;
+  border-radius: 50%;
 }
 
 .who {
   font-weight: 600;
-  color: var(--pn-text);
 }
 
 .kind {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pn-text-faint);
+}
+
+.sig {
+  flex: none;
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-faint);
 }
 
 .live {
-  color: var(--pn-accent);
-  font-weight: 500;
+  color: var(--pn-graphite);
+  font-weight: 600;
 }
 
 .wait {
-  color: var(--pn-warn);
-  font-weight: 600;
+  color: var(--pn-ink);
+  font-weight: 650;
 }
 
 .fail {
@@ -256,47 +359,5 @@ const TURN_KINDS: Record<string, string> = {
 
 .ok {
   color: var(--pn-ok);
-}
-
-.meter {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: var(--pn-space-3);
-}
-
-.bar {
-  display: flex;
-  gap: 2px;
-  height: 5px;
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.v {
-  background: var(--pn-ok);
-}
-
-.u {
-  background: var(--pn-warn);
-}
-
-.o {
-  background: var(--pn-border);
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pn-space-2);
-  font-size: var(--pn-text-xs);
-}
-
-.okc {
-  color: var(--pn-ok);
-}
-
-.warnc {
-  color: var(--pn-warn);
 }
 </style>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-// Live console for one run: timeline with streaming turns, stance
-// trajectories, open disagreements, the ledger, human turns and run controls.
+// Live console for one run. The route of steps runs down the side; the main
+// column leads with the human's move (a checkpoint waiting on you, or steering
+// a live panel), then who is speaking now, then every turn as an exchange.
+// Positions and open disagreements sit to the right, the ledger underneath.
 // Embeddable: it takes a run id, makes no route assumptions, and reports
 // status changes and citation clicks as events.
 import './run.css'
@@ -9,11 +11,11 @@ import { ApiError } from '../api/problem'
 import { useRunStore, type RunAction, type RunStore } from '../stores/run'
 import { hasClerk, type CitationSelection, type LedgerEntry } from './adapters'
 import CruxList from './CruxList.vue'
-import { roster as makeRoster, runWords, stopReasonText } from './display'
+import { roster as makeRoster } from './display'
 import HumanTurnPanel from './HumanTurnPanel.vue'
 import InterventionBox from './InterventionBox.vue'
 import LedgerTable from './LedgerTable.vue'
-import RunControls from './RunControls.vue'
+import RunHead from './RunHead.vue'
 import StanceChart from './StanceChart.vue'
 import Timeline from './Timeline.vue'
 import EventCard from '../record/EventCard.vue'
@@ -21,9 +23,7 @@ import { provideRecord } from '../record/context'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import POwn from '../ui/POwn.vue'
-import PStatus from '../ui/PStatus.vue'
-import { formatDuration, formatTokens } from '../ui/status'
-import { phaseName, phaseRanges, speakingNow } from './speaking'
+import { phaseName, phaseRanges, phasesAhead, speakingNow } from './speaking'
 import StepRail from './StepRail.vue'
 import TurnDetailPanel from './TurnDetailPanel.vue'
 
@@ -77,31 +77,8 @@ const phaseNow = computed(() => {
   const step = [...s.value.steps].reverse().find((x) => x.status === 'running') ?? null
   if (!step) return null
   const i = s.value.steps.indexOf(step)
-  return { index: i + 1, total: s.value.steps.length, name: phases.value[i]?.label ?? '' }
+  return { index: i + 1, total: s.value.steps.length, name: phases.value[i]?.label || phaseName(step) }
 })
-const usage = computed(() => s.value.run?.usage ?? {})
-const tokens = computed(() => Number(usage.value.total_tokens))
-const wall = computed(() => Number(usage.value.wall_seconds))
-const completedNote = computed(() => {
-  if (s.value.runStatus !== 'completed') return ''
-  const raw = s.value.feed.stopReason ?? s.value.run?.stopReason
-  return raw ? stopReasonText(raw).replace(/^Completed\.\s*/, '').trim() : ''
-})
-// The stream's state in words: anything but "Live" means the page may be behind.
-const CONNECTION_WORDS: Record<string, string> = {
-  open: 'Live',
-  connecting: 'Connecting…',
-  reconnecting: 'Reconnecting · showing what arrived',
-  closed: 'Not live · showing what arrived',
-  unauthorized: 'Signed out · sign in to follow',
-}
-const words = computed(() => runWords(s.value.runStatus, s.value.run?.error, s.value.feed.stopReason ?? s.value.run?.stopReason))
-/** Where a stopped run was when it stopped: "step 2, moderated debate". */
-const stoppedAt = computed(() => {
-  const i = s.value.steps.findIndex((x) => x.status === 'interrupted' || x.status === 'failed')
-  return i < 0 ? '' : ` in step ${i + 1}, ${phaseName(s.value.steps[i]!)}`
-})
-
 provideRecord({
   event: (id) => eventsById.value[id] ?? null,
   get roster() {
@@ -135,6 +112,14 @@ async function openTurn(turnId: string): Promise<void> {
 const waitingIds = computed(() => new Set(s.value.awaitingHuman.map((t) => t.turnId)))
 const clerk = computed(() => hasClerk(s.value.participants))
 const humanTurns = computed(() => s.value.awaitingHuman.filter((t) => !(props.gatesElsewhere && t.phase === 'gate')))
+const ahead = computed(() => (s.value.runStatus === 'completed' ? [] : phasesAhead(s.value.steps, s.value.run?.protocolPhases ?? [])))
+const steering = computed(() => props.interventions && !s.value.isTerminal)
+const speaking = computed(() => (now.value && !waitingIds.value.has(now.value.turnId) ? now.value : null))
+const hasMove = computed(() => humanTurns.value.length > 0 || steering.value || !!speaking.value)
+function stepOf(turnId: string): string | null {
+  const i = s.value.steps.findIndex((x) => x.turns.some((t) => t.turnId === turnId))
+  return i < 0 ? null : `Step ${i + 1}`
+}
 
 function act(action: RunAction): void {
   void s.value.control(action)
@@ -154,52 +139,47 @@ function selectEvent(eventId: string): void {
       <template #actions><PButton size="sm" icon="refresh" @click="s.load()">Try again</PButton></template>
     </PEmpty>
     <template v-else>
-      <header class="strip">
-        <PStatus :status="s.runStatus" :label="!s.runStatus && !s.run ? 'Loading run…' : words.label" />
-        <span v-if="phaseNow" class="phase pn-num">{{ phaseNow.name }} · step {{ phaseNow.index }} of {{ phaseNow.total }}</span>
-        <span v-if="Number.isFinite(wall) && wall > 0" class="pn-mono pn-faint pn-num">{{ formatDuration(wall) }}</span>
-        <span v-if="Number.isFinite(tokens) && tokens > 0" class="pn-mono pn-faint pn-num">{{ formatTokens(tokens) }} tokens</span>
-        <span v-if="live && !s.isTerminal" class="conn" :data-state="s.connection">{{ CONNECTION_WORDS[s.connection] ?? s.connection }}</span>
-        <span v-if="completedNote" class="pn-faint">{{ completedNote }}</span>
-        <span class="grow" />
-        <RunControls v-if="controls" :status="s.runStatus" :pending="s.pendingAction" @action="act" />
-      </header>
-      <PEmpty v-if="s.run?.error" class="stopnote" :title="words.sentence ?? `The run stopped on an error${stoppedAt}`" tone="bad">
-        Everything recorded before it is kept below.
-        <code class="pn-mono raw">{{ s.run.error }}</code>
-      </PEmpty>
-      <PEmpty v-if="s.actionError" title="Action failed" tone="bad">{{ s.actionError.message }}</PEmpty>
+      <RunHead :s="s" :live="live" :controls="controls" :phase-now="phaseNow" @action="act" />
 
-      <HumanTurnPanel
-        v-for="turn in humanTurns"
-        :key="turn.turnId"
-        :turn-id="turn.turnId"
-        :who="people.label(turn.participantId)"
-        :color="people.color(turn.participantId)"
-        :kind="turn.kind"
-        :task="s.feed.humanTasks[turn.turnId] ?? null"
-        :clerk="clerk"
-        :live="live"
-        :send="(payload) => s.respond(turn.turnId, payload)"
-      />
+      <div :class="['grid', { 'no-move': !hasMove }]">
+        <StepRail class="rail" :steps="s.steps" :roster="people" :ledger="s.ledger" :selected="detail.turnId" :ahead="ahead" :stopped="s.isTerminal" @open="openTurn" />
 
-      <div class="grid">
-        <StepRail class="rail" :steps="s.steps" :roster="people" :ledger="s.ledger" :selected="detail.turnId" @open="openTurn" />
-        <div class="main">
-          <POwn
-            v-if="now && !waitingIds.has(now.turnId)"
-            by="panel"
-            :label="people.label(now.participantId)"
-            :meta="`${now.kind} · ${now.phase}`"
-            class="now"
-            aria-label="Speaking now"
-          >
-            <p v-if="!now.addressed.length" class="pn-muted why">No open challenge is addressed to this seat; this is its scheduled turn.</p>
+        <div v-if="hasMove" class="move">
+          <HumanTurnPanel
+            v-for="turn in humanTurns"
+            :key="turn.turnId"
+            :turn-id="turn.turnId"
+            :who="people.label(turn.participantId)"
+            :color="people.color(turn.participantId)"
+            :kind="turn.kind"
+            :task="s.feed.humanTasks[turn.turnId] ?? null"
+            :clerk="clerk"
+            :live="live"
+            :step="stepOf(turn.turnId)"
+            :send="(payload) => s.respond(turn.turnId, payload)"
+          />
+          <POwn v-if="speaking" by="panel" :label="people.label(speaking.participantId)" :meta="`${speaking.kind} · ${speaking.phase}`" class="now" aria-label="Speaking now">
+            <p v-if="!speaking.addressed.length" class="pn-muted why">No open challenge is addressed to this seat; this is its scheduled turn.</p>
             <template v-else>
-              <p class="pn-muted why">Answering <span class="pn-num">{{ now.addressed.length }}</span> open {{ now.addressed.length === 1 ? 'item' : 'items' }}:</p>
-              <EventCard v-for="e in now.addressed.slice(0, 2)" :key="e.eventId" :entry="e" compact class="asked" />
+              <p class="pn-muted why">
+                Answering <span class="pn-num">{{ speaking.addressed.length }}</span> open {{ speaking.addressed.length === 1 ? 'item' : 'items' }}:
+              </p>
+              <EventCard v-for="e in speaking.addressed.slice(0, 2)" :key="e.eventId" :entry="e" compact class="asked" />
             </template>
           </POwn>
+          <InterventionBox
+            v-if="steering"
+            class="steer"
+            :participants="s.participants"
+            :ledger="s.ledger"
+            :roster="people"
+            :send="s.intervene"
+            :enabled="interventions"
+            :quiet="humanTurns.length > 0"
+          />
+        </div>
+
+        <div class="main">
           <TurnDetailPanel
             v-if="detail.turnId"
             :detail="s.turnDetails[detail.turnId] ?? null"
@@ -213,10 +193,12 @@ function selectEvent(eventId: string): void {
             :roster="people"
             :events-by-turn="eventsByTurn"
             :tokens="s.feed.tokens"
+            :open-last="s.isTerminal"
             @citation="emit('citation', $event)"
             @open-turn="openTurn"
           />
         </div>
+
         <aside class="side" tabindex="0" aria-label="Positions and disagreements">
           <StanceChart :trajectories="s.trajectories" :roster="people" :max-seq="maxLedgerSeq" :phases="phases" />
           <CruxList
@@ -226,14 +208,6 @@ function selectEvent(eventId: string): void {
             :events-by-id="eventsById"
             :unavailable="s.snapshotError?.message ?? null"
             @select-event="selectEvent"
-          />
-          <InterventionBox
-            v-if="!s.isTerminal"
-            :participants="s.participants"
-            :ledger="s.ledger"
-            :roster="people"
-            :send="s.intervene"
-            :enabled="interventions"
           />
         </aside>
       </div>
@@ -247,58 +221,53 @@ function selectEvent(eventId: string): void {
 .console {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--pn-space-5);
+  container-type: inline-size;
 }
 
-.strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--pn-border);
-  font-size: var(--pn-text-sm);
-}
-
-.phase {
-  font-weight: 600;
-}
-
-.stopnote {
-  max-width: 960px;
-}
-
-.raw {
-  display: block;
-  margin-top: var(--pn-space-1);
-  font-size: var(--pn-text-xs);
-  overflow-wrap: anywhere;
-}
-
-.grow {
-  flex: 1;
-}
-
-.conn {
-  font-size: var(--pn-text-xs);
-  color: var(--pn-text-faint);
-}
-
-.conn[data-state='open'] {
-  color: var(--pn-ok);
-}
-
-.conn[data-state='reconnecting'],
-.conn[data-state='closed'],
-.conn[data-state='unauthorized'] {
-  color: var(--pn-warn);
-}
-
+/* The route at the side, your move then the turns in the middle, positions to the right. */
 .grid {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 360px;
-  gap: 28px;
+  grid-template-columns: 208px minmax(0, 1fr) 300px;
+  grid-template-areas:
+    'rail move side'
+    'rail main side';
+  grid-template-rows: auto 1fr;
+  gap: var(--pn-space-5) var(--pn-space-6);
   align-items: start;
+}
+
+.grid.no-move {
+  grid-template-areas: 'rail main side';
+  grid-template-rows: auto;
+}
+
+.rail {
+  grid-area: rail;
+}
+
+.move {
+  grid-area: move;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+  min-width: 0;
+}
+
+.main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-5);
+  min-width: 0;
+}
+
+.side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-5);
+  min-width: 0;
 }
 
 .rail,
@@ -309,23 +278,10 @@ function selectEvent(eventId: string): void {
   overflow: auto;
 }
 
-.main {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  min-width: 0;
-}
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
 .now {
   padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-3) calc(var(--pn-rule-own) + var(--pn-space-3));
-  border: 1px solid var(--pn-border);
-  background: var(--pn-surface);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-pencil-ground);
 }
 
 .why {
@@ -338,28 +294,58 @@ function selectEvent(eventId: string): void {
   border-left: 2px solid var(--pn-border);
 }
 
-@media (max-width: 1200px) {
+@container (max-width: 1060px) {
   .grid {
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-areas:
+      'rail move'
+      'rail main'
+      'side side';
+  }
+
+  .grid.no-move {
+    grid-template-areas:
+      'rail main'
+      'side side';
   }
 
   .side {
-    grid-column: 1 / -1;
     position: static;
     max-height: none;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(300px, 420px));
+    justify-content: start;
+    gap: var(--pn-space-5) var(--pn-space-6);
   }
 }
 
-@media (max-width: 760px) {
-  .grid {
+/* Narrow: your move first, then the route, then the turns. */
+@container (max-width: 720px) {
+  .grid,
+  .grid.no-move {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'move'
+      'rail'
+      'main'
+      'side';
+    grid-template-rows: auto;
+  }
+
+  .grid.no-move {
+    grid-template-areas:
+      'rail'
+      'main'
+      'side';
   }
 
   .rail {
     position: static;
     max-height: none;
+  }
+
+  .side {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

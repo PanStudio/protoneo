@@ -69,7 +69,6 @@ function sectionName(ref: string | null | undefined): string {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-top: 12px;
 }
 
 .legend {
@@ -146,7 +145,7 @@ a.target {
   color: var(--pn-text-muted);
 }
 
-@media (max-width: 760px) {
+@container shell-main (max-width: 760px) {
   .row {
     grid-template-columns: 24px minmax(0, 1fr);
   }

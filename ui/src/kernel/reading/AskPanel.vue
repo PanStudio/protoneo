@@ -1,36 +1,45 @@
 <script setup lang="ts">
 // Asking the source. One conversation at a time; it belongs to this source and,
 // opened from a run, may also cite that run's record. Questions can hang on the
-// passage in hand, which the reader then reads first.
+// passage in hand, which the reader then reads first. You steer in ink at the
+// foot; each answer comes back in pencil, signed and checked.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
+import { useSystemStore } from '../stores/system'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import PIcon from '../ui/PIcon.vue'
+import PSteer from '../ui/PSteer.vue'
+import { localityOf } from './answer'
 import ExchangeView from './ExchangeView.vue'
-import NoteEditor from './NoteEditor.vue'
 import type { ReaderStore } from './reader'
 import type { Anchor, Passage } from './types'
+
+const MAX = 4000
 
 const props = defineProps<{
   store: ReaderStore
   passage: Passage | null
   spanInfo: (spanId: string) => { page: number | null; label: string } | null
 }>()
-const emit = defineEmits<{ span: [spanId: string]; event: [eventId: string] }>()
+const emit = defineEmits<{ span: [spanId: string]; event: [eventId: string]; note: [passage: Passage] }>()
 const question = defineModel<string>('question', { default: '' })
 const noun = useSourceNoun()
+const system = useSystemStore()
 
 const tail = ref<HTMLElement | null>(null)
 const thread = ref<HTMLElement | null>(null)
 /** The answer j and k last moved to. */
 const current = ref<string | null>(null)
-const editor = ref<InstanceType<typeof NoteEditor> | null>(null)
+const steer = ref<InstanceType<typeof PSteer> | null>(null)
 const detached = ref(false)
 
 const anchor = computed(() => (detached.value || !props.passage?.spanIds.length ? null : props.passage))
 const asking = computed(() => !!props.store.live && !props.store.live.finished)
 const exchanges = computed(() => props.store.current?.exchanges ?? [])
+const over = computed(() => Math.max(0, question.value.trim().length - MAX))
+const model = computed(() => props.store.info?.model ?? null)
+const where = (m: string | null | undefined) => localityOf(m ?? model.value, system.lineup?.roles ?? [])
 const suggestions = computed(() => [
   `What does the ${noun()} claim, in brief?`,
   'What data and methods support the main result?',
@@ -39,15 +48,18 @@ const suggestions = computed(() => [
 
 watch(() => props.passage, () => (detached.value = false))
 watch(() => props.store.current?.conversation_id, () => (current.value = null))
+watch(() => props.store.status, (s) => s === 'ready' && void system.loadSummary(), { immediate: true })
 
 function excerpt(text: string): string {
   return text.length > 140 ? `${text.slice(0, 139)}…` : text
 }
 
 async function ask(text: string, about: Passage | null = anchor.value): Promise<void> {
+  const said = text.trim()
+  if (!said || said.length > MAX || asking.value) return
   question.value = ''
   void follow()
-  await props.store.ask(text, about)
+  await props.store.ask(said, about)
 }
 
 function again(text: string, was: Anchor): void {
@@ -78,7 +90,7 @@ function step(dir: 1 | -1): boolean {
   return true
 }
 
-defineExpose({ focus: () => editor.value?.focus(), step })
+defineExpose({ focus: () => steer.value?.focus(), step })
 </script>
 
 <template>
@@ -112,11 +124,14 @@ defineExpose({ focus: () => editor.value?.focus(), step })
           :aria-current="e.exchange_id === current || undefined"
           :exchange="e"
           :span-info="spanInfo"
+          :where="where(e.model)"
+          notable
           @span="emit('span', $event)"
           @event="emit('event', $event)"
           @again="again"
+          @note="emit('note', $event)"
         />
-        <ExchangeView v-if="store.live" :exchange="store.live.exchange" :live="store.live" :span-info="spanInfo" @stop="store.stop()" />
+        <ExchangeView v-if="store.live" :exchange="store.live.exchange" :live="store.live" :span-info="spanInfo" :model="model" :where="where(store.live.exchange?.model)" @stop="store.stop()" />
       </div>
 
       <div v-if="!exchanges.length && !store.live" class="starts">
@@ -129,27 +144,29 @@ defineExpose({ focus: () => editor.value?.focus(), step })
       <p v-if="store.askError" class="err" role="alert">{{ store.askError }}</p>
 
       <div class="compose">
-        <p v-if="anchor" class="about">
-          <span class="where">About {{ anchor.page === null ? 'the passage' : `p. ${anchor.page}` }}</span>
-          <q v-if="anchor.quote">{{ excerpt(anchor.quote) }}</q>
-          <button type="button" class="drop" :aria-label="`Ask about the whole ${noun()} instead`" @click="detached = true"><PIcon name="close" :size="14" /></button>
-        </p>
-        <NoteEditor
-          ref="editor"
+        <PSteer
+          ref="steer"
           v-model="question"
-          verb="Ask"
-          icon="send"
-          label="Question"
-          :placeholder="`Ask the ${noun()} a question`"
+          :label="`Ask the ${noun()}`"
+          :placeholder="anchor ? 'Ask about this passage' : `Ask the ${noun()} a question`"
           :rows="2"
-          :max="4000"
           :busy="asking"
-          :cancel="false"
-          @submit="ask"
-          @cancel="question = ''"
-        />
+          send-label="Ask"
+          @send="ask(question)"
+          @stop="store.stop()"
+        >
+          <template #extra>
+            <p v-if="anchor" class="about">
+              <span class="where">About {{ anchor.page === null ? 'the passage' : `p. ${anchor.page}` }}</span>
+              <q v-if="anchor.quote">{{ excerpt(anchor.quote) }}</q>
+              <button type="button" class="drop" :aria-label="`Ask about the whole ${noun()} instead`" @click="detached = true"><PIcon name="close" :size="14" /></button>
+            </p>
+            <span v-else class="about whole">About the whole {{ noun() }}</span>
+            <span v-if="over" class="over" role="status">{{ over }} characters over the limit</span>
+          </template>
+        </PSteer>
         <p class="lede">
-          Answers cite the {{ noun() }}, and every quote is checked against it.<template v-if="store.runId"> This conversation may also cite the run's record.</template>
+          The reader answers from the {{ noun() }} only, and every quote it gives is checked against it.<template v-if="store.runId"> This conversation may also cite the run's record.</template>
         </p>
       </div>
       <!-- The end of the content: the composer sticks over the thread, so following scrolls here. -->
@@ -193,6 +210,8 @@ defineExpose({ focus: () => editor.value?.focus(), step })
 .thread {
   display: flex;
   flex-direction: column;
+  gap: var(--pn-space-1);
+  padding-inline: var(--pn-space-1);
 }
 
 /* j and k scroll answers clear of the sticky tabs, and mark the one they moved to. */
@@ -201,7 +220,7 @@ defineExpose({ focus: () => editor.value?.focus(), step })
 }
 
 .thread > .current {
-  background: var(--pn-surface-muted);
+  box-shadow: inset 2px 0 0 var(--pn-ink);
 }
 
 .starts {
@@ -269,19 +288,37 @@ defineExpose({ focus: () => editor.value?.focus(), step })
 .lede {
   margin: 0;
   padding-inline: var(--pn-space-1);
+  text-wrap: pretty;
   color: var(--pn-text-faint);
   font-size: 12px;
   line-height: 1.4;
 }
 
+/* What the question hangs on, at the foot of your words, left of the send. */
 .about {
+  flex: 1 1 160px;
   display: flex;
   align-items: center;
   gap: var(--pn-space-2);
-  margin: 0;
-  padding: 2px 2px 2px var(--pn-space-3);
+  min-width: 0;
+  min-height: 28px;
+  margin: 0 auto 0 0;
+  padding: 0 2px 0 var(--pn-space-2);
   border-radius: var(--pn-radius);
-  background: var(--pn-surface-muted);
+  background: var(--pn-ink-ground);
+  font-size: var(--pn-text-xs);
+}
+
+.about.whole {
+  flex: 0 1 auto;
+  padding-right: var(--pn-space-2);
+  background: none;
+  color: var(--pn-text-faint);
+}
+
+.over {
+  flex-basis: 100%;
+  color: var(--pn-danger);
   font-size: var(--pn-text-xs);
 }
 

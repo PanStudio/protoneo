@@ -196,3 +196,35 @@ export function formatTime(iso: string | null): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString()
 }
+
+// Routes served by a hosted provider; every other node runs on your own hardware.
+const CLOUD_ROUTE = /^(codex|claude|copilot)\//
+
+/** Where a model route runs, for provenance: "cloud" or "local". */
+export function modelWhere(route: string | null | undefined): 'local' | 'cloud' | null {
+  if (!route) return null
+  return CLOUD_ROUTE.test(route) ? 'cloud' : 'local'
+}
+
+const TURN_TITLES: Record<string, string> = {
+  assess: 'Assessment',
+  respond: 'Response',
+  synthesize: 'Synthesis',
+  vote: 'Vote',
+  moderate: 'Moderation',
+  write: 'Write-up',
+  interview: 'Answer to a question',
+}
+
+/** A turn's kind as a noun phrase: "Response, round 2". */
+export function turnTitle(kind: string, round = 0): string {
+  const name = TURN_TITLES[kind] ?? (kind ? kind.charAt(0).toUpperCase() + kind.slice(1).replace(/_/g, ' ') : 'Turn')
+  return round > 1 ? `${name}, round ${round}` : name
+}
+
+/** "14:02", for times within one run. */
+export function clockTime(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+}

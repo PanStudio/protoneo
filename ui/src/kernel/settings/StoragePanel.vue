@@ -1,12 +1,15 @@
 <script setup lang="ts">
-// Settings › Storage: local data directory, SQLite + artifact store facts,
-// model discovery cache and access boundary.
+// Settings › Storage: where your work is kept, the model discovery cache, and
+// who can reach the server. Facts as ruled rows: a name, the value, and one
+// line on what it means for you.
 import { computed } from 'vue'
 import { ApiError } from '../api/problem'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
 import { useToastsStore } from '../stores/toasts'
 import PButton from '../ui/PButton.vue'
+import SettingsGroup from './SettingsGroup.vue'
+import SettingsHead from './SettingsHead.vue'
 
 const settings = useSettingsStore()
 const system = useSystemStore()
@@ -21,7 +24,7 @@ async function refreshCache(): Promise<void> {
   try {
     await system.discover()
     await settings.load()
-    toasts.push(`Refreshed discovery cache (${system.catalog.length} models)`, 'ok')
+    toasts.push(`Refreshed the model list (${system.catalog.length} models)`, 'ok')
   } catch (cause) {
     toasts.push(cause instanceof ApiError ? cause.message : String(cause), 'bad')
   }
@@ -29,93 +32,96 @@ async function refreshCache(): Promise<void> {
 </script>
 
 <template>
-  <section class="storage" aria-labelledby="storage-h">
-    <div class="pn-section-head">
-      <div>
-        <h2 id="storage-h">Storage and access</h2>
-        <p>All state stays on this machine unless a lineup routes a turn to an external model provider.</p>
-      </div>
-    </div>
+  <section class="set-panel" aria-labelledby="set-storage-h">
+    <SettingsHead section="storage">
+      <template v-if="system.health?.version" #meta><span>Engine <span class="pn-mono">{{ system.health.version }}</span></span></template>
+    </SettingsHead>
 
-    <dl class="facts">
-      <div class="fact pn-card">
-        <dt>Data directory</dt>
-        <dd class="pn-mono value">$PROTONEO_HOME</dd>
-        <dd class="detail">Holds settings, lineup profiles, the startup token, the SQLite database and content-addressed artifacts.</dd>
-      </div>
-      <div class="fact pn-card">
-        <dt>Database and artifacts</dt>
-        <dd class="pn-mono value">SQLite (WAL)</dd>
-        <dd class="detail">Sources, runs, append-only ledgers, captured cassettes and exported reports are persisted locally.</dd>
-      </div>
-      <div class="fact pn-card">
-        <dt>Model discovery cache</dt>
-        <dd class="pn-mono pn-num value">{{ system.catalog.length }} models ({{ cachedProviders }} {{ cachedProviders === 1 ? 'source' : 'sources' }})</dd>
-        <dd class="detail">Cached in <code class="pn-mono">settings.json</code>; updated on demand when you probe endpoints.</dd>
-        <dd class="act"><PButton size="sm" icon="refresh" :loading="system.discovering" @click="refreshCache">Refresh cache</PButton></dd>
-      </div>
-      <div class="fact pn-card">
-        <dt>Network boundary</dt>
-        <dd class="pn-mono value">Loopback + token</dd>
-        <dd class="detail">Binds to <code class="pn-mono">127.0.0.1</code> unless started with <code class="pn-mono">--allow-remote</code>. Every request requires the startup token or session cookie; secrets remain masked.</dd>
-      </div>
-      <div v-if="system.health?.version" class="fact pn-card">
-        <dt>Engine version</dt>
-        <dd class="pn-mono value">{{ system.health.version }}</dd>
-        <dd class="detail">Running kernel build on this server.</dd>
-      </div>
-    </dl>
+    <SettingsGroup title="Where your work is kept" lede="Everything stays on this machine unless a lineup routes a seat to a cloud model.">
+      <dl class="pn-rows facts">
+        <div class="fact">
+          <dt>Data folder</dt>
+          <dd class="value pn-mono">$PROTONEO_HOME</dd>
+          <dd class="say">Settings, lineup files, the startup token, the database and every stored file.</dd>
+        </div>
+        <div class="fact">
+          <dt>Database and files</dt>
+          <dd class="value pn-mono">SQLite (WAL)</dd>
+          <dd class="say">Sources, runs, their append-only records, recorded model answers and exported reports.</dd>
+        </div>
+        <div class="fact">
+          <dt>Model list</dt>
+          <dd class="value pn-num">{{ system.catalog.length }} models from {{ cachedProviders }} {{ cachedProviders === 1 ? 'place' : 'places' }}</dd>
+          <dd class="say">
+            Kept in <code class="pn-mono">settings.json</code> and refreshed only when you ask.
+            <PButton size="sm" variant="ghost" icon="refresh" :loading="system.discovering" @click="refreshCache">Refresh now</PButton>
+          </dd>
+        </div>
+      </dl>
+    </SettingsGroup>
+
+    <SettingsGroup title="Who can reach it" lede="The server answers this machine only, and only with the token it printed at start.">
+      <dl class="pn-rows facts">
+        <div class="fact">
+          <dt>Network</dt>
+          <dd class="value pn-mono">127.0.0.1</dd>
+          <dd class="say">Other machines cannot reach it unless the server starts with <code class="pn-mono">--allow-remote</code>.</dd>
+        </div>
+        <div class="fact">
+          <dt>Access</dt>
+          <dd class="value">Startup token or session</dd>
+          <dd class="say">Every request carries one. Keys and secrets stay masked in this browser.</dd>
+        </div>
+      </dl>
+    </SettingsGroup>
   </section>
 </template>
 
 <style scoped>
-.storage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-4);
-}
-
 .facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--pn-space-3);
   margin: 0;
 }
 
 .fact {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-1);
-  padding: var(--pn-space-4);
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 2px var(--pn-space-5);
+  align-items: baseline;
+  padding: var(--pn-space-4) 0;
 }
 
 dt {
+  grid-row: span 2;
   color: var(--pn-text-muted);
-  font-size: var(--pn-text-xs);
-  font-weight: 550;
-  font-stretch: 92%;
+  font-size: var(--pn-text-sm);
 }
 
 dd {
   margin: 0;
+  min-width: 0;
 }
 
-.storage .fact .value {
-  font-size: var(--pn-text-sm);
-  font-weight: 500;
+.value {
   color: var(--pn-text);
+  font-weight: 550;
 }
 
-.detail {
-  flex: 1;
+.say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-2) var(--pn-space-3);
   color: var(--pn-text-muted);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: var(--pn-text-sm);
 }
 
-.act {
-  margin-top: var(--pn-space-2);
-  padding-top: var(--pn-space-2);
-  border-top: 1px solid var(--pn-border);
+@container shell-main (max-width: 640px) {
+  .fact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  dt {
+    grid-row: auto;
+  }
 }
 </style>

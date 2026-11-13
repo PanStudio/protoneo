@@ -77,9 +77,10 @@ defineExpose({ focus: () => field.value?.focus() })
   transition: border-color var(--pn-dur-1) var(--pn-ease);
 }
 
+/* Your words: the sheet takes an ink edge while you write. */
 .editor:focus-within {
-  border-color: var(--pn-accent);
-  outline: 2px solid color-mix(in oklch, var(--pn-accent) 28%, transparent);
+  border-color: var(--pn-ink);
+  outline: 2px solid color-mix(in oklch, var(--pn-ink) 24%, transparent);
   outline-offset: 0;
 }
 

@@ -38,6 +38,8 @@ const props = defineProps<{
   composing: boolean
   /** The paper's title, which the parser files top-level passages under; it is not a section. */
   title?: string | null
+  /** The model behind each seat, for signing what a machine wrote. */
+  models?: ReadonlyMap<string, string | null>
 }>()
 const emit = defineEmits<{
   compose: [kind: ComposeKind, target: LedgerEntry | null]
@@ -59,6 +61,8 @@ const detail = computed(() => !!props.object || !!props.reference)
 const empty = computed(() => !props.passage && !detail.value && !props.node)
 const links = computed(() => props.facts.nodes.map((n) => ({ node: n, neighbors: neighbors(n, props.analysis) })))
 const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts.citing[0]!.event : null))
+const human = (id: string) => props.who?.human?.(id) ?? false
+const modelOf = (id: string) => props.models?.get(id) ?? null
 </script>
 
 <template>
@@ -75,8 +79,9 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
       :figure-url="figureUrl"
       @span-link="emit('span', $event)"
     />
-    <section v-else-if="quote && !composing" class="head pn-own--source">
+    <section v-else-if="quote && !composing" class="head pn-paper">
       <p class="where">
+        <span class="pn-sign pn-sign--paper" aria-hidden="true" />
         <span class="by">Paper</span>
         <span v-if="page !== null" class="loc">p. {{ page }}</span>
         <span v-if="section" class="sec">{{ section }}</span>
@@ -86,6 +91,7 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
     <p v-else-if="passage && !composing" class="where">This text sits outside every parsed span.</p>
 
     <div v-if="actions && passage && !composing" class="actions">
+      <p class="you"><span class="pn-sign pn-sign--ink" aria-hidden="true" />You, as chair, on this passage</p>
       <PButton size="sm" icon="chat" @click="emit('compose', 'question', null)">Ask</PButton>
       <PButton size="sm" :disabled="closed" @click="emit('compose', 'challenge', soleTarget)">Challenge</PButton>
       <PButton size="sm" :disabled="closed" @click="emit('compose', 'note', null)">Note</PButton>
@@ -94,11 +100,18 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
     <slot name="composer" />
 
     <section v-if="facts.citing.length" class="block" aria-label="Who cited it">
-      <h3 class="pn-label">Who cited it</h3>
+      <h3 class="pn-label">Who cited it <span class="n">{{ facts.citing.length }}</span></h3>
       <ul class="list">
-        <li v-for="c in facts.citing" :key="`${c.event.eventId}:${c.citation.quote}`" class="item" :class="{ gone: c.event.valid === false }" :data-citing="c.event.eventId">
+        <li
+          v-for="c in facts.citing"
+          :key="`${c.event.eventId}:${c.citation.quote}`"
+          :class="['item', human(c.event.speaker) ? 'ink pn-yours' : 'pn-pencil', { gone: c.event.valid === false }]"
+          :data-citing="c.event.eventId"
+        >
           <p class="meta">
+            <span :class="['pn-sign', human(c.event.speaker) ? 'pn-sign--ink' : 'pn-sign--pencil']" aria-hidden="true" />
             <b class="pn-who" :style="{ '--who': who?.color(c.event.speaker) }">{{ who?.short(c.event.speaker) ?? c.event.speaker }}</b>
+            <span v-if="!human(c.event.speaker) && modelOf(c.event.speaker)" class="model" :title="modelOf(c.event.speaker)!">{{ modelOf(c.event.speaker) }}</span>
             <span class="kind">{{ c.event.kind }}</span>
             <VerifyMark :status="c.citation.status" />
             <EventRef :ids="[c.event.eventId]" :label="c.event.eventId" />
@@ -111,9 +124,9 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
     </section>
 
     <section v-if="facts.cruxes.length" class="block" aria-label="Disagreement">
-      <h3 class="pn-label"><span class="diamond" aria-hidden="true">◆</span> Disagreement</h3>
+      <h3 class="pn-label"><span class="diamond" aria-hidden="true">◆</span> Disagreement <span class="n">{{ facts.cruxes.length }}</span></h3>
       <ul class="list">
-        <li v-for="c in facts.cruxes" :key="c.id" class="item crux">
+        <li v-for="c in facts.cruxes" :key="c.id" class="item crux pn-pencil">
           <p class="text">{{ c.text }}</p>
           <ul v-if="c.camps.length" class="camps">
             <li v-for="camp in c.camps" :key="camp.participantId" class="camp">
@@ -127,10 +140,12 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
     </section>
 
     <section v-if="links.length" class="block" aria-label="Claims and graph">
-      <h3 class="pn-label">Claims and graph</h3>
+      <h3 class="pn-label">Claims and graph <span class="n">{{ links.length }}</span></h3>
       <ul class="list">
-        <li v-for="l in links" :key="l.node.node_id" class="item" :class="{ active: l.node.node_id === node?.node_id }" :data-node-detail="l.node.node_id">
+        <li v-for="l in links" :key="l.node.node_id" class="item pn-pencil" :class="{ active: l.node.node_id === node?.node_id }" :data-node-detail="l.node.node_id">
           <p class="meta">
+            <span class="pn-sign pn-sign--pencil" aria-hidden="true" />
+            <span class="from">Paper analysis</span>
             <PBadge mono>{{ l.node.type }}</PBadge>
             <VerifyMark v-if="!l.node.verified" status="unverified" />
           </p>
@@ -147,10 +162,14 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
     </section>
 
     <section v-if="facts.findings.length" class="block" aria-label="Compliance">
-      <h3 class="pn-label">Compliance</h3>
+      <h3 class="pn-label">Compliance <span class="n">{{ facts.findings.length }}</span></h3>
       <ul class="list">
-        <li v-for="(f, i) in facts.findings" :key="i" class="item">
-          <p class="meta"><b>{{ checkLabel(f.check) }}</b></p>
+        <li v-for="(f, i) in facts.findings" :key="i" class="item pn-pencil">
+          <p class="meta">
+            <span class="pn-sign pn-sign--pencil" aria-hidden="true" />
+            <b>{{ checkLabel(f.check) }}</b>
+            <span class="from">intake check</span>
+          </p>
           <p class="text">{{ f.finding.note }}</p>
         </li>
       </ul>
@@ -171,40 +190,45 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
   padding: 0;
 }
 
+/* The passage in hand is the paper itself: a slip of the page, in the paper's face. */
 .head {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-1);
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-4);
 }
 
-/* The passage in hand is the paper's own words: roman serif behind its double hairline. */
 .quote {
   margin: 0;
   max-height: 13.5em;
   overflow-y: auto;
   font-family: var(--pn-font-source);
   font-size: var(--pn-text-read);
-  line-height: 1.5;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
-.where {
+.where,
+.meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 2px var(--pn-space-2);
+}
+
+.where {
   color: var(--pn-text-faint);
-  font-size: var(--pn-text-xs);
+  font: 400 var(--pn-text-xs) var(--pn-font);
   overflow-wrap: anywhere;
 }
 
 .by {
   color: var(--pn-text-muted);
   font-weight: 550;
-  font-stretch: 92%;
 }
 
-.loc {
+.loc,
+.n {
   font: 400 12px var(--pn-font-mono);
 }
 
@@ -212,11 +236,24 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
   flex-basis: 100%;
 }
 
+/* What you can do here is yours: an ink-grounded row of plain verbs. */
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--pn-space-1) var(--pn-space-2);
+  padding: var(--pn-space-2) var(--pn-space-3) var(--pn-space-3);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-ink-ground);
+}
+
+.you {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pn-ink);
+  font: 600 var(--pn-label-size) / 1.6 var(--pn-font);
 }
 
 .hint {
@@ -225,23 +262,29 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
   font-size: var(--pn-text-sm);
 }
 
-.block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-2);
-  padding-top: var(--pn-space-2);
-}
-
-.block > .pn-label {
-  padding-bottom: var(--pn-space-1);
-  border-bottom: 1px solid var(--pn-border-strong);
-  color: var(--pn-text);
-}
-
+.block,
 .list {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-2);
+}
+
+.block {
+  padding-top: var(--pn-space-2);
+}
+
+.block > .pn-label {
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-1);
+  margin: 0;
+  color: var(--pn-text);
+}
+
+.list,
+.camps,
+.edges {
+  display: flex;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -254,13 +297,18 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
   gap: 4px;
   min-width: 0;
   padding: var(--pn-space-3);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
 }
 
-.item.crux {
-  border-left: 3px solid var(--pn-signal);
+.item.pn-pencil {
+  padding-left: calc(var(--pn-edge) + var(--pn-space-3));
+}
+
+/* A person cited it, so it reads in ink. */
+.item.ink {
+  padding-left: calc(var(--pn-space-3) + 3px);
+  box-shadow:
+    inset 3px 0 0 var(--pn-ink),
+    inset 0 0 0 1px var(--pn-border);
 }
 
 .item.gone .text {
@@ -269,31 +317,32 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
 }
 
 .item.active {
-  border-color: var(--pn-accent);
+  box-shadow: inset 0 0 0 1px var(--pn-ink-line);
 }
 
 .meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px var(--pn-space-2);
   font-size: var(--pn-text-sm);
 }
 
-.kind {
+.model {
+  overflow: hidden;
+  max-width: 16ch;
   color: var(--pn-text-faint);
+  font: 400 12px var(--pn-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.text {
+.text,
+.sub {
   font-size: var(--pn-text-sm);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
-.sub {
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
-  overflow-wrap: anywhere;
+.sub,
+.pn-pencil .text {
+  color: var(--pn-pencil-text);
 }
 
 .diamond {
@@ -301,30 +350,11 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
 }
 
 .camps {
-  display: flex;
   flex-wrap: wrap;
   gap: var(--pn-space-1) var(--pn-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.camp {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--pn-text-sm);
-}
-
-.edges {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--pn-text-sm);
-}
-
+.camp,
 .edges li {
   display: flex;
   flex-wrap: wrap;
@@ -332,7 +362,20 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
   gap: 0 var(--pn-space-1);
 }
 
-.rel {
+.camp {
+  gap: 6px;
+  font-size: var(--pn-text-sm);
+}
+
+.edges {
+  flex-direction: column;
+  font-size: var(--pn-text-sm);
+}
+
+.kind,
+.from,
+.rel,
+.n {
   color: var(--pn-text-faint);
 }
 
@@ -341,7 +384,7 @@ const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts
   padding: 0;
   border: 0;
   background: none;
-  color: var(--pn-accent);
+  color: var(--pn-ink);
   font: 400 var(--pn-text-sm) var(--pn-font);
   text-align: left;
   cursor: pointer;

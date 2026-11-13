@@ -21,6 +21,27 @@ export function phaseName(step: TimelineStep): string {
   return (last.includes(':') ? last.slice(last.indexOf(':') + 1) : last).replace(/_/g, ' ')
 }
 
+/** A top-level phase in plain words: "human_gate" is the chair's gate. */
+export function phaseWords(name: string): string {
+  return name === 'human_gate' || name.endsWith(':human_gate') ? "chair's gate" : name.replace(/_/g, ' ')
+}
+
+/**
+ * The protocol's top-level phases the run has not reached yet, for drawing
+ * the rest of the route. Steps carry "sequence/2:moderated_debate" paths; a
+ * run whose steps do not say where they are shows nothing ahead.
+ */
+export function phasesAhead(steps: readonly TimelineStep[], phases: readonly string[]): { name: string; gate: boolean }[] {
+  if (phases.length < 2) return []
+  let reached = -1
+  for (const step of steps) {
+    const m = /^[^/]+\/(\d+):/.exec(step.protocolPath)
+    if (m) reached = Math.max(reached, Number(m[1]))
+  }
+  if (reached < 0 && steps.length) return []
+  return phases.slice(reached + 1).map((name) => ({ name: phaseWords(name), gate: name.endsWith('human_gate') }))
+}
+
 export function speakingNow(steps: readonly TimelineStep[], ledger: readonly LedgerEntry[]): SpeakingNow | null {
   for (let i = steps.length - 1; i >= 0; i--) {
     const step = steps[i]!

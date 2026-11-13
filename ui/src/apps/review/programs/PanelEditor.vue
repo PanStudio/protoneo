@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// Panel seats. Read mode joins each seat with the casting preview (model,
-// node, thinking, locality); edit mode changes roles, personas, lineup roles
-// and capabilities.
-import PBadge from '../../../kernel/ui/PBadge.vue'
+// Panel seats. Reading: a ruled row a seat, joined with the casting preview so
+// each row says which model takes the seat and where it runs. Editing: the
+// same rows open into your fields for role, persona, lineup role and duties.
 import PButton from '../../../kernel/ui/PButton.vue'
 import type { Casting } from '../api'
 import { CAPABILITIES, type Capability, type RoleTemplate } from './store'
@@ -12,6 +11,14 @@ const panel = defineModel<RoleTemplate[]>({ required: true })
 
 function cast(roleId: string) {
   return props.casting?.seats.find((x) => x.roleId === roleId) ?? null
+}
+
+function model(route: string): string {
+  return route.split('/').slice(1).join('/') || route
+}
+
+function duties(seat: RoleTemplate): string {
+  return seat.capabilities.map((c) => CAPABILITIES.find((x) => x.id === c)?.label ?? c).join(', ')
 }
 
 function toggle(seat: RoleTemplate, cap: Capability): void {
@@ -35,29 +42,40 @@ function remove(i: number): void {
 
 <template>
   <div class="panel">
-    <p v-if="casting?.warnings.length" class="warn">
-      <span v-for="w in casting.warnings" :key="w">{{ w }}</span>
-    </p>
-    <div :class="['seats', { 'pn-card': !editing }]">
-    <div v-for="(seat, i) in panel" :key="i" :class="['seat', { 'edit pn-card': editing }]">
-      <template v-if="!editing">
-        <div class="who">
-          <b class="pn-who" :style="{ '--who': `var(--pn-series-${(i % 6) + 1})` }">{{ seat.display_role }}</b>
-          <span class="pn-faint">{{ seat.capabilities.map((c) => CAPABILITIES.find((x) => x.id === c)?.label ?? c).join(', ') }}</span>
-        </div>
-        <template v-if="cast(seat.role_id)">
-          <div class="model">
-            <span class="pn-mono">{{ cast(seat.role_id)!.route.split('/').slice(1).join('/') || cast(seat.role_id)!.route }}</span>
-            <span class="pn-faint">{{ cast(seat.role_id)!.node }} · {{ cast(seat.role_id)!.family }}{{ cast(seat.role_id)!.thinking ? ' · thinking' : '' }}</span>
-          </div>
-          <PBadge>{{ cast(seat.role_id)!.locality === 'cloud' ? 'Cloud' : 'Local' }}</PBadge>
-        </template>
-        <template v-else>
-          <span />
-          <span class="pn-faint">Not cast</span>
-        </template>
-      </template>
-      <template v-else>
+    <ul v-if="casting?.warnings.length" class="warn" role="status">
+      <li v-for="w in casting.warnings" :key="w">{{ w }}</li>
+    </ul>
+
+    <table v-if="!editing" class="seats">
+      <thead>
+        <tr><th scope="col">Seat</th><th scope="col">Model</th><th scope="col">Runs on</th><th scope="col">Where</th></tr>
+      </thead>
+      <tbody>
+        <tr v-for="(seat, i) in panel" :key="i">
+          <th scope="row" class="who">
+            <span class="stack">
+              <b class="pn-who" :style="{ '--who': `var(--pn-series-${(i % 6) + 1})` }">{{ seat.display_role }}</b>
+              <span class="duties">{{ duties(seat) }}</span>
+            </span>
+          </th>
+          <template v-if="cast(seat.role_id)">
+            <td class="model" data-label="Model">
+              <span class="stack">
+                <span class="pn-mono name" :title="cast(seat.role_id)!.route">{{ model(cast(seat.role_id)!.route) }}</span>
+                <span class="pn-faint">{{ cast(seat.role_id)!.family }}{{ cast(seat.role_id)!.thinking ? ', thinks before answering' : '' }}</span>
+              </span>
+            </td>
+            <td class="node" data-label="Runs on"><span class="pn-mono">{{ cast(seat.role_id)!.node || 'Not named' }}</span></td>
+            <td class="where" data-label="Where">{{ cast(seat.role_id)!.locality === 'cloud' ? 'Cloud' : 'Local' }}</td>
+          </template>
+          <td v-else colspan="3" class="pn-faint uncast">No model cast for this seat yet</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <ol v-else class="edit">
+      <li v-for="(seat, i) in panel" :key="i" class="seat">
+        <span class="pn-step-n n" aria-hidden="true">{{ i + 1 }}</span>
         <div class="grid">
           <label class="f name"><span>Role name</span><input v-model="seat.display_role" class="pn-input" /></label>
           <label class="f"><span>Id</span><input v-model="seat.role_id" class="pn-input pn-mono" /></label>
@@ -69,20 +87,20 @@ function remove(i: number): void {
               <option v-for="r in lineupRoles.includes(seat.lineup_role) ? lineupRoles : [seat.lineup_role, ...lineupRoles]" :key="r" :value="r">{{ r }}</option>
             </select>
           </label>
-          <div class="caps full">
+          <fieldset class="caps full">
+            <legend class="pn-sr-only">What {{ seat.display_role }} does</legend>
             <label v-for="c in CAPABILITIES" :key="c.id" class="pn-check">
               <input type="checkbox" :checked="seat.capabilities.includes(c.id)" @change="toggle(seat, c.id)" />{{ c.label }}
             </label>
             <PButton class="rm" size="sm" variant="ghost" icon="close" :disabled="panel.length <= 1" @click="remove(i)">Remove seat</PButton>
-          </div>
+          </fieldset>
         </div>
-      </template>
-    </div>
-    </div>
+      </li>
+    </ol>
     <PButton v-if="editing" class="add" icon="plus" @click="add">Add seat</PButton>
-    <p v-if="casting && !editing" class="pn-faint foot">
-      Cast from lineup <span class="pn-mono">{{ casting.lineup }}</span>. {{ casting.panelFamilies.length }} model
-      {{ casting.panelFamilies.length === 1 ? 'family' : 'families' }} ({{ casting.panelFamilies.join(', ') }}); the program asks for at least {{ casting.minModelFamilies }}.
+    <p v-if="casting && !editing" class="foot">
+      Cast from the lineup <span class="pn-mono">{{ casting.lineup }}</span>: {{ casting.panelFamilies.length }} model
+      {{ casting.panelFamilies.length === 1 ? 'family' : 'families' }} ({{ casting.panelFamilies.join(', ') }}), where the program asks for at least {{ casting.minModelFamilies }}.
     </p>
   </div>
 </template>
@@ -92,53 +110,92 @@ function remove(i: number): void {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-3);
-  padding-top: var(--pn-space-3);
 }
 
-/* Reading: the seats as one card, a row a seat. Editing: a card a seat. */
 .seats {
-  display: flex;
-  flex-direction: column;
-}
-
-.seats:not(.pn-card) {
-  gap: var(--pn-space-3);
-}
-
-.seat {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 12px var(--pn-space-4);
+  width: 100%;
+  border-collapse: collapse;
   font-size: var(--pn-text-sm);
 }
 
-.seat:not(.edit) + .seat {
+thead th {
+  padding: 0 var(--pn-space-3) var(--pn-space-2) 0;
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+  font-weight: 500;
+  text-align: left;
+}
+
+tbody tr {
   border-top: 1px solid var(--pn-border);
 }
 
-.seat.edit {
-  display: block;
-  padding: var(--pn-space-4);
+tbody tr:last-child {
+  border-bottom: 1px solid var(--pn-border);
 }
 
-.who,
-.model {
+tbody th,
+td {
+  padding: 12px var(--pn-space-3) 12px 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.stack {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-.who .pn-faint {
-  padding-left: 14px;
+.who {
+  width: 40%;
 }
 
-.model .pn-mono {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.node {
   white-space: nowrap;
+}
+
+.who b {
+  font-weight: 550;
+}
+
+.duties {
+  padding-left: 14px;
+  color: var(--pn-text-faint);
+}
+
+.model .name {
+  overflow-wrap: anywhere;
+}
+
+.where {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.uncast {
+  font-style: normal;
+}
+
+.edit {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.seat {
+  position: relative;
+  padding: var(--pn-space-4) 0 var(--pn-space-4) 44px;
+  border-bottom: 1px solid var(--pn-border);
+}
+
+.n {
+  top: var(--pn-space-4);
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
 }
 
 .grid {
@@ -151,6 +208,7 @@ function remove(i: number): void {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  font-size: var(--pn-text-sm);
   font-weight: 500;
 }
 
@@ -163,6 +221,9 @@ function remove(i: number): void {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .rm {
@@ -174,10 +235,8 @@ function remove(i: number): void {
 }
 
 .warn {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
+  margin: 0;
+  padding: 10px 12px 10px 28px;
   border-radius: var(--pn-radius);
   background: var(--pn-warn-soft);
   font-size: var(--pn-text-sm);
@@ -185,6 +244,7 @@ function remove(i: number): void {
 }
 
 .foot {
+  color: var(--pn-text-faint);
   font-size: var(--pn-text-sm);
 }
 
@@ -192,14 +252,58 @@ function remove(i: number): void {
   font-size: var(--pn-text-xs);
 }
 
-@media (max-width: 700px) {
-  .seat {
-    grid-template-columns: minmax(0, 1fr) auto;
+@container shell-main (max-width: 700px) {
+  thead {
+    display: none;
   }
 
-  .model {
+  tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px var(--pn-space-3);
+    padding: 12px 0;
+  }
+
+  tbody th,
+  td {
+    padding: 0;
+  }
+
+  tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .who {
+    grid-column: 1;
+    width: auto;
+  }
+
+  .where {
+    grid-column: 2;
+    grid-row: 1;
+    color: var(--pn-text-muted);
+  }
+
+  .model,
+  .node,
+  .uncast {
     grid-column: 1 / -1;
-    grid-row: 2;
+    padding-left: 14px;
+  }
+
+  .node::before {
+    content: 'On ';
+    color: var(--pn-text-faint);
+    font-size: var(--pn-text-xs);
+  }
+
+  .seat {
+    padding-left: 0;
+  }
+
+  .n {
+    position: static;
+    margin-bottom: var(--pn-space-2);
   }
 
   .grid {

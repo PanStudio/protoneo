@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // A paper before it has a review: what intake found, on the page, and the way on
-// to setting up the review.
+// to setting up the review. Intake is machine work; the one move that is yours,
+// setting up the review, is the decision bar above the paper.
 import { computed } from 'vue'
 import PButton from '../../../kernel/ui/PButton.vue'
+import PDecision from '../../../kernel/ui/PDecision.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
@@ -36,6 +38,13 @@ const inputs = computed<FactInputs>(() => ({
   analysis: analysis.value,
   compliance: compliance.value,
 }))
+const checks = computed(() => compliance.value?.checks ?? [])
+const weigh = computed(() => checks.value.filter((c) => c.status === 'fail' || c.status === 'warn').length)
+const found = computed(() => {
+  if (!checks.value.length) return 'Intake has read the paper.'
+  const passed = checks.value.length - weigh.value
+  return `Intake passed ${passed} of ${checks.value.length} checks${weigh.value ? `; ${weigh.value} ${weigh.value === 1 ? 'is' : 'are'} yours to weigh, marked on the page` : ''}.`
+})
 const setup = computed(() => ({ path: '/review/new', query: { program: submission.value?.submission.program_id, submission: props.submissionId } }))
 </script>
 
@@ -45,23 +54,25 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
       <span>{{ submission.sources.length }} {{ submission.sources.length === 1 ? 'file' : 'files' }}</span>
       <span>No review yet</span>
     </template>
-    <template v-if="submission" #actions>
-      <PButton variant="primary" :to="setup">Set up the review</PButton>
-    </template>
     <PEmpty v-if="error && !submission" title="Could not load this paper" tone="bad" icon="alert" class="pad">{{ error }}</PEmpty>
     <PSkeleton v-else-if="!submission" :lines="8" class="pad" />
     <PEmpty v-else-if="!sourceId" title="This submission has no files" icon="document" class="pad" />
-    <PaperSurface
-      v-else
-      :source-id="sourceId"
-      :layers="layers"
-      :marks="marks"
-      :inputs="inputs"
-      :analysis="analysis"
-      :analysis-error="analysisError"
-      :who="null"
-      @toggle-layer="toggle"
-    />
+    <template v-else>
+      <PDecision class="move" title="Set up the review" compact>
+        {{ found }} Nothing reads it until you choose a panel and start.
+        <template #primary><PButton variant="primary" icon="right" :to="setup">Set up the review</PButton></template>
+      </PDecision>
+      <PaperSurface
+        :source-id="sourceId"
+        :layers="layers"
+        :marks="marks"
+        :inputs="inputs"
+        :analysis="analysis"
+        :analysis-error="analysisError"
+        :who="null"
+        @toggle-layer="toggle"
+      />
+    </template>
   </PPage>
 </template>
 
@@ -81,6 +92,10 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
   margin: var(--pn-space-5);
 }
 
+.move {
+  flex: none;
+  margin: var(--pn-space-2) var(--pn-space-4);
+}
 
 @media (max-width: 700px) {
   .submission-page :deep(.head) {

@@ -1,23 +1,33 @@
 <script setup lang="ts">
-// One question and the reader's answer. While it streams, the draft is plain
-// words under the phase; only the final answer shows citations, and each quote
-// carries its check. "Does not say" is an answer, set apart so it reads as one.
-import { computed } from 'vue'
+// One question and the reader's answer. Your question is ink; the answer is a
+// machine's exchange in pencil, signed with the seat, model, cost and time it
+// carries. While it streams the draft is plain words under the phase; only the
+// final answer cites, each quote numbered and checked against the source.
+// "Does not say" is an answer, set apart so it reads as one.
+import { computed, ref } from 'vue'
 import PCite from '../record/PCite.vue'
 import VerifyMark from '../record/VerifyMark.vue'
 import { useSourceNoun } from '../record/verify'
 import PButton from '../ui/PButton.vue'
-import POwn from '../ui/POwn.vue'
+import PExchange from '../ui/PExchange.vue'
+import type { Where } from '../ui/PProvenance.vue'
+import { answerCost, answerPassage, answerText, answerWhen, numberCites, type SpanInfo } from './answer'
 import type { LiveExchange } from './exchange'
 import ReadingText from './ReadingText.vue'
-import type { Anchor, Citation, ReaderExchange, ReaderPhase } from './types'
+import type { Anchor, Citation, Passage, ReaderExchange, ReaderPhase } from './types'
 
 const props = defineProps<{
   exchange: ReaderExchange | null
   live?: LiveExchange | null
-  spanInfo: (spanId: string) => { page: number | null; label: string } | null
+  spanInfo: SpanInfo
+  /** The reader seat's model, named while an answer streams and before it is stored. */
+  model?: string | null
+  /** Where that model runs, when the lineup says. */
+  where?: Where | null
+  /** The room takes a note on an answer's passage; off where there is no room to take it. */
+  notable?: boolean
 }>()
-const emit = defineEmits<{ span: [spanId: string]; event: [eventId: string]; again: [question: string, anchor: Anchor]; stop: [] }>()
+const emit = defineEmits<{ span: [spanId: string]; event: [eventId: string]; again: [question: string, anchor: Anchor]; stop: []; note: [passage: Passage] }>()
 const noun = useSourceNoun()
 
 const PHASE: Record<ReaderPhase, string> = { reading: 'Reading', thinking: 'Thinking', writing: 'Writing', verifying: 'Checking quotes' }
@@ -25,11 +35,18 @@ const PHASE: Record<ReaderPhase, string> = { reading: 'Reading', thinking: 'Thin
 const question = computed(() => props.live?.question ?? props.exchange?.question ?? '')
 const anchor = computed<Anchor>(() => props.live?.anchor ?? props.exchange?.anchor ?? { span_ids: [] })
 const answer = computed(() => (props.live && !props.live.finished ? null : (props.exchange?.answer ?? null)))
+const model = computed(() => props.exchange?.model ?? props.live?.exchange?.model ?? props.model ?? null)
 const asked = computed(() => {
   const first = anchor.value.span_ids[0]
-  if (!first) return undefined
+  if (!first) return `the whole ${noun()}`
   const info = props.spanInfo(first)
   return info?.page !== null && info?.page !== undefined ? `on p. ${info.page}` : 'on a passage'
+})
+const phase = computed(() => {
+  const live = props.live
+  if (!live) return null
+  const word = live.phase ? PHASE[live.phase] : 'Waiting'
+  return live.detail ? `${word} · ${live.detail}` : word
 })
 // The reader refuses with one of two stock sentences; "the supplied passages do
 // not establish this" is a weaker claim than "the source does not say", so the
@@ -65,34 +82,40 @@ const coverage = computed(() => {
   return line && `${line[0]!.toUpperCase()}${line.slice(1)}`
 })
 
-function cite(c: Citation) {
-  const info = c.span_id ? props.spanInfo(c.span_id) : null
-  return {
-    quote: c.quote,
-    // A citation to a span that does not exist cannot have matching words.
-    status: c.status === 'missing_span' ? 'unverified' : c.status,
-    page: info?.page ?? null,
-    span: c.event_id ? 'record' : (info?.label ?? null),
-  }
-}
+const cites = computed(() => numberCites(answer.value, props.spanInfo))
+// A refusal that cites nothing has nothing to check; an answer that cites nothing says so.
+const statuses = computed(() => {
+  const all = cites.value.flat().map((c) => c.view.status)
+  return all.length || answer.value?.coverage !== 'not_stated' ? all : null
+})
 
 function open(c: Citation): void {
   if (c.span_id) emit('span', c.span_id)
   else if (c.event_id) emit('event', c.event_id)
 }
+
+const copied = ref(false)
+async function copy(): Promise<void> {
+  if (!answer.value) return
+  try {
+    await navigator.clipboard.writeText(answerText(question.value, answer.value, cites.value))
+    copied.value = true
+    setTimeout(() => (copied.value = false), 1600)
+  } catch {
+    copied.value = false
+  }
+}
 </script>
 
 <template>
   <article class="exchange" :data-exchange="exchange?.exchange_id">
-    <POwn by="you" label="You asked" :meta="asked">
+    <div class="asked">
+      <p class="by"><span class="pn-sign pn-sign--ink" aria-hidden="true" />You asked <span class="meta">{{ asked }}</span></p>
       <q v-if="anchor.quote" class="about">{{ anchor.quote }}</q>
       <ReadingText class="question" :text="question" />
-    </POwn>
+    </div>
 
-    <div v-if="live && !live.finished" class="pn-own--panel live" aria-busy="true">
-      <p class="phase" aria-live="polite">
-        <span class="dot" aria-hidden="true" />{{ live.phase ? PHASE[live.phase] : 'Waiting' }}<template v-if="live.detail"> · {{ live.detail }}</template>
-      </p>
+    <PExchange v-if="live && !live.finished" class="live" kind="Answer" state="streaming" who="Reader" :model="model" :where="where" :phase="phase" :lines="0">
       <p v-for="(r, i) in live.restarts" :key="i" class="restart">Started over: {{ r }}</p>
       <div v-if="liveParas || liveClaim || liveUnsaid" class="draft">
         <ReadingText v-for="(d, i) in live.draft" :key="i" :text="d" />
@@ -101,22 +124,32 @@ function open(c: Citation): void {
           <template v-if="liveParas"><strong>Partly answered.</strong> {{ liveUnsaid }}</template>
           <strong v-else>{{ liveUnsaid }}</strong>
         </div>
-        <p class="pn-faint unchecked">Draft. {{ liveParas || liveClaim ? 'Quotes are checked' : 'Checked' }} when it finishes.</p>
+        <p class="unchecked">Draft. {{ liveParas || liveClaim ? 'Quotes are checked' : 'Checked' }} when it finishes.</p>
       </div>
-      <PButton size="sm" icon="stop" @click="emit('stop')">Stop</PButton>
-    </div>
+      <template #actions><PButton size="sm" icon="stop" @click="emit('stop')">Stop</PButton></template>
+    </PExchange>
 
-    <POwn v-else-if="answer" by="panel" label="Reader" :meta="exchange?.model ?? undefined">
+    <PExchange v-else-if="answer" kind="Answer" who="Reader" :model="model" :where="where" :cost="answerCost(exchange)" :when="answerWhen(exchange)" :statuses="statuses" :lines="14">
       <div v-if="answer.coverage === 'not_stated'" class="unsaid">
         <strong>{{ unsaid }}</strong>
       </div>
       <div v-for="(p, i) in answer.paragraphs" :key="i" class="para" :class="{ loose: !p.grounded }">
         <ReadingText class="words" :text="p.text" />
-        <div class="cites">
-          <PCite v-for="(c, j) in p.citations" :key="j" v-bind="cite(c)" @open="open(c)" />
+        <span v-if="cites[i]?.length || !p.citations.length || p.unsupported_numbers.length" class="refs">
+          <button
+            v-for="c in cites[i]"
+            :key="c.n"
+            type="button"
+            :class="['ref', c.view.status]"
+            :title="`“${c.view.quote}”`"
+            :aria-label="`Quote ${c.n}: open it in the ${noun()}`"
+            @click="open(c.citation)"
+          >
+            {{ c.n }}
+          </button>
           <VerifyMark v-if="!p.citations.length" status="uncited" />
           <VerifyMark v-if="p.unsupported_numbers.length" status="verified" :numbers="p.unsupported_numbers" />
-        </div>
+        </span>
         <p v-if="p.unverified_quotes.length" class="unquoted">
           Quoted, but not in its cited quotes: <template v-for="(q, j) in p.unverified_quotes" :key="j"><q>{{ q }}</q>{{ j < p.unverified_quotes.length - 1 ? ', ' : '' }}</template>
         </p>
@@ -124,24 +157,38 @@ function open(c: Citation): void {
       <div v-if="answer.coverage === 'partial'" class="unsaid">
         <strong>Partly answered.</strong> {{ unsaid }}
       </div>
-      <div v-if="!answer.grounded" class="loose-note" role="note">
-        <p>Some of this answer is not backed by a matching quote. Read the marked paragraphs against the {{ noun() }}.</p>
-        <ul v-if="answer.problems.length">
-          <li v-for="(problem, i) in answer.problems" :key="i">{{ finding(problem) }}</li>
-        </ul>
-      </div>
-      <p v-if="coverage" class="pn-faint coverage">{{ coverage }}</p>
-    </POwn>
+      <template v-if="cites.flat().length" #quotes>
+        <div v-for="c in cites.flat()" :key="c.n" class="cite">
+          <span class="n" aria-hidden="true">{{ c.n }}</span>
+          <PCite v-bind="c.view" @open="open(c.citation)" />
+        </div>
+      </template>
+      <template v-if="!answer.grounded || coverage" #note>
+        <div v-if="!answer.grounded" class="loose-note" role="note">
+          <p>Some of this answer is not backed by a matching quote. Read the marked paragraphs against the {{ noun() }}.</p>
+          <ul v-if="answer.problems.length">
+            <li v-for="(problem, i) in answer.problems" :key="i">{{ finding(problem) }}</li>
+          </ul>
+        </div>
+        <p v-if="coverage" class="coverage">{{ coverage }}</p>
+      </template>
+      <template #actions>
+        <PButton v-if="notable" size="sm" variant="ghost" icon="note" @click="emit('note', answerPassage(anchor, answer, spanInfo))">Note on it</PButton>
+        <PButton size="sm" variant="ghost" icon="copy" @click="copy">{{ copied ? 'Copied' : 'Copy' }}</PButton>
+        <PButton size="sm" variant="ghost" icon="refresh" @click="emit('again', question, anchor)">Ask again</PButton>
+      </template>
+    </PExchange>
 
-    <div v-else-if="exchange?.status === 'failed'" class="end bad" role="alert">
-      <p>The reader could not answer. {{ exchange.error }}</p>
-      <PButton size="sm" @click="emit('again', question, anchor)">Ask again</PButton>
-    </div>
-    <div v-else-if="exchange?.status === 'interrupted'" class="end">
-      <p>Stopped before the answer finished.</p>
-      <PButton size="sm" @click="emit('again', question, anchor)">Ask again</PButton>
-    </div>
-    <p v-else-if="exchange?.status === 'answering'" class="pn-faint end">Still answering in another window.</p>
+    <PExchange v-else-if="exchange?.status === 'failed'" kind="Answer" state="error" who="Reader" :model="model" :when="answerWhen(exchange)" :error="`The reader could not answer. ${exchange.error ?? ''}`.trim()">
+      <template #actions><PButton size="sm" icon="refresh" @click="emit('again', question, anchor)">Ask again</PButton></template>
+    </PExchange>
+    <PExchange v-else-if="exchange?.status === 'interrupted'" kind="Answer" who="Reader" :model="model" :when="answerWhen(exchange)" :lines="0">
+      <p class="end">Stopped before the answer finished. Nothing it wrote was kept.</p>
+      <template #actions><PButton size="sm" icon="refresh" @click="emit('again', question, anchor)">Ask again</PButton></template>
+    </PExchange>
+    <PExchange v-else-if="exchange?.status === 'answering'" kind="Answer" state="loading" who="Reader" :model="model" :when="answerWhen(exchange)">
+      <template #note><p class="end">Still answering in another window.</p></template>
+    </PExchange>
   </article>
 </template>
 
@@ -149,12 +196,37 @@ function open(c: Citation): void {
 .exchange {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-3);
-  padding: var(--pn-space-4) var(--pn-space-4) var(--pn-space-4);
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-4);
+  border-radius: var(--pn-radius-md);
 }
 
-.exchange + .exchange {
-  border-top: 1px solid var(--pn-border);
+/* Your question: ink, on your raised ground. */
+.asked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-1);
+  align-self: flex-end;
+  max-width: min(100%, 52ch);
+  padding: var(--pn-space-2) var(--pn-space-3) var(--pn-space-3);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-ink-ground);
+  box-shadow: inset 0 0 0 1px var(--pn-ink-line);
+}
+
+.by {
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  margin: 0;
+  color: var(--pn-ink);
+  font-size: var(--pn-text-xs);
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--pn-text-muted);
+  font-weight: 400;
 }
 
 .about {
@@ -168,50 +240,15 @@ function open(c: Citation): void {
 }
 
 .question {
+  color: var(--pn-text);
   font-size: var(--pn-text-md);
   font-weight: 550;
   line-height: 1.4;
   letter-spacing: -0.006em;
 }
 
-.live {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--pn-space-2);
-}
-
-.phase {
-  display: flex;
-  align-items: center;
-  gap: var(--pn-space-2);
-  margin: 0;
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--pn-own-panel);
-  animation: pulse var(--pn-march) var(--pn-ease) infinite alternate;
-}
-
-@keyframes pulse {
-  to {
-    opacity: 0.25;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dot {
-    animation: none;
-  }
-}
-
 .restart {
-  margin: 0;
+  margin: 0 0 var(--pn-space-2);
   color: var(--pn-text-faint);
   font-size: var(--pn-text-sm);
 }
@@ -221,24 +258,16 @@ function open(c: Citation): void {
   flex-direction: column;
   gap: var(--pn-space-2);
   color: var(--pn-text-muted);
-  font-size: var(--pn-text-md);
-  line-height: 1.55;
-}
-
-.unchecked {
-  margin: 0;
-  font-size: var(--pn-text-sm);
 }
 
 .para {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
-  padding-block: var(--pn-space-1);
+  gap: var(--pn-space-1);
 }
 
 .para + .para {
-  margin-top: var(--pn-space-2);
+  margin-top: var(--pn-space-3);
 }
 
 .para.loose {
@@ -246,25 +275,61 @@ function open(c: Citation): void {
   border-left: 2px dashed var(--pn-warn);
 }
 
-.words {
-  font-size: var(--pn-text-md);
-  line-height: 1.55;
+.refs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 
-.cites {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-1);
+/* A numbered quote, like a footnote mark: its number opens the words on the page. */
+.ref {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--pn-pencil-line);
+  border-radius: var(--pn-radius-sm);
+  background: var(--pn-surface);
+  color: var(--pn-text-muted);
+  font: 500 11px / 20px var(--pn-font-mono);
+  cursor: pointer;
+}
+
+.ref:hover {
+  border-color: var(--pn-border-strong);
+  color: var(--pn-text);
+}
+
+.ref.unverified {
+  border-color: var(--pn-warn);
+  color: var(--pn-warn);
+}
+
+.cite {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: var(--pn-space-2);
+  align-items: start;
+}
+
+.n {
+  padding-top: 2px;
+  color: var(--pn-text-faint);
+  font: 500 11px / 1.4 var(--pn-font-mono);
+  text-align: right;
 }
 
 .unsaid {
-  margin-top: var(--pn-space-1);
   padding: var(--pn-space-2) var(--pn-space-3);
   border: 1px solid var(--pn-border-control);
   border-radius: var(--pn-radius);
   background: var(--pn-surface);
   font-size: var(--pn-text-sm);
   line-height: 1.45;
+}
+
+.para + .unsaid {
+  margin-top: var(--pn-space-3);
 }
 
 .unsaid strong {
@@ -283,7 +348,6 @@ function open(c: Citation): void {
 }
 
 .loose-note {
-  margin-top: var(--pn-space-2);
   padding: var(--pn-space-2) var(--pn-space-3);
   border-radius: var(--pn-radius);
   background: var(--pn-warn-soft);
@@ -298,35 +362,24 @@ function open(c: Citation): void {
 }
 
 .loose-note ul {
-  margin-top: var(--pn-space-1);
-  padding-left: var(--pn-space-4);
+  padding: var(--pn-space-1) 0 0 var(--pn-space-4);
 }
 
 .coverage {
-  margin: var(--pn-space-2) 0 0;
-  font: 400 12px / 1.45 var(--pn-font-mono);
+  margin: var(--pn-space-1) 0 0;
+  color: var(--pn-text-faint);
+  font: 400 11px / 1.45 var(--pn-font-mono);
 }
 
-.end {
-  display: flex;
-  align-items: center;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-2) var(--pn-space-3);
-  border-radius: var(--pn-radius);
-  background: var(--pn-surface-muted);
+.end,
+.unchecked {
+  margin: 0;
+  color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
 }
 
-.end.bad {
-  background: var(--pn-danger-soft);
-}
-
-.end p {
-  flex: 1;
-  margin: 0;
-}
-
-.end.bad p {
-  color: var(--pn-danger);
+.unchecked {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
 }
 </style>

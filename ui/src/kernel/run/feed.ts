@@ -51,6 +51,8 @@ export interface HumanTask {
   participantId: string
   kind: string
   instructions: string
+  /** The checkpoint's name, when the protocol gives one. */
+  label: string
   /** The answer contract's own instructions, in prose. */
   contract: string
   schema: Record<string, unknown> | null
@@ -200,6 +202,7 @@ function applyTurnEvent(state: FeedState, event: FeedEvent): void {
         participantId: turn.participantId,
         kind: turn.kind,
         instructions: text(event.data.instructions),
+        label: text(event.data.label),
         contract: text(event.data.contract),
         schema: Object.keys(schema).length > 0 ? schema : null,
       }
@@ -321,6 +324,7 @@ export function mergeTurnRows(state: FeedState, rows: readonly TurnRow[]): void 
     turn.modelServed = row.modelServed
     turn.latencyMs = row.latencyMs
     turn.usage = row.usage
+    turn.finishedAt = row.finishedAt ?? turn.finishedAt ?? null
     if (!turn.participantId) turn.participantId = row.participantId
     if (!turn.kind) turn.kind = row.kind
     if (!turn.phase) turn.phase = row.phase

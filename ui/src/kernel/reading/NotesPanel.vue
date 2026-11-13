@@ -105,16 +105,19 @@ function excerpt(quote: string): string {
     </header>
 
     <div v-if="composing" class="compose">
-      <POwn by="you" label="New note" :meta="anchor ? (placeOf(anchor.spanIds[0]!) ?? undefined) : `whole ${noun()}`">
-        <p v-if="anchor?.quote" class="on"><POwn by="source" inline>{{ excerpt(anchor.quote) }}</POwn></p>
-        <p v-else-if="anchor" class="on plain">On the passage in hand.</p>
-        <p v-else class="on plain">On the whole {{ noun() }}. Select text first to note on a passage.</p>
-        <NoteEditor v-model="draft" verb="Save note" label="Note" placeholder="Your note" :busy="busy" autofocus @submit="save" @cancel="composing = false">
-          <template v-if="anchor" #extra>
-            <PButton size="sm" variant="ghost" @click="anchor = null">Whole {{ noun() }}</PButton>
-          </template>
-        </NoteEditor>
-      </POwn>
+      <p class="head">
+        <span class="pn-sign pn-sign--ink" aria-hidden="true" />
+        <span class="who">New note</span>
+        <span class="meta">{{ anchor ? (placeOf(anchor.spanIds[0]!) ?? 'a passage') : `whole ${noun()}` }}</span>
+      </p>
+      <p v-if="anchor?.quote" class="on"><POwn by="source" inline>{{ excerpt(anchor.quote) }}</POwn></p>
+      <p v-else-if="anchor" class="on plain">On the passage in hand.</p>
+      <p v-else class="on plain">On the whole {{ noun() }}. Select text first to note on a passage.</p>
+      <NoteEditor v-model="draft" verb="Save note" label="Note" placeholder="Your note" :busy="busy" autofocus @submit="save" @cancel="composing = false">
+        <template v-if="anchor" #extra>
+          <PButton size="sm" variant="ghost" @click="anchor = null">Whole {{ noun() }}</PButton>
+        </template>
+      </NoteEditor>
       <p v-if="error" class="err" role="alert">{{ error }}</p>
     </div>
 
@@ -205,21 +208,48 @@ function excerpt(quote: string): string {
   margin-top: 2px;
 }
 
+/* Writing a note happens on your ground, in ink. */
 .compose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
   margin: 0 var(--pn-space-3) var(--pn-space-3);
   padding: var(--pn-space-3);
   border-radius: var(--pn-radius-md);
-  background: var(--pn-surface-muted);
+  background: var(--pn-ink-ground);
+  box-shadow: inset 0 0 0 1px var(--pn-ink-line);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--pn-space-2);
+  margin: 0;
+}
+
+.who {
+  color: var(--pn-ink);
+  font: 600 var(--pn-label-size) / 1.2 var(--pn-font);
+}
+
+.meta {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
 }
 
 .on {
-  margin: 0 0 var(--pn-space-2);
+  margin: 0;
+  padding-left: var(--pn-space-2);
+  border-left: 1.5px solid var(--pn-own-source);
   color: var(--pn-text-muted);
   font-size: var(--pn-text-md);
   line-height: 1.4;
 }
 
 .on.plain {
+  padding-left: 0;
+  border-left: 0;
   font-size: var(--pn-text-sm);
 }
 

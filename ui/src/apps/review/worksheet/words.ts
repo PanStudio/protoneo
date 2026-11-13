@@ -16,3 +16,32 @@ export function questionHint(question: string, instructions: string | null | und
   if (/^\w/.test(rest)) return text
   return rest.replace(/^\s*(?:\((?:required|optional)\))?[\s:.–—-]*/i, '')
 }
+
+export interface ScaleOption {
+  /** What the scale shows big: the form's own number, or a short word. */
+  value: number | string
+  /** The option's words, without the number and in sentence case. */
+  label: string
+  /** The whole option as the form wrote it. */
+  option: string
+}
+
+const sentence = (s: string) => (/[a-z]/.test(s) ? s : s.charAt(0) + s.slice(1).toLowerCase())
+
+/** A form's options as a scale: "3. BORDERLINE:  This paper…" reads as 3, "Borderline". */
+export function scaleOptions(options: readonly string[]): ScaleOption[] {
+  const parsed = options.map((option, i) => {
+    const numbered = /^\s*(\d+)\.\s*(.*)$/s.exec(option)
+    if (numbered) {
+      const rest = numbered[2]!.trim()
+      const head = /^([^:]{1,32}):\s*(.*)$/s.exec(rest)
+      return { value: Number(numbered[1]), label: head ? sentence(head[1]!.trim()) : rest, option }
+    }
+    const word = /^([^\s(]{1,12})\s*\((.+)\)\s*$/s.exec(option)
+    if (word) return { value: word[1]!, label: word[2]!.trim(), option }
+    return { value: i + 1, label: option.trim(), option }
+  })
+  // Two options must never share a value, or the scale cannot tell them apart.
+  const unique = new Set(parsed.map((o) => o.value)).size === parsed.length
+  return unique ? parsed : options.map((option, i) => ({ value: i + 1, label: option.trim(), option }))
+}

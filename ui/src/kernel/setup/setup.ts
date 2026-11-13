@@ -164,7 +164,8 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
     title: 'Seats',
     state: seatsReady ? 'done' : input.lineup ? 'attention' : 'pending',
     summary: input.lineup
-      ? `${input.lineup.name}: ${seats.length} panel ${seats.length === 1 ? 'seat' : 'seats'}, ${writers.length} ${writers.length === 1 ? 'writer' : 'writers'}, ${reading.length} reading`
+      ? `${input.lineup.name}: ${seats.length} panel ${seats.length === 1 ? 'seat' : 'seats'}, ${writers.length} ${writers.length === 1 ? 'writer' : 'writers'}, ${reading.length} reading` +
+        (gwState === 'unreachable' ? '. The model gateway does not answer, so the seats cannot be reached yet.' : '')
       : 'No active lineup profile is loaded.',
     detail:
       diversity ??

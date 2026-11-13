@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// One agenda item: the pick, who it involves, the quote or the scores behind it,
-// and the chair's own words if they want to put it differently.
+// One agenda item (spec 09): the panel's proposal in pencil until you pick it,
+// then inked as yours. It shows who raised it, the quote or the scores behind
+// it, who it goes to, and takes your own words if you want to put it differently.
 import { computed } from 'vue'
 import { useRecord } from '../../../kernel/record/context'
 import PCite from '../../../kernel/record/PCite.vue'
 import type { Roster } from '../../../kernel/run/display'
+import PExchange, { type ExchangeState } from '../../../kernel/ui/PExchange.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import type { AgendaItem, ContestedScores } from './model'
 
@@ -14,10 +16,13 @@ const emit = defineEmits<{ toggle: [on: boolean] }>()
 
 const record = useRecord()
 
+const KINDS: Record<string, string> = { contested: 'Split score', reject_case: 'Case for rejection', weakness: 'Weakness', unverified: 'Unchecked quote' }
+
 const ask = computed(() => props.people.ids.filter((id) => props.item.ask?.includes(id)))
 const raisedBy = computed(() => props.people.ids.filter((id) => props.item.speakers?.includes(id)))
 // Only a claim's author raises it; a contested criterion is every seat's.
 const showRaised = computed(() => props.item.kind !== 'contested' && raisedBy.value.length > 0)
+const who = computed(() => (showRaised.value ? raisedBy.value.map((id) => props.people.short(id)).join(', ') : 'The panel'))
 const showDetail = computed(() => !!props.item.detail && !props.item.title.includes(props.item.detail))
 const source = computed(() => record?.event(props.item.event_ids?.[0] ?? '') ?? null)
 const verification = computed(() => source.value?.citations.find((c) => c.spanId === props.item.span_id)?.status ?? source.value?.verification ?? null)
@@ -26,6 +31,8 @@ const spread = computed(() => {
   if (n === null || n === undefined) return null
   return n === 1 ? '1 point apart' : `${n} points apart`
 })
+// Picked is yours; once the gate passed, what you left out was set aside by you.
+const state = computed<ExchangeState>(() => (props.picked ? 'accepted' : props.settled ? 'rejected' : 'idle'))
 
 const citation = computed(() => {
   const { span_id: spanId, quote } = props.item
@@ -34,17 +41,16 @@ const citation = computed(() => {
 </script>
 
 <template>
-  <li class="row pn-card" :class="{ picked, settled }">
-    <p v-if="settled" class="pick done">
-      <span :class="['box', { on: picked }]" aria-hidden="true" />
-      <span class="title">{{ item.title }}</span>
-      <span class="pn-sr-only">{{ picked ? 'Sent to the debate' : 'Stayed in the record' }}</span>
-    </p>
-    <label v-else class="pn-check pick">
-      <input type="checkbox" :checked="picked" :disabled="disabled" @change="emit('toggle', ($event.target as HTMLInputElement).checked)" />
-      <span class="title">{{ item.title }}</span>
-    </label>
-    <div class="body">
+  <li :class="['row', { picked, settled }]">
+    <PExchange
+      :kind="KINDS[item.kind] ?? 'Proposal'"
+      :state="state"
+      :who="who"
+      :title="item.title"
+      :statuses="item.quote ? [verification] : null"
+      :lines="0"
+      dense
+    >
       <p v-if="showDetail" class="detail">{{ item.detail }}</p>
 
       <div v-if="scores && scores.seats.length" class="scores">
@@ -54,103 +60,59 @@ const citation = computed(() => {
             <PScoreCell :value="s.value" :min="scores.min" :max="scores.max" :title="people.label(s.participantId)" />
           </li>
         </ul>
-        <span v-if="spread" class="spread"><span aria-hidden="true">◆</span> {{ spread }}</span>
+        <span v-if="spread" class="spread"><i class="diamond" aria-hidden="true" /> {{ spread }}</span>
       </div>
 
-      <PCite v-if="item.quote" class="cited" :quote="item.quote" :status="verification" :citation="citation" :lines="3" />
-
-      <p v-if="showRaised || ask.length" class="seats">
-        <span v-if="showRaised">
-          Raised by <b v-for="id in raisedBy" :key="id" class="pn-who" :style="{ '--who': people.color(id) }">{{ people.short(id) }}</b>
-        </span>
-        <span v-if="ask.length">
-          Goes to <b v-for="id in ask" :key="id" class="pn-who" :style="{ '--who': people.color(id) }">{{ people.short(id) }}</b>
-        </span>
+      <p v-if="ask.length" class="to">
+        Goes to <b v-for="id in ask" :key="id" class="pn-who" :style="{ '--who': people.color(id) }">{{ people.short(id) }}</b>
       </p>
 
-      <input v-if="picked && !settled" v-model="note" class="pn-input note" type="text" :disabled="disabled" :aria-label="`Your own words for ${item.title}`" placeholder="Ask it your own way (optional)" title="Your words replace the default question to the panel" />
-    </div>
+      <template #aside>
+        <span class="kind">{{ KINDS[item.kind] ?? item.kind }}</span>
+      </template>
+      <template v-if="item.quote" #quotes>
+        <PCite class="cited" :quote="item.quote" :status="verification" :citation="citation" :lines="3" />
+      </template>
+      <template v-if="picked && !settled" #note>
+        <label class="mine">
+          <span class="pn-label"><span class="pn-sign pn-sign--ink" aria-hidden="true" /> In your words</span>
+          <input v-model="note" class="pn-input" type="text" :disabled="disabled" :aria-label="`Your own words for ${item.title}`" placeholder="Ask it your own way (optional)" title="Your words replace the default question to the panel" />
+        </label>
+      </template>
+      <template v-if="!settled" #actions>
+        <label :class="['pick', { on: picked }]">
+          <input type="checkbox" :checked="picked" :disabled="disabled" @change="emit('toggle', ($event.target as HTMLInputElement).checked)" />
+          <span>{{ picked ? 'On your agenda' : 'Put on the agenda' }}</span>
+        </label>
+      </template>
+    </PExchange>
+    <span v-if="settled" class="pn-sr-only">{{ picked ? 'Sent to the debate' : 'Stayed in the record' }}</span>
   </li>
 </template>
 
 <style scoped>
 .row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-3) var(--pn-space-4);
-  transition: border-color var(--pn-dur-1) var(--pn-ease);
-}
-
-/* The chair's pick is the human's mark on the agenda: a solid ink edge. */
-.row.picked {
-  border-left: var(--pn-rule-own) solid var(--pn-own-you);
-  padding-left: calc(var(--pn-space-4) - var(--pn-rule-own) + 1px);
-}
-
-.row:not(.picked, .settled):hover {
-  border-color: var(--pn-border-control);
-}
-
-.row.settled:not(.picked) {
-  background: none;
-}
-
-.row.picked .title {
-  font-weight: 600;
-}
-
-.done {
-  display: flex;
-  gap: var(--pn-space-2);
-  margin: 0;
-}
-
-.box {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  margin: 5px 6px 0 2px;
-  border: 1.5px solid var(--pn-text-faint);
-  border-radius: 2px;
-}
-
-.box.on {
-  border-color: var(--pn-own-you);
-  background: var(--pn-own-you);
-}
-
-.pick {
-  align-items: flex-start;
-}
-
-.pick input {
-  margin: 3px 4px 0 0;
-  flex: none;
-}
-
-.title {
-  font-size: var(--pn-text-md);
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: -0.006em;
-  overflow-wrap: anywhere;
-}
-
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-3);
-  padding-left: 28px;
+  list-style: none;
   min-width: 0;
 }
 
-.body:empty {
-  display: none;
+.row :deep(.pn-x .title) {
+  overflow-wrap: anywhere;
+}
+
+.settled:not(.picked) :deep(.pn-x) {
+  opacity: 0.86;
+}
+
+.kind {
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
+  font-weight: 550;
+  white-space: nowrap;
 }
 
 .detail {
-  max-width: 76ch;
+  margin: 0 0 var(--pn-space-2);
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
   line-height: 1.5;
@@ -162,6 +124,7 @@ const citation = computed(() => {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--pn-space-2) var(--pn-space-4);
+  margin: 0 0 var(--pn-space-2);
 }
 
 .scores ul {
@@ -184,36 +147,83 @@ const citation = computed(() => {
   font-weight: 500;
 }
 
-/* Disagreement is a shape: the diamond carries the signal, the words stay in ink. */
+/* Disagreement is a shape: the diamond carries the signal, the words stay plain. */
 .spread {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--pn-text-sm);
-  font-weight: 550;
+  font-weight: 600;
 }
 
-.spread span {
-  color: var(--pn-signal);
+.diamond {
+  width: 8px;
+  height: 8px;
+  background: var(--pn-signal);
+  transform: rotate(45deg);
 }
 
-.cited {
-  max-width: 76ch;
-}
-
-.seats {
+.to {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--pn-space-1) var(--pn-space-5);
+  gap: 2px var(--pn-space-2);
+  margin: 0;
   color: var(--pn-text-faint);
   font-size: var(--pn-text-xs);
 }
 
-.seats b {
-  margin-left: var(--pn-space-2);
+.to b {
   font-size: var(--pn-text-sm);
   font-weight: 500;
 }
 
-.note {
+.mine {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   max-width: 76ch;
+}
+
+.mine .pn-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pn-ink);
+}
+
+/* The pick is your control: an ink box once ticked. */
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--pn-control-height-sm);
+  padding: 0 12px 0 10px;
+  border-radius: var(--pn-radius);
+  box-shadow: inset 0 0 0 1px var(--pn-border-control);
+  background: var(--pn-surface);
+  font-size: var(--pn-text-sm);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.pick input {
+  margin: 0;
+  accent-color: var(--pn-ink);
+}
+
+.pick.on {
+  box-shadow: inset 0 0 0 1.5px var(--pn-ink);
+  color: var(--pn-ink);
+}
+
+.pick:has(input:focus-visible) {
+  outline: var(--pn-focus-ring);
+  outline-offset: 2px;
+}
+
+.pick:has(input:disabled) {
+  opacity: 0.6;
+  cursor: default;
 }
 </style>

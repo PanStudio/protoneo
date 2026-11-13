@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The reviewer's document: the venue form on the left, the paper beside it. Any
 // citation opens its span in that pane. On a phone the paper sits behind a
-// toggle and a citation opens it.
+// toggle and a citation opens it. The tally on top counts what is yours, one
+// mark per required answer; the form ends on its last checkpoint, the export.
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { provideRecord } from '../../../kernel/record/context'
@@ -12,6 +13,7 @@ import type { RunStore } from '../../../kernel/stores/run'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import PGate from '../../../kernel/ui/PGate.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import PSplit from '../../../kernel/ui/PSplit.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
@@ -46,6 +48,20 @@ const missingNames = computed(() => {
 })
 const mine = computed(() => sheet.value?.fields.filter((f) => f.required && !sheet.value!.missing.includes(f.fieldId)).length ?? 0)
 const requiredCount = computed(() => sheet.value?.fields.filter((f) => f.required).length ?? 0)
+// One mark per required answer: ink when it is yours, hatched while it is the panel's draft.
+const marks = computed(() =>
+  (sheet.value?.fields ?? [])
+    .filter((f) => f.required)
+    .map((f) => ({ id: f.fieldId, by: !sheet.value!.missing.includes(f.fieldId) ? 'you' : f.origin === 'panel' && f.value ? 'panel' : 'none' })),
+)
+const gate = computed(() => {
+  const s = sheet.value
+  if (!s) return null
+  if (s.status === 'exported') return { state: 'approved' as const, say: 'You exported this form. Export it again after any change.' }
+  const n = s.missing.length
+  if (n) return { state: 'upcoming' as const, say: `${n} required ${n === 1 ? 'answer still needs' : 'answers still need'} you before the form can go out.` }
+  return { state: 'waiting' as const, say: "Every required answer is yours. Exporting writes them into the venue's file." }
+})
 const reportDone = computed(() => props.job.reports.some((r) => r.roleReport && ['completed', 'partial', 'edited'].includes(r.status)))
 
 function openCitation(c: LedgerCitation, from?: HTMLElement | null): void {
@@ -101,7 +117,7 @@ void ws.load()
               <div class="tally">
                 <span class="count"><b class="pn-num">{{ mine }}</b> of {{ requiredCount }} answers are yours</span>
                 <PStatus :status="status[0]!" :label="status[1]" />
-                <span class="own-bar" aria-hidden="true"><span :style="{ width: `${requiredCount ? (mine / requiredCount) * 100 : 0}%` }" /></span>
+                <span class="own-bar" aria-hidden="true"><i v-for="m in marks" :key="m.id" :class="m.by" /></span>
               </div>
               <PButton class="paper-toggle" size="sm" icon="document" @click="paperOpen = !paperOpen">{{ paperOpen ? 'Hide paper' : 'Show paper' }}</PButton>
               <PButton variant="primary" icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export the form</PButton>
@@ -123,6 +139,12 @@ void ws.load()
                 @revise="(id, note) => ws.revise(id, note)"
               />
             </ol>
+            <PGate v-if="gate" class="last" :state="gate.state" title="Export the form" step="The last step">
+              {{ gate.say }}
+              <template #actions>
+                <PButton icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export the form</PButton>
+              </template>
+            </PGate>
           </template>
         </div>
       </template>
@@ -181,29 +203,37 @@ void ws.load()
 }
 
 .count b {
+  font-family: var(--pn-font-display);
   font-size: var(--pn-text-xl);
   font-weight: 600;
   letter-spacing: -0.03em;
-  color: var(--pn-text);
+  color: var(--pn-ink);
   margin-right: 2px;
 }
 
 .own-bar {
   grid-column: 1 / -1;
-  display: block;
-  height: 6px;
-  max-width: 340px;
-  border-radius: 2px;
-  background: var(--pn-hatch);
-  background-size: 7.07px 7.07px;
-  overflow: hidden;
+  display: flex;
+  gap: 3px;
+  max-width: 420px;
 }
 
-.own-bar span {
-  display: block;
-  height: 100%;
-  background: var(--pn-own-you);
-  transition: width var(--pn-dur-3) var(--pn-ease);
+.own-bar i {
+  flex: 1;
+  height: 8px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--pn-border-strong);
+  transition: background-color var(--pn-dur-3) var(--pn-ease);
+}
+
+.own-bar i.you {
+  background: var(--pn-ink);
+  box-shadow: none;
+}
+
+.own-bar i.panel {
+  background: var(--pn-hatch-fine);
+  box-shadow: inset 0 0 0 1px var(--pn-graphite);
 }
 
 .missing {
@@ -274,11 +304,14 @@ void ws.load()
 .fields {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-4);
   list-style: none;
   margin: var(--pn-space-4) 0 0;
   padding: 0;
   counter-reset: field;
+}
+
+.last {
+  margin-top: var(--pn-space-2);
 }
 
 .back {

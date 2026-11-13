@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Criteria and their scales. Read mode shows the rubric as a reviewer sees
-// it; edit mode changes titles, descriptions, scales, labels and rules.
+// it, a ruled row each; edit mode changes titles, descriptions, scales, labels and rules.
 import PButton from '../../../kernel/ui/PButton.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import type { Criterion } from './store'
@@ -50,20 +50,22 @@ function remove(i: number): void {
 
 <template>
   <div class="crit">
-    <article v-for="(c, i) in criteria" :id="editing ? undefined : `criterion-${c.criterion_id}`" :key="i" class="c">
+    <article v-for="(c, i) in criteria" :id="editing ? undefined : `criterion-${c.criterion_id}`" :key="i" :class="['c', { editing }]">
       <template v-if="!editing">
         <div class="head">
           <h3>{{ c.title }}</h3>
           <span class="pn-faint rule">{{ RULES.find((r) => r.id === c.decision_rule)?.label }}</span>
         </div>
-        <p v-if="c.description" class="pn-prose pn-muted">{{ c.description }}</p>
-        <div v-if="steps(c).length" class="scale">
-          <span v-for="(v, k) in steps(c)" :key="v" class="step">
-            <PScoreCell :value="v" :min="c.scale.min ?? 1" :max="c.scale.max ?? 5" size="sm" />
-            <span v-if="c.scale.labels[k]" class="pn-faint">{{ c.scale.labels[k] }}</span>
-          </span>
+        <div class="body">
+          <p v-if="c.description" class="pn-prose pn-muted">{{ c.description }}</p>
+          <div v-if="steps(c).length" class="scale">
+            <span v-for="(v, k) in steps(c)" :key="v" class="step">
+              <PScoreCell :value="v" :min="c.scale.min ?? 1" :max="c.scale.max ?? 5" size="sm" />
+              <span v-if="c.scale.labels[k]" class="pn-faint">{{ c.scale.labels[k] }}</span>
+            </span>
+          </div>
+          <p v-else class="pn-faint">{{ c.scale.kind }} scale<template v-if="c.scale.options.length">: {{ c.scale.options.join(', ') }}</template></p>
         </div>
-        <p v-else class="pn-faint">{{ c.scale.kind }} scale<template v-if="c.scale.options.length">: {{ c.scale.options.join(', ') }}</template></p>
       </template>
       <template v-else>
         <div class="grid">
@@ -93,40 +95,37 @@ function remove(i: number): void {
 </template>
 
 <style scoped>
-/* A criterion is an object the panel scores: a card each. */
+/* The rubric as ruled rows: the criterion and how it is decided on the left,
+   what it judges and its scale on the right. Editing keeps the rows. */
 .crit {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--pn-space-2);
-  padding-top: var(--pn-space-3);
 }
 
 .crit > :deep(.pn-btn) {
   align-self: flex-start;
+  margin-top: var(--pn-space-3);
 }
 
 .c {
-  scroll-margin-top: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-4);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
+  scroll-margin-top: calc(var(--pn-above, 0px) + 72px);
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  gap: var(--pn-space-2) var(--pn-space-6);
+  padding: var(--pn-space-4) 0;
+  border-bottom: 1px solid var(--pn-border);
 }
 
-.c .pn-prose {
-  max-width: 76ch;
-  font-size: var(--pn-text-sm);
+.c:target {
+  box-shadow: inset 2px 0 0 var(--pn-ink);
+  padding-left: var(--pn-space-3);
 }
 
 .head {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 2px;
 }
 
 h3 {
@@ -136,7 +135,18 @@ h3 {
 }
 
 .rule {
-  margin-left: auto;
+  font-size: var(--pn-text-sm);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+  min-width: 0;
+}
+
+.body .pn-prose {
+  max-width: 76ch;
   font-size: var(--pn-text-sm);
 }
 
@@ -151,6 +161,12 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.c.editing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-3);
 }
 
 .grid {
@@ -174,9 +190,20 @@ h3 {
 .full {
   grid-column: 1 / -1;
 }
-.pn-mono { font-size: var(--pn-text-xs); }
 
-@media (max-width: 700px) {
+.pn-mono {
+  font-size: var(--pn-text-xs);
+}
+
+.rm {
+  align-self: flex-end;
+}
+
+@container shell-main (max-width: 700px) {
+  .c {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -188,9 +215,5 @@ h3 {
   .rule-f {
     grid-column: 1 / -1;
   }
-}
-
-.rm {
-  align-self: flex-end;
 }
 </style>

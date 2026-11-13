@@ -1,90 +1,177 @@
 <script setup lang="ts">
-// The Panel tab once the panel has spoken: who sat (model, turns, how their
-// quotes checked out), where every seat scores each criterion, and what the
-// synthesizer concluded, in prose with event chips.
+// The Panel tab once the panel has spoken (spec 09). Everything here is the
+// machines' work, so it is drawn in pencil and signed: what the panel concluded
+// and where its seats still disagree lead the main column, the scores follow as
+// one comparison grid, and every seat's own assessment stands beside them as an
+// exchange with its model, where it ran, what it spent and how its quotes held.
 import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import PCite from '../../../kernel/record/PCite.vue'
 import RecordProse from '../../../kernel/record/RecordProse.vue'
 import SynthesisView from '../../../kernel/record/SynthesisView.vue'
+import { useRecord } from '../../../kernel/record/context'
 import { readSynthesis } from '../../../kernel/record/synthesis'
 import { roster } from '../../../kernel/run/display'
 import type { RunStore } from '../../../kernel/stores/run'
+import PButton from '../../../kernel/ui/PButton.vue'
+import PExchange from '../../../kernel/ui/PExchange.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
-import PScoreStrip from '../../../kernel/ui/PScoreStrip.vue'
 import { formatTokens } from '../../../kernel/ui/status'
 import { boardSeats, criterionStrips, seatRows } from './board'
+import CruxDeck from './CruxDeck.vue'
+import { openCruxes, settledCruxes } from './layers'
+import type { FactInputs } from './passage'
+import ScoreGrid, { type GridRow } from './ScoreGrid.vue'
+import { participant, quoteStatuses, seatSummary, sourceOf, spent, synthesisNote, whereOf } from './seats'
 
 const props = defineProps<{ run: RunStore }>()
 
+const route = useRoute()
+const router = useRouter()
+const record = useRecord()
+
 const who = computed(() => roster(props.run.participants))
-const seats = computed(() => seatRows(boardSeats(props.run.participants), Object.values(props.run.feed.turns), props.run.ledger))
+const turns = computed(() => Object.values(props.run.feed.turns))
+const seats = computed(() => seatRows(boardSeats(props.run.participants), turns.value, props.run.ledger))
 const strips = computed(() => criterionStrips(props.run.criteria, props.run.snapshot, who.value))
-const note = computed(() => [...props.run.ledger].reverse().find((e) => e.kind === 'note' && e.tags.includes('synthesis')) ?? null)
+const note = computed(() => synthesisNote(props.run.ledger))
 const synthesis = computed(() => readSynthesis(note.value?.ext))
+
+const writer = computed(() => participant(props.run.participants, note.value?.speaker))
+const writerSpent = computed(() => (note.value ? spent(turns.value, note.value.speaker) : null))
+
+function cost(n: { turns: number; tokens: number } | null): string | null {
+  if (!n || !n.turns) return null
+  return `${n.turns} ${n.turns === 1 ? 'turn' : 'turns'} · ${formatTokens(n.tokens)} tokens`
+}
 
 function cell(seat: string, criterionId: string): number | null {
   const v = props.run.snapshot?.stances[seat]?.[criterionId]?.value
   return typeof v === 'number' ? v : null
 }
+
+const gridSeats = computed(() => seats.value.map((s) => ({ id: s.id, label: who.value.short(s.id), color: who.value.color(s.id) })))
+const gridRows = computed<GridRow[]>(() =>
+  strips.value.map((c) => ({
+    criterionId: c.criterionId,
+    title: c.title,
+    min: c.min,
+    max: c.max,
+    median: c.median,
+    spread: c.spread,
+    cells: Object.fromEntries(seats.value.map((s) => [s.id, cell(s.id, c.criterionId)])),
+  })),
+)
+
+const cards = computed(() =>
+  seats.value.map((s) => ({
+    ...s,
+    summary: seatSummary(props.run.ledger, s.id),
+    statuses: quoteStatuses(props.run.ledger, s.id),
+    where: whereOf(participant(props.run.participants, s.id)?.model),
+  })),
+)
+
+// The cruxes find their passages on the source most quotes point at.
+const sourceId = computed(() => sourceOf(props.run.ledger) ?? '')
+const titles = computed(() => new Map(props.run.criteria.map((c) => [c.criterionId, c.title])))
+const inputs = computed<FactInputs>(() => ({
+  sourceId: sourceId.value,
+  ledger: props.run.ledger,
+  cruxes: openCruxes(props.run.ledger, props.run.snapshot, sourceId.value, (id) => titles.value.get(id) ?? id),
+  snapshot: props.run.snapshot,
+  criteria: props.run.criteria,
+  analysis: null,
+  compliance: null,
+}))
+const settled = computed(() => settledCruxes(props.run.ledger, sourceId.value))
+const disputed = computed(() => inputs.value.cruxes.length)
+
+function showSpan(span: string): void {
+  void router.replace({ query: { ...route.query, tab: 'paper', span } })
+}
 </script>
 
 <template>
   <div class="board">
-    <section class="scores" aria-labelledby="scores-h">
-      <h3 id="scores-h" class="pn-label">Scores by criterion</h3>
-      <p v-if="!strips.length" class="pn-faint">No seat has scored yet.</p>
-      <div v-else class="strips">
-        <div v-for="c in strips" :key="c.criterionId" :class="['strip', 'pn-card', { wide: (c.spread ?? 0) >= 2 }]">
-          <div class="strip-head">
-            <span class="title">{{ c.title }}</span>
-            <span v-if="c.spread !== null" class="pn-num spread"><i v-if="(c.spread ?? 0) >= 2" class="diamond" aria-hidden="true" />spread {{ c.spread }}</span>
-          </div>
-          <PScoreStrip :min="c.min" :max="c.max" :values="c.values" :median="c.median" :label="`${c.title}: each seat`" />
-        </div>
-      </div>
-    </section>
+    <div class="main">
+      <section class="concluded" aria-labelledby="concl-h">
+        <h2 id="concl-h" class="pn-eyebrow">What the panel concluded</h2>
+        <PExchange
+          v-if="note"
+          kind="Conclusion"
+          :who="writer ? `${writer.role} for the panel` : 'The panel'"
+          :model="writer?.model ?? null"
+          :where="whereOf(writer?.model)"
+          :cost="cost(writerSpent)"
+          :statuses="note.citations.length ? note.citations.map((c) => c.status) : null"
+          :lines="7"
+        >
+          <RecordProse :text="note.text" />
+          <template #quotes>
+            <PCite v-for="(c, i) in note.citations.slice(0, 3)" :key="i" :quote="c.quote" :status="c.status" :citation="c" :lines="2" />
+          </template>
+          <template v-if="record?.openEvent" #actions>
+            <PButton size="sm" variant="ghost" icon="history" @click="record.openEvent(note.eventId)">In the record</PButton>
+          </template>
+        </PExchange>
+        <p v-else class="pn-faint">The panel wrote no synthesis, so there is no conclusion to read. Each seat's assessment is beside this.</p>
+        <SynthesisView v-if="synthesis" class="agreed" :synthesis="synthesis" :only="['agree', 'plan']" />
+      </section>
 
-    <section v-if="note" class="concluded" aria-labelledby="concl-h">
-      <h3 id="concl-h" class="pn-label">What the panel concluded</h3>
-      <div class="lede pn-own--panel"><RecordProse :text="note.text" /></div>
-      <SynthesisView v-if="synthesis" :synthesis="synthesis" />
-    </section>
+      <section class="scores" aria-labelledby="scores-h">
+        <h2 id="scores-h" class="pn-eyebrow">Scores by criterion</h2>
+        <p v-if="!gridRows.length" class="pn-faint">No seat has scored yet.</p>
+        <ScoreGrid v-else :seats="gridSeats" :rows="gridRows" />
+      </section>
+      <section class="cruxes" aria-labelledby="crux-h">
+        <h2 id="crux-h" class="pn-eyebrow">Where the seats disagree <span v-if="disputed" class="pn-num">{{ disputed }}</span></h2>
+        <CruxDeck :inputs="inputs" :settled="settled" :who="who" :closed="run.isTerminal" @span="showSpan" />
+      </section>
+
+    </div>
 
     <section class="seats" aria-labelledby="seats-h">
-      <h3 id="seats-h" class="pn-label">Seats <span class="pn-num">{{ seats.length }}</span></h3>
-      <p v-if="strips.length" class="key">Scores, left to right: {{ strips.map((c) => c.title).join(' · ') }}</p>
-      <ul>
-        <li v-for="s in seats" :key="s.id" class="seat pn-card">
-          <header class="seat-head">
-            <span class="dot" :style="{ background: who.color(s.id) }" aria-hidden="true" />
-            <b>{{ s.role }}</b>
-            <span class="cells" :aria-label="`${s.role}: scores`">
-              <PScoreCell v-for="c in strips" :key="c.criterionId" size="sm" :value="cell(s.id, c.criterionId)" :min="c.min" :max="c.max" :title="`${s.role} on ${c.title}`" />
-            </span>
-          </header>
-          <p class="facts">
-            <span class="pn-mono model">{{ s.model ?? 'model not recorded' }}</span>
-            <span class="pn-num">{{ s.turns }} turns · {{ formatTokens(s.tokens) }} tokens</span>
-          </p>
-          <p :class="['quotes', { miss: s.quotes.unmatched > 0 }]">{{ s.quotes.text }}</p>
-          <div v-if="s.cites.length" class="cites">
-            <PCite v-for="q in s.cites" :key="q.eventId + q.citation.spanId" :quote="q.citation.quote" :status="q.citation.status" :citation="q.citation" :numbers="q.numbers" :lines="2" />
-          </div>
-        </li>
-      </ul>
+      <h2 id="seats-h" class="pn-eyebrow">The seats <span class="pn-num">{{ cards.length }}</span></h2>
+      <p v-if="strips.length" class="key">Scores beside each name, in order: {{ strips.map((c) => c.title).join(', ') }}.</p>
+      <PExchange
+        v-for="s in cards"
+        :key="s.id"
+        kind="Assessment"
+        :who="s.role"
+        :model="s.model ?? 'model not recorded'"
+        :where="s.where"
+        :cost="cost(s)"
+        :statuses="s.statuses.length ? s.statuses : null"
+        :lines="4"
+        dense
+      >
+        <RecordProse v-if="s.summary" :text="s.summary.text" />
+        <p v-else class="pn-faint">This seat left no summary of its own.</p>
+        <template v-if="strips.length" #aside>
+          <span class="cells" :aria-label="`${s.role}: scores`">
+            <PScoreCell v-for="c in strips" :key="c.criterionId" size="sm" :value="cell(s.id, c.criterionId)" :min="c.min" :max="c.max" :title="`${s.role} on ${c.title}`" />
+          </span>
+        </template>
+        <template v-if="s.cites.length" #quotes>
+          <PCite v-for="q in s.cites" :key="q.eventId + q.citation.spanId" :quote="q.citation.quote" :status="q.citation.status" :citation="q.citation" :numbers="q.numbers" :lines="2" />
+        </template>
+        <template v-if="s.summary && record?.openEvent" #actions>
+          <PButton size="sm" variant="ghost" icon="history" @click="record.openEvent(s.summary.eventId)">In the record</PButton>
+        </template>
+      </PExchange>
     </section>
   </div>
 </template>
 
 <style scoped>
-/* Scores across the top, then the panel's conclusion as a document beside the
-   seats that wrote it. */
+/* The panel's word and its disputes in the main column; the seats that wrote
+   them stand beside it. One column once the page is too narrow for both. */
 .board {
   display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(320px, 5fr);
-  grid-template-areas: 'scores scores' 'concluded seats';
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
   align-items: start;
-  gap: var(--pn-space-6) var(--pn-space-7);
+  gap: var(--pn-space-7);
   max-width: 1500px;
   margin-inline: auto;
 }
@@ -92,170 +179,53 @@ function cell(seat: string, criterionId: string): number | null {
 @media (max-width: 1100px) {
   .board {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'scores' 'concluded' 'seats';
   }
 }
 
-h3 {
-  margin: 0 0 var(--pn-space-3);
-  color: var(--pn-text-muted);
-}
-
-.seats {
-  grid-area: seats;
-}
-
-/* The seat cells carry no names of their own; this line says which criterion each one is. */
-.key {
-  margin: calc(-1 * var(--pn-space-2)) 0 var(--pn-space-3);
-  color: var(--pn-text-faint);
-  font-size: var(--pn-text-sm);
-}
-
-.scores {
-  grid-area: scores;
-}
-
-.concluded {
-  grid-area: concluded;
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-7);
   min-width: 0;
 }
 
-ul {
+section {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  min-width: 0;
 }
 
-.seat {
+h2 {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
   gap: 6px;
-  padding: 14px var(--pn-space-4) var(--pn-space-4);
-  font-size: var(--pn-text-sm);
-}
-
-.seat-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.seat-head b {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-  font-size: var(--pn-text-md);
-  letter-spacing: -0.01em;
-}
-
-.dot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-}
-
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px var(--pn-space-3);
   margin: 0;
-  color: var(--pn-text-faint);
-  font-size: 12.5px;
 }
 
-.model {
-  font-size: 12px;
-  color: var(--pn-text-muted);
+.agreed {
+  margin-top: var(--pn-space-3);
+}
+
+/* The seats read as a column of signed slips. */
+.seats {
+  gap: var(--pn-space-2);
+}
+
+.key {
+  margin: 0 0 var(--pn-space-1);
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+  line-height: 1.45;
 }
 
 .cells {
-  display: flex;
+  display: inline-flex;
   gap: 2px;
 }
 
-.quotes {
-  margin: 4px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--pn-border);
-  color: var(--pn-text-muted);
-  font-size: 13px;
-}
-
-.quotes.miss {
-  color: var(--pn-text);
-  font-weight: 550;
-}
-
-.cites {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.strips {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: var(--pn-space-3);
-}
-
-.strip {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-3);
-  padding: 14px var(--pn-space-4) var(--pn-space-4);
+.seats :deep(.pn-x .pn-prose) {
   font-size: var(--pn-text-sm);
-}
-
-.strip.wide {
-  border-color: color-mix(in oklch, var(--pn-signal) 45%, var(--pn-border));
-}
-
-.strip-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--pn-space-3);
-}
-
-.title {
-  font-weight: 550;
-}
-
-.spread {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--pn-text-faint);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-.wide .spread {
-  color: var(--pn-text);
-  font-weight: 550;
-}
-
-.diamond {
-  width: 7px;
-  height: 7px;
-  background: var(--pn-signal);
-  transform: rotate(45deg);
-}
-
-.lede {
-  margin-bottom: var(--pn-space-6);
-  color: var(--pn-text);
-  max-width: var(--pn-read-measure);
-}
-
-.lede :deep(p) {
-  margin: 0 0 var(--pn-space-2);
+  line-height: 1.55;
 }
 </style>

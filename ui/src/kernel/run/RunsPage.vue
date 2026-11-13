@@ -1,56 +1,84 @@
 <script setup lang="ts">
-// Every run on this server, for any app, newest first, with filters and a
-// resume action for paused runs.
-import { computed, onMounted, reactive } from 'vue'
-import { useRouter } from 'vue-router'
+// Every run on this server, for any application. The page answers what the
+// machines are doing and what waits on you: runs waiting on your answer lead
+// in ink, then what is at work now, then a tally of every state that is also
+// the filter (route query `status`), then the history as ruled rows.
+import { computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAppsStore } from '../stores/apps'
 import { useRunStore } from '../stores/run'
 import { useRunsStore } from '../stores/runs'
 import { useToastsStore } from '../stores/toasts'
 import PButton from '../ui/PButton.vue'
+import PDecision from '../ui/PDecision.vue'
 import PEmpty from '../ui/PEmpty.vue'
-import POwn from '../ui/POwn.vue'
+import PIcon from '../ui/PIcon.vue'
 import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
-import PStatus from '../ui/PStatus.vue'
-import PVirtualList from '../ui/PVirtualList.vue'
-import { formatDuration, formatTokens, formatWhen } from '../ui/status'
-import { runWords, stopReasonText } from './display'
+import PTally, { type TallyItem } from '../ui/PTally.vue'
+import PWorking from '../ui/PWorking.vue'
+import { formatWhen } from '../ui/status'
+import type { RunInfo } from './adapters'
+import RunRow from './RunRow.vue'
+import { TALLY_STATES, countRuns, keepCounts, keptCounts } from './runsTally'
 
 const runs = useRunsStore()
 const apps = useAppsStore()
 const toasts = useToastsStore()
+const route = useRoute()
 const router = useRouter()
-const filters = reactive({ app: runs.filters.app ?? '', status: runs.filters.status ?? '' })
-const STATUS_OPTIONS: { value: string; label: string }[] = [
-  { value: 'awaiting_human', label: 'Waiting for you' },
-  { value: 'running', label: 'Running' },
-  { value: 'paused', label: 'Paused by you' },
-  { value: 'queued', label: 'Queued' },
-  { value: 'created', label: 'Created' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'failed', label: 'Stopped' },
-  { value: 'cancelled', label: 'Cancelled' },
-]
-const filtered = computed(() => !!(filters.app || filters.status))
 
-function completedDetail(reason: string | null): string {
-  if (!reason) return ''
-  return stopReasonText(reason).replace(/^Completed\.\s*/, '').trim()
+const statusQ = computed(() => (typeof route.query.status === 'string' ? route.query.status : ''))
+const appQ = computed(() => (typeof route.query.app === 'string' ? route.query.app : ''))
+const appLabel = (name: string) => apps.all.find((a) => a.name === name)?.label ?? name
+const ofApp = (list: readonly RunInfo[]) => (appQ.value ? list.filter((r) => r.app === appQ.value) : list)
+
+const waiting = computed(() => ofApp(runs.waiting))
+const paused = computed(() => (statusQ.value ? [] : runs.items.filter((r) => r.status === 'paused')))
+const atWork = computed(() => [...ofApp(runs.active), ...paused.value])
+const counts = computed(() => keptCounts(appQ.value))
+const filtered = computed(() => !!(statusQ.value || appQ.value))
+const toRun = (r: RunInfo) => ({ name: 'run', params: { runId: r.runId } })
+
+function countOf(id: string): number | null {
+  if (id === 'awaiting_human') return waiting.value.length
+  if (id === 'running') return ofApp(runs.active).length
+  if (statusQ.value === id && runs.status === 'ready' && !runs.nextCursor) return runs.items.length
+  return counts.value ? (counts.value.byStatus[id] ?? 0) : null
 }
 
-function apply(): void {
-  void runs.load({ app: filters.app || undefined, status: filters.status || undefined })
+const tally = computed<TallyItem[]>(() => {
+  const partial = counts.value?.partial ? `Counted over the newest ${counts.value.total} runs.` : undefined
+  const all: TallyItem = { id: 'all', value: counts.value?.total ?? null, label: 'All runs', to: { query: { ...route.query, status: undefined } }, active: !statusQ.value, hint: partial }
+  const states = TALLY_STATES.filter((s) => !s.quiet || statusQ.value === s.id || (countOf(s.id) ?? 0) > 0).map((s) => ({
+    id: s.id,
+    value: countOf(s.id),
+    label: s.label,
+    tone: s.tone,
+    to: { query: { ...route.query, status: statusQ.value === s.id ? undefined : s.id } },
+    active: statusQ.value === s.id,
+    hint: partial,
+  }))
+  return [...states, all]
+})
+
+function remember(): void {
+  if (runs.status === 'ready' && !runs.filters.status && (runs.filters.app ?? '') === appQ.value) keepCounts(appQ.value, countRuns(runs.items, !!runs.nextCursor))
+}
+
+async function apply(): Promise<void> {
+  const app = appQ.value || undefined
+  const status = statusQ.value || undefined
   void runs.loadWaiting()
+  void runs.loadActive()
+  // A filtered list cannot count the other states; read the whole list once first.
+  if (status && !keptCounts(appQ.value)) {
+    await runs.load({ app })
+    remember()
+  }
+  await runs.load({ app, status })
+  remember()
 }
-
-function showWaiting(): void {
-  filters.status = 'awaiting_human'
-  filters.app = ''
-  apply()
-}
-
-const waitingCount = computed(() => `${runs.waiting.length}${runs.waitingMore ? '+' : ''}`)
 
 async function resume(runId: string): Promise<void> {
   const store = useRunStore(runId)
@@ -58,200 +86,218 @@ async function resume(runId: string): Promise<void> {
   if (store.actionError) toasts.push(store.actionError.message, 'bad')
   else {
     toasts.push('Resumed run', 'ok')
-    apply()
+    void apply()
   }
 }
 
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+function pickApp(event: Event): void {
+  const app = (event.target as HTMLSelectElement).value
+  void router.replace({ query: { ...route.query, app: app || undefined } })
+}
 
+watch([statusQ, appQ], () => void apply())
+watch(() => runs.items, remember)
 onMounted(() => {
-  apply()
+  void apply()
   if (apps.status === 'idle') void apps.load()
 })
 </script>
 
 <template>
   <PPage title="Runs">
-    <template #meta>Every deliberation on this server, from any application.</template>
-    <template v-if="runs.waiting.length && filters.status !== 'awaiting_human'" #primary>
-      <PButton variant="primary" @click="showWaiting">Show waiting runs ({{ waitingCount }})</PButton>
-    </template>
-
-    <div class="filters">
-      <select v-model="filters.app" class="pn-input" aria-label="Application" @change="apply">
+    <template #lede>What the machines are doing, what waits on you, and every run before.</template>
+    <template v-if="apps.all.length > 1" #actions>
+      <select class="pn-input app" :value="appQ" aria-label="Application" @change="pickApp">
         <option value="">All applications</option>
         <option v-for="a in apps.all" :key="a.name" :value="a.name">{{ a.label }}</option>
       </select>
-      <select v-model="filters.status" class="pn-input" aria-label="Status" @change="apply">
-        <option value="">Any state</option>
-        <option v-for="s in STATUS_OPTIONS" :key="s.value" :value="s.value">{{ s.label }}</option>
-      </select>
-    </div>
+    </template>
 
-    <POwn v-if="runs.waiting.length && filters.status !== 'awaiting_human'" by="you" label="Waiting for you" class="waiting" role="status">
-      <p class="pn-muted">
-        <b class="pn-num">{{ waitingCount }}</b>
-        {{ runs.waiting.length === 1 && !runs.waitingMore ? 'run is' : 'runs are' }} waiting for your answer before the panel continues.
-      </p>
-    </POwn>
-
-    <PEmpty v-if="runs.status === 'error'" title="Could not load runs" tone="bad">
-      {{ runs.error?.message }}
-      <template #actions><PButton size="sm" variant="primary" @click="apply">Retry</PButton></template>
-    </PEmpty>
-    <PSkeleton v-else-if="runs.status === 'loading' && !runs.items.length" :lines="6" />
-    <PEmpty v-else-if="!runs.items.length" :title="filtered ? 'No runs match these filters' : 'No runs yet'">
-      <template v-if="!filtered">Runs appear here once an application starts a deliberation.</template>
-    </PEmpty>
-    <PVirtualList
-      v-else
-      :items="runs.items"
-      mode="table"
-      table-class="pn-table pn-table--stack"
-      :colspan="7"
-      :estimate-size="60"
-      :key-of="(r) => r.runId"
+    <PDecision
+      v-if="waiting.length"
+      :title="waiting.length === 1 ? 'A run waits on your answer' : `${waiting.length}${runs.waitingMore ? '+' : ''} runs wait on your answer`"
+      class="block"
     >
-      <template #head>
-        <tr>
-          <th scope="col">Run</th>
-          <th scope="col">Application</th>
-          <th scope="col">State</th>
-          <th scope="col" class="r">Tokens</th>
-          <th scope="col" class="r">Duration</th>
-          <th scope="col" class="r">Started</th>
-          <th scope="col" class="r"><span class="pn-sr-only">Action</span></th>
-        </tr>
+      <p v-if="waiting.length === 1" class="lead">
+        <RouterLink class="pn-source-title" :to="toRun(waiting[0]!)">{{ waiting[0]!.title || waiting[0]!.runId }}</RouterLink>
+        <span class="when">{{ appLabel(waiting[0]!.app) }} · waiting since {{ formatWhen(waiting[0]!.startedAt ?? waiting[0]!.createdAt) }}</span>
+      </p>
+      <template v-else>
+        <p class="lead-in">The panel holds until you answer. Oldest first.</p>
+        <ul class="asks">
+          <li v-for="r in [...waiting].reverse()" :key="r.runId" class="ask pn-open-row">
+            <span class="ink" aria-hidden="true" />
+            <RouterLink class="name pn-source-title pn-cover" :to="toRun(r)">{{ r.title || r.runId }}</RouterLink>
+            <span class="when">{{ appLabel(r.app) }} · {{ formatWhen(r.startedAt ?? r.createdAt) }}</span>
+            <PIcon class="pn-chev" name="right" :size="16" />
+          </li>
+        </ul>
       </template>
-      <template #default="{ item: r }">
-        <tr
-          :class="['is-link', { wait: r.status === 'awaiting_human' }]"
-          @click="router.push({ name: 'run', params: { runId: r.runId } })"
-        >
-          <td data-label="Run" class="pn-cell-bare">
-            <div class="t">
-              <RouterLink :to="{ name: 'run', params: { runId: r.runId } }" @click.stop>{{ r.title || r.runId }}</RouterLink>
-              <span class="pn-mono pn-faint id">{{ r.runId }}</span>
-            </div>
-          </td>
-          <td data-label="Application" class="pn-cell-meta">{{ apps.all.find((a) => a.name === r.app)?.label ?? r.app }}</td>
-          <td data-label="State" class="pn-cell-bare">
-            <PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" />
-            <span v-if="runWords(r.status, r.error, r.stopReason).detail" class="pn-mono pn-faint reason">
-              {{ runWords(r.status, r.error, r.stopReason).detail }}
-            </span>
-            <span v-if="r.status === 'completed' && completedDetail(r.stopReason)" class="pn-faint reason">
-              {{ completedDetail(r.stopReason) }}
-            </span>
-          </td>
-          <td data-label="Tokens" :class="['r pn-mono pn-num pn-cell-meta', { 'pn-cell-empty': !formatTokens(num(r.usage.total_tokens)) }]">{{ formatTokens(num(r.usage.total_tokens)) || '–' }}<span class="pn-stack-only"> tokens</span></td>
-          <td data-label="Duration" :class="['r pn-mono pn-num pn-cell-meta', { 'pn-cell-empty': !formatDuration(num(r.usage.wall_seconds)) }]">{{ formatDuration(num(r.usage.wall_seconds)) || '–' }}</td>
-          <td data-label="Started" class="r pn-faint pn-cell-meta">{{ formatWhen(r.createdAt) }}</td>
-          <td class="r">
-            <PButton v-if="r.status === 'paused'" size="sm" icon="play" @click.stop="resume(r.runId)">Resume run</PButton>
-            <PButton
-              v-else-if="r.status === 'awaiting_human'"
-              size="sm"
-              :to="{ name: 'run', params: { runId: r.runId } }"
-              @click.stop
-            >
-              Answer turn
-            </PButton>
-          </td>
-        </tr>
+      <template v-if="waiting.length === 1" #primary>
+        <PButton variant="primary" icon-right="right" :to="toRun(waiting[0]!)">Answer turn</PButton>
       </template>
-    </PVirtualList>
-    <PButton v-if="runs.nextCursor" class="more" :loading="runs.status === 'loading'" @click="runs.loadMore()">Load older runs</PButton>
+    </PDecision>
+
+    <section v-if="atWork.length" class="block" aria-labelledby="work-h">
+      <h2 id="work-h" class="pn-eyebrow">At work now</h2>
+      <ul class="work">
+        <li v-for="r in atWork" :key="r.runId" class="job pn-open-row">
+          <RouterLink class="name pn-source-title pn-cover" :to="toRun(r)">{{ r.title || r.runId }}</RouterLink>
+          <PWorking
+            inline
+            :label="r.status === 'paused' ? 'Paused by you' : `${appLabel(r.app)} panel at work`"
+            :state="r.status === 'paused' ? 'queued' : 'working'"
+            :phase="typeof r.usage.turns === 'number' ? `${r.usage.turns} turns so far` : null"
+            :since="r.status === 'paused' ? null : (r.startedAt ?? r.createdAt)"
+          />
+          <PButton v-if="r.status === 'paused'" size="sm" icon="play" @click="resume(r.runId)">Resume run</PButton>
+          <PIcon v-else class="pn-chev" name="right" :size="16" />
+        </li>
+      </ul>
+    </section>
+
+    <PDecision v-else-if="!waiting.length && runs.status === 'ready' && !filtered" state="done" compact class="block" title="No run is at work">
+      Runs start when an application starts a deliberation. Every one so far is below.
+    </PDecision>
+
+    <section class="block" aria-labelledby="hist-h">
+      <h2 id="hist-h" class="pn-sr-only">Every run</h2>
+      <PTally :items="tally" label="Runs by state; pick one to show only those" class="tally" />
+      <p v-if="counts?.partial" class="pn-faint partial">Counts cover the newest {{ counts.total }} runs; older ones load below.</p>
+
+      <PEmpty v-if="runs.status === 'error'" title="Could not load runs" tone="bad">
+        {{ runs.error?.message }}
+        <template #actions><PButton size="sm" @click="apply">Retry</PButton></template>
+      </PEmpty>
+      <PSkeleton v-else-if="runs.status === 'loading' && !runs.items.length" :lines="6" />
+      <PEmpty v-else-if="!runs.items.length" :title="filtered ? 'No runs in this state' : 'No runs yet'">
+        <template v-if="filtered">Pick another state in the tally, or show all runs.</template>
+        <template v-else>Runs appear here once an application starts a deliberation.</template>
+        <template v-if="filtered" #actions><PButton size="sm" :to="{ query: {} }">Show all runs</PButton></template>
+      </PEmpty>
+      <ul v-else class="history">
+        <RunRow v-for="r in runs.items" :key="r.runId" :run="r" :app="appLabel(r.app)">
+          <PButton v-if="r.status === 'paused'" size="sm" icon="play" @click="resume(r.runId)">Resume run</PButton>
+          <PButton v-else-if="r.status === 'awaiting_human'" size="sm" :to="toRun(r)">Answer turn</PButton>
+        </RunRow>
+      </ul>
+      <PButton v-if="runs.nextCursor" class="more" :loading="runs.status === 'loading'" @click="runs.loadMore()">Load older runs</PButton>
+    </section>
   </PPage>
 </template>
 
 <style scoped>
-.waiting {
-  margin-bottom: var(--pn-space-4);
-  padding-block: var(--pn-space-2);
+.block + .block {
+  margin-top: var(--pn-rhythm);
 }
 
-.waiting p {
-  font-size: var(--pn-text-sm);
-}
-
-.waiting b {
-  color: var(--pn-text);
-}
-
-tr.wait td:first-child {
-  box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you);
-}
-
-.filters {
-  display: flex;
-  gap: var(--pn-space-2);
-  flex-wrap: wrap;
-  margin-bottom: var(--pn-space-4);
-}
-
-.filters .pn-input {
+.app {
   width: auto;
-  min-width: 160px;
-  min-height: 32px;
-  padding-block: 0;
-  font-size: var(--pn-text-sm);
+  min-width: 180px;
 }
 
-.t {
+.lead {
   display: flex;
   flex-direction: column;
-  max-width: 460px;
+  gap: 4px;
+  margin: 0;
 }
 
-.t {
-  gap: 2px;
-}
-
-.t a {
+.lead a {
   color: var(--pn-text);
-  font-weight: 550;
-  line-height: 1.35;
+  font-size: var(--pn-row-title);
+}
+
+.when {
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
+.lead-in {
+  margin: 0 0 var(--pn-space-2);
+}
+
+.asks,
+.work,
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: var(--pn-space-3);
+  padding: var(--pn-space-2) 0;
+  border-top: 1px solid var(--pn-ink-soft);
+}
+
+.ink {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pn-ink);
+}
+
+.name {
+  color: var(--pn-text);
+  font-size: var(--pn-row-title);
   overflow-wrap: anywhere;
 }
 
-.id {
+.name:hover {
+  text-decoration: none;
+}
+
+.job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 40%) auto;
+  align-items: center;
+  gap: var(--pn-space-2) var(--pn-gutter);
+  padding: var(--pn-row-y) 0;
+  border-bottom: 1px solid var(--pn-border);
+}
+
+.job:first-child {
+  border-top: 1px solid var(--pn-border-strong);
+}
+
+.tally {
+  margin-bottom: var(--pn-space-2);
+}
+
+.partial {
+  margin: 0 0 var(--pn-space-3);
   font-size: var(--pn-text-xs);
 }
 
-.reason {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--pn-text-xs);
-  max-width: 320px;
-}
-
-.r {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.pn-mono {
-  font-size: var(--pn-text-xs);
+.history {
+  margin-top: var(--pn-space-2);
 }
 
 .more {
-  margin-top: var(--pn-space-4);
+  margin-top: var(--pn-space-5);
 }
 
-@media (max-width: 600px) {
-  .filters .pn-input {
+@container shell-main (max-width: 700px) {
+  .job,
+  .ask {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ask .ink,
+  .ask .pn-chev {
+    display: none;
+  }
+
+  .job :deep(.pn-working) {
+    grid-column: 1 / -1;
+  }
+
+  .app {
     width: 100%;
-  }
-
-  .t,
-  .reason {
-    max-width: none;
-  }
-
-  .r {
-    text-align: left;
-    white-space: normal;
   }
 }
 </style>

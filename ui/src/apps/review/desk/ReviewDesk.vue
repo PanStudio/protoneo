@@ -37,6 +37,7 @@ const { analysis, error: analysisError } = usePaperAnalysis(sourceId)
 const compliance = computed(() => submission.value?.compliance ?? null)
 
 const who = computed(() => roster(props.run.participants))
+const models = computed(() => new Map(props.run.participants.map((p) => [p.participantId, p.model])))
 const titles = computed(() => new Map(props.run.criteria.map((c) => [c.criterionId, c.title])))
 const cruxes = computed(() => (sourceId.value ? openCruxes(props.run.ledger, props.run.snapshot, sourceId.value, (id) => titles.value.get(id) ?? id) : []))
 const settled = computed(() => (sourceId.value ? settledCruxes(props.run.ledger, sourceId.value) : []))
@@ -197,6 +198,7 @@ function openCitation(selection: CitationSelection): void {
       :analysis="analysis"
       :analysis-error="analysisError"
       :who="who"
+      :models="models"
       :focus-span-id="focusSpan"
       :run-id="job.runId"
       :tabs="tabs"

@@ -23,6 +23,8 @@ const props = defineProps<{
   analysis: PaperAnalysis | null
   analysisError: string | null
   who: Roster | null
+  /** The model behind each seat, so the passage panel can sign what a machine wrote. */
+  models?: ReadonlyMap<string, string | null>
   focusSpanId?: string | null
   /** The review's run: questions asked of the paper may also cite its record. */
   runId?: string | null
@@ -153,6 +155,7 @@ defineExpose({ showSpan, showTab })
           :spans="spans"
           :figure-url="store.figureUrl"
           :who="who"
+          :models="models"
           :actions="!!actions"
           :closed="!!closed"
           :composing="!!composing"

@@ -1,38 +1,45 @@
 <script setup lang="ts">
-// Settings › Appearance: theme (System, Light, Dark) and display size
-// (Compact, Default, Large) wired directly to --pn-scale via the theme store,
-// plus a live sample of the three authorship inks.
+// Settings › Appearance: theme, density and type size, each wired straight to
+// the theme store, each choice showing itself (a small desk in that theme, the
+// same rows at that density). Last, the three materials as they look now.
 import { useThemeStore, type DensityChoice, type SizeChoice, type ThemeChoice } from '../stores/theme'
-import POwn from '../ui/POwn.vue'
+import SettingsGroup from './SettingsGroup.vue'
+import SettingsHead from './SettingsHead.vue'
 
 const theme = useThemeStore()
 
 const themes: { id: ThemeChoice; label: string; detail: string }[] = [
-  { id: 'system', label: 'System', detail: 'Match this device preference.' },
-  { id: 'light', label: 'Light', detail: 'Warm paper on a stone desk, dark ink.' },
+  { id: 'system', label: 'System', detail: 'Follows this device, light by day and dark by night.' },
+  { id: 'light', label: 'Light', detail: 'Warm sheet on a stone desk, dark ink.' },
   { id: 'dark', label: 'Dark', detail: 'Lamp-lit charcoal with warm ink, never pure black.' },
 ]
 
-const densities: { id: DensityChoice; label: string; detail: string }[] = [
-  { id: 'comfortable', label: 'Comfortable', detail: 'Generous spacing for long reading and review sessions.' },
-  { id: 'compact', label: 'Compact', detail: 'Tighter row padding and control height for high-density queues.' },
+const densities: { id: DensityChoice; label: string; who: string; detail: string }[] = [
+  { id: 'comfortable', label: 'Roomy', who: 'For newcomers, and the default', detail: 'More air between rows and larger targets, so the desk is easy to read while you learn it.' },
+  { id: 'compact', label: 'Dense', who: 'For experts', detail: 'Tighter rows and shorter controls, so a long list fits on one screen.' },
 ]
 
 const sizes: { id: SizeChoice; label: string; scale: string; detail: string }[] = [
-  { id: 'compact', label: 'Compact', scale: '90%', detail: 'Denser controls and headings; smallest text stays at 13 px.' },
-  { id: 'default', label: 'Default', scale: '100%', detail: 'Balanced reading and workspace density.' },
-  { id: 'large', label: 'Large', scale: '115%', detail: 'Larger type and hit targets for wide panels.' },
+  { id: 'compact', label: 'Small', scale: '90%', detail: 'Smaller type and controls; the smallest text stays at 13 px.' },
+  { id: 'default', label: 'Default', scale: '100%', detail: 'The size the desk is drawn for.' },
+  { id: 'large', label: 'Large', scale: '115%', detail: 'Larger type and targets, for a far screen or tired eyes.' },
+]
+
+const sample = [
+  ['Sampling at the edge', 'Ready'],
+  ['Cache warmup study', 'Reading'],
+  ['Latency notes', 'Ready'],
 ]
 </script>
 
 <template>
-  <div class="appearance">
-    <section class="block" aria-labelledby="theme-h">
-      <div class="pn-section-head"><div class="stack">
-        <h2 id="theme-h">Theme</h2>
-        <p>Saved in this browser. PDF pages stay light in both themes so source marks remain legible; dark dims them slightly.</p>
-      </div></div>
-      <div class="choices" role="radiogroup" aria-labelledby="theme-h">
+  <section class="set-panel" aria-labelledby="set-appearance-h">
+    <SettingsHead section="appearance">
+      <template #meta><span>Saved in this browser only. Changes apply at once.</span></template>
+    </SettingsHead>
+
+    <SettingsGroup title="Theme" lede="PDF pages stay light in both themes so marks on the source stay legible; dark dims them a little.">
+      <div class="choices" role="radiogroup" aria-label="Theme">
         <label v-for="t in themes" :key="t.id" :class="['pn-choice', 'themed', { 'is-selected': theme.choice === t.id }]">
           <span class="swatch" aria-hidden="true">
             <span v-for="half in t.id === 'system' ? ['light', 'dark'] : [t.id]" :key="half" :class="['half', `is-${half}`]">
@@ -48,30 +55,27 @@ const sizes: { id: SizeChoice; label: string; scale: string; detail: string }[] 
           </span>
         </label>
       </div>
-    </section>
+    </SettingsGroup>
 
-    <section class="block" aria-labelledby="density-h">
-      <div class="pn-section-head"><div class="stack">
-        <h2 id="density-h">Density</h2>
-        <p>Adjusts spacing, table padding and control heights across lists and workspaces.</p>
-      </div></div>
-      <div class="choices two" role="radiogroup" aria-labelledby="density-h">
-        <label v-for="d in densities" :key="d.id" :class="['pn-choice', { 'is-selected': theme.density === d.id }]">
-          <input v-model="theme.density" type="radio" name="pn-density-choice" :value="d.id" />
-          <span class="col">
-            <b>{{ d.label }}</b>
-            <span class="pn-muted detail">{{ d.detail }}</span>
+    <SettingsGroup title="Density" lede="How much fits on a screen. Start roomy; switch to dense once the desk is familiar.">
+      <div class="choices two" role="radiogroup" aria-label="Density">
+        <label v-for="d in densities" :key="d.id" :class="['pn-choice', 'dense-choice', { 'is-selected': theme.density === d.id }]">
+          <ul :class="['mini', `is-${d.id}`]" aria-hidden="true">
+            <li v-for="[t, st] in sample" :key="t"><span>{{ t }}</span><span>{{ st }}</span></li>
+          </ul>
+          <span class="pick">
+            <input v-model="theme.density" type="radio" name="pn-density-choice" :value="d.id" />
+            <span class="col">
+              <span class="line"><b>{{ d.label }}</b><span class="pn-faint detail">{{ d.who }}</span></span>
+              <span class="pn-muted detail">{{ d.detail }}</span>
+            </span>
           </span>
         </label>
       </div>
-    </section>
+    </SettingsGroup>
 
-    <section class="block" aria-labelledby="size-h">
-      <div class="pn-section-head"><div class="stack">
-        <h2 id="size-h">Display size</h2>
-        <p>Scales interface type, spacing and controls across every screen.</p>
-      </div></div>
-      <div class="choices" role="radiogroup" aria-labelledby="size-h">
+    <SettingsGroup title="Type size" lede="Scales type, spacing and controls on every screen.">
+      <div class="choices" role="radiogroup" aria-label="Type size">
         <label v-for="s in sizes" :key="s.id" :class="['pn-choice', { 'is-selected': theme.size === s.id }]">
           <input v-model="theme.size" type="radio" name="pn-size-choice" :value="s.id" />
           <span class="col">
@@ -80,47 +84,28 @@ const sizes: { id: SizeChoice; label: string; scale: string; detail: string }[] 
           </span>
         </label>
       </div>
-    </section>
+    </SettingsGroup>
 
-    <section class="block" aria-labelledby="inks-h">
-      <div class="pn-section-head"><div class="stack">
-        <h2 id="inks-h">Three inks sample</h2>
-        <p>Every block on screen shows whether its words came from the source, the panel or you.</p>
-      </div></div>
-      <div class="samples">
-        <POwn by="source" label="Source" meta="p. 4 · s:018">
-          Sampling interval, rather than acquisition latency, determines whether short bursts are observed.
-        </POwn>
-        <POwn by="panel" label="Panel draft" meta="synthesizer">
-          <p class="pn-prose">The panel agrees on the latency bound and splits on whether a static cache accounts for the gain.</p>
-        </POwn>
-        <POwn by="you" label="Yours · confirmed">
-          <p class="pn-prose">You confirmed this section for export.</p>
-        </POwn>
+    <SettingsGroup title="The three materials" lede="Every block on the desk says where its words came from. This is how each looks with your choices.">
+      <div class="materials">
+        <blockquote class="mat pn-paper">
+          <span class="mat-label"><span class="pn-sign pn-sign--paper" aria-hidden="true" />Paper: the source</span>
+          Sampling interval, rather than acquisition latency, decides whether short bursts are seen.
+        </blockquote>
+        <div class="mat pn-pencil">
+          <span class="mat-label"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />Pencil: a machine’s draft</span>
+          The seats agree on the latency bound and split on whether a static cache explains the gain.
+        </div>
+        <div class="mat pn-yours">
+          <span class="mat-label"><span class="pn-sign pn-sign--ink" aria-hidden="true" />Ink: yours</span>
+          You kept the bound and asked for the cache question to be checked again.
+        </div>
       </div>
-    </section>
-  </div>
+    </SettingsGroup>
+  </section>
 </template>
 
 <style scoped>
-.appearance {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-6);
-}
-
-.block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-3);
-}
-
-.stack {
-  flex-direction: column;
-  align-items: flex-start !important;
-  gap: 2px !important;
-}
-
 /* A theme choice shows itself: a small desk, sheet and ink in that theme's own colors. */
 .themed {
   flex-direction: column;
@@ -238,14 +223,84 @@ const sizes: { id: SizeChoice; label: string; scale: string; detail: string }[] 
   font-size: var(--pn-text-xs);
 }
 
-.samples {
+/* A density shows itself: the same three rows at that density's spacing. */
+.dense-choice {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--pn-space-3);
+}
+
+.mini {
+  --row: 11px;
+  --fs: 12.5px;
   display: flex;
   flex-direction: column;
+  margin: 0;
+  padding: 2px 12px;
+  border-radius: var(--pn-radius);
+  background: var(--pn-bg);
+  box-shadow: 0 0 0 1px var(--pn-border);
+  list-style: none;
+  pointer-events: none;
+}
+
+.mini.is-compact {
+  --row: 5px;
+  --fs: 11.5px;
+}
+
+.mini li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: var(--row) 0;
+  border-bottom: 1px solid var(--pn-border);
+  font-size: var(--fs);
+}
+
+.mini li:last-child {
+  border-bottom: 0;
+}
+
+.mini span:last-child {
+  color: var(--pn-text-faint);
+}
+
+.materials {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--pn-space-4);
-  padding: var(--pn-space-5);
-  border: 1px solid var(--pn-border);
+}
+
+.mat {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-4);
+  font-size: var(--pn-text-sm);
+}
+
+.mat.pn-paper {
   border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
+  font-size: var(--pn-text-md);
+  line-height: 1.5;
+}
+
+.mat-label {
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  font-family: var(--pn-font);
+  font-size: var(--pn-text-xs);
+  font-weight: 550;
+  color: var(--pn-text-muted);
+}
+
+@container shell-main (max-width: 720px) {
+  .materials {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 720px) {

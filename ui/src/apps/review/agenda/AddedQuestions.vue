@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Questions the chair adds that the panel did not prepare.
+// Questions the chair adds that the panel did not prepare. They are yours, so
+// each one sits on your ground with the ink rule.
 import type { Participant } from '../../../kernel/run/adapters'
 import type { Roster } from '../../../kernel/run/display'
 import PButton from '../../../kernel/ui/PButton.vue'
@@ -28,7 +29,7 @@ function remove(key: number): void {
 <template>
   <div class="added">
     <ul v-if="questions.length">
-      <li v-for="q in questions" :key="q.key">
+      <li v-for="q in questions" :key="q.key" class="pn-yours">
         <input v-model="q.text" class="pn-input" type="text" :disabled="disabled" aria-label="Your question" placeholder="Your question" />
         <select v-model="q.to" class="pn-input" :disabled="disabled" aria-label="Who answers">
           <option value="">Whole panel</option>
@@ -63,15 +64,25 @@ li {
   display: flex;
   flex-wrap: wrap;
   gap: var(--pn-space-2);
+  padding: var(--pn-space-2) var(--pn-space-2) var(--pn-space-2) calc(var(--pn-edge) + var(--pn-space-3));
+}
+
+li::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--pn-edge);
+  border-radius: var(--pn-radius-md) 0 0 var(--pn-radius-md);
+  background: var(--pn-ink);
 }
 
 li input {
-  flex: 1 1 280px;
+  flex: 1 1 100%;
   min-width: 0;
 }
 
 li select {
-  flex: 0 1 180px;
+  flex: 1 1 160px;
   min-width: 0;
 }
 </style>

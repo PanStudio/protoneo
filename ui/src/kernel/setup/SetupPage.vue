@@ -1,28 +1,24 @@
 <script setup lang="ts">
-// First-run setup (/setup): a 640px vertical stepper with live checks for
-// Models, Seats, First program and Add documents (spec 08, section 8).
-// Uses zero domain vocabulary (rule 2) and discovers app routes from the
-// injected registry.
+// First-run setup (/setup): a guided path, not a wall of checks. The next
+// thing you must do leads as the one decision, with why. Below it the four
+// steps run down a numbered spine: what the machines checked in pencil, what
+// you do in ink. Done steps fold to one line; experts can open any step and
+// act on it out of order. Beside the path, a slip of where you stand.
+// Zero domain vocabulary (rule 2); app routes come from the injected registry.
 import { computed, onMounted, ref } from 'vue'
 import { useKernelServices } from '../services'
-import ProtoNeoMark from '../shell/ProtoNeoMark.vue'
 import { useRunsStore } from '../stores/runs'
 import { useSourcesStore } from '../stores/sources'
 import { useSystemStore } from '../stores/system'
 import PButton from '../ui/PButton.vue'
+import PDecision from '../ui/PDecision.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import PIcon from '../ui/PIcon.vue'
 import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
-import PStatus from '../ui/PStatus.vue'
-import {
-  deriveSetupSteps,
-  markSetupVisited,
-  readCompletedSteps,
-  writeCompletedSteps,
-  type SetupStep,
-  type SetupStepId,
-} from './setup'
+import PStepHead from '../ui/PStepHead.vue'
+import { guideFor, STEP_GUIDE } from './guide'
+import { deriveSetupSteps, markSetupVisited, readCompletedSteps, writeCompletedSteps, type SetupStep, type SetupStepId } from './setup'
 
 const { apps } = useKernelServices()
 const system = useSystemStore()
@@ -30,6 +26,7 @@ const sources = useSourcesStore()
 const runs = useRunsStore()
 
 const completed = ref<Set<SetupStepId>>(readCompletedSteps())
+const opened = ref<Set<SetupStepId>>(new Set())
 
 const steps = computed(() =>
   deriveSetupSteps({
@@ -45,9 +42,16 @@ const steps = computed(() =>
 )
 
 const doneCount = computed(() => steps.value.filter((s) => s.state === 'done').length)
-const allDone = computed(() => doneCount.value === steps.value.length)
 const nextStep = computed<SetupStep | null>(() => steps.value.find((s) => s.state !== 'done') ?? null)
+const lead = computed(() =>
+  nextStep.value ? guideFor(nextStep.value.id, nextStep.value.state, system.health?.gateway.state === 'unreachable') : null,
+)
+const gatewayLead = computed(() => !!nextStep.value && lead.value !== STEP_GUIDE[nextStep.value.id])
 const checking = computed(() => system.status === 'loading')
+const loaded = computed(() => system.status === 'ready' || !!system.health)
+
+// Program and documents can be marked done by hand; models and seats are checked live.
+const manual = (id: SetupStepId) => !STEP_GUIDE[id].checked
 
 function toggleManual(id: SetupStepId): void {
   const next = new Set(completed.value)
@@ -56,11 +60,40 @@ function toggleManual(id: SetupStepId): void {
   writeCompletedSteps(next)
 }
 
-function stepStatus(step: SetupStep): { status: string; label: string } {
-  if (step.state === 'done') return { status: 'ready', label: 'Ready' }
-  if (step.state === 'attention') return { status: 'failed', label: 'Needs attention' }
-  return { status: 'pending', label: 'Pending' }
+function toggleOpen(id: SetupStepId): void {
+  const next = new Set(opened.value)
+  if (!next.delete(id)) next.add(id)
+  opened.value = next
 }
+
+function stateWords(step: SetupStep): string {
+  if (step.state === 'done') return 'Done'
+  if (step.state === 'attention') return 'Needs attention'
+  return step.id === nextStep.value?.id ? 'Next' : 'Later'
+}
+
+function headOf(s: SetupStep) {
+  return {
+    title: STEP_GUIDE[s.id].instruction,
+    step: s.number,
+    of: steps.value.length,
+    owner: s.state === 'done' && STEP_GUIDE[s.id].checked ? ('machine' as const) : ('human' as const),
+    status: stateWords(s),
+  }
+}
+
+const stand = computed(() => {
+  const g = system.health?.gateway.state ?? 'unknown'
+  const live = system.subscriptions.filter((s) => !s.legacy)
+  return [
+    { k: 'Gateway', v: g === 'ok' ? 'Answers' : g === 'unreachable' ? 'Not answering' : g === 'degraded' ? 'Degraded' : 'Not reported' },
+    { k: 'Lineup', v: system.lineup ? `${system.lineup.name}, ${system.lineup.roles.length} seats` : 'None in use' },
+    { k: 'Sign-ins', v: `${live.filter((s) => s.loggedIn).length} of ${live.length}` },
+    { k: 'Models', v: `${system.catalog.length} known` },
+    { k: 'Sources', v: `${sources.items.length}` },
+    { k: 'Runs', v: `${runs.items.length}` },
+  ]
+})
 
 function reload(): void {
   void system.load()
@@ -77,279 +110,208 @@ onMounted(() => {
 </script>
 
 <template>
-  <PPage wide>
-    <div class="setup">
-      <header class="hero">
-        <ProtoNeoMark class="mark" />
-        <p class="pn-label">First run</p>
-        <h1>Set up ProtoNeo</h1>
-        <p class="lead">
-          Check your model routes and panel seats, pick a program, and add your first documents. Everything stays under
-          <code class="pn-mono">$PROTONEO_HOME</code> on this machine.
-        </p>
-        <div class="progress" role="img" :aria-label="`${doneCount} of ${steps.length} steps ready`">
-          <span class="ticks" aria-hidden="true">
-            <span v-for="step in steps" :key="step.id" :class="['tick', `is-${step.state}`]" />
-          </span>
-          <span class="tally"><b class="pn-num">{{ doneCount }}</b> of {{ steps.length }} ready</span>
-        </div>
-        <div class="hero-actions">
-          <PButton v-if="allDone" variant="primary" size="lg" to="/">Open home</PButton>
-          <PButton v-else-if="nextStep" variant="primary" size="lg" :to="nextStep.actionTo">{{ nextStep.actionLabel }}</PButton>
-          <PButton icon="refresh" size="lg" :loading="checking" @click="reload">Check again</PButton>
-        </div>
-      </header>
+  <PPage title="Set up ProtoNeo" class="setup">
+    <template #meta><span><span class="pn-num">{{ doneCount }} of {{ steps.length }}</span> steps done</span></template>
+    <template #lede>
+      Four steps from a fresh install to your first run. The machines check what they can and say so; the rest is yours.
+      Set up already? Open any step below, or <RouterLink to="/">go home</RouterLink>.
+    </template>
+    <template #actions>
+      <PButton v-if="!gatewayLead" icon="refresh" :loading="checking" @click="reload">Check again</PButton>
+    </template>
 
-      <div class="steps">
-        <PEmpty v-if="system.status === 'error'" title="Could not read system status" tone="bad">
-          {{ system.error?.message }}
-          <template #actions><PButton size="sm" variant="primary" @click="reload">Retry check</PButton></template>
-        </PEmpty>
-        <PSkeleton v-else-if="system.status === 'loading' && !system.health" :lines="6" />
+    <PEmpty v-if="system.status === 'error'" title="Could not ask the machines how they stand" tone="bad">
+      The server did not answer: {{ system.error?.message }}
+      <template #actions><PButton size="sm" variant="primary" icon="refresh" @click="reload">Try again</PButton></template>
+    </PEmpty>
+    <PSkeleton v-else-if="!loaded" :lines="8" />
+    <div v-else class="pn-flow">
+      <div class="path">
+        <PDecision
+          v-if="nextStep && lead"
+          :title="lead.instruction"
+          state="waiting"
+          :step="`Step ${nextStep.number} of ${steps.length}`"
+        >
+          <p>{{ lead.why }}</p>
+          <p :class="['seen', { warn: nextStep.state === 'attention' }]">
+            <span class="pn-sign pn-sign--pencil" aria-hidden="true" />{{ nextStep.summary }}
+          </p>
+          <template #secondary>
+            <PButton v-if="manual(nextStep.id)" variant="ghost" @click="toggleManual(nextStep.id)">I did this already</PButton>
+            <PButton v-else-if="gatewayLead" variant="ghost" to="/settings">See every check</PButton>
+          </template>
+          <template #primary>
+            <PButton v-if="gatewayLead" variant="primary" icon="refresh" :loading="checking" @click="reload">
+              Check again
+            </PButton>
+            <PButton v-else variant="primary" :to="nextStep.actionTo">{{ nextStep.actionLabel }}</PButton>
+          </template>
+        </PDecision>
+        <PDecision v-else title="You are set up" state="done" :step="`${steps.length} of ${steps.length} steps done`">
+          <p>The machines answer, the seats are filled, and work has started. Settings keeps the details.</p>
+          <template #primary><PButton variant="primary" to="/">Open home</PButton></template>
+        </PDecision>
 
-        <ol v-else class="stepper" aria-label="Setup steps">
-          <li
-            v-for="step in steps"
-            :key="step.id"
-            :class="['step', 'pn-card', `is-${step.state}`, { 'is-next': nextStep?.id === step.id }]"
-          >
-            <span class="num pn-mono" aria-hidden="true">
-              <PIcon v-if="step.state === 'done'" name="check" :size="15" />
-              <template v-else>{{ step.number }}</template>
+        <ol class="pn-steps" aria-label="Setup steps">
+          <li v-for="s in steps" :key="s.id" :class="['pn-step', `is-${s.state}`, { folded: s.state === 'done' && !opened.has(s.id) }]">
+            <span class="pn-step-n" aria-hidden="true">
+              <PIcon v-if="s.state === 'done'" name="check" :size="15" />
+              <template v-else>{{ s.number }}</template>
             </span>
-            <div class="content">
-              <div class="step-head">
-                <h2>{{ step.title }}</h2>
-                <PStatus v-bind="stepStatus(step)" />
-              </div>
-              <p class="summary">{{ step.summary }}</p>
-              <p v-if="step.detail" class="pn-muted detail">{{ step.detail }}</p>
-              <div class="step-actions">
-                <PButton size="sm" :to="step.actionTo">{{ step.actionLabel }}</PButton>
-                <RouterLink v-if="step.secondaryTo && step.secondaryLabel" :to="step.secondaryTo" class="sec-link">
-                  {{ step.secondaryLabel }}
-                </RouterLink>
-                <button
-                  v-if="(step.id === 'program' && !runs.items.length) || (step.id === 'documents' && !sources.items.length)"
-                  type="button"
-                  class="mark-btn"
-                  @click="toggleManual(step.id)"
-                >
-                  {{ completed.has(step.id) ? 'Mark incomplete' : 'Mark complete' }}
-                </button>
-              </div>
+
+            <div v-if="s.state === 'done' && !opened.has(s.id)" class="done-line">
+              <span class="pn-sr-only">Step {{ s.number }}, done:</span>
+              <b>{{ s.title }}</b>
+              <span class="pn-muted sum">{{ s.summary }}</span>
+              <button type="button" class="open" :aria-expanded="false" @click="toggleOpen(s.id)">Show</button>
             </div>
+            <template v-else>
+              <PStepHead v-if="s.id === nextStep?.id" v-bind="headOf(s)" />
+              <PStepHead v-else v-bind="headOf(s)">{{ STEP_GUIDE[s.id].why }}</PStepHead>
+              <p class="seen">
+                <span class="pn-sign pn-sign--pencil" aria-hidden="true" />
+                <span><span class="who">{{ STEP_GUIDE[s.id].checked ? 'The machines checked:' : 'So far:' }}</span> {{ s.summary }}</span>
+              </p>
+              <p v-if="s.detail" class="detail">{{ s.detail }}</p>
+              <p v-if="s.id === nextStep?.id" class="here">The next thing to do, above.</p>
+              <div v-else class="acts">
+                <PButton size="sm" :to="s.actionTo">{{ s.actionLabel }}</PButton>
+                <PButton v-if="s.secondaryLabel && s.secondaryTo" size="sm" variant="ghost" :to="s.secondaryTo">{{ s.secondaryLabel }}</PButton>
+                <PButton v-if="manual(s.id) && (s.state !== 'done' || completed.has(s.id))" size="sm" variant="ghost" @click="toggleManual(s.id)">
+                  {{ completed.has(s.id) ? 'Mark as not done' : 'I did this already' }}
+                </PButton>
+                <button v-if="s.state === 'done'" type="button" class="open" :aria-expanded="true" @click="toggleOpen(s.id)">Fold</button>
+              </div>
+            </template>
           </li>
         </ol>
       </div>
+
+      <aside class="pn-slip" aria-labelledby="stand-h">
+        <div class="body">
+          <p id="stand-h" class="pn-eyebrow">Where you stand</p>
+          <dl>
+            <template v-for="row in stand" :key="row.k">
+              <dt>{{ row.k }}</dt>
+              <dd class="pn-num">{{ row.v }}</dd>
+            </template>
+          </dl>
+          <p class="pn-faint note">Everything stays under <code class="pn-mono">$PROTONEO_HOME</code> on this machine.</p>
+          <RouterLink to="/settings" class="more">All readiness checks</RouterLink>
+        </div>
+      </aside>
     </div>
   </PPage>
 </template>
 
 <style scoped>
-/* Onboarding as a spread: what this is and how far along on the left page, the
-   four steps as cards on the right. */
 .setup {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  --pn-page-max: calc(1120px + 2 * var(--pn-page-pad));
+}
+
+.path {
+  display: flex;
+  flex-direction: column;
   gap: var(--pn-space-7);
-  align-items: start;
-  max-width: 1120px;
-  margin-inline: auto;
-  padding-block: var(--pn-space-6);
-}
-
-.hero {
-  position: sticky;
-  top: calc(var(--pn-above, 0px) + var(--pn-space-6));
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-4);
-}
-
-.mark {
-  --pn-mark-size: 48px;
-  margin-bottom: var(--pn-space-2);
-}
-
-h1 {
-  font-size: var(--pn-text-3xl);
-  line-height: 1;
-  letter-spacing: -0.03em;
-}
-
-.lead {
-  font-size: var(--pn-text-md);
-  line-height: 1.55;
-  color: var(--pn-text-muted);
-}
-
-.progress {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-2);
-  margin-top: var(--pn-space-2);
-}
-
-.ticks {
-  display: flex;
-  gap: 4px;
-  max-width: 280px;
-}
-
-.tick {
-  flex: 1;
-  height: 6px;
-  border-radius: 2px;
-  background: var(--pn-border);
-}
-
-.tick.is-done {
-  background: var(--pn-text);
-}
-
-.tick.is-attention {
-  background: var(--pn-danger);
-}
-
-.tally {
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-muted);
-}
-
-.tally b {
-  color: var(--pn-text);
-  font-weight: 600;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-2);
-  margin-top: var(--pn-space-2);
-}
-
-.stepper {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-3);
-}
-
-.step {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: var(--pn-space-4);
-  padding: var(--pn-space-5);
-  transition:
-    border-color var(--pn-dur-2) var(--pn-ease),
-    box-shadow var(--pn-dur-2) var(--pn-ease);
-}
-
-.step.is-next {
-  border-color: var(--pn-text);
-  box-shadow: var(--pn-shadow-sheet);
-}
-
-.num {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--pn-border-control);
-  border-radius: 50%;
-  background: var(--pn-bg);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--pn-text-muted);
-}
-
-.is-done .num {
-  background: var(--pn-text);
-  border-color: var(--pn-text);
-  color: var(--pn-on-strong);
-}
-
-.is-next .num {
-  border-color: var(--pn-text);
-  color: var(--pn-text);
-}
-
-.is-attention .num {
-  border-color: var(--pn-danger);
-  background: var(--pn-danger-soft);
-  color: var(--pn-danger);
-}
-
-.content {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   min-width: 0;
 }
 
-.step-head {
+.seen {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--pn-space-2);
-  min-height: 32px;
+  align-items: baseline;
+  gap: var(--pn-space-3);
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
 }
 
-h2 {
-  font-size: var(--pn-text-lg);
+.seen.warn {
+  color: var(--pn-warn);
 }
 
-.summary {
-  font-size: var(--pn-text-md);
-  color: var(--pn-text);
+.here {
+  color: var(--pn-ink);
+  font-size: var(--pn-text-sm);
+  font-weight: 600;
+}
+
+.seen .who {
+  color: var(--pn-text-faint);
 }
 
 .detail {
+  max-width: 68ch;
+  margin-left: calc(var(--pn-sign) + var(--pn-space-3));
+  color: var(--pn-text-faint);
   font-size: var(--pn-text-sm);
-  line-height: 1.5;
 }
 
-.step-actions {
+.acts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--pn-space-3);
-  margin-top: var(--pn-space-2);
+  gap: var(--pn-space-2);
 }
 
-.sec-link {
+.pn-step.is-done .pn-step-n {
+  border-color: var(--pn-border-strong);
+  color: var(--pn-ok);
+}
+
+.pn-step.is-attention .pn-step-n {
+  border-color: var(--pn-warn);
+  color: var(--pn-warn);
+}
+
+/* A done step folds to one line on the spine. */
+.pn-step.folded {
+  padding-bottom: var(--pn-space-5);
+}
+
+.done-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--pn-space-3);
+  min-height: 32px;
+  padding-top: 6px;
   font-size: var(--pn-text-sm);
 }
 
-.mark-btn {
-  border: 0;
+.done-line b {
+  font-weight: 600;
+}
+
+.sum {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.open {
   padding: 0;
+  border: 0;
   background: none;
-  color: var(--pn-text-faint);
-  font: 400 var(--pn-text-xs) var(--pn-font);
+  color: var(--pn-accent);
+  font: inherit;
+  font-size: var(--pn-text-sm);
   cursor: pointer;
+}
+
+.open:hover {
   text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
-.mark-btn:hover {
-  color: var(--pn-text);
+.note {
+  font-size: var(--pn-text-sm);
 }
 
-@media (max-width: 1000px) {
-  .setup {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pn-space-6);
-    padding-block: var(--pn-space-3);
-  }
+.more {
+  font-size: var(--pn-text-sm);
+}
 
-  .hero {
-    position: static;
+@media (max-width: 600px) {
+  .done-line {
+    padding-top: 0;
   }
 }
 </style>

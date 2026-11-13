@@ -1,18 +1,22 @@
 <script setup lang="ts">
 // The synthesizer's note as prose: each agreement, split and plan item is a
 // sentence with one chip for the events behind it, not a list of event ids.
+// It is the panel's word, so it reads in pencil: a hatched rule under each head.
+// `only` picks the groups when the splits are drawn elsewhere; the groups sit
+// side by side when there is room.
 import { computed } from 'vue'
 import EventRef from './EventRef.vue'
 import { refLabel, type Synthesis } from './synthesis'
 
-const props = withDefaults(defineProps<{ synthesis: Synthesis; compact?: boolean }>(), { compact: false })
+type Group = 'agree' | 'split' | 'plan'
+const props = withDefaults(defineProps<{ synthesis: Synthesis; compact?: boolean; only?: readonly Group[] | null }>(), { compact: false, only: null })
 
 const groups = computed(() =>
   [
     { key: 'agree', title: 'Where the panel agrees', items: props.synthesis.agreements },
     { key: 'split', title: 'Where it splits', items: props.synthesis.splits },
     { key: 'plan', title: 'What it would change', items: props.synthesis.plan },
-  ].filter((g) => g.items.length),
+  ].filter((g) => g.items.length && (!props.only || props.only.includes(g.key as Group))),
 )
 </script>
 
@@ -34,23 +38,40 @@ const groups = computed(() =>
 
 <style scoped>
 .synth {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-4);
-  gap: var(--pn-space-5);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+  gap: var(--pn-space-5) var(--pn-space-6);
   font-size: var(--pn-text-sm);
   line-height: 1.55;
 }
 
 .synth.compact {
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--pn-space-2);
 }
 
+.group {
+  min-width: 0;
+}
+
 .group h4 {
-  margin: 0 0 var(--pn-space-2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 var(--pn-space-3);
   padding-bottom: var(--pn-space-2);
-  border-bottom: 1px solid var(--pn-border);
   color: var(--pn-text-muted);
+  background: linear-gradient(var(--pn-pencil-line), var(--pn-pencil-line)) bottom / 100% 1px no-repeat;
+}
+
+.group h4::before {
+  content: '';
+  width: var(--pn-sign);
+  height: var(--pn-sign);
+  border-radius: 1.5px;
+  background: var(--pn-hatch-fine);
+  box-shadow: inset 0 0 0 1px var(--pn-graphite);
 }
 
 ol {

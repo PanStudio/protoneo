@@ -1,13 +1,17 @@
 <script setup lang="ts">
-// The chair's decision at the gate: what the panel prepared, which of it the debate
-// argues, and what the debate can still answer. Sending or skipping passes the gate.
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+// The chair's checkpoint at the gate (spec 09): the gate leads with your two
+// moves, the panel's proposals lie in pencil until you pick them, and your own
+// questions are in ink. Sending or skipping passes the gate. On a wide page the
+// gate and your questions stay beside the proposals; on a phone the gate rides
+// the bottom of the screen while you pick.
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import { roster } from '../../../kernel/run/display'
 import { useKernelServices } from '../../../kernel/services'
 import type { RunStore } from '../../../kernel/stores/run'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import PGate from '../../../kernel/ui/PGate.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import type { Job } from '../api'
 import { chairOpenItems, chairSeat, panelSeats } from '../chair/model'
@@ -104,10 +108,18 @@ async function pass(how: 'send' | 'skip'): Promise<void> {
     sending.value = null
   }
 }
+// The gate's reasons sit in the gate on a wide page and above the picks on a
+// phone, where the gate rides the bottom of the screen; they render once.
+const phone = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 900px)') : null
+const narrow = ref(phone?.matches ?? false)
+const onPhone = (e: MediaQueryListEvent) => (narrow.value = e.matches)
+phone?.addEventListener('change', onPhone)
+onBeforeUnmount(() => phone?.removeEventListener('change', onPhone))
+const INTRO = 'The panel has finished its independent assessments. Pick what the debate argues; everything else stays in the record.'
 </script>
 
 <template>
-  <div class="agenda">
+  <div :class="['agenda', { open: view?.gate_open }]">
     <PEmpty v-if="loadFailure" title="Could not load your agenda" tone="bad" icon="alert">
       {{ loadFailure }}
       <template #actions><PButton @click="load">Try again</PButton></template>
@@ -122,13 +134,11 @@ async function pass(how: 'send' | 'skip'): Promise<void> {
       <template #actions><PButton @click="emit('done')">See the panel</PButton></template>
     </PEmpty>
     <template v-else-if="!view.gate_open">
-      <header class="yours">
-        <span class="pn-label">Your decision</span>
-        <h2>The agenda you set</h2>
-        <p>{{ sent.length ? `You sent ${sent.length} of ${view.items.length} items to the debate.` : 'You skipped the debate.' }} The rest stayed in the record.</p>
-      </header>
-      <section v-if="sent.length" aria-label="Sent to the debate">
-        <h3>Sent to the debate<span class="n">{{ sent.length }}</span></h3>
+      <PGate state="approved" title="The agenda you set" step="Before the debate">
+        {{ sent.length ? `You sent ${sent.length} of ${view.items.length} items to the debate.` : 'You skipped the debate.' }} The rest stayed in the record.
+      </PGate>
+      <section v-if="sent.length" aria-labelledby="sent-h">
+        <h3 id="sent-h"><span class="pn-sign pn-sign--ink" aria-hidden="true" />Sent to the debate<span class="n">{{ sent.length }}</span></h3>
         <ul class="items">
           <AgendaRow v-for="item in sent" :key="item.item_id" :item="item" picked settled disabled :people="people" :scores="item.kind === 'contested' ? contestedScores(item, people.ids, run.snapshot, run.criteria) : null" />
         </ul>
@@ -141,81 +151,157 @@ async function pass(how: 'send' | 'skip'): Promise<void> {
       </details>
     </template>
     <template v-else>
-      <header class="yours">
-        <span class="pn-label">Waiting for you</span>
-        <h2>Your agenda</h2>
-        <p>The panel has finished its independent assessments. Pick what the debate argues. Everything else stays in the record.</p>
-      </header>
-
-      <section v-for="g in groups" :key="g.kind" :aria-label="g.label">
-        <h3>{{ g.label }}<span class="n">{{ g.items.length }}</span></h3>
-        <ul class="items">
-          <AgendaRow
-            v-for="item in g.items"
-            :key="item.item_id"
-            v-model:note="notes[item.item_id]"
-            :item="item"
-            :picked="picks.has(item.item_id)"
-            :people="people"
-            :scores="item.kind === 'contested' ? contestedScores(item, people.ids, run.snapshot, run.criteria) : null"
-            :disabled="!!sending"
-            @toggle="toggle(item.item_id, $event)"
-          />
-        </ul>
-      </section>
-      <p v-if="!groups.length" class="plain">The panel found nothing to put in front of you. You can add a question of your own or skip the debate.</p>
-
-      <section aria-label="Your own questions">
-        <h3>Your own questions</h3>
-        <AddedQuestions v-model="added" :seats="seats" :people="people" :disabled="!!sending" />
-      </section>
-
-      <footer role="group" aria-label="Decide">
-        <div class="lines">
-          <p>{{ boundLine }}</p>
-          <p v-if="earlierLine" class="muted">{{ earlierLine }}</p>
+      <div class="decide">
+        <PGate class="gate" title="Approve the agenda" step="Before the debate">
+          <template v-if="!narrow">
+            <p>{{ INTRO }}</p>
+            <p class="muted">{{ boundLine }}</p>
+            <p v-if="earlierLine" class="muted">{{ earlierLine }}</p>
+          </template>
           <p v-if="canAnswer && !count" class="muted">Pick an item to send, or skip the debate.</p>
           <p v-if="failure" class="bad" role="alert">{{ failure }}</p>
-        </div>
-        <div class="actions">
-          <PButton variant="ghost" :disabled="!!sending" :loading="sending === 'skip'" @click="pass('skip')">Skip the debate</PButton>
-          <PButton variant="primary" icon-right="right" :disabled="!!sending || !count || !canAnswer" :loading="sending === 'send'" @click="pass('send')">{{ count ? `Send ${count} to the panel` : 'Send to the panel' }}</PButton>
-        </div>
-      </footer>
+          <template #actions>
+            <PButton variant="ghost" :disabled="!!sending" :loading="sending === 'skip'" @click="pass('skip')">Skip the debate</PButton>
+            <PButton variant="primary" icon-right="right" :disabled="!!sending || !count || !canAnswer" :loading="sending === 'send'" @click="pass('send')">{{ count ? `Send ${count} to the panel` : 'Send to the panel' }}</PButton>
+          </template>
+        </PGate>
+
+        <section class="own" aria-labelledby="own-h">
+          <h3 id="own-h"><span class="pn-sign pn-sign--ink" aria-hidden="true" />Your own questions<span v-if="addedOut.length" class="n">{{ addedOut.length }}</span></h3>
+          <p class="muted small">Questions the panel did not prepare. They go to the debate with what you pick.</p>
+          <AddedQuestions v-model="added" :seats="seats" :people="people" :disabled="!!sending" />
+        </section>
+      </div>
+
+      <div v-if="narrow" class="brief">
+        <p>{{ INTRO }}</p>
+        <p class="muted">{{ boundLine }}</p>
+        <p v-if="earlierLine" class="muted">{{ earlierLine }}</p>
+      </div>
+
+      <div class="proposals">
+        <p class="tally"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />{{ view.items.length }} proposed by the panel · <b>{{ picks.size }} on your agenda</b></p>
+        <section v-for="g in groups" :key="g.kind" :aria-labelledby="`g-${g.kind}`">
+          <h3 :id="`g-${g.kind}`">{{ g.label }}<span class="n">{{ g.items.length }}</span></h3>
+          <ul class="items">
+            <AgendaRow
+              v-for="item in g.items"
+              :key="item.item_id"
+              v-model:note="notes[item.item_id]"
+              :item="item"
+              :picked="picks.has(item.item_id)"
+              :people="people"
+              :scores="item.kind === 'contested' ? contestedScores(item, people.ids, run.snapshot, run.criteria) : null"
+              :disabled="!!sending"
+              @toggle="toggle(item.item_id, $event)"
+            />
+          </ul>
+        </section>
+        <p v-if="!groups.length" class="plain">The panel found nothing to put in front of you. You can add a question of your own or skip the debate.</p>
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-/* Long enough to read in one pass on a wide panel without sprawling across it. */
+/* Settled, the agenda reads as one column. Open, it is a desk: the panel's
+   proposals on the left, your gate and your questions on the right. */
 .agenda {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-5);
   max-width: 920px;
   margin-inline: auto;
+  container-type: inline-size;
 }
 
-header {
+.agenda.open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  align-items: start;
+  gap: var(--pn-space-6);
+  max-width: 1280px;
+}
+
+.decide {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: calc(var(--pn-above, 0px) + var(--pn-space-4));
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-1);
+  gap: var(--pn-space-5);
+  min-width: 0;
+  container-type: inline-size;
 }
 
-h2 {
-  font-size: var(--pn-text-xl);
-  font-weight: 600;
-  letter-spacing: -0.024em;
-  line-height: 1.15;
+.proposals {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-5);
+  min-width: 0;
 }
 
-/* The gate is the human's: a solid ink rule, not the panel's hatch. */
-header.yours {
-  padding-left: calc(var(--pn-rule-own) + var(--pn-space-4));
-  box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you);
+/* A phone: the proposals first, your questions after, and the gate riding the
+   bottom of the screen the whole way down, as the decision always in reach. */
+@media (max-width: 900px) {
+  .agenda.open {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .decide {
+    display: contents;
+    container-type: normal;
+  }
+
+
+  .gate {
+    order: 3;
+    position: sticky;
+    bottom: var(--pn-space-2);
+    z-index: 3;
+    box-shadow:
+      inset 0 0 0 1.5px var(--pn-ink),
+      var(--pn-shadow-float);
+  }
+
+  .own {
+    order: 2;
+  }
+
+  .proposals {
+    order: 1;
+  }
 }
 
-header p,
+.brief {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--pn-text-sm);
+}
+
+.gate p + p {
+  margin-top: 4px;
+}
+
+.tally {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
+.tally b {
+  color: var(--pn-ink);
+  font-weight: 650;
+}
+
 .plain {
   max-width: 68ch;
   color: var(--pn-text-muted);
@@ -225,11 +311,12 @@ section {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-3);
+  min-width: 0;
 }
 
 h3 {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--pn-space-2);
   padding-bottom: var(--pn-space-2);
   border-bottom: 1px solid var(--pn-border-strong);
@@ -254,6 +341,21 @@ h3 {
   list-style: none;
 }
 
+.muted {
+  color: var(--pn-text-muted);
+}
+
+.small {
+  margin: calc(-1 * var(--pn-space-1)) 0 0;
+  font-size: var(--pn-text-sm);
+  line-height: 1.45;
+}
+
+.bad {
+  color: var(--pn-danger);
+  overflow-wrap: anywhere;
+}
+
 .kept summary {
   display: inline-flex;
   align-items: center;
@@ -274,59 +376,5 @@ h3 {
 
 .kept[open] summary {
   margin-bottom: var(--pn-space-3);
-}
-
-/* The decision stays in reach however long the agenda runs: a bar lifted off the sheet. */
-footer {
-  position: sticky;
-  bottom: var(--pn-space-3);
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--pn-space-2) var(--pn-space-4);
-  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-3) var(--pn-space-4);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface-raised);
-  box-shadow: var(--pn-shadow-float);
-}
-
-.lines {
-  display: flex;
-  flex: 1 1 320px;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  font-size: var(--pn-text-sm);
-}
-
-.muted {
-  color: var(--pn-text-muted);
-}
-
-.bad {
-  color: var(--pn-danger);
-  overflow-wrap: anywhere;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pn-space-2);
-}
-
-/* A phone keeps its height for the agenda: the buttons share one row. */
-@media (max-width: 700px) {
-  footer {
-    bottom: var(--pn-space-2);
-    padding: var(--pn-space-2) var(--pn-space-3);
-  }
-
-  .actions {
-    flex: 1 1 100%;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-  }
 }
 </style>

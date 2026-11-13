@@ -24,49 +24,75 @@ function remove(i: number): void {
 </script>
 
 <template>
-  <fieldset class="opts pn-card" :disabled="disabled">
+  <fieldset class="opts" :disabled="disabled">
     <legend class="pn-sr-only">Options</legend>
-    <div v-for="(o, i) in options" :key="i" class="row">
-      <label class="id">
-        <span class="sr">Option {{ i + 1 }} ID</span>
-        <input class="pn-input pn-mono" :value="o.optionId" :aria-invalid="!!check.rows[i]" placeholder="ID" @input="set(i, 'optionId', ($event.target as HTMLInputElement).value)" />
-      </label>
-      <label class="label">
-        <span class="sr">Option {{ i + 1 }} label</span>
-        <input class="pn-input" :value="o.label" placeholder="What the option is, as the record names it" @input="set(i, 'label', ($event.target as HTMLInputElement).value)" />
-      </label>
-      <PButton size="sm" variant="ghost" :disabled="options.length <= 2" :label="`Remove option ${i + 1}`" icon="close" @click="remove(i)" />
-      <p v-if="check.rows[i]" class="pn-error err" role="alert">{{ check.rows[i] }}</p>
+    <div class="cols" aria-hidden="true">
+      <span>ID</span>
+      <span>What the option is, as the record names it</span>
     </div>
+    <ol class="rows">
+      <li v-for="(o, i) in options" :key="i" :class="['row', { bad: !!check.rows[i] }]">
+        <label class="id">
+          <span class="pn-sr-only">Option {{ i + 1 }} ID</span>
+          <input class="pn-input pn-mono" :value="o.optionId" :aria-invalid="!!check.rows[i]" placeholder="ID" @input="set(i, 'optionId', ($event.target as HTMLInputElement).value)" />
+        </label>
+        <label class="label">
+          <span class="pn-sr-only">Option {{ i + 1 }} label</span>
+          <input class="pn-input" :value="o.label" placeholder="For example: Keep the current JSON files" @input="set(i, 'label', ($event.target as HTMLInputElement).value)" />
+        </label>
+        <PButton size="sm" variant="ghost" :disabled="options.length <= 2" :label="`Remove option ${i + 1}`" icon="close" @click="remove(i)" />
+        <p v-if="check.rows[i]" class="pn-error err" role="alert">{{ check.rows[i] }}</p>
+      </li>
+    </ol>
     <div class="foot">
       <PButton size="sm" icon="plus" :disabled="options.length >= 12" @click="add">Add option</PButton>
       <span v-if="check.overall" class="pn-error">{{ check.overall }}</span>
-      <span v-else class="pn-faint">Each option gets its own advocate. The panel votes on the IDs.</span>
+      <span v-else class="pn-faint">Each option gets its own advocate on the panel. The panel votes on the IDs.</span>
     </div>
   </fieldset>
 </template>
 
 <style scoped>
+/* Options as a ruled list: a short ID the panel votes on, then the record's own name for it. */
 .opts {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: var(--pn-space-3) var(--pn-space-4);
+  gap: var(--pn-space-3);
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-legend {
-  font-size: 13px;
-  font-weight: 600;
-  padding: 0 4px;
+.cols,
+.row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) 32px;
+  gap: var(--pn-space-3);
+  align-items: center;
+}
+
+.cols {
+  padding-bottom: var(--pn-space-2);
+  border-bottom: 1px solid var(--pn-border-strong);
+  font-size: var(--pn-label-size);
+  color: var(--pn-text-faint);
+}
+
+.rows {
+  margin: calc(-1 * var(--pn-space-3)) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .row {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) auto;
-  gap: var(--pn-space-2);
-  align-items: center;
+  padding: var(--pn-space-2) 0;
+  border-bottom: 1px solid var(--pn-border);
+}
+
+.row.bad {
+  box-shadow: inset 2px 0 0 var(--pn-danger);
+  padding-left: var(--pn-space-2);
 }
 
 .err {
@@ -78,16 +104,8 @@ legend {
 .foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: var(--pn-space-2) var(--pn-space-3);
   align-items: center;
   font-size: var(--pn-text-xs);
-}
-
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 </style>

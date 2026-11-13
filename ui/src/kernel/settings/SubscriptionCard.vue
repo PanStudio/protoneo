@@ -1,17 +1,17 @@
 <script setup lang="ts">
-// Sign in with a subscription through the provider's OAuth page. In callback
+// One cloud sign-in as a ruled row: who it is signed in as, which seats use
+// it, and the sign-in itself through the provider's OAuth page. In callback
 // mode the server receives the redirect itself; the paste field stays
 // available because a browser on another machine cannot reach the server's
 // callback port.
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { ApiError } from '../api/problem'
 import { useSettingsStore, type LoginStart } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
 import { useToastsStore } from '../stores/toasts'
-import PBadge from '../ui/PBadge.vue'
 import PButton from '../ui/PButton.vue'
 import { formatWhen } from '../ui/status'
-import type { Subscription } from './adapters'
+import { roleLabel, subscriptionFor, type Subscription } from './adapters'
 
 const props = defineProps<{ sub: Subscription }>()
 const settings = useSettingsStore()
@@ -22,6 +22,17 @@ const pasted = ref('')
 const busy = ref(false)
 const error = ref<string | null>(null)
 let timer: ReturnType<typeof setTimeout> | null = null
+
+// The seats of the lineup in use that route through this sign-in.
+const seats = computed(() =>
+  (system.lineup?.roles ?? []).filter((r) => subscriptionFor(r.route, system.subscriptions)?.provider === props.sub.provider),
+)
+const seatLine = computed(() => {
+  const n = seats.value.length
+  if (!n) return 'No seat of the lineup uses it'
+  const names = seats.value.slice(0, 3).map((r) => roleLabel(r.role)).join(', ')
+  return `${n} ${n === 1 ? 'seat uses' : 'seats use'} it: ${names}${n > 3 ? ` and ${n - 3} more` : ''}`
+})
 
 function stop(): void {
   if (timer) clearTimeout(timer)
@@ -98,33 +109,35 @@ onBeforeUnmount(stop)
 </script>
 
 <template>
-  <article :class="['sub', 'pn-card', { in: sub.loggedIn }]">
-    <div class="head">
+  <li :class="['sub', { in: sub.loggedIn, waits: !sub.loggedIn && seats.length }]">
+    <div class="line">
       <span class="lamp" aria-hidden="true" />
-      <b>{{ sub.name }}</b>
-      <span class="state">{{ sub.loggedIn ? 'Signed in' : 'Signed out' }}</span>
-      <PBadge tone="warn">Cloud</PBadge>
-      <span class="grow" />
-      <template v-if="sub.loginCommand" />
-      <PButton v-else-if="sub.loggedIn" size="sm" :loading="busy" @click="signOut">Sign out</PButton>
-      <PButton v-else-if="!flow" size="sm" icon="link" :loading="busy" @click="start">Sign in to {{ sub.name }}</PButton>
-      <PButton v-else size="sm" @click="finish(false, 'Sign-in cancelled.')">Cancel</PButton>
+      <div class="who">
+        <b>{{ sub.name }}</b>
+        <span class="state">
+          <template v-if="sub.loggedIn">Signed in<template v-if="sub.account"> as {{ sub.account }}</template><template v-if="sub.plan"> · {{ sub.plan }} plan</template></template>
+          <template v-else-if="seats.length">Not signed in, and the lineup needs it</template>
+          <template v-else>Not signed in</template>
+        </span>
+      </div>
+      <span class="acts">
+        <template v-if="sub.loginCommand" />
+        <PButton v-else-if="sub.loggedIn" size="sm" :loading="busy" @click="signOut">Sign out</PButton>
+        <PButton v-else-if="!flow" size="sm" icon="link" :loading="busy" @click="start">Sign in</PButton>
+        <PButton v-else size="sm" @click="finish(false, 'Sign-in cancelled.')">Cancel</PButton>
+      </span>
     </div>
-    <p v-if="sub.loginCommand" class="pn-muted">
-      <template v-if="sub.loggedIn">{{ sub.account ?? 'Account hidden' }}<template v-if="sub.plan"> · {{ sub.plan }}</template> · uses this machine's login. </template>
-      <template v-else>Run <span class="pn-mono">{{ sub.loginCommand }}</span> in a terminal on this machine, then reload. </template>
-      Lineups can bind roles to <span class="pn-mono">{{ sub.routePrefix }}&lt;model&gt;</span> routes.
+    <p class="seats">{{ seatLine }}.</p>
+    <p class="how">
+      <template v-if="sub.loginCommand && sub.loggedIn">Uses this machine’s own sign-in. </template>
+      <template v-else-if="sub.loginCommand">Run <span class="pn-mono cmd">{{ sub.loginCommand }}</span> in a terminal on this machine, then check the sign-ins again. </template>
+      <template v-else-if="sub.loggedIn && sub.expiresAt">The token renews before {{ formatWhen(sub.expiresAt) }}. </template>
+      Lineups reach it through <span class="pn-mono">{{ sub.routePrefix ?? 'codex/' }}&lt;model&gt;</span> routes.
     </p>
-    <p v-else-if="sub.loggedIn" class="pn-muted">
-      {{ sub.account ?? 'Account hidden' }}<template v-if="sub.plan"> · {{ sub.plan }}</template><template v-if="sub.expiresAt"> · token refreshes before {{ formatWhen(sub.expiresAt) }}</template>
-    </p>
-    <p v-else class="pn-muted">
-      Lineups can bind roles to <span class="pn-mono">codex/&lt;model&gt;</span> routes once you sign in.
-    </p>
-    <div v-if="flow" class="flow">
+    <div v-if="flow" class="flow pn-yours">
       <p>
         A sign-in page opened in a new tab.
-        <template v-if="flow.mode === 'callback'">This page updates when you finish there.</template>
+        <template v-if="flow.mode === 'callback'">This row updates when you finish there.</template>
         <a :href="flow.authorize_url" target="_blank" rel="noopener">Open it again</a>
       </p>
       <label class="paste">
@@ -136,24 +149,22 @@ onBeforeUnmount(stop)
       </label>
     </div>
     <p v-if="error" class="err" role="alert">{{ error }}</p>
-  </article>
+  </li>
 </template>
 
 <style scoped>
 .sub {
-  display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: var(--pn-space-4);
-  font-size: var(--pn-text-sm);
+  align-items: stretch;
+  gap: var(--pn-space-1);
+  padding: var(--pn-space-4) 0;
 }
 
-.head {
+.line {
   display: flex;
   align-items: center;
   gap: var(--pn-space-3);
-  flex-wrap: wrap;
-  min-height: var(--pn-control-height-sm);
+  min-width: 0;
 }
 
 .lamp {
@@ -161,31 +172,63 @@ onBeforeUnmount(stop)
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--pn-border-strong);
+  border: 1.5px solid var(--pn-border-strong);
 }
 
 .in .lamp {
+  border-color: var(--pn-ok);
   background: var(--pn-ok);
-  box-shadow: 0 0 0 4px var(--pn-ok-soft);
 }
 
-.head b {
+.waits .lamp {
+  border-color: var(--pn-warn);
+}
+
+.who {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--pn-space-3);
+  min-width: 0;
+}
+
+.who b {
   font-size: var(--pn-text-md);
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
 .state {
   color: var(--pn-text-muted);
 }
 
-.sub > p {
-  padding-left: calc(9px + var(--pn-space-3));
-  line-height: 1.5;
+.waits .state {
+  color: var(--pn-warn);
 }
 
-.grow {
-  flex: 1;
+.acts {
+  flex: none;
+  display: flex;
+  gap: var(--pn-space-2);
+}
+
+.seats,
+.how,
+.flow,
+.err {
+  margin-left: calc(9px + var(--pn-space-3));
+}
+
+.seats {
+  color: var(--pn-text);
+}
+
+.how {
+  color: var(--pn-text-faint);
+}
+
+.cmd {
+  color: var(--pn-text);
 }
 
 .flow {
@@ -194,8 +237,6 @@ onBeforeUnmount(stop)
   gap: 8px;
   margin-top: var(--pn-space-2);
   padding: var(--pn-space-3) var(--pn-space-4);
-  border-radius: var(--pn-radius);
-  background: var(--pn-surface-muted);
 }
 
 .paste {
@@ -207,6 +248,11 @@ onBeforeUnmount(stop)
 .row {
   display: flex;
   gap: 6px;
+}
+
+.row .pn-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .err {

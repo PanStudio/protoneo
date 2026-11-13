@@ -1,7 +1,7 @@
-// The AI-text estimate for one parsed source: how likely its prose came from a
-// language model, from what the authors state and from patterns that recur
-// across the whole text. Computed at parse, read once here. A hint for the
-// human reader; nothing in a review reads it.
+// The machine-written text estimate for one parsed source: how likely its prose
+// came from a language model, from what the text itself states and from
+// patterns that recur across the whole text. Computed at parse, read once here.
+// A hint for the human reader; nothing the panel writes reads it.
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
@@ -13,10 +13,10 @@ import type { AiTextPassage, AiTextReport, LoadStatus } from './types'
 export const AI_TEXT_LAYER = 'ai-text'
 
 export const BAND_LABEL: Record<AiTextReport['band'], string> = {
-  ai_stated: 'AI use stated',
-  ai_typical: 'Reads as AI-written',
+  ai_stated: 'The text states machine help',
+  ai_typical: 'Reads like machine-written text',
   mixed: 'Mixed signals',
-  human_typical: 'Reads as human-written',
+  human_typical: 'Reads like human-written text',
 }
 
 /** Passages dense in model-typical patterns, as tinted spans for the page. */
@@ -28,7 +28,7 @@ export function aiTextMarks(passages: readonly AiTextPassage[]): SpanMark[] {
     shape: 'square' as const,
     color: 'var(--pn-warn)',
     tint: 'warn' as const,
-    label: `AI-typical patterns: ${p.markers.slice(0, 4).join(', ')}`,
+    label: `Machine-typical patterns: ${p.markers.slice(0, 4).join(', ')}`,
   }))
 }
 

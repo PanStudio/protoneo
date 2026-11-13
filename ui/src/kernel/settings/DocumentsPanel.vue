@@ -1,10 +1,13 @@
 <script setup lang="ts">
-// Settings › Documents: PDF parsing options (Docling OCR and formula
-// enrichment) and figure description through the vision role.
+// Settings › Documents: how a source is read when you add it. Two switches
+// for PDF reading (text recognition, formulas), then figure description
+// through the lineup's vision seat.
 import { computed, ref } from 'vue'
 import { ApiError } from '../api/problem'
 import { useSettingsStore } from '../stores/settings'
 import { useToastsStore } from '../stores/toasts'
+import SettingsGroup from './SettingsGroup.vue'
+import SettingsHead from './SettingsHead.vue'
 import VisionPanel from './VisionPanel.vue'
 
 const settings = useSettingsStore()
@@ -12,11 +15,26 @@ const toasts = useToastsStore()
 const pdf = computed(() => settings.pdfOptions())
 const error = ref<string | null>(null)
 
+const options: { key: 'do_ocr' | 'do_formula_enrichment'; title: string; say: string; cost: string }[] = [
+  {
+    key: 'do_ocr',
+    title: 'Recognize text on scanned pages',
+    say: 'A scanned PDF has pictures of pages and no text. With this on, the words are read off the pictures so they can be quoted.',
+    cost: 'Slower to add scanned files.',
+  },
+  {
+    key: 'do_formula_enrichment',
+    title: 'Read formulas as text',
+    say: 'Equations become text that can be quoted and checked, instead of an image.',
+    cost: 'Adds time to every page.',
+  },
+]
+
 async function togglePdf(key: 'do_ocr' | 'do_formula_enrichment', checked: boolean): Promise<void> {
   error.value = null
   try {
     await settings.save({ pdf_options: { ...pdf.value, [key]: checked } })
-    toasts.push('Updated document parsing options', 'ok')
+    toasts.push('Saved how documents are read', 'ok')
   } catch (cause) {
     error.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
   }
@@ -24,77 +42,51 @@ async function togglePdf(key: 'do_ocr' | 'do_formula_enrichment', checked: boole
 </script>
 
 <template>
-  <div class="docs">
-    <section class="block" aria-labelledby="parse-h">
-      <div class="pn-section-head">
-        <div>
-          <h2 id="parse-h">Document parsing</h2>
-          <p>Docling segments PDF, Markdown, text and LaTeX inputs into citable spans locally on this machine.</p>
-        </div>
-      </div>
-      <label class="opt pn-card">
-        <span class="col">
-          <b>Run optical character recognition on scanned PDFs</b>
-          <span class="detail">Extracts text from rasterized pages when a PDF carries no embedded text layer.</span>
-        </span>
-        <input
-          class="pn-switch"
-          type="checkbox"
-          :checked="pdf.do_ocr"
-          :disabled="settings.saving"
-          @change="togglePdf('do_ocr', ($event.target as HTMLInputElement).checked)"
-        />
-      </label>
-      <label class="opt pn-card">
-        <span class="col">
-          <b>Enrich mathematical formulas during parsing</b>
-          <span class="detail">Decodes inline and display equations into structured text spans; adds parse time per page.</span>
-        </span>
-        <input
-          class="pn-switch"
-          type="checkbox"
-          :checked="pdf.do_formula_enrichment"
-          :disabled="settings.saving"
-          @change="togglePdf('do_formula_enrichment', ($event.target as HTMLInputElement).checked)"
-        />
-      </label>
-      <p v-if="error" class="err" role="alert">{{ error }}</p>
-    </section>
+  <section class="set-panel" aria-labelledby="set-documents-h">
+    <SettingsHead section="documents">
+      <template #meta><span>Applies to sources you add from now on. Sources already read stay as they are.</span></template>
+    </SettingsHead>
 
-    <section class="block" aria-labelledby="vision-h">
-      <div class="pn-section-head">
-        <div>
-          <h2 id="vision-h">Figure and equation description</h2>
-          <p>Describes visual crops before spans commit so seats can quote and verify them.</p>
-        </div>
-      </div>
+    <SettingsGroup title="Reading PDFs" lede="Docling cuts PDF, Markdown, text and LaTeX into quotable spans, here on this machine.">
+      <ul class="pn-rows">
+        <li v-for="o in options" :key="o.key" class="opt">
+          <label class="opt-label">
+            <span class="col">
+              <b>{{ o.title }}</b>
+              <span class="say">{{ o.say }}</span>
+              <span class="cost">{{ o.cost }}</span>
+            </span>
+            <span class="state">{{ pdf[o.key] ? 'On' : 'Off' }}</span>
+            <input
+              class="pn-switch"
+              type="checkbox"
+              :checked="pdf[o.key]"
+              :disabled="settings.saving"
+              @change="togglePdf(o.key, ($event.target as HTMLInputElement).checked)"
+            />
+          </label>
+        </li>
+      </ul>
+      <p v-if="error" class="err" role="alert">Not saved: {{ error }}</p>
+    </SettingsGroup>
+
+    <SettingsGroup title="Describing figures and equations" lede="A vision model describes each figure as the source comes in, so seats can quote and check it.">
       <VisionPanel />
-    </section>
-  </div>
+    </SettingsGroup>
+  </section>
 </template>
 
 <style scoped>
-.docs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-6);
-}
-
-.block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-2);
-}
-
-.block > .pn-section-head {
-  margin-bottom: var(--pn-space-2);
-}
-
 .opt {
+  padding: 0;
+}
+
+.opt-label {
+  flex: 1;
   display: flex;
-  align-items: center;
-  gap: var(--pn-space-5);
-  padding: var(--pn-space-4);
+  align-items: flex-start;
+  gap: var(--pn-space-4);
+  padding: var(--pn-space-4) 0;
   cursor: pointer;
 }
 
@@ -108,12 +100,23 @@ async function togglePdf(key: 'do_ocr' | 'do_formula_enrichment', checked: boole
 
 .col b {
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
-.detail {
+.say {
+  max-width: 64ch;
   color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
+}
+
+.cost {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+.state {
+  flex: none;
+  margin-top: 1px;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
 }
 
 .err {

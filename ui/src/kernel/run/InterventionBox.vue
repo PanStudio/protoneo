@@ -6,6 +6,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
 import EventRef from '../record/EventRef.vue'
+import PSteer from '../ui/PSteer.vue'
 import { interventionSpeakers, type InterventionDraft, type InterventionKind, type LedgerEntry, type Participant } from './adapters'
 import type { Roster } from './display'
 
@@ -16,8 +17,10 @@ const props = withDefaults(
     roster: Roster
     send: (draft: InterventionDraft) => Promise<unknown>
     enabled?: boolean
+    /** Send is secondary, because the page already offers a primary move. */
+    quiet?: boolean
   }>(),
-  { enabled: false },
+  { enabled: false, quiet: false },
 )
 
 const KINDS: { id: InterventionKind; label: string; hint: string }[] = [
@@ -51,6 +54,7 @@ const candidates = computed(() => {
   return hits.slice(-8).reverse()
 })
 const kindHint = computed(() => KINDS.find((k) => k.id === kind.value)!.hint)
+const aimed = computed(() => kind.value === 'challenge' || targets.value.length > 0 || addressedTo.value.length > 0)
 const needsTarget = computed(() => kind.value === 'challenge' && targets.value.length === 0)
 const canSend = computed(() => props.enabled && !sending.value && !!speakerId.value && text.value.trim().length > 0 && !needsTarget.value)
 
@@ -90,67 +94,79 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <section class="pn-panel pn-own--you" aria-labelledby="intervention-heading">
-    <h2 id="intervention-heading">Intervene</h2>
+  <section class="intervene" aria-labelledby="intervention-heading">
+    <h2 id="intervention-heading" class="pn-eyebrow">Steer the panel</h2>
     <p v-if="!enabled" class="pn-muted">Interventions are turned off for this view.</p>
     <p v-else-if="!speakers.length" class="pn-muted">
       This run has no human chair, so it takes no interventions. A run accepts them when its spec includes a human seat.
     </p>
     <form v-else class="box" @submit.prevent="submit">
-      <div class="row">
-        <label v-if="speakers.length > 1" class="lbl">
-          Speaking as
-          <select v-model="speakerId" class="pn-input" :disabled="sending">
-            <option v-for="p in speakers" :key="p.participantId" :value="p.participantId">{{ p.role }}</option>
-          </select>
-        </label>
-        <span v-else class="pn-faint">Yours · speaking as {{ speakers[0]!.role }}</span>
-      </div>
-      <div class="kinds" role="radiogroup" aria-label="Kind">
-        <label v-for="k in KINDS" :key="k.id" :class="{ on: kind === k.id }">
-          <input v-model="kind" type="radio" name="intervention-kind" :value="k.id" :disabled="sending" /> {{ k.label }}
-        </label>
-      </div>
-      <p class="pn-faint hint">{{ kindHint }}</p>
-      <textarea v-model="text" class="pn-input" rows="3" aria-label="Intervention text" :disabled="sending" placeholder="What the panel should hear" />
-
-      <fieldset class="group" :disabled="sending">
-        <legend>Targets{{ kind === 'challenge' ? '' : ' (optional)' }}</legend>
-        <div v-if="targets.length" class="chips">
-          <span v-for="id in targets" :key="id" class="chip">
-            <EventRef :ids="[id]" :label="id" />
-            <button type="button" class="x" :aria-label="`Remove ${id}`" @click="targets = targets.filter((t) => t !== id)">×</button>
-          </span>
+      <div class="kindrow">
+        <div class="kinds" role="radiogroup" aria-label="Kind">
+          <label v-for="k in KINDS" :key="k.id" :class="{ on: kind === k.id }">
+            <input v-model="kind" type="radio" name="intervention-kind" :value="k.id" :disabled="sending" /> {{ k.label }}
+          </label>
         </div>
-        <input v-model="query" class="pn-input" type="search" placeholder="Find an event by id, kind or text" aria-label="Find an event to target" />
-        <ul class="picks">
-          <li v-for="e in candidates" :key="e.eventId">
-            <button type="button" class="pick" @click="targets = [...targets, e.eventId]">
-              <span class="pn-mono">{{ e.eventId }}</span>
-              <span class="pn-dot" :style="{ background: roster.color(e.speaker) }" aria-hidden="true" />
-              <b>{{ roster.short(e.speaker) }}</b>
-              <span class="pn-faint">{{ e.kind }}</span>
-              <span class="t">{{ clip(e.text) }}</span>
-            </button>
-          </li>
-          <li v-if="!candidates.length" class="pn-faint">No events match.</li>
-        </ul>
-        <p v-if="needsTarget" class="pn-faint hint">A challenge targets at least one event.</p>
-      </fieldset>
-
-      <fieldset v-if="addressable.length" class="group to" :disabled="sending">
-        <legend>Address to (optional)</legend>
-        <label v-for="p in addressable" :key="p.participantId">
-          <input v-model="addressedTo" type="checkbox" :value="p.participantId" />
-          <span class="pn-dot" :style="{ background: roster.color(p.participantId) }" aria-hidden="true" />
-          <span>{{ p.role }}</span>
-        </label>
-      </fieldset>
-
-      <div class="actions">
-        <button type="submit" class="pn-btn" data-variant="primary" :disabled="!canSend">{{ sending ? 'Sending' : `Send ${kind}` }}</button>
-        <span v-if="sent" class="pn-muted">Added to the ledger.</span>
+        <p class="hint pn-faint">{{ kindHint }}</p>
       </div>
+      <PSteer
+        v-model="text"
+        :label="`Your ${kind} for the panel`"
+        placeholder="What the panel should hear"
+        :send-label="sending ? 'Sending' : `Send ${kind}`"
+        :disabled="sending"
+        :quiet="quiet"
+        @send="submit"
+      >
+        <template #extra>
+          <label v-if="speakers.length > 1" class="as">
+            <span>As</span>
+            <select v-model="speakerId" :disabled="sending">
+              <option v-for="p in speakers" :key="p.participantId" :value="p.participantId">{{ p.role }}</option>
+            </select>
+          </label>
+          <span v-else class="as pn-faint">As {{ speakers[0]!.role }}</span>
+        </template>
+      </PSteer>
+
+      <details class="aim" :open="aimed">
+        <summary>
+          Point it at events{{ addressable.length ? ' or seats' : '' }}
+          <span class="pn-faint">{{ kind === 'challenge' ? '(a challenge needs one event)' : '(optional)' }}</span>
+        </summary>
+        <fieldset class="group" :disabled="sending">
+          <legend>Events it answers</legend>
+          <div v-if="targets.length" class="chips">
+            <span v-for="id in targets" :key="id" class="chip">
+              <EventRef :ids="[id]" :label="id" />
+              <button type="button" class="x" :aria-label="`Remove ${id}`" @click="targets = targets.filter((t) => t !== id)">×</button>
+            </span>
+          </div>
+          <input v-model="query" class="pn-input" type="search" placeholder="Find an event by id, kind or text" aria-label="Find an event to target" />
+          <ul class="picks">
+            <li v-for="e in candidates" :key="e.eventId">
+              <button type="button" class="pick" @click="targets = [...targets, e.eventId]">
+                <span class="pn-mono">{{ e.eventId }}</span>
+                <span class="pn-dot" :style="{ background: roster.color(e.speaker) }" aria-hidden="true" />
+                <b>{{ roster.short(e.speaker) }}</b>
+                <span class="pn-faint">{{ e.kind }}</span>
+                <span class="t">{{ clip(e.text) }}</span>
+              </button>
+            </li>
+            <li v-if="!candidates.length" class="pn-faint">No events match.</li>
+          </ul>
+        </fieldset>
+        <fieldset v-if="addressable.length" class="group to" :disabled="sending">
+          <legend>Seats that must answer</legend>
+          <label v-for="p in addressable" :key="p.participantId">
+            <input v-model="addressedTo" type="checkbox" :value="p.participantId" />
+            <span class="pn-dot" :style="{ background: roster.color(p.participantId) }" aria-hidden="true" />
+            <span>{{ p.role }}</span>
+          </label>
+        </fieldset>
+      </details>
+      <p v-if="needsTarget && text.trim()" class="hint warn" role="status">A challenge targets at least one event. Pick it above, then send.</p>
+      <p v-if="sent" class="pn-muted hint" role="status">Added to the ledger. The panel reads it on its next step.</p>
       <div v-if="failure" class="failure" role="alert">
         <p class="pn-error">{{ failure.message }}</p>
         <ul v-if="failure.details.length">
@@ -162,38 +178,39 @@ async function submit(): Promise<void> {
 </template>
 
 <style scoped>
+.intervene {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+  min-width: 0;
+}
+
 .box {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--pn-space-2);
 }
 
-.lbl {
+.kindrow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.lbl .pn-input {
-  width: auto;
-}
-
-.row {
-  font-size: 13px;
+  gap: var(--pn-space-2) var(--pn-space-3);
 }
 
 .kinds {
-  display: flex;
-  border: 1px solid var(--pn-border);
+  display: inline-flex;
+  border-radius: var(--pn-radius);
+  box-shadow: inset 0 0 0 1px var(--pn-border);
 }
 
 .kinds label {
-  flex: 1;
-  padding: 6px 8px;
-  font-size: 13px;
+  position: relative;
+  padding: 4px 12px;
+  font-size: var(--pn-text-sm);
   text-align: center;
   cursor: pointer;
+  color: var(--pn-text-muted);
 }
 
 .kinds label + label {
@@ -201,9 +218,17 @@ async function submit(): Promise<void> {
 }
 
 .kinds label.on {
-  background: var(--pn-accent-soft);
-  color: var(--pn-accent);
+  color: var(--pn-on-ink);
+  background: var(--pn-ink);
   font-weight: 600;
+}
+
+.kinds label:first-child {
+  border-radius: var(--pn-radius) 0 0 var(--pn-radius);
+}
+
+.kinds label:last-child {
+  border-radius: 0 var(--pn-radius) var(--pn-radius) 0;
 }
 
 .kinds input {
@@ -213,30 +238,49 @@ async function submit(): Promise<void> {
 }
 
 .kinds label:has(input:focus-visible) {
-  outline: 2px solid var(--pn-accent);
-  outline-offset: -2px;
+  outline: 2px solid var(--pn-ink);
+  outline-offset: 1px;
+}
+
+.as {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--pn-text-xs);
 }
 
 .hint {
-  font-size: var(--pn-text-xs);
   margin: 0;
+  font-size: var(--pn-text-xs);
 }
 
-textarea {
-  resize: vertical;
+.warn {
+  color: var(--pn-warn);
+}
+
+.aim summary {
+  cursor: pointer;
+  font-size: var(--pn-text-sm);
+  color: var(--pn-text-muted);
+}
+
+.aim[open] summary {
+  margin-bottom: var(--pn-space-2);
 }
 
 .group {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin: 0;
-  padding: 8px;
+  margin: 0 0 var(--pn-space-2);
+  padding: var(--pn-space-2) var(--pn-space-3);
   border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius);
   min-width: 0;
 }
 
 .group legend {
+  padding: 0 4px;
   font-size: var(--pn-text-xs);
   color: var(--pn-text-muted);
 }
@@ -253,7 +297,8 @@ textarea {
   gap: 2px;
   padding: 0 2px 0 6px;
   border: 1px solid var(--pn-border-strong);
-  font-size: 13px;
+  border-radius: var(--pn-radius);
+  font-size: var(--pn-text-sm);
 }
 
 .x {
@@ -271,7 +316,7 @@ textarea {
   padding: 0;
   max-height: 200px;
   overflow: auto;
-  font-size: 13px;
+  font-size: var(--pn-text-sm);
 }
 
 .pick {
@@ -304,7 +349,7 @@ textarea {
   flex-direction: row;
   flex-wrap: wrap;
   gap: 6px 14px;
-  font-size: 13px;
+  font-size: var(--pn-text-sm);
 }
 
 .to label {
@@ -313,15 +358,9 @@ textarea {
   gap: 6px;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
 .failure p,
 .failure li {
-  font-size: 13px;
+  font-size: var(--pn-text-sm);
 }
 
 .failure ul {

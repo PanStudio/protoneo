@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { groupLineupRoles, roleLabel, seatDiversityNotice, type LineupRole } from './adapters'
+import {
+  groupLineupRoles,
+  lineupNodes,
+  roleLabel,
+  seatDiversityNotice,
+  subscriptionFor,
+  type LineupRole,
+  type Subscription,
+} from './adapters'
 
 function role(name: string, route: string, thinking = false): LineupRole {
   return {
@@ -50,5 +58,37 @@ describe('lineup role grouping and diversity', () => {
         role('panel.skeptic', 'edge/qwen3.8'),
       ]),
     ).toBe('2 seats share qwopus (2 distinct models across 3 panel seats).')
+  })
+})
+
+describe('where a model runs', () => {
+  const sub = (provider: string, routePrefix: string | null, legacy = false): Subscription => ({
+    provider, name: provider, loggedIn: false, account: null, plan: null, expiresAt: null, legacy,
+    enabled: true, experimental: false, hint: null, loginCommand: null, routePrefix,
+  })
+
+  it('tells this machine, the local network and the cloud apart, machine first', () => {
+    const nodes = lineupNodes({
+      name: 'mix',
+      roles: [
+        { ...role('panel.a', 'claude/sonnet'), locality: 'cloud' },
+        role('panel.b', 'edge/qwen'),
+        role('panel.c', 'edge/qwen'),
+        role('vision', 'localhost/llava'),
+      ],
+    })
+    expect(nodes.map((n) => [n.node, n.where])).toEqual([
+      ['localhost', 'machine'],
+      ['edge', 'network'],
+      ['claude', 'cloud'],
+    ])
+    expect(nodes[1]?.models[0]?.roles.map((r) => r.role)).toEqual(['panel.b', 'panel.c'])
+  })
+
+  it('finds the subscription a cloud route signs in through', () => {
+    const subs = [sub('openai', null, true), sub('openai_codex', null), sub('claude_code', 'claude/')]
+    expect(subscriptionFor('claude/sonnet', subs)?.provider).toBe('claude_code')
+    expect(subscriptionFor('codex/gpt', subs)?.provider).toBe('openai_codex')
+    expect(subscriptionFor('edge/qwen', subs)).toBeNull()
   })
 })

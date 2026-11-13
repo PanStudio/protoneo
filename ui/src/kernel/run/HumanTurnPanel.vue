@@ -1,9 +1,12 @@
 <script setup lang="ts">
-// One turn waiting for a human. The human answers with the same contract a
-// model answers (a form generated from the schema) or in their own words,
-// which the run's clerk turns into events that cite the human's text.
+// One turn waiting for a human: a checkpoint on the run's route, drawn as the
+// route draws it (an ink diamond that breathes). The human answers with the
+// same contract a model answers (a form generated from the schema) or in their
+// own words, which the run's clerk turns into events that cite the human's text.
 import { computed, ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
+import PGate from '../ui/PGate.vue'
+import PSteer from '../ui/PSteer.vue'
 import PTabs from '../ui/PTabs.vue'
 import type { HumanTask } from './feed'
 import HumanTurnForm from './HumanTurnForm.vue'
@@ -19,7 +22,20 @@ const props = defineProps<{
   /** The console follows the event stream, which replays the turn's task. */
   live: boolean
   send: (payload: { output: Record<string, unknown> } | { text: string }) => Promise<void>
+  /** Where on the route: "Step 2 of 4". */
+  step?: string | null
 }>()
+
+const KIND_WORDS: Record<string, string> = {
+  moderate: 'Steer the panel before it goes on',
+  assess: 'Give your assessment',
+  respond: 'Respond to the panel',
+  vote: 'Cast your vote',
+  synthesize: 'Write the synthesis',
+  write: 'Write your part',
+}
+const title = computed(() => props.task?.label || KIND_WORDS[props.kind] || `Answer as ${props.who}`)
+const where = computed(() => [props.who, props.step].filter(Boolean).join(' · '))
 
 const mode = ref<'form' | 'text'>(props.task?.schema ? 'form' : 'text')
 const tabs = computed(() => [
@@ -62,49 +78,47 @@ function submitText(): void {
 </script>
 
 <template>
-  <section class="human pn-own--you" :aria-labelledby="`human-${turnId}`">
-    <header>
-      <span class="dot" :style="{ background: color }" aria-hidden="true" />
-      <h2 :id="`human-${turnId}`">Waiting for you · {{ who }}</h2>
-      <span class="pn-faint">{{ kind }}</span>
-    </header>
-    <p v-if="task?.instructions" class="pn-prose lead">{{ task.instructions }}</p>
-    <details v-if="task?.contract" class="contract">
-      <summary>What the answer must contain</summary>
-      <pre>{{ task.contract }}</pre>
-    </details>
-    <p v-if="!task && live" class="pn-muted">Loading this turn's task from the event stream.</p>
-    <p v-else-if="!task" class="pn-muted">This view shows the stored record only. Open the run's live console to answer.</p>
-    <template v-else>
+  <section class="human" :aria-label="`Your turn as ${who}`">
+    <PGate class="gate" :title="title" state="waiting" :step="where">
+      <template v-if="task?.instructions">{{ task.instructions }}</template>
+      <template v-else-if="!task && live">Loading this turn's task from the event stream.</template>
+      <template v-else-if="!task">This view shows the stored record only. Open the run's live console to answer.</template>
+    </PGate>
+    <div v-if="task" class="answer">
       <PTabs v-model="mode" :tabs="tabs" label="How to answer" />
       <HumanTurnForm
         v-if="mode === 'form' && task.schema"
         :schema="task.schema"
-        title="Structured answer"
+        title="Your answer"
         :submitting="submitting"
         :error="error"
         :server-errors="violations"
         @submit="submit({ output: $event })"
       />
       <form v-else class="free" @submit.prevent="submitText">
-        <p class="pn-muted">
-          Write your answer as you would say it. The clerk records it as events that quote your words, and your text is kept as a source.
-        </p>
-        <textarea v-model="text" class="pn-input" rows="7" aria-label="Your answer" :disabled="submitting" />
+        <PSteer
+          v-model="text"
+          label="Your answer, in your own words"
+          placeholder="Write it as you would say it."
+          send-label="Submit answer"
+          :rows="7"
+          :disabled="submitting"
+          @send="submitText"
+        />
+        <p class="pn-faint note">The clerk records it as events that quote your words, and your text is kept as a source.</p>
         <div v-if="error" class="refused" role="alert">
           <p class="pn-error">{{ error }}</p>
           <ul v-if="violations.length">
             <li v-for="(v, i) in violations" :key="i">{{ v }}</li>
           </ul>
         </div>
-        <div>
-          <button type="submit" class="pn-btn" data-variant="primary" :disabled="submitting || !text.trim()">
-            {{ submitting ? 'Recording' : 'Submit answer' }}
-          </button>
-        </div>
       </form>
+      <details v-if="task.contract" class="contract">
+        <summary>What the answer must contain</summary>
+        <pre>{{ task.contract }}</pre>
+      </details>
       <p v-if="!clerk" class="pn-faint note">Free-text answers need a clerk participant in the run, and this run has none.</p>
-    </template>
+    </div>
   </section>
 </template>
 
@@ -112,31 +126,24 @@ function submitText(): void {
 .human {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-3);
-  padding: var(--pn-space-4) var(--pn-space-5) var(--pn-space-4) calc(var(--pn-rule-own) + var(--pn-space-4));
-  border: 1px solid var(--pn-border-strong);
-  background: var(--pn-surface);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface-raised);
+  box-shadow:
+    inset 0 0 0 1.5px var(--pn-ink),
+    var(--pn-shadow-control);
 }
 
-header {
+.human .gate {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Under the checkpoint's words: diamond lane (18px + margins) plus the gap. */
+.answer {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-h2 {
-  font-size: 15px;
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.lead {
-  max-width: 72ch;
+  flex-direction: column;
+  gap: var(--pn-space-3);
+  padding: 0 var(--pn-space-4) var(--pn-space-4) calc(var(--pn-space-4) + 26px + var(--pn-space-4));
 }
 
 .contract summary {
@@ -159,11 +166,7 @@ h2 {
 .free {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.free textarea {
-  resize: vertical;
+  gap: var(--pn-space-2);
 }
 
 .refused ul {
@@ -175,5 +178,11 @@ h2 {
 
 .note {
   font-size: var(--pn-text-xs);
+}
+
+@container (max-width: 560px) {
+  .answer {
+    padding-left: var(--pn-space-4);
+  }
 }
 </style>

@@ -2,13 +2,15 @@
 // Compliance of one submission against its program: one row per check, its
 // findings quoted from the source, each opening the source at its span. A
 // finding without a span is a named absence (something the check looked for
-// and did not find); its note says what.
+// and did not find); its note says what. The checks are machine work, so they
+// sit in pencil, signed; what they flag is the reader's to weigh.
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import PCite from '../../../kernel/record/PCite.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import { provideSourceNoun } from '../../../kernel/record/verify'
 import POwn from '../../../kernel/ui/POwn.vue'
+import PProvenance from '../../../kernel/ui/PProvenance.vue'
 import PBadge, { type BadgeTone } from '../../../kernel/ui/PBadge.vue'
 import { checkLabel, type ComplianceResult } from './submissions'
 
@@ -31,15 +33,21 @@ function note(f: { note?: string | null; page?: number | null }): string {
   return f.page == null ? text : text.replace(new RegExp(`,?\\s*(on )?page ${f.page}\\b`, 'i'), '').trim()
 }
 const passed = computed(() => props.result.checks.filter((c) => c.status === 'pass').length)
+const weigh = computed(() => props.result.checks.filter((c) => c.status === 'fail' || c.status === 'warn').length)
+const read = computed(() => `rules v${props.result.version} · ${props.result.pages === null ? 'no page count' : `${props.result.pages} pages`} · ${props.result.words.toLocaleString()} words read`)
 </script>
 
 <template>
   <div class="compliance">
     <p class="head">
       <span class="sum">{{ passed }} of {{ result.checks.length }} checks passed<template v-if="failed"> · {{ failed }} failed</template></span>
-      <span class="pn-faint">{{ result.pages === null ? 'No page count' : `${result.pages} pages` }} · {{ result.words.toLocaleString() }} words</span>
+      <PProvenance who="Compliance check" :cost="read" />
     </p>
-    <div class="checks pn-card">
+    <p v-if="weigh" class="weigh">
+      <span class="pn-sign pn-sign--ink" aria-hidden="true" />
+      <span>{{ weigh === 1 ? 'One check is' : `${weigh} checks are` }} yours to weigh. A check matches patterns and can be wrong either way; open a finding to read it on the page.</span>
+    </p>
+    <div class="checks pn-pencil">
       <section v-for="c in result.checks" :key="c.check" :class="['check', `is-${c.status}`]">
         <div class="row">
           <h3>{{ checkLabel(c.check) }}</h3>
@@ -88,16 +96,32 @@ const passed = computed(() => props.result.checks.filter((c) => c.status === 'pa
   font-weight: 550;
 }
 
+.weigh {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-2) var(--pn-space-3);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-ink-ground);
+  font-size: var(--pn-text-sm);
+  line-height: 1.45;
+}
+
+/* The machine's checks: tracing paper with a hatched edge. */
+.checks {
+  padding: 0;
+}
+
 /* One card for the checks: a row a check, its name and verdict beside what it found. */
 .check {
   display: grid;
   grid-template-columns: 190px minmax(0, 1fr);
   gap: 6px var(--pn-space-4);
-  padding: 14px var(--pn-space-4);
+  padding: 14px var(--pn-space-4) 14px calc(var(--pn-edge) + var(--pn-space-4));
 }
 
 .check + .check {
-  border-top: 1px solid var(--pn-border);
+  border-top: 1px solid var(--pn-pencil-line);
 }
 
 .row {
@@ -120,6 +144,7 @@ h3 {
 }
 
 .detail {
+  color: var(--pn-pencil-text);
   font-size: var(--pn-text-sm);
   line-height: 1.5;
 }

@@ -63,7 +63,7 @@ function num(v: unknown, d: number): number {
         Panelists see each other {{ debate.params.visibility === 'named' ? 'by role' : 'anonymized' }}.
         {{ debate.params.require_basis_for_change === false ? 'A change of score needs no new basis.' : 'A change of score needs a new, verified basis.' }}
       </div>
-      <div v-if="editing" class="edit">
+      <div v-if="editing" class="edit pn-yours">
         <label class="pn-check"><input type="checkbox" :checked="!!debate" @change="toggleDebate(($event.target as HTMLInputElement).checked)" />Include a moderated debate</label>
         <div v-if="debate" class="grid">
           <label class="f"><span>Most debate rounds</span><input v-model.number="debate.params.max_steps" type="number" min="1" max="12" class="pn-input" /></label>
@@ -84,29 +84,30 @@ function num(v: unknown, d: number): number {
 .proto {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: var(--pn-space-3);
+  gap: var(--pn-space-4);
 }
 
-/* The phases in order, a card each. */
+/* The phases in the order they run, ruled apart like steps on one line. */
 .phases {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--pn-space-3);
+  border-bottom: 1px solid var(--pn-border);
 }
 
 .phase {
   display: flex;
   gap: 12px;
-  padding: 14px var(--pn-space-4);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
+  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-4) 0;
   font-size: var(--pn-text-sm);
   line-height: 1.45;
+}
+
+.phase + .phase {
+  padding-left: var(--pn-space-4);
+  border-left: 1px solid var(--pn-border);
 }
 
 .n {
@@ -138,9 +139,6 @@ function num(v: unknown, d: number): number {
   flex-direction: column;
   gap: 12px;
   padding: var(--pn-space-4);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
 }
 
 .grid {
@@ -173,7 +171,17 @@ function num(v: unknown, d: number): number {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 700px) {
+@container shell-main (max-width: 700px) {
+  .phases {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .phase + .phase {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--pn-border);
+  }
+
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

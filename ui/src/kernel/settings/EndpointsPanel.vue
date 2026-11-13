@@ -1,25 +1,52 @@
 <script setup lang="ts">
-// Model servers on this machine or the LAN. Discovery probes them and fills
-// the model catalog; runs use the lineup's gateway routes, so a server here
-// becomes usable in a run once a lineup names it.
+// Model servers on this machine or the local network. Discovery asks each one
+// for its models and fills the catalog; runs use the lineup's gateway routes,
+// so a server here serves a run once a lineup names it. Each server says
+// honestly how it stood at the last check, with the raw detail folded.
 import { computed, ref } from 'vue'
 import { ApiError } from '../api/problem'
 import { useSettingsStore, type EndpointSetting } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
 import { useToastsStore } from '../stores/toasts'
-import PBadge from '../ui/PBadge.vue'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
+import PField from '../ui/PField.vue'
 import PIcon from '../ui/PIcon.vue'
+import PStatus from '../ui/PStatus.vue'
+import { whereOfEndpoint, WHERE_LABEL } from './adapters'
+import SettingsGroup from './SettingsGroup.vue'
+import SettingsHead from './SettingsHead.vue'
 
 const settings = useSettingsStore()
 const system = useSystemStore()
 const toasts = useToastsStore()
 const lists = computed(() => settings.endpoints())
 const all = computed(() => [...lists.value.localhost, ...lists.value.lan])
-const adding = ref(false)
 const draft = ref({ display_name: '', url: '', type: 'openai', location: 'lan' })
 const error = ref<string | null>(null)
+
+// The models each server listed at its last answer, kept by the server per endpoint id.
+const known = computed<Record<string, unknown>>(() => {
+  const d = settings.raw.discovered_models
+  return typeof d === 'object' && d !== null && !Array.isArray(d) ? (d as Record<string, unknown>) : {}
+})
+
+function modelsOf(e: EndpointSetting): string[] {
+  const m = known.value[e.id]
+  return Array.isArray(m) ? m.map((x) => (typeof x === 'object' && x && 'id' in x ? String((x as { id: unknown }).id) : String(x))) : []
+}
+
+function standing(e: EndpointSetting): { status: string; label: string; say: string } {
+  if (!e.enabled) return { status: 'skipped', label: 'Switched off', say: 'Discovery skips it until you switch it on.' }
+  if (system.discovering) return { status: 'running', label: 'Checking…', say: 'Asking it for its models now.' }
+  const n = modelsOf(e).length
+  if (n) return { status: 'ready', label: `Answered · ${n} ${n === 1 ? 'model' : 'models'}`, say: 'It answered a check and listed its models.' }
+  return {
+    status: 'paused',
+    label: 'No answer yet',
+    say: 'It has not answered a check. The server may be off, or the address may be wrong.',
+  }
+}
 
 async function write(localhost: EndpointSetting[], lan: EndpointSetting[]): Promise<void> {
   error.value = null
@@ -46,16 +73,14 @@ async function add(): Promise<void> {
   const entry: EndpointSetting = { id, display_name: d.display_name.trim(), url: d.url.trim(), type: d.type, enabled: true, location: d.location }
   const { localhost, lan } = lists.value
   await write(d.location === 'localhost' ? [...localhost, entry] : localhost, d.location === 'lan' ? [...lan, entry] : lan)
-  if (!error.value) {
-    adding.value = false
-    draft.value = { display_name: '', url: '', type: 'openai', location: 'lan' }
-  }
+  if (!error.value) draft.value = { display_name: '', url: '', type: 'openai', location: 'lan' }
 }
 
 async function discover(): Promise<void> {
   try {
     await system.discover()
-    toasts.push(`Discovery found ${system.catalog.length} models`, 'ok')
+    await settings.load()
+    toasts.push(`Checked the servers: ${system.catalog.length} models known`, 'ok')
   } catch (cause) {
     toasts.push(cause instanceof ApiError ? cause.message : String(cause), 'bad')
   }
@@ -63,191 +88,205 @@ async function discover(): Promise<void> {
 </script>
 
 <template>
-  <section class="eps" aria-labelledby="eps-h">
-    <div class="pn-section-head">
-      <div>
-        <h2 id="eps-h">Endpoints</h2>
-        <p>Local and LAN model servers probed during model discovery.</p>
-      </div>
-      <span class="pn-faint pn-num count">{{ system.catalog.length }} models in catalog</span>
-      <PButton size="sm" icon="refresh" :loading="system.discovering" @click="discover">Discover models</PButton>
-    </div>
+  <section class="set-panel" aria-labelledby="set-endpoints-h">
+    <SettingsHead section="endpoints">
+      <template #meta><span class="pn-num">{{ system.catalog.length }} models known in all</span></template>
+      <template #actions>
+        <PButton size="sm" icon="refresh" :loading="system.discovering" @click="discover">Check the servers</PButton>
+      </template>
+    </SettingsHead>
 
-    <PEmpty v-if="!all.length" title="No model servers configured" icon="server">
-      Add an OpenAI-compatible or Ollama server on this machine or the local network to discover its models.
-    </PEmpty>
-    <ul v-else class="servers">
-      <li v-for="e in all" :key="e.id" :class="['server', 'pn-card', { off: !e.enabled }]">
-        <span class="tile" aria-hidden="true"><PIcon name="server" :size="18" /></span>
-        <div class="who">
-          <b>{{ e.display_name }}</b>
-          <span class="pn-mono addr">{{ e.url }}</span>
+    <SettingsGroup title="Servers" :count="all.length" lede="Switch a server off to keep discovery from asking it. Removing it forgets the address.">
+      <PEmpty v-if="!all.length" title="No model servers yet" icon="server">
+        If you run LM Studio, Ollama or another OpenAI-compatible server, connect it below and its models join the catalog.
+      </PEmpty>
+      <ul v-else class="pn-rows">
+        <li v-for="e in all" :key="e.id" :class="['server', { off: !e.enabled }]">
+          <div class="line">
+            <span class="where"><PIcon name="server" :size="14" />{{ WHERE_LABEL[whereOfEndpoint(e.location)] }}</span>
+            <b class="name">{{ e.display_name }}</b>
+            <PStatus class="state" :status="standing(e).status" :label="standing(e).label" />
+            <label class="sw">
+              <input class="pn-switch" type="checkbox" :checked="e.enabled" :disabled="settings.saving" @change="toggle(e)" />
+              <span class="pn-sr-only">Ask {{ e.display_name }} for models</span>
+            </label>
+            <PButton size="sm" variant="ghost" icon="trash" :label="`Remove ${e.display_name}`" @click="remove(e)" />
+          </div>
+          <p class="say">{{ standing(e).say }}</p>
+          <details class="raw">
+            <summary>Details</summary>
+            <dl>
+              <dt>Address</dt><dd class="pn-mono">{{ e.url }}</dd>
+              <dt>Protocol</dt><dd>{{ e.type === 'ollama' ? 'Ollama' : 'OpenAI-compatible' }}</dd>
+              <dt>Id</dt><dd class="pn-mono">{{ e.id }}</dd>
+              <dt>Models</dt><dd class="pn-mono">{{ modelsOf(e).join(', ') || 'none listed' }}</dd>
+            </dl>
+          </details>
+        </li>
+      </ul>
+    </SettingsGroup>
+
+    <SettingsGroup title="Connect a server" lede="The address is where the server answers, usually ending in /v1. Nothing is sent until discovery asks it.">
+      <form class="add pn-yours" @submit.prevent="add">
+        <PField v-slot="{ id }" label="Name" hint="What you call it, e.g. Desk GPU.">
+          <input :id="id" v-model="draft.display_name" class="pn-input" required placeholder="Desk GPU" />
+        </PField>
+        <PField v-slot="{ id }" label="Address" hint="Its base address, with the port.">
+          <input :id="id" v-model="draft.url" class="pn-input pn-mono" required type="url" placeholder="http://192.168.1.20:1234/v1" />
+        </PField>
+        <fieldset class="pick">
+          <legend class="pn-label">Protocol</legend>
+          <div class="pn-seg">
+            <label :class="{ on: draft.type === 'openai' }"><input v-model="draft.type" type="radio" value="openai" />OpenAI-compatible</label>
+            <label :class="{ on: draft.type === 'ollama' }"><input v-model="draft.type" type="radio" value="ollama" />Ollama</label>
+          </div>
+        </fieldset>
+        <fieldset class="pick">
+          <legend class="pn-label">Where it runs</legend>
+          <div class="pn-seg">
+            <label :class="{ on: draft.location === 'localhost' }"><input v-model="draft.location" type="radio" value="localhost" />This machine</label>
+            <label :class="{ on: draft.location === 'lan' }"><input v-model="draft.location" type="radio" value="lan" />Local network</label>
+          </div>
+        </fieldset>
+        <div class="acts">
+          <p v-if="error" class="err" role="alert">Not saved: {{ error }}</p>
+          <PButton type="submit" variant="primary" icon="plus" :loading="settings.saving">Add server</PButton>
         </div>
-        <span class="meta">
-          <span class="kind">{{ e.type === 'ollama' ? 'Ollama' : 'OpenAI-compatible' }}</span>
-          <PBadge>{{ e.location === 'localhost' ? 'This machine' : 'LAN' }}</PBadge>
-          <label class="probe">
-            <input class="pn-switch" type="checkbox" :checked="e.enabled" @change="toggle(e)" />
-            <span>{{ e.enabled ? 'Enabled' : 'Paused' }}</span>
-          </label>
-        </span>
-        <PButton class="rm" size="sm" variant="ghost" icon="close" :label="`Remove ${e.display_name}`" @click="remove(e)" />
-      </li>
-    </ul>
-
-    <form v-if="adding" class="add pn-card" @submit.prevent="add">
-      <label class="f"><span>Name</span><input v-model="draft.display_name" class="pn-input" required placeholder="Research server" /></label>
-      <label class="f wide"><span>Address</span><input v-model="draft.url" class="pn-input pn-mono" required type="url" placeholder="http://server:1234/v1" /></label>
-      <label class="f"><span>Protocol</span>
-        <select v-model="draft.type" class="pn-input"><option value="openai">OpenAI-compatible</option><option value="ollama">Ollama</option></select>
-      </label>
-      <label class="f"><span>Location</span>
-        <select v-model="draft.location" class="pn-input"><option value="lan">LAN</option><option value="localhost">This machine</option></select>
-      </label>
-      <div class="acts">
-        <PButton @click="adding = false">Cancel</PButton>
-        <PButton type="submit" variant="primary" :loading="settings.saving">Add server</PButton>
-      </div>
-    </form>
-    <div v-else class="acts">
-      <PButton variant="primary" icon="plus" @click="adding = true">Connect a server</PButton>
-    </div>
-    <p v-if="error" class="err" role="alert">{{ error }}</p>
+      </form>
+    </SettingsGroup>
   </section>
 </template>
 
 <style scoped>
-.eps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-4);
-}
-
-.count {
-  font-size: var(--pn-text-xs);
-}
-
-.servers {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .server {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: var(--pn-space-4) 0;
+}
+
+.line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--pn-space-3) var(--pn-space-4);
-  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-3) var(--pn-space-4);
-  font-size: var(--pn-text-sm);
+  gap: var(--pn-space-2) var(--pn-space-4);
 }
 
-.tile {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface-muted);
+.where {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 128px;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
+  font-weight: 550;
+}
+
+.name {
+  flex: 1 1 140px;
+  font-weight: 600;
+}
+
+.off .name {
   color: var(--pn-text-muted);
 }
 
-.server.off .tile,
-.server.off .who b {
-  color: var(--pn-text-faint);
-}
-
-.who {
-  flex: 1 1 260px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.state {
+  flex: 0 1 auto;
   min-width: 0;
 }
 
-.who b {
-  font-size: var(--pn-text-md);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+.sw {
+  display: inline-flex;
 }
 
-.addr {
+.say,
+.raw {
+  margin-left: calc(128px + var(--pn-space-4));
+}
+
+.say {
+  color: var(--pn-text-muted);
+}
+
+.raw {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+.raw summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.raw dl {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 2px var(--pn-space-3);
+  margin: var(--pn-space-2) 0 0;
+}
+
+.raw dd {
+  margin: 0;
   color: var(--pn-text-muted);
   overflow-wrap: anywhere;
 }
 
-.kind {
-  color: var(--pn-text-muted);
-}
-
-.probe {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pn-space-2);
-  min-width: 104px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
 .add {
   display: grid;
-  grid-template-columns: 1fr 2fr 1fr 1fr;
-  gap: var(--pn-space-3);
-  padding: var(--pn-space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pn-space-4) var(--pn-space-5);
+  padding: var(--pn-space-5);
 }
 
-.f {
+.pick {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-1);
-  font-size: var(--pn-text-sm);
-  font-weight: 500;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pick legend {
+  margin-bottom: 5px;
+  padding: 0;
+}
+
+.pn-seg > label {
+  position: relative;
+  white-space: nowrap;
 }
 
 .acts {
   grid-column: 1 / -1;
   display: flex;
-  gap: var(--pn-space-2);
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pn-space-3);
 }
 
 .err {
+  flex: 1;
   color: var(--pn-danger);
   font-size: var(--pn-text-sm);
 }
 
-/* Wide, the facts sit in the row; on a phone they drop under the name and the remove button stays top right. */
-.meta {
-  display: contents;
-}
+@container shell-main (max-width: 640px) {
+  .where {
+    width: auto;
+  }
 
-@media (max-width: 700px) {
+  .say,
+  .raw {
+    margin-left: 0;
+  }
+
   .add {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .server {
-    display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    align-items: start;
-    gap: var(--pn-space-2) var(--pn-space-3);
-  }
-
-  .rm {
-    grid-area: 1 / 3;
-  }
-
-  .meta {
-    grid-area: 2 / 2 / auto / -1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--pn-space-2) var(--pn-space-3);
+    padding: var(--pn-space-4);
   }
 }
 </style>

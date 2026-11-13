@@ -11,11 +11,9 @@ import type { ObjectEntry, ReferenceEntry } from '../source/adapters'
 import type { PassageSelection, SourceLayer, SpanMark } from '../source/layers'
 import type { PdfPosition } from '../source/PdfPane.vue'
 import SourceInspector from '../source/SourceInspector.vue'
-import SourceSearch from '../source/SourceSearch.vue'
 import SourceSurface from '../source/SourceSurface.vue'
 import { useSurfaceLayout } from '../source/surfaceLayout'
 import { useSourceStore } from '../stores/source'
-import PButton from '../ui/PButton.vue'
 import { useAidsStore } from './aids'
 import { AI_TEXT_LAYER, aiTextMarks, useAiTextStore } from './aitext'
 import AskPanel from './AskPanel.vue'
@@ -27,8 +25,8 @@ import NotesPanel from './NotesPanel.vue'
 import PassageHints from './PassageHints.vue'
 import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
-import ReadingProgress from './ReadingProgress.vue'
 import RoomTabs from './RoomTabs.vue'
+import RoomTools from './RoomTools.vue'
 import { noteMarks, NOTES_LAYER, notesLayerOn, saveNotesLayer, stepHeading, stepObject } from './room'
 import type { DefinitionAid } from './types'
 
@@ -78,7 +76,7 @@ const aiText = computed(() => useAiTextStore(props.sourceId))
 
 const root = ref<HTMLElement | null>(null)
 const surface = ref<InstanceType<typeof SourceSurface> | null>(null)
-const search = ref<InstanceType<typeof SourceSearch> | null>(null)
+const tools = ref<InstanceType<typeof RoomTools> | null>(null)
 const askPanel = ref<InstanceType<typeof AskPanel> | null>(null)
 const notesPanel = ref<InstanceType<typeof NotesPanel> | null>(null)
 const top = ref<HTMLElement | null>(null)
@@ -106,7 +104,7 @@ const aiPassages = computed(() => aiText.value.report?.passages ?? [])
 const layers = computed<SourceLayer[]>(() => [
   ...props.layers,
   { id: NOTES_LAYER, label: 'Your notes', on: notesOn.value, count: notes.value.notes.length },
-  ...(aiPassages.value.length ? [{ id: AI_TEXT_LAYER, label: 'AI-typical passages', on: aiTextOn.value, count: aiPassages.value.length }] : []),
+  ...(aiPassages.value.length ? [{ id: AI_TEXT_LAYER, label: 'Machine-typical passages', on: aiTextOn.value, count: aiPassages.value.length }] : []),
 ])
 const marks = computed(() => [
   ...props.marks,
@@ -122,11 +120,12 @@ const spanInfo = (id: string, s = spanById.value.get(id)) => (s ? { page: s.loca
 const placeOf = (id: string, s = spanInfo(id)) => (s ? (s.page === null ? s.label : `p. ${s.page}`) : null)
 
 const rowLabel = computed(() => noun().replace(/^./, (c) => c.toUpperCase()))
+// Counts say what waits in a view; an empty view shows none, so its name reads alone.
 const tabList = computed(() => [
   { id: 'passage', label: 'Passage' },
   { id: 'notes', label: 'Notes', count: notes.value.notes.length || null },
-  { id: 'ask', label: `Ask the ${noun()}` },
-  { id: 'ai-text', label: 'AI text' },
+  { id: 'ask', label: `Ask the ${noun()}`, count: reader.value.current?.exchanges.length || null },
+  ...(aiText.value.status === 'unavailable' ? [] : [{ id: 'ai-text', label: 'Machine text' }]),
   ...props.tabs,
 ])
 
@@ -182,6 +181,12 @@ function openNote(noteId: string, reveal = true): void {
   if (spanId && reveal) surface.value?.reveal(spanId)
 }
 
+/** A note on what an answer or the estimate is about, written by you in the Notes view. */
+function noteOn(next: PassageSelection | null): void {
+  hold(next)
+  note()
+}
+
 function note(): void {
   menu.value = null
   composing.value = false
@@ -234,7 +239,7 @@ function step(action: RoomAction): boolean {
 
 useRoomKeys(() => !!root.value?.offsetParent, (action) => {
   switch (action) {
-    case 'search': return void search.value?.focus()
+    case 'search': return void tools.value?.focus()
     case 'note': return note()
     case 'ask': return void ask()
     case 'define': return define()
@@ -300,13 +305,9 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       @position="onPosition"
     >
       <template #toolbar>
-        <span class="tools">
-          <SourceSearch ref="search" class="find" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" @open="showSpan" />
-          <ReadingProgress v-if="position" :position="position" :source-id="sourceId" />
-          <PButton class="keyed" variant="ghost" :aria-pressed="alone" title="Focus (F)" @click="alone = !alone">{{ alone ? 'Leave focus' : 'Focus' }}</PButton>
-          <PButton class="keyed" variant="ghost" label="Reading keys (?)" @click="help = true">?</PButton>
+        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :alone="alone" @open="showSpan" @alone="alone = !alone" @help="help = true">
           <slot name="toolbar" />
-        </span>
+        </RoomTools>
       </template>
       <template #navigator-extra>
         <slot name="navigator-extra" />
@@ -317,7 +318,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       </template>
       <template #inspector="{ selection, object, reference }">
         <span ref="top" hidden />
-        <RoomTabs v-model="tab" :tabs="tabList" :rows="tabs.length ? [rowLabel, tabsLabel] : null" />
+        <RoomTabs v-model="tab" :tabs="tabList" :rows="tabs.length ? [rowLabel, tabsLabel] : null" :own="tabList.length - tabs.length" />
         <div v-show="tab === 'passage'">
           <slot name="passage" :passage="passage">
             <SourceInspector :selection="selection" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan">
@@ -337,8 +338,8 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
           :run-id="sendable ? runId : null"
           @span="(id) => surface?.reveal(id)"
         />
-        <AiTextPanel v-if="tab === 'ai-text'" :store="aiText" @span="showSpan" />
-        <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" />
+        <AiTextPanel v-if="tab === 'ai-text'" :store="aiText" :marked="aiTextOn" @span="showSpan" @note="noteOn(null)" @mark="aiTextOn = !aiTextOn" />
+        <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" @note="noteOn" />
         <div v-for="t in tabs" v-show="tab === t.id" :key="t.id" class="pane"><slot :name="t.id" :passage="passage" /></div>
       </template>
     </SourceSurface>
@@ -380,29 +381,5 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
 .pane {
   padding: var(--pn-space-4);
   min-width: 0;
-}
-
-.tools {
-  display: flex;
-  align-items: center;
-  gap: var(--pn-space-2);
-  min-width: 0;
-}
-
-.find {
-  flex: 0 1 260px;
-  min-width: 120px;
-}
-
-/* A phone has the search and the place; keys and focus need a keyboard and room. */
-@container surface (max-width: 639px) {
-  .find {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .keyed {
-    display: none;
-  }
 }
 </style>

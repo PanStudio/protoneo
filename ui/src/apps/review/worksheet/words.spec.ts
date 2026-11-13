@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { questionHint, questionTitle } from './words'
+import { questionHint, questionTitle, scaleOptions } from './words'
 
 describe('worksheet words', () => {
   it('drops the flag the card prints beside the question', () => {
@@ -17,5 +17,14 @@ describe('worksheet words', () => {
     expect(questionHint('Reasons to Accept', 'Reasons to Accepted papers are listed.')).toBe('Reasons to Accepted papers are listed.')
     expect(questionHint('Reproducibility', 'Reproducibility')).toBe('Reproducibility')
     expect(questionHint('Reproducibility', null)).toBe('')
+  })
+
+  it('reads a form\'s options as a scale of numbers or short words', () => {
+    expect(scaleOptions(['1. STRONG REJECT:  I will argue against it.', '2. I could follow most of it.']).map((o) => [o.value, o.label])).toEqual([
+      [1, 'Strong reject'],
+      [2, 'I could follow most of it.'],
+    ])
+    expect(scaleOptions(['No (no computational results)', 'Yes (it has results)']).map((o) => o.value)).toEqual(['No', 'Yes'])
+    expect(scaleOptions(['Yes (now)', 'Yes (later)']).map((o) => o.value)).toEqual([1, 2])
   })
 })

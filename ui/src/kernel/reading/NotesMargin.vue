@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The reader's notes beside the pages, each level with the words it hangs on,
 // pushed down just enough not to cover the one above. A click opens the note.
+// They are the reader's ink: solid, raised, with an ink rule.
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { stackCards } from './margin'
 import ReadingText from './ReadingText.vue'
@@ -79,8 +80,10 @@ onBeforeUnmount(() => resize?.disconnect())
   display: block;
   padding: var(--pn-space-2) var(--pn-space-2) var(--pn-space-2) var(--pn-space-3);
   border: 0;
-  border-left: var(--pn-rule-own) solid var(--pn-own-you);
-  background: var(--pn-surface);
+  border-left: 3px solid var(--pn-ink);
+  border-radius: 0 var(--pn-radius-sm) var(--pn-radius-sm) 0;
+  background: var(--pn-surface-raised);
+  box-shadow: var(--pn-shadow-control);
   color: var(--pn-text);
   text-align: left;
   cursor: pointer;
@@ -89,7 +92,7 @@ onBeforeUnmount(() => resize?.disconnect())
 
 .card:hover,
 .card.active {
-  outline: 1px solid var(--pn-border-strong);
+  outline: 1px solid var(--pn-ink-line);
 }
 
 .body {

@@ -5,7 +5,9 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PProgress from '../../../kernel/ui/PProgress.vue'
+import PProvenance from '../../../kernel/ui/PProvenance.vue'
 import PStageRail from '../../../kernel/ui/PStageRail.vue'
+import { formatTokens } from '../../../kernel/ui/status'
 import type { PaperAnalysis, SourceRow, SourceStructure } from '../api'
 import { useReviewStore } from '../store'
 import { intakeRail, readingProgress } from './progress'
@@ -33,6 +35,10 @@ const counts = computed(() => (structure.value && analysis.value ? intakeCounts(
 const failed = computed(() => analysisFailure(analysis.value, source.value))
 const notStarted = computed(() => analysis.value?.status === 'none')
 const parsed = computed(() => source.value?.status === 'ready')
+const tokens = computed(() => {
+  const n = Number(analysis.value?.usage?.total_tokens ?? 0)
+  return n > 0 ? `${formatTokens(n)} tokens` : 'cost not recorded'
+})
 
 function clear(): void {
   if (timer) clearTimeout(timer)
@@ -102,7 +108,10 @@ onBeforeUnmount(() => {
     <p v-if="selected" class="pn-muted">{{ stages.find((s) => s.id === selected)?.detail }}</p>
     <PProgress v-if="reading" v-bind="readProgress" />
     <PProgress v-else-if="analysis?.status === 'running'" label="Analysing the paper" :current="analysis.stages.find((s) => s.status === 'running')?.id === 'graph' ? 'Building the graph' : 'Reading claims'" />
-    <p v-if="counts" class="counts">{{ counts }}</p>
+    <div v-if="counts" class="found">
+      <PProvenance who="Paper analysis" :model="analysis?.model" :cost="tokens" />
+      <p class="counts">{{ counts }}</p>
+    </div>
     <div v-if="failed" class="bad" role="alert">
       <p>{{ failed }}</p>
     </div>
@@ -121,8 +130,16 @@ onBeforeUnmount(() => {
   font-size: var(--pn-text-sm);
 }
 
+/* What the analysis found is a machine's count: pencil, signed. */
+.found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--pn-space-3);
+}
+
 .counts {
-  color: var(--pn-text-muted);
+  color: var(--pn-pencil-text);
 }
 
 .bad {
