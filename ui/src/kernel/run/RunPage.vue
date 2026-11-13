@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppsStore } from '../stores/apps'
 import { useRunStore } from '../stores/run'
+import PButton from '../ui/PButton.vue'
 import PPage from '../ui/PPage.vue'
 import { formatWhen } from '../ui/status'
 import type { CitationSelection } from './adapters'
@@ -17,6 +18,11 @@ const apps = useAppsStore()
 const appLabel = computed(() => {
   const name = run.value.run?.app
   return name ? (apps.all.find((a) => a.name === name)?.label ?? name) : null
+})
+// The app's own page for this run: a review run opens its paper's review.
+const home = computed(() => {
+  const r = run.value.run
+  return r ? apps.runPage({ app: r.app, id: props.runId, meta: r.meta }) : null
 })
 const seats = computed(() => run.value.participants.length)
 const criteria = computed(() => run.value.criteria.length)
@@ -36,6 +42,9 @@ function openCitation(selection: CitationSelection): void {
       <span v-if="run.run" class="pn-num">{{ seats }} {{ seats === 1 ? 'seat' : 'seats' }} · {{ criteria }} {{ criteria === 1 ? 'criterion' : 'criteria' }}</span>
       <span v-if="run.run?.lineup">Lineup <span class="pn-mono">{{ run.run.lineup }}</span></span>
       <span v-if="run.run?.title" class="pn-mono pn-faint" title="Run id">{{ runId }}</span>
+    </template>
+    <template v-if="home" #actions>
+      <PButton :to="home.to">{{ home.label }}</PButton>
     </template>
     <RunConsole :run-id="runId" ledger interventions decision @citation="openCitation" />
   </PPage>
