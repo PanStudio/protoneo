@@ -74,7 +74,7 @@ const glyph = (kind: string) => shape({ x: 9, y: 9, entry: { kind } } as unknown
 <template>
   <div ref="box" class="map">
     <div class="pn-scroll-x">
-    <svg :width="map.width" :height="map.height" role="img" aria-label="Argument map of the ledger">
+    <svg :width="map.width" :height="map.height" role="group" aria-label="Argument map of the ledger">
       <g v-for="(lane, i) in map.lanes" :key="lane">
         <rect :x="0" :y="i * LANE_H" :width="map.width" :height="LANE_H" :class="['lane', { odd: i % 2 === 1 }]" />
         <circle :cx="11" :cy="i * LANE_H + LANE_H / 2" r="4" :fill="roster.color(lane)" />
@@ -171,8 +171,7 @@ svg {
   stroke-width: 1.5;
 }
 
-.node:hover path,
-.node:focus-visible path {
+.node:hover path {
   stroke: var(--pn-text) !important;
   stroke-width: 2;
 }
@@ -180,6 +179,12 @@ svg {
 .node.on path {
   stroke: var(--pn-text) !important;
   stroke-width: 2.5;
+}
+
+/* Keyboard focus draws in the focus color and outweighs the selected stroke. */
+.node:focus-visible path {
+  stroke: var(--pn-accent) !important;
+  stroke-width: 3;
 }
 
 .node.off path {
