@@ -145,14 +145,15 @@ const STOP_CODE = /^([a-z][a-z_]*):([a-z][a-z_]*)(?:\s*\((.*)\))?$/
 const QUORUM = /(\d+) of (\d+) turns accepted, (\d+) needed/
 
 function stopCodeWords(error: string): RunWords | null {
-  const m = STOP_CODE.exec(error.trim())
+  // A stop reason leads with its code again ("quorum_failed: independent:quorum_failed (…)").
+  const m = STOP_CODE.exec(error.trim()) ?? STOP_CODE.exec(error.trim().replace(/^[a-z][a-z_]*:\s+/, ''))
   if (!m) return null
   const [, phase, code, note] = m as unknown as [string, string, string, string | undefined]
   const where = phase.replace(/_/g, ' ')
   const q = note ? QUORUM.exec(note) : null
   if (code === 'quorum_failed' && q)
     return {
-      label: `Stopped: ${q[1]} of ${q[3]} turns came back`,
+      label: `Stopped: ${q[1]} ${q[1] === '1' ? 'turn' : 'turns'} accepted, ${q[3]} needed`,
       detail: error,
       sentence: `The ${where} phase needed ${q[3]} accepted turns and got ${q[1]}, so the run stopped.`,
     }

@@ -3,7 +3,7 @@
 // options it weighs, and the program that seats the panel. The panel starts at
 // once and its run opens; the choice it ends on stays yours.
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
 import { seriesColor } from '../../kernel/run/display'
 import type { SourceInfo } from '../../kernel/source/adapters'
@@ -21,6 +21,7 @@ import { useDecisionStore } from './store'
 const store = useDecisionStore()
 const sources = useSourcesStore()
 const router = useRouter()
+const route = useRoute()
 
 const sourceId = ref('')
 const filter = ref('')
@@ -31,6 +32,7 @@ const options = ref<OptionDraft[]>([
 ])
 const title = ref('')
 const launching = ref(false)
+const again = ref<string | null>(null)
 const failure = ref<{ message: string; details: string[] } | null>(null)
 
 const library = computed(() =>
@@ -61,7 +63,22 @@ watch(
 onMounted(() => {
   void sources.load()
   void store.load()
+  if (typeof route.query.again === 'string') void startFrom(route.query.again)
 })
+
+// Start a stopped decision again: its record, options and program, filled in.
+async function startFrom(runId: string): Promise<void> {
+  try {
+    const d = await store.draft(runId)
+    if (d.sourceId) sourceId.value = d.sourceId
+    if (d.programId) programId.value = d.programId
+    if (d.options.length >= 2) options.value = d.options
+    title.value = d.title
+    again.value = d.title || runId
+  } catch (cause) {
+    if (!(cause instanceof ApiError)) throw cause
+  }
+}
 
 function uploaded(source: SourceInfo): void {
   sourceId.value = source.sourceId
@@ -87,7 +104,10 @@ async function start(): Promise<void> {
 
 <template>
   <PPage title="Start a decision" :crumbs="[{ label: 'Decisions', to: '/decision' }]">
-    <template #lede>Choose the record, list its options and seat the panel. The panel proposes the option its evidence favors; the decision stays yours.</template>
+    <template #lede>
+      <template v-if="again">Filled in from <b>{{ again }}</b>, which stopped before it decided. Change anything, then start it again.</template>
+      <template v-else>Choose the record, list its options and seat the panel. The panel proposes the option its evidence favors; the decision stays yours.</template>
+    </template>
     <div class="new">
       <ol class="guide">
         <li class="step">

@@ -6,7 +6,7 @@ import { ApiError } from '../../kernel/api/problem'
 import type { RunInfo } from '../../kernel/run/adapters'
 import { kernelServicesKey } from '../../kernel/services'
 import AdrReport from './AdrReport.vue'
-import { checkOptions } from './api'
+import { checkOptions, draftFromRun } from './api'
 import { decisionsWaiting } from './lanes'
 
 describe('checkOptions', () => {
@@ -20,6 +20,24 @@ describe('checkOptions', () => {
     expect(dup.overall).toBeNull()
 
     expect(checkOptions([{ optionId: 'A', label: '' }, { optionId: 'B', label: 'Managed log' }])).toEqual({ rows: [null, null], overall: null })
+  })
+})
+
+describe('draftFromRun', () => {
+  it('reads back the record, program and options a decision was started with', () => {
+    const run = {
+      spec: {
+        title: 'ADR-012',
+        sources: ['src_1'],
+        meta: { program_id: 'adr', options: [{ option_id: 'A', label: 'SQLite' }, { option_id: 'B', label: 'JSON files' }] },
+      },
+    }
+    expect(draftFromRun(run)).toEqual({
+      sourceId: 'src_1',
+      programId: 'adr',
+      title: 'ADR-012',
+      options: [{ optionId: 'A', label: 'SQLite' }, { optionId: 'B', label: 'JSON files' }],
+    })
   })
 })
 
