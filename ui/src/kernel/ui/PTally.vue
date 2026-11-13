@@ -147,8 +147,9 @@ a.cell:hover .l {
   }
 
   .cell {
+    position: relative;
     gap: var(--pn-space-1);
-    padding: var(--pn-space-3) var(--pn-space-2);
+    padding: var(--pn-space-3) 6px;
   }
 
   .n {
@@ -158,14 +159,18 @@ a.cell:hover .l {
   .l {
     align-items: flex-start;
     gap: 5px;
-    font-size: var(--pn-text-xs);
+    font-size: min(var(--pn-text-xs), 11.5px);
+    letter-spacing: -0.005em;
     line-height: 1.25;
   }
 
+  /* The tone mark moves to the cell's corner, so a word like "Completed" keeps the whole width. */
   .dot {
+    position: absolute;
+    top: calc(var(--pn-space-3) + 2px);
+    right: 6px;
     width: 6px;
     height: 6px;
-    margin-top: 0.3em;
   }
 }
 </style>

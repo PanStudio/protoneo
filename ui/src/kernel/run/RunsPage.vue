@@ -176,6 +176,7 @@ onMounted(() => {
         <template v-if="filtered" #actions><PButton size="sm" :to="{ query: {} }">Show all runs</PButton></template>
       </PEmpty>
       <ul v-else class="history">
+        <li class="cols" aria-hidden="true"><span>Run</span><span>State</span><span>Started</span><span class="n">Ran for</span><span class="n">Tokens</span><span /></li>
         <RunRow v-for="r in runs.items" :key="r.runId" :run="r" :app="appLabel(r.app)">
           <PButton v-if="r.status === 'paused'" size="sm" icon="play" @click="resume(r.runId)">Resume run</PButton>
           <PButton v-else-if="r.status === 'awaiting_human'" size="sm" :to="toRun(r)">Answer turn</PButton>
@@ -273,12 +274,46 @@ onMounted(() => {
   font-size: var(--pn-text-xs);
 }
 
+/* The history is a ledger: one set of columns down every run, heads held under the drive bar. */
 .history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(15rem) max-content max-content max-content max-content;
+  column-gap: var(--pn-gutter);
   margin-top: var(--pn-space-2);
+}
+
+.cols {
+  position: sticky;
+  top: var(--pn-above, 0px);
+  z-index: 1;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding: var(--pn-space-2) 0;
+  background: var(--pn-grain) var(--pn-bg);
+  box-shadow: inset 0 -1px 0 var(--pn-border-strong);
+  font-size: var(--pn-label-size);
+  font-weight: 500;
+  color: var(--pn-text-faint);
+  white-space: nowrap;
+}
+
+.cols .n {
+  text-align: right;
 }
 
 .more {
   margin-top: var(--pn-space-5);
+}
+
+@container shell-main (max-width: 760px) {
+  .history {
+    display: block;
+  }
+
+  .cols {
+    display: none;
+  }
 }
 
 @container shell-main (max-width: 700px) {
