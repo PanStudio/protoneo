@@ -141,9 +141,13 @@ const pct = (yours: number, total: number) => `${total ? Math.round((yours / tot
     .act { align-self: center; }
   }
 }
+/* A phone: the title, then the four readings two by two, then the action. */
 @media (max-width: 600px) {
   .queue :deep(.papers), .queue :deep(.papers td) { width: 100%; }
-  .queue :deep(.papers td) { padding-block: 4px; }
+  .queue :deep(.papers tbody tr) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px var(--pn-space-4); padding-block: var(--pn-space-4); }
+  .queue :deep(.papers td) { padding: 0; }
+  .queue :deep(.papers td.paper), .queue :deep(.papers td.act), .queue :deep(.papers .spacer td) { grid-column: 1 / -1; }
+  .queue :deep(.papers td.act::before), .queue :deep(.papers td.paper::before) { display: none; }
   .act { text-align: left; }
   .own, .none { max-width: none; }
 }
