@@ -6,8 +6,10 @@ import { computed, h, type VNode } from 'vue'
 import { useRecord } from './context'
 import EventRef from './EventRef.vue'
 import { parseProse, type Inline } from './prose'
+import { seatNodes } from './seats'
 
-const props = defineProps<{ text: string }>()
+// The speaker, when known, names its "Panelist A" mentions as the seats they were.
+const props = defineProps<{ text: string; speaker?: string | null }>()
 const blocks = computed(() => parseProse(props.text))
 const record = useRecord()
 
@@ -18,8 +20,8 @@ function spanLink(seq: number, label: string): VNode | string {
 }
 
 function spans(items: Inline[]): (VNode | string)[] {
-  return items.map((x) => {
-    if (x.t === 'text') return x.text
+  return items.flatMap((x) => {
+    if (x.t === 'text') return seatNodes(x.text, props.speaker, record)
     if (x.t === 'ref') return h(EventRef, { ids: x.ids, label: x.label })
     if (x.t === 'span') return spanLink(x.seq, x.label)
     if (x.t === 'b') return h('strong', x.text)

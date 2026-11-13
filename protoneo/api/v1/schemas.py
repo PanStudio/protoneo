@@ -226,6 +226,17 @@ class StateOut(BaseModel):
     """participant_id -> event ids of open challenges, questions and corrections."""
 
 
+class LabelsOut(BaseModel):
+    """The labels each participant's view gives the others, such as ``Panelist A``.
+
+    Labels are drawn per viewer, so ``Panelist A`` in one participant's text and
+    in another's may be different participants.
+    """
+
+    viewers: dict[str, dict[str, str]]
+    """viewer participant_id -> label -> participant_id, the viewer itself left out."""
+
+
 # Reports
 
 

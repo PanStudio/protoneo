@@ -30,7 +30,7 @@ IMPLEMENTED = {
     ("get", "/runs/{id}/turns"), ("get", "/runs/{id}/turns/{turn_id}"),
     ("post", "/runs/{id}/turns/{turn_id}/response"), ("post", "/runs/{id}/interventions"),
     ("get", "/runs/{id}/ledger"), ("get", "/runs/{id}/state"),
-    ("get", "/runs/{id}/metrics"),
+    ("get", "/runs/{id}/labels"), ("get", "/runs/{id}/metrics"),
     ("post", "/runs/{id}/reports"), ("get", "/runs/{id}/reports"),
     ("get", "/runs/{id}/reports/{report_id}"), ("put", "/runs/{id}/reports/{report_id}"),
     ("get", "/runs/{id}/export"), ("get", "/runs/{id}/events"),

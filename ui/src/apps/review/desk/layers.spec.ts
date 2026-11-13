@@ -105,7 +105,7 @@ describe('open cruxes', () => {
   it('joins a criterion crux with the latest synthesis, ignoring resolved ones and older notes', () => {
     const crux = { kind: 'criterion', criterionId: 'merit', eventId: null, spread: 0.5, extremes: [], openItems: [] }
     const stance = (id: string) => ({ value: 1, confidence: null, eventId: id })
-    const note = (id: string, cruxes: unknown[]) => event(id, 'note', [], { tags: ['synthesis'], ext: { synthesis: { cruxes } } })
+    const note = (id: string, cruxes: unknown[]) => event(id, 'note', [], { speaker: 'p_synth', tags: ['synthesis'], ext: { synthesis: { cruxes } } })
     const ledger = [
       event('e1', 'stance', [], { criterionId: 'merit' }),
       event('e2', 'claim', [cite(1)]),
@@ -115,7 +115,8 @@ describe('open cruxes', () => {
     ]
     const found = openCruxes(ledger, snapshot([crux], { p_a: { merit: stance('e1') } }), SOURCE)
     expect(found).toHaveLength(1)
-    expect(found[0]).toMatchObject({ id: 'criterion:merit', text: 'Split on merit.', spanIds: [span(1)] })
+    // Its words are the synthesizer's, so its "Panelist A" is read in that seat's view.
+    expect(found[0]).toMatchObject({ id: 'criterion:merit', text: 'Split on merit.', spanIds: [span(1)], speaker: 'p_synth' })
   })
 
   it('lets the synthesis crux citing a split most speak for it, and keeps the others apart', () => {

@@ -4,6 +4,7 @@
 import { inject, provide, type InjectionKey } from 'vue'
 import type { LedgerCitation, LedgerEntry } from '../run/adapters'
 import type { Roster } from '../run/display'
+import type { SeatResolver } from './seats'
 
 export interface RecordContext {
   event(eventId: string): LedgerEntry | null
@@ -14,6 +15,8 @@ export interface RecordContext {
   openEvent?(eventId: string): void
   /** Resolves a prompt span label's sequence number (s:003) to a span id. */
   spanId?(seq: number): string | null
+  /** The seat a speaker's "Panelist A" meant, in that speaker's own view. */
+  seat?: SeatResolver
 }
 
 const key: InjectionKey<RecordContext> = Symbol('record-context')
