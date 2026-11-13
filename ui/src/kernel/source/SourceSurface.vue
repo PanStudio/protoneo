@@ -1,11 +1,8 @@
 <script setup lang="ts">
-// A source as a working surface: navigator, document with its marks, inspector.
-// Generic by design. An embedding view supplies layers and marks and listens for
-// what the reader picks. The three panes scroll on their own inside whatever
-// height the parent gives, and the layout follows the container's width so a
-// parent can place it under other chrome. The page has the stage: the contents
-// fold to a thumb index at its edge, and a wrapper may fill a margin beside the
-// pages or hide the side panes to read alone.
+// A source as a working surface: navigator, document with its marks, inspector. Generic:
+// a view supplies layers and marks and listens for what the reader picks. The panes scroll
+// inside the parent's height and the layout follows its width. The page has the stage: the
+// contents fold to a thumb index, and a wrapper may fill a margin or hide the side panes.
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useSourceStore, type SourceStore } from '../stores/source'
 import PEmpty from '../ui/PEmpty.vue'
@@ -126,6 +123,13 @@ function reveal(spanId: string): void {
   void scrollTo(spanId)
 }
 
+/** As reveal, with the words a citation quotes painted where the page has them; false when it has not. */
+async function ground(spanId: string, quote: string): Promise<boolean> {
+  focus.value = spanId
+  if (layout.value === 'tabs') tab.value = 'document'
+  return store.value.mode === 'pdf' && pane.value ? pane.value.ground(spanId, quote) : scrollTo(spanId).then(() => false)
+}
+
 function goHeading(spanId: string): void {
   settle()
   onSpan(spanId)
@@ -172,6 +176,7 @@ function onSection(spanId: string | null): void {
 
 defineExpose({
   reveal,
+  ground,
   goHeading,
   goObject,
   showInspectorTab,
@@ -219,6 +224,7 @@ defineExpose({
           @toggle-layer="emit('toggle-layer', $event)"
         >
           <template v-if="$slots.toolbar" #default><slot name="toolbar" /></template>
+          <template v-if="$slots.note" #note><slot name="note" /></template>
         </SurfaceBar>
         <div class="doc-body">
           <p v-if="store.status === 'loading' || store.status === 'idle'" class="note">Loading source.</p>
@@ -383,10 +389,7 @@ defineExpose({
   display: block;
 }
 
-.is-alone .doc {
-  height: 100%;
-}
-
+.is-alone .doc,
 .is-tabs .nav,
 .is-tabs .inspect,
 .is-tabs .doc {

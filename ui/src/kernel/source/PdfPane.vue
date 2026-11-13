@@ -15,8 +15,10 @@ import { pageAt, pageTops, pageWindow, type PageSize } from './pageLayout'
 import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
 import PdfPage from './PdfPage.vue'
 import GutterMarks from './GutterMarks.vue'
+import { smooth, usePdfScroll } from './pdfScroll'
 import type { PdfZoom } from './pdfZoom'
 import { placeMarks } from './placement'
+import { usePdfGround } from './pdfGround'
 import { usePdfSelection } from './pdfSelection'
 
 export interface PdfPosition {
@@ -98,7 +100,7 @@ const markBySpan = computed(() => {
   if (focus) map.set(focus, { spanId: focus, anchorIds: map.get(focus)?.anchorIds ?? [], status: null, focused: true })
   return map
 })
-const { highlight, onPointerDown, clear: clearPassage } = usePdfSelection(stage, boxes, scale, (selection) => emit('passage', selection))
+const { highlight, onPointerDown, clear: clearPassage, show: showPassage } = usePdfSelection(stage, boxes, scale, (selection) => emit('passage', selection))
 const rects = computed(() => pageRects(props.spans, markBySpan.value, heights.value, props.origin))
 const cell = computed(() => (props.compact || coarse.value ? TOUCH_CELL : CELL))
 const rows = computed(() => {
@@ -162,6 +164,7 @@ async function open(url: string): Promise<void> {
   } catch (cause) {
     failure.value = cause instanceof Error ? cause.message : String(cause)
   }
+  wake()
 }
 
 function onPainted(): void {
@@ -198,45 +201,22 @@ function follow(): void {
   emit('position', { page, offset, fraction: room > 0 ? Math.min(1, el.scrollTop / room) : 1, pages: sizes.value.length })
 }
 
-function smooth(): ScrollBehavior {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-}
+const { revealAt, revealBox } = usePdfScroll(scroller, stage, scale, GUTTER)
 
-function sheet(page: number): HTMLElement | null {
-  return stage.value?.querySelector<HTMLElement>(`[data-sheet="${page}"]`) ?? null
-}
-
-/** Scrolls so `y` points down page `page` sits `lead` pixels below the top edge. */
-async function revealAt(page: number, y: number, behavior = smooth(), lead = 16): Promise<void> {
-  await nextTick()
-  const el = sheet(page)
-  if (!el || !scroller.value) return
-  const delta = el.getBoundingClientRect().top - scroller.value.getBoundingClientRect().top
-  scroller.value.scrollBy({ top: delta + y * scale.value - lead, behavior })
-}
-
-// Moves only this pane. scrollIntoView would also nudge any scrolling ancestor,
-// which a parent placing the surface under its own chrome does not expect.
-async function reveal(spanId: string, block: 'center' | 'start' = 'center', behavior = smooth()): Promise<void> {
-  await nextTick()
+function reveal(spanId: string, block: 'center' | 'start' = 'center', behavior = smooth()): Promise<void> {
   const hit = boxById.value.get(spanId)
-  const el = hit ? sheet(hit.page) : null
-  if (!hit || !el || !scroller.value) return
-  const page = el.getBoundingClientRect()
-  const box = scroller.value.getBoundingClientRect()
-  const r = { top: page.top + hit.box.top * scale.value, height: hit.box.height * scale.value, left: page.left + GUTTER + hit.box.left * scale.value, width: hit.box.width * scale.value }
-  const start = block === 'start' || r.height > box.height
-  const top = r.top - box.top - (start ? 16 : (box.height - r.height) / 2)
-  const left = r.left < box.left || r.left + r.width > box.right ? r.left - box.left - GUTTER : 0
-  scroller.value.scrollBy({ top, left, behavior })
+  return hit ? revealBox(hit.page, hit.box, block, behavior) : Promise.resolve()
 }
+
+const loaded = () => sizes.value.length > 0 && proxies.value.size === sizes.value.length
+const { ground, grounded, wake } = usePdfGround({ loaded, proxies, boxById, show: showPassage, clear: clearPassage, reveal, revealBox })
 
 /** Scrolls by a share of the view, for keyboard paging. */
 function page(direction: 1 | -1): void {
   scroller.value?.scrollBy({ top: direction * viewHeight * 0.9, behavior: smooth() })
 }
 
-defineExpose({ reveal, revealAt, clearPassage, page })
+defineExpose({ reveal, revealAt, clearPassage, page, ground })
 
 // A zoom keeps the reader at the same place in the document.
 watch(scale, () => {
@@ -279,13 +259,13 @@ onBeforeUnmount(() => {
     ref="scroller"
     class="pane"
     data-pdf-scroller
-    :class="{ compact, passage: highlight.size > 0 }"
+    :class="{ compact, passage: highlight.size > 0, grounded }"
     :style="{ '--pn-gutter': `${compact ? 0 : GUTTER}px`, '--pn-mark-cell': `${cell}px` }"
     @scroll.passive="onScroll"
   >
     <p v-if="failure" class="note err" role="alert">Could not render the PDF: {{ failure }}</p>
     <p v-else-if="!sizes.length" class="note">Rendering pages.</p>
-    <div ref="stage" class="stage" :style="{ paddingBlock: `${pad}px`, gap: `${MARGIN_GAP}px` }" @pointerdown="onPointerDown">
+    <div ref="stage" class="stage" :style="{ paddingBlock: `${pad}px`, gap: `${MARGIN_GAP}px` }" @pointerdown="(e) => ((grounded = false), onPointerDown(e))">
       <div class="sheets" :style="{ gap: `${GAP}px` }">
         <div v-for="(s, i) in sizes" :key="i" class="sheet" :data-sheet="i + 1">
           <GutterMarks
@@ -385,5 +365,31 @@ onBeforeUnmount(() => {
    selection tint would only double it. */
 .passage :deep(.textLayer ::selection) {
   background: transparent;
+}
+
+/* A citation's words, found: the words carry the tint, the span keeps only its
+   outline, and the words draw the eye once as they land. */
+.grounded :deep(.rect.focused) {
+  border-width: 1px;
+  background: none;
+}
+
+.grounded :deep(.passage) {
+  animation: land 1.1s var(--pn-ease-out) both;
+}
+
+@keyframes land {
+  from {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--pn-accent) 40%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grounded :deep(.passage) {
+    animation: none;
+  }
 }
 </style>

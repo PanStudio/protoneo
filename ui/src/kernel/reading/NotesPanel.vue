@@ -28,7 +28,7 @@ const props = defineProps<{
   /** The run the room was opened from; its chair can send a note into it. */
   runId?: string | null
 }>()
-const emit = defineEmits<{ span: [spanId: string]; 'update:active': [noteId: string | null] }>()
+const emit = defineEmits<{ span: [spanId: string, quote: string | null]; 'update:active': [noteId: string | null] }>()
 // A dialog opened on demand, so it stays out of the room's first load.
 const SendNote = defineAsyncComponent(() => import('./SendNote.vue'))
 const composing = defineModel<boolean>('composing', { default: false })
@@ -60,7 +60,7 @@ function step(dir: 1 | -1): boolean {
   const next = list[at < 0 ? (dir > 0 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, at + dir))]!
   emit('update:active', next.note_id)
   const spanId = next.anchor.span_ids[0]
-  if (spanId) emit('span', spanId)
+  if (spanId) emit('span', spanId, next.anchor.quote ?? null)
   return true
 }
 
@@ -142,7 +142,7 @@ function excerpt(quote: string): string {
         :active="n.note_id === active"
         :store="store"
         :sendable="!!runId"
-        @span="(id) => { emit('update:active', n.note_id); emit('span', id) }"
+        @span="(id, quote) => { emit('update:active', n.note_id); emit('span', id, quote) }"
         @send="sending = n"
       />
     </div>

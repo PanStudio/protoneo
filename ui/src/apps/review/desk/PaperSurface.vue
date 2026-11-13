@@ -27,6 +27,8 @@ const props = defineProps<{
   /** The model behind each seat, so the passage panel can sign what a machine wrote. */
   models?: ReadonlyMap<string, string | null>
   focusSpanId?: string | null
+  /** The words of the citation that opened the focused span, painted on its page. */
+  focusQuote?: string | null
   /** The review's run: questions asked of the paper may also cite its record. */
   runId?: string | null
   actions?: boolean
@@ -34,6 +36,8 @@ const props = defineProps<{
   composing?: boolean
   /** Tabs after the room's own, each filled by a slot of the same id. */
   tabs?: readonly RoomTab[]
+  /** The run's record is in: what the panel did with a passage is set once, never pushed down as it arrives. */
+  landed?: boolean
 }>()
 const emit = defineEmits<{
   'toggle-layer': [id: string]
@@ -89,10 +93,10 @@ function onReference(entry: ReferenceEntry | null): void {
   if (entry) tab.value = 'passage'
 }
 
-/** Moves the page to a span and puts it in hand, as a click on it would. */
-function showSpan(spanId: string): void {
+/** Moves the page to a span and puts it in hand, as a click on it would; a citation's words are painted too. */
+function showSpan(spanId: string, quote: string | null = null): void {
   tab.value = 'passage'
-  room.value?.showSpan(spanId)
+  room.value?.showSpan(spanId, quote)
 }
 
 function pickNode(next: AnalysisNode): void {
@@ -104,9 +108,9 @@ function pickNode(next: AnalysisNode): void {
 }
 
 watch(
-  () => [props.focusSpanId, store.value.status] as const,
-  ([spanId, status]) => {
-    if (spanId && status === 'ready' && passage.value?.spanIds[0] !== spanId) showSpan(spanId)
+  () => [props.focusSpanId, props.focusQuote ?? null, store.value.status] as const,
+  ([spanId, quote, status]) => {
+    if (spanId && status === 'ready' && (quote || passage.value?.spanIds[0] !== spanId)) showSpan(spanId, quote)
   },
   { immediate: true },
 )
@@ -147,6 +151,7 @@ defineExpose({ showSpan, showTab })
       </template>
       <template #passage>
         <PassagePanel
+          v-if="landed !== false"
           :passage="passage"
           :object="object"
           :reference="reference"
@@ -163,7 +168,7 @@ defineExpose({ showSpan, showTab })
           :title="store.source?.title ?? null"
           @compose="(kind, target) => emit('compose', kind, target)"
           @node="pickNode"
-          @span="showSpan"
+          @span="(id: string, quote?: string | null) => showSpan(id, quote ?? null)"
         >
           <template #composer><slot name="composer" /></template>
         </PassagePanel>

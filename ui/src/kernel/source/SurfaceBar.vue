@@ -25,6 +25,7 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
     <span v-if="$slots.default" class="tools"><slot /></span>
     <LayerMenu v-if="layers.length" class="layers" :layers="layers" @toggle-layer="emit('toggle-layer', $event)" />
     </div>
+    <div v-if="$slots.note" class="slip"><slot name="note" /></div>
   </header>
 </template>
 
@@ -54,6 +55,16 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
 
 .held {
   visibility: hidden;
+}
+/* A word about the page hangs under the capsule, over the page's top, so it
+   comes and goes without moving the pages. */
+.slip {
+  position: absolute;
+  top: calc(100% + var(--pn-space-2));
+  left: 50%;
+  width: max-content;
+  max-width: min(560px, calc(100% - 2 * var(--pn-space-4)));
+  transform: translateX(-50%);
 }
 
 .capsule :deep(.pn-btn) {

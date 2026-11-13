@@ -1,11 +1,9 @@
 <script setup lang="ts">
-// The reading room: one source to read, annotate and ask, before, during and
-// after a run. It wraps the source surface. The navigator gains notation and
-// terms, the inspector becomes Passage · Notes · Ask, the reader's notes sit in
-// the margin when the page has room (gutter marks when not), and single keys
-// move through sections, figures, and the notes or answers on show. The room
+// The reading room: one source to read, annotate and ask, before, during and after a run.
+// It wraps the source surface: notation and terms in the navigator, Passage · Ask · Notes in
+// the inspector, notes in the margin when there is room, single keys for moving, and it
 // reopens where the reader left off.
-import { computed, defineAsyncComponent, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import type { ObjectEntry, ReferenceEntry } from '../source/adapters'
 import type { PassageSelection, SourceLayer, SpanMark } from '../source/layers'
@@ -20,13 +18,13 @@ import { useRoomKeys, type RoomAction } from './keys'
 import NotationList from './NotationList.vue'
 import { useNotesStore } from './notes'
 import NotesMargin from './NotesMargin.vue'
-import NotesPanel from './NotesPanel.vue'
 import PassageHints from './PassageHints.vue'
 import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
-import RoomTabs, { type RoomGroup, type RoomTab } from './RoomTabs.vue'
+import RoomTabs, { type RoomTab } from './RoomTabs.vue'
 import RoomTools from './RoomTools.vue'
-import { noteMarks, NOTES_LAYER, notesLayerOn, saveNotesLayer, stepHeading, stepObject } from './room'
+import { noteMarks, NOTES_LAYER, notesLayerOn, roomGroups, saveNotesLayer, stepHeading, stepObject } from './room'
+import { useGround } from './ground'
 import type { DefinitionAid } from './types'
 
 const props = withDefaults(
@@ -65,8 +63,10 @@ const MARGIN = 232
 const KeyHelp = defineAsyncComponent(() => import('./KeyHelp.vue'))
 const AiTextPanel = defineAsyncComponent(() => import('./AiTextPanel.vue'))
 const SelectionMenu = defineAsyncComponent(() => import('./SelectionMenu.vue'))
-// Mounted hidden with the room, so it is in hand by the time anyone asks.
+const GroundNote = defineAsyncComponent(() => import('./GroundNote.vue'))
+// Mounted hidden with the room, so they are in hand by the time anyone asks or notes.
 const AskPanel = defineAsyncComponent(() => import('./AskPanel.vue'))
+const NotesPanel = defineAsyncComponent(() => import('./NotesPanel.vue'))
 
 const noun = useSourceNoun()
 const store = computed(() => useSourceStore(props.sourceId))
@@ -79,7 +79,7 @@ const root = ref<HTMLElement | null>(null)
 const surface = ref<InstanceType<typeof SourceSurface> | null>(null)
 const tools = ref<InstanceType<typeof RoomTools> | null>(null)
 const askPanel = ref<{ focus: () => void; step: (direction: 1 | -1) => boolean } | null>(null)
-const notesPanel = ref<InstanceType<typeof NotesPanel> | null>(null)
+const notesPanel = ref<{ step: (direction: 1 | -1) => boolean } | null>(null)
 const top = ref<HTMLElement | null>(null)
 
 const section = ref<string | null>(null)
@@ -120,22 +120,18 @@ const spanInfo = (id: string, s = spanById.value.get(id)) => (s ? { page: s.loca
 /** Where a note sits, in the words its card shows: the page, or the span's own label where there are no pages. */
 const placeOf = (id: string, s = spanInfo(id)) => (s ? (s.page === null ? s.label : `p. ${s.page}`) : null)
 
-// Three kinds of work, in their materials: the source's own tools, the app's
-// machines, your notes. Counts say what waits in a view; an empty one shows none.
-const groups = computed<RoomGroup[]>(() => [
-  {
-    id: 'source',
-    label: noun().replace(/^./, (c) => c.toUpperCase()),
-    sign: 'paper',
-    tabs: [
-      { id: 'passage', label: 'Passage' },
-      { id: 'ask', label: `Ask the ${noun()}`, short: 'Ask', count: reader.value.current?.exchanges.length || null, keyHint: 'A' },
-      ...(aiText.value.status === 'unavailable' ? [] : [{ id: 'ai-text', label: 'Machine text' }]),
-    ],
-  },
-  ...(props.tabs.length ? [{ id: 'app', label: props.tabsLabel, sign: 'pencil' as const, tabs: props.tabs }] : []),
-  { id: 'yours', label: 'Notes', sign: 'ink', tabs: [{ id: 'notes', label: 'Notes', count: notes.value.notes.length || null, keyHint: 'N' }] },
-])
+// Three kinds of work, in their materials: the source's own tools, the app's machines, your notes.
+const groups = computed(() =>
+  roomGroups({
+    noun: noun(),
+    asked: reader.value.current?.exchanges.length ?? 0,
+    notes: notes.value.notes.length,
+    aiText: aiText.value.status !== 'unavailable',
+    app: props.tabs,
+    appLabel: props.tabsLabel,
+  }),
+)
+const { unplaced, ground, dismiss, held } = useGround(() => store.value, () => surface.value)
 
 function show(id: string): void {
   tab.value = id
@@ -154,6 +150,7 @@ function selectionRect(): DOMRect | null {
 }
 
 function onSelect(next: PassageSelection): void {
+  dismiss()
   hold(next)
   emit('select', next)
   const rect = next.quote ? selectionRect() : null
@@ -163,11 +160,9 @@ function onSelect(next: PassageSelection): void {
 
 function onMark(mark: SpanMark): void {
   if (mark.layer === NOTES_LAYER) return openNote(mark.id.slice('note:'.length), false)
-  if (mark.layer === AI_TEXT_LAYER) {
-    hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
-    return show('ai-text')
-  }
-  hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
+  if (mark.quote) showSpan(mark.spanId, mark.quote)
+  else hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
+  if (mark.layer === AI_TEXT_LAYER) return show('ai-text')
   emit('mark-click', mark)
 }
 
@@ -176,9 +171,16 @@ function onSpanOf(entry: { span_id?: string | null; caption_span_id?: string | n
   if (spanId) hold({ spanIds: [spanId], quote: null, page: pageOf(spanId) })
 }
 
-/** Moves the page to a span and puts it in hand, as a click on it would. */
+/**
+ * Moves the page to a span and puts it in hand, as a click on it would. With a
+ * citation's quote, its words are painted on the page; the passage in hand
+ * holds them only when the source does, so a quote it lacks is never shown as its text.
+ */
 function showSpan(spanId: string, quote: string | null = null): void {
-  hold({ spanIds: [spanId], quote, page: pageOf(spanId) })
+  const take = () => hold({ spanIds: [spanId], quote: held(spanId, quote), page: pageOf(spanId) })
+  take()
+  if (quote) return void ground(spanId, quote, take)
+  dismiss()
   surface.value?.reveal(spanId)
 }
 
@@ -276,13 +278,14 @@ function onPosition(at: PdfPosition): void {
 
 function load(): void {
   place.reset()
+  dismiss()
   hold(null)
   void notes.value.load()
   void aids.value.load()
   void aiText.value.load()
 }
-onMounted(load)
-watch(() => props.sourceId, load)
+// At setup, before anything the parent asks of the room once it is mounted.
+watch(() => props.sourceId, load, { immediate: true })
 watch(tab, (id) => id === 'ask' && void reader.value.load(), { immediate: true })
 
 // The inspector scrolls as one pane, so a new tab, or a new passage in the passage tab, starts at its top.
@@ -319,6 +322,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
           <slot name="toolbar" />
         </RoomTools>
       </template>
+      <template v-if="unplaced" #note><GroundNote :note="unplaced" @close="dismiss" /></template>
       <template #navigator-extra>
         <slot name="navigator-extra" />
         <NotationList :aids="aids" @span="showSpan" />
@@ -326,12 +330,12 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       <template #margin="{ top: spanTop }">
         <NotesMargin :notes="notes.notes" :top="spanTop" :active="activeNote" @open="openNote" />
       </template>
-      <template #inspector="{ selection, object, reference }">
+      <template #inspector="{ object, reference }">
         <span ref="top" hidden />
         <RoomTabs v-model="tab" :groups="groups" />
         <div v-show="tab === 'passage'">
           <slot name="passage" :passage="passage">
-            <SourceInspector :selection="selection" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan">
+            <SourceInspector :selection="passage" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan">
               <template #empty><PassageHints /></template>
             </SourceInspector>
           </slot>
@@ -346,7 +350,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
           :order="order"
           :place-of="placeOf"
           :run-id="sendable ? runId : null"
-          @span="(id) => surface?.reveal(id)"
+          @span="(id, quote) => (quote ? void ground(id, quote) : surface?.reveal(id))"
         />
         <AiTextPanel v-if="tab === 'ai-text'" :store="aiText" :marked="aiTextOn" @span="showSpan" @note="noteOn(null)" @mark="aiTextOn = !aiTextOn" />
         <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" @note="noteOn" />

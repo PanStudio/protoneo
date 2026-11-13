@@ -27,6 +27,8 @@ export interface SpanMark {
   faded?: boolean
   /** Just arrived; draws once. */
   fresh?: boolean
+  /** The words the mark cites, painted on the page when it is opened. */
+  quote?: string | null
   /** Paints the span box. */
   tint?: 'accent' | 'signal' | 'warn' | 'danger'
   /** Plain text for tooltip and aria-label. */

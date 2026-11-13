@@ -25,7 +25,7 @@ const props = defineProps<{
   passage: Passage | null
   spanInfo: (spanId: string) => { page: number | null; label: string } | null
 }>()
-const emit = defineEmits<{ span: [spanId: string]; event: [eventId: string]; note: [passage: Passage] }>()
+const emit = defineEmits<{ span: [spanId: string, quote: string | null]; event: [eventId: string]; note: [passage: Passage] }>()
 const question = defineModel<string>('question', { default: '' })
 const noun = useSourceNoun()
 const system = useSystemStore()
@@ -129,7 +129,7 @@ defineExpose({ focus: () => steer.value?.focus(), step })
           :span-info="spanInfo"
           :where="where(e.model)"
           notable
-          @span="emit('span', $event)"
+          @span="(id, quote) => emit('span', id, quote)"
           @event="emit('event', $event)"
           @again="again"
           @note="emit('note', $event)"

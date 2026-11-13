@@ -168,6 +168,7 @@ function panelMarks(input: MarkInputs): SpanMark[] {
         hollow: c.status !== 'verified',
         faded: event.valid === false,
         fresh,
+        quote: c.quote,
         label: `${speaker}, ${event.kind}: ${clip(event.text)}${quote}`,
       }]
     }),
@@ -175,7 +176,7 @@ function panelMarks(input: MarkInputs): SpanMark[] {
 }
 
 function unmatched(id: string, layer: string, c: LedgerCitation & { spanId: string }, fresh: boolean): SpanMark {
-  return { id, spanId: c.spanId, layer, shape: 'square', color: 'var(--pn-warn)', hollow: true, fresh, tint: 'warn', label: `Quote not in the paper: ${clip(c.quote)}` }
+  return { id, spanId: c.spanId, layer, shape: 'square', color: 'var(--pn-warn)', hollow: true, fresh, tint: 'warn', quote: c.quote, label: `Quote not in the paper: ${clip(c.quote)}` }
 }
 
 /** Quiet when right: a matched quote has no mark, a quote not in the paper always has one. */
