@@ -82,7 +82,6 @@ defineProps<{ venue: VenueProfile }>()
 dt {
   font-size: var(--pn-text-xs);
   font-weight: 550;
-  font-stretch: 92%;
   color: var(--pn-text-muted);
   margin-bottom: 4px;
 }

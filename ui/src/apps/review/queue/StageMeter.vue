@@ -63,7 +63,6 @@ const parts = computed(() => {
 
 .step {
   font-size: 12.5px;
-  font-stretch: 92%;
   color: var(--pn-text-faint);
   font-variant-numeric: tabular-nums;
 }

@@ -199,12 +199,15 @@ onMounted(load)
   color: var(--pn-text-muted);
 }
 
+/* A program's name is a title, so it is set in the serif. */
 .name {
   color: var(--pn-text);
-  font-size: var(--pn-text-lg);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
+  font-family: var(--pn-font-display);
+  font-size: calc(var(--pn-text-lg) * 1.14);
+  font-weight: 560;
+  font-optical-sizing: auto;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
 }
 
 .name:hover {
@@ -231,9 +234,9 @@ onMounted(load)
 
 .n {
   display: inline-block;
-  width: 1.4em;
+  width: 1.8em;
   color: var(--pn-text-faint);
-  font-size: var(--pn-label-size);
+  font: 400 11px / 1 var(--pn-font-mono);
 }
 
 .size {
@@ -247,6 +250,8 @@ onMounted(load)
 
 .size b {
   color: var(--pn-text);
+  font-family: var(--pn-font-display);
+  font-size: var(--pn-text-md);
   font-weight: 600;
 }
 

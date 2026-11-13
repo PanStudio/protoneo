@@ -90,8 +90,8 @@ function open(event: MouseEvent, item: PaperRow): void {
 <style scoped>
 .queue :deep(.papers) { table-layout: fixed; width: calc(100% + 2 * var(--pn-space-3)); margin-inline: calc(-1 * var(--pn-space-3)); }
 .queue :deep(.papers tbody tr) { cursor: pointer; }
-.queue :deep(.papers th:first-child) { width: 35%; }
-.queue :deep(.papers th:nth-child(2)) { width: 16%; }
+.queue :deep(.papers th:first-child) { width: 40%; }
+.queue :deep(.papers th:nth-child(2)) { width: 13%; }
 .queue :deep(.papers th:nth-child(3)) { width: 12%; }
 .queue :deep(.papers th:nth-child(4)) { width: 9%; }
 .queue :deep(.papers th:nth-child(5)) { width: 11%; }
@@ -99,8 +99,8 @@ function open(event: MouseEvent, item: PaperRow): void {
 .queue :deep(.papers tbody tr) { transition: background var(--pn-dur-1) var(--pn-ease); }
 
 .paper { overflow-wrap: anywhere; padding-right: var(--pn-space-5); }
-.title { display: block; color: var(--pn-text); font-size: var(--pn-row-title); text-wrap: pretty; }
-.title:hover { text-decoration: none; color: var(--pn-accent); }
+.title { display: block; color: var(--pn-text); font-size: var(--pn-row-title); line-height: 1.22; letter-spacing: -0.006em; text-wrap: pretty; }
+.title:hover { text-decoration: none; color: var(--pn-ink); }
 .detail { display: block; margin-top: 7px; font-size: 12.5px; }
 .detail .pn-mono { font-size: 12px; }
 .none { font-size: var(--pn-text-sm); }
@@ -143,7 +143,6 @@ function open(event: MouseEvent, item: PaperRow): void {
       margin-bottom: 6px;
       font-size: var(--pn-label-size);
       font-weight: 550;
-      font-stretch: 92%;
       color: var(--pn-text-faint);
     }
     .paper { padding-right: 0; }

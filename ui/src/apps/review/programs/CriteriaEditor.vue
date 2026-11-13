@@ -129,9 +129,10 @@ function remove(i: number): void {
 }
 
 h3 {
-  font-size: var(--pn-text-md);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--pn-font-display);
+  font-size: calc(var(--pn-text-md) * 1.06);
+  font-weight: 580;
+  letter-spacing: -0.008em;
 }
 
 .rule {

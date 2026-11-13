@@ -275,8 +275,8 @@ onBeforeUnmount(() => {
 .queue-body { display: flex; flex-direction: column; gap: var(--pn-rhythm); }
 .queue-body > .tally { margin-bottom: calc(var(--pn-rhythm) * -0.4); }
 .ready { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border-radius: var(--pn-radius); background: var(--pn-surface-muted); font-size: var(--pn-text-sm); }
-.group .pn-eyebrow { margin-bottom: 0; color: var(--pn-text); font-size: var(--pn-text-md); font-weight: 600; font-stretch: 100%; }
-.group .pn-eyebrow .pn-num { color: var(--pn-text-faint); font-weight: 500; }
+.group .pn-eyebrow { align-items: baseline; margin-bottom: var(--pn-space-2); color: var(--pn-text); font: 560 var(--pn-text-lg) / 1.2 var(--pn-font-display); letter-spacing: -0.014em; }
+.group .pn-eyebrow .pn-num { margin-left: 6px; color: var(--pn-text-faint); font: 400 12px / 1 var(--pn-font-mono); letter-spacing: 0; }
 .folder-tools { margin-top: var(--pn-rhythm); padding-top: var(--pn-space-4); border-top: 1px solid var(--pn-border); font-size: var(--pn-text-sm); color: var(--pn-text-muted); }
 .folder-tools summary { cursor: pointer; width: fit-content; }
 .folder-tools summary:hover { color: var(--pn-text); }

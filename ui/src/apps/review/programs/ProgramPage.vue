@@ -255,8 +255,9 @@ const lede = computed(() => {
 }
 
 .name-input {
+  font-family: var(--pn-font-display);
   font-size: var(--pn-text-xl);
-  font-weight: 600;
+  font-weight: 560;
   max-width: 640px;
 }
 
