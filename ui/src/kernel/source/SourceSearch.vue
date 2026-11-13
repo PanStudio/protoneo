@@ -25,6 +25,8 @@ watch(q, (v) => {
   clearTimeout(wait)
   wait = window.setTimeout(() => (asked.value = v), v.trim() ? 120 : 0)
 })
+// Another source starts a fresh find.
+watch(() => props.sourceId, () => (q.value = asked.value = ''))
 const found = computed(() => (asked.value.trim() ? findIn(store.value.spans, asked.value) : null))
 const open = ref(false)
 /** The result under the list's cursor, and the one last opened on the page. */

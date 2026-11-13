@@ -27,7 +27,7 @@ const noun = useSourceNoun()
         <kbd aria-label="Key A">A</kbd>
       </li>
     </ul>
-    <p class="more"><kbd>D</kbd> defines a selected term <span aria-hidden="true">·</span> <kbd>?</kbd> lists every reading key</p>
+    <p class="more"><kbd>/</kbd> finds words in the {{ noun() }} <span aria-hidden="true">·</span> <kbd>D</kbd> defines a selected term <span aria-hidden="true">·</span> <kbd>?</kbd> lists every reading key</p>
   </div>
 </template>
 
