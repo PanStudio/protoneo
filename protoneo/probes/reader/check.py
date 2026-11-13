@@ -8,6 +8,9 @@ and years included, must occur in one of its verified quotes, and words it puts
 in quotation marks must occur in a span it cites. ``unstated`` is uncited, so
 it may only be empty or one of the two stock refusals. These mirror the checks
 of protoneo/eval/reading.py, so an answer the service calls grounded passes them.
+When the reader saw the whole source, its selected-passages refusal is reworded
+to "The source does not say." before any check (``normalize_refusal``), so the
+answer never contradicts its own source coverage.
 Nothing here trusts the model's own claims about verification.
 """
 
@@ -28,8 +31,9 @@ from protoneo.probes.report_writer import strip_markers
 from protoneo.sources.verify import SpanLookup, unsupported_numbers, verify_quote
 
 __all__ = [
-    "ANSWER_SCHEMA", "FORMAT_RULES", "FULL_REFUSAL", "MAX_QUOTE", "PACK_REFUSAL", "Checked",
-    "check_answer", "direct_quotes", "number_gaps", "parse_answer", "unstated_is_refusal",
+    "ANSWER_SCHEMA", "FORMAT_RULES", "FULL_REFUSAL", "MAX_QUOTE", "PACK_REFUSAL",
+    "REFUSAL_NORMALIZED", "Checked", "check_answer", "direct_quotes", "normalize_refusal",
+    "number_gaps", "parse_answer", "unstated_is_refusal",
 ]  # fmt: skip
 
 MAX_QUOTE = 600
@@ -37,6 +41,9 @@ FULL_REFUSAL = "The source does not say."
 """``unstated`` when the whole source was supplied and part of the question is missing."""
 PACK_REFUSAL = "The supplied passages do not establish this."
 """The same when only some spans were supplied: their silence is not the source's."""
+REFUSAL_NORMALIZED = "refusal_normalized"
+"""The answer flag for a selected-passages refusal reworded for the whole source."""
+_PACK_WORDS = re.compile(r"\b(t)he\s+supplied\s+passages\s+do\s+not\s+establish\s+this\b", re.I)
 _NULLABLE = {"type": ["string", "null"]}
 ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -151,6 +158,7 @@ class Checked:
     coverage: str
     unstated: str
     problems: list[str]
+    flags: list[str]
 
     @property
     def grounded(self) -> bool:
@@ -169,8 +177,11 @@ def check_answer(
     ``record`` maps the bound run's event ids to their text; ``None`` means the
     conversation has no run, so event citations cannot verify. ``refusal`` is
     the stock refusal the prompt's source coverage calls for; repairs name it,
-    but either stock refusal passes, as in the evaluation.
+    but either stock refusal passes, as in the evaluation. Under ``FULL_REFUSAL``
+    the selected-passages refusal is reworded first, in ``unstated`` and in every
+    paragraph, and the result is flagged ``REFUSAL_NORMALIZED``.
     """
+    data, flags = _normalized(data, refusal)
     problems: list[str] = []
     paragraphs = [
         _paragraph(n, raw, lookup, record, question, problems)
@@ -189,7 +200,30 @@ def check_answer(
             f'unstated is {" ".join(unstated.split())[:80]!r}, but it holds only "{refusal}" or '
             "nothing, with no other words; put anything the evidence does say in a cited paragraph"
         )
-    return Checked(paragraphs, coverage, unstated.strip(), problems)
+    return Checked(paragraphs, coverage, unstated.strip(), problems, flags)
+
+
+def normalize_refusal(text: str, refusal: str) -> str:
+    """``text`` with "The supplied passages do not establish this" reworded as "The
+    source does not say" when ``refusal`` is ``FULL_REFUSAL``: the reader saw the whole
+    source, so only the whole-source refusal is coherent. Otherwise ``text`` unchanged."""
+    if refusal != FULL_REFUSAL:
+        return text
+    return _PACK_WORDS.sub(lambda m: f"{m.group(1)}he source does not say", text)
+
+
+def _normalized(data: Mapping[str, Any], refusal: str) -> tuple[Mapping[str, Any], list[str]]:
+    paragraphs = [
+        {**raw, "text": normalize_refusal(str(raw["text"]), refusal)} for raw in data["paragraphs"]
+    ]
+    unstated = normalize_refusal(str(data["unstated"]), refusal)
+    changed = unstated != str(data["unstated"]) or any(
+        new["text"] != str(raw["text"])
+        for new, raw in zip(paragraphs, data["paragraphs"], strict=True)
+    )
+    if not changed:
+        return data, []
+    return {**data, "paragraphs": paragraphs, "unstated": unstated}, [REFUSAL_NORMALIZED]
 
 
 def unstated_is_refusal(text: str) -> bool:

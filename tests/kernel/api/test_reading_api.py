@@ -209,7 +209,7 @@ async def test_answer_streams_verifies_and_persists(
     done = events[-1]["exchange"]
     answer = done["answer"]
     assert done["status"] == "complete" and done["anchor"]["quote_status"] == "verified"
-    assert answer["grounded"] and answer["attempts"] == 1
+    assert answer["grounded"] and answer["attempts"] == 1 and answer["flags"] == []
     assert answer["source_coverage"].startswith("the whole source")
     assert answer["paragraphs"][0]["citations"][0] == {
         "span_id": latency.span_id, "event_id": None, "status": "verified",
@@ -251,6 +251,27 @@ async def test_failed_checks_get_one_repair(
     assert answer["attempts"] == 2 and answer["grounded"]
     repair = llm.calls[-1].messages[-1].content
     assert "rejected" in repair and "Batching cut latency by 45" not in repair
+
+
+async def test_a_whole_source_refusal_never_speaks_of_supplied_passages(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM
+) -> None:
+    sid = await _source(ctx)
+    refusal = {"paragraphs": [], "coverage": "not_stated",
+               "unstated": "The supplied passages do not establish this."}  # fmt: skip
+    _reader(llm, refusal)
+    cid = await _conversation(api, sid)
+
+    events = await _ask(api, cid, question="Which disks were used?")
+    assert [e["text"] for e in events if e["event"] == "unstated"] == ["The source does not say."]
+    done = events[-1]["exchange"]
+    answer = done["answer"]
+    assert answer["source_coverage"].startswith("the whole source")
+    assert answer["unstated"] == "The source does not say." and answer["paragraphs"] == []
+    assert answer["flags"] == ["refusal_normalized"]
+    assert answer["grounded"] and answer["attempts"] == 1
+    saved = await api.get(f"/api/v1/conversations/{cid}/exchanges/{done['exchange_id']}")
+    assert saved.json() == done
 
 
 async def test_problems_left_after_the_last_repair_stay_on_the_answer(

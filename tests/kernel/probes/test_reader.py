@@ -13,6 +13,7 @@ from protoneo.eval.reading import ReadingCase, ReadingSample, score_answer
 from protoneo.probes.reader.check import (
     FULL_REFUSAL,
     PACK_REFUSAL,
+    REFUSAL_NORMALIZED,
     Checked,
     check_answer,
     parse_answer,
@@ -198,6 +199,22 @@ def test_a_refusal_paragraph_repeating_the_question_number_is_pointed_to_unstate
     )  # fmt: skip
     assert not checked.grounded
     assert "16 comes from the question" in checked.problems[0]
+
+
+def test_a_whole_source_refusal_for_supplied_passages_is_reworded_and_flagged() -> None:
+    reworded = _refusal("  the supplied passages do not\n establish this. ")
+    assert reworded.unstated == "the source does not say." and reworded.grounded
+    assert reworded.flags == [REFUSAL_NORMALIZED] and _refusal(FULL_REFUSAL).flags == []
+    cited = {"text": "Figure 2 shows a trend. The supplied passages do not establish this.",
+             "cites": [{"span_id": "s:3", "event_id": None,
+                        "quote": "Figure 2 shows the scaling trend."}]}  # fmt: skip
+    data = {"paragraphs": [cited], "coverage": "partial", "unstated": FULL_REFUSAL}
+    whole = check_answer(data, SpanLookup(SPANS), None)
+    assert whole.paragraphs[0].text == "Figure 2 shows a trend. The source does not say."
+    assert whole.flags == [REFUSAL_NORMALIZED]
+    data = {"paragraphs": [], "coverage": "not_stated", "unstated": PACK_REFUSAL}
+    supplied = check_answer(data, SpanLookup(SPANS), None, refusal=PACK_REFUSAL)
+    assert supplied.unstated == PACK_REFUSAL and supplied.flags == [] and supplied.grounded
 
 
 def test_an_empty_refusal_is_not_grounded() -> None:

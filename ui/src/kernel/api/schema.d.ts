@@ -4096,6 +4096,10 @@ export interface components {
          *     found wrong in the kept attempt after the last repair, such as an ungrounded
          *     paragraph, a claim in ``unstated``, an empty answer or a reply cut off at the
          *     token limit.
+         *     ``flags`` names the kernel's deterministic rewrites of the model's answer,
+         *     made before the checks: ``refusal_normalized`` when the reader saw the whole
+         *     source but wrote "The supplied passages do not establish this", which then
+         *     reads "The source does not say" in ``unstated`` and in every paragraph.
          *     ``grounded`` holds when ``problems`` is empty and every paragraph is grounded.
          *     ``attempts`` counts model calls; a second attempt means the first failed
          *     verification and was repaired. ``source_coverage`` states how much of the
@@ -4110,6 +4114,11 @@ export interface components {
              * @enum {string}
              */
             coverage: "answered" | "partial" | "not_stated";
+            /**
+             * Flags
+             * @default []
+             */
+            flags: string[];
             /** Grounded */
             grounded: boolean;
             /** Paragraphs */

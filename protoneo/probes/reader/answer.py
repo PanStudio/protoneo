@@ -26,7 +26,13 @@ from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.lineup import ModelBinding
 from protoneo.llm.model_identity import served_model_matches
 from protoneo.llm.types import ChatMessage, JsonSchemaFormat, LLMRequest, LLMResult
-from protoneo.probes.reader.check import ANSWER_SCHEMA, Checked, check_answer, parse_answer
+from protoneo.probes.reader.check import (
+    ANSWER_SCHEMA,
+    Checked,
+    check_answer,
+    normalize_refusal,
+    parse_answer,
+)
 from protoneo.probes.reader.prompt import Prompt
 from protoneo.probes.reader.stream import ParagraphStream
 from protoneo.sources.verify import SpanLookup
@@ -93,7 +99,7 @@ async def answer_question(
             tags={**tags, "attempt": str(attempt)},
         )  # fmt: skip
         emit(ReaderStatus(exchange_id=exchange_id, phase="thinking", detail=binding.route))
-        result = await _call(llm, req, exchange_id, attempt, emit)
+        result = await _call(llm, req, exchange_id, attempt, emit, prompt.refusal)
         usage.add(result)
         emit(ReaderStatus(exchange_id=exchange_id, phase="verifying"))
         checked, problems = _check(result, lookup, prompt)
@@ -127,14 +133,14 @@ def _final(checked: Checked, problems: list[str], attempts: int, prompt: Prompt)
         {
             "paragraphs": checked.paragraphs, "coverage": checked.coverage,
             "unstated": checked.unstated, "grounded": checked.grounded and not problems,
-            "problems": problems, "attempts": attempts,
+            "problems": problems, "flags": checked.flags, "attempts": attempts,
             "source_coverage": prompt.source_coverage, "record_coverage": prompt.record_coverage,
         }
     )  # fmt: skip
 
 
 async def _call(
-    llm: LLMGateway, req: LLMRequest, exchange_id: str, attempt: int, emit: Emit
+    llm: LLMGateway, req: LLMRequest, exchange_id: str, attempt: int, emit: Emit, refusal: str
 ) -> LLMResult:
     stream = ParagraphStream()
     writing = False
@@ -153,7 +159,7 @@ async def _call(
                     exchange_id=exchange_id, attempt=attempt, paragraph=paragraph, text=text
                 )
             )
-        unstated = (stream.take_unstated() or "").strip()
+        unstated = normalize_refusal(stream.take_unstated() or "", refusal).strip()
         if unstated:
             write(ReaderUnstated(exchange_id=exchange_id, attempt=attempt, text=unstated))
 
