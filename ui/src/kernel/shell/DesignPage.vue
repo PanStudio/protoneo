@@ -10,6 +10,7 @@ import PExchange, { type ExchangeState } from '../ui/PExchange.vue'
 import PGate from '../ui/PGate.vue'
 import PGrounding from '../ui/PGrounding.vue'
 import PPage from '../ui/PPage.vue'
+import PProvenance from '../ui/PProvenance.vue'
 import PRoute, { type RouteLeg } from '../ui/PRoute.vue'
 import PStepHead from '../ui/PStepHead.vue'
 import PSteer from '../ui/PSteer.vue'
@@ -30,6 +31,7 @@ const legs: RouteLeg[] = [
   { id: 'agenda', label: 'Agenda', stages: [{ id: 'gate', label: 'Checkpoint', owner: 'human', state: 'waiting', detail: 'Waiting on you' }] },
   { id: 'yours', label: 'Your verdict', stages: [{ id: 'draft', label: 'Draft', owner: 'machine', state: 'queued' }, { id: 'sign', label: 'Sign', owner: 'human', state: 'queued' }] },
   { id: 'export', label: 'Export', stages: [{ id: 'out', label: 'Export', owner: 'human', state: 'queued' }] },
+  { id: 'record', label: 'Record', stages: [], detail: '128 events' },
 ]
 const scale = [
   { value: 1, label: 'Reject' },
@@ -111,6 +113,11 @@ const scale = [
           <PWorking label="Three seats are reading" phase="Section 4" :since="startedAt" :done="2" :total="3" />
           <PWorking state="queued" label="The writer starts after the debate" />
           <PWorking state="stopped" label="A seat stopped: the model timed out" />
+        </div>
+        <div class="row">
+          <PProvenance who="Reader" model="gpu/qwen3-8b" where="local" when="just now" />
+          <PProvenance who="Methods seat" model="lab/llama-70b" where="network" cost="3 turns" />
+          <PProvenance who="Chair" model="anthropic/claude-sonnet" where="cloud" cost="$0.04" />
         </div>
         <div class="row">
           <PConfidence level="high" /><PConfidence level="medium" /><PConfidence level="low" /><PConfidence />
