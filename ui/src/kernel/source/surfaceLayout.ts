@@ -83,10 +83,14 @@ export function useSurfacePanes(root: Ref<HTMLElement | null>, alone: () => bool
     if (layout.value === 'tabs') tab.value = 'inspector'
     else inspectorAsked = width.value === 0
   }
+  /** On a phone the page is a tab too; a key that needs the page brings it back. */
+  function showDocTab(): void {
+    if (layout.value === 'tabs') tab.value = 'document'
+  }
   watch(width, () => {
     if (inspectorAsked && layout.value === 'tabs') tab.value = 'inspector'
     inspectorAsked = false
   })
 
-  return { width, layout, folded, navOpen, tab, rail, showNav, showDoc, showInspector, toggleNav, settle, showInspectorTab }
+  return { width, layout, folded, navOpen, tab, rail, showNav, showDoc, showInspector, toggleNav, settle, showInspectorTab, showDocTab }
 }
