@@ -61,25 +61,33 @@ withDefaults(defineProps<{ tone?: BadgeTone; solid?: boolean; mono?: boolean }>(
   border-color: transparent;
   color: var(--pn-on-strong);
 }
-.solid.tone-neutral {
-  background: var(--pn-text-muted);
-}
-.solid.tone-link {
-  background: var(--pn-accent);
-}
-.solid.tone-ok {
-  background: var(--pn-ok);
-}
-.solid.tone-warn {
-  background: var(--pn-warn);
-}
-.solid.tone-bad {
-  background: var(--pn-danger);
-}
-.solid.tone-signal {
-  background: var(--pn-signal);
-}
 .solid.tone-strong {
   background: var(--pn-text);
+}
+
+/* In dark a filled tone glows; there a solid badge is the tone's soft ground in the tone's ink. */
+.solid.tone-neutral {
+  background: light-dark(var(--pn-text-muted), var(--pn-surface-muted));
+  color: light-dark(var(--pn-on-strong), var(--pn-text));
+}
+.solid.tone-link {
+  background: light-dark(var(--pn-accent), var(--pn-accent-soft));
+  color: light-dark(var(--pn-on-strong), var(--pn-accent));
+}
+.solid.tone-ok {
+  background: light-dark(var(--pn-ok), var(--pn-ok-soft));
+  color: light-dark(var(--pn-on-strong), var(--pn-ok));
+}
+.solid.tone-warn {
+  background: light-dark(var(--pn-warn), var(--pn-warn-soft));
+  color: light-dark(var(--pn-on-strong), var(--pn-warn));
+}
+.solid.tone-bad {
+  background: light-dark(var(--pn-danger), var(--pn-danger-soft));
+  color: light-dark(var(--pn-on-strong), var(--pn-danger));
+}
+.solid.tone-signal {
+  background: light-dark(var(--pn-signal), var(--pn-signal-soft));
+  color: light-dark(var(--pn-on-strong), var(--pn-signal));
 }
 </style>
