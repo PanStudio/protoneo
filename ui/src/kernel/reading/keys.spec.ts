@@ -15,6 +15,10 @@ describe('roomAction', () => {
     expect(roomAction(key('x'))).toBeNull()
   })
 
+  it('zooms with + or =, out with -, and fits with 0', () => {
+    expect(['+', '=', '-', '0'].map((k) => roomAction(key(k)))).toEqual(['zoom-in', 'zoom-in', 'zoom-out', 'fit'])
+  })
+
   it('leaves letters to a field being typed in but still hears Escape', () => {
     const field = document.createElement('textarea')
     expect(roomAction(key('n', { target: field }))).toBeNull()
