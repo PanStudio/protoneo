@@ -412,7 +412,9 @@ def review_respond(req: LLMRequest) -> dict[str, Any] | str:
         }  # fmt: skip
         return {"events": [answer]}
     cites = [e | {"event": None} for e in _evidence(req, 2)]
-    return {"body_md": "The panel was split on overall merit.", "citations": cites}
+    section = {"body_md": "The panel was split on overall merit.", "citations": cites}
+    ids = re.findall(r'^Section "([^"]+)", titled', req.messages[-1].content, re.M)
+    return {"sections": dict.fromkeys(ids, section)} if ids else section
 
 
 @pytest.fixture

@@ -1,12 +1,14 @@
 """Report builder: audience-specific reports whose numbers come from the record (§10.2, I-10).
 
 ``ReportBuilder.build`` loads a finished run, resolves every binding from the
-ledger and the metrics, then runs one ``write`` turn per section, all at once.
-Sections commit in template order, each in one transaction with its turn row,
-its prompt and transcript artifacts, a new report revision (status
-``building``) and a ``report_section_done`` event. A last revision carries the
-final status and ``report_completed``. A failed section stays in the report,
-marked ``failed`` with an explanation.
+ledger and the metrics, then runs one ``write`` turn for all the sections it
+writes, so the source and the record are sent once. If that turn fails, each
+section gets its own turn, all at once. Sections commit in template order, each
+in one transaction with any turn rows not yet committed, their prompt and
+transcript artifacts, a new report revision (status ``building``) and a
+``report_section_done`` event. A last revision carries the final status and
+``report_completed``. A failed section stays in the report, marked ``failed``
+with an explanation.
 
 Writer notes never enter the run ledger. The reports table has no column for
 sections, so each revision stores its template and sections as a JSON
@@ -31,6 +33,7 @@ from protoneo.core.clock import now_iso
 from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.events import REPORT_COMPLETED, REPORT_SECTION_DONE
 from protoneo.core.spec import ParticipantSpec, RunSpec, Span
+from protoneo.core.turns import TurnRequest
 from protoneo.ledger.reducer import reduce
 from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import LedgerEvent
@@ -56,6 +59,9 @@ from protoneo.probes.report_types import (
 from protoneo.probes.report_writer import (
     ReportWriterPolicy,
     section_request,
+    section_tokens,
+    sections_request,
+    writer_batch_turn_id,
     writer_turn_id,
 )
 from protoneo.sources.verify import event_verification
@@ -188,7 +194,7 @@ class ReportBuilder:
         status: ReportStatus = "partial" if failed else "completed"
         rev = _Revision(template, status, sections, structured, protected)
         done = {"template_id": template.template_id, "status": status, "failed": failed}
-        return await self._commit(record, rev, None, [(REPORT_COMPLETED, done)], on_event)
+        return await self._commit(record, rev, [], [(REPORT_COMPLETED, done)], on_event)
 
     async def fail_interrupted(self, on_event: EventCallback | None = None) -> list[Report]:
         """Mark every report left ``building`` by a stopped process ``failed`` (``interrupted``).
@@ -213,7 +219,7 @@ class ReportBuilder:
             "template_id": rev.template.template_id, "status": "failed", "error": rev.error,
             "failed": [s.section_id for s in rev.sections if s.status == "failed"],
         }  # fmt: skip
-        return await self._commit(record, rev, None, [(REPORT_COMPLETED, done)], on_event)
+        return await self._commit(record, rev, [], [(REPORT_COMPLETED, done)], on_event)
 
     async def _write_sections(
         self,
@@ -230,14 +236,15 @@ class ReportBuilder:
         A section a person edited is always kept. After a ``failed`` or ``partial``
         revision, a section that finished is kept too, so a rebuild resumes the
         report instead of paying for every section again. Sections read only the
-        record, so every section to write is written at once; they are committed in
-        template order, and a build that stops cancels the writes still running.
+        record, so one turn writes them all; if it fails, each is written alone, all
+        at once. They are committed in template order, and a build that stops cancels
+        the writes still running.
         """
         previous, protected, structured = prior
         on_event, on_token = sinks
         resume = previous is not None and previous.status in RESUMABLE
         kept: dict[str, ReportSection] = {}
-        writes: dict[str, asyncio.Task[tuple[ReportSection, TurnOutcome]]] = {}
+        todo: list[tuple[int, SectionSpec]] = []
         for index, sec in enumerate(template.sections):
             old = previous.section(sec.section_id) if previous is not None else None
             if old is not None and (
@@ -245,20 +252,35 @@ class ReportBuilder:
             ):
                 kept[sec.section_id] = old.model_copy(update={"title": sec.title})
             else:
-                writes[sec.section_id] = asyncio.create_task(
-                    self._write(record, template, sec, index, build_no, spans, on_token)
-                )
+                todo.append((index, sec))
+        written: dict[str, ReportSection] = {}
+        turns: list[TurnOutcome] = []
+        if len(todo) > 1:
+            written, batch = await self._write_all(
+                record, template, [s for _, s in todo], build_no, spans, on_token
+            )
+            turns.append(batch)
+        writes = {
+            sec.section_id: asyncio.create_task(
+                self._write(record, template, sec, index, build_no, spans, on_token)
+            )
+            for index, sec in todo
+            if sec.section_id not in written
+        }
         try:
             for index, sec in enumerate(template.sections):
-                outcome: TurnOutcome | None = None
                 if sec.section_id in kept:
                     section = kept[sec.section_id]
+                elif sec.section_id in written:
+                    section = written[sec.section_id]
                 else:
                     section, outcome = await writes[sec.section_id]
+                    turns.append(outcome)
                 sections.append(section)
                 rev = _Revision(template, "building", list(sections), structured, protected)
                 data = _section_event(template, section, index)
-                await self._commit(record, rev, outcome, [(REPORT_SECTION_DONE, data)], on_event)
+                await self._commit(record, rev, turns, [(REPORT_SECTION_DONE, data)], on_event)
+                turns = []
         finally:
             for task in writes.values():
                 task.cancel()
@@ -302,7 +324,7 @@ class ReportBuilder:
         edited = [*structured_updates, *(SECTION_PREFIX + sid for sid in section_updates)]
         protected = list(dict.fromkeys([*report.protected_fields, *edited]))
         rev = _Revision(template, "edited", sections, structured, protected, edited_by)
-        return await self._commit(record, rev, None, [], None)
+        return await self._commit(record, rev, [], [], None)
 
     # Loading
 
@@ -359,14 +381,50 @@ class ReportBuilder:
             record=render_selectors(section.include, record.state, spec),
             as_of_seq=record.state.seq,
         )  # fmt: skip
-        tokens = _section_tokens(section.section_id, on_token)
+        outcome = await self._run_writer(record, spec, req, [section], spans, on_token)
+        return _section_from(section, outcome), outcome
+
+    async def _write_all(
+        self,
+        record: _Record,
+        template: ReportTemplate,
+        todo: list[SectionSpec],
+        build_no: int,
+        spans: list[Span],
+        on_token: TokenCallback | None,
+    ) -> tuple[dict[str, ReportSection], TurnOutcome]:
+        """Write ``todo`` in one turn: every section by ID, or none if the turn failed."""
+        writer = template.writer
+        spec = _with_writer(record.spec, writer)
+        turn_id = writer_batch_turn_id(
+            record.run_id, build_no, writer.participant_id, template.template_id
+        )
+        selectors = list(dict.fromkeys(i for sec in todo for i in sec.include))
+        req = sections_request(
+            turn_id, writer.participant_id, todo,
+            record=render_selectors(selectors, record.state, spec), as_of_seq=record.state.seq,
+        )  # fmt: skip
+        outcome = await self._run_writer(record, spec, req, todo, spans, on_token)
+        if outcome.status != "accepted":
+            return {}, outcome
+        return {sec.section_id: _section_from(sec, outcome) for sec in todo}, outcome
+
+    async def _run_writer(
+        self,
+        record: _Record,
+        spec: RunSpec,
+        req: TurnRequest,
+        sections: list[SectionSpec],
+        spans: list[Span],
+        on_token: TokenCallback | None,
+    ) -> TurnOutcome:
+        writer = spec.participant(req.participant_id)
         ctx = TurnContext(
             run_id=record.run_id, spec=spec, participant=writer, ledger=record.state,
-            spans=spans, store=self._store, policy=ReportWriterPolicy(section),
-            tools=self._tools, on_token=tokens,
+            spans=spans, store=self._store, policy=ReportWriterPolicy(*sections),
+            tools=self._tools, on_token=section_tokens([s.section_id for s in sections], on_token),
         )  # fmt: skip
-        outcome = await self._executor.execute(req, ctx)
-        return _section_from(section, outcome), outcome
+        return await self._executor.execute(req, ctx)
 
     # Committing
 
@@ -374,11 +432,11 @@ class ReportBuilder:
         self,
         record: _Record,
         rev: _Revision,
-        outcome: TurnOutcome | None,
+        outcomes: Sequence[TurnOutcome],
         events: Sequence[tuple[str, dict[str, Any]]],
         on_event: EventCallback | None,
     ) -> Report:
-        """One transaction: the writer turn (if any), the revision and its events."""
+        """One transaction: the writer turns (if any), the revision and its events."""
         draft = Report(
             report_id="", run_id=record.run_id, template_id=rev.template.template_id,
             revision=0, status=rev.status, sections=rev.sections, structured=rev.structured,
@@ -393,7 +451,7 @@ class ReportBuilder:
         }
         stored: list[EventRow] = []
         async with self._store.tx() as tx:
-            if outcome is not None:
+            for outcome in outcomes:
                 await self._commit_turn(tx, record.run_id, outcome)
             state_id = await self._store.artifacts.put(
                 tx, json.dumps(saved, sort_keys=True).encode("utf-8"), "application/json"
@@ -431,16 +489,6 @@ class ReportBuilder:
         )  # fmt: skip
 
 
-def _section_tokens(section_id: str, sink: TokenCallback | None) -> Callable[[str], None] | None:
-    if sink is None:
-        return None
-
-    def forward(text: str) -> None:
-        sink(section_id, text)
-
-    return forward
-
-
 def _with_writer(spec: RunSpec, writer: ParticipantSpec) -> RunSpec:
     """The run spec with the writer added, so views and validation know the speaker."""
     others = [p for p in spec.participants if p.participant_id != writer.participant_id]
@@ -449,8 +497,8 @@ def _with_writer(spec: RunSpec, writer: ParticipantSpec) -> RunSpec:
 
 def _section_from(section: SectionSpec, outcome: TurnOutcome) -> ReportSection:
     sid, title, turn_id = section.section_id, section.title, outcome.turn_id
-    if outcome.status == "accepted" and outcome.events:
-        note = outcome.events[0]
+    note = next((e for e in outcome.events if sid in e.tags[1:]), None)
+    if outcome.status == "accepted" and note is not None:
         return ReportSection(
             section_id=sid, title=title, turn_id=turn_id, body_md=note.text,
             citations=list(note.citations), status="done",

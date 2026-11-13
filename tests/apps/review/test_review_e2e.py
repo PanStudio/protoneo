@@ -70,4 +70,4 @@ async def test_review_pipeline_end_to_end(
     assert summary.debate_steps >= 1
     assert summary.unresolved_cruxes == ["The panel disagrees on overall_merit."]
     assert summary.model_loads["dyn"] == ["dyn/fast-model", "dyn/big-model"]
-    assert llm.count(kind="write") == 5
+    assert llm.count(kind="write") == 1  # one turn writes every section

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
@@ -80,11 +81,18 @@ def _event(kind: str, **kw: Any) -> dict[str, Any]:
     return base | kw
 
 
+def write_sections(req: LLMRequest) -> list[str]:
+    """The sections a write turn that writes several at once asks for, else ``[]``."""
+    return re.findall(r'^Section "([^"]+)", titled', req.messages[-1].content, re.M)
+
+
 def respond(req: LLMRequest) -> dict[str, Any]:
-    """Assessors state a value on ``q1``, the synthesizer writes a note, writers a section."""
+    """Assessors state a value on ``q1``, the synthesizer writes a note, writers sections."""
     kind, pid = req.tags.get("kind"), req.tags.get("participant_id", "")
     if kind == "write":
-        return {"body_md": "The panel split on feasibility.", "citations": []}
+        section = {"body_md": "The panel split on feasibility.", "citations": []}
+        ids = write_sections(req)
+        return {"sections": dict.fromkeys(ids, section)} if ids else section
     if kind == "synthesize":
         return {"events": [_event("note", text="The panel is split on feasibility.")]}
     value = VALUES.get(pid, 3)
@@ -199,6 +207,7 @@ class WSClient:
 
 class Kit:
     respond = staticmethod(respond)
+    write_sections = staticmethod(write_sections)
     generic_spec = staticmethod(generic_spec)
     until = staticmethod(until)
     Gated = GatedLLM

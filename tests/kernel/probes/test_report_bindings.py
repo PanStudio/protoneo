@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,10 +13,11 @@ import pytest
 from protoneo.core.clock import now_iso
 from protoneo.core.scale import Scale
 from protoneo.core.spec import Criterion, ParticipantSpec, ProtocolSpec, RunSpec, Span
+from protoneo.llm.gateway import LLMRequest
 from protoneo.llm.testing import Rule, ScriptedLLM
 from protoneo.probes.report import ReportBuilder
 from protoneo.probes.report_types import FieldBinding, ReportTemplate, SectionSpec
-from protoneo.probes.report_writer import NO_NUMBERS_RULE
+from protoneo.probes.report_writer import NO_NUMBERS_RULE, section_tokens
 from protoneo.sources.parsers import parse
 from protoneo.sources.segment import row_to_span
 from protoneo.sources.service import SourceService
@@ -85,6 +87,22 @@ def writer_reply(spans: list[Span]) -> dict[str, Any]:
     }
 
 
+BATCH = "Write the report sections below"
+"""Text only the turn that writes several sections carries."""
+
+
+def writer_replies(spans: list[Span]) -> Any:
+    """The scripted writer: one section's answer, or one per section the turn asks for."""
+
+    def reply(req: LLMRequest) -> dict[str, Any]:
+        ids = re.findall(r'^Section "([^"]+)", titled', req.messages[-1].content, re.M)
+        if not ids:
+            return writer_reply(spans)
+        return {"sections": {sid: writer_reply(spans) for sid in ids}}
+
+    return reply
+
+
 async def seed_run(store: Store, source_id: str) -> None:
     spec = RunSpec(
         app="test_app", sources=[source_id],
@@ -150,7 +168,7 @@ async def env(tmp_path: Path) -> AsyncIterator[Env]:
         src = await SourceService(store, parse_fn=parse).ingest_text(DOC, title="doc")
         spans = [row_to_span(r) for r in await store.spans.list(src.source_id)]
         await seed_run(store, src.source_id)
-        llm = ScriptedLLM(default=lambda _req: writer_reply(spans))
+        llm = ScriptedLLM(default=writer_replies(spans))
         yield Env(store, spans, ReportBuilder(store, llm, default_tool_registry()), llm)
     finally:
         await store.close()
@@ -212,6 +230,7 @@ async def test_edited_fields_survive_regeneration(env: Env) -> None:
 
 
 async def test_section_events_and_failed_sections(env: Env) -> None:
+    env.llm.add(Rule(contains=BATCH, content="not json"))
     env.llm.add(Rule(contains='report section "Details"', content="not json"))
     seen: list[EventRow] = []
 
@@ -231,24 +250,55 @@ async def test_section_events_and_failed_sections(env: Env) -> None:
     assert [r.status for r in await env.store.reports.revisions(RUN, "summary_v1")] == [
         "building", "building", "partial"
     ]  # fmt: skip
+    turns = await env.store.turns.list_for_run(RUN)
+    assert sorted(t.status for t in turns) == ["accepted", "failed", "failed"]
 
 
 async def test_placeholder_text_is_sent_back_to_the_writer(env: Env) -> None:
     draft = writer_reply(env.spans) | {"body_md": "The cache is xxx faster (TBD)."}
-    env.llm.add(Rule(contains='report section "Details"', content=draft, times=1))
+    both = {"sections": {"summary": writer_reply(env.spans), "details": draft}}
+    env.llm.add(Rule(contains=BATCH, content=both, times=1))
 
     report = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
 
     details = report.section("details")
     assert details is not None and details.status == "done" and "xxx" not in details.body_md
     prompts = ["\n".join(m.content for m in r.messages) for r in env.llm.calls]
-    retries = [p for p in prompts if "placeholder text ['xxx', 'TBD']" in p]
-    assert len(retries) == 1
+    retries = [p for p in prompts if "sections.details.body_md holds placeholder text" in p]
+    assert len(retries) == 1 and "['xxx', 'TBD']" in retries[0]
 
 
-async def test_sections_are_written_at_once_and_committed_in_order(env: Env) -> None:
+async def test_one_turn_writes_every_section_and_they_commit_in_order(env: Env) -> None:
+    report = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
+
+    assert len(env.llm.calls) == 1
+    prompt = next(m.content for m in env.llm.calls[0].messages if m.role == "user")
+    assert prompt.count("Checkpoints are too rare.") == 2  # once in the record, once in the ledger
+    assert 'Section "summary", titled "Summary"' in prompt
+    assert 'Section "details", titled "Details"' in prompt
+    assert [s.section_id for s in report.sections] == ["summary", "details"]
+    assert all(s.status == "done" and s.turn_id == report.sections[0].turn_id
+               for s in report.sections)  # fmt: skip
+    events = await env.store.events.read_after(RUN)
+    assert [e.data.get("section_id") for e in events[:2]] == ["summary", "details"]
+    turns = await env.store.turns.list_for_run(RUN)
+    assert [(t.status, t.turn_id) for t in turns] == [("accepted", report.sections[0].turn_id)]
+
+
+def test_streamed_text_goes_to_the_section_being_written() -> None:
+    seen: list[tuple[str, str]] = []
+    forward = section_tokens(["summary", "details"], lambda sid, text: seen.append((sid, text)))
+    assert forward is not None
+    for delta in ['{"sections": {"sum', 'mary": {"body_md": "A"', '}, "det', 'ails": {"b', '"}}}']:
+        forward(delta)
+
+    assert [sid for sid, _ in seen] == ["summary", "summary", "summary", "details", "details"]
+
+
+async def test_a_failed_combined_turn_falls_back_to_one_turn_per_section(env: Env) -> None:
     import asyncio
 
+    env.llm.add(Rule(contains=BATCH, content="not json"))
     generate = env.llm.generate
     active = peak = 0
 
@@ -266,7 +316,8 @@ async def test_sections_are_written_at_once_and_committed_in_order(env: Env) -> 
 
     report = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
 
-    assert peak == 2
+    assert peak == 2  # the sections are written at once
+    assert report.status == "completed"
     assert [s.section_id for s in report.sections] == ["summary", "details"]
     events = await env.store.events.read_after(RUN)
     assert [e.data.get("section_id") for e in events[:2]] == ["summary", "details"]
@@ -290,11 +341,15 @@ async def test_cancelled_build_persists_terminal_state(env: Env) -> None:
 
 
 async def test_rebuild_after_partial_rewrites_only_failed_sections(env: Env) -> None:
-    broken = Rule(contains='report section "Details"', content="not json")
-    env.llm.add(broken)
+    broken = [
+        Rule(contains=BATCH, content="not json"),
+        Rule(contains='report section "Details"', content="not json"),
+    ]
+    env.llm.rules.extend(broken)
     partial = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
     assert partial.status == "partial"
-    env.llm.rules.remove(broken)
+    for rule in broken:
+        env.llm.rules.remove(rule)
     calls_before = len(env.llm.calls)
 
     rebuilt = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
@@ -308,4 +363,4 @@ async def test_rebuild_after_partial_rewrites_only_failed_sections(env: Env) -> 
 
     again = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
     assert again.status == "completed"
-    assert len(env.llm.calls) - calls_before == 3  # a completed report rebuilds in full
+    assert len(env.llm.calls) - calls_before == 2  # a completed report rebuilds in full

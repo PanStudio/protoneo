@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 
 from protoneo.api.factory import create_app
-from protoneo.llm.testing import ScriptedLLM
+from protoneo.llm.testing import Rule, ScriptedLLM
 from protoneo.llm.types import LLMRequest
 from protoneo.policy.generic import GenericPolicy
 from protoneo.probes.report_types import ReportTemplate, SectionSpec
@@ -207,9 +207,16 @@ async def test_a_build_cut_off_by_a_stop_is_marked_interrupted_on_start(
     isolated_env: Path, kit: Any
 ) -> None:
     def detail(req: LLMRequest) -> bool:
-        return req.tags.get("kind") == "write" and "DETAIL" in req.messages[-1].content
+        return (
+            req.tags.get("kind") == "write"
+            and "DETAIL" in req.messages[-1].content
+            and not kit.write_sections(req)
+        )
 
-    gated = kit.Gated(ScriptedLLM(default=kit.respond), detail)
+    # The turn that writes both sections fails, so each is written alone and the
+    # summary commits while the detail waits.
+    both = Rule(when=lambda req: bool(kit.write_sections(req)), content="not json")
+    gated = kit.Gated(ScriptedLLM([both], default=kit.respond), detail)
     ctx = await build_context(
         isolated_env, gated, policies={"generic": GenericPolicy()}, parse_fn=parse
     )
@@ -223,7 +230,12 @@ async def test_a_build_cut_off_by_a_stop_is_marked_interrupted_on_start(
             spec = kit.generic_spec(sid) | {"app": "reporting", "title": "t1"}
             run_id = await finished_run(api, kit, spec)
             await api.post(f"/api/v1/runs/{run_id}/reports", json={"template_id": "brief:t1"})
-            await kit.until(lambda: gated.waiting == 1)
+
+            async def summary_committed() -> bool:
+                items = (await api.get(f"/api/v1/runs/{run_id}/reports")).json()["items"]
+                return gated.waiting == 1 and len(items) == 1
+
+            await kit.until(summary_committed)
             [report] = (await api.get(f"/api/v1/runs/{run_id}/reports")).json()["items"]
             assert report["status"] == "building"
         # The lifespan closed (a server stop) with the second section unwritten.
