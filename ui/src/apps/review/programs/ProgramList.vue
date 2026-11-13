@@ -248,6 +248,10 @@ onMounted(load)
   color: var(--pn-text-faint);
 }
 
+.size span {
+  white-space: nowrap;
+}
+
 .size b {
   color: var(--pn-text);
   font-family: var(--pn-font-display);
@@ -291,6 +295,24 @@ onMounted(load)
   .acts {
     grid-column: 2;
     justify-self: end;
+  }
+}
+
+/* On a phone the facts take a line and the actions the next, flush with
+   the text above (the ghost buttons' padding hangs into the margin). */
+@container program-list (max-width: 520px) {
+  .size,
+  .acts {
+    grid-column: 1 / -1;
+  }
+
+  .acts {
+    justify-self: start;
+    margin-inline-start: calc(-1 * var(--pn-space-3));
+  }
+
+  .acts :deep(.pn-chev) {
+    display: none;
   }
 }
 </style>
