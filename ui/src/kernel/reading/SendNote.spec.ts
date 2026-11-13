@@ -1,5 +1,5 @@
 import { createPinia } from 'pinia'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { ApiClient } from '../api/client'
@@ -20,17 +20,7 @@ const flush = async () => {
   await nextTick()
 }
 
-beforeAll(() => {
-  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
-    this.removeAttribute('open')
-  }
-})
-
-let root: HTMLElement | null = null
-afterEach(() => root?.remove())
+afterEach(() => document.body.replaceChildren())
 
 async function mount(status: string) {
   const send = vi.fn(async (_id: string, _body: NoteSendBody) => ({ event_id: 'e42', kind: 'question', verification: 'not_applicable', citations: [] }) as unknown as SentEvent)
@@ -41,11 +31,10 @@ async function mount(status: string) {
   app.provide(kernelServicesKey, { api, apps: [] })
   app.use(createPinia())
   app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/runs/:runId', name: 'run', component: Empty }, { path: '/:rest(.*)*', component: Empty }] }))
-  root = document.createElement('div')
-  document.body.append(root)
-  app.mount(root)
+  app.mount(document.body.appendChild(document.createElement('div')))
   await flush()
-  return { send, root }
+  // The dialog renders in a portal on the body.
+  return { send, root: document.body }
 }
 
 const button = (el: HTMLElement, text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!

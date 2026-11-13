@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { roomAction } from './keys'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createApp, defineComponent } from 'vue'
+import { roomAction, useRoomKeys, type RoomAction } from './keys'
 
 const key = (k: string, over: Partial<KeyboardEvent> = {}) =>
   ({ key: k, ctrlKey: false, metaKey: false, altKey: false, target: null, defaultPrevented: false, ...over }) as KeyboardEvent
@@ -18,5 +19,26 @@ describe('roomAction', () => {
     const field = document.createElement('textarea')
     expect(roomAction(key('n', { target: field }))).toBeNull()
     expect(roomAction(key('Escape', { target: field }))).toBe('leave')
+  })
+})
+
+describe('useRoomKeys', () => {
+  afterEach(() => document.body.replaceChildren())
+
+  it('stays quiet, Escape included, while a modal dialog is open', () => {
+    const heard: RoomAction[] = []
+    const app = createApp(defineComponent({ setup: () => useRoomKeys(() => true, (a) => void heard.push(a)), render: () => null }))
+    app.mount(document.body.appendChild(document.createElement('div')))
+    const press = (k: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, cancelable: true }))
+    press('j')
+    const modal = Object.assign(document.createElement('div'), { role: 'dialog' })
+    modal.setAttribute('aria-modal', 'true')
+    document.body.append(modal)
+    press('j')
+    press('Escape')
+    modal.remove()
+    press('Escape')
+    expect(heard).toEqual(['next', 'leave'])
+    app.unmount()
   })
 })

@@ -42,10 +42,9 @@ export function useRoomKeys(active: () => boolean, run: (action: RoomAction) => 
   function onKey(event: KeyboardEvent): void {
     if (!active()) return
     const action = roomAction(event)
-    // A dialog or menu owns its keys while it is open. A native dialog closes on
-    // Escape as the key's default action, so it keeps Escape too.
-    if (!action || document.querySelector('dialog[open]')) return
-    if (action !== 'leave' && document.querySelector('[role="dialog"][aria-modal="true"]')) return
+    // An open modal dialog owns every key, Escape included: closing it must not
+    // also leave focus mode behind it.
+    if (!action || document.querySelector('[role="dialog"][aria-modal="true"]')) return
     if (run(action) !== false) event.preventDefault()
   }
   onMounted(() => window.addEventListener('keydown', onKey))
