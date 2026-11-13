@@ -86,11 +86,12 @@ export function toHealth(body: unknown): SystemHealth {
     version: str(o.version),
     gateway: {
       // The server says `unavailable` both when it was given no gateway and when the one it has fails.
+      // A lineup names the gateway, so a lineup file that is not there means no gateway was given.
       state:
         state === 'ok' || state === 'degraded' || state === 'unreachable'
           ? state
           : state === 'unavailable'
-            ? /^no gateway\b/i.test(detail ?? '')
+            ? /^no (gateway\b|lineup file at )/i.test(detail ?? '')
               ? 'unset'
               : 'unreachable'
             : 'unknown',

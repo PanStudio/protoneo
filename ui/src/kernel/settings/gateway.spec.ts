@@ -10,6 +10,9 @@ describe('the model gateway in plain words', () => {
     const unset = toHealth({ status: 'degraded', gateway: { state: 'unavailable', detail: 'no gateway: set LLM_BASE_URL or name a lineup' } })
     const failing = toHealth({ status: 'degraded', gateway: { state: 'unavailable', detail: REFUSED } })
     expect(unset.gateway.state).toBe('unset')
+    const fresh = toHealth({ gateway: { state: 'unavailable', detail: 'no lineup file at /data/lineups/lab-mix.yaml' } })
+    expect(fresh.gateway.state).toBe('unset')
+    expect(gatewayFix(fresh.gateway)).toBeNull()
     expect(failing.gateway).toEqual({ state: 'unreachable', detail: REFUSED })
   })
 
