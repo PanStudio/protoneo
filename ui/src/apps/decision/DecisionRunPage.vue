@@ -60,7 +60,7 @@ provideRecord({
 </script>
 
 <template>
-  <PPage :crumbs="[{ label: 'Decisions', to: '/decision' }]" :title="s.run?.title || runId" wide>
+  <PPage :crumbs="[{ label: 'Decisions', to: '/decision' }]" :title="s.run?.title || runId" :wide="tab === 'deliberation'">
     <template #meta>
       <PStatus :status="s.runStatus" :label="words.label" />
       <span v-for="(label, id) in labels" :key="id" class="opt"><b>{{ id }}</b>{{ label }}</span>

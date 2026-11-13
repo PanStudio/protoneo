@@ -24,8 +24,8 @@ function remove(i: number): void {
 </script>
 
 <template>
-  <fieldset class="opts" :disabled="disabled">
-    <legend>Options</legend>
+  <fieldset class="opts pn-card" :disabled="disabled">
+    <legend class="pn-sr-only">Options</legend>
     <div v-for="(o, i) in options" :key="i" class="row">
       <label class="id">
         <span class="sr">Option {{ i + 1 }} ID</span>
@@ -52,8 +52,7 @@ function remove(i: number): void {
   flex-direction: column;
   gap: 8px;
   margin: 0;
-  padding: 12px;
-  border: 1px solid var(--pn-border);
+  padding: var(--pn-space-3) var(--pn-space-4);
   min-width: 0;
 }
 

@@ -32,7 +32,7 @@ function toggle(id: string): void {
 
 <template>
   <PPage class="source-page" :crumbs="[{ label: 'Sources', to: '/sources' }]" flush wide compact>
-    <template #title><h1 class="name">{{ store.source?.title ?? 'Source' }}</h1></template>
+    <template #title><h1 class="name pn-source-title">{{ store.source?.title ?? 'Source' }}</h1></template>
     <template #meta>
       <PStatus
         v-if="store.source"

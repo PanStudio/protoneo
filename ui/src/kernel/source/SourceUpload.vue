@@ -110,7 +110,8 @@ function onDrop(e: DragEvent): void {
   align-items: center;
   gap: 6px;
   padding: 28px 16px;
-  border: 1px dashed var(--pn-text-faint);
+  border: 1.5px dashed var(--pn-border-control);
+  border-radius: var(--pn-radius-md);
   background: var(--pn-surface);
   text-align: center;
   cursor: pointer;
@@ -138,7 +139,8 @@ function onDrop(e: DragEvent): void {
 }
 
 .link {
-  color: var(--pn-accent);
+  color: var(--pn-text);
+  text-decoration: underline;
 }
 
 .hint {
