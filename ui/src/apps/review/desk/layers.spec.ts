@@ -118,6 +118,24 @@ describe('open cruxes', () => {
     expect(found[0]).toMatchObject({ id: 'criterion:merit', text: 'Split on merit.', spanIds: [span(1)] })
   })
 
+  it('lets the synthesis crux citing a split most speak for it, and keeps the others apart', () => {
+    const crux = { kind: 'criterion', criterionId: 'merit', eventId: null, spread: 0.5, extremes: [], openItems: [] }
+    const ledger = [
+      event('e1', 'stance', [], { criterionId: 'merit' }),
+      event('e2', 'stance', [], { criterionId: 'merit' }),
+      event('e3', 'claim', [cite(1)]),
+      event('e4', 'note', [], {
+        tags: ['synthesis'],
+        ext: { synthesis: { cruxes: [
+          { text: 'A side issue.', events: ['e3', 'e1'], status: 'unresolved' },
+          { text: 'Merit is split.', events: ['e1', 'e2'], status: 'unresolved' },
+        ] } },
+      }),
+    ]
+    const found = openCruxes(ledger, snapshot([crux]), SOURCE)
+    expect(found.map((c) => [c.id, c.text])).toEqual([['criterion:merit', 'Merit is split.'], ['synthesis:0', 'A side issue.']])
+  })
+
   it('finds a stance its passage through what it targets, one hop only', () => {
     const ledger = [event('e1', 'claim', [cite(1)]), event('e2', 'stance', [], { targets: ['e1'] }), event('e3', 'stance', [], { targets: ['e2'] })]
     const note = event('e4', 'note', [], { tags: ['synthesis'], ext: { synthesis: { cruxes: [{ text: 'x', events: ['e2'], status: 'unresolved' }, { text: 'y', events: ['e3'], status: 'unresolved' }] } } })

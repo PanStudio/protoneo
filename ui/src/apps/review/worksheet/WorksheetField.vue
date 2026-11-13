@@ -30,6 +30,8 @@ const valueOf = (option: Answer | null) => scale.value.find((o) => o.option === 
 const chosen = computed(() => valueOf(props.field.value))
 const suggested = computed(() => valueOf(props.field.panelValue))
 const reading = computed(() => scale.value.find((o) => o.value === chosen.value) ?? null)
+// A numbered scale is settled by the median; a yes or no by the majority (the run's decision rule).
+const tally = computed(() => (scale.value.length && scale.value.every((o) => typeof o.value === 'number') ? 'median' : 'majority'))
 const usedMedian = computed(() => props.field.value !== null && props.field.value === props.field.panelValue)
 const wordy = computed(() => scale.value.some((o) => o.label.length > 28))
 // Five or more options leave no room for their words on a phone.
@@ -83,13 +85,13 @@ const stand = computed(() => {
 
     <!-- A rating: blank until you set it, the panel's median a pencil tick. -->
     <div v-if="field.kind === 'choice'" :class="['rate', { wordy, crowded }]">
-      <PVerdict :model-value="chosen" :options="scale" label="Your answer" :suggested="suggested" suggested-by="The panel's median" @update:model-value="choose" />
+      <PVerdict :model-value="chosen" :options="scale" label="Your answer" :suggested="suggested" :suggested-by="`The panel's ${tally}`" @update:model-value="choose" />
       <p v-if="reading" class="reading"><b>{{ reading.value }}</b> {{ reading.label }}</p>
       <p v-if="field.panelValue !== null" class="median">
         <span class="tick" aria-hidden="true" />
-        <span>Panel median</span> <b>{{ median }}</b>
-        <span v-if="field.panelSpread !== null" :class="['spread', { hot: field.panelSpread >= 2 }]">spread {{ field.panelSpread }}</span>
-        <PButton size="sm" variant="ghost" :disabled="usedMedian" @click="emit('set', field.fieldId, { value: field.panelValue })">Use panel median</PButton>
+        <span>Panel {{ tally }}</span> <b>{{ median }}</b>
+        <span v-if="field.panelSpread !== null && (tally === 'median' || field.panelSpread > 0)" :class="['spread', { hot: field.panelSpread >= 2 }]">{{ tally === 'median' ? `spread ${field.panelSpread}` : 'split' }}</span>
+        <PButton size="sm" variant="ghost" :disabled="usedMedian" @click="emit('set', field.fieldId, { value: field.panelValue })">Use panel {{ tally }}</PButton>
       </p>
       <details v-if="crowded" class="key">
         <summary>What each answer says</summary>
