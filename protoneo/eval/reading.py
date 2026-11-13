@@ -75,6 +75,7 @@ class ReadingSample(BaseModel):
     refused: bool
     latency_ms: float
     first_token_ms: float | None
+    """Time to the first provisional reader text event, not the first raw model token."""
     model: str | None = None
     service_flags: list[str] = []
     error: str | None = None

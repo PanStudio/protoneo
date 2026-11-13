@@ -33,6 +33,7 @@ from protoneo.core.reading import (
     ReaderExchange,
     ReaderInfo,
     ReaderStreamEvent,
+    ReaderUnstated,
 )
 from protoneo.core.spec import Span
 from protoneo.eval.reading import (
@@ -79,7 +80,11 @@ async def _ask(
             raise RuntimeError("the reader did not return an SSE stream")
         async for event in _events(response):
             item = event.root
-            if isinstance(item, ReaderDelta) and item.text and first_token is None:
+            if (
+                isinstance(item, (ReaderDelta, ReaderUnstated))
+                and item.text
+                and first_token is None
+            ):
                 first_token = (perf_counter() - started) * 1000
             elif isinstance(item, ReaderError):
                 raise RuntimeError(f"reader stream failed: {item.detail}")
@@ -230,7 +235,8 @@ async def evaluate_dataset(
         "by_case": summarize_by_case(scores),
         "cases": cases,
         "first_token_measurement": (
-            "First provisional delta, possibly from a discarded repair attempt."
+            "First provisional paragraph delta or complete unstated sentence, possibly from "
+            "a discarded repair attempt; not raw model-token timing."
             if measure_first_token
             else "Unavailable: ASGITransport buffers the response, so token timing is not measured."
         ),

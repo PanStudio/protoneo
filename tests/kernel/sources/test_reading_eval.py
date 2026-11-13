@@ -16,7 +16,7 @@ from protoneo.eval.reading import (
     summarize,
     summarize_by_case,
 )
-from scripts.reading_eval import evaluate_dataset
+from scripts.reading_eval import _ask, evaluate_dataset
 
 
 def sample(text: str, quote: str, refused: bool = False) -> ReadingSample:
@@ -300,3 +300,46 @@ async def test_harness_rejects_stale_or_cross_source_evidence_before_asking(
         with pytest.raises(ValueError, match="pinned content hash|unknown expected span"):
             await evaluate_dataset(client, dataset)
     assert not calls
+
+
+@pytest.mark.parametrize("kinds", [["unstated"], ["unstated", "delta"], ["delta", "unstated"]])
+async def test_first_response_timing_includes_unstated_and_keeps_the_first_attempt(
+    kinds: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    exchange = _exchange("c1", SPAN, "Which seed?")
+    events: list[dict[str, object]] = []
+    for attempt, kind in enumerate(kinds, start=1):
+        if attempt > 1:
+            events.append(
+                {
+                    "event": "restart",
+                    "exchange_id": exchange.exchange_id,
+                    "attempt": attempt,
+                    "reason": "repair",
+                }
+            )
+        event: dict[str, object] = {
+            "event": kind,
+            "exchange_id": exchange.exchange_id,
+            "attempt": attempt,
+            "text": "Provisional text.",
+        }
+        if kind == "delta":
+            event["paragraph"] = 0
+        events.append(event)
+    events.append({"event": "done", "exchange": exchange.model_dump(mode="json")})
+    stream = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, text=stream, headers={"Content-Type": "text/event-stream"})
+        return httpx.Response(200, json=exchange.model_dump(mode="json"))
+
+    clock = iter([0.0, 0.25, 1.0])
+    monkeypatch.setattr("scripts.reading_eval.perf_counter", lambda: next(clock))
+    async with httpx.AsyncClient(
+        base_url="http://reader", transport=httpx.MockTransport(respond)
+    ) as client:
+        final, latency, first = await _ask(client, "c1", "Which seed?")
+    assert final == exchange
+    assert first == 250 and latency == 1000
