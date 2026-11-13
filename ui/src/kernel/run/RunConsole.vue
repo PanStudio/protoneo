@@ -153,7 +153,7 @@ function selectEvent(eventId: string): void {
       <span class="grow" />
       <RunControls v-if="controls" :status="s.runStatus" :pending="s.pendingAction" @action="act" />
     </header>
-    <PEmpty v-if="s.run?.error" class="stopnote" :title="`The run stopped on an error${stoppedAt}`" tone="bad">
+    <PEmpty v-if="s.run?.error" class="stopnote" :title="words.sentence ?? `The run stopped on an error${stoppedAt}`" tone="bad">
       Everything recorded before it is kept below.
       <code class="pn-mono raw">{{ s.run.error }}</code>
     </PEmpty>

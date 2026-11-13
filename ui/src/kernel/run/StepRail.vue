@@ -24,11 +24,24 @@ function rows(step: TimelineStep): { turn: TimelineStep['turns'][number]; count:
   return out
 }
 
-function stepState(step: TimelineStep): 'done' | 'running' | 'waiting' | 'failed' | 'queued' {
+type StepState = 'done' | 'partial' | 'running' | 'waiting' | 'failed' | 'queued'
+const STATE_WORDS: Record<StepState, string> = {
+  waiting: 'Waiting for you',
+  running: 'Running',
+  failed: 'Stopped',
+  partial: 'Partial',
+  done: 'Done',
+  queued: 'Queued',
+}
+
+// A step that finished with a failed turn is partial, not done and not stopped.
+function stepState(step: TimelineStep): StepState {
   if (step.turns.some((t) => t.status === 'awaiting_human')) return 'waiting'
   if (step.status === 'running' || step.turns.some((t) => t.status === 'running')) return 'running'
-  if (step.status === 'failed' || step.status === 'interrupted' || step.turns.some((t) => t.status === 'failed')) return 'failed'
-  if (step.status === 'completed' || step.status === 'accepted') return 'done'
+  const finished = step.status === 'completed' || step.status === 'accepted'
+  const turnFailed = step.turns.some((t) => t.status === 'failed')
+  if (step.status === 'failed' || step.status === 'interrupted' || (turnFailed && !finished)) return 'failed'
+  if (finished) return turnFailed ? 'partial' : 'done'
   return 'queued'
 }
 
@@ -63,19 +76,7 @@ const TURN_KINDS: Record<string, string> = {
         <span class="owner" aria-hidden="true" />
         <span class="n pn-mono pn-num">{{ step.stepIndex + 1 }}</span>
         <b>{{ stepTitle(step) }}</b>
-        <span class="st pn-faint">
-          {{
-            stepState(step) === 'waiting'
-              ? 'Waiting for you'
-              : stepState(step) === 'running'
-                ? 'Running'
-                : stepState(step) === 'failed'
-                  ? 'Stopped'
-                  : stepState(step) === 'done'
-                    ? 'Done'
-                    : 'Queued'
-          }}
-        </span>
+        <span class="st pn-faint">{{ STATE_WORDS[stepState(step)] }}</span>
       </div>
       <button
         v-for="{ turn: t, count } in rows(step)"
@@ -88,7 +89,7 @@ const TURN_KINDS: Record<string, string> = {
         <span class="who">{{ roster.short(t.participantId) }}</span>
         <span class="pn-faint kind">{{ TURN_KINDS[t.kind] ?? t.kind }}<template v-if="count > 1"> ×{{ count }}</template></span>
         <span v-if="t.status === 'running'" class="live">speaking</span>
-        <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="fail">{{ t.violations.length ? `${t.violations.length} violations` : 'stopped' }}</span>
+        <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="fail">{{ t.violations.length ? `${t.violations.length} ${t.violations.length === 1 ? 'violation' : 'violations'}` : 'stopped' }}</span>
         <span v-else-if="t.status === 'accepted' || t.status === 'completed'" class="ok" aria-label="accepted">✓</span>
         <span v-else-if="t.status === 'awaiting_human'" class="wait">Waiting for you</span>
         <span v-else class="pn-faint">{{ t.status === 'interrupted' ? 'cut off' : t.status.replace(/_/g, ' ') }}</span>
@@ -156,6 +157,10 @@ const TURN_KINDS: Record<string, string> = {
 
 .is-failed .step-bar {
   background: var(--pn-danger);
+}
+
+.is-partial .step-bar {
+  background: linear-gradient(90deg, var(--pn-text-faint) 70%, var(--pn-warn) 70%);
 }
 
 .head {
@@ -246,6 +251,7 @@ const TURN_KINDS: Record<string, string> = {
 .fail {
   color: var(--pn-danger);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .ok {

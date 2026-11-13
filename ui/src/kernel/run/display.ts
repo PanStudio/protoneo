@@ -2,15 +2,15 @@
 import { statusLabel as kernelStatusLabel } from '../ui/status'
 import type { Participant } from './adapters'
 
-export type Tone = 'ok' | 'warn' | 'danger' | 'accent' | 'muted'
+export type Tone = 'ok' | 'warn' | 'danger' | 'accent' | 'live' | 'muted'
 
 const STATUS_TONES: Record<string, Tone> = {
-  running: 'accent',
+  running: 'live',
   queued: 'muted',
   created: 'muted',
   pending: 'muted',
   paused: 'warn',
-  awaiting_human: 'warn',
+  awaiting_human: 'accent',
   interrupted: 'warn',
   accepted: 'ok',
   completed: 'ok',
@@ -105,6 +105,7 @@ const OUTCOMES: Record<string, string> = {
   max_steps: 'reached its round limit',
   budget: 'hit its budget',
   skipped: 'was skipped',
+  quorum_failed: 'did not reach a quorum',
 }
 
 /**
@@ -134,9 +135,30 @@ export interface RunWords {
   label?: string
   /** The raw reason (an exception, a stop code), for secondary mono detail. */
   detail?: string
+  /** Why it stopped as one sentence, for the note over a stopped run. */
+  sentence?: string
 }
 
 const RAW_ERROR = /^[\w.]*(Error|Exception|Timeout|Interrupt|Exit)\b|Traceback/
+/** A kernel stop code: "independent:quorum_failed (4 of 5 turns accepted, 5 needed)". */
+const STOP_CODE = /^([a-z][a-z_]*):([a-z][a-z_]*)(?:\s*\((.*)\))?$/
+const QUORUM = /(\d+) of (\d+) turns accepted, (\d+) needed/
+
+function stopCodeWords(error: string): RunWords | null {
+  const m = STOP_CODE.exec(error.trim())
+  if (!m) return null
+  const [, phase, code, note] = m as unknown as [string, string, string, string | undefined]
+  const where = phase.replace(/_/g, ' ')
+  const q = note ? QUORUM.exec(note) : null
+  if (code === 'quorum_failed' && q)
+    return {
+      label: `Stopped: ${q[1]} of ${q[3]} turns came back`,
+      detail: error,
+      sentence: `The ${where} phase needed ${q[3]} accepted turns and got ${q[1]}, so the run stopped.`,
+    }
+  const outcome = OUTCOMES[code] ?? code.replace(/_/g, ' ')
+  return { label: `Stopped: the ${where} phase ${outcome}`, detail: error, sentence: `The ${where} phase ${outcome}, so the run stopped.` }
+}
 
 /**
  * A run's status as a person would say it. A raw exception is never the
@@ -149,6 +171,8 @@ export function runWords(status: string | null | undefined, error?: string | nul
   if (status === 'cancelled') return { label: 'Stopped: cancelled by you' }
   if (status !== 'failed') return {}
   if (error && RAW_ERROR.test(error)) return { label: 'Stopped by an error', detail: error }
+  const coded = error ? stopCodeWords(error) : null
+  if (coded) return coded
   const why = (error || stopReasonText(stopReason) || '').replace(/\.$/, '')
   return { label: why && why !== 'Error' && why !== 'Failed' ? `Stopped: ${why}` : 'Stopped by an error' }
 }

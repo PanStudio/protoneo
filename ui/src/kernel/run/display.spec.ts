@@ -11,6 +11,16 @@ describe('runWords', () => {
     expect(runWords('failed', null, 'error')).toEqual({ label: 'Stopped by an error' })
   })
 
+  it('turns a kernel stop code into people words and keeps the code as detail', () => {
+    const code = 'independent:quorum_failed (4 of 5 turns accepted, 5 needed)'
+    expect(runWords('failed', code, `quorum_failed: ${code}`)).toEqual({
+      label: 'Stopped: 4 of 5 turns came back',
+      detail: code,
+      sentence: 'The independent phase needed 5 accepted turns and got 4, so the run stopped.',
+    })
+    expect(runWords('failed', 'moderated_debate:budget').label).toBe('Stopped: the moderated debate phase hit its budget')
+  })
+
   it('names who holds a waiting, paused or cancelled run and leaves the rest to the kernel label', () => {
     expect(runWords('awaiting_human').label).toBe('Waiting for you')
     expect(runWords('paused').label).toBe('Paused by you')

@@ -33,6 +33,13 @@ function toggle(step: TimelineStep): void {
 }
 
 
+// A finished step with a failed turn says so, rather than a clean "Completed".
+function badge(step: TimelineStep): { label: string; tone: string } {
+  const finished = step.status === 'completed' || step.status === 'accepted'
+  if (finished && step.turns.some((t) => t.status === 'failed')) return { label: 'Partial', tone: 'warn' }
+  return { label: statusLabel(step.status), tone: statusTone(step.status) }
+}
+
 function tally(step: TimelineStep): string {
   const counts = new Map<string, number>()
   for (const turn of step.turns) counts.set(turn.status, (counts.get(turn.status) ?? 0) + 1)
@@ -49,7 +56,7 @@ function tally(step: TimelineStep): string {
           <span class="chevron" :class="{ open: isOpen(step) }" aria-hidden="true">›</span>
           <span class="index">Step {{ step.stepIndex + 1 }}</span>
           <span v-if="phaseName(step)" class="phase">{{ phaseName(step) }}</span>
-          <span class="pn-badge" :data-tone="statusTone(step.status)">{{ statusLabel(step.status) }}</span>
+          <span class="pn-badge" :data-tone="badge(step).tone">{{ badge(step).label }}</span>
           <span class="tally">{{ tally(step) }}</span>
         </button>
         <div v-if="isOpen(step)" class="turns">

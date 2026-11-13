@@ -21,13 +21,15 @@ const panels = computed(() =>
   appsStore.nav.filter((a) => a.home).map((a) => ({ name: a.name, component: defineAsyncComponent(a.home!) })),
 )
 // Runs waiting for a human come first, from their own query, so a long run
-// history never pushes them out of view.
+// history never pushes them out of view. A run you paused is yours too; a run
+// that stopped on its own is listed apart, so "Needs you" means you.
 const attention = computed(() => {
   const waiting = runs.waiting
   const ids = new Set(waiting.map((r) => r.runId))
-  const others = runs.items.filter((r) => !ids.has(r.runId) && ['paused', 'failed', 'interrupted'].includes(r.status))
-  return [...waiting, ...others].slice(0, 6)
+  const paused = runs.items.filter((r) => !ids.has(r.runId) && r.status === 'paused')
+  return [...waiting, ...paused].slice(0, 6)
 })
+const stopped = computed(() => runs.items.filter((r) => ['failed', 'interrupted'].includes(r.status)).slice(0, 4))
 const running = computed(() => runs.items.filter((r) => r.status === 'running').slice(0, 6))
 const today = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
 
@@ -53,13 +55,20 @@ onMounted(() => {
         </PEmpty>
         <component :is="p.component" v-for="p in panels" :key="p.name" />
       </div>
-      <aside v-if="attention.length || running.length || runs.error" class="side">
+      <aside v-if="attention.length || running.length || stopped.length || runs.error" class="side">
         <PEmpty v-if="runs.error" title="Could not load activity" tone="bad">{{ runs.error.message }}</PEmpty>
         <section v-if="attention.length" class="attention" aria-labelledby="att-h">
           <div class="section-head"><h2 id="att-h">Needs you</h2><RouterLink :to="{ name: 'runs' }">All activity</RouterLink></div>
           <RouterLink v-for="r in attention" :key="r.runId" :to="`/runs/${r.runId}`" class="att">
             <span class="t">{{ r.title || r.runId }}</span>
-            <span class="m"><PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" /><span class="pn-faint">{{ formatWhen(r.createdAt) }}</span></span>
+            <span class="m"><PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" /><span class="when">{{ formatWhen(r.createdAt) }}</span></span>
+          </RouterLink>
+        </section>
+        <section v-if="stopped.length" class="attention" aria-labelledby="stopped-h">
+          <div class="section-head"><h2 id="stopped-h">Stopped runs</h2><RouterLink :to="{ name: 'runs' }">All runs</RouterLink></div>
+          <RouterLink v-for="r in stopped" :key="r.runId" :to="`/runs/${r.runId}`" class="att is-quiet" :title="runWords(r.status, r.error, r.stopReason).detail">
+            <span class="t">{{ r.title || r.runId }}</span>
+            <span class="m"><PStatus :status="r.status" :label="runWords(r.status, r.error, r.stopReason).label" /><span class="when">{{ formatWhen(r.createdAt) }}</span></span>
           </RouterLink>
         </section>
         <section v-if="running.length" class="attention" aria-labelledby="running-h">
@@ -140,9 +149,14 @@ onMounted(() => {
 
 .att .m {
   display: flex;
+  align-items: baseline;
   gap: 10px;
+  min-width: 0;
   font-size: 12.5px;
 }
+.att .m :deep(.pn-status) { flex: 0 1 auto; font-size: 13px; }
+.att .when { flex: none; margin-left: auto; color: var(--pn-text-faint); }
+.att.is-quiet .t { font-weight: 450; color: var(--pn-text-muted); }
 .att :deep(.pn-progress) { margin-top: 8px; }
 
 @container shell-main (max-width: 920px) {
