@@ -19,7 +19,7 @@ import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import PStepHead from '../ui/PStepHead.vue'
 import CopyCommand from '../settings/CopyCommand.vue'
-import { GATEWAY_LABEL } from '../settings/gateway'
+import { GATEWAY_LABEL, gatewayFix } from '../settings/gateway'
 import LineupHowTo from '../settings/LineupHowTo.vue'
 import { guideFor, STEP_GUIDE } from './guide'
 import HowItWorks from './HowItWorks.vue'
@@ -52,7 +52,11 @@ const nextStep = computed<SetupStep | null>(() => steps.value.find((s) => s.stat
 const lead = computed(() =>
   nextStep.value ? guideFor(nextStep.value, system.health?.gateway) : null,
 )
-const gatewayLead = computed(() => !!nextStep.value && lead.value !== STEP_GUIDE[nextStep.value.id])
+// Only a gateway fault is fixed outside the app and then checked again; a seat
+// waiting on a sign-in keeps its step's own action (Open subscriptions).
+const gatewayLead = computed(
+  () => nextStep.value?.id === 'seats' && nextStep.value.state === 'attention' && !!system.health?.gateway && !!gatewayFix(system.health.gateway),
+)
 // No lineup yet: the steps happen in a terminal, so the lead shows them and then asks to check again.
 const howTo = computed(() => nextStep.value?.id === 'seats' && !system.lineup)
 const checkLead = computed(() => gatewayLead.value || howTo.value)
@@ -73,6 +77,14 @@ function toggleOpen(id: SetupStepId): void {
   const next = new Set(opened.value)
   if (!next.delete(id)) next.add(id)
   opened.value = next
+}
+
+// The step in the list points back up to the lead, where its one action lives.
+function toLead(): void {
+  const el = document.getElementById('setup-lead')
+  if (!el) return
+  el.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+  el.querySelector<HTMLElement>('.acts .pn-btn--primary')?.focus({ preventScroll: true })
 }
 
 function stateWords(step: SetupStep): string {
@@ -138,6 +150,7 @@ onMounted(() => {
       <div class="path">
         <PDecision
           v-if="nextStep && lead"
+          id="setup-lead"
           :class="{ 'lead-howto': howTo }"
           :title="lead.instruction"
           state="waiting"
@@ -175,7 +188,7 @@ onMounted(() => {
 
             <div v-if="s.state === 'done' && !opened.has(s.id)" class="done-line">
               <span class="pn-sr-only">Step {{ s.number }}, done:</span>
-              <b>{{ s.title }}</b>
+              <b>{{ STEP_GUIDE[s.id].instruction }}</b>
               <span class="pn-muted sum">{{ s.summary }}</span>
               <button type="button" class="open" :aria-expanded="false" @click="toggleOpen(s.id)">Show</button>
             </div>
@@ -187,7 +200,9 @@ onMounted(() => {
                 <span>{{ s.summary }}</span>
               </p>
               <p v-if="s.detail" class="detail">{{ s.detail }}</p>
-              <p v-if="s.id === nextStep?.id" class="here">The next thing to do, above.</p>
+              <button v-if="s.id === nextStep?.id" type="button" class="here" @click="toLead">
+                <PIcon class="up" name="down" :size="14" />The next thing to do is above
+              </button>
               <div v-else class="acts">
                 <PButton size="sm" :to="s.actionTo">{{ s.actionLabel }}</PButton>
                 <PButton v-if="s.secondaryLabel && s.secondaryTo" size="sm" variant="ghost" :to="s.secondaryTo">{{ s.secondaryLabel }}</PButton>
@@ -246,9 +261,26 @@ onMounted(() => {
 }
 
 .here {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--pn-ink);
+  font: inherit;
   font-size: var(--pn-text-sm);
   font-weight: 600;
+  cursor: pointer;
+}
+
+.here:hover {
+  text-decoration: underline;
+}
+
+.here .up {
+  transform: rotate(180deg);
 }
 
 /* The lead's own steps sit in the decision, a little apart from its why. */
