@@ -13,6 +13,7 @@ import PEmpty from '../ui/PEmpty.vue'
 import PField from '../ui/PField.vue'
 import PIcon from '../ui/PIcon.vue'
 import PStatus from '../ui/PStatus.vue'
+import { formatWhen } from '../ui/status'
 import { lineupNodes, whereOfEndpoint, WHERE_LABEL } from './adapters'
 import SettingsGroup from './SettingsGroup.vue'
 import SettingsHead from './SettingsHead.vue'
@@ -39,10 +40,27 @@ function modelsOf(e: EndpointSetting): string[] {
   return Array.isArray(m) ? m.map((x) => (typeof x === 'object' && x && 'id' in x ? String((x as { id: unknown }).id) : String(x))) : []
 }
 
+const plural = (n: number) => `${n} ${n === 1 ? 'model' : 'models'}`
+/** When a check ran, said inside a sentence: "today at 14:04", "yesterday", "on 3 Nov". */
+function at(iso: string): string {
+  const w = formatWhen(iso)
+  if (w.startsWith('Today ')) return `today at ${w.slice(6)}`
+  return w === 'Yesterday' ? 'yesterday' : `on ${w}`
+}
+
 function standing(e: EndpointSetting): { status: string; label: string; say: string } {
   if (!e.enabled) return { status: 'skipped', label: 'Switched off', say: 'Discovery skips it until you switch it on.' }
   if (system.discovering) return { status: 'running', label: 'Checking…', say: 'Asking it for its models now.' }
-  // What the server listed when discovery last asked: recorded, not probed live on this page.
+  const live = system.liveCheck(e.id)
+  if (live) {
+    const when = at(live.at)
+    if (live.online && live.models)
+      return { status: 'ready', label: `Answered: ${plural(live.models)}`, say: `It listed ${plural(live.models)} when checked ${when}${live.loaded ? `, with ${live.loaded} loaded` : ''}.` }
+    if (live.online)
+      return { status: 'paused', label: 'Answers, no model loaded', say: `It answered ${when} but has no model loaded. Load one in the server, then check again.` }
+    return { status: 'failed', label: 'Did not answer', say: `Nothing answered at ${e.url} ${when}. Is the server running, and is the address right?` }
+  }
+  // Never checked from this browser: what the server listed when discovery last asked.
   const n = modelsOf(e).length
   if (n) return { status: 'ready', label: `Listed ${n} ${n === 1 ? 'model' : 'models'}`, say: 'It listed its models when discovery last asked. Check the servers to ask again.' }
   return {
@@ -52,23 +70,23 @@ function standing(e: EndpointSetting): { status: string; label: string; say: str
   }
 }
 
-async function write(localhost: EndpointSetting[], lan: EndpointSetting[]): Promise<void> {
+/** Saves both lists; a failure is said inline by the form, or as a toast for a row's switch. */
+async function write(localhost: EndpointSetting[], lan: EndpointSetting[], inline = false): Promise<boolean> {
   error.value = null
   try {
     await settings.save({ localhost_endpoints: localhost, lan_endpoints: lan })
+    return true
   } catch (cause) {
-    error.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
+    const say = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
+    if (inline) error.value = say
+    else toasts.push(`Not saved: ${say}`, 'bad')
+    return false
   }
 }
 
-function toggle(e: EndpointSetting): void {
+async function toggle(e: EndpointSetting): Promise<void> {
   const flip = (list: EndpointSetting[]) => list.map((x) => (x.id === e.id ? { ...x, enabled: !x.enabled } : x))
-  void write(flip(lists.value.localhost), flip(lists.value.lan))
-}
-
-function remove(e: EndpointSetting): void {
-  const drop = (list: EndpointSetting[]) => list.filter((x) => x.id !== e.id)
-  void write(drop(lists.value.localhost), drop(lists.value.lan))
+  if ((await write(flip(lists.value.localhost), flip(lists.value.lan))) && !e.enabled) await discover(e)
 }
 
 async function add(): Promise<void> {
@@ -76,18 +94,32 @@ async function add(): Promise<void> {
   const id = `${d.location}-${d.display_name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
   const entry: EndpointSetting = { id, display_name: d.display_name.trim(), url: d.url.trim(), type: d.type, enabled: true, location: d.location }
   const { localhost, lan } = lists.value
-  await write(d.location === 'localhost' ? [...localhost, entry] : localhost, d.location === 'lan' ? [...lan, entry] : lan)
-  if (!error.value) draft.value = { display_name: '', url: '', type: 'openai', location: 'lan' }
+  if (!(await write(d.location === 'localhost' ? [...localhost, entry] : localhost, d.location === 'lan' ? [...lan, entry] : lan, true))) return
+  draft.value = { display_name: '', url: '', type: 'openai', location: 'lan' }
+  await discover(entry)
 }
 
-async function discover(): Promise<void> {
+/** Asks every switched-on server for its models; with `one`, says how that server answered. */
+async function discover(one?: EndpointSetting): Promise<void> {
   try {
     await system.discover()
     await settings.load()
-    toasts.push(`Checked the servers: ${system.catalog.length} models known`, 'ok')
   } catch (cause) {
-    toasts.push(cause instanceof ApiError ? cause.message : String(cause), 'bad')
+    toasts.push(`Could not check the servers: ${cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)}`, 'bad')
+    return
   }
+  if (one) {
+    const live = system.liveCheck(one.id)
+    if (live?.online) toasts.push(`${one.display_name} answered: ${live.models ? plural(live.models) : 'no model loaded'}`, live.models ? 'ok' : 'info', { actor: 'machine' })
+    else toasts.push(`${one.display_name} did not answer at ${one.url}`, 'bad', { actor: 'machine' })
+    return
+  }
+  const silent = all.value.filter((e) => e.enabled && system.liveCheck(e.id)?.online === false).map((e) => e.display_name)
+  toasts.push(
+    silent.length ? `Checked the servers: ${listWords(silent)} did not answer` : `Checked the servers: ${system.catalog.length} models known`,
+    silent.length ? 'bad' : 'ok',
+    { actor: 'machine' },
+  )
 }
 </script>
 
@@ -102,11 +134,11 @@ async function discover(): Promise<void> {
         </span>
       </template>
       <template #actions>
-        <PButton size="sm" icon="refresh" :loading="system.discovering" @click="discover">Check the servers</PButton>
+        <PButton size="sm" icon="refresh" :loading="system.discovering" @click="discover()">Check the servers</PButton>
       </template>
     </SettingsHead>
 
-    <SettingsGroup title="Servers" :count="all.length" lede="Switch a server off to keep discovery from asking it. Removing it forgets the address.">
+    <SettingsGroup title="Servers" :count="all.length" lede="Switching a server on asks it for its models at once. Switch it off to keep discovery from asking it.">
       <PEmpty v-if="!all.length" title="No model servers yet" icon="server">
         If you run LM Studio, Ollama or another OpenAI-compatible server, connect it below and its models join the catalog.
       </PEmpty>
@@ -117,10 +149,9 @@ async function discover(): Promise<void> {
             <b class="name">{{ e.display_name }}</b>
             <PStatus class="state" :status="standing(e).status" :label="standing(e).label" />
             <label class="sw">
-              <input class="pn-switch" type="checkbox" :checked="e.enabled" :disabled="settings.saving" @change="toggle(e)" />
+              <input class="pn-switch" type="checkbox" :checked="e.enabled" :disabled="settings.saving" @change="void toggle(e)" />
               <span class="pn-sr-only">Ask {{ e.display_name }} for models</span>
             </label>
-            <PButton size="sm" variant="ghost" icon="trash" :label="`Remove ${e.display_name}`" @click="remove(e)" />
           </div>
           <p class="say">{{ standing(e).say }}</p>
           <details class="raw">
@@ -130,13 +161,14 @@ async function discover(): Promise<void> {
               <dt>Protocol</dt><dd>{{ e.type === 'ollama' ? 'Ollama' : 'OpenAI-compatible' }}</dd>
               <dt>Id</dt><dd class="pn-mono">{{ e.id }}</dd>
               <dt>Models</dt><dd class="pn-mono">{{ modelsOf(e).join(', ') || 'none listed' }}</dd>
+              <template v-if="system.liveCheck(e.id)"><dt>Checked</dt><dd>{{ formatWhen(system.liveCheck(e.id)!.at) }}</dd></template>
             </dl>
           </details>
         </li>
       </ul>
     </SettingsGroup>
 
-    <SettingsGroup title="Connect a server" lede="The address is where the server answers, usually ending in /v1. Nothing is sent until discovery asks it.">
+    <SettingsGroup title="Connect a server" lede="The address is where the server answers, usually ending in /v1. Adding it asks it for its models once. A server stays listed after that; switch it off to stop asking it.">
       <form class="add pn-yours" @submit.prevent="add">
         <PField v-slot="{ id }" label="Name" hint="What you call it, e.g. Desk GPU.">
           <input :id="id" v-model="draft.display_name" class="pn-input" required placeholder="Desk GPU" />
