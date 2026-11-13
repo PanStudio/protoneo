@@ -7,7 +7,8 @@
 // height: one line of title, no breadcrumb. `sourceTitle` says the title is a
 // source's own words, so it is set in the source serif. `lede` is one
 // sentence under the title saying what the place is for. The body rises in
-// on arrival (09-brand, motion) unless the page is a compact workspace.
+// on arrival (09-brand, motion), the head first and the body just after,
+// unless the page is a compact workspace.
 import { computed } from 'vue'
 import PIcon from './PIcon.vue'
 
@@ -21,7 +22,7 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
 
 <template>
   <div :class="['pn-page', { flush, wide, compact }]">
-    <header v-if="title || $slots.title" class="head">
+    <header v-if="title || $slots.title" :class="['head', { 'pn-rise': !compact }]">
       <nav v-if="crumbs.length && !compact" class="crumbs" aria-label="Breadcrumb">
         <template v-for="(c, i) in crumbs" :key="i">
           <RouterLink v-if="c.to" :to="c.to">{{ c.label }}</RouterLink>
@@ -175,6 +176,7 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
 }
 
 .body {
+  --pn-rise-from: 70ms;
   flex: 1;
   min-height: 0;
   padding: var(--pn-space-2) var(--pn-page-pad) var(--pn-rhythm);

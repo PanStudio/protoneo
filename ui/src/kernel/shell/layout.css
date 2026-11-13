@@ -117,25 +117,27 @@
     z-index: 1;
   }
 
-  /* Entrance: a page's blocks rise in order once, on arrival. */
+  /* Entrance: a page's blocks rise in order once, on arrival, like type set
+     line by line. --pn-rise-from lets a later block wait for an earlier one. */
   .pn-rise > * {
     animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) both;
+    animation-delay: var(--pn-rise-from, 0ms);
   }
 
   .pn-rise > :nth-child(2) {
-    animation-delay: 40ms;
+    animation-delay: calc(var(--pn-rise-from, 0ms) + 40ms);
   }
 
   .pn-rise > :nth-child(3) {
-    animation-delay: 80ms;
+    animation-delay: calc(var(--pn-rise-from, 0ms) + 80ms);
   }
 
   .pn-rise > :nth-child(4) {
-    animation-delay: 120ms;
+    animation-delay: calc(var(--pn-rise-from, 0ms) + 120ms);
   }
 
   .pn-rise > :nth-child(n + 5) {
-    animation-delay: 160ms;
+    animation-delay: calc(var(--pn-rise-from, 0ms) + 160ms);
   }
 
   @keyframes pn-rise {

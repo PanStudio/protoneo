@@ -112,6 +112,15 @@ const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
   border-color: var(--pn-ink-deep);
 }
 
+/* Pressed: the ink goes down into the stock. It snaps in under the finger and
+   eases back out on release. */
+.pn-btn--primary:active:not(:disabled) {
+  background: var(--pn-ink-press);
+  border-color: var(--pn-ink-press);
+  box-shadow: inset 0 2px 3px -1px oklch(0.12 0.06 295 / 0.5);
+  transition-duration: 0ms;
+}
+
 .pn-btn--primary:disabled {
   border-color: var(--pn-border);
   background: var(--pn-surface-muted);

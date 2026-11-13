@@ -28,6 +28,9 @@ let timer: ReturnType<typeof setInterval> | null = null
 const load = (force = false) => void waiting.load(force)
 
 const count = computed(() => waiting.count)
+// The count ticks like a counter wheel when it changes: up from below, down from above.
+const tick = ref<'' | 'up' | 'down'>('')
+watch(count, (n, o) => (tick.value = n > o ? 'up' : 'down'))
 const known = computed(() => waiting.status === 'ready')
 const system = useSystemStore()
 // With nothing waiting from the machines, a server with no seated models still
@@ -96,7 +99,7 @@ onBeforeUnmount(() => timer && clearInterval(timer))
           <button v-else type="button" :class="['you', { has: count }]" :aria-label="count ? `${count} waiting on you. Show them` : 'Nothing waits on you'">
             <span v-if="count" class="ring pn-waiting-ring" aria-hidden="true" />
             <PIcon v-else class="clear" name="check" :size="14" />
-            <span class="n">{{ count || 'Nothing' }}</span>{{ ' ' }}<span class="word">{{ count ? 'waiting on you' : 'waits on you' }}</span>
+            <span class="n"><span :key="count" :class="['tick', tick]">{{ count || 'Nothing' }}</span></span>{{ ' ' }}<span class="word">{{ count ? 'waiting on you' : 'waits on you' }}</span>
           </button>
         </template>
         <div class="pop">

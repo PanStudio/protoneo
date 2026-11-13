@@ -182,9 +182,37 @@ kbd {
 }
 
 .you.has .n {
+  display: inline-block;
   margin-right: -2px;
   font: 600 19px / 1 var(--pn-font-display);
   letter-spacing: -0.01em;
+  clip-path: inset(-1px -3px);
+}
+
+.tick {
+  display: inline-block;
+}
+
+.tick.up {
+  animation: pn-tick-up var(--pn-dur-2) var(--pn-ease-out);
+}
+
+.tick.down {
+  animation: pn-tick-down var(--pn-dur-2) var(--pn-ease-out);
+}
+
+@keyframes pn-tick-up {
+  from {
+    transform: translateY(0.8em);
+    opacity: 0;
+  }
+}
+
+@keyframes pn-tick-down {
+  from {
+    transform: translateY(-0.8em);
+    opacity: 0;
+  }
 }
 
 .you:not(.has) .n {

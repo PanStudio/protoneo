@@ -87,7 +87,7 @@ describe('theme.css OKLCH WCAG AA contrast', () => {
         expect(ratio, `${mode}: stance ${i} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5)
       }
       // Text set on an ink fill (the one primary button) and ink deepened on hover.
-      for (const [fg, bg] of [['pn-on-ink', 'pn-ink'], ['pn-on-ink', 'pn-ink-deep'], ['pn-ink-deep', 'pn-surface']] as const) {
+      for (const [fg, bg] of [['pn-on-ink', 'pn-ink'], ['pn-on-ink', 'pn-ink-deep'], ['pn-on-ink', 'pn-ink-press'], ['pn-ink-deep', 'pn-surface']] as const) {
         const ratio = contrastRatio(tokens[fg]![idx], tokens[bg]![idx])
         expect(ratio, `${mode}: --${fg} on --${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5)
       }
