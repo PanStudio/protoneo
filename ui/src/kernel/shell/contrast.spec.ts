@@ -57,6 +57,11 @@ function loadTokens(): Record<string, [Oklch, Oklch]> {
     if (m[2].includes('/') || m[3].includes('/')) continue
     out[m[1]] = [parseOklch(m[2]), parseOklch(m[3])]
   }
+  // Role tokens alias a palette token (`--pn-accent: var(--pn-ink)`); test what they resolve to.
+  for (const m of themeCss.matchAll(/--(pn-[a-z0-9-]+):\s*var\(--(pn-[a-z0-9-]+)\)\s*;/g)) {
+    const target = m[2] ? out[m[2]] : undefined
+    if (m[1] && target && !out[m[1]]) out[m[1]] = target
+  }
   return out
 }
 
@@ -80,6 +85,11 @@ describe('theme.css OKLCH WCAG AA contrast', () => {
       for (let i = 1; i <= 5; i++) {
         const ratio = contrastRatio(tokens[`pn-stance-ink-${i}`]![idx], tokens[`pn-stance-${i}`]![idx])
         expect(ratio, `${mode}: stance ${i} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5)
+      }
+      // Text set on an ink fill (the one primary button) and ink deepened on hover.
+      for (const [fg, bg] of [['pn-on-ink', 'pn-ink'], ['pn-on-ink', 'pn-ink-deep'], ['pn-ink-deep', 'pn-surface']] as const) {
+        const ratio = contrastRatio(tokens[fg]![idx], tokens[bg]![idx])
+        expect(ratio, `${mode}: --${fg} on --${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5)
       }
     }
   })

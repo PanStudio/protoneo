@@ -1,9 +1,11 @@
-/* Kernel design tokens, v3 "The reading desk" (spec 08): warm paper grounds,
-   a sheet on a desk, Instrument Sans for the interface, Newsreader for the
-   source's own words. Built on cascade layers, OKLCH + light-dark(), fluid
-   clamp() typography, and density tokens.
-   Three authors, three inks: serif is the source, hatched is the panel, solid
-   is yours (.pn-own--*). */
+/* Kernel design tokens. Spec 08 v3 "The reading desk" for layout, spec 09
+   "Ink on proof" for the brand: warm stock on a desk, Bricolage Grotesque for
+   titles, Instrument Sans for the interface, Newsreader for the source's own
+   words, Atkinson Hyperlegible Mono for ids. Built on cascade layers, OKLCH +
+   light-dark(), fluid clamp() typography, and density tokens.
+   Three authors, three inks: serif is the source, hatched graphite is the
+   panel, solid ink is yours (.pn-own--*). Ink is the only brand colour and it
+   belongs to the human. */
 @layer reset, tokens, base, primitives, apps, utilities;
 
 @layer reset {
@@ -31,8 +33,9 @@
     --pn-font: 'Instrument Sans Variable', 'Instrument Sans', 'Helvetica Neue', Arial, sans-serif;
     --pn-font-source: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif;
     --pn-font-read: var(--pn-font-source);
-    --pn-font-display: var(--pn-font);
-    --pn-font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --pn-font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', var(--pn-font);
+    --pn-font-mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo,
+      monospace;
 
     --pn-scale: 1;
     --pn-density: 1;
@@ -46,6 +49,7 @@
     --pn-text-lg: calc(clamp(1.15rem, 1.08rem + 0.3vw, 1.25rem) * var(--pn-scale));
     --pn-text-xl: calc(clamp(1.625rem, 1.45rem + 0.6vw, 1.9375rem) * var(--pn-scale));
     --pn-text-2xl: calc(clamp(2rem, 1.7rem + 1.1vw, 2.625rem) * var(--pn-scale));
+    --pn-text-3xl: calc(clamp(2.5rem, 2rem + 1.6vw, 3.5rem) * var(--pn-scale));
     --pn-label-size: var(--pn-text-xs);
     --pn-read-lead: 1.6;
     --pn-read-measure: 68ch;
@@ -57,10 +61,10 @@
     /* The reading desk. The shell is the desk, the content is a sheet on it,
        and panels are cards on the sheet. Warm, low-chroma neutrals in both
        themes; dark is lamp-lit charcoal with real elevation, never true black. */
-    --pn-desk: light-dark(oklch(0.948 0.008 85), oklch(0.145 0.004 75));
-    --pn-desk-hover: light-dark(oklch(0.915 0.009 85), oklch(0.215 0.005 75));
-    --pn-bg: light-dark(oklch(0.987 0.004 85), oklch(0.205 0.005 75));
-    --pn-surface: light-dark(oklch(0.998 0.002 85), oklch(0.228 0.005 75));
+    --pn-desk: light-dark(oklch(0.94 0.011 84), oklch(0.145 0.005 75));
+    --pn-desk-hover: light-dark(oklch(0.908 0.012 84), oklch(0.215 0.006 75));
+    --pn-bg: light-dark(oklch(0.986 0.006 86), oklch(0.205 0.006 75));
+    --pn-surface: light-dark(oklch(0.997 0.003 86), oklch(0.228 0.006 75));
     --pn-surface-muted: light-dark(oklch(0.962 0.006 85), oklch(0.256 0.006 75));
     --pn-surface-raised: light-dark(oklch(1 0 0), oklch(0.272 0.006 75));
     --pn-well: light-dark(oklch(0.925 0.009 85), oklch(0.135 0.004 75));
@@ -73,9 +77,18 @@
     --pn-on-strong: light-dark(oklch(0.99 0.004 85), oklch(0.205 0.005 75));
     --pn-veil: light-dark(oklch(0.205 0.012 60 / 0.32), oklch(0 0 0 / 0.6));
 
+    /* Ink: the human's colour and the brand's only colour (spec 09). Your words,
+       your actions, your focus. The panel never writes in it. */
+    --pn-ink: light-dark(oklch(0.42 0.125 256), oklch(0.8 0.095 252));
+    --pn-ink-soft: light-dark(oklch(0.947 0.02 256), oklch(0.25 0.05 256));
+    --pn-ink-deep: light-dark(oklch(0.35 0.11 258), oklch(0.87 0.07 252));
+    --pn-on-ink: light-dark(oklch(0.99 0.004 85), oklch(0.18 0.02 256));
+    /* Graphite: the panel's pencil. Drafts, hatching and machine activity. */
+    --pn-graphite: light-dark(oklch(0.56 0.012 75), oklch(0.62 0.01 80));
+
     /* Semantic meaning tokens (WCAG AA >= 4.5:1 on grounds and soft fills). */
-    --pn-accent: light-dark(oklch(0.4485 0.1539 259), oklch(0.7897 0.1076 256.5));
-    --pn-accent-soft: light-dark(oklch(0.9466 0.0183 258.4), oklch(0.2455 0.0502 255.4));
+    --pn-accent: var(--pn-ink);
+    --pn-accent-soft: var(--pn-ink-soft);
     --pn-signal: light-dark(oklch(0.4971 0.1744 30.2), oklch(0.7596 0.144 30));
     --pn-signal-soft: light-dark(oklch(0.9525 0.0193 33.4), oklch(0.2309 0.0418 30.2));
     --pn-ok: light-dark(oklch(0.4481 0.1037 154.9), oklch(0.8134 0.1166 157.9));
@@ -87,12 +100,13 @@
     /* The highlighter: text selection everywhere, and (later) your own marks. */
     --pn-mark: light-dark(oklch(0.925 0.105 96), oklch(0.47 0.085 88));
     --pn-mark-ink: light-dark(oklch(0.205 0.012 60), oklch(0.98 0.01 90));
-    --pn-hl: light-dark(oklch(0.9242 0.0336 259.4), oklch(0.2616 0.0497 255.2));
-    --pn-hl-on: light-dark(oklch(0.863 0.0617 257.5), oklch(0.389 0.0792 253.8));
+    --pn-hl: light-dark(oklch(0.9242 0.0336 256), oklch(0.2616 0.0497 255.2));
+    --pn-hl-on: light-dark(oklch(0.863 0.0617 256), oklch(0.389 0.0792 253.8));
 
-    /* Authorship rules (WCAG >= 3:1 non-text contrast in both themes). */
-    --pn-own-you: light-dark(oklch(0.205 0.012 60), oklch(0.93 0.008 85));
-    --pn-own-panel: light-dark(oklch(0.56 0.012 75), oklch(0.62 0.01 80));
+    /* Authorship rules (WCAG >= 3:1 non-text contrast in both themes):
+       press black for the source, graphite for the panel, ink for you. */
+    --pn-own-you: var(--pn-ink);
+    --pn-own-panel: var(--pn-graphite);
     --pn-own-source: light-dark(oklch(0.205 0.012 60), oklch(0.93 0.008 85));
     --pn-rule-own: 4px;
     --pn-rule-section: 2px;
@@ -100,9 +114,9 @@
     /* White PDF island tokens, identical across themes. */
     --pn-page-ground: oklch(1 0 0);
     --pn-page-ink: oklch(0.205 0.012 60);
-    --pn-page-hl: oklch(0.9242 0.0336 259.4);
-    --pn-page-hl-on: oklch(0.863 0.0617 257.5);
-    --pn-page-accent: oklch(0.4485 0.1539 259);
+    --pn-page-hl: oklch(0.9242 0.0336 256);
+    --pn-page-hl-on: oklch(0.863 0.0617 256);
+    --pn-page-accent: oklch(0.42 0.125 256);
     --pn-page-signal: oklch(0.4971 0.1744 30.2);
     --pn-page-ok: oklch(0.4481 0.1037 154.9);
     --pn-page-warn: oklch(0.4516 0.0959 73.7);
@@ -120,8 +134,9 @@
     --pn-stance-ink-4: light-dark(oklch(0.3289 0.0615 254.8), oklch(0.9254 0.0363 256));
     --pn-stance-ink-5: light-dark(oklch(0.3001 0.0697 256), oklch(0.9452 0.0263 257));
 
-    /* Participant series markers (never body text). */
-    --pn-series-1: light-dark(oklch(0.4844 0.1123 256.5), oklch(0.7921 0.1057 258.3));
+    /* Participant series markers (never body text). Seats are machines, so no
+       series takes the ink hue: seat 1 is brass. */
+    --pn-series-1: light-dark(oklch(0.54 0.1 82), oklch(0.82 0.1 86));
     --pn-series-2: light-dark(oklch(0.5008 0.1096 303.7), oklch(0.7697 0.1165 302.1));
     --pn-series-3: light-dark(oklch(0.5234 0.0806 179.3), oklch(0.8006 0.0989 178.1));
     --pn-series-4: light-dark(oklch(0.5188 0.1179 39), oklch(0.796 0.0928 42.4));
@@ -222,7 +237,7 @@
   .pn-pdf-island {
     color-scheme: light;
     --pn-accent: var(--pn-page-accent);
-    --pn-accent-soft: oklch(0.9466 0.0183 258.4);
+    --pn-accent-soft: oklch(0.947 0.02 256);
     --pn-signal: var(--pn-page-signal);
     --pn-signal-soft: oklch(0.9525 0.0193 33.4);
     --pn-ok: var(--pn-page-ok);
@@ -269,11 +284,14 @@
     text-wrap: balance;
   }
 
-  h1,
-  h2 {
+  h1 {
     font-family: var(--pn-font-display);
     font-weight: 600;
-    letter-spacing: -0.022em;
+    letter-spacing: -0.026em;
+  }
+
+  h2 {
+    letter-spacing: -0.016em;
   }
 
   p {
@@ -342,7 +360,7 @@
     text-wrap: pretty;
   }
 
-  /* Long prose written by the panel or by you: Geist at reading size. */
+  /* Long prose written by the panel or by you: Instrument at reading size. */
   .pn-prose {
     font-family: var(--pn-font);
     font-size: var(--pn-text-read);

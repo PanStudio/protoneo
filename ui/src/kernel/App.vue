@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import './shell/fonts.css'
-import '@fontsource-variable/geist-mono'
+import '@fontsource-variable/atkinson-hyperlegible-mono'
+import '@fontsource-variable/bricolage-grotesque/opsz.css'
 import '@fontsource-variable/newsreader/opsz.css'
 import '@fontsource-variable/newsreader/opsz-italic.css'
 import './shell/theme.css'
