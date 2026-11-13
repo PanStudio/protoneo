@@ -6,7 +6,7 @@ import PBadge from '../ui/PBadge.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import type { ObjectEntry, ReferenceEntry, Span } from './adapters'
 import type { PassageSelection } from './layers'
-import { descriptionText, OBJECT_STATUS, pipeTable, REFERENCE_FLAG, spanLabel } from './navigator'
+import { describedAs, descriptionText, OBJECT_STATUS, pipeTable, REFERENCE_FLAG, spanLabel } from './navigator'
 
 const props = defineProps<{
   selection: PassageSelection | null
@@ -25,7 +25,11 @@ const table = computed(() => (props.object?.kind === 'table' && objectSpan.value
 const description = computed(() => (props.object?.kind === 'table' ? '' : descriptionText(objectSpan.value)))
 const machineWritten = computed(() => props.object?.status === 'described' || props.object?.status === 'decoded')
 const passageSpans = computed(() => (props.selection ? known(props.selection.spanIds) : []))
-const passageText = computed(() => props.selection?.quote ?? passageSpans.value[0]?.text.replace(/^#+\s+/, '') ?? '')
+// A described figure in hand is a model's account of the image, never the source's words.
+const described = computed(() => !props.selection?.quote && !!describedAs(passageSpans.value[0] ?? null))
+const passageText = computed(() =>
+  described.value ? descriptionText(passageSpans.value[0]!) : (props.selection?.quote ?? passageSpans.value[0]?.text.replace(/^#+\s+/, '') ?? ''),
+)
 </script>
 
 <template>
@@ -78,7 +82,12 @@ const passageText = computed(() => props.selection?.quote ?? passageSpans.value[
     </template>
 
     <template v-else-if="selection">
-      <blockquote v-if="passageText" class="quote pn-own--source">{{ passageText }}</blockquote>
+      <section v-if="described" class="block">
+        <PBadge mono>Machine-generated</PBadge>
+        <p class="body">{{ passageText }}</p>
+        <p class="pn-faint hint">A model wrote this description from the image. It is not text from the source.</p>
+      </section>
+      <blockquote v-else-if="passageText" class="quote pn-own--source">{{ passageText }}</blockquote>
       <section class="block">
         <h3 class="pn-label">Spans</h3>
         <p v-if="!passageSpans.length" class="pn-faint hint">This text sits outside every parsed span.</p>

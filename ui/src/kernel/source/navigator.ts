@@ -76,6 +76,12 @@ export function pipeTable(text: string): string[][] | null {
 const MACHINE_PREFIX = /^\[(Figure description|Equation description)\]\s*/
 const PLACEHOLDER = /^\[[^\]]* not (decoded|described)\]$/i
 
+/** A figure or equation span the reading model described: its words are the model's, not the source's. */
+export function describedAs(span: Span | null): 'figure' | 'equation' | null {
+  const kind = span ? MACHINE_PREFIX.exec(span.text)?.[1] : undefined
+  return kind ? (kind.startsWith('Figure') ? 'figure' : 'equation') : null
+}
+
 /** A span's generated description without its storage prefix; a stored placeholder is no description. */
 export function descriptionText(span: Span | null): string {
   const text = span ? span.text.replace(MACHINE_PREFIX, '').trim() : ''

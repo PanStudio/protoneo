@@ -72,12 +72,6 @@ export function findIn(spans: readonly Span[], query: string): Found[] {
 /** Markdown's heading marks and a description's stored label are not the passage's words. */
 const LEAD = /^(#+\s*|\[(Figure|Equation) description\]\s*)/
 
-/** A figure or equation the reading machine described: its words are a machine's, not the page's. */
-export function describedAs(span: Span): 'figure' | 'equation' | null {
-  const kind = /^\[(Figure|Equation) description\]/.exec(span.text)?.[1]
-  return kind ? (kind.toLowerCase() as 'figure' | 'equation') : null
-}
-
 /** The passage cut down around where the words fall, with every one of them marked. */
 export function excerpt(found: Found, query: string, before = 48, room = 200): Part[] {
   const text = found.span.text

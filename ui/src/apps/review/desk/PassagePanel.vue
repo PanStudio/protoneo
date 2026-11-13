@@ -19,6 +19,7 @@ import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
 import { checkLabel } from '../intake/submissions'
 import type { AnalysisNode, PaperAnalysis } from './layers'
 import { neighbors, type PassageFacts } from './passage'
+import PassageHead from './PassageHead.vue'
 
 export type ComposeKind = 'question' | 'challenge' | 'note'
 
@@ -49,16 +50,6 @@ const emit = defineEmits<{
   span: [spanId: string]
 }>()
 
-const byId = computed(() => new Map(props.spans.map((s) => [s.spanId, s])))
-const first = computed(() => (props.passage?.spanIds[0] ? (byId.value.get(props.passage.spanIds[0]) ?? null) : null))
-const quote = computed(() => (props.passage?.quote ?? first.value?.text ?? '').replace(/^#+\s+/, ''))
-const page = computed(() => props.passage?.page ?? first.value?.locator.page ?? null)
-const plain = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
-/** The section path, less the paper title and, for a heading, the heading the quote already shows. */
-const section = computed(() => {
-  const skip = new Set([plain(props.title ?? ''), plain(quote.value)])
-  return (first.value?.locator.sectionPath ?? []).filter((part) => !skip.has(plain(part))).join(' / ')
-})
 const detail = computed(() => !!props.object || !!props.reference)
 const empty = computed(() => !props.passage && !detail.value && !props.node)
 const links = computed(() => props.facts.nodes.map((n) => ({ node: n, neighbors: neighbors(n, props.analysis) })))
@@ -82,16 +73,7 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
       :figure-url="figureUrl"
       @span-link="emit('span', $event)"
     />
-    <section v-else-if="quote && !composing" class="head pn-paper">
-      <p class="where">
-        <span class="pn-sign pn-sign--paper" aria-hidden="true" />
-        <span class="by">Paper</span>
-        <span v-if="page !== null" class="loc">p. {{ page }}</span>
-        <span v-if="section" class="sec">{{ section }}</span>
-      </p>
-      <blockquote class="quote">{{ quote }}</blockquote>
-    </section>
-    <p v-else-if="passage && !composing" class="where">This text sits outside every parsed span.</p>
+    <PassageHead v-else-if="passage && !composing" :passage="passage" :spans="spans" :title="title" />
 
     <div v-if="actions && passage && !composing" class="actions">
       <p class="you"><span class="pn-sign pn-sign--ink" aria-hidden="true" />You, as chair, on this passage</p>
@@ -194,26 +176,6 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
   padding: 0;
 }
 
-/* The passage in hand is the paper itself: a slip of the page, light in either theme. */
-.head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-4);
-  color-scheme: light;
-}
-
-.quote {
-  margin: 0;
-  max-height: 13.5em;
-  overflow-y: auto;
-  font-family: var(--pn-font-source);
-  font-size: var(--pn-text-read);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.where,
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -222,25 +184,9 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
   font-size: var(--pn-text-sm);
 }
 
-.where {
-  color: var(--pn-text-faint);
-  font: 400 var(--pn-text-xs) var(--pn-font);
-  overflow-wrap: anywhere;
-}
-
-.by {
-  color: var(--pn-text-muted);
-  font-weight: 550;
-}
-
-.loc,
 .n,
 .model {
   font: 400 12px var(--pn-font-mono);
-}
-
-.sec {
-  flex-basis: 100%;
 }
 
 /* What you can do here is yours: an ink-grounded row of plain verbs. */
