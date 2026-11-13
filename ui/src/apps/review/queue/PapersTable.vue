@@ -2,6 +2,7 @@
 import POwn from '../../../kernel/ui/POwn.vue'
 import PProgress from '../../../kernel/ui/PProgress.vue'
 import PScoreStrip from '../../../kernel/ui/PScoreStrip.vue'
+import PVirtualList from '../../../kernel/ui/PVirtualList.vue'
 import type { QueueItem } from './format'
 import { ownership, scoreSummary, stageSummary, type PaperDetails, type PaperRow } from './papers'
 import QueueAction from './QueueAction.vue'
@@ -11,10 +12,19 @@ defineEmits<{ start: [item: QueueItem]; retry: [item: QueueItem] }>()
 </script>
 
 <template>
-  <table class="pn-table pn-table--stack papers">
-    <thead><tr><th>Paper</th><th>Stage</th><th>Panel scores</th><th>Open cruxes</th><th>Your review</th><th>Next action</th></tr></thead>
-    <tbody>
-      <tr v-for="item in items" :key="item.submission_id" :class="{ waiting: item.needs_you }">
+  <PVirtualList
+    :items="items"
+    mode="table"
+    table-class="pn-table pn-table--stack papers"
+    :colspan="6"
+    :estimate-size="68"
+    :key-of="(item) => item.submission_id"
+  >
+    <template #head>
+      <tr><th>Paper</th><th>Stage</th><th>Panel scores</th><th>Open cruxes</th><th>Your review</th><th>Next action</th></tr>
+    </template>
+    <template #default="{ item }">
+      <tr :class="{ waiting: item.needs_you }">
         <td data-label="Paper" class="paper">
           <RouterLink class="title" :to="item.job_id ? `/review/jobs/${item.job_id}` : `/review/submissions/${item.submission_id}`">{{ item.title || item.packet_key }}</RouterLink>
           <span v-if="item.track" class="pn-faint detail">{{ item.track }}</span>
@@ -50,8 +60,8 @@ defineEmits<{ start: [item: QueueItem]; retry: [item: QueueItem] }>()
           <QueueAction :item="item" :details="details[item.job_id ?? '']" :busy="acting === item.submission_id" @start="$emit('start', item)" @retry="$emit('retry', item)" />
         </td>
       </tr>
-    </tbody>
-  </table>
+    </template>
+  </PVirtualList>
 </template>
 
 <style scoped>

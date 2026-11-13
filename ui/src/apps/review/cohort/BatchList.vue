@@ -9,6 +9,7 @@ import PPage from '../../../kernel/ui/PPage.vue'
 import PProgress from '../../../kernel/ui/PProgress.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
+import PVirtualList from '../../../kernel/ui/PVirtualList.vue'
 import { formatWhen } from '../../../kernel/ui/status'
 import { roleLabel } from '../format'
 import { useReviewStore } from '../store'
@@ -60,8 +61,15 @@ onMounted(() => {
       <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'review-batch-new' }">Start a batch</PButton></template>
     </PEmpty>
     <div v-else class="pn-scroll-x">
-      <table class="pn-table pn-table--stack">
-        <thead>
+      <PVirtualList
+        :items="rows"
+        mode="table"
+        table-class="pn-table pn-table--stack"
+        :colspan="6"
+        :estimate-size="60"
+        :key-of="(b) => b.batchId"
+      >
+        <template #head>
           <tr>
             <th>Batch</th>
             <th>Program</th>
@@ -70,9 +78,9 @@ onMounted(() => {
             <th>State</th>
             <th class="r">Started</th>
           </tr>
-        </thead>
-        <tbody>
-          <tr v-for="b in rows" :key="b.batchId" class="is-link" @click="router.push({ name: 'review-batch', params: { batchId: b.batchId } })">
+        </template>
+        <template #default="{ item: b }">
+          <tr class="is-link" @click="router.push({ name: 'review-batch', params: { batchId: b.batchId } })">
             <td data-label="Batch" class="title">
               <RouterLink :to="{ name: 'review-batch', params: { batchId: b.batchId } }" @click.stop>{{ b.label }}</RouterLink>
               <span class="pn-mono pn-faint id">{{ b.batchId }}</span>
@@ -83,8 +91,8 @@ onMounted(() => {
             <td data-label="State"><PProgress v-if="b.running" :label="state(b).label" :done="b.counts.completed ?? 0" :total="total(b)" /><PStatus v-else :status="state(b).status" :label="state(b).label" /></td>
             <td data-label="Started" class="r pn-faint">{{ formatWhen(b.createdAt) }}</td>
           </tr>
-        </tbody>
-      </table>
+        </template>
+      </PVirtualList>
     </div>
   </PPage>
 </template>

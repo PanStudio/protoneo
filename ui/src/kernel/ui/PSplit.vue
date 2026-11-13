@@ -1,81 +1,54 @@
 <script setup lang="ts">
-// Two panes side by side with a draggable divider; stacks below 960 px. The
-// right pane width is remembered per `storageKey`.
-import { onBeforeUnmount, ref } from 'vue'
+// Two panes side by side backed by reka-ui Splitter; stacks below 960 px.
+import { useMediaQuery } from '@vueuse/core'
+import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui'
+import { computed } from 'vue'
 
-const props = withDefaults(defineProps<{ initial?: number; min?: number; max?: number; storageKey?: string }>(), {
-  initial: 540,
-  min: 320,
-  max: 900,
-  storageKey: undefined,
-})
+const props = withDefaults(
+  defineProps<{ initial?: number; min?: number; max?: number; storageKey?: string }>(),
+  {
+    initial: 540,
+    min: 320,
+    max: 900,
+    storageKey: undefined,
+  },
+)
 
-function stored(): number {
-  if (!props.storageKey) return props.initial
-  try {
-    const v = Number(window.localStorage.getItem(`protoneo.split.${props.storageKey}`))
-    return Number.isFinite(v) && v >= props.min && v <= props.max ? v : props.initial
-  } catch {
-    return props.initial
-  }
-}
-
-const width = ref(stored())
-let startX = 0
-let startW = 0
-
-function onMove(e: PointerEvent): void {
-  width.value = Math.min(props.max, Math.max(props.min, startW + (startX - e.clientX)))
-}
-
-function onUp(): void {
-  window.removeEventListener('pointermove', onMove)
-  window.removeEventListener('pointerup', onUp)
-  if (!props.storageKey) return
-  try {
-    window.localStorage.setItem(`protoneo.split.${props.storageKey}`, String(width.value))
-  } catch {
-    // Remembering the width is a convenience only.
-  }
-}
-
-function onDown(e: PointerEvent): void {
-  startX = e.clientX
-  startW = width.value
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
-}
-
-function onKey(e: KeyboardEvent): void {
-  if (e.key === 'ArrowLeft') width.value = Math.min(props.max, width.value + 24)
-  if (e.key === 'ArrowRight') width.value = Math.max(props.min, width.value - 24)
-}
-
-onBeforeUnmount(onUp)
+const stacked = useMediaQuery('(max-width: 960px)')
+const rightDefaultPct = computed(() => Math.min(60, Math.max(20, Math.round((props.initial / 1440) * 100))))
+const rightMinPct = computed(() => Math.min(45, Math.max(15, Math.round((props.min / 1440) * 100))))
+const rightMaxPct = computed(() => Math.min(75, Math.max(30, Math.round((props.max / 1440) * 100))))
+const autoSaveId = computed(() => (props.storageKey ? `protoneo.split.${props.storageKey}` : undefined))
 </script>
 
 <template>
-  <div class="pn-split" :style="{ '--pn-split-right': `${width}px` }">
+  <div v-if="stacked" class="pn-split-stack">
     <div class="pane left"><slot name="left" /></div>
-    <div
-      class="handle"
-      role="separator"
-      aria-orientation="vertical"
-      tabindex="0"
-      aria-label="Resize panes"
-      @pointerdown.prevent="onDown"
-      @keydown="onKey"
-    />
     <div class="pane right"><slot name="right" /></div>
   </div>
+  <SplitterGroup v-else direction="horizontal" :auto-save-id="autoSaveId" class="pn-split">
+    <SplitterPanel :default-size="100 - rightDefaultPct" :min-size="100 - rightMaxPct" class="pane left">
+      <slot name="left" />
+    </SplitterPanel>
+    <SplitterResizeHandle class="handle" aria-label="Resize panes" />
+    <SplitterPanel :default-size="rightDefaultPct" :min-size="rightMinPct" :max-size="rightMaxPct" class="pane right">
+      <slot name="right" />
+    </SplitterPanel>
+  </SplitterGroup>
 </template>
 
 <style scoped>
 .pn-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 1px var(--pn-split-right);
+  display: flex;
   min-height: 0;
   height: 100%;
+  width: 100%;
+}
+
+.pn-split-stack {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
 }
 
 .pane {
@@ -84,10 +57,20 @@ onBeforeUnmount(onUp)
   overflow: auto;
 }
 
+.pn-split-stack .pane {
+  overflow: visible;
+}
+
+.pn-split-stack .right {
+  border-top: 1px solid var(--pn-border);
+}
+
 .handle {
   position: relative;
+  flex: 0 0 1px;
   background: var(--pn-border);
   cursor: col-resize;
+  outline: none;
 }
 
 .handle::after {
@@ -97,26 +80,8 @@ onBeforeUnmount(onUp)
 }
 
 .handle:hover,
-.handle:focus-visible {
+.handle:focus-visible,
+.handle[data-state='drag'] {
   background: var(--pn-text);
-}
-
-@media (max-width: 960px) {
-  .pn-split {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-  }
-
-  .handle {
-    display: none;
-  }
-
-  .pane {
-    overflow: visible;
-  }
-
-  .right {
-    border-top: 1px solid var(--pn-border);
-  }
 }
 </style>

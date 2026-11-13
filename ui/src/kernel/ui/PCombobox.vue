@@ -1,0 +1,229 @@
+<script setup lang="ts">
+// Accessible filterable combobox backed by reka-ui Combobox, supporting grouped
+// items, icons, secondary metadata, and keyboard shortcut badges.
+import {
+  ComboboxAnchor,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxGroup,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxLabel,
+  ComboboxRoot,
+  ComboboxViewport,
+} from 'reka-ui'
+import { computed } from 'vue'
+import PIcon from './PIcon.vue'
+
+export interface ComboboxOption {
+  id: string
+  label: string
+  group?: string
+  detail?: string
+  icon?: string
+  shortcut?: string
+  keywords?: readonly string[]
+}
+
+const props = withDefaults(
+  defineProps<{
+    items: readonly ComboboxOption[]
+    placeholder?: string
+    emptyText?: string
+    inline?: boolean
+    label?: string
+  }>(),
+  {
+    placeholder: 'Search…',
+    emptyText: 'No matching items',
+    inline: false,
+    label: 'Search items',
+  },
+)
+const emit = defineEmits<{ select: [item: ComboboxOption] }>()
+const query = defineModel<string>('query', { default: '' })
+
+const filtered = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (!q) return props.items
+  return props.items.filter((item) => {
+    const hay = [item.label, item.group, item.detail, ...(item.keywords ?? [])]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+    return hay.includes(q)
+  })
+})
+
+const grouped = computed(() => {
+  const map = new Map<string, ComboboxOption[]>()
+  for (const item of filtered.value) {
+    const key = item.group ?? ''
+    const arr = map.get(key) ?? []
+    arr.push(item)
+    map.set(key, arr)
+  }
+  return [...map.entries()].map(([group, entries]) => ({ group, entries }))
+})
+
+function onPick(id: unknown): void {
+  if (typeof id !== 'string') return
+  const found = props.items.find((i) => i.id === id)
+  if (found) emit('select', found)
+}
+</script>
+
+<template>
+  <ComboboxRoot
+    :open="inline ? true : undefined"
+    :ignore-filter="true"
+    class="pn-combobox"
+    @update:model-value="onPick"
+  >
+    <ComboboxAnchor class="anchor">
+      <PIcon name="search" :size="16" class="search-icon" />
+      <ComboboxInput
+        :model-value="query"
+        class="input"
+        :placeholder="placeholder"
+        :aria-label="label"
+        auto-focus
+        @input="query = ($event.target as HTMLInputElement).value"
+      />
+    </ComboboxAnchor>
+    <ComboboxContent :inline="inline" :dismissable="!inline" class="content">
+      <ComboboxViewport class="viewport">
+        <ComboboxEmpty class="empty pn-muted">{{ emptyText }}</ComboboxEmpty>
+        <ComboboxGroup v-for="g in grouped" :key="g.group" class="group">
+          <ComboboxLabel v-if="g.group" class="pn-label group-label">{{ g.group }}</ComboboxLabel>
+          <ComboboxItem
+            v-for="item in g.entries"
+            :key="item.id"
+            :value="item.id"
+            class="option"
+            @select.prevent="emit('select', item)"
+          >
+            <PIcon v-if="item.icon" :name="item.icon" :size="15" class="opt-icon" />
+            <span class="opt-main">
+              <span class="opt-label">{{ item.label }}</span>
+              <span v-if="item.detail" class="opt-detail pn-faint">{{ item.detail }}</span>
+            </span>
+            <kbd v-if="item.shortcut" class="opt-key">{{ item.shortcut }}</kbd>
+          </ComboboxItem>
+        </ComboboxGroup>
+      </ComboboxViewport>
+    </ComboboxContent>
+  </ComboboxRoot>
+</template>
+
+<style scoped>
+.pn-combobox {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.anchor {
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  padding: 0 var(--pn-space-3);
+  min-height: var(--pn-control-height);
+  border: 1px solid var(--pn-border-strong);
+  background: var(--pn-surface);
+}
+
+.anchor:focus-within {
+  outline: var(--pn-focus-ring);
+  outline-offset: 0;
+  border-color: var(--pn-accent);
+}
+
+.search-icon {
+  color: var(--pn-text-faint);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pn-text);
+  font: 400 var(--pn-text-md) / 1.4 var(--pn-font);
+  outline: none;
+}
+
+.content {
+  border: 1px solid var(--pn-border);
+  border-top: 0;
+  background: var(--pn-surface-raised);
+}
+
+.viewport {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: var(--pn-space-1);
+}
+
+.empty {
+  padding: var(--pn-space-4);
+  text-align: center;
+  font-size: var(--pn-text-sm);
+}
+
+.group + .group {
+  margin-top: var(--pn-space-2);
+  padding-top: var(--pn-space-2);
+  border-top: 1px solid var(--pn-border);
+}
+
+.group-label {
+  padding: var(--pn-space-1) var(--pn-space-2);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  min-height: var(--pn-control-height);
+  padding: var(--pn-space-2);
+  cursor: pointer;
+  outline: none;
+}
+
+.option[data-highlighted] {
+  background: var(--pn-surface-muted);
+}
+
+.opt-icon {
+  color: var(--pn-text-muted);
+}
+
+.opt-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--pn-space-2);
+}
+
+.opt-label {
+  font-size: var(--pn-text-sm);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.opt-detail {
+  font-size: var(--pn-text-xs);
+  font-family: var(--pn-font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.opt-key {
+  flex: none;
+}
+</style>

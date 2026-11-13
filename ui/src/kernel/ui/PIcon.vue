@@ -1,26 +1,101 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { iconPath } from '../shell/icons'
+import { computed, type Component } from 'vue'
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Cloud,
+  Columns2,
+  Command,
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  GitFork,
+  History,
+  House,
+  Info,
+  Kanban,
+  Keyboard,
+  LayoutGrid,
+  Link2,
+  ListTree,
+  Lock,
+  Menu,
+  MessageSquare,
+  Moon,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  RefreshCw,
+  Scale,
+  Search,
+  Server,
+  Settings,
+  SlidersHorizontal,
+  Square,
+  StickyNote,
+  Sun,
+  TriangleAlert,
+  Upload,
+  X,
+} from 'lucide-vue-next'
 
 const props = withDefaults(defineProps<{ name: string; size?: number }>(), { size: 16 })
-const d = computed(() => iconPath(props.name))
+
+const LUCIDE_BY_NAME: Readonly<Record<string, Component>> = {
+  app: LayoutGrid,
+  document: FileText,
+  scale: Scale,
+  run: Play,
+  history: History,
+  home: House,
+  runs: ListTree,
+  source: Columns2,
+  program: Kanban,
+  settings: Settings,
+  search: Search,
+  pause: Pause,
+  play: Play,
+  stop: Square,
+  plus: Plus,
+  close: X,
+  down: ChevronDown,
+  right: ChevronRight,
+  left: ChevronLeft,
+  moon: Moon,
+  sun: Sun,
+  chat: MessageSquare,
+  edit: Pencil,
+  export: Download,
+  upload: Upload,
+  graph: GitFork,
+  check: Check,
+  alert: TriangleAlert,
+  info: Info,
+  lock: Lock,
+  cloud: Cloud,
+  server: Server,
+  link: Link2,
+  menu: Menu,
+  copy: Copy,
+  refresh: RefreshCw,
+  command: Command,
+  keyboard: Keyboard,
+  book: BookOpen,
+  note: StickyNote,
+  sliders: SlidersHorizontal,
+  external: ExternalLink,
+}
+
+const icon = computed(() => LUCIDE_BY_NAME[props.name] ?? LayoutGrid)
 </script>
 
 <template>
-  <svg
-    class="pn-icon"
-    :width="size"
-    :height="size"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.6"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path :d="d" />
-  </svg>
+  <component :is="icon" class="pn-icon" :size="size" :stroke-width="1.6" aria-hidden="true" />
 </template>
 
 <style scoped>

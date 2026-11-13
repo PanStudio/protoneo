@@ -1,79 +1,71 @@
 <script setup lang="ts">
-// A button that opens a short list of actions. Items are plain buttons or
-// links in the default slot; clicking any of them closes the menu.
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+// Dropdown menu backed by reka-ui, preserving PMenu's exact props and slot API.
+import {
+  DropdownMenuContent,
+  DropdownMenuPortal,
+  DropdownMenuRoot,
+  DropdownMenuTrigger,
+} from 'reka-ui'
+import { ref } from 'vue'
 import PButton from './PButton.vue'
 
-withDefaults(defineProps<{ label: string; icon?: string; variant?: 'primary' | 'secondary' | 'ghost'; align?: 'left' | 'right' }>(), {
-  icon: undefined,
-  variant: 'secondary',
-  align: 'right',
-})
+withDefaults(
+  defineProps<{
+    label: string
+    icon?: string
+    variant?: 'primary' | 'secondary' | 'ghost'
+    align?: 'left' | 'right'
+  }>(),
+  {
+    icon: undefined,
+    variant: 'secondary',
+    align: 'right',
+  },
+)
 const open = ref(false)
-const root = ref<HTMLElement | null>(null)
-
-function onDoc(e: MouseEvent): void {
-  if (root.value && !root.value.contains(e.target as Node)) open.value = false
-}
-function onKey(e: KeyboardEvent): void {
-  if (e.key === 'Escape') open.value = false
-}
-onMounted(() => {
-  document.addEventListener('click', onDoc)
-  document.addEventListener('keydown', onKey)
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('click', onDoc)
-  document.removeEventListener('keydown', onKey)
-})
 </script>
 
 <template>
-  <div ref="root" class="pn-menu">
-    <PButton :variant="variant" :icon="icon" icon-right="down" :aria-expanded="open" aria-haspopup="menu" @click="open = !open">
-      {{ label }}
-    </PButton>
-    <div v-if="open" :class="['list', `align-${align}`]" role="menu" @click="open = false">
-      <slot />
-    </div>
-  </div>
+  <DropdownMenuRoot v-model:open="open">
+    <DropdownMenuTrigger as-child>
+      <PButton :variant="variant" :icon="icon" icon-right="down" :aria-expanded="open">
+        {{ label }}
+      </PButton>
+    </DropdownMenuTrigger>
+    <DropdownMenuPortal>
+      <DropdownMenuContent
+        class="pn-menu-list"
+        :align="align === 'left' ? 'start' : 'end'"
+        :side-offset="6"
+        @click="open = false"
+      >
+        <slot />
+      </DropdownMenuContent>
+    </DropdownMenuPortal>
+  </DropdownMenuRoot>
 </template>
 
 <style scoped>
-.pn-menu {
-  position: relative;
-  display: inline-block;
-}
-
-.list {
-  position: absolute;
-  top: calc(100% + 6px);
-  z-index: 30;
+:global(.pn-menu-list) {
+  z-index: 60;
   min-width: 232px;
   padding: 6px;
   background: var(--pn-surface-raised);
   border: 1px solid var(--pn-border-strong);
-  box-shadow: var(--pn-shadow);
+  box-shadow: var(--pn-elevation-raised);
   display: flex;
   flex-direction: column;
+  outline: none;
 }
 
-.align-right {
-  right: 0;
-}
-
-.align-left {
-  left: 0;
-}
-
-.list :slotted(button),
-.list :slotted(a) {
+:global(.pn-menu-list button),
+:global(.pn-menu-list a) {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 42px;
-  padding: 10px 12px;
+  min-height: var(--pn-control-height);
+  padding: 8px 12px;
   border: 0;
   background: none;
   color: var(--pn-text);
@@ -83,12 +75,14 @@ onBeforeUnmount(() => {
   text-decoration: none;
 }
 
-.list :slotted(button:hover),
-.list :slotted(a:hover) {
+:global(.pn-menu-list button:hover),
+:global(.pn-menu-list a:hover),
+:global(.pn-menu-list [data-highlighted]) {
   background: var(--pn-surface-muted);
+  text-decoration: none;
 }
 
-.list :slotted(.hint) {
+:global(.pn-menu-list .hint) {
   margin-left: auto;
   color: var(--pn-text-faint);
   font-size: var(--pn-text-xs);

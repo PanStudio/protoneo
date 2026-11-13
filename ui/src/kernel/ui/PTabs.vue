@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Accessible horizontal tablist backed by reka-ui TabsRoot / TabsList / TabsTrigger.
+import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { nextTick, ref, watch } from 'vue'
 
 export interface TabItem {
@@ -10,45 +12,40 @@ export interface TabItem {
 
 defineProps<{ tabs: readonly TabItem[]; label?: string }>()
 const model = defineModel<string>({ required: true })
-const list = ref<HTMLElement | null>(null)
+const listEl = ref<{ $el?: HTMLElement } | null>(null)
 
-watch(model, async () => {
-  await nextTick()
-  await document.fonts.ready
-  const container = list.value
-  const active = container?.querySelector<HTMLElement>('[aria-selected="true"]')
-  if (!container || !active) return
-  const bounds = container.getBoundingClientRect()
-  const tab = active.getBoundingClientRect()
-  container.scrollLeft += (tab.left + tab.right - bounds.left - bounds.right) / 2
-}, { immediate: true, flush: 'post' })
-
-function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
-  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
-  const enabled = tabs.filter((t) => !t.disabled)
-  const i = enabled.findIndex((t) => t.id === model.value)
-  const next = enabled[(i + (event.key === 'ArrowRight' ? 1 : enabled.length - 1)) % enabled.length]
-  if (next) model.value = next.id
-}
+watch(
+  model,
+  async () => {
+    await nextTick()
+    if (typeof document !== 'undefined' && document.fonts?.ready) await document.fonts.ready
+    const container = listEl.value?.$el
+    const active = container?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!container || !active) return
+    const bounds = container.getBoundingClientRect()
+    const tab = active.getBoundingClientRect()
+    container.scrollLeft += (tab.left + tab.right - bounds.left - bounds.right) / 2
+  },
+  { immediate: true, flush: 'post' },
+)
 </script>
 
 <template>
-  <div ref="list" class="pn-tabs" role="tablist" :aria-label="label" @keydown="onKey($event, tabs)">
-    <button
-      v-for="tab in tabs"
-      :key="tab.id"
-      type="button"
-      role="tab"
-      :aria-selected="model === tab.id"
-      :tabindex="model === tab.id ? 0 : -1"
-      :disabled="tab.disabled"
-      :class="['tab', { 'is-active': model === tab.id }]"
-      @click="model = tab.id"
-    >
-      {{ tab.label }}
-      <span v-if="tab.count !== undefined && tab.count !== null" class="count">{{ tab.count }}</span>
-    </button>
-  </div>
+  <TabsRoot v-model="model" activation-mode="automatic">
+    <TabsList ref="listEl" class="pn-tabs" :aria-label="label">
+      <TabsTrigger
+        v-for="tab in tabs"
+        :key="tab.id"
+        :value="tab.id"
+        :disabled="tab.disabled"
+        :class="['tab', { 'is-active': model === tab.id }]"
+        @click="!tab.disabled && (model = tab.id)"
+      >
+        {{ tab.label }}
+        <span v-if="tab.count !== undefined && tab.count !== null" class="count">{{ tab.count }}</span>
+      </TabsTrigger>
+    </TabsList>
+  </TabsRoot>
 </template>
 
 <style scoped>
@@ -84,7 +81,8 @@ function onKey(event: KeyboardEvent, tabs: readonly TabItem[]): void {
   cursor: not-allowed;
 }
 
-.tab.is-active {
+.tab.is-active,
+.tab[data-state='active'] {
   color: var(--pn-text);
   font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--pn-text);

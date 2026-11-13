@@ -13,6 +13,7 @@ import POwn from '../ui/POwn.vue'
 import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import PStatus from '../ui/PStatus.vue'
+import PVirtualList from '../ui/PVirtualList.vue'
 import { formatDuration, formatTokens, formatWhen } from '../ui/status'
 import type { RunInfo } from './adapters'
 import { stopReasonText } from './display'
@@ -114,8 +115,16 @@ onMounted(() => {
     <PEmpty v-else-if="!runs.items.length" :title="filtered ? 'No runs match these filters' : 'No runs yet'">
       <template v-if="!filtered">Runs appear here once an application starts a deliberation.</template>
     </PEmpty>
-    <table v-else class="pn-table pn-table--stack">
-      <thead>
+    <PVirtualList
+      v-else
+      :items="runs.items"
+      mode="table"
+      table-class="pn-table pn-table--stack"
+      :colspan="7"
+      :estimate-size="60"
+      :key-of="(r) => r.runId"
+    >
+      <template #head>
         <tr>
           <th scope="col">Run</th>
           <th scope="col">Application</th>
@@ -125,11 +134,9 @@ onMounted(() => {
           <th scope="col" class="r">Started</th>
           <th scope="col" class="r"><span class="pn-sr-only">Action</span></th>
         </tr>
-      </thead>
-      <tbody>
+      </template>
+      <template #default="{ item: r }">
         <tr
-          v-for="r in runs.items"
-          :key="r.runId"
           :class="['is-link', { wait: r.status === 'awaiting_human' }]"
           @click="router.push({ name: 'run', params: { runId: r.runId } })"
         >
@@ -161,8 +168,8 @@ onMounted(() => {
             </PButton>
           </td>
         </tr>
-      </tbody>
-    </table>
+      </template>
+    </PVirtualList>
     <PButton v-if="runs.nextCursor" class="more" :loading="runs.status === 'loading'" @click="runs.loadMore()">Load older runs</PButton>
   </PPage>
 </template>

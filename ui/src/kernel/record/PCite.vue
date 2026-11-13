@@ -3,8 +3,10 @@
 // the quoted words in the source face, italic, clamped to two lines. Clicking
 // opens the span (through the record context when a citation is given); the
 // full quote previews on hover.
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { LedgerCitation } from '../run/adapters'
+import { useSourceStore } from '../stores/source'
+import PHoverCard from '../ui/PHoverCard.vue'
 import { useRecord } from './context'
 import VerifyMark from './VerifyMark.vue'
 
@@ -25,9 +27,33 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ open: [origin: HTMLElement] }>()
 const record = useRecord()
+const previewOpened = ref(false)
 
 const locator = computed(() => [props.page !== null ? `p. ${props.page}` : null, props.span].filter(Boolean).join(' · '))
 const canOpen = computed(() => !!(props.citation?.spanId && record))
+const sourceId = computed(() => {
+  const sid = props.citation?.spanId ?? ''
+  const idx = sid.lastIndexOf(':')
+  return idx > 0 ? sid.slice(0, idx) : ''
+})
+const resolvedSpan = computed(() => {
+  if (!previewOpened.value || !sourceId.value || !props.citation?.spanId) return null
+  const store = useSourceStore(sourceId.value)
+  return store.spans.find((s) => s.spanId === props.citation!.spanId) ?? null
+})
+const previewMeta = computed(() => {
+  const pg = resolvedSpan.value?.locator.page ?? props.page
+  const label = props.span ?? (resolvedSpan.value ? `s:${String(resolvedSpan.value.seq).padStart(3, '0')}` : null)
+  return [pg !== null && pg !== undefined ? `p. ${pg}` : null, label].filter(Boolean).join(' · ')
+})
+
+function onHoverOpen(): void {
+  previewOpened.value = true
+  if (sourceId.value) {
+    const store = useSourceStore(sourceId.value)
+    if (store.status === 'idle') void store.load()
+  }
+}
 
 function open(event: MouseEvent): void {
   const el = event.currentTarget as HTMLElement
@@ -38,10 +64,23 @@ function open(event: MouseEvent): void {
 
 <template>
   <span class="pn-cite">
-    <button type="button" class="chip" :title="quote" @click="open">
-      <span v-if="locator" class="loc">{{ locator }}</span>
-      <VerifyMark :status="status" :numbers="numbers" />
-    </button>
+    <PHoverCard width="420px" @open="onHoverOpen">
+      <template #trigger>
+        <button type="button" class="chip" :title="quote" @click="open">
+          <span v-if="locator" class="loc">{{ locator }}</span>
+          <VerifyMark :status="status" :numbers="numbers" />
+        </button>
+      </template>
+      <div class="cite-preview">
+        <div class="cite-head">
+          <span class="pn-mono pn-faint">{{ previewMeta || 'Cited passage' }}</span>
+          <VerifyMark :status="status" :numbers="numbers" />
+        </div>
+        <div class="pn-own--source pn-source cite-body">
+          {{ resolvedSpan?.text || quote }}
+        </div>
+      </div>
+    </PHoverCard>
     <q
       :class="['quote', { openable: canOpen }]"
       :style="{ '-webkit-line-clamp': lines, 'line-clamp': lines }"
@@ -96,5 +135,25 @@ function open(event: MouseEvent): void {
 
 .quote.openable:hover {
   color: var(--pn-accent);
+}
+
+:global(.pn-hover-card .cite-preview) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+}
+
+:global(.pn-hover-card .cite-head) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pn-space-2);
+  font-size: var(--pn-text-xs);
+}
+
+:global(.pn-hover-card .cite-body) {
+  font-size: var(--pn-text-md);
+  max-height: 220px;
+  overflow-y: auto;
 }
 </style>
