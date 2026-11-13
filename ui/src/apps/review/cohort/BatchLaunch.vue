@@ -100,7 +100,7 @@ onMounted(() => {
           <CastingPreview v-if="programId" :casting="casting" :loading="castingLoading" :error="castingError" />
           <div class="f">
             <span class="pn-label">Your role</span>
-            <div class="pn-seg" role="radiogroup" aria-label="Your role">
+            <div class="pn-seg roles" role="radiogroup" aria-label="Your role">
               <label v-for="r in ROLES" :key="r.id" :class="{ on: role === r.id }">
                 <input v-model="role" type="radio" name="batch-role" :value="r.id" />
                 {{ r.label }}
@@ -166,10 +166,19 @@ label.f {
   align-items: stretch;
 }
 
-/* Five roles do not fit a phone on one line. */
-.f .pn-seg {
-  flex-wrap: wrap;
-  max-width: 100%;
+/* Five roles do not fit a phone on one line; there they sit three over two, each row filled. */
+@media (max-width: 600px) {
+  .roles {
+    align-self: stretch;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .roles > * {
+    grid-column: span 2;
+  }
+  .roles > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
 }
 
 .pace label {

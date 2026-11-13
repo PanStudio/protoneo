@@ -80,17 +80,18 @@ defineExpose({ startEdit })
         <PStatus v-else :status="report.status" />
         <span class="pn-faint">{{ formatWhen(report.createdAt) }}</span>
       </span>
-      <span class="grow" />
-      <template v-if="!editing">
-        <PButton size="sm" icon="edit" @click="startEdit">Edit</PButton>
-        <PMenu label="Export" icon="export" variant="primary">
-          <a v-for="f in FORMATS" :key="f.id" :href="store.exportUrl(f.id)" download @click="markReportExported(store.runId)">{{ f.label }}<span class="hint">{{ f.hint }}</span></a>
-        </PMenu>
-      </template>
-      <template v-else>
-        <PButton size="sm" @click="editing = false">Cancel</PButton>
-        <PButton size="sm" variant="primary" icon="check" :loading="store.saving" @click="save">Save edit</PButton>
-      </template>
+      <span class="acts">
+        <template v-if="!editing">
+          <PButton size="sm" icon="edit" @click="startEdit">Edit</PButton>
+          <PMenu label="Export" icon="export" variant="primary">
+            <a v-for="f in FORMATS" :key="f.id" :href="store.exportUrl(f.id)" download @click="markReportExported(store.runId)">{{ f.label }}<span class="hint">{{ f.hint }}</span></a>
+          </PMenu>
+        </template>
+        <template v-else>
+          <PButton size="sm" @click="editing = false">Cancel</PButton>
+          <PButton size="sm" variant="primary" icon="check" :loading="store.saving" @click="save">Save edit</PButton>
+        </template>
+      </span>
     </div>
     <p v-if="editing" class="editing">Fields you change are kept when the report is rebuilt. Scores you override are marked as edited.</p>
     <p v-if="saveError" class="err" role="alert">{{ saveError }}</p>
@@ -150,8 +151,12 @@ defineExpose({ startEdit })
   gap: 10px;
 }
 
-.grow {
-  flex: 1;
+/* The actions wrap as one group, so a phone shows the state, then Edit and Export side by side. */
+.acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
 }
 
 .editing {

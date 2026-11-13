@@ -110,10 +110,10 @@ onMounted(load)
         </thead>
         <tbody>
           <tr v-for="j in rows" :key="j.jobId" class="is-link" @click="router.push({ name: 'review-job', params: { jobId: j.jobId } })">
-            <td data-label="Paper" class="t pn-source-title"><RouterLink :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink></td>
+            <td data-label="Paper" class="t pn-source-title pn-cell-bare"><RouterLink :to="{ name: 'review-job', params: { jobId: j.jobId } }" @click.stop>{{ j.title }}</RouterLink></td>
             <td v-for="c in criteria" :key="c.id" :data-label="c.title" class="c"><PScoreCell :value="valueOf(j.jobId, c.id)" :min="scale(c.id)?.min ?? undefined" :max="scale(c.id)?.max ?? undefined" /></td>
-            <td data-label="Role">{{ roleLabel(j.role) }}</td>
-            <td data-label="State"><PStatus :status="jobStatus(j).status" :label="jobStatus(j).label" /></td>
+            <td data-label="Role" class="pn-cell-meta">{{ roleLabel(j.role) }}</td>
+            <td data-label="State" class="pn-cell-meta"><PStatus :status="jobStatus(j).status" :label="jobStatus(j).label" /></td>
           </tr>
         </tbody>
       </table>
@@ -166,7 +166,16 @@ onMounted(load)
 }
 @media (max-width: 600px) {
   .bar .pn-field { flex-basis: 100%; }
-  .c { text-align: left; }
+  /* A stacked score is one line: the criterion, then its chip at the right edge. */
+  td.c {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  td.c::before {
+    margin: 0;
+  }
 }
 
 /* The paper's own title keeps a readable measure beside the score columns. */
