@@ -61,16 +61,23 @@ function toggle(id: GateId, on: boolean): void {
 
 .head b {
   font-size: var(--pn-text-md);
+  font-weight: 550;
 }
 
 .gates {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-left: 28px;
+  margin-left: 7px;
+  padding-left: 20px;
+  border-left: 1px solid var(--pn-border);
+}
+
+.col .pn-faint {
+  line-height: 1.45;
 }
 
 .name {
-  font-weight: 500;
+  font-weight: 550;
 }
 </style>

@@ -5,6 +5,7 @@
 // No layout assumptions: the embedding page decides the width.
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
+import PCite from '../../../kernel/record/PCite.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import type { InterviewAnswer, LedgerEntry, PassageCitation } from '../../../kernel/run/adapters'
 import { roster } from '../../../kernel/run/display'
@@ -151,7 +152,7 @@ async function submit(): Promise<void> {
     <p v-if="noSeat" class="plain">This run has no chair, so it takes nothing from you while it runs. You can ask a panelist once it finishes.</p>
 
     <template v-else>
-      <figure v-if="passage" class="passage">
+      <figure v-if="passage" class="passage pn-own--source">
         <blockquote v-if="clip">“{{ clip.text }}”</blockquote>
         <figcaption>
           <span v-if="passage.page !== null">Page {{ passage.page }}</span>
@@ -166,7 +167,7 @@ async function submit(): Promise<void> {
       </div>
 
       <template v-if="!answering">
-        <div class="kinds" role="radiogroup" aria-label="What this is">
+        <div class="pn-seg" role="radiogroup" aria-label="What this is">
           <label v-for="k in KINDS" :key="k.id" :class="{ on: choice === k.id, off: finished && k.id !== 'question' }">
             <input v-model="choice" type="radio" :name="NAME_BY_KIND" :value="k.id" :disabled="sending || (finished && k.id !== 'question')" />
             {{ finished ? k.after : k.live }}
@@ -205,12 +206,12 @@ async function submit(): Promise<void> {
       <span>{{ recordedTiming }}</span>
     </div>
 
-    <article v-if="answer" class="answer" aria-live="polite">
+    <article v-if="answer" class="answer pn-own--panel" aria-live="polite">
       <span class="pn-label pn-who" :style="{ '--who': people.color(answer.participantId) }">{{ people.label(answer.participantId) }}</span>
       <p v-if="answer.status !== 'accepted'" class="bad">{{ answer.error ?? (answer.violations.join('; ') || 'The panelist could not answer.') }}</p>
       <p v-if="answer.text" class="pn-read">{{ answer.text }}</p>
       <ul v-if="answer.citations.length" class="cites">
-        <li v-for="(c, i) in answer.citations" :key="i"><span class="q">“{{ c.quote }}”</span> <VerifyMark :status="c.status" /></li>
+        <li v-for="(c, i) in answer.citations" :key="i"><PCite :quote="c.quote" :status="c.status" /></li>
       </ul>
     </article>
 
@@ -236,13 +237,12 @@ async function submit(): Promise<void> {
 
 .passage {
   margin: 0;
-  padding-left: 12px;
-  border-left: 2px solid var(--pn-accent);
 }
 
+/* The passage in hand is the paper's words: roman serif behind the paper's rule. */
 blockquote {
   margin: 0;
-  font: italic 400 var(--pn-text-md) / 1.5 var(--pn-font-read);
+  font: 400 var(--pn-text-md) / 1.5 var(--pn-font-source);
   max-height: 11em;
   overflow-y: auto;
 }
@@ -261,47 +261,6 @@ figcaption {
   overflow-wrap: anywhere;
 }
 
-.kinds {
-  display: flex;
-  border: 1px solid var(--pn-border-strong);
-}
-
-.kinds label {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  min-height: var(--pn-control-height);
-  padding: 0 6px;
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.kinds label + label {
-  border-left: 1px solid var(--pn-border-strong);
-}
-
-.kinds label.on {
-  background: var(--pn-text);
-  color: var(--pn-on-strong);
-}
-
-.kinds label.off {
-  color: var(--pn-text-faint);
-  background: var(--pn-surface-muted);
-  cursor: not-allowed;
-}
-
-.kinds input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.kinds label:has(input:focus-visible) {
-  outline: 2px solid var(--pn-accent);
-  outline-offset: -2px;
-}
-
 .hint {
   color: var(--pn-text-muted);
 }
@@ -310,7 +269,7 @@ figcaption {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-weight: 500;
+  font-weight: 550;
 }
 
 .to {
@@ -325,7 +284,7 @@ figcaption {
 
 .to legend {
   padding: 0;
-  font-weight: 500;
+  font-weight: 550;
 }
 
 .to label {
@@ -343,6 +302,9 @@ figcaption {
 }
 
 .bad {
+  padding: 8px 12px;
+  border-radius: var(--pn-radius);
+  background: var(--pn-danger-soft);
   color: var(--pn-danger);
   overflow-wrap: anywhere;
 }
@@ -364,12 +326,11 @@ figcaption {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-left: 12px;
-  border-left: 2px solid var(--pn-border);
 }
 
 .answer .pn-read {
   font-size: var(--pn-text-md);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -379,13 +340,7 @@ figcaption {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-.q {
-  font-family: var(--pn-font-read);
-  font-style: italic;
-  color: var(--pn-text-muted);
+  gap: 6px;
 }
 
 .actions {

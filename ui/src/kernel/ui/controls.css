@@ -88,6 +88,57 @@
     accent-color: var(--pn-text);
   }
 
+  /* A segmented choice: a muted track, the chosen option lifted off it. Options are
+     buttons, or labels wrapping a hidden radio. */
+  .pn-seg {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: calc(var(--pn-radius) + 3px);
+    background: var(--pn-surface-muted);
+  }
+
+  .pn-seg > * {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    min-height: calc(var(--pn-control-height) - 8px);
+    padding: 0 var(--pn-space-3);
+    border: 0;
+    border-radius: var(--pn-radius);
+    background: none;
+    color: var(--pn-text-muted);
+    font: 500 var(--pn-text-sm) var(--pn-font);
+    cursor: pointer;
+  }
+
+  .pn-seg > :hover {
+    color: var(--pn-text);
+  }
+
+  .pn-seg > .on,
+  .pn-seg > [aria-pressed='true'] {
+    background: var(--pn-surface-raised);
+    box-shadow: var(--pn-shadow-control);
+    color: var(--pn-text);
+  }
+
+  .pn-seg > .off {
+    color: var(--pn-text-faint);
+    cursor: not-allowed;
+  }
+
+  .pn-seg input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .pn-seg > :has(input:focus-visible) {
+    outline: 2px solid var(--pn-accent);
+    outline-offset: -2px;
+  }
+
   /* A checkbox drawn as a switch, for a setting that takes effect at once. */
   input.pn-switch {
     appearance: none;

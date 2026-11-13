@@ -61,8 +61,7 @@ watch(stream, () => void nextTick(() => pane.value && (pane.value.scrollTop = pa
   <div class="live">
     <ul class="seats" aria-label="Panel seats">
       <li v-for="s in seats" :key="s.id" class="seat">
-        <span class="sw" :style="{ background: people.color(s.id) }" aria-hidden="true" />
-        <b>{{ people.short(s.id) }}</b>
+        <b class="pn-who" :style="{ '--who': people.color(s.id) }">{{ people.short(s.id) }}</b>
         <span :class="['st', s.status]">{{ WORDS[s.status] }}</span>
         <span class="cells">
           <PScoreCell v-for="c in run.criteria" :key="c.criterionId" size="sm" :value="stance(s.id, c)" :min="range(c).min" :max="range(c).max" :title="`${people.short(s.id)} on ${c.title}`" />
@@ -83,7 +82,7 @@ watch(stream, () => void nextTick(() => pane.value && (pane.value.scrollTop = pa
           <span class="body">
             <span class="meta">
               <b>{{ people.short(e.speaker) }}</b>
-              <span class="pn-faint">{{ e.kind }}</span>
+              <span class="kind">{{ e.kind }}</span>
               <VerifyMark :status="e.verification" />
             </span>
             <span class="text">{{ line(e) }}</span>
@@ -104,30 +103,31 @@ watch(stream, () => void nextTick(() => pane.value && (pane.value.scrollTop = pa
   font-size: var(--pn-text-sm);
 }
 
+/* The seats as one card: a row a seat, its scores under its name. */
 .seats {
   list-style: none;
   margin: 0;
   padding: 0;
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
 }
 
 .seat {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto;
-  gap: 2px 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
   align-items: center;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--pn-border);
+  padding: 10px var(--pn-space-3);
 }
 
-.sw {
-  width: 10px;
-  height: 10px;
+.seat + .seat {
+  border-top: 1px solid var(--pn-border);
 }
 
 .seat b {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .st {
@@ -136,8 +136,11 @@ watch(stream, () => void nextTick(() => pane.value && (pane.value.scrollTop = pa
 }
 
 .st.speaking {
+  padding: 1px 8px;
+  border-radius: var(--pn-radius-pill);
+  background: var(--pn-accent-soft);
   color: var(--pn-accent);
-  font-weight: 600;
+  font-weight: 550;
 }
 
 .st.done {
@@ -145,10 +148,10 @@ watch(stream, () => void nextTick(() => pane.value && (pane.value.scrollTop = pa
 }
 
 .cells {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 3px;
 }
 
 .now {
@@ -161,8 +164,8 @@ pre {
   margin: 0;
   max-height: 9em;
   overflow-y: auto;
-  padding: 6px 8px;
-  border: 1px solid var(--pn-border);
+  padding: 8px 10px;
+  border-radius: var(--pn-radius);
   background: var(--pn-surface-muted);
   font: 400 var(--pn-text-xs) / 1.45 var(--pn-font-mono);
   white-space: pre-wrap;
@@ -180,9 +183,10 @@ pre {
   gap: 8px;
   width: 100%;
   min-height: var(--pn-control-height);
-  padding: 8px 4px;
+  padding: 10px 6px;
   border: 0;
   border-bottom: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-sm);
   background: none;
   color: var(--pn-text);
   font: inherit;
@@ -211,6 +215,15 @@ pre {
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 8px;
+}
+
+.meta b {
+  font-weight: 550;
+}
+
+.kind {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
 }
 
 .text {

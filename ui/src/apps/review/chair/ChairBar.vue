@@ -101,8 +101,9 @@ onBeforeUnmount(() => clearInterval(timer))
   font-size: var(--pn-text-sm);
 }
 
+/* Held for you: the solid rule, the same ink as everything that is yours. */
 .bar.held {
-  border-bottom: 2px solid var(--pn-own-you);
+  box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you);
 }
 
 .top {
@@ -119,7 +120,7 @@ onBeforeUnmount(() => clearInterval(timer))
   gap: 4px;
   min-height: 28px;
   color: var(--pn-text);
-  font-weight: 600;
+  font-weight: 550;
   text-decoration: none;
 }
 
@@ -168,13 +169,24 @@ onBeforeUnmount(() => clearInterval(timer))
   max-width: 860px;
 }
 
+
+.questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+  padding-bottom: var(--pn-space-2);
+}
+
 .questions li {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--pn-space-1);
-  padding: var(--pn-space-2) 0;
-  border-top: 1px solid var(--pn-border);
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-3);
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-bg);
+  line-height: 1.5;
 }
 
 .questions li > p {
