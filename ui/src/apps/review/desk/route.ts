@@ -61,7 +61,7 @@ export function routeLegs(stages: readonly Stage[], docTab: string, events: numb
 const STEP_TAB: Record<string, string> = { agenda: 'agenda', review: 'review', export: 'review' }
 const WHY: Record<string, string> = {
   agenda: 'The panel stopped at its agenda. You pick what it debates next.',
-  review: 'The panel drafted every answer. An answer is yours once you confirm or edit it.',
+  review: 'The panel drafted every answer. Confirm or edit each to make it yours.',
   export: 'Every answer is yours. Write the form file you hand in.',
 }
 /** The button names the place it opens; the move's title already says what to do there. */
