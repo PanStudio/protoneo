@@ -1,16 +1,20 @@
 <script setup lang="ts">
 // The reader's notes on this source, in reading order, with the composer for a
-// new one on the passage in hand. Notes are private and never reach a model.
+// new one on the passage in hand. Notes are private and never reach a model,
+// unless the reader sends one into the run the room was opened from.
 import { computed, ref, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
+import { useSourceStore } from '../stores/source'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import POwn from '../ui/POwn.vue'
 import NoteCard from './NoteCard.vue'
 import NoteEditor from './NoteEditor.vue'
+import { download, exportName, notesMarkdown } from './export'
 import { problemText, type NotesStore } from './notes'
 import { inReadingOrder } from './room'
-import type { Passage } from './types'
+import SendNote from './SendNote.vue'
+import type { Note, Passage } from './types'
 
 const props = defineProps<{
   store: NotesStore
@@ -19,6 +23,8 @@ const props = defineProps<{
   order: ReadonlyMap<string, number>
   pageOf: (spanId: string) => number | null
   active: string | null
+  /** The run the room was opened from; its chair can send a note into it. */
+  runId?: string | null
 }>()
 const emit = defineEmits<{ span: [spanId: string]; 'update:active': [noteId: string | null] }>()
 const composing = defineModel<boolean>('composing', { default: false })
@@ -30,8 +36,31 @@ const error = ref<string | null>(null)
 // The passage is fixed when composing starts, so selecting more text to read on does not move the note.
 const anchor = ref<Passage | null>(null)
 const root = ref<HTMLElement | null>(null)
+const sending = ref<Note | null>(null)
+const source = computed(() => useSourceStore(props.store.sourceId))
 
 const notes = computed(() => inReadingOrder(props.store.notes, props.order))
+
+function exportNotes(): void {
+  const s = source.value
+  const title = s.source?.title || props.store.sourceId
+  const text = notesMarkdown(props.store.notes, { title, sourceId: props.store.sourceId, noun: noun(), spans: s.spans, outline: s.structure.outline, exportedAt: new Date() })
+  download(exportName(title, props.store.sourceId), text)
+}
+
+/** j and k: the next or previous note in reading order, shown in the document. */
+function step(dir: 1 | -1): boolean {
+  const list = notes.value
+  if (!list.length) return false
+  const at = list.findIndex((n) => n.note_id === props.active)
+  const next = list[at < 0 ? (dir > 0 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, at + dir))]!
+  emit('update:active', next.note_id)
+  const spanId = next.anchor.span_ids[0]
+  if (spanId) emit('span', spanId)
+  return true
+}
+
+defineExpose({ step })
 
 watch(composing, (on) => {
   if (!on) return
@@ -66,7 +95,8 @@ function excerpt(quote: string): string {
 <template>
   <section ref="root" class="notes" aria-label="Your notes">
     <header class="top">
-      <p class="pn-faint lede">Private to you. Notes are never sent to a model.</p>
+      <p class="pn-faint lede">{{ runId ? 'Private to you. A note reaches the run only when you send it.' : 'Private to you. Notes are never sent to a model.' }}</p>
+      <PButton v-if="store.notes.length" variant="ghost" icon="export" title="Save your notes as a Markdown file" @click="exportNotes">Export</PButton>
       <PButton v-if="!composing && store.status === 'ready'" icon="plus" @click="composing = true">New note</PButton>
     </header>
 
@@ -101,7 +131,18 @@ function excerpt(quote: string): string {
       :page="n.anchor.span_ids[0] ? pageOf(n.anchor.span_ids[0]) : null"
       :active="n.note_id === active"
       :store="store"
+      :sendable="!!runId"
       @span="(id) => { emit('update:active', n.note_id); emit('span', id) }"
+      @send="sending = n"
+    />
+    <SendNote
+      v-if="sending && runId"
+      :open="true"
+      :note="sending"
+      :run-id="runId"
+      :source-id="store.sourceId"
+      :send="store.send"
+      @update:open="(on) => !on && (sending = null)"
     />
   </section>
 </template>

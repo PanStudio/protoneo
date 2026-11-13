@@ -6,7 +6,8 @@ const key = (k: string, over: Partial<KeyboardEvent> = {}) =>
 
 describe('roomAction', () => {
   it('maps plain keys and ignores modified ones', () => {
-    expect(roomAction(key('j'))).toBe('next-section')
+    expect(roomAction(key('j'))).toBe('next')
+    expect(roomAction(key('K', { shiftKey: true }))).toBe('previous-section')
     expect(roomAction(key(']'))).toBe('next-figure')
     expect(roomAction(key('?'))).toBe('help')
     expect(roomAction(key('j', { ctrlKey: true }))).toBeNull()

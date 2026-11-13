@@ -3,7 +3,8 @@
 // after a run. It wraps the source surface. The navigator gains notation and
 // terms, the inspector becomes Passage · Notes · Ask, the reader's notes sit in
 // the margin when the page has room (gutter marks when not), and single keys
-// move through sections and figures. The room reopens where the reader left off.
+// move through sections, figures, and the notes or answers on show. The room
+// reopens where the reader left off.
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import type { ObjectEntry, ReferenceEntry } from '../source/adapters'
@@ -27,7 +28,7 @@ import NotesPanel from './NotesPanel.vue'
 import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
 import ReadingProgress from './ReadingProgress.vue'
-import { noteMarks, NOTES_LAYER, stepHeading, stepObject } from './room'
+import { noteMarks, NOTES_LAYER, notesLayerOn, saveNotesLayer, stepHeading, stepObject } from './room'
 import SelectionMenu from './SelectionMenu.vue'
 import type { DefinitionAid } from './types'
 
@@ -59,7 +60,6 @@ const tab = defineModel<string>('tab', { default: 'passage' })
 const passage = defineModel<PassageSelection | null>('passage', { default: null })
 
 const MARGIN = 232
-const NOTES_KEY = 'protoneo.reading.notes-layer'
 
 const noun = useSourceNoun()
 const store = computed(() => useSourceStore(props.sourceId))
@@ -71,6 +71,7 @@ const root = ref<HTMLElement | null>(null)
 const surface = ref<InstanceType<typeof SourceSurface> | null>(null)
 const search = ref<InstanceType<typeof SourceSearch> | null>(null)
 const askPanel = ref<InstanceType<typeof AskPanel> | null>(null)
+const notesPanel = ref<InstanceType<typeof NotesPanel> | null>(null)
 const top = ref<HTMLElement | null>(null)
 
 const section = ref<string | null>(null)
@@ -80,7 +81,7 @@ const composing = ref(false)
 const activeNote = ref<string | null>(null)
 const question = ref('')
 const menu = shallowRef<{ rect: DOMRect; quote: string | null; page: number | null; definitions: DefinitionAid[] | null } | null>(null)
-const notesOn = ref(localStorage.getItem(NOTES_KEY) !== 'off')
+const notesOn = ref(notesLayerOn())
 let lastObject = -1
 
 const { width, layout } = useSurfaceLayout(root)
@@ -94,10 +95,7 @@ const marks = computed(() => (margin.value ? props.marks : [...props.marks, ...n
 const spanById = computed(() => new Map(store.value.spans.map((s) => [s.spanId, s])))
 const order = computed(() => new Map(store.value.spans.map((s, i) => [s.spanId, i])))
 const pageOf = (spanId: string) => spanById.value.get(spanId)?.locator.page ?? null
-function spanInfo(spanId: string) {
-  const span = spanById.value.get(spanId)
-  return span ? { page: span.locator.page, label: `s:${String(span.seq).padStart(3, '0')}` } : null
-}
+const spanInfo = (id: string, s = spanById.value.get(id)) => (s ? { page: s.locator.page, label: `s:${String(s.seq).padStart(3, '0')}` } : null)
 
 const tabList = computed(() => [
   { id: 'passage', label: 'Passage' },
@@ -184,11 +182,7 @@ function askMeaning(): void {
 function toggleLayer(id: string): void {
   if (id !== NOTES_LAYER) return emit('toggle-layer', id)
   notesOn.value = !notesOn.value
-  try {
-    localStorage.setItem(NOTES_KEY, notesOn.value ? 'on' : 'off')
-  } catch {
-    // The choice just lasts for this page view.
-  }
+  saveNotesLayer(notesOn.value)
 }
 
 function step(action: RoomAction): boolean {
@@ -215,6 +209,10 @@ useRoomKeys(() => !!root.value?.offsetParent, (action) => {
     case 'define': return define()
     case 'alone': return void (alone.value = !alone.value)
     case 'help': return void (help.value = true)
+    case 'next': case 'previous': {
+      const panel = tab.value === 'notes' ? notesPanel.value : tab.value === 'ask' ? askPanel.value : undefined
+      return panel ? panel.step(action === 'next' ? 1 : -1) : step(action === 'next' ? 'next-section' : 'previous-section')
+    }
     case 'leave':
       if (menu.value) return void (menu.value = null)
       if (alone.value) return void (alone.value = false)
@@ -272,7 +270,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       <template #toolbar>
         <span class="tools">
           <SourceSearch ref="search" class="find" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" @open="showSpan" />
-          <ReadingProgress v-if="position" :position="position" />
+          <ReadingProgress v-if="position" :position="position" :source-id="sourceId" />
           <PButton class="keyed" variant="ghost" :aria-pressed="alone" title="Focus (F)" @click="alone = !alone">{{ alone ? 'Leave focus' : 'Focus' }}</PButton>
           <PButton class="keyed" variant="ghost" label="Reading keys (?)" @click="help = true">?</PButton>
           <slot name="toolbar" />
@@ -295,12 +293,14 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
         </div>
         <NotesPanel
           v-show="tab === 'notes'"
+          ref="notesPanel"
           v-model:composing="composing"
           v-model:active="activeNote"
           :store="notes"
           :passage="passage"
           :order="order"
           :page-of="pageOf"
+          :run-id="runId"
           @span="(id) => surface?.reveal(id)"
         />
         <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" />

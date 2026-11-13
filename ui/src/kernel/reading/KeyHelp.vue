@@ -10,7 +10,7 @@ const open = defineModel<boolean>('open', { required: true })
   <PDialog v-model:open="open" title="Reading keys" width="440px">
     <dl class="keys">
       <template v-for="k in ROOM_KEYS" :key="k.keys">
-        <dt><kbd>{{ k.keys }}</kbd></dt>
+        <dt><kbd>{{ k.shown ?? k.keys }}</kbd></dt>
         <dd>{{ k.label }}</dd>
       </template>
     </dl>

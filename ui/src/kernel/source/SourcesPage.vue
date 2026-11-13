@@ -10,6 +10,7 @@ import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import PStatus from '../ui/PStatus.vue'
 import { formatWhen } from '../ui/status'
+import { progressOf } from '../reading/progress'
 import SourceUpload from './SourceUpload.vue'
 
 const sources = useSourcesStore()
@@ -44,6 +45,7 @@ onMounted(() => void sources.load())
           <th scope="col">Kind</th>
           <th scope="col">Parser</th>
           <th scope="col">State</th>
+          <th scope="col" class="r">Read</th>
           <th scope="col" class="r">Added</th>
         </tr>
       </thead>
@@ -59,6 +61,12 @@ onMounted(() => void sources.load())
           <td data-label="Parser" class="pn-faint">{{ s.parser }}</td>
           <td data-label="State">
             <PStatus :status="s.status" :label="s.status === 'failed' ? `Stopped: ${s.error || 'parse failed'}` : undefined" />
+          </td>
+          <td data-label="Read" class="r">
+            <span v-if="progressOf(s.sourceId)" class="read" :title="`${progressOf(s.sourceId)!.read.size} of ${progressOf(s.sourceId)!.pages} pages read in this browser`">
+              <span class="pn-num">{{ Math.round(progressOf(s.sourceId)!.share * 100) }}%</span>
+              <span class="meter" aria-hidden="true"><span :style="{ width: `${progressOf(s.sourceId)!.share * 100}%` }" /></span>
+            </span>
           </td>
           <td data-label="Added" class="r pn-faint">{{ formatWhen(s.createdAt) }}</td>
         </tr>
@@ -96,6 +104,27 @@ onMounted(() => void sources.load())
 .r {
   text-align: right;
   white-space: nowrap;
+}
+
+.read {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+}
+
+.meter {
+  display: block;
+  width: 48px;
+  height: 2px;
+  background: var(--pn-border);
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  background: var(--pn-text-muted);
 }
 
 @media (max-width: 600px) {

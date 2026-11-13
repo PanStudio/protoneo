@@ -78,3 +78,16 @@ export function savePlace(sourceId: string, place: ReadingPlace): void {
     // The place just lasts for this page view.
   }
 }
+
+const NOTES_KEY = 'protoneo.reading.notes-layer'
+
+/** Whether the reader's notes show on the page; on until turned off. */
+export const notesLayerOn = (): boolean => localStorage.getItem(NOTES_KEY) !== 'off'
+
+export function saveNotesLayer(on: boolean): void {
+  try {
+    localStorage.setItem(NOTES_KEY, on ? 'on' : 'off')
+  } catch {
+    // The choice just lasts for this page view.
+  }
+}

@@ -21,6 +21,9 @@ const question = defineModel<string>('question', { default: '' })
 const noun = useSourceNoun()
 
 const tail = ref<HTMLElement | null>(null)
+const thread = ref<HTMLElement | null>(null)
+/** The answer j and k last moved to. */
+const current = ref<string | null>(null)
 const editor = ref<InstanceType<typeof NoteEditor> | null>(null)
 const detached = ref(false)
 
@@ -34,6 +37,7 @@ const suggestions = computed(() => [
 ])
 
 watch(() => props.passage, () => (detached.value = false))
+watch(() => props.store.current?.conversation_id, () => (current.value = null))
 
 function excerpt(text: string): string {
   return text.length > 140 ? `${text.slice(0, 139)}…` : text
@@ -62,7 +66,18 @@ function pick(event: Event): void {
 
 watch([() => props.store.live?.draft.length, () => props.store.live?.unstated], () => void follow())
 
-defineExpose({ focus: () => editor.value?.focus() })
+/** j and k: the next or previous answer in the conversation. */
+function step(dir: 1 | -1): boolean {
+  const ids = exchanges.value.map((e) => e.exchange_id)
+  if (!ids.length) return false
+  const at = current.value ? ids.indexOf(current.value) : -1
+  const id = ids[at < 0 ? (dir > 0 ? 0 : ids.length - 1) : Math.min(ids.length - 1, Math.max(0, at + dir))]!
+  current.value = id
+  thread.value?.querySelector(`[data-exchange="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'start' })
+  return true
+}
+
+defineExpose({ focus: () => editor.value?.focus(), step })
 </script>
 
 <template>
@@ -91,8 +106,18 @@ defineExpose({ focus: () => editor.value?.focus() })
       </p>
 
       <!-- A long thread moves to a virtualized list once the kernel has one. -->
-      <div class="thread">
-        <ExchangeView v-for="e in exchanges" :key="e.exchange_id" :exchange="e" :span-info="spanInfo" @span="emit('span', $event)" @event="emit('event', $event)" @again="again" />
+      <div ref="thread" class="thread">
+        <ExchangeView
+          v-for="e in exchanges"
+          :key="e.exchange_id"
+          :class="{ current: e.exchange_id === current }"
+          :aria-current="e.exchange_id === current || undefined"
+          :exchange="e"
+          :span-info="spanInfo"
+          @span="emit('span', $event)"
+          @event="emit('event', $event)"
+          @again="again"
+        />
         <ExchangeView v-if="store.live" :exchange="store.live.exchange" :live="store.live" :span-info="spanInfo" @stop="store.stop()" />
       </div>
 
@@ -167,6 +192,15 @@ defineExpose({ focus: () => editor.value?.focus() })
 .thread {
   display: flex;
   flex-direction: column;
+}
+
+/* j and k scroll answers clear of the sticky tabs, and mark the one they moved to. */
+.thread > [data-exchange] {
+  scroll-margin-top: 48px;
+}
+
+.thread > .current {
+  box-shadow: inset 2px 0 0 var(--pn-text);
 }
 
 .starts {

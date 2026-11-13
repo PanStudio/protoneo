@@ -1,15 +1,18 @@
-// The reading room's keys. Single letters, no modifiers, never while typing.
+// The reading room's keys. Single letters, no modifiers but Shift, never while typing.
 import { onBeforeUnmount, onMounted } from 'vue'
 
 export type RoomAction =
+  | 'next' | 'previous'
   | 'next-section' | 'previous-section'
   | 'search' | 'note' | 'ask' | 'define'
   | 'next-figure' | 'previous-figure'
   | 'help' | 'alone' | 'leave'
 
-export const ROOM_KEYS: readonly { keys: string; action: RoomAction; label: string }[] = [
-  { keys: 'j', action: 'next-section', label: 'Next section' },
-  { keys: 'k', action: 'previous-section', label: 'Previous section' },
+export const ROOM_KEYS: readonly { keys: string; action: RoomAction; label: string; shown?: string }[] = [
+  { keys: 'j', action: 'next', label: 'Next section; in Notes the next note, in Ask the next answer' },
+  { keys: 'k', action: 'previous', label: 'Previous section, note or answer' },
+  { keys: 'J', action: 'next-section', label: 'Next section, from any tab', shown: 'Shift j' },
+  { keys: 'K', action: 'previous-section', label: 'Previous section, from any tab', shown: 'Shift k' },
   { keys: ']', action: 'next-figure', label: 'Next figure or table' },
   { keys: '[', action: 'previous-figure', label: 'Previous figure or table' },
   { keys: '/', action: 'search', label: 'Search the text' },
@@ -39,8 +42,10 @@ export function useRoomKeys(active: () => boolean, run: (action: RoomAction) => 
   function onKey(event: KeyboardEvent): void {
     if (!active()) return
     const action = roomAction(event)
-    // A dialog or menu owns its keys while it is open.
-    if (!action || (action !== 'leave' && document.querySelector('[role="dialog"][aria-modal="true"]'))) return
+    // A dialog or menu owns its keys while it is open. A native dialog closes on
+    // Escape as the key's default action, so it keeps Escape too.
+    if (!action || document.querySelector('dialog[open]')) return
+    if (action !== 'leave' && document.querySelector('[role="dialog"][aria-modal="true"]')) return
     if (run(action) !== false) event.preventDefault()
   }
   onMounted(() => window.addEventListener('keydown', onKey))
