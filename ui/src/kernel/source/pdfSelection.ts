@@ -66,6 +66,12 @@ export function usePdfSelection(
     document.getSelection()?.removeAllRanges()
   }
 
+  /** Paints a passage found some other way, such as the words a citation quotes. */
+  function show(next: Map<number, PageBox[]>): void {
+    document.getSelection()?.removeAllRanges()
+    highlight.value = next
+  }
+
   onMounted(() => {
     document.addEventListener('pointerup', onPointerUp)
     document.addEventListener('selectionchange', onSelectionChange)
@@ -76,5 +82,5 @@ export function usePdfSelection(
     document.removeEventListener('selectionchange', onSelectionChange)
   })
 
-  return { highlight, onPointerDown, clear }
+  return { highlight, onPointerDown, clear, show }
 }

@@ -11,7 +11,7 @@ import { problemText, type NotesStore } from './notes'
 import type { Note } from './types'
 
 const props = defineProps<{ note: Note; place: string | null; active: boolean; store: NotesStore; sendable?: boolean }>()
-const emit = defineEmits<{ span: [spanId: string]; send: [] }>()
+const emit = defineEmits<{ span: [spanId: string, quote: string | null]; send: [] }>()
 const noun = useSourceNoun()
 
 const editing = ref(false)
@@ -63,10 +63,10 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
         <PButton class="tool" size="sm" variant="ghost" icon="trash" label="Delete" title="Delete" @click="confirming = true" />
       </span>
     </header>
-    <button v-if="anchored && note.anchor.quote" type="button" class="quote" title="Show in the document" @click="emit('span', anchored)">
+    <button v-if="anchored && note.anchor.quote" type="button" class="quote" title="Show in the document" @click="emit('span', anchored, note.anchor.quote ?? null)">
       <POwn by="source" inline>{{ note.anchor.quote }}</POwn>
     </button>
-    <button v-else-if="anchored" type="button" class="quote plain" @click="emit('span', anchored)">Show the passage</button>
+    <button v-else-if="anchored" type="button" class="quote plain" @click="emit('span', anchored, note.anchor.quote ?? null)">Show the passage</button>
     <NoteEditor v-if="editing" v-model="draft" verb="Save" label="Edit note" :busy="busy" autofocus @submit="save" @cancel="editing = false" />
     <ReadingText v-else class="body" :text="note.body" />
     <p v-if="error" class="err" role="alert">{{ error }}</p>
