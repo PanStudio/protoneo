@@ -63,6 +63,7 @@ const links = computed(() => props.facts.nodes.map((n) => ({ node: n, neighbors:
 const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts.citing[0]!.event : null))
 const human = (id: string) => props.who?.human?.(id) ?? false
 const modelOf = (id: string) => props.models?.get(id) ?? null
+const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
 </script>
 
 <template>
@@ -111,7 +112,7 @@ const modelOf = (id: string) => props.models?.get(id) ?? null
           <p class="meta">
             <span :class="['pn-sign', human(c.event.speaker) ? 'pn-sign--ink' : 'pn-sign--pencil']" aria-hidden="true" />
             <b class="pn-who" :style="{ '--who': who?.color(c.event.speaker) }">{{ who?.short(c.event.speaker) ?? c.event.speaker }}</b>
-            <span v-if="!human(c.event.speaker) && modelOf(c.event.speaker)" class="model" :title="modelOf(c.event.speaker)!">{{ modelOf(c.event.speaker) }}</span>
+            <span v-if="!human(c.event.speaker) && modelOf(c.event.speaker)" class="model" :title="`Model ${modelOf(c.event.speaker)}`">{{ shortModel(c.event.speaker) }}</span>
             <span class="kind">{{ c.event.kind }}</span>
             <VerifyMark :status="c.citation.status" />
             <EventRef :ids="[c.event.eventId]" :label="c.event.eventId" />
@@ -190,12 +191,13 @@ const modelOf = (id: string) => props.models?.get(id) ?? null
   padding: 0;
 }
 
-/* The passage in hand is the paper itself: a slip of the page, in the paper's face. */
+/* The passage in hand is the paper itself: a slip of the page, light in either theme. */
 .head {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-2);
   padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-4);
+  color-scheme: light;
 }
 
 .quote {
