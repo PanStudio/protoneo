@@ -162,8 +162,9 @@ onBeforeUnmount(() => observer?.disconnect())
 
 .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--pn-space-2) var(--pn-space-3);
+  gap: var(--pn-space-1) var(--pn-space-3);
   min-width: 0;
 }
 
