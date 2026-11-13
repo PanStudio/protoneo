@@ -264,6 +264,31 @@ class InterviewProbe:
         stored = await self._commit(run_id, q_event, outcome, as_of, asker)
         return _answer(run_id, q_event, outcome, as_of, asker, stored)
 
+    async def check(
+        self,
+        run_id: str,
+        participant_id: str,
+        question: str,
+        *,
+        as_of_seq: int | None = None,
+        asker: str = DEFAULT_ASKER,
+        about: str | None = None,
+    ) -> None:
+        """Raise what :meth:`interview` would for a bad request, without asking anyone.
+
+        Also raises ``Conflict`` for a question already asked at this point of the
+        record, which :meth:`interview` finds only after the model has answered.
+        """
+        spec, participant, _ = await self._load(run_id, participant_id)
+        _check_request(spec, participant, question, asker)
+        _, tip, as_of = await self._record(run_id, as_of_seq, about)
+        turn_id = interview_turn_id(run_id, participant_id, tip + 1, asker, question, as_of)
+        if await self._store.turns.get(run_id, turn_id) is not None:
+            raise Conflict(
+                "this question was already asked at this point of the record; "
+                "ask it in other words to ask again"
+            )
+
     async def _load(
         self, run_id: str, participant_id: str
     ) -> tuple[RunSpec, ParticipantSpec, Policy]:

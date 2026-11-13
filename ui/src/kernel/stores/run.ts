@@ -23,6 +23,7 @@ import {
   type TurnDetail,
   type PassageCitation,
 } from '../run/adapters'
+import { noStreamRoute, streamInterview, type InterviewBody } from '../run/interviewStream'
 import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, resetTokens, settled, timeline, type Frame } from '../run/feed'
 import { stanceTrajectories } from '../run/stances'
 import { useKernelServices } from '../services'
@@ -325,24 +326,26 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     return toLedgerEntry(body)
   }
 
-  async function interview(req: {
-    participantId: string
-    question: string
-    asOf?: number
-    about?: string
-    passages?: readonly PassageCitation[]
-  }): Promise<InterviewAnswer> {
-    const body = await api.post('/api/v1/runs/{id}/interviews', {
-      path: { id: runId },
-      body: {
-        participant_id: req.participantId,
-        question: req.question,
-        ...(req.asOf !== undefined ? { as_of: req.asOf } : {}),
-        ...(req.about ? { about: req.about } : {}),
-        citations: toCitations(req.passages),
-      },
-    })
-    return toInterviewAnswer(body)
+  /** Ask one seat. With `onDraft`, the answer's text arrives as it is written. */
+  async function interview(
+    req: { participantId: string; question: string; asOf?: number; about?: string; passages?: readonly PassageCitation[] },
+    onDraft?: (text: string) => void,
+  ): Promise<InterviewAnswer> {
+    const body: InterviewBody = {
+      participant_id: req.participantId,
+      question: req.question,
+      ...(req.asOf !== undefined ? { as_of: req.asOf } : {}),
+      ...(req.about ? { about: req.about } : {}),
+      citations: toCitations(req.passages),
+    }
+    if (onDraft) {
+      try {
+        return await streamInterview(api, runId, body, onDraft)
+      } catch (cause) {
+        if (!noStreamRoute(cause)) throw cause
+      }
+    }
+    return toInterviewAnswer(await api.post('/api/v1/runs/{id}/interviews', { path: { id: runId }, body }))
   }
 
   return {
