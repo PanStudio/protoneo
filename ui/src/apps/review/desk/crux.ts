@@ -1,7 +1,7 @@
 // One crux as the card shows it (spec 08, section 6): its state, the scores as
 // camps on the criterion's scale, and the two sides with one reason each.
 import type { LedgerCitation, LedgerEntry } from '../../../kernel/run/adapters'
-import type { Roster } from '../../../kernel/run/display'
+import { seriesIndex, type Roster } from '../../../kernel/run/display'
 import { unsupportedNumbers } from '../../../kernel/record/verify'
 import type { StripValue } from '../../../kernel/ui/PScoreStrip.vue'
 import type { DeskCrux } from './layers'
@@ -53,7 +53,7 @@ export function cruxView(crux: DeskCrux, input: FactInputs, who: Roster | null, 
   const camps = cruxCamps(crux.criterionId, input).filter((c) => typeof c.value === 'number')
   const nums = camps.map((c) => c.value as number)
   const ids = who?.ids ?? []
-  const values = camps.map((c) => ({ who: who?.short(c.participantId) ?? c.participantId, value: c.value as number, series: Math.max(ids.indexOf(c.participantId), 0) }))
+  const values = camps.map((c) => ({ who: who?.short(c.participantId) ?? c.participantId, value: c.value as number, series: seriesIndex(ids.indexOf(c.participantId)) }))
   const byId = new Map(input.ledger.map((e) => [e.eventId, e]))
   const events = crux.events.map((id) => byId.get(id)).filter((e): e is LedgerEntry => !!e && e.valid !== false)
   let holds: CruxSide[]
