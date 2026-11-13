@@ -43,6 +43,7 @@ EXTRAS = frozenset(
     ChatMessage JsonSchemaFormat LLMRequest LLMResult served_model_matches verify_quote
     BuiltinTool SpanLookup check_context_budget render_retry render_source span_marker
     vision_options Tx event_verification unsupported_numbers verify_citations
+    reduce_ledger
     """.split()
 )
 

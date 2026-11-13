@@ -170,7 +170,7 @@ function onPick(id: unknown): void {
 }
 
 .viewport {
-  max-height: 360px;
+  max-height: min(380px, 52vh);
   overflow-y: auto;
   padding: var(--pn-space-1);
 }
