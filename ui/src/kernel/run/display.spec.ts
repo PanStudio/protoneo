@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupViolations, modelWhere, runWords } from './display'
+import { groupViolations, modelWhere, runWords, streamProse } from './display'
 
 describe('runWords', () => {
   it('keeps a raw exception out of the headline', () => {
@@ -47,5 +47,14 @@ describe('groupViolations', () => {
       'cites a span that does not exist (in c2)',
       'output is not JSON',
     ])
+  })
+})
+
+describe('streamProse', () => {
+  it('reads the texts a turn has streamed so far, the last one unfinished', () => {
+    const raw = '```json\n{"contributions": [{"kind": "claim", "text": "B meets \\"the 200 ms\\" driver."}, {"kind": "note", "text": "C needs a map si'
+    expect(streamProse(raw)).toEqual(['B meets "the 200 ms" driver.', 'C needs a map si'])
+    expect(streamProse('{"contributions": [{"kind": "cl')).toEqual([])
+    expect(streamProse('The record supports B.')).toBeNull()
   })
 })

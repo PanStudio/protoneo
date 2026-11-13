@@ -272,3 +272,24 @@ export function groupViolations(list: readonly string[]): string[] {
     return g.where.length ? `${said} (in ${both(g.where)})` : said
   })
 }
+
+/**
+ * What a turn has written so far, as prose: the `text` of each contribution in
+ * the JSON it streams, the last one possibly unfinished. Empty while the JSON
+ * has no text yet; null when the stream is not JSON, so it shows as it comes.
+ */
+export function streamProse(raw: string): string[] | null {
+  if (!/^\s*(?:```(?:json)?\s*)?[{[]/.test(raw)) return null
+  const out: string[] = []
+  for (const m of raw.matchAll(/"text"\s*:\s*"((?:[^"\\]|\\.)*)("?)/g)) {
+    const body = m[2] ? m[1]! : m[1]!.replace(/\\(?:u[0-9a-fA-F]{0,3})?$/, '')
+    let said: string
+    try {
+      said = JSON.parse(`"${body}"`) as string
+    } catch {
+      said = body.replace(/\\n/g, '\n').replace(/\\(["\\/])/g, '$1')
+    }
+    if (said.trim()) out.push(said)
+  }
+  return out
+}

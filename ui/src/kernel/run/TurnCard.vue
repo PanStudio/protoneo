@@ -5,7 +5,7 @@
 // its live token stream shows instead.
 import { computed, nextTick, ref, watch } from 'vue'
 import type { CitationSelection, LedgerEntry } from './adapters'
-import { clockTime, formatMs, groupViolations, modelWhere, tokenCount, turnTitle, type Roster } from './display'
+import { clockTime, formatMs, groupViolations, modelWhere, streamProse, tokenCount, turnTitle, type Roster } from './display'
 import EventItem from './EventItem.vue'
 import type { TurnView } from './feed'
 import PExchange, { type ExchangeState } from '../ui/PExchange.vue'
@@ -32,6 +32,8 @@ const title = computed(() => (props.turn.phase === 'gate' ? 'Your decision' : tu
 const cost = computed(() =>
   [tokens.value ? `${formatTokens(tokens.value)} tokens` : '', props.turn.latencyMs ? formatMs(props.turn.latencyMs) : ''].filter(Boolean).join(' · ') || null,
 )
+// The stream is the model's JSON; show what it has said, not the braces.
+const prose = computed(() => (props.stream ? streamProse(props.stream) : null))
 const state = computed<ExchangeState>(() => (live.value ? 'streaming' : 'idle'))
 const statuses = computed(() => {
   const all = props.events.flatMap((e) => e.citations.filter((c) => c.quote || c.spanId).map((c) => c.status))
@@ -88,7 +90,11 @@ watch(
       <span v-if="modelMismatch" class="stamp mismatch" :title="`Requested ${turn.modelRequested}`">model swapped</span>
       <span v-if="turn.attempts > 1" class="stamp pn-num">attempt {{ turn.attempts }}</span>
     </template>
-    <pre v-if="stream" ref="streamEl" class="stream" aria-live="polite">{{ stream }}</pre>
+    <div v-if="prose?.length" ref="streamEl" class="stream prose" aria-busy="true">
+      <p v-for="(said, i) in prose" :key="i">{{ said }}</p>
+    </div>
+    <template v-else-if="prose" />
+    <pre v-else-if="stream" ref="streamEl" class="stream" aria-busy="true">{{ stream }}</pre>
     <template v-else-if="live" />
     <div v-else-if="events.length" class="events">
       <EventItem v-for="event in events" :key="event.eventId" :event="event" :roster="roster" @citation="emit('citation', $event)" />
@@ -171,6 +177,24 @@ watch(
   font-size: var(--pn-text-xs);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.prose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  font-family: var(--pn-font-read);
+  font-size: var(--pn-text-sm);
+  line-height: 1.55;
+  white-space: normal;
+}
+
+.prose p {
+  margin: 0;
+  white-space: pre-line;
 }
 
 .violations {
