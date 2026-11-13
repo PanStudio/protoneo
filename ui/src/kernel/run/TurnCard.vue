@@ -204,9 +204,13 @@ watch(
   white-space: pre-line;
 }
 
+/* Inside the red sentence the ink link is not told apart by colour alone. */
 .fix {
   margin-left: var(--pn-space-1);
   white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 .raw summary {
