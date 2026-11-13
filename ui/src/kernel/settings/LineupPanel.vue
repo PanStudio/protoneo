@@ -180,8 +180,9 @@ function seatNames(roles: readonly { role: string }[]): string {
 }
 
 .name {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  max-width: 100%;
+  overflow-wrap: break-word;
   font-size: var(--pn-text-sm) !important;
 }
 
