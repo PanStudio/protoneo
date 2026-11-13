@@ -6,6 +6,7 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import { useSourceStore } from '../stores/source'
 import PButton from '../ui/PButton.vue'
+import PSkeleton from '../ui/PSkeleton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import PIcon from '../ui/PIcon.vue'
 import POwn from '../ui/POwn.vue'
@@ -99,9 +100,9 @@ function excerpt(quote: string): string {
   <section ref="root" class="notes" aria-label="Your notes">
     <header class="top">
       <p class="lede"><PIcon name="lock" :size="14" /><span><b>Private to you.</b> {{ runId ? 'A note reaches the run only when you send it.' : 'Notes are never sent to a model.' }}</span></p>
-      <span class="count">{{ notes.length === 1 ? '1 note' : `${notes.length} notes` }}<span v-if="notes.length > 1" class="order">, in reading order</span></span>
+      <span v-if="notes.length" class="count">{{ notes.length === 1 ? '1 note' : `${notes.length} notes` }}<span v-if="notes.length > 1" class="order">, in reading order</span></span>
       <PButton v-if="store.notes.length" size="sm" variant="ghost" icon="export" title="Save your notes as a Markdown file" @click="exportNotes">Export</PButton>
-      <PButton v-if="!composing && store.status === 'ready'" size="sm" icon="plus" @click="composing = true">New note</PButton>
+      <PButton v-if="!composing && store.status === 'ready' && notes.length" size="sm" icon="plus" @click="composing = true">New note</PButton>
     </header>
 
     <div v-if="composing" class="compose">
@@ -121,14 +122,15 @@ function excerpt(quote: string): string {
       <p v-if="error" class="err" role="alert">{{ error }}</p>
     </div>
 
-    <p v-if="store.status === 'loading' || store.status === 'idle'" class="state pn-faint">Loading notes.</p>
+    <PSkeleton v-if="store.status === 'loading' || store.status === 'idle'" class="state" :lines="3" />
     <PEmpty v-else-if="store.status === 'unavailable'" class="state" title="Notes are not available yet">This server does not store notes yet.</PEmpty>
     <PEmpty v-else-if="store.status === 'error'" class="state" title="Could not load your notes" tone="bad">
       {{ store.error }}
       <template #actions><PButton @click="store.load()">Try again</PButton></template>
     </PEmpty>
     <PEmpty v-else-if="!notes.length && !composing" class="state" title="No notes yet" icon="note">
-      Select a passage and press <kbd>N</kbd>, or start one here. Notes stay in the margin of the page they were written on.
+      Select a passage and press <kbd>N</kbd>, or note on the whole {{ noun() }}. Each note stays in the margin of the page it was written on.
+      <template #actions><PButton size="sm" icon="plus" @click="composing = true">Write a note</PButton></template>
     </PEmpty>
     <!-- A long list moves to a virtualized list once the kernel has one. -->
     <div v-if="notes.length" class="list">

@@ -1,137 +1,118 @@
 <script setup lang="ts">
-// Sources on this server: every parsed document with its parser and state,
-// plus upload. A source can be reviewed by any number of runs.
+// The papers on this server, as they were given. Each row says where you stand
+// with it (not opened, reading, read through) or why it cannot be read yet; a
+// tally of those states is also the filter (route query `show`). Reading is
+// kept in this browser; files stay on this server.
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { progressOf } from '../reading/progress'
 import { useSourcesStore } from '../stores/sources'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
-import PStatus from '../ui/PStatus.vue'
-import { formatWhen } from '../ui/status'
-import { progressOf } from '../reading/progress'
+import PTally, { type TallyItem } from '../ui/PTally.vue'
+import SourceRow from './SourceRow.vue'
 import SourceUpload from './SourceUpload.vue'
+import { READ_STATES, countStates, readStateOf, type ReadState } from './sourcesList'
 
 const sources = useSourcesStore()
-const router = useRouter()
+const route = useRoute()
 const q = ref('')
 const uploading = ref(false)
-const rows = computed(() => sources.items.filter((s) => !q.value || s.title.toLowerCase().includes(q.value.toLowerCase())))
-const KIND: Record<string, string> = { pdf: 'PDF', markdown: 'Markdown', text: 'Text', latex: 'LaTeX', document: 'Document' }
+
+const show = computed(() => (typeof route.query.show === 'string' ? (route.query.show as ReadState) : null))
+const stateOf = (s: (typeof sources.items)[number]) => readStateOf(s, progressOf(s.sourceId))
+const counts = computed(() => countStates(sources.items.map(stateOf)))
+const known = computed(() => sources.status === 'ready' || sources.items.length > 0)
+const rows = computed(() =>
+  sources.items.filter((s) => (!show.value || stateOf(s) === show.value) && (!q.value || s.title.toLowerCase().includes(q.value.toLowerCase()))),
+)
+
+const tally = computed<TallyItem[]>(() => {
+  const states = READ_STATES.filter((s) => !s.quiet || show.value === s.id || counts.value[s.id] > 0).map((s) => ({
+    id: s.id,
+    value: known.value ? counts.value[s.id] : null,
+    label: s.label,
+    tone: s.tone,
+    to: { query: { ...route.query, show: show.value === s.id ? undefined : s.id } },
+    active: show.value === s.id,
+  }))
+  const all: TallyItem = { id: 'all', value: known.value ? sources.items.length : null, label: 'All papers', to: { query: { ...route.query, show: undefined } }, active: !show.value }
+  return [...states, all]
+})
 
 onMounted(() => void sources.load())
 </script>
 
 <template>
   <PPage title="Sources">
-    <template #meta>Every document parsed on this server. Files stay in the local artifact store.</template>
+    <template #lede>Every paper on this server, as it was given. Open one to read it, ask it, and keep your notes beside it.</template>
     <template #primary>
       <PButton :variant="uploading ? 'secondary' : 'primary'" :icon="uploading ? 'close' : 'upload'" @click="uploading = !uploading">
-        {{ uploading ? 'Close upload' : 'Upload documents' }}
+        {{ uploading ? 'Close' : 'Add papers' }}
       </PButton>
     </template>
-    <SourceUpload v-if="uploading" class="up" />
-    <input v-if="sources.items.length > 6" v-model="q" class="pn-input filter" type="search" placeholder="Filter by title" aria-label="Filter by title" />
-    <PEmpty v-if="sources.status === 'error'" title="Could not list sources" tone="bad">{{ sources.error?.message }}</PEmpty>
-    <PSkeleton v-else-if="sources.status === 'loading' && !sources.items.length" :lines="5" />
-    <PEmpty v-else-if="!sources.items.length" title="No sources yet">
-      Upload a PDF, Markdown, text or LaTeX file to parse it into citable spans.
+
+    <SourceUpload v-if="uploading" class="block up" />
+
+    <PEmpty v-if="sources.status === 'error'" title="Could not list the papers" tone="bad">
+      The server did not answer: {{ sources.error?.message }}
+      <template #actions><PButton size="sm" @click="sources.load()">Try again</PButton></template>
     </PEmpty>
-    <table v-else class="pn-table pn-table--stack">
-      <thead>
-        <tr>
-          <th scope="col">Title</th>
-          <th scope="col">Kind</th>
-          <th scope="col">Parser</th>
-          <th scope="col">State</th>
-          <th scope="col" class="r">Read</th>
-          <th scope="col" class="r">Added</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="s in rows" :key="s.sourceId" class="is-link" @click="router.push({ name: 'source', params: { sourceId: s.sourceId } })">
-          <td data-label="Title" class="pn-cell-bare">
-            <div class="t">
-              <RouterLink class="pn-source-title" :to="{ name: 'source', params: { sourceId: s.sourceId } }" @click.stop>{{ s.title }}</RouterLink>
-              <span v-if="s.error" class="err">{{ s.error }}</span>
-            </div>
-          </td>
-          <td data-label="Kind" class="pn-cell-meta">{{ KIND[s.kind] ?? (s.kind || s.mime) }}</td>
-          <td data-label="Parser" class="pn-faint pn-cell-meta">{{ s.parser }}</td>
-          <td data-label="State" class="pn-cell-bare">
-            <PStatus :status="s.status" :label="s.status === 'failed' ? `Stopped: ${s.error || 'parse failed'}` : undefined" />
-          </td>
-          <td data-label="Read" :class="['r pn-cell-meta', { 'pn-cell-empty': !progressOf(s.sourceId) }]">
-            <span v-if="progressOf(s.sourceId)" class="read" :title="`${progressOf(s.sourceId)!.read.size} of ${progressOf(s.sourceId)!.pages} pages read in this browser`">
-              <span class="pn-num">{{ Math.round(progressOf(s.sourceId)!.share * 100) }}%</span>
-              <span class="meter" aria-hidden="true"><span :style="{ width: `${progressOf(s.sourceId)!.share * 100}%` }" /></span>
-            </span>
-          </td>
-          <td data-label="Added" class="r pn-faint pn-cell-meta">{{ formatWhen(s.createdAt) }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <PSkeleton v-else-if="!known" :lines="6" />
+    <PEmpty v-else-if="!sources.items.length && !uploading" title="No papers yet" icon="document">
+      A paper is parsed once into spans every answer can quote, so each claim points back to its words. Files stay on this machine.
+      <template #actions><PButton variant="primary" icon="upload" @click="uploading = true">Add your first paper</PButton></template>
+    </PEmpty>
+    <section v-else-if="sources.items.length" class="block" aria-labelledby="papers-h">
+      <h2 id="papers-h" class="pn-sr-only">Every paper</h2>
+      <PTally :items="tally" label="Papers by where you stand; pick one to show only those" />
+      <div class="under">
+        <p class="pn-faint kept">Reading is counted in this browser: a page counts once it stays in view for a few seconds.</p>
+        <input v-if="sources.items.length > 6" v-model="q" class="pn-input filter" type="search" placeholder="Find by title" aria-label="Find a paper by title" />
+      </div>
+      <PEmpty v-if="!rows.length" :title="q ? 'No paper has that in its title' : 'No papers here'">
+        <template v-if="q">Try fewer words, or clear the search.</template>
+        <template v-else>Pick another state in the tally, or show every paper.</template>
+        <template #actions>
+          <PButton v-if="q" size="sm" @click="q = ''">Clear the search</PButton>
+          <PButton v-else size="sm" :to="{ query: {} }">Show every paper</PButton>
+        </template>
+      </PEmpty>
+      <ul v-else class="list">
+        <SourceRow v-for="s in rows" :key="s.sourceId" :source="s" />
+      </ul>
+    </section>
   </PPage>
 </template>
 
 <style scoped>
-.up {
-  margin-bottom: var(--pn-space-5);
+.block + .block {
+  margin-top: var(--pn-rhythm);
+}
+
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pn-space-3);
+  margin: var(--pn-space-3) 0 var(--pn-space-2);
+}
+
+.kept {
+  margin: 0;
+  font-size: var(--pn-text-xs);
 }
 
 .filter {
-  max-width: 320px;
-  margin-bottom: var(--pn-space-3);
+  width: min(100%, 280px);
 }
 
-.t {
-  display: flex;
-  flex-direction: column;
-}
-
-.t a {
-  font-size: calc(var(--pn-text-md) * 1.04);
-  color: var(--pn-text);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.err {
-  font-size: var(--pn-text-xs);
-  color: var(--pn-danger);
-}
-
-.r {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.read {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pn-space-2);
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
-}
-
-.meter {
-  display: block;
-  width: 48px;
-  height: 2px;
-  background: var(--pn-border);
-}
-
-.meter > span {
-  display: block;
-  height: 100%;
-  background: var(--pn-text-muted);
-}
-
-@media (max-width: 600px) {
-  .r {
-    text-align: left;
-    white-space: normal;
-  }
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 </style>

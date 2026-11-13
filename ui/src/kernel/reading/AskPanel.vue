@@ -9,6 +9,8 @@ import { useSystemStore } from '../stores/system'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import PIcon from '../ui/PIcon.vue'
+import PProvenance from '../ui/PProvenance.vue'
+import PSkeleton from '../ui/PSkeleton.vue'
 import PSteer from '../ui/PSteer.vue'
 import { localityOf } from './answer'
 import ExchangeView from './ExchangeView.vue'
@@ -95,7 +97,7 @@ defineExpose({ focus: () => steer.value?.focus(), step })
 
 <template>
   <section class="ask" :aria-label="`Ask the ${noun()}`">
-    <p v-if="store.status === 'loading' || store.status === 'idle'" class="state pn-faint">Loading.</p>
+    <PSkeleton v-if="store.status === 'loading' || store.status === 'idle'" class="state" :lines="3" />
     <PEmpty v-else-if="store.status === 'unavailable'" class="state" title="Asking is not available yet">This server does not answer questions yet.</PEmpty>
     <PEmpty v-else-if="store.status === 'error'" class="state" title="Could not reach the reader" tone="bad">{{ store.error }}</PEmpty>
     <PEmpty v-else-if="!store.info?.available" class="state" title="No reader is set up" icon="chat">
@@ -105,9 +107,9 @@ defineExpose({ focus: () => steer.value?.focus(), step })
     </PEmpty>
 
     <template v-else>
-      <header class="top">
+      <header v-if="store.conversations.length || store.current" class="top">
         <select class="pn-input pick" aria-label="Conversation" :value="store.current?.conversation_id ?? ''" :disabled="asking" @change="pick">
-          <option value="">New conversation</option>
+          <option value="">{{ store.current ? 'Start a new conversation' : `New conversation · ${store.conversations.length} earlier` }}</option>
           <option v-for="c in store.conversations" :key="c.conversation_id" :value="c.conversation_id">
             {{ c.title || 'Untitled' }} · {{ c.exchange_count }}
           </option>
@@ -135,6 +137,10 @@ defineExpose({ focus: () => steer.value?.focus(), step })
       </div>
 
       <div v-if="!exchanges.length && !store.live" class="starts">
+        <div class="who">
+          <p class="who-says">Answers come back in pencil, signed by the machine that wrote them. You decide what to keep.</p>
+          <PProvenance who="Reader" :model="model" :where="where(null)" />
+        </div>
         <p class="pn-label">Start with</p>
         <button v-for="s in suggestions" :key="s" type="button" class="start" @click="ask(s)">
           <span>{{ s }}</span><PIcon name="right" :size="14" />
@@ -232,6 +238,25 @@ defineExpose({ focus: () => steer.value?.focus(), step })
 
 .starts .pn-label {
   padding-inline: var(--pn-space-1);
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+  margin-bottom: var(--pn-space-3);
+  padding: var(--pn-space-1) var(--pn-space-1) var(--pn-space-4);
+  border-bottom: 1px solid var(--pn-border);
+}
+
+.who-says {
+  margin: 0;
+  max-width: 40ch;
+  color: var(--pn-text);
+  font-size: var(--pn-text-md);
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
 }
 
 .start {

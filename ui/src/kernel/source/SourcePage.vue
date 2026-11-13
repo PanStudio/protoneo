@@ -7,7 +7,9 @@ import ReadingRoom from '../reading/ReadingRoom.vue'
 import { useSourceStore } from '../stores/source'
 import PPage from '../ui/PPage.vue'
 import PStatus from '../ui/PStatus.vue'
+import PWorking from '../ui/PWorking.vue'
 import { rememberedLayers, saveLayers, type SourceLayer, type SpanMark } from './layers'
+import { factsOf } from './sourcesList'
 
 const LAYER_KEY = 'protoneo.source.layers'
 
@@ -22,6 +24,8 @@ const marks = computed<SpanMark[]>(() =>
     return [{ id: `object:${spanId}`, spanId, layer: 'objects', shape: 'object' as const, color: 'var(--pn-accent)', tint: 'accent' as const, label: o.caption ? `${o.label}: ${o.caption}` : o.label }]
   }),
 )
+const facts = computed(() => (store.value.source ? factsOf(store.value.source) : []))
+const status = computed(() => store.value.source?.status)
 const layers = computed<SourceLayer[]>(() => objectsOn.value.map((l) => ({ ...l, count: marks.value.length })))
 
 function toggle(id: string): void {
@@ -34,15 +38,15 @@ function toggle(id: string): void {
   <PPage class="source-page" :crumbs="[{ label: 'Sources', to: '/sources' }]" flush wide compact>
     <template #title><h1 class="name pn-source-title">{{ store.source?.title ?? 'Source' }}</h1></template>
     <template #meta>
-      <PStatus
-        v-if="store.source"
-        :status="store.source.status"
-        :label="store.source.status === 'failed' ? `Stopped: ${store.source.error || 'parse failed'}` : undefined"
-      />
-      <span v-if="store.source" class="pn-num">{{ store.spans.length }} spans</span>
-      <span class="pn-faint id">{{ sourceId }}</span>
-      <RouterLink v-if="runId" class="from-run" :to="{ name: 'run', params: { runId } }" title="Notes can be sent to this run's panel">
-        from run <span class="pn-mono">{{ runId }}</span>
+      <span class="paper" :title="`Source ${sourceId}`">
+        <span class="pn-sign pn-sign--paper" aria-hidden="true" />
+        <span class="pn-sr-only">The paper, as given:</span>
+        <span v-for="f in facts" :key="f">{{ f }}</span>
+      </span>
+      <PWorking v-if="status && status !== 'ready' && status !== 'failed'" inline label="Parsing the paper" />
+      <PStatus v-else-if="status === 'failed'" status="failed" :label="`Could not parse: ${store.source?.error || 'the parser stopped without saying why'}`" />
+      <RouterLink v-if="runId" class="from-run" :to="{ name: 'run', params: { runId } }" title="Notes you send go to this run's panel">
+        <span class="pn-sign pn-sign--pencil" aria-hidden="true" />Opened from a run
       </RouterLink>
     </template>
     <ReadingRoom
@@ -75,15 +79,24 @@ function toggle(id: string): void {
   overflow-wrap: anywhere;
 }
 
-.id {
-  font-family: var(--pn-font-mono);
-  font-size: var(--pn-text-xs);
-  overflow-wrap: anywhere;
+.paper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pn-space-3);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.paper .pn-sign {
+  height: 12px;
+  margin-right: calc(-1 * var(--pn-space-1));
 }
 
 .from-run {
-  color: var(--pn-own-panel);
-  font-size: var(--pn-text-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pn-text-muted);
   text-decoration: none;
 }
 
@@ -106,10 +119,6 @@ function toggle(id: string): void {
     -webkit-box-orient: vertical;
     overflow: hidden;
     font-size: var(--pn-text-md);
-  }
-
-  .id {
-    display: none;
   }
 }
 </style>

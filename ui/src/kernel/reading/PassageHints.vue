@@ -1,27 +1,33 @@
 <script setup lang="ts">
 // What the passage view says with nothing in hand: how to take a passage up,
-// and the keys that act on one. The same keys are listed in full under "?".
+// and the three things the room does with one, each in its material (the
+// paper's own words, your note in ink, a machine's answer in pencil) with the
+// key that does it. The same keys are listed in full under "?".
 import { useSourceNoun } from '../record/verify'
-import PEmpty from '../ui/PEmpty.vue'
 
 const noun = useSourceNoun()
-const HINTS = [
-  { key: 'N', does: 'Write a note on it' },
-  { key: 'A', does: 'Ask about it' },
-  { key: 'D', does: 'Define a selected term' },
-  { key: '?', does: 'All reading keys' },
-] as const
 </script>
 
 <template>
   <div class="hints">
-    <PEmpty title="Nothing selected" icon="mark">Select words on the page, or pick a mark, a figure or a reference. The passage and what bears on it show here.</PEmpty>
-    <dl class="keys" :aria-label="`Keys for a passage of the ${noun()}`">
-      <div v-for="h in HINTS" :key="h.key" class="row">
-        <dt><kbd>{{ h.key }}</kbd></dt>
-        <dd>{{ h.does }}</dd>
-      </div>
-    </dl>
+    <p class="lead">Select words on the {{ noun() }}, or pick a mark, a figure or a reference.</p>
+    <ul class="ways" :aria-label="`What you can do with a passage of the ${noun()}`">
+      <li>
+        <span class="pn-sign pn-sign--paper" aria-hidden="true" />
+        <span class="say"><strong>The passage</strong> shows here in the {{ noun() }}'s own words, with what bears on it.</span>
+      </li>
+      <li>
+        <span class="pn-sign pn-sign--ink" aria-hidden="true" />
+        <span class="say"><strong>Write a note on it.</strong> Notes are yours and are never sent to a model.</span>
+        <kbd aria-label="Key N">N</kbd>
+      </li>
+      <li>
+        <span class="pn-sign pn-sign--pencil" aria-hidden="true" />
+        <span class="say"><strong>Ask about it.</strong> The answer comes from this {{ noun() }} only, in pencil, with every quote checked.</span>
+        <kbd aria-label="Key A">A</kbd>
+      </li>
+    </ul>
+    <p class="more"><kbd>D</kbd> defines a selected term <span aria-hidden="true">·</span> <kbd>?</kbd> lists every reading key</p>
   </div>
 </template>
 
@@ -29,42 +35,65 @@ const HINTS = [
 .hints {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-2);
-  padding: var(--pn-space-3) var(--pn-space-1);
+  gap: var(--pn-space-4);
+  padding: var(--pn-space-4) var(--pn-space-1);
 }
 
-.hints :deep(.pn-empty) {
-  padding-block: var(--pn-space-3);
+.lead {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--pn-text);
+  font-size: var(--pn-text-md);
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
 }
 
-.keys {
+.ways {
   display: flex;
   flex-direction: column;
   margin: 0;
+  padding: 0;
+  list-style: none;
   border-top: 1px solid var(--pn-border);
 }
 
-.row {
-  display: flex;
-  align-items: center;
+.ways li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: baseline;
   gap: var(--pn-space-3);
-  min-height: 36px;
+  padding: var(--pn-space-3) 0;
   border-bottom: 1px solid var(--pn-border);
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
+  line-height: 1.5;
 }
 
-dt {
-  flex: none;
-  width: 28px;
+.ways .pn-sign {
+  justify-self: center;
+  height: 12px;
+  transform: translateY(1px);
 }
 
-dd {
+.ways .pn-sign--paper {
+  width: 8px;
+}
+
+strong {
+  color: var(--pn-text);
+  font-weight: 600;
+}
+
+.more {
   margin: 0;
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
 }
 
 @media (pointer: coarse) {
-  .keys {
+  kbd,
+  .more {
     display: none;
   }
 }
