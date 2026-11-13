@@ -19,6 +19,8 @@ export interface ClientOptions {
   auth?: BearerSource
   /** Called for every 401 before the ApiError is thrown. */
   onUnauthorized?: (error: ApiError) => void
+  /** Called after every successful write, so what shows state can read it again. */
+  onMutated?: () => void
 }
 
 export type UploadForm = FormData | Record<string, string | Blob>
@@ -156,6 +158,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
       throw error
     }
     options.auth?.confirmed()
+    if (method !== 'GET') options.onMutated?.()
     return readBody(res)
   }
 

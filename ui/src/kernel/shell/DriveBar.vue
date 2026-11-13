@@ -24,7 +24,7 @@ const route = useRoute()
 
 const youOpen = ref(false)
 const machOpen = ref(false)
-let timer: ReturnType<typeof setInterval> | null = null
+let timer: ReturnType<typeof setTimeout> | null = null
 const load = (force = false) => void waiting.load(force)
 
 const count = computed(() => waiting.count)
@@ -51,11 +51,19 @@ watch(() => route.fullPath, () => {
   machOpen.value = false
   load()
 })
+// Reads every 30 s, every 5 s while machines are at work, so a run's finish
+// shows within a beat of it happening.
+const poll = () => {
+  timer = setTimeout(async () => {
+    if (document.visibilityState === 'visible') await waiting.load(true)
+    poll()
+  }, atWork.value.length ? 5000 : 30000)
+}
 onMounted(() => {
   load(true)
-  timer = setInterval(() => document.visibilityState === 'visible' && load(true), 30000)
+  poll()
 })
-onBeforeUnmount(() => timer && clearInterval(timer))
+onBeforeUnmount(() => timer && clearTimeout(timer))
 </script>
 
 <template>

@@ -124,6 +124,19 @@ describe('createApiClient', () => {
     expect(onUnauthorized.mock.calls[0]?.[0]).toBeInstanceOf(ApiError)
   })
 
+  it('reports a successful write through onMutated; reads and failed writes are not', async () => {
+    const { fetch } = fakeFetch([json({}), json({}), problem(409, { title: 'Busy', status: 409 })])
+    const onMutated = vi.fn()
+    const api = createApiClient({ fetch, onMutated })
+
+    await api.get('/api/v1/apps')
+    expect(onMutated).not.toHaveBeenCalled()
+    await api.post('/api/v1/runs/{id}/resume', { path: { id: 'r' } } as never)
+    expect(onMutated).toHaveBeenCalledTimes(1)
+    await api.post('/api/v1/runs/{id}/resume', { path: { id: 'r' } } as never).catch(() => undefined)
+    expect(onMutated).toHaveBeenCalledTimes(1)
+  })
+
   it('wraps network failures as ApiError with status 0', async () => {
     const fetch = vi.fn(async () => {
       throw new TypeError('Failed to fetch')

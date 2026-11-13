@@ -28,8 +28,10 @@ export const useQueueStore = defineStore('app-review-queue', () => {
       return cachedOverview.value
     }
     if (!force && overviewInFlight) return overviewInFlight
+    // Stamped when the read starts: a cached answer is never older than its age says.
+    const at = Date.now()
     const read = api.get(`${R}/queue/overview`).then((value) => {
-      cachedOverview = { at: Date.now(), value }
+      cachedOverview = { at, value }
       return value
     })
     overviewInFlight = read
@@ -49,11 +51,12 @@ export const useQueueStore = defineStore('app-review-queue', () => {
   async function papers(): Promise<PaperRow[]> {
     if (cachedPapers && Date.now() - cachedPapers.at < OVERVIEW_TTL_MS) return cachedPapers.value
     if (papersInFlight) return papersInFlight
+    const at = Date.now()
     const read = (async () => {
       const [next, records] = await Promise.all([overview(), jobs()])
       const views = await Promise.all(next.programs.map((p) => view(p.program.program_id)))
       const value = mergePapers(views.flatMap((v) => v.items), records)
-      cachedPapers = { at: Date.now(), value }
+      cachedPapers = { at, value }
       return value
     })()
     papersInFlight = read

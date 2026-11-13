@@ -52,5 +52,16 @@ export const useWaitingStore = defineStore('waiting', () => {
     return inflight
   }
 
-  return { items, count, status, load }
+  /** After a write: read again a beat later, past the apps' shared-read caches
+   * (1.5 s, stamped at read start), so the answer postdates the write. */
+  let nudged: ReturnType<typeof setTimeout> | null = null
+  function nudge(): void {
+    if (nudged) clearTimeout(nudged)
+    nudged = setTimeout(() => {
+      nudged = null
+      void load(true)
+    }, 1600)
+  }
+
+  return { items, count, status, load, nudge }
 })
