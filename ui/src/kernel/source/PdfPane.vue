@@ -262,6 +262,7 @@ onBeforeUnmount(() => {
     :class="{ compact, passage: highlight.size > 0, grounded }"
     :style="{ '--pn-gutter': `${compact ? 0 : GUTTER}px`, '--pn-mark-cell': `${cell}px` }"
     @scroll.passive="onScroll"
+    @wheel="zoom.wheel"
   >
     <p v-if="failure" class="note err" role="alert">Could not render the PDF: {{ failure }}</p>
     <p v-else-if="!sizes.length" class="note">Rendering pages.</p>

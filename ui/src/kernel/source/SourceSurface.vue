@@ -10,7 +10,7 @@ import PTabs from '../ui/PTabs.vue'
 import type { ObjectEntry, ReferenceEntry } from './adapters'
 import type { PassageSelection, SourceLayer, SpanMark } from './layers'
 import PdfPane, { type PdfPosition } from './PdfPane.vue'
-import { usePdfZoom } from './pdfZoom'
+import { usePdfZoom, type ZoomKey } from './pdfZoom'
 import SourceInspector from './SourceInspector.vue'
 import SourceNavigator from './SourceNavigator.vue'
 import SourceRail from './SourceRail.vue'
@@ -185,6 +185,7 @@ defineExpose({
   /** The document pane's width, for a wrapper sizing what sits beside the pages. */
   docWidth,
   page: (direction: 1 | -1) => pane.value?.page(direction),
+  zoomKey: (action: ZoomKey) => store.value.mode === 'pdf' && zoom.key(action),
   /** Puts a point of a page at the top edge at once, for returning to a saved place. */
   revealAt: (page: number, y: number) => pane.value?.revealAt(page, y, 'auto', 0),
 })
