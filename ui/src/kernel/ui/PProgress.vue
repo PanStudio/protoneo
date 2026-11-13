@@ -74,7 +74,8 @@ const pct = computed(() => (counted.value ? Math.min(100, Math.max(0, (props.don
 
 .track {
   position: relative;
-  height: 6px;
+  height: 4px;
+  border-radius: var(--pn-radius-pill);
   background: var(--pn-hatch-soft);
   overflow: hidden;
 }

@@ -5,6 +5,7 @@
 import '../run/run.css'
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { formatValue } from '../run/adapters'
+import { runWords } from '../run/display'
 import PEmpty from '../ui/PEmpty.vue'
 import PPage from '../ui/PPage.vue'
 import PScoreCell from '../ui/PScoreCell.vue'
@@ -75,7 +76,8 @@ const tokens = (runId: string) => {
     <div v-else class="ens">
       <ul v-if="flags.length" class="flags" aria-label="Flags">
         <li v-for="(f, i) in flags" :key="i" :data-tone="f.tone">
-          <b>{{ f.tone === 'bad' ? 'Failed panel' : f.tone === 'signal' ? 'Disagreement' : 'Note' }}</b> {{ f.text }}
+          <span v-if="f.tone === 'signal'" class="diamond" aria-hidden="true" />
+          <span><b>{{ f.tone === 'bad' ? 'Failed panel' : f.tone === 'signal' ? 'Disagreement' : 'Note' }}</b> {{ f.text }}</span>
         </li>
       </ul>
 
@@ -122,10 +124,8 @@ const tokens = (runId: string) => {
           <li v-for="(id, i) in runIds" :key="id" :class="{ off: failed.has(id) }">
             <span class="n pn-mono">P{{ i + 1 }}</span>
             <RouterLink :to="{ name: 'run', params: { runId: id } }" class="pn-mono">{{ id }}</RouterLink>
-            <PStatus
-              :status="s.runs[id]?.status"
-              :label="s.runs[id]?.status === 'failed' ? `Stopped: ${s.runs[id]?.error || 'panel failed'}` : undefined"
-            />
+            <PStatus :status="s.runs[id]?.status" :label="runWords(s.runs[id]?.status, s.runs[id]?.error, s.runs[id]?.stopReason).label" />
+            <span v-if="runWords(s.runs[id]?.status, s.runs[id]?.error).detail" class="pn-faint pn-mono">{{ runWords(s.runs[id]?.status, s.runs[id]?.error).detail }}</span>
             <span v-if="tokens(id)" class="pn-faint pn-mono pn-num">{{ tokens(id) }} tokens</span>
           </li>
         </ol>
@@ -150,30 +150,51 @@ const tokens = (runId: string) => {
   gap: 8px;
 }
 
+/* A flag is a card; disagreement carries the crux edge and diamond, with its words in ink. */
 .flags li {
-  padding: 10px 14px;
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px 10px calc(14px + 3px);
   border: 1px solid var(--pn-border);
-  border-left-width: var(--pn-rule-own);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
   color: var(--pn-text);
   font-size: var(--pn-text-sm);
+  overflow: hidden;
 }
 
-.flags li[data-tone='signal'] {
-  border-left-color: var(--pn-signal);
-  background: var(--pn-signal-soft);
+.flags li::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--pn-border-strong);
 }
 
-.flags li[data-tone='signal'] b {
-  color: var(--pn-signal);
+.flags li[data-tone='signal']::before {
+  background: var(--pn-signal);
 }
 
 .flags li[data-tone='bad'] {
-  border-left-color: var(--pn-danger);
   background: var(--pn-danger-soft);
 }
 
-.flags li[data-tone='bad'] b {
-  color: var(--pn-danger);
+.flags li[data-tone='bad']::before {
+  background: var(--pn-danger);
+}
+
+.flags b {
+  font-weight: 600;
+}
+
+.diamond {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  rotate: 45deg;
+  background: var(--pn-signal);
 }
 
 .note {
@@ -210,9 +231,19 @@ tr.split .crit {
   padding-left: 12px;
 }
 
+/* Low agreement is marked by the diamond; the number stays in ink. */
 .low {
-  color: var(--pn-signal);
   font-weight: 600;
+}
+
+.low::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  rotate: 45deg;
+  background: var(--pn-signal);
 }
 
 .fail {
@@ -223,6 +254,7 @@ tr.split .crit {
   min-height: 26px;
   padding: 0 4px;
   border: 1px dashed var(--pn-danger);
+  border-radius: var(--pn-radius-sm);
   color: var(--pn-danger);
   font-size: var(--pn-text-xs);
 }
@@ -240,7 +272,7 @@ tr.split .crit {
   gap: 6px 14px;
   padding: 8px 0;
   border-bottom: 1px solid var(--pn-border);
-  font-size: 13px;
+  font-size: var(--pn-text-xs);
 }
 
 .runs li.off .n {

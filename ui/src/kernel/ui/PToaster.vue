@@ -56,6 +56,8 @@ function act(t: Toast): void {
   border: 0;
   border-radius: var(--pn-radius-md);
   box-shadow: var(--pn-shadow-float);
+  /* Clips the owner rule to the rounded corner. */
+  overflow: hidden;
   font-size: var(--pn-text-sm);
 }
 
@@ -67,10 +69,6 @@ function act(t: Toast): void {
 
 .tone-ok .icon {
   color: var(--pn-ok);
-}
-
-.tone-bad {
-  border-color: var(--pn-danger);
 }
 
 .tone-bad .icon {
