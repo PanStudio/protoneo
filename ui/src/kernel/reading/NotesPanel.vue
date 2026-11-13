@@ -99,7 +99,7 @@ function excerpt(quote: string): string {
   <section ref="root" class="notes" aria-label="Your notes">
     <header class="top">
       <p class="lede"><PIcon name="lock" :size="14" /><span><b>Private to you.</b> {{ runId ? 'A note reaches the run only when you send it.' : 'Notes are never sent to a model.' }}</span></p>
-      <span class="count">{{ notes.length === 1 ? '1 note' : `${notes.length} notes` }}<template v-if="notes.length > 1">, in reading order</template></span>
+      <span class="count">{{ notes.length === 1 ? '1 note' : `${notes.length} notes` }}<span v-if="notes.length > 1" class="order">, in reading order</span></span>
       <PButton v-if="store.notes.length" size="sm" variant="ghost" icon="export" title="Save your notes as a Markdown file" @click="exportNotes">Export</PButton>
       <PButton v-if="!composing && store.status === 'ready'" size="sm" icon="plus" @click="composing = true">New note</PButton>
     </header>
@@ -155,8 +155,16 @@ function excerpt(quote: string): string {
 
 <style scoped>
 .notes {
+  container: notes / inline-size;
   display: flex;
   flex-direction: column;
+}
+
+/* A phone keeps the count and both actions on one line. */
+@container notes (max-width: 380px) {
+  .order {
+    display: none;
+  }
 }
 
 .top {
