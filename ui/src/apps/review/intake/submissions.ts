@@ -29,6 +29,8 @@ const CHECKS: Record<string, string> = {
   anonymity: 'Anonymity',
   references: 'References',
   sections: 'Required sections',
+  ai_writing: 'AI writing',
+  consistency: 'Number consistency',
 }
 
 export function checkLabel(check: string): string {

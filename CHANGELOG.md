@@ -7,6 +7,7 @@
 - Clean builds produce wheels and source distributions with built-in apps, prompts, migrations, and static assets. Installation checks exercise both artifacts outside the checkout, plus uv tool installation and removal.
 - Centralized server configuration and data paths, transactional migrations, data-root locking, and interrupted report handling improve local operation.
 - Added the ProtoNeo SVG mark and matching favicon and touch icons.
+- Intake compliance adds two integrity checks. `ai_writing` scores AI-written or AI-edited prose 0–100 with a confidence: an AI-use statement in the paper decides it and is quoted, while style evidence alone stays at or below 70 and never reaches high confidence. `consistency` flags a count stated with two values and an abstract number found nowhere else. The panel confirms both as leads and does not score prose style. Stored results from before these checks are rerun.
 
 ### Picking up development
 

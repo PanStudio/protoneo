@@ -1108,6 +1108,22 @@
             "title": "Check",
             "type": "string"
           },
+          "confidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
           "detail": {
             "title": "Detail",
             "type": "string"
@@ -1124,6 +1140,17 @@
             "default": 0,
             "title": "Omitted",
             "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           },
           "status": {
             "enum": [
@@ -1644,6 +1671,11 @@
             },
             "title": "Source Ids",
             "type": "array"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
           },
           "words": {
             "title": "Words",

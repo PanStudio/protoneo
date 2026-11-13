@@ -158,8 +158,13 @@ def venue_rules(venue: dict[str, Any]) -> str:
 _SHOWN_FINDINGS = 5
 
 
+_LEADS = frozenset({"consistency", "ai_writing"})
+"""Checks whose warnings the panel sees in full: leads to weigh, not settled facts."""
+
+
 def compliance_rules(compliance: dict[str, Any]) -> str:
-    """The intake compliance result, so the panel takes page counts and anonymity as given."""
+    """The intake compliance result, so the panel takes page counts and anonymity as given
+    and confirms the integrity leads against the source."""
     lines = [
         "\n\n# Intake compliance",
         "Deterministic checks ran on the submission before this review. The chair receives "
@@ -167,9 +172,12 @@ def compliance_rules(compliance: dict[str, Any]) -> str:
         "anonymity or re-audit the reference list, and do not raise or lower a criterion "
         "because of them.",
     ]
+    names = set()
     for check in compliance.get("checks") or []:
-        lines.append(f"- {check.get('check')}: {check.get('status')}. {check.get('detail')}")
-        if check.get("status") != "fail":
+        name = check.get("check")
+        names.add(name)
+        lines.append(f"- {name}: {check.get('status')}. {check.get('detail')}")
+        if check.get("status") != "fail" and not (name in _LEADS and check.get("status") == "warn"):
             continue
         findings = check.get("findings") or []
         for f in findings[:_SHOWN_FINDINGS]:
@@ -179,6 +187,22 @@ def compliance_rules(compliance: dict[str, Any]) -> str:
         more = len(findings) - _SHOWN_FINDINGS + int(check.get("omitted") or 0)
         if more > 0:
             lines.append(f"  - and {more} more")
+    if "consistency" in names:
+        lines.append(
+            "The consistency check lists numbers the paper states differently in different "
+            "places. Each is a lead: read both spans. When they report the same quantity with "
+            "different values, raise a weakness that cites both; when they are different "
+            "quantities, ignore the lead."
+        )
+    if "ai_writing" in names:
+        lines.append(
+            "The ai_writing check estimates whether AI wrote or edited the prose. Judge the "
+            "work, not who or what wrote its sentences: do not lower a criterion for prose that "
+            "reads as machine-written, and do not cite this score as evidence about the "
+            "science. What AI use can harm is the record, so check what an AI-use statement "
+            "covers: a number, result or citation the paper cannot trace to its own "
+            "experiments or sources is a weakness whoever wrote it."
+        )
     return "\n".join(lines)
 
 

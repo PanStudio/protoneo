@@ -44,6 +44,11 @@ const passed = computed(() => props.result.checks.filter((c) => c.status === 'pa
         <div class="row">
           <h3>{{ checkLabel(c.check) }}</h3>
           <PBadge :tone="STATUS[c.status]?.tone ?? 'neutral'">{{ STATUS[c.status]?.label ?? c.status }}</PBadge>
+          <p v-if="c.score != null" class="score" :title="`Likelihood ${c.score} of 100, ${c.confidence ?? 'unknown'} confidence`">
+            <span class="meter" aria-hidden="true"><span :style="{ width: `${c.score}%` }" /></span>
+            <span class="num">{{ c.score }}<span class="pn-faint">/100</span></span>
+            <span v-if="c.confidence" class="pn-faint">{{ c.confidence }} confidence</span>
+          </p>
         </div>
         <div class="body">
           <p class="detail">{{ c.detail }}</p>
@@ -105,6 +110,37 @@ const passed = computed(() => props.result.checks.filter((c) => c.status === 'pa
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+}
+
+.score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--pn-text-xs);
+}
+
+.meter {
+  width: 64px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pn-border);
+  overflow: hidden;
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  background: var(--pn-text-faint);
+}
+
+.is-warn .meter > span {
+  background: var(--pn-warn);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
 }
 
 h3 {

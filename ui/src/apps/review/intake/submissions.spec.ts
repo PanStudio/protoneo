@@ -5,7 +5,7 @@ import { intakeRail, readingProgress } from './progress'
 const view = (statuses: string[], compliance: boolean): SubmissionView => ({
   submission: { submission_id: 's', program_id: 'p', title: 't', source_ids: statuses.map((_, i) => `src${i}`), created_at: '' },
   sources: statuses.map((status, i) => ({ source_id: `src${i}`, title: `f${i}`, mime: 'text/plain', status })),
-  compliance: compliance ? { program_id: 'p', source_ids: [], pages: null, words: 0, checks: [] } : null,
+  compliance: compliance ? { program_id: 'p', source_ids: [], pages: null, words: 0, checks: [], version: 2 } : null,
 })
 
 describe('intakeState', () => {

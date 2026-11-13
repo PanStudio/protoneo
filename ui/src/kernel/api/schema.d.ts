@@ -2282,6 +2282,8 @@ export interface components {
         CheckResult: {
             /** Check */
             check: string;
+            /** Confidence */
+            confidence?: ("low" | "medium" | "high") | null;
             /** Detail */
             detail: string;
             /**
@@ -2294,6 +2296,8 @@ export interface components {
              * @default 0
              */
             omitted: number;
+            /** Score */
+            score?: number | null;
             /**
              * Status
              * @enum {string}
@@ -2493,6 +2497,11 @@ export interface components {
             program_id: string;
             /** Source Ids */
             source_ids: string[];
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
             /** Words */
             words: number;
         };

@@ -20,11 +20,13 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from apps.review.intake import integrity
 from apps.review.intake.metadata import PaperMetadata, extract_metadata
 from apps.review.programs.models import VenueProfile
 from protoneo.sdk import Span
 
 __all__ = [
+    "CHECKS_VERSION",
     "FLAGS",
     "WORDS_PER_PAGE",
     "CheckResult",
@@ -32,6 +34,9 @@ __all__ = [
     "Finding",
     "check_compliance",
 ]
+
+CHECKS_VERSION = 2
+"""Bumped when a check is added or changes, so a stored result older than it is rerun."""
 
 WORDS_PER_PAGE = 800
 """Words on a two-column conference page with figures, for sources without pages."""
@@ -45,6 +50,7 @@ FLAGS = {
 """The cohort flag each failed check raises."""
 
 CheckStatus = Literal["pass", "warn", "fail", "not_applicable"]
+Confidence = Literal["low", "medium", "high"]
 
 _REQUIRED_SECTIONS = {
     "abstract": re.compile(r"\babstract\b", re.I),
@@ -110,6 +116,9 @@ class CheckResult(_Model):
     findings: list[Finding] = []
     omitted: int = 0
     """Findings past the per-check cap, counted so nothing is dropped silently."""
+    score: int | None = None
+    """A 0-100 likelihood, for a check that estimates rather than decides (``ai_writing``)."""
+    confidence: Confidence | None = None
 
     @property
     def flag(self) -> str | None:
@@ -123,6 +132,8 @@ class ComplianceResult(_Model):
     """Pages that count toward the limit, from page locators; None without a paged source."""
     words: int
     checks: list[CheckResult]
+    version: int = 1
+    """``CHECKS_VERSION`` when the checks ran; rows stored before versioning read as 1."""
 
     @property
     def flags(self) -> list[str]:
@@ -148,11 +159,13 @@ def check_compliance(
         _anonymity(venue, metas),
         _references(venue, metas),
         _sections(main),
+        _ai_writing(main),
+        _consistency(main),
     ]
     return ComplianceResult(
         program_id=program_id, source_ids=[sid for sid, _ in sources],
         pages=_counted_pages(main, venue)[0] if paged else None, words=main.words,
-        checks=checks,
+        checks=checks, version=CHECKS_VERSION,
     )  # fmt: skip
 
 
@@ -340,3 +353,45 @@ def _sections(meta: PaperMetadata) -> CheckResult:
         else "abstract, introduction, conclusion and references present"
     )
     return _result("sections", detail, found, bool(missing))
+
+
+# Integrity
+
+
+def _locate(span: Span, literal: str) -> re.Match[str] | None:
+    """``literal`` in the span's raw text, where the parser may have spaced its digits."""
+    pattern = r"\s*".join(re.escape(ch) for ch in literal.replace(" ", ""))
+    return re.search(pattern, span.text)
+
+
+def _ai_writing(meta: PaperMetadata) -> CheckResult:
+    found = integrity.ai_writing(meta)
+    findings = []
+    for d in found.disclosures:
+        if d.denies:
+            note = "statement limiting or denying AI use"
+        else:
+            note = f"AI-use statement covering {', '.join(d.scopes) or 'an unspecified use'}"
+        findings.append(_finding(d.span, note, d.match))
+    for span, hits in found.style_spans:
+        shown = ", ".join(f"'{h}'" for h in dict.fromkeys(hits))
+        findings.append(_finding(span, f"style markers: {shown}", _locate(span, hits[0])))
+    result = _result("ai_writing", found.detail, findings, False, warn=found.warn)
+    return result.model_copy(update={"score": found.score, "confidence": found.confidence})
+
+
+def _consistency(meta: PaperMetadata) -> CheckResult:
+    found = integrity.consistency(meta)
+    findings = []
+    for mismatch in found.drift:
+        for span, m in zip(mismatch.spans, mismatch.matches, strict=True):
+            findings.append(_finding(span, mismatch.note, _locate(span, m.group(1))))
+    for span, m in found.orphans:
+        note = f"abstract states {m.group(0)}, which appears nowhere else in the paper"
+        findings.append(_finding(span, note, _locate(span, m.group(1))))
+    detail = (
+        f"{found.count} number(s) stated differently in different places, to confirm "
+        "against the source" if found.count
+        else "no count stated with two values, and every abstract number recurs in the paper"
+    )  # fmt: skip
+    return _result("consistency", detail, findings, False, warn=bool(found.count))

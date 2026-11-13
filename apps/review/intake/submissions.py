@@ -13,7 +13,7 @@ import json
 import uuid
 from typing import Any
 
-from apps.review.intake.compliance import ComplianceResult, check_compliance
+from apps.review.intake.compliance import CHECKS_VERSION, ComplianceResult, check_compliance
 from apps.review.programs import Program, Submission
 from apps.review.programs.store import ProgramStore
 from protoneo.sdk import Conflict, KernelContext, NotFound, ValidationFailed, now_iso
@@ -110,13 +110,14 @@ async def create_submission(
 
 
 async def ensure_compliance(ctx: KernelContext, submission: Submission) -> ComplianceResult:
-    """The stored compliance result, running the checks first if they never ran.
+    """The stored compliance result, running the checks first if they never ran or ran
+    before the current ``CHECKS_VERSION``.
 
     Raises ``Conflict`` while a source is still parsing or failed to parse.
     """
     store = SubmissionStore(ctx)
     stored = await store.compliance(submission.submission_id)
-    if stored is not None:
+    if stored is not None and stored.version >= CHECKS_VERSION:
         return stored
     program = await ProgramStore(ctx).get(submission.program_id)
     result = await compute_compliance(ctx, program, submission.source_ids)
