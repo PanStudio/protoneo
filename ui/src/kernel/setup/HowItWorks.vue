@@ -1,0 +1,225 @@
+<script setup lang="ts">
+// How the work is shared, for someone who has never run ProtoNeo: the three
+// materials drawn with the real parts (a paper's words, a machine's slip in
+// pencil, the same slip once you keep it), then where the seats run, counted
+// from the lineup in use. The human drives; this says so before anything runs.
+import { computed } from 'vue'
+import type { Lineup } from '../settings/adapters'
+import PIcon from '../ui/PIcon.vue'
+import PProvenance from '../ui/PProvenance.vue'
+
+const props = defineProps<{ lineup: Lineup | null }>()
+
+const roles = computed(() => props.lineup?.roles ?? [])
+const local = computed(() => roles.value.filter((r) => r.locality !== 'cloud'))
+const cloud = computed(() => roles.value.filter((r) => r.locality === 'cloud'))
+const sample = computed(() => local.value[0] ?? cloud.value[0] ?? null)
+const seats = (n: number) => (n === 1 ? '1 seat' : `${n} seats`)
+</script>
+
+<template>
+  <section class="how" aria-labelledby="how-h">
+    <h2 id="how-h" class="pn-eyebrow">How the work is shared</h2>
+    <ol class="three">
+      <li class="m">
+        <figure class="spec paper-spec" aria-hidden="true">
+          <blockquote class="pn-paper quote">The broker accepts a message before it is stored.</blockquote>
+        </figure>
+        <h3><span class="pn-sign pn-sign--paper" aria-hidden="true" />Paper is what you bring</h3>
+        <p>Your documents, as given. Each is cut once into spans on this machine, so every answer can quote its exact words.</p>
+      </li>
+      <li class="m">
+        <figure class="spec" aria-hidden="true">
+          <div class="pn-pencil slip">
+            <PProvenance who="Reader" :model="sample?.modelKey ?? null" :where="sample ? (sample.locality === 'cloud' ? 'cloud' : 'local') : null" />
+            <span class="line">It stores first only with acks set to all.</span>
+          </div>
+        </figure>
+        <h3><span class="pn-sign pn-sign--pencil" aria-hidden="true" />Pencil is the machines</h3>
+        <p>Seats read, draft and argue. Their work is hatched and signed: who wrote it, on which model, and where it ran. It is never final.</p>
+      </li>
+      <li class="m">
+        <figure class="spec" aria-hidden="true">
+          <div class="pn-pencil is-inked slip">
+            <span class="kept"><span class="pn-sign pn-sign--ink" />Kept by you</span>
+            <span class="line">It stores first only with acks set to all.</span>
+          </div>
+        </figure>
+        <h3><span class="pn-sign pn-sign--ink" aria-hidden="true" />Ink is you</h3>
+        <p>You decide what to keep, what to send, and when a piece of work is done. Pencil turns to ink only when you take it.</p>
+      </li>
+    </ol>
+
+    <div v-if="roles.length" class="where">
+      <p class="say">Where the seats run</p>
+      <ul class="sites">
+        <li :class="{ none: !local.length }"><PIcon name="server" :size="14" /><b>This machine</b> {{ seats(local.length) }}</li>
+        <li :class="{ none: !cloud.length }"><PIcon name="cloud" :size="14" /><b>Cloud</b> {{ seats(cloud.length) }}</li>
+      </ul>
+      <p class="pn-faint why">
+        <template v-if="cloud.length">A cloud seat sends what it reads to its provider. Everything else stays here.</template>
+        <template v-else>Nothing you add leaves this machine.</template>
+        <RouterLink to="/settings/models">Change the seats</RouterLink>
+      </p>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-5);
+}
+
+.three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto auto auto;
+  gap: var(--pn-space-2) var(--pn-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+
+.spec {
+  display: flex;
+  align-items: stretch;
+  min-height: 92px;
+  margin: 0 0 var(--pn-space-2);
+}
+
+.quote {
+  flex: 1;
+  margin: 0;
+  padding: var(--pn-space-4) var(--pn-space-4) var(--pn-space-4) var(--pn-space-5);
+  border-left: 2px solid var(--pn-own-source);
+  font-size: var(--pn-text-md);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.slip {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--pn-space-2);
+  min-width: 0;
+  padding-block: var(--pn-space-3);
+  padding-right: var(--pn-space-3);
+  font-size: var(--pn-text-sm);
+}
+
+.slip :deep(.pn-prov) {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.line {
+  color: var(--pn-text);
+  line-height: 1.4;
+}
+
+.kept {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pn-ink);
+  font-size: var(--pn-text-xs);
+  font-weight: 600;
+}
+
+h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  margin: 0;
+  font-size: var(--pn-text-md);
+  font-weight: 600;
+}
+
+h3 .pn-sign--paper {
+  height: 12px;
+}
+
+.m p {
+  margin: 0;
+  max-width: 40ch;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
+  line-height: 1.5;
+}
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--pn-space-2) var(--pn-space-5);
+  padding-top: var(--pn-space-4);
+  border-top: 1px solid var(--pn-border);
+  font-size: var(--pn-text-sm);
+}
+
+.say {
+  margin: 0;
+  color: var(--pn-text);
+  font-weight: 600;
+}
+
+.sites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pn-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--pn-text-muted);
+}
+
+.sites li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sites b {
+  color: var(--pn-text);
+  font-weight: 500;
+}
+
+.sites .none {
+  color: var(--pn-text-faint);
+}
+
+.why {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.why a {
+  margin-left: var(--pn-space-2);
+}
+
+@container shell-main (max-width: 760px) {
+  .three {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--pn-space-2);
+  }
+
+  .m + .m {
+    margin-top: var(--pn-space-4);
+  }
+
+  .spec {
+    min-height: 0;
+  }
+}
+</style>

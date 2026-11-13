@@ -18,6 +18,7 @@ import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import PStepHead from '../ui/PStepHead.vue'
 import { guideFor, STEP_GUIDE } from './guide'
+import HowItWorks from './HowItWorks.vue'
 import { deriveSetupSteps, markSetupVisited, readCompletedSteps, writeCompletedSteps, type SetupStep, type SetupStepId } from './setup'
 
 const { apps } = useKernelServices()
@@ -113,8 +114,8 @@ onMounted(() => {
   <PPage title="Set up ProtoNeo" class="setup">
     <template #meta><span><span class="pn-num">{{ doneCount }} of {{ steps.length }}</span> steps done</span></template>
     <template #lede>
-      Four steps from a fresh install to your first run. The machines check what they can and say so; the rest is yours.
-      Set up already? Open any step below, or <RouterLink to="/">go home</RouterLink>.
+      Four steps from a fresh install to your first run. Machines do the reading and drafting; you decide what counts.
+      They check what they can here and say so. Set up already? Open any step below, or <RouterLink to="/">go home</RouterLink>.
     </template>
     <template #actions>
       <PButton v-if="!gatewayLead" icon="refresh" :loading="checking" @click="reload">Check again</PButton>
@@ -152,6 +153,8 @@ onMounted(() => {
           <p>The machines answer, the seats are filled, and work has started. Settings keeps the details.</p>
           <template #primary><PButton variant="primary" to="/">Open home</PButton></template>
         </PDecision>
+
+        <HowItWorks :lineup="system.lineup" />
 
         <ol class="pn-steps" aria-label="Setup steps">
           <li v-for="s in steps" :key="s.id" :class="['pn-step', `is-${s.state}`, { folded: s.state === 'done' && !opened.has(s.id) }]">
