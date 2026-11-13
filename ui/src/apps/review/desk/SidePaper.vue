@@ -1,46 +1,69 @@
 <script setup lang="ts">
-// The paper beside your review, and the notes you made while reading it a tab
-// away. A note's passage opens in the paper, and a citation always brings the
-// paper back. On a narrow screen the side covers the form until you go back.
+// The paper beside your review or the report: the paper, any supplementary
+// files, and the notes you made while reading it, each a tab away. A note's
+// passage opens in the paper, and a citation always brings its source back.
+// On a narrow screen the side covers the page until you go back.
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useNotesStore } from '../../../kernel/reading/notes'
 import { spanPlace } from '../../../kernel/reading/room'
 import RoomTabs, { type RoomGroup } from '../../../kernel/reading/RoomTabs.vue'
+import type { Anchor } from '../../../kernel/source/adapters'
 import SourceViewer from '../../../kernel/source/SourceViewer.vue'
 import { useSourceStore } from '../../../kernel/stores/source'
 
-type Side = 'paper' | 'notes'
+const NOTES = 'notes'
 
-const props = defineProps<{ sourceId: string; open: boolean; runId?: string | null }>()
+const props = withDefaults(defineProps<{ sourceIds: readonly string[]; open: boolean; runId?: string | null; anchors?: readonly Anchor[]; back?: string }>(), {
+  runId: null,
+  anchors: () => [],
+  back: 'Back to the form',
+})
 const emit = defineEmits<{ close: []; note: [] }>()
 const focus = defineModel<string | null>('focus', { required: true })
-// The notes arrive on first use, so the form's own load stays as it was.
+// The notes arrive on first use, so the page's own load stays as it was.
 const NotesPanel = defineAsyncComponent(() => import('../../../kernel/reading/NotesPanel.vue'))
 
-const side = ref<Side>('paper')
+// The tab on show is a source's id or the notes; the viewer keeps the last source.
+const paper = computed(() => props.sourceIds[0] ?? '')
+const side = ref(paper.value)
+const shown = ref(paper.value)
 const active = ref<string | null>(null)
 const composing = ref(false)
 const body = ref<HTMLElement | null>(null)
-const notes = computed(() => useNotesStore(props.sourceId))
-const source = computed(() => useSourceStore(props.sourceId))
+// Notes are made in the reading room, on the paper itself.
+const notes = computed(() => useNotesStore(paper.value))
+const source = computed(() => useSourceStore(paper.value))
 const order = computed(() => new Map(source.value.spans.map((s, i) => [s.spanId, i])))
 const spanById = computed(() => new Map(source.value.spans.map((s) => [s.spanId, s])))
 const placeOf = (id: string) => spanPlace(spanById.value.get(id))
 
 const groups = computed<RoomGroup[]>(() => [
-  { id: 'source', label: 'Paper', sign: 'paper', tabs: [{ id: 'paper', label: 'Paper' }] },
-  { id: 'yours', label: 'Notes', sign: 'ink', tabs: [{ id: 'notes', label: 'Your notes', count: notes.value.notes.length || null }] },
+  {
+    id: 'source',
+    label: 'Paper',
+    sign: 'paper',
+    tabs: props.sourceIds.map((id, i) => ({ id, label: i === 0 ? 'Paper' : props.sourceIds.length > 2 ? `Supplement ${i}` : 'Supplement' })),
+  },
+  { id: 'yours', label: 'Notes', sign: 'ink', tabs: [{ id: NOTES, label: 'Your notes', count: notes.value.notes.length || null }] },
 ])
 
-// Each side keeps its own place: back on the paper you are where you left it.
-const kept: Record<Side, number> = { paper: 0, notes: 0 }
-async function show(next: Side): Promise<void> {
+// Span ids are "<source_id>:<seq>"; the prefix names the source.
+function sourceOf(spanId: string): string {
+  const prefix = spanId.includes(':') ? spanId.slice(0, spanId.lastIndexOf(':')) : ''
+  return props.sourceIds.includes(prefix) ? prefix : paper.value
+}
+const shownAnchors = computed(() => props.anchors.filter((a) => sourceOf(a.span_id) === shown.value))
+
+// Each tab keeps its own place: back on the paper you are where you left it.
+const kept = new Map<string, number>()
+async function show(next: string): Promise<void> {
   if (next === side.value) return
   const pane = body.value
-  if (pane) kept[side.value] = pane.scrollTop
+  if (pane) kept.set(side.value, pane.scrollTop)
   side.value = next
+  if (next !== NOTES) shown.value = next
   await nextTick()
-  if (pane) pane.scrollTop = kept[next]
+  if (pane) pane.scrollTop = kept.get(next) ?? 0
 }
 
 function toPassage(spanId: string): void {
@@ -49,28 +72,46 @@ function toPassage(spanId: string): void {
 }
 
 const viewer = ref<InstanceType<typeof SourceViewer> | null>(null)
-/** Brings the paper forward on a span, the one it already shows included. */
+/** Brings a span's source forward on it, the span already in focus included. */
 async function cite(spanId: string): Promise<void> {
   if (focus.value !== spanId) return void (focus.value = spanId)
-  await show('paper')
+  await show(sourceOf(spanId))
   await viewer.value?.reveal(spanId)
 }
 defineExpose({ cite })
 
-watch(focus, (id) => id && void show('paper'))
-watch(() => props.sourceId, (id) => id && void notes.value.load(), { immediate: true })
+watch(focus, (id) => id && void show(sourceOf(id)))
+// A hidden side has nowhere to scroll: once it covers the page and the paper has
+// refitted its width, find the focus again.
+watch(
+  () => props.open,
+  async (open) => {
+    if (!open || !focus.value || side.value === NOTES) return
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    await viewer.value?.reveal(focus.value)
+  },
+)
+watch(
+  paper,
+  (id) => {
+    side.value = shown.value = id
+    kept.clear()
+    if (id) void notes.value.load()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <div :class="['side-paper', { open }]">
     <header class="head">
-      <button type="button" class="back" @click="emit('close')">Back to the form</button>
-      <RoomTabs :model-value="side" :groups="groups" @update:model-value="show($event as Side)" />
+      <button type="button" class="back" @click="emit('close')">{{ back }}</button>
+      <RoomTabs :model-value="side" :groups="groups" @update:model-value="show($event)" />
     </header>
     <div ref="body" class="body">
-      <SourceViewer v-show="side === 'paper'" ref="viewer" :source-id="sourceId" :focus-span-id="focus" :rail="false" @span-click="focus = $event" />
+      <SourceViewer v-show="side !== NOTES" ref="viewer" :source-id="shown" :anchors="shownAnchors" :focus-span-id="focus" :rail="false" @span-click="focus = $event" />
       <NotesPanel
-        v-if="side === 'notes'"
+        v-if="side === NOTES"
         class="notes"
         v-model:composing="composing"
         v-model:active="active"
