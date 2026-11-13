@@ -58,21 +58,16 @@ function openSpan(spanId: string): void {
           :title="c.title"
           :state="folded ? 'accepted' : 'idle'"
           :statuses="quotes(c.criterion_id).map((q) => q.status)"
+          :quotes-open="!folded"
           :lines="folded ? 2 : 0"
           dense
         >
           <template #aside><a :href="`#criterion-${c.criterion_id}`" class="jump">See the criterion</a></template>
           <p v-if="c.description" class="pn-prose reading">{{ c.description }}</p>
-          <ul v-if="!folded && quotes(c.criterion_id).length" class="quotes">
-            <li v-for="(q, i) in quotes(c.criterion_id)" :key="i">
-              <PCite v-if="q.span_id" :quote="q.quote" :status="q.status" :span="spanLabel(q.span_id)" @open="openSpan(q.span_id)" />
-              <POwn v-else by="source" inline>{{ q.quote }}</POwn>
-            </li>
-          </ul>
           <template v-if="!quotes(c.criterion_id).length" #note>
             <p class="none">The import found no quote in the form for this criterion. Check its description and scale yourself.</p>
           </template>
-          <template v-if="folded && quotes(c.criterion_id).length" #quotes>
+          <template v-if="quotes(c.criterion_id).length" #quotes>
             <ul class="quotes">
               <li v-for="(q, i) in quotes(c.criterion_id)" :key="i">
                 <PCite v-if="q.span_id" :quote="q.quote" :status="q.status" :span="spanLabel(q.span_id)" @open="openSpan(q.span_id)" />

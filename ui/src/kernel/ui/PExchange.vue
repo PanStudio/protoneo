@@ -24,6 +24,8 @@ const props = withDefaults(
     title?: string | null
     /** Quote-check statuses of its citations; the `quotes` slot lists them. */
     statuses?: readonly (string | null | undefined)[] | null
+    /** Show the quotes under the grounding line instead of folding them. */
+    quotesOpen?: boolean
     confidence?: number | null
     level?: ConfidenceLevel | null
     confidenceLabel?: string
@@ -123,7 +125,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
     <footer v-if="statuses || sure || $slots.actions" class="foot">
       <div v-if="statuses || sure" class="evidence">
-        <PGrounding v-if="statuses" :statuses="statuses"><slot v-if="$slots.quotes" name="quotes" /></PGrounding>
+        <PGrounding v-if="statuses" :statuses="statuses" :open="quotesOpen"><slot v-if="$slots.quotes" name="quotes" /></PGrounding>
         <PConfidence v-if="sure" :value="confidence" :level="level" :label="confidenceLabel" />
       </div>
       <div v-if="$slots.actions" class="acts" role="group" :aria-label="`Your action on this ${kind.toLowerCase()}`"><slot name="actions" /></div>

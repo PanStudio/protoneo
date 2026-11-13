@@ -4,7 +4,7 @@
 // A clean check stays quiet; a quote that does not match is always counted aloud.
 // The quote check is mechanical: it says the words are there, not that the
 // reading is right.
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { citationSummary, useSourceNoun } from '../record/verify'
 import VerifyMark from '../record/VerifyMark.vue'
 import PIcon from './PIcon.vue'
@@ -13,7 +13,7 @@ const props = withDefaults(
   defineProps<{
     /** Quote-check status per citation (`verified`, `unverified`, …). */
     statuses: readonly (string | null | undefined)[]
-    /** Start with the quotes shown. */
+    /** Show the quotes; the reader can still fold them. */
     open?: boolean
   }>(),
   { open: false },
@@ -26,6 +26,10 @@ const worst = computed(() => {
   return order.find((s) => props.statuses.includes(s)) ?? (props.statuses.length ? 'uncited' : null)
 })
 const shown = ref(props.open)
+watch(
+  () => props.open,
+  (v) => (shown.value = v),
+)
 const id = useId()
 </script>
 
