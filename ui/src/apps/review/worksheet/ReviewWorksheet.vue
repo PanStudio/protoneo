@@ -49,9 +49,11 @@ const byId = computed(() => new Map(props.run.ledger.map((e) => [e.eventId, e]))
 const sheet = ws.sheet
 const reportDone = computed(() => props.job.reports.some((r) => r.roleReport && ['completed', 'partial', 'edited'].includes(r.status)))
 
+const sidePaper = ref<InstanceType<typeof SidePaper> | null>(null)
 function openCitation(c: LedgerCitation, from?: HTMLElement | null): void {
   if (!c.spanId) return
-  focusSpan.value = c.spanId
+  if (sidePaper.value) void sidePaper.value.cite(c.spanId)
+  else focusSpan.value = c.spanId
   // On a phone the paper covers the form, so there is nothing to connect it to.
   origin.value = window.matchMedia('(max-width: 960px)').matches ? null : (from ?? null)
   paperOpen.value = true
@@ -199,7 +201,7 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
         </div>
       </template>
       <template #right>
-        <SidePaper v-if="sourceId" v-model:focus="focusSpan" :source-id="sourceId" :open="paperOpen" :run-id="job.runId" @close="paperOpen = false" @note="origin = null" />
+        <SidePaper v-if="sourceId" ref="sidePaper" v-model:focus="focusSpan" :source-id="sourceId" :open="paperOpen" :run-id="job.runId" @close="paperOpen = false" @note="origin = null" />
       </template>
     </PaperSplit>
     <PConnector :container="container" :from="origin" :to-selector="focusSpan ? `.focused[data-span-id='${focusSpan}']` : null" />
