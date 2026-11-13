@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PField from '../../kernel/ui/PField.vue'
+import PIcon from '../../kernel/ui/PIcon.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import { useWriteStore } from './store'
 
@@ -60,10 +61,10 @@ onMounted(() => void open())
       </PEmpty>
       <div v-else class="entries">
         <button v-for="folder in current?.directories" :key="folder.path" type="button" class="entry" @click="open(folder.path)">
-          <span class="symbol" aria-hidden="true">▸</span><span>{{ folder.name }}</span><small>Folder</small>
+          <PIcon class="symbol" name="right" :size="14" /><span>{{ folder.name }}</span><small>Folder</small>
         </button>
         <button v-for="file in current?.files" :key="file.path" type="button" :class="['entry', { selected: chosen === file.name }]" @click="pick(file.name)">
-          <span class="symbol" aria-hidden="true">•</span><span>{{ file.name }}</span><small>{{ chosen === file.name ? 'Selected' : 'Text file' }}</small>
+          <PIcon class="symbol" name="document" :size="14" /><span>{{ file.name }}</span><small>{{ chosen === file.name ? 'Selected' : 'Text file' }}</small>
         </button>
       </div>
     </div>
@@ -74,16 +75,17 @@ onMounted(() => void open())
 .picker { display: flex; flex-direction: column; gap: 16px; }
 .path-row { display: flex; gap: 8px; }
 .path-row input { flex: 1; min-width: 0; font-family: var(--pn-font-mono); font-size: var(--pn-text-sm); }
-.browser { border: 1px solid var(--pn-border); background: var(--pn-surface); min-height: 210px; }
-.browser-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--pn-border); background: var(--pn-surface-muted); }
+.browser { overflow: hidden; border: 1px solid var(--pn-border); border-radius: var(--pn-radius-md); background: var(--pn-surface); min-height: 210px; }
+.browser-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--pn-border); background: var(--pn-bg); }
 .browser-head strong { font: 500 var(--pn-text-sm) var(--pn-font-mono); overflow-wrap: anywhere; }
 .pad { padding: 16px; }
 .entries { max-height: 310px; overflow: auto; }
-.entry { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; width: 100%; align-items: center; gap: 8px; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--pn-border); background: transparent; color: var(--pn-text); text-align: left; cursor: pointer; font: inherit; }
+.entry { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; width: 100%; align-items: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 0; border-bottom: 1px solid var(--pn-border); background: transparent; color: var(--pn-text); text-align: left; cursor: pointer; font: inherit; }
 .entry:hover { background: var(--pn-surface-muted); }
 .entry.selected { background: var(--pn-surface-muted); box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you); font-weight: 500; }
-.entry span:nth-child(2) { overflow-wrap: anywhere; }
+.entry span { overflow-wrap: anywhere; }
 .entry small { color: var(--pn-text-faint); font-size: var(--pn-text-xs); }
-.symbol { color: var(--pn-accent); }
+.symbol { color: var(--pn-text-faint); }
+.entry:last-child { border-bottom: 0; }
 @media (max-width: 500px) { .path-row { flex-wrap: wrap; } .path-row input { flex-basis: 100%; } }
 </style>

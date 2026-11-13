@@ -98,10 +98,11 @@ onBeforeUnmount(stop)
 </script>
 
 <template>
-  <article class="sub">
+  <article :class="['sub', 'pn-card', { in: sub.loggedIn }]">
     <div class="head">
+      <span class="lamp" aria-hidden="true" />
       <b>{{ sub.name }}</b>
-      <PBadge :tone="sub.loggedIn ? 'ok' : 'neutral'">{{ sub.loggedIn ? 'Signed in' : 'Signed out' }}</PBadge>
+      <span class="state">{{ sub.loggedIn ? 'Signed in' : 'Signed out' }}</span>
       <PBadge tone="warn">Cloud</PBadge>
       <span class="grow" />
       <template v-if="sub.loginCommand" />
@@ -142,21 +143,45 @@ onBeforeUnmount(stop)
 .sub {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--pn-border);
+  gap: 6px;
+  padding: var(--pn-space-4);
   font-size: var(--pn-text-sm);
 }
 
 .head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--pn-space-3);
   flex-wrap: wrap;
+  min-height: var(--pn-control-height-sm);
+}
+
+.lamp {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pn-border-strong);
+}
+
+.in .lamp {
+  background: var(--pn-ok);
+  box-shadow: 0 0 0 4px var(--pn-ok-soft);
 }
 
 .head b {
   font-size: var(--pn-text-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.state {
+  color: var(--pn-text-muted);
+}
+
+.sub > p {
+  padding-left: calc(9px + var(--pn-space-3));
+  line-height: 1.5;
 }
 
 .grow {
@@ -167,7 +192,9 @@ onBeforeUnmount(stop)
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
+  margin-top: var(--pn-space-2);
+  padding: var(--pn-space-3) var(--pn-space-4);
+  border-radius: var(--pn-radius);
   background: var(--pn-surface-muted);
 }
 

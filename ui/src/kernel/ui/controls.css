@@ -83,6 +83,52 @@
     accent-color: var(--pn-text);
   }
 
+  /* A checkbox drawn as a switch, for a setting that takes effect at once. */
+  input.pn-switch {
+    appearance: none;
+    flex: none;
+    position: relative;
+    width: 34px;
+    height: 20px;
+    margin: 0;
+    border-radius: var(--pn-radius-pill);
+    background: var(--pn-border-strong);
+    cursor: pointer;
+    transition: background var(--pn-dur-1) var(--pn-ease);
+  }
+
+  input.pn-switch::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--pn-surface-raised);
+    box-shadow: var(--pn-shadow-control);
+    transition: transform var(--pn-dur-1) var(--pn-ease);
+  }
+
+  input.pn-switch:checked {
+    background: var(--pn-text);
+  }
+
+  input.pn-switch:checked::before {
+    transform: translateX(14px);
+    background: var(--pn-bg);
+  }
+
+  input.pn-switch:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  input.pn-switch:focus-visible {
+    outline: var(--pn-focus-ring);
+    outline-offset: var(--pn-focus-ring-offset);
+  }
+
   .pn-choice {
     display: flex;
     gap: var(--pn-space-2);

@@ -30,50 +30,41 @@ async function refreshCache(): Promise<void> {
 
 <template>
   <section class="storage" aria-labelledby="storage-h">
-    <div class="pn-section-rule">
-      <h2 id="storage-h">Storage and access</h2>
-      <p class="pn-muted sub">All state stays on this machine unless a lineup routes a turn to an external model provider.</p>
+    <div class="pn-section-head">
+      <div>
+        <h2 id="storage-h">Storage and access</h2>
+        <p>All state stays on this machine unless a lineup routes a turn to an external model provider.</p>
+      </div>
     </div>
 
-    <table class="pn-table pn-table--stack">
-      <thead>
-        <tr>
-          <th scope="col">Item</th>
-          <th scope="col">Value</th>
-          <th scope="col">Detail</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td data-label="Item"><b>Data directory</b></td>
-          <td data-label="Value" class="pn-mono">$PROTONEO_HOME</td>
-          <td data-label="Detail" class="pn-muted">Holds settings, lineup profiles, the startup token, the SQLite database and content-addressed artifacts.</td>
-        </tr>
-        <tr>
-          <td data-label="Item"><b>Database and artifacts</b></td>
-          <td data-label="Value" class="pn-mono">SQLite (WAL)</td>
-          <td data-label="Detail" class="pn-muted">Sources, runs, append-only ledgers, captured cassettes and exported reports are persisted locally.</td>
-        </tr>
-        <tr>
-          <td data-label="Item"><b>Model discovery cache</b></td>
-          <td data-label="Value" class="pn-mono pn-num">{{ system.catalog.length }} models ({{ cachedProviders }} {{ cachedProviders === 1 ? 'source' : 'sources' }})</td>
-          <td data-label="Detail" class="cache-cell">
-            <span class="pn-muted">Cached in <code class="pn-mono">settings.json</code>; updated on demand when you probe endpoints.</span>
-            <PButton size="sm" :loading="system.discovering" @click="refreshCache">Refresh cache</PButton>
-          </td>
-        </tr>
-        <tr>
-          <td data-label="Item"><b>Network boundary</b></td>
-          <td data-label="Value" class="pn-mono">Loopback + token</td>
-          <td data-label="Detail" class="pn-muted">Binds to <code class="pn-mono">127.0.0.1</code> unless started with <code class="pn-mono">--allow-remote</code>. Every request requires the startup token or session cookie; secrets remain masked.</td>
-        </tr>
-        <tr v-if="system.health?.version">
-          <td data-label="Item"><b>Engine version</b></td>
-          <td data-label="Value" class="pn-mono">{{ system.health.version }}</td>
-          <td data-label="Detail" class="pn-muted">Running kernel build on this server.</td>
-        </tr>
-      </tbody>
-    </table>
+    <dl class="facts">
+      <div class="fact pn-card">
+        <dt>Data directory</dt>
+        <dd class="pn-mono value">$PROTONEO_HOME</dd>
+        <dd class="detail">Holds settings, lineup profiles, the startup token, the SQLite database and content-addressed artifacts.</dd>
+      </div>
+      <div class="fact pn-card">
+        <dt>Database and artifacts</dt>
+        <dd class="pn-mono value">SQLite (WAL)</dd>
+        <dd class="detail">Sources, runs, append-only ledgers, captured cassettes and exported reports are persisted locally.</dd>
+      </div>
+      <div class="fact pn-card">
+        <dt>Model discovery cache</dt>
+        <dd class="pn-mono pn-num value">{{ system.catalog.length }} models ({{ cachedProviders }} {{ cachedProviders === 1 ? 'source' : 'sources' }})</dd>
+        <dd class="detail">Cached in <code class="pn-mono">settings.json</code>; updated on demand when you probe endpoints.</dd>
+        <dd class="act"><PButton size="sm" icon="refresh" :loading="system.discovering" @click="refreshCache">Refresh cache</PButton></dd>
+      </div>
+      <div class="fact pn-card">
+        <dt>Network boundary</dt>
+        <dd class="pn-mono value">Loopback + token</dd>
+        <dd class="detail">Binds to <code class="pn-mono">127.0.0.1</code> unless started with <code class="pn-mono">--allow-remote</code>. Every request requires the startup token or session cookie; secrets remain masked.</dd>
+      </div>
+      <div v-if="system.health?.version" class="fact pn-card">
+        <dt>Engine version</dt>
+        <dd class="pn-mono value">{{ system.health.version }}</dd>
+        <dd class="detail">Running kernel build on this server.</dd>
+      </div>
+    </dl>
   </section>
 </template>
 
@@ -84,20 +75,47 @@ async function refreshCache(): Promise<void> {
   gap: var(--pn-space-4);
 }
 
-h2 {
-  font-size: var(--pn-text-lg);
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--pn-space-3);
+  margin: 0;
 }
 
-.sub {
-  margin-top: var(--pn-space-1);
-  font-size: var(--pn-text-sm);
-}
-
-.cache-cell {
+.fact {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--pn-space-2);
+  flex-direction: column;
+  gap: var(--pn-space-1);
+  padding: var(--pn-space-4);
+}
+
+dt {
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
+  font-weight: 550;
+  font-stretch: 92%;
+}
+
+dd {
+  margin: 0;
+}
+
+.storage .fact .value {
+  font-size: var(--pn-text-sm);
+  font-weight: 500;
+  color: var(--pn-text);
+}
+
+.detail {
+  flex: 1;
+  color: var(--pn-text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.act {
+  margin-top: var(--pn-space-2);
+  padding-top: var(--pn-space-2);
+  border-top: 1px solid var(--pn-border);
 }
 </style>

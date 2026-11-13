@@ -10,6 +10,7 @@ import { useToastsStore } from '../stores/toasts'
 import PBadge from '../ui/PBadge.vue'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
+import PIcon from '../ui/PIcon.vue'
 
 const settings = useSettingsStore()
 const system = useSystemStore()
@@ -63,45 +64,36 @@ async function discover(): Promise<void> {
 
 <template>
   <section class="eps" aria-labelledby="eps-h">
-    <div class="pn-section-rule">
-      <h2 id="eps-h">Endpoints</h2>
-      <p class="pn-muted sub">Local and LAN model servers probed during model discovery.</p>
+    <div class="pn-section-head">
+      <div>
+        <h2 id="eps-h">Endpoints</h2>
+        <p>Local and LAN model servers probed during model discovery.</p>
+      </div>
+      <span class="pn-faint pn-num count">{{ system.catalog.length }} models in catalog</span>
+      <PButton size="sm" icon="refresh" :loading="system.discovering" @click="discover">Discover models</PButton>
     </div>
 
-    <PEmpty v-if="!all.length" title="No model servers configured">
+    <PEmpty v-if="!all.length" title="No model servers configured" icon="server">
       Add an OpenAI-compatible or Ollama server on this machine or the local network to discover its models.
     </PEmpty>
-    <table v-else class="pn-table pn-table--stack">
-      <thead>
-        <tr>
-          <th scope="col">Server</th>
-          <th scope="col">Address</th>
-          <th scope="col">Protocol</th>
-          <th scope="col">Location</th>
-          <th scope="col">Probed</th>
-          <th scope="col" class="r"><span class="pn-sr-only">Remove</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="e in all" :key="e.id">
-          <td data-label="Server"><b>{{ e.display_name }}</b></td>
-          <td data-label="Address" class="pn-mono addr">{{ e.url }}</td>
-          <td data-label="Protocol">{{ e.type === 'ollama' ? 'Ollama' : 'OpenAI-compatible' }}</td>
-          <td data-label="Location"><PBadge>{{ e.location === 'localhost' ? 'This machine' : 'LAN' }}</PBadge></td>
-          <td data-label="Probed">
-            <label class="pn-check">
-              <input type="checkbox" :checked="e.enabled" @change="toggle(e)" />
-              <span>{{ e.enabled ? 'Enabled' : 'Paused' }}</span>
-            </label>
-          </td>
-          <td class="r">
-            <PButton size="sm" variant="ghost" icon="close" :label="`Remove ${e.display_name}`" @click="remove(e)" />
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <ul v-else class="servers">
+      <li v-for="e in all" :key="e.id" :class="['server', 'pn-card', { off: !e.enabled }]">
+        <span class="tile" aria-hidden="true"><PIcon name="server" :size="18" /></span>
+        <div class="who">
+          <b>{{ e.display_name }}</b>
+          <span class="pn-mono addr">{{ e.url }}</span>
+        </div>
+        <span class="kind">{{ e.type === 'ollama' ? 'Ollama' : 'OpenAI-compatible' }}</span>
+        <PBadge>{{ e.location === 'localhost' ? 'This machine' : 'LAN' }}</PBadge>
+        <label class="probe">
+          <input class="pn-switch" type="checkbox" :checked="e.enabled" @change="toggle(e)" />
+          <span>{{ e.enabled ? 'Enabled' : 'Paused' }}</span>
+        </label>
+        <PButton size="sm" variant="ghost" icon="close" :label="`Remove ${e.display_name}`" @click="remove(e)" />
+      </li>
+    </ul>
 
-    <form v-if="adding" class="add" @submit.prevent="add">
+    <form v-if="adding" class="add pn-card" @submit.prevent="add">
       <label class="f"><span>Name</span><input v-model="draft.display_name" class="pn-input" required placeholder="Research server" /></label>
       <label class="f wide"><span>Address</span><input v-model="draft.url" class="pn-input pn-mono" required type="url" placeholder="http://server:1234/v1" /></label>
       <label class="f"><span>Protocol</span>
@@ -117,8 +109,6 @@ async function discover(): Promise<void> {
     </form>
     <div v-else class="acts">
       <PButton variant="primary" icon="plus" @click="adding = true">Connect a server</PButton>
-      <PButton icon="refresh" :loading="system.discovering" @click="discover">Discover models</PButton>
-      <span class="pn-faint pn-num">{{ system.catalog.length }} models in catalog</span>
     </div>
     <p v-if="error" class="err" role="alert">{{ error }}</p>
   </section>
@@ -131,21 +121,74 @@ async function discover(): Promise<void> {
   gap: var(--pn-space-4);
 }
 
-h2 {
-  font-size: var(--pn-text-lg);
+.count {
+  font-size: var(--pn-text-xs);
 }
 
-.sub {
-  margin-top: var(--pn-space-1);
+.servers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.server {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-3) var(--pn-space-4);
+  padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-3) var(--pn-space-4);
   font-size: var(--pn-text-sm);
 }
 
+.tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface-muted);
+  color: var(--pn-text-muted);
+}
+
+.server.off .tile,
+.server.off .who b {
+  color: var(--pn-text-faint);
+}
+
+.who {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.who b {
+  font-size: var(--pn-text-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
 .addr {
+  color: var(--pn-text-muted);
   overflow-wrap: anywhere;
 }
 
-.r {
-  text-align: right;
+.kind {
+  color: var(--pn-text-muted);
+}
+
+.probe {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  min-width: 104px;
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .add {
@@ -153,8 +196,6 @@ h2 {
   grid-template-columns: 1fr 2fr 1fr 1fr;
   gap: var(--pn-space-3);
   padding: var(--pn-space-4);
-  border: 1px solid var(--pn-border);
-  background: var(--pn-surface-muted);
 }
 
 .f {
@@ -181,10 +222,6 @@ h2 {
 @media (max-width: 700px) {
   .add {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .r {
-    text-align: left;
   }
 }
 </style>

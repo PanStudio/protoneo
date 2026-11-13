@@ -76,10 +76,10 @@ async function start(): Promise<void> {
 
 <template>
   <PPage title="New decision" :crumbs="[{ label: 'Decisions', to: '/decision' }]">
-    <div class="launch">
-      <div class="steps">
-        <section class="step">
-          <h2><span class="n">1</span>Decision record</h2>
+    <div class="pn-flow">
+      <div class="pn-steps">
+        <section class="pn-step">
+          <h2><span class="pn-step-n">1</span>Decision record</h2>
           <SourceUpload :multiple="false" @ready="uploaded" />
           <div v-if="sources.items.length" class="library">
             <div class="lib-head">
@@ -93,13 +93,13 @@ async function start(): Promise<void> {
             </label>
           </div>
         </section>
-        <section class="step">
-          <h2><span class="n">2</span>Options</h2>
-          <p class="pn-faint note">List every option the record considers, including the one it chose. Use the record's own names in the labels.</p>
+        <section class="pn-step">
+          <h2><span class="pn-step-n">2</span>Options</h2>
+          <p>List every option the record considers, including the one it chose. Use the record's own names in the labels.</p>
           <OptionsEditor v-model="options" :disabled="launching" />
         </section>
-        <section class="step">
-          <h2><span class="n">3</span>Program</h2>
+        <section class="pn-step">
+          <h2><span class="pn-step-n">3</span>Program</h2>
           <label v-for="p in store.programs" :key="p.programId" :class="['pn-choice', { 'is-selected': programId === p.programId }]">
             <input v-model="programId" type="radio" name="program" :value="p.programId" />
             <span class="col">
@@ -110,8 +110,7 @@ async function start(): Promise<void> {
           </label>
         </section>
       </div>
-      <aside class="summary">
-        <POwn by="you" label="Yours · decision setup" class="card">
+      <POwn by="you" label="Your choices" class="pn-slip">
           <label class="f">
             <span>Title</span>
             <input v-model="title" class="pn-input" :placeholder="chosen?.title ?? 'The record title'" />
@@ -134,56 +133,16 @@ async function start(): Promise<void> {
           <PButton variant="primary" size="lg" icon="play" :disabled="!canLaunch" :loading="launching" @click="start">
             Start decision
           </PButton>
-        </POwn>
-      </aside>
+      </POwn>
     </div>
   </PPage>
 </template>
 
 <style scoped>
-.launch {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 40px;
-  align-items: start;
-}
-
-.steps {
-  display: flex;
-  flex-direction: column;
-  gap: 36px;
-  min-width: 0;
-}
-
-.step {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--pn-text-lg);
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--pn-border-strong);
-}
-
-.n {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  background: var(--pn-text);
-  color: var(--pn-on-strong);
-  font: 600 var(--pn-text-xs) var(--pn-font-mono);
-}
-
 .library {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .lib-head {
@@ -204,64 +163,38 @@ h2 {
   align-items: baseline;
 }
 
+/* A source's own title is the paper's words. */
 .src-t {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: var(--pn-font-source);
+  font-size: var(--pn-text-md);
+}
+
+.src .pn-faint {
+  font-size: var(--pn-text-xs);
 }
 
 .col {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  font-size: var(--pn-text-sm);
 }
 
-.note {
-  font-size: 13px;
-  margin: 0;
-}
-
-.summary {
-  position: sticky;
-  top: 16px;
-}
-
-.card {
-  padding: var(--pn-space-4) var(--pn-space-4) var(--pn-space-4) calc(var(--pn-rule-own) + var(--pn-space-3));
-  border: 1px solid var(--pn-border);
-  background: var(--pn-surface);
-}
-
-.card :deep(.body) {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+.col b {
+  font-size: var(--pn-text-md);
 }
 
 .f {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
-}
-
-dl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 12px;
-  margin: 0;
-  font-size: 13px;
-}
-
-dt {
-  color: var(--pn-text-muted);
-}
-
-dd {
-  margin: 0;
-  overflow-wrap: anywhere;
+  font-size: var(--pn-text-sm);
+  font-weight: 500;
 }
 
 .pn-mono {
@@ -270,7 +203,7 @@ dd {
 
 .fail {
   color: var(--pn-danger);
-  font-size: 13px;
+  font-size: var(--pn-text-sm);
 }
 
 .fail p,
@@ -280,15 +213,5 @@ dd {
 
 .fail ul {
   padding-left: 1.2em;
-}
-
-@media (max-width: 1000px) {
-  .launch {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .summary {
-    position: static;
-  }
 }
 </style>

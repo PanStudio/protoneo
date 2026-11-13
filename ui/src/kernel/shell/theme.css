@@ -422,6 +422,139 @@
     text-decoration: none;
   }
 
+  /* A setup flow: steps down a numbered spine, your choices alongside on a slip. */
+  .pn-flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 372px;
+    gap: var(--pn-space-7);
+    align-items: start;
+    padding-top: var(--pn-space-3);
+  }
+
+  .pn-steps {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .pn-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--pn-space-3);
+    padding: 0 0 var(--pn-space-7) 52px;
+  }
+
+  .pn-step::before {
+    content: '';
+    position: absolute;
+    top: 38px;
+    bottom: 6px;
+    left: 15.5px;
+    width: 1px;
+    background: var(--pn-border);
+  }
+
+  .pn-step:last-child {
+    padding-bottom: 0;
+  }
+
+  .pn-step:last-child::before {
+    display: none;
+  }
+
+  .pn-step > h2 {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    font-size: var(--pn-text-lg);
+  }
+
+  .pn-step > h2 + p {
+    margin-top: calc(-1 * var(--pn-space-2));
+    max-width: 68ch;
+    color: var(--pn-text-muted);
+    font-size: var(--pn-text-sm);
+  }
+
+  .pn-step-n {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--pn-text);
+    border-radius: 50%;
+    background: var(--pn-bg);
+    color: var(--pn-text);
+    font: 500 13px var(--pn-font-mono);
+  }
+
+  .pn-slip {
+    position: sticky;
+    top: var(--pn-space-5);
+    padding: var(--pn-space-5) var(--pn-space-5) var(--pn-space-5) calc(var(--pn-space-5) + var(--pn-rule-own));
+    border-radius: var(--pn-radius-md);
+    background: var(--pn-surface);
+    box-shadow: var(--pn-shadow-sheet);
+    overflow: hidden;
+  }
+
+  .pn-slip > .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pn-space-3);
+  }
+
+  .pn-slip dl {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    margin: 0;
+    font-size: var(--pn-text-sm);
+  }
+
+  .pn-slip dt,
+  .pn-slip dd {
+    margin: 0;
+    padding: var(--pn-space-2) 0;
+    border-top: 1px solid var(--pn-border);
+    overflow-wrap: anywhere;
+  }
+
+  .pn-slip dt {
+    color: var(--pn-text-faint);
+    font-stretch: 92%;
+  }
+
+  @media (max-width: 1000px) {
+    .pn-flow {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pn-slip {
+      position: static;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .pn-step {
+      padding-left: 0;
+    }
+
+    .pn-step::before {
+      display: none;
+    }
+
+    .pn-step-n {
+      position: static;
+      width: 28px;
+      height: 28px;
+      margin-right: 10px;
+    }
+  }
+
   /* A seat's name: its series color is the marker, the name stays in ink. */
   .pn-who {
     display: inline-flex;

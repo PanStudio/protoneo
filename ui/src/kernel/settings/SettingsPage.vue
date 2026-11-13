@@ -182,7 +182,11 @@ onMounted(() => {
 .subs {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-3);
+  gap: var(--pn-space-2);
+}
+
+.subs > .pn-section-head {
+  margin-bottom: var(--pn-space-2);
 }
 
 .api-note {

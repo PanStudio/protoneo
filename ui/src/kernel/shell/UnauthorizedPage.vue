@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import PButton from '../ui/PButton.vue'
+import PIcon from '../ui/PIcon.vue'
 
 const route = useRoute()
 // Only same-app paths are followed, so the query cannot redirect elsewhere.
@@ -13,7 +14,8 @@ const retryPath = computed(() => {
 
 <template>
   <main class="unauthorized">
-    <header class="pn-section-rule">
+    <span class="tile" aria-hidden="true"><PIcon name="lock" :size="18" /></span>
+    <header>
       <p class="pn-label">Access required</p>
       <h1>Session token missing or expired</h1>
     </header>
@@ -36,13 +38,25 @@ const retryPath = computed(() => {
 .unauthorized {
   max-width: 640px;
   margin: 10vh auto 0;
-  padding: var(--pn-space-6);
-  background: var(--pn-surface);
-  border: 1px solid var(--pn-border);
-  border-top: 1px solid var(--pn-border-strong);
+  padding: var(--pn-space-7);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-bg);
+  box-shadow: var(--pn-shadow-sheet);
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-4);
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+  box-shadow: var(--pn-shadow-control);
+  color: var(--pn-text-muted);
 }
 
 h1 {

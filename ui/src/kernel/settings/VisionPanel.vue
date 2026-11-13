@@ -13,7 +13,7 @@ const route = computed(() => active.value?.roles.find((r) => r.role === 'vision'
 </script>
 
 <template>
-  <div class="vision">
+  <div class="vision pn-card">
     <p v-if="route" class="pn-prose">
       Uploaded documents have their figures and equations described by <code class="pn-mono">{{ modelName(route) }}</code>
       (<code class="pn-mono">{{ route }}</code>), the <b>vision</b> role of the <code class="pn-mono">{{ active?.name }}</code> lineup.
@@ -37,6 +37,13 @@ const route = computed(() => active.value?.roles.find((r) => r.role === 'vision'
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-3);
+  padding: var(--pn-space-4) var(--pn-space-5);
+}
+
+.vision .pn-prose {
+  max-width: var(--pn-read-measure);
+  font-size: var(--pn-text-md);
+  line-height: 1.6;
 }
 
 .sample {

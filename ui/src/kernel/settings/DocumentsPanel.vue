@@ -26,41 +26,47 @@ async function togglePdf(key: 'do_ocr' | 'do_formula_enrichment', checked: boole
 <template>
   <div class="docs">
     <section class="block" aria-labelledby="parse-h">
-      <div class="pn-section-rule">
-        <h2 id="parse-h">Document parsing</h2>
-        <p class="pn-muted sub">Docling segments PDF, Markdown, text and LaTeX inputs into citable spans locally on this machine.</p>
+      <div class="pn-section-head">
+        <div>
+          <h2 id="parse-h">Document parsing</h2>
+          <p>Docling segments PDF, Markdown, text and LaTeX inputs into citable spans locally on this machine.</p>
+        </div>
       </div>
-      <label class="pn-check opt">
+      <label class="opt pn-card">
+        <span class="col">
+          <b>Run optical character recognition on scanned PDFs</b>
+          <span class="detail">Extracts text from rasterized pages when a PDF carries no embedded text layer.</span>
+        </span>
         <input
+          class="pn-switch"
           type="checkbox"
           :checked="pdf.do_ocr"
           :disabled="settings.saving"
           @change="togglePdf('do_ocr', ($event.target as HTMLInputElement).checked)"
         />
-        <span class="col">
-          <b>Run optical character recognition on scanned PDFs</b>
-          <span class="pn-muted detail">Extracts text from rasterized pages when a PDF carries no embedded text layer.</span>
-        </span>
       </label>
-      <label class="pn-check opt">
+      <label class="opt pn-card">
+        <span class="col">
+          <b>Enrich mathematical formulas during parsing</b>
+          <span class="detail">Decodes inline and display equations into structured text spans; adds parse time per page.</span>
+        </span>
         <input
+          class="pn-switch"
           type="checkbox"
           :checked="pdf.do_formula_enrichment"
           :disabled="settings.saving"
           @change="togglePdf('do_formula_enrichment', ($event.target as HTMLInputElement).checked)"
         />
-        <span class="col">
-          <b>Enrich mathematical formulas during parsing</b>
-          <span class="pn-muted detail">Decodes inline and display equations into structured text spans; adds parse time per page.</span>
-        </span>
       </label>
       <p v-if="error" class="err" role="alert">{{ error }}</p>
     </section>
 
     <section class="block" aria-labelledby="vision-h">
-      <div class="pn-section-rule">
-        <h2 id="vision-h">Figure and equation description</h2>
-        <p class="pn-muted sub">Describes visual crops before spans commit so seats can quote and verify them.</p>
+      <div class="pn-section-head">
+        <div>
+          <h2 id="vision-h">Figure and equation description</h2>
+          <p>Describes visual crops before spans commit so seats can quote and verify them.</p>
+        </div>
       </div>
       <VisionPanel />
     </section>
@@ -77,30 +83,36 @@ async function togglePdf(key: 'do_ocr' | 'do_formula_enrichment', checked: boole
 .block {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-3);
+  gap: var(--pn-space-2);
 }
 
-h2 {
-  font-size: var(--pn-text-lg);
-}
-
-.sub {
-  margin-top: var(--pn-space-1);
-  font-size: var(--pn-text-sm);
+.block > .pn-section-head {
+  margin-bottom: var(--pn-space-2);
 }
 
 .opt {
-  padding: var(--pn-space-3) 0;
-  border-bottom: 1px solid var(--pn-border);
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-5);
+  padding: var(--pn-space-4);
+  cursor: pointer;
 }
 
 .col {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+}
+
+.col b {
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .detail {
+  color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
 }
 

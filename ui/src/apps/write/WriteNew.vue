@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import PBadge from '../../kernel/ui/PBadge.vue'
 import PButton from '../../kernel/ui/PButton.vue'
 import PField from '../../kernel/ui/PField.vue'
 import POwn from '../../kernel/ui/POwn.vue'
@@ -36,122 +35,61 @@ async function create(): Promise<void> {
 
 <template>
   <PPage title="Start a Write session" :crumbs="[{ label: 'Write', to: '/write' }]">
-    <div class="new-grid">
-      <section class="main">
-        <div class="step pn-section-rule">
-          <span class="number">1</span>
-          <div>
-            <h2>Select the manuscript</h2>
-            <p>Choose the workspace folder and editable text file. Both stay on this machine.</p>
-          </div>
-        </div>
-        <WorkspacePicker @select="select" />
-        <div v-if="file" class="selection">
-          <PBadge tone="ok">Selected</PBadge>
-          <span class="pn-mono">{{ workspace }}/{{ file }}</span>
-        </div>
-      </section>
-      <aside class="side">
-        <POwn by="you" label="Yours · session setup" class="setup-box">
-          <div class="step">
-            <span class="number">2</span>
-            <div>
-              <h2>Link a review run</h2>
-              <p>Connect a completed Review run to pick from its standing weaknesses, or leave blank to write your own task.</p>
-            </div>
-          </div>
+    <div class="pn-flow">
+      <div class="pn-steps">
+        <section class="pn-step">
+          <h2><span class="pn-step-n">1</span>Select the manuscript</h2>
+          <p>Choose the workspace folder and editable text file. Both stay on this machine.</p>
+          <WorkspacePicker @select="select" />
+        </section>
+        <section class="pn-step">
+          <h2><span class="pn-step-n">2</span>Link a review run</h2>
+          <p>Connect a completed Review run to pick from its standing weaknesses, or leave blank to write your own task.</p>
           <PField label="Review run ID" optional hint="Filled automatically when opened from a Review job.">
             <template #default="{ id }">
-              <input :id="id" v-model="runId" class="pn-input pn-mono" placeholder="run_…" spellcheck="false" />
+              <input :id="id" v-model="runId" class="pn-input pn-mono run" placeholder="run_…" spellcheck="false" />
             </template>
           </PField>
-          <div class="mode">
+        </section>
+      </div>
+      <POwn by="you" label="Your choices" class="pn-slip">
+        <dl>
+          <dt>Manuscript</dt>
+          <dd v-if="file" class="pn-mono path">{{ workspace }}/{{ file }}</dd>
+          <dd v-else class="pn-faint">None chosen</dd>
+          <dt>Task</dt>
+          <dd>
             <POwn :by="fromReview ? 'panel' : 'you'" inline>{{ fromReview ? 'From review findings' : 'Your task' }}</POwn>
-            <span>{{ fromReview ? 'Pick findings and preview the task after creating the session.' : 'Write your own task after creating the session.' }}</span>
-          </div>
-          <p v-if="failure" class="error" role="alert">{{ failure }}</p>
-          <PButton variant="primary" icon="right" :loading="write.busy" :disabled="!workspace || !file" @click="create">
-            Create session
-          </PButton>
-        </POwn>
-      </aside>
+            <span class="mode">{{ fromReview ? 'Pick findings and preview the task after creating the session.' : 'Write your own task after creating the session.' }}</span>
+          </dd>
+        </dl>
+        <p v-if="failure" class="error" role="alert">{{ failure }}</p>
+        <PButton variant="primary" size="lg" icon-right="right" :loading="write.busy" :disabled="!workspace || !file" @click="create">
+          Create session
+        </PButton>
+      </POwn>
     </div>
   </PPage>
 </template>
 
 <style scoped>
-.new-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
-  gap: var(--pn-space-6);
-  align-items: start;
+.run {
+  max-width: 420px;
 }
 
-.main,
-.side,
-.setup-box :deep(.body) {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-4);
-  min-width: 0;
-}
-
-.side {
-  padding: var(--pn-space-4);
-  border: 1px solid var(--pn-border);
-  background: var(--pn-surface);
-}
-
-.step {
-  display: flex;
-  gap: var(--pn-space-3);
-  align-items: flex-start;
-}
-
-.step h2 {
-  font-size: var(--pn-text-lg);
-}
-
-.step p {
-  margin-top: var(--pn-space-1);
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
-}
-
-.number {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  background: var(--pn-text);
-  color: var(--pn-on-strong);
-  font: 600 var(--pn-text-xs) var(--pn-font-mono);
-}
-
-.selection,
-.mode {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--pn-space-2);
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
-  overflow-wrap: anywhere;
+.path {
+  font-size: var(--pn-text-xs);
 }
 
 .mode {
-  flex-direction: column;
+  display: block;
+  margin-top: 2px;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
 }
 
 .error {
   color: var(--pn-danger);
   font-size: var(--pn-text-sm);
-}
-
-@media (max-width: 760px) {
-  .new-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pn-space-5);
-  }
 }
 </style>
