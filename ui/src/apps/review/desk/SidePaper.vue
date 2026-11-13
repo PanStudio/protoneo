@@ -50,6 +50,15 @@ function toPassage(spanId: string): void {
   focus.value = spanId
 }
 
+const viewer = ref<InstanceType<typeof SourceViewer> | null>(null)
+/** Brings the paper forward on a span, the one it already shows included. */
+async function cite(spanId: string): Promise<void> {
+  if (focus.value !== spanId) return void (focus.value = spanId)
+  await show('paper')
+  await viewer.value?.reveal(spanId)
+}
+defineExpose({ cite })
+
 watch(focus, (id) => id && void show('paper'))
 watch(() => props.sourceId, (id) => id && void notes.value.load(), { immediate: true })
 </script>
@@ -61,7 +70,7 @@ watch(() => props.sourceId, (id) => id && void notes.value.load(), { immediate: 
       <RoomTabs :model-value="side" :groups="groups" @update:model-value="show($event as Side)" />
     </header>
     <div class="body">
-      <SourceViewer v-show="side === 'paper'" :source-id="sourceId" :focus-span-id="focus" :rail="false" @span-click="focus = $event" />
+      <SourceViewer v-show="side === 'paper'" ref="viewer" :source-id="sourceId" :focus-span-id="focus" :rail="false" @span-click="focus = $event" />
       <NotesPanel
         v-if="side === 'notes'"
         v-model:composing="composing"
