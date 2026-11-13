@@ -10,7 +10,8 @@ import PDecision from '../ui/PDecision.vue'
 import PStatus from '../ui/PStatus.vue'
 import PWorking from '../ui/PWorking.vue'
 import { formatWhen } from '../ui/status'
-import { lineupNodes, modelName, subscriptionFor, WHERE_LABEL } from './adapters'
+import { lineupNodes, modelName, subscriptionFor, whereOfRole, WHERE_LABEL } from './adapters'
+import { GATEWAY_LABEL, gatewayFix, gatewaySays, gatewayWhere } from './gateway'
 import SettingsGroup from './SettingsGroup.vue'
 import SettingsHead from './SettingsHead.vue'
 
@@ -32,6 +33,8 @@ interface Check {
 
 const gateway = computed(() => system.health?.gateway ?? { state: 'unknown' as const, detail: null })
 const nodes = computed(() => lineupNodes(system.lineup))
+/** Whether any seat reaches its model through the gateway; with no lineup yet, the gateway is all there is. */
+const gatewaySeats = computed(() => !system.lineup || system.lineup.roles.some((r) => whereOfRole(r) !== 'cloud'))
 
 // Cloud sign-ins the lineup routes seats through but nobody has signed in to.
 const missingSignIns = computed(() => {
@@ -48,21 +51,15 @@ const missingSignIns = computed(() => {
 
 const checks = computed<Check[]>(() => {
   const g = gateway.value
+  const gw = { where: gatewayWhere(g) }
   const out: Check[] = [
     {
       id: 'gateway',
       name: 'Model gateway',
-      where: 'This machine',
-      detail:
-        g.state === 'unreachable'
-          ? 'It is not answering, so no seat can reach its model. Runs stop until it answers.'
-          : g.state === 'degraded'
-            ? 'It answers, but some routes fail. Seats on those routes stop.'
-            : system.lineup
-              ? `Routes every seat to its model, for the ${system.lineup.name} lineup.`
-              : 'Routes every seat to its model once a lineup is in use.',
+      where: gw.where ? WHERE_LABEL[gw.where] : null,
+      detail: gatewaySays(g, system.lineup),
       status: g.state === 'ok' ? 'ready' : g.state === 'degraded' ? 'paused' : g.state === 'unreachable' ? 'failed' : 'pending',
-      statusLabel: g.state === 'ok' ? 'Answers' : g.state === 'degraded' ? 'Degraded' : g.state === 'unreachable' ? 'Not answering' : 'Not reported',
+      statusLabel: GATEWAY_LABEL[g.state],
       raw: g.detail,
       latencyMs: system.latencies.health,
     },
@@ -73,7 +70,8 @@ const checks = computed<Check[]>(() => {
     const models = n.models.map((m) => m.name).join(', ')
     const subs = n.where === 'cloud' ? n.models.map((m) => subscriptionFor(m.route, system.subscriptions)) : []
     const needsSignIn = subs.some((s) => s && !s.loggedIn)
-    const down = g.state === 'unreachable'
+    // Cloud seats run on their subscription, not through the gateway.
+    const down = g.state === 'unreachable' && n.where !== 'cloud'
     out.push({
       id: `node:${n.node}`,
       name: n.node,
@@ -109,7 +107,7 @@ const checks = computed<Check[]>(() => {
     detail: eps.length
       ? `${on} of ${eps.length} ${eps.length === 1 ? 'server is' : 'servers are'} switched on; ${system.catalog.length} models known.`
       : `No local servers listed; ${system.catalog.length} models known from providers.`,
-    status: on || system.catalog.length ? 'ready' : 'pending',
+    status: on ? 'ready' : 'pending',
     statusLabel: on ? `${on} on` : 'None on',
     raw: null,
     latencyMs: null,
@@ -132,17 +130,15 @@ const checks = computed<Check[]>(() => {
 const passed = computed(() => checks.value.filter((c) => c.status === 'ready').length)
 
 const decision = computed(() => {
-  if (gateway.value.state === 'unreachable')
-    return {
-      state: 'blocked' as const,
-      title: 'Start the model gateway',
-      why: 'Every seat reaches its model through the gateway, and it is not answering. Start it on this machine, then check again.',
-    }
+  const fix = gatewayFix(gateway.value)
+  if (fix && gatewaySeats.value) return { state: 'blocked' as const, ...fix }
   if (!system.lineup)
     return {
       state: 'waiting' as const,
-      title: 'Choose a lineup',
-      why: 'No lineup is in use, so no seat has a model. Set PROTONEO_LINEUP to a lineup file and restart the server.',
+      title: 'Put a lineup in use',
+      why: 'No lineup is in use, so no seat has a model. The server reads a lineup file when it starts; Models shows how, step by step.',
+      to: '/settings/models',
+      action: 'Show me how',
     }
   const [first] = missingSignIns.value
   if (first)

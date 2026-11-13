@@ -8,6 +8,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useKernelServices } from '../services'
 import { useRunsStore } from '../stores/runs'
+import { useSettingsStore } from '../stores/settings'
 import { useSourcesStore } from '../stores/sources'
 import { useSystemStore } from '../stores/system'
 import PButton from '../ui/PButton.vue'
@@ -17,6 +18,9 @@ import PIcon from '../ui/PIcon.vue'
 import PPage from '../ui/PPage.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import PStepHead from '../ui/PStepHead.vue'
+import CopyCommand from '../settings/CopyCommand.vue'
+import { GATEWAY_LABEL } from '../settings/gateway'
+import LineupHowTo from '../settings/LineupHowTo.vue'
 import { guideFor, STEP_GUIDE } from './guide'
 import HowItWorks from './HowItWorks.vue'
 import { deriveSetupSteps, markSetupVisited, readCompletedSteps, writeCompletedSteps, type SetupStep, type SetupStepId } from './setup'
@@ -25,6 +29,7 @@ const { apps } = useKernelServices()
 const system = useSystemStore()
 const sources = useSourcesStore()
 const runs = useRunsStore()
+const settings = useSettingsStore()
 
 const completed = ref<Set<SetupStepId>>(readCompletedSteps())
 const opened = ref<Set<SetupStepId>>(new Set())
@@ -45,9 +50,12 @@ const steps = computed(() =>
 const doneCount = computed(() => steps.value.filter((s) => s.state === 'done').length)
 const nextStep = computed<SetupStep | null>(() => steps.value.find((s) => s.state !== 'done') ?? null)
 const lead = computed(() =>
-  nextStep.value ? guideFor(nextStep.value.id, nextStep.value.state, system.health?.gateway.state === 'unreachable') : null,
+  nextStep.value ? guideFor(nextStep.value.id, nextStep.value.state, system.health?.gateway) : null,
 )
 const gatewayLead = computed(() => !!nextStep.value && lead.value !== STEP_GUIDE[nextStep.value.id])
+// No lineup yet: the steps happen in a terminal, so the lead shows them and then asks to check again.
+const howTo = computed(() => nextStep.value?.id === 'seats' && !system.lineup)
+const checkLead = computed(() => gatewayLead.value || howTo.value)
 const checking = computed(() => system.status === 'loading')
 const loaded = computed(() => system.status === 'ready' || !!system.health)
 
@@ -84,12 +92,11 @@ function headOf(s: SetupStep) {
 }
 
 const stand = computed(() => {
-  const g = system.health?.gateway.state ?? 'unknown'
   const live = system.subscriptions.filter((s) => !s.legacy)
   return [
-    { k: 'Gateway', v: g === 'ok' ? 'Answers' : g === 'unreachable' ? 'Not answering' : g === 'degraded' ? 'Degraded' : 'Not reported' },
+    { k: 'Gateway', v: GATEWAY_LABEL[system.health?.gateway.state ?? 'unknown'] },
     { k: 'Lineup', v: system.lineup ? `${system.lineup.name}, ${system.lineup.roles.length} seats` : 'None in use' },
-    { k: 'Sign-ins', v: `${live.filter((s) => s.loggedIn).length} of ${live.length}` },
+    { k: 'Cloud sign-ins', v: `${live.filter((s) => s.loggedIn).length} of ${live.length}` },
     { k: 'Models', v: `${system.catalog.length} known` },
     { k: 'Sources', v: `${sources.items.length}` },
     { k: 'Runs', v: `${runs.items.length}` },
@@ -98,6 +105,7 @@ const stand = computed(() => {
 
 function reload(): void {
   void system.load()
+  void settings.load()
   void sources.load()
   void runs.load({})
 }
@@ -105,6 +113,7 @@ function reload(): void {
 onMounted(() => {
   markSetupVisited()
   if (system.status === 'idle') void system.load()
+  if (settings.status === 'idle') void settings.load()
   if (sources.status === 'idle') void sources.load()
   if (runs.status === 'idle') void runs.load({})
 })
@@ -118,7 +127,7 @@ onMounted(() => {
       They check what they can here and say so. Set up already? Open any step below, or <RouterLink to="/">go home</RouterLink>.
     </template>
     <template #actions>
-      <PButton v-if="!gatewayLead" icon="refresh" :loading="checking" @click="reload">Check again</PButton>
+      <PButton v-if="!checkLead" icon="refresh" :loading="checking" @click="reload">Check again</PButton>
     </template>
 
     <PEmpty v-if="system.status === 'error'" title="Could not ask the machines how they stand" tone="bad">
@@ -130,20 +139,22 @@ onMounted(() => {
       <div class="path">
         <PDecision
           v-if="nextStep && lead"
+          :class="{ 'lead-howto': howTo }"
           :title="lead.instruction"
           state="waiting"
           :step="`Step ${nextStep.number} of ${steps.length}`"
         >
           <p>{{ lead.why }}</p>
-          <p :class="['seen', { warn: nextStep.state === 'attention' }]">
+          <p v-if="STEP_GUIDE[nextStep.id].checked" :class="['seen', { warn: nextStep.state === 'attention' }]">
             <span class="pn-sign pn-sign--pencil" aria-hidden="true" />{{ nextStep.summary }}
           </p>
+          <LineupHowTo v-if="howTo" class="howto" :lineups="settings.lineups" />
           <template #secondary>
             <PButton v-if="manual(nextStep.id)" variant="ghost" @click="toggleManual(nextStep.id)">I did this already</PButton>
             <PButton v-else-if="gatewayLead" variant="ghost" to="/settings">See every check</PButton>
           </template>
           <template #primary>
-            <PButton v-if="gatewayLead" variant="primary" icon="refresh" :loading="checking" @click="reload">
+            <PButton v-if="checkLead" variant="primary" icon="refresh" :loading="checking" @click="reload">
               Check again
             </PButton>
             <PButton v-else variant="primary" :to="nextStep.actionTo">{{ nextStep.actionLabel }}</PButton>
@@ -172,9 +183,9 @@ onMounted(() => {
             <template v-else>
               <PStepHead v-if="s.id === nextStep?.id" v-bind="headOf(s)" />
               <PStepHead v-else v-bind="headOf(s)">{{ STEP_GUIDE[s.id].why }}</PStepHead>
-              <p class="seen">
+              <p v-if="STEP_GUIDE[s.id].checked || s.state === 'done'" class="seen">
                 <span class="pn-sign pn-sign--pencil" aria-hidden="true" />
-                <span><span class="who">{{ STEP_GUIDE[s.id].checked ? 'The machines checked:' : 'So far:' }}</span> {{ s.summary }}</span>
+                <span>{{ s.summary }}</span>
               </p>
               <p v-if="s.detail" class="detail">{{ s.detail }}</p>
               <p v-if="s.id === nextStep?.id" class="here">The next thing to do, above.</p>
@@ -200,7 +211,10 @@ onMounted(() => {
               <dd class="pn-num">{{ row.v }}</dd>
             </template>
           </dl>
-          <p class="pn-faint note">Everything stays under <code class="pn-mono">$PROTONEO_HOME</code> on this machine.</p>
+          <p class="pn-faint note">
+            Your work is kept in your data folder on this machine. Cloud seats send what they read to their provider. To see where the folder is:
+          </p>
+          <CopyCommand command="protoneo data" />
           <RouterLink to="/settings" class="more">All readiness checks</RouterLink>
         </div>
       </aside>
@@ -238,12 +252,21 @@ onMounted(() => {
   font-weight: 600;
 }
 
-.seen .who {
-  color: var(--pn-text-faint);
+/* The lead's own steps sit in the decision, a little apart from its why. */
+.howto {
+  margin-top: var(--pn-space-3);
+}
+
+/* With steps to follow, Check again waits at the bottom, beside the last one. */
+.pn-decision.lead-howto {
+  align-items: flex-end;
 }
 
 .detail {
   max-width: 68ch;
+}
+
+.seen + .detail {
   margin-left: calc(var(--pn-sign) + var(--pn-space-3));
   color: var(--pn-text-faint);
   font-size: var(--pn-text-sm);

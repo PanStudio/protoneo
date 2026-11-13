@@ -1,6 +1,8 @@
 // What each setup step means for someone who has never run ProtoNeo: the step
 // as an instruction, why it matters in plain words, and who does it. Kept
 // apart from setup.ts, which derives state, so the words can change freely.
+import type { GatewayHealth } from '../settings/adapters'
+import { gatewayFix } from '../settings/gateway'
 import type { SetupStepId } from './setup'
 
 export interface StepGuide {
@@ -15,12 +17,12 @@ export interface StepGuide {
 export const STEP_GUIDE: Readonly<Record<SetupStepId, StepGuide>> = {
   models: {
     instruction: 'Connect a model',
-    why: 'ProtoNeo thinks with models you choose. Start the model gateway on this machine, or sign in to a cloud subscription; either one is enough to begin.',
+    why: 'ProtoNeo thinks with models you choose. A model gateway on this machine or your network keeps your documents at home; a cloud subscription sends what a seat reads to its provider. Either is enough to begin.',
     checked: true,
   },
   seats: {
     instruction: 'Seat the models',
-    why: 'A lineup file says which model sits in which seat: the panel that weighs the work, the writers that draft, the readers that pull out figures. Point PROTONEO_LINEUP at one and restart the server.',
+    why: 'A lineup file says which model sits in which seat: the panel that weighs the work, the writers that draft, the readers that pull out figures. The server reads it when it starts.',
     checked: true,
   },
   program: {
@@ -35,14 +37,8 @@ export const STEP_GUIDE: Readonly<Record<SetupStepId, StepGuide>> = {
   },
 }
 
-/** The guide for a step as it stands now: a chosen lineup whose gateway is down needs the gateway, not a new lineup. */
-export function guideFor(id: SetupStepId, state: 'done' | 'attention' | 'pending', gatewayDown: boolean): StepGuide {
-  if (id === 'seats' && state === 'attention' && gatewayDown) {
-    return {
-      instruction: 'Start the model gateway',
-      why: 'Your lineup is chosen, but its seats reach their models through the gateway on this machine, and the gateway does not answer. Start it, then check again.',
-      checked: true,
-    }
-  }
-  return STEP_GUIDE[id]
+/** The guide for a step as it stands now: a chosen lineup whose gateway fails needs the gateway fixed, not a new lineup. */
+export function guideFor(id: SetupStepId, state: 'done' | 'attention' | 'pending', gateway: GatewayHealth | null | undefined): StepGuide {
+  const fix = id === 'seats' && state === 'attention' && gateway ? gatewayFix(gateway) : null
+  return fix ? { instruction: fix.title, why: fix.why, checked: true } : STEP_GUIDE[id]
 }

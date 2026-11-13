@@ -55,7 +55,7 @@ onMounted(() => {
           <template v-else>{{ s.number }}</template>
         </span>
         <span class="say">
-          <b class="t">{{ guideFor(s.id, s.state, system.health?.gateway.state === 'unreachable').instruction }}<span class="pn-sr-only">, {{ s.state === 'done' ? 'done' : s.state === 'attention' ? 'needs attention' : 'not done' }}</span></b>
+          <b class="t">{{ guideFor(s.id, s.state, system.health?.gateway).instruction }}<span class="pn-sr-only">, {{ s.state === 'done' ? 'done' : s.state === 'attention' ? 'needs attention' : 'not done' }}</span></b>
           <span class="sum">{{ s.summary }}</span>
           <RouterLink v-if="s.state !== 'done'" :to="s.actionTo" class="act">{{ s.actionLabel }}</RouterLink>
         </span>

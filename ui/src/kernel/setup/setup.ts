@@ -130,21 +130,29 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
   const modelsReady = gwState === 'ok' || signedSubs.length > 0
   const ctxText = contextRangeText(input.lineup)
 
+  const cloudNames = signedSubs.map((s) => s.name.replace(/\s+subscription$/i, ''))
+  const gatewayPart: Partial<Record<typeof gwState, string>> = {
+    ok: 'Gateway answers',
+    degraded: 'Gateway degraded',
+    unreachable: 'Gateway not answering',
+    unset: 'No gateway yet',
+  }
   const modelsStep: SetupStep = {
     id: 'models',
     number: 1,
     title: 'Models',
     state: modelsReady ? 'done' : gwState === 'unreachable' || gwState === 'degraded' ? 'attention' : 'pending',
-    summary: modelsReady
-      ? [
-          gwState === 'ok' ? 'Gateway reachable' : null,
-          signedSubs.length ? `${signedSubs.length} ${signedSubs.length === 1 ? 'subscription' : 'subscriptions'} signed in` : null,
-          ctxText,
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : input.health?.gateway.detail ?? 'Connect a model gateway or sign in to a subscription.',
-    detail: 'Every reply is checked against the model you chose; a reply from any other model is rejected.',
+    summary: [
+      gatewayPart[gwState] ?? null,
+      cloudNames.length ? `Cloud: ${cloudNames.join(', ')} signed in` : null,
+      modelsReady ? ctxText : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'Connect a model gateway or sign in to a cloud subscription.',
+    detail:
+      cloudNames.length && gwState !== 'ok'
+        ? 'Cloud models read what a seat sends them on their provider’s servers. To keep documents on your own machines, add a gateway: a lineup names one.'
+        : 'Every reply is checked against the model you chose; a reply from any other model is rejected.',
     actionLabel: modelsReady ? 'Inspect readiness' : 'Configure models',
     actionTo: '/settings',
     secondaryLabel: 'Subscriptions',
@@ -155,7 +163,10 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
   const seats = groups.find((g) => g.id === 'seats')?.roles ?? []
   const writers = groups.find((g) => g.id === 'writers')?.roles ?? []
   const reading = groups.find((g) => g.id === 'reading')?.roles ?? []
-  const seatsReady = !!input.lineup && input.lineup.roles.length > 0 && gwState !== 'unreachable'
+  // Cloud seats run on their subscription; only the others need the gateway to answer.
+  const gatewaySeats = (input.lineup?.roles ?? []).filter((r) => r.locality !== 'cloud').length
+  const gatewayStops = gwState === 'unreachable' && gatewaySeats > 0
+  const seatsReady = !!input.lineup && input.lineup.roles.length > 0 && !gatewayStops
   const diversity = seatDiversityNotice(seats)
 
   const seatsStep: SetupStep = {
@@ -165,14 +176,12 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
     state: seatsReady ? 'done' : input.lineup ? 'attention' : 'pending',
     summary: input.lineup
       ? `${input.lineup.name}: ${seats.length} panel ${seats.length === 1 ? 'seat' : 'seats'}, ${writers.length} ${writers.length === 1 ? 'writer' : 'writers'}, ${reading.length} reading` +
-        (gwState === 'unreachable' ? '. The model gateway does not answer, so the seats cannot be reached yet.' : '')
-      : 'No active lineup profile is loaded.',
-    detail:
-      diversity ??
-      (seats.length
-        ? `Panel models: ${[...new Set(seats.map((s) => modelName(s.route)))].join(', ')}.`
-        : 'Set PROTONEO_LINEUP to bind panel seats, writers and reading roles.'),
-    actionLabel: seatsReady ? 'Inspect seats' : 'Configure seats',
+        (gatewayStops ? `. ${gatewaySeats} ${gatewaySeats === 1 ? 'seat needs' : 'seats need'} the gateway, and it does not answer.` : '')
+      : 'No lineup in use yet.',
+    detail: input.lineup
+      ? (diversity ?? (seats.length ? `Panel models: ${[...new Set(seats.map((s) => modelName(s.route)))].join(', ')}.` : null))
+      : 'The server reads a lineup file from your data folder when it starts.',
+    actionLabel: seatsReady ? 'Inspect seats' : input.lineup ? 'Open models' : 'Put a lineup in use',
     actionTo: '/settings/models',
   }
 
@@ -206,7 +215,7 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
         : docsDone
           ? 'Document step marked complete'
           : 'Upload a PDF, Markdown, text or LaTeX source to parse into spans.',
-    detail: 'Files stay in the local store under $PROTONEO_HOME.',
+    detail: 'Files are kept in your data folder and cut into spans on this machine.',
     actionLabel: 'Add documents',
     actionTo: routes.documentsTo,
     secondaryLabel: routes.documentsTo !== '/sources' ? 'Open sources' : undefined,

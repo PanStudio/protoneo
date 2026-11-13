@@ -8,6 +8,7 @@ import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
 import { useToastsStore } from '../stores/toasts'
 import PButton from '../ui/PButton.vue'
+import CopyCommand from './CopyCommand.vue'
 import SettingsGroup from './SettingsGroup.vue'
 import SettingsHead from './SettingsHead.vue'
 
@@ -41,8 +42,11 @@ async function refreshCache(): Promise<void> {
       <dl class="pn-rows facts">
         <div class="fact">
           <dt>Data folder</dt>
-          <dd class="value pn-mono">$PROTONEO_HOME</dd>
-          <dd class="say">Settings, lineup files, the startup token, the database and every stored file.</dd>
+          <dd class="value">On this machine</dd>
+          <dd class="say">
+            Settings, lineup files, the startup token, the database and every stored file. To see where it is, run:
+            <CopyCommand class="cmd" command="protoneo data" />
+          </dd>
         </div>
         <div class="fact">
           <dt>Database and files</dt>

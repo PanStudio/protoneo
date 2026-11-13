@@ -94,4 +94,29 @@ describe('first-run setup state', () => {
     ])
     expect(setupNeedsChecklist(steps)).toBe(false)
   })
+
+  it('says which models are cloud, and keeps cloud seats going when the gateway fails', () => {
+    const claude = {
+      provider: 'claude', name: 'Claude subscription', loggedIn: true, account: null, plan: null, expiresAt: null,
+      legacy: false, enabled: true, experimental: false, hint: null, loginCommand: null, routePrefix: 'claude/',
+    }
+    const seat = (role: string, route: string, locality: string) => ({
+      role, modelKey: role, route, node: route.split('/')[0]!, family: 'f', contextWindow: null, thinking: false, locality,
+    })
+    const base = {
+      health: { status: 'degraded', version: '0.3.0', gateway: { state: 'unreachable' as const, detail: 'down' } },
+      subscriptions: [claude],
+      catalogCount: 0,
+      sourceCount: 0,
+      runCount: 0,
+      completedSteps: new Set<never>(),
+      apps: fakeApps,
+    }
+    const cloudOnly = deriveSetupSteps({ ...base, lineup: { name: 'cloud', roles: [seat('panel.a', 'claude/sonnet', 'cloud')] } })
+    expect(cloudOnly[0]!.summary).toBe('Gateway not answering · Cloud: Claude signed in')
+    expect(cloudOnly[1]!.state).toBe('done')
+    const mixed = deriveSetupSteps({ ...base, lineup: { name: 'mix', roles: [seat('panel.a', 'claude/sonnet', 'cloud'), seat('reader', 'box/q', 'lan')] } })
+    expect(mixed[1]!.state).toBe('attention')
+    expect(mixed[1]!.summary).toContain('1 seat needs the gateway, and it does not answer.')
+  })
 })

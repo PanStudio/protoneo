@@ -32,7 +32,7 @@ const seats = (n: number) => (n === 1 ? '1 seat' : `${n} seats`)
     <ol class="three">
       <li class="m">
         <figure class="spec paper-spec" aria-hidden="true">
-          <blockquote class="pn-paper quote">The broker accepts a message before it is stored.</blockquote>
+          <blockquote class="pn-paper quote">Across all 48 sites, the wetter plots yielded about a fifth more grain.</blockquote>
         </figure>
         <h3><span class="pn-sign pn-sign--paper" aria-hidden="true" />Paper is what you bring</h3>
         <p>Your documents, as given. Each is cut once into spans on this machine, so every answer can quote its exact words.</p>
@@ -41,7 +41,7 @@ const seats = (n: number) => (n === 1 ? '1 seat' : `${n} seats`)
         <figure class="spec" aria-hidden="true">
           <div class="pn-pencil slip">
             <PProvenance who="Reader" :model="sample?.modelKey ?? null" :where="sample ? PROV[sample.where] : null" />
-            <span class="line">It stores first only with acks set to all.</span>
+            <span class="line">Wetter plots gave about 20% more grain, at all 48 sites.</span>
           </div>
         </figure>
         <h3><span class="pn-sign pn-sign--pencil" aria-hidden="true" />Pencil is the machines</h3>
@@ -51,7 +51,7 @@ const seats = (n: number) => (n === 1 ? '1 seat' : `${n} seats`)
         <figure class="spec" aria-hidden="true">
           <div class="pn-pencil is-inked slip">
             <span class="kept"><span class="pn-sign pn-sign--ink" />Kept by you</span>
-            <span class="line">It stores first only with acks set to all.</span>
+            <span class="line">Wetter plots gave about 20% more grain, at all 48 sites.</span>
           </div>
         </figure>
         <h3><span class="pn-sign pn-sign--ink" aria-hidden="true" />Ink is you</h3>

@@ -59,7 +59,8 @@ export interface Subscription {
 }
 
 export interface GatewayHealth {
-  state: 'ok' | 'degraded' | 'unreachable' | 'unknown'
+  /** `unset`: the server was given no gateway; `unreachable`: it was given one it cannot use. */
+  state: 'ok' | 'degraded' | 'unreachable' | 'unset' | 'unknown'
   detail: string | null
 }
 
@@ -78,13 +79,22 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 export function toHealth(body: unknown): SystemHealth {
   const o = obj(body)
   const g = obj(o.gateway)
-  const state = str(g.state, o.gateway === undefined ? 'unknown' : 'unknown')
+  const state = str(g.state, 'unknown')
+  const detail = typeof g.detail === 'string' ? g.detail : null
   return {
     status: str(o.status, 'unknown'),
     version: str(o.version),
     gateway: {
-      state: state === 'ok' || state === 'degraded' || state === 'unreachable' ? state : 'unknown',
-      detail: typeof g.detail === 'string' ? g.detail : null,
+      // The server says `unavailable` both when it was given no gateway and when the one it has fails.
+      state:
+        state === 'ok' || state === 'degraded' || state === 'unreachable'
+          ? state
+          : state === 'unavailable'
+            ? /^no gateway\b/i.test(detail ?? '')
+              ? 'unset'
+              : 'unreachable'
+            : 'unknown',
+      detail,
     },
   }
 }

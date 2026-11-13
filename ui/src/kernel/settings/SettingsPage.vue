@@ -110,7 +110,7 @@ onMounted(() => {
 
 <template>
   <PPage title="Settings" class="settings">
-    <template #meta><span>Kept on this machine under <span class="pn-mono">$PROTONEO_HOME</span>. Secrets stay on the server.</span></template>
+    <template #meta><span>Kept in your data folder on this machine. Keys stay with the server.</span></template>
 
     <div class="frame">
       <nav ref="nav" class="nav" aria-label="Settings sections">

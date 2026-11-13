@@ -5,10 +5,12 @@
 import { computed } from 'vue'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
-import PEmpty from '../ui/PEmpty.vue'
+import PButton from '../ui/PButton.vue'
 import PIcon from '../ui/PIcon.vue'
 import PStatus from '../ui/PStatus.vue'
 import { groupLineupRoles, lineupNodes, roleLabel, seatDiversityNotice, subscriptionFor, WHERE_LABEL, type LineupNode } from './adapters'
+import CopyCommand from './CopyCommand.vue'
+import LineupHowTo from './LineupHowTo.vue'
 import LineupSeats from './LineupSeats.vue'
 import SettingsGroup from './SettingsGroup.vue'
 import SettingsHead from './SettingsHead.vue'
@@ -22,17 +24,23 @@ const diversity = computed(() => seatDiversityNotice(seats.value))
 const others = computed(() => settings.lineups.filter((l) => !l.active))
 const gateway = computed(() => system.health?.gateway.state ?? 'unknown')
 
+// Cloud seats run on their subscription, not through the gateway, so only the others stop when it fails.
 function readiness(n: LineupNode): { status: string; label: string } {
-  if (gateway.value === 'unreachable') return { status: 'failed', label: 'Unreachable: the gateway is not answering' }
   if (n.where === 'cloud') {
     const subs = n.models.map((m) => subscriptionFor(m.route, system.subscriptions))
     const missing = subs.filter((s) => s && !s.loggedIn).map((s) => s!.name)
     if (missing.length) return { status: 'awaiting_human', label: 'Waits on your sign-in' }
     return { status: 'ready', label: 'Ready: signed in' }
   }
+  if (gateway.value === 'unreachable') return { status: 'failed', label: 'Unreachable through the gateway' }
   if (gateway.value === 'degraded') return { status: 'paused', label: 'Degraded: some routes fail' }
   if (gateway.value === 'ok') return { status: 'ready', label: 'Ready: the gateway answers' }
   return { status: 'pending', label: 'Not checked yet' }
+}
+
+function checkAgain(): void {
+  void system.load()
+  void settings.load()
 }
 
 function through(route: string): string | null {
@@ -53,12 +61,14 @@ function seatNames(roles: readonly { role: string }[]): string {
         <span>Lineup <span class="pn-mono lineup">{{ active.name }}</span></span>
         <span class="pn-num">{{ active.roles.length }} seats on {{ nodes.length }} {{ nodes.length === 1 ? 'node' : 'nodes' }}</span>
       </template>
+      <template v-if="!active" #actions>
+        <PButton icon="refresh" :loading="system.status === 'loading'" @click="checkAgain">Check again</PButton>
+      </template>
     </SettingsHead>
 
-    <PEmpty v-if="!active" title="No lineup is in use" icon="server">
-      A lineup file names the model in each seat. Set <code class="pn-mono">PROTONEO_LINEUP</code> to a file in
-      <code class="pn-mono">$PROTONEO_HOME/lineups</code> and restart the server.
-    </PEmpty>
+    <SettingsGroup v-if="!active" title="No lineup is in use yet" lede="A lineup file names the model in each seat and where it runs. Until one is in use, no seat has a model.">
+      <LineupHowTo :lineups="settings.lineups" />
+    </SettingsGroup>
     <template v-else>
       <SettingsGroup title="Where your models run" :count="nodes.length" lede="Each node, where it is, whether it is ready, and the seats each of its models fills.">
         <ul class="pn-rows nodes">
@@ -93,15 +103,22 @@ function seatNames(roles: readonly { role: string }[]): string {
       </SettingsGroup>
     </template>
 
-    <SettingsGroup v-if="others.length" title="Other lineup files" :count="others.length" lede="Lineups on this machine that are not in use.">
+    <SettingsGroup
+      v-if="active && others.length"
+      title="Other lineup files"
+      :count="others.length"
+      lede="In your data folder, not in use. The server reads one lineup when it starts; to switch, restart it with another."
+    >
       <ul class="pn-rows">
         <li v-for="l in others" :key="l.name" class="other">
           <b class="pn-mono">{{ l.name }}</b>
-          <span v-if="l.valid" class="pn-muted">{{ l.roles.length }} seats</span>
+          <template v-if="l.valid">
+            <span class="pn-muted">{{ l.roles.length }} seats</span>
+            <CopyCommand class="cmd" :command="`protoneo serve --lineup ${l.name}`" :label="`the command for ${l.name}`" />
+          </template>
           <span v-else class="err">Cannot be used: {{ l.error ?? 'the file does not parse' }}</span>
         </li>
       </ul>
-      <p class="pn-faint switch">To switch, set <code class="pn-mono">PROTONEO_LINEUP</code> to another file and restart the server.</p>
     </SettingsGroup>
   </section>
 </template>
@@ -204,8 +221,9 @@ function seatNames(roles: readonly { role: string }[]): string {
   color: var(--pn-danger);
 }
 
-.switch {
-  font-size: var(--pn-text-sm);
+.cmd {
+  flex: 0 1 auto;
+  margin-left: auto;
 }
 
 @container shell-main (max-width: 640px) {
