@@ -25,6 +25,12 @@ defineProps<{ storageKey: string; initial: number }>()
   gap: 0;
 }
 
+/* Stacked or split, a side holds its content's margins, so a placeholder's
+   margin cannot push the side down and let it jump when the content lands. */
+.side {
+  display: flow-root;
+}
+
 .pn-split .side {
   height: 100%;
   overflow: auto;
