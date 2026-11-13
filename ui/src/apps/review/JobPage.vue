@@ -24,13 +24,14 @@ import { phaseRail } from './chair/model'
 import DeskMove from './desk/DeskMove.vue'
 import DeskRoute from './desk/DeskRoute.vue'
 import { deskMove, routeLegs } from './desk/route'
-import { jobStages, nextAction, type SheetState } from './desk/stages'
+import { jobStages, nextAction } from './desk/stages'
+import { useJob } from './desk/useJob'
 import GoneState from './GoneState.vue'
 import JobTabs from './JobTabs.vue'
 import { jobStatus, roleLabel } from './format'
 import { reportExported } from './report/exported'
 import { useReviewStore } from './store'
-import { toWorksheet, type Worksheet } from './worksheet/api'
+import { toWorksheet } from './worksheet/api'
 
 const FormExportDialog = defineAsyncComponent(() => import('./export/FormExportDialog.vue'))
 
@@ -43,19 +44,19 @@ const route = useRoute()
 const router = useRouter()
 const { api } = useKernelServices()
 
-const job = shallowRef<Job | null>(null)
 const run = shallowRef<RunStore | null>(null)
-const failure = ref<string | null>(null)
-const missing = ref(false)
 const starting = ref<string | null>(null)
 const exporting = ref(false)
-const sheet = shallowRef<SheetState | null>(null)
-const sheetRead = ref(false)
-let timer: ReturnType<typeof setTimeout> | null = null
+const { job, failure, missing, sheet, sheetRead, building, settled, refresh, showSheet } = useJob(
+  () => props.jobId,
+  {
+    job: (id) => review.getJob(id),
+    worksheet: async (id) => toWorksheet(await api.get('/api/v1/apps/review/jobs/{job_id}/worksheet', { path: { job_id: id } })),
+  },
+  { loaded: warm, reset: forgetRun },
+)
 
 const state = computed(() => (job.value ? jobStatus(job.value) : null))
-const building = computed(() => !!job.value && (job.value.status === 'reporting' || job.value.reports.some((r) => r.status === 'building')))
-const settled = computed(() => !!state.value && !building.value && ['completed', 'failed', 'cancelled'].includes(job.value?.runStatus ?? ''))
 const reviewer = computed(() => job.value?.role === 'reviewer')
 const docTab = computed(() => (reviewer.value ? 'review' : 'report'))
 const tab = computed({
@@ -106,45 +107,23 @@ const canExport = computed(() => !reviewer.value && !!program.value?.hasForm && 
 const programName = computed(() => program.value?.name ?? job.value?.programId ?? '')
 const wall = computed(() => Number(run.value?.run?.usage.wall_seconds))
 
-function showSheet(next: Worksheet): void {
-  const required = next.fields.filter((f) => f.required)
-  sheet.value = { status: next.status, required: required.length, mine: required.filter((f) => !next.missing.includes(f.fieldId)).length }
+function forgetRun(): void {
+  run.value?.detach()
+  run.value = null
 }
 
-async function loadSheet(): Promise<void> {
-  if (!reviewer.value || job.value?.runStatus !== 'completed') {
-    sheetRead.value = true
-    return
+// Each read warms the paper for the paper view and follows the job's run.
+function warm(next: Job): void {
+  if (tab.value === 'paper' && next.sourceIds[0]) {
+    const src = useSourceStore(next.sourceIds[0])
+    void src.load()
+    void src.loadStructure()
   }
-  try {
-    showSheet(toWorksheet(await api.get('/api/v1/apps/review/jobs/{job_id}/worksheet', { path: { job_id: props.jobId } })))
-  } catch {
-    sheet.value = null
+  if (!run.value || run.value.runId !== next.runId) {
+    run.value?.detach()
+    run.value = useRunStore(next.runId)
+    run.value.attach()
   }
-  sheetRead.value = true
-}
-
-async function refresh(): Promise<void> {
-  if (timer) clearTimeout(timer)
-  try {
-    job.value = await review.getJob(props.jobId)
-    failure.value = null
-    if (tab.value === 'paper' && job.value.sourceIds[0]) {
-      const src = useSourceStore(job.value.sourceIds[0])
-      void src.load()
-      void src.loadStructure()
-    }
-    if (!run.value || run.value.runId !== job.value.runId) {
-      run.value?.detach()
-      run.value = useRunStore(job.value.runId)
-      run.value.attach()
-    }
-    if (!sheet.value) void loadSheet()
-  } catch (cause) {
-    missing.value = !job.value && cause instanceof ApiError && cause.status === 404
-    failure.value = cause instanceof ApiError ? cause.message : String(cause)
-  }
-  if (!settled.value && !missing.value) timer = setTimeout(() => void refresh(), building.value ? 8000 : 3000)
 }
 
 // Building runs the report writer (live inference), so it starts only on a click.
@@ -169,12 +148,8 @@ if (tab.value === 'paper') {
   void import('./desk/ReviewDesk.vue')
   void import('pdfjs-dist')
 }
-watch(() => props.jobId, () => void refresh(), { immediate: true })
 if (!review.programs.length) void review.loadPrograms()
-onBeforeUnmount(() => {
-  if (timer) clearTimeout(timer)
-  run.value?.detach()
-})
+onBeforeUnmount(() => run.value?.detach())
 </script>
 
 <template>
