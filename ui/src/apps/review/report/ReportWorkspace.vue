@@ -5,6 +5,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { provideRecord } from '../../../kernel/record/context'
+import { useSeatResolver } from '../../../kernel/record/seats'
 import type { LedgerCitation } from '../../../kernel/run/adapters'
 import { roster } from '../../../kernel/run/display'
 import type { Anchor } from '../../../kernel/source/adapters'
@@ -74,6 +75,7 @@ provideRecord({
   openCitation,
   openEvent: (id) => void router.replace({ query: { tab: 'record', event: id } }),
   spanId: (seq) => (props.sourceIds[0] ? `${props.sourceIds[0]}:${String(seq).padStart(5, '0')}` : null),
+  seat: useSeatResolver(() => props.run.runId),
 })
 
 watch(

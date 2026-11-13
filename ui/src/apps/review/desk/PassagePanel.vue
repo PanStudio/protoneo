@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import PassageHints from '../../../kernel/reading/PassageHints.vue'
 import EventRef from '../../../kernel/record/EventRef.vue'
 import PCite from '../../../kernel/record/PCite.vue'
+import SeatText from '../../../kernel/record/SeatText.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
 import type { Roster } from '../../../kernel/run/display'
@@ -118,7 +119,7 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
             <VerifyMark v-if="!c.citation.quote" :status="c.citation.status" />
             <EventRef :ids="[c.event.eventId]" :label="c.event.eventId" />
           </p>
-          <p class="text">{{ c.event.text }}</p>
+          <p class="text"><SeatText :text="c.event.text" :speaker="c.event.speaker" /></p>
           <PCite v-if="c.citation.quote" class="cited" :quote="c.citation.quote" :status="c.citation.status" :citation="c.citation" />
           <p v-if="c.event.valid === false" class="hint">Withdrawn.</p>
           <PButton v-if="actions && !closed" size="sm" variant="ghost" @click="emit('compose', 'challenge', c.event)">Challenge</PButton>
@@ -130,7 +131,7 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
       <h3 class="pn-label"><span class="diamond" aria-hidden="true">◆</span> Disagreement <span class="n">{{ facts.cruxes.length }}</span></h3>
       <ul class="list">
         <li v-for="c in facts.cruxes" :key="c.id" class="item crux pn-pencil">
-          <p class="text">{{ c.text }}</p>
+          <p class="text"><SeatText :text="c.text" :speaker="c.speaker" /></p>
           <ul v-if="c.camps.length" class="camps">
             <li v-for="camp in c.camps" :key="camp.participantId" class="camp">
               <span class="pn-who" :style="{ '--who': who?.color(camp.participantId) }">{{ who?.short(camp.participantId) ?? camp.participantId }}</span>

@@ -5,6 +5,7 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { provideRecord } from '../../kernel/record/context'
+import { useSeatResolver } from '../../kernel/record/seats'
 import type { CitationSelection, LedgerCitation } from '../../kernel/run/adapters'
 import { roster } from '../../kernel/run/display'
 import type { RunStore } from '../../kernel/stores/run'
@@ -62,6 +63,7 @@ provideRecord({
   openCitation: openSpan,
   openEvent: (id) => void router.replace({ query: { tab: 'record', event: id } }),
   spanId: (seq) => (props.job.sourceIds[0] ? `${props.job.sourceIds[0]}:${String(seq).padStart(5, '0')}` : null),
+  seat: useSeatResolver(() => props.run.runId),
 })
 </script>
 

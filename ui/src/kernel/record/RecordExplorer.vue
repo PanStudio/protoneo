@@ -10,6 +10,7 @@ import PTabs from '../ui/PTabs.vue'
 import ArgumentMap from './ArgumentMap.vue'
 import { useRecord } from './context'
 import EventCard from './EventCard.vue'
+import SeatText from './SeatText.vue'
 
 const props = defineProps<{ run: RunStore; focus?: string | null; /** Show the record as it stood at this ledger seq. */ asOf?: number | null }>()
 const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
@@ -74,7 +75,7 @@ watch(() => props.focus, (f) => f && (selected.value = f))
               <span class="pn-mono">{{ r.eventId }}</span>
               <span class="pn-who" :style="{ '--who': record?.roster.color(r.speaker) }">{{ record?.roster.short(r.speaker) }}</span>
               <span class="pn-faint">{{ r.kind }}</span>
-              <span class="t">{{ r.text }}</span>
+              <span class="t"><SeatText :text="r.text" :speaker="r.speaker" /></span>
             </button>
           </div>
         </template>

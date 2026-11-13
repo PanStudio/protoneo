@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import EventRef from '../../../kernel/record/EventRef.vue'
 import PCite from '../../../kernel/record/PCite.vue'
+import SeatText from '../../../kernel/record/SeatText.vue'
 import { useRecord } from '../../../kernel/record/context'
 import type { Roster } from '../../../kernel/run/display'
 import PButton from '../../../kernel/ui/PButton.vue'
@@ -50,10 +51,10 @@ const first = computed(() => props.crux.events[0] ?? null)
       <span class="state">{{ STATES[view.state] }}</span>
     </header>
 
-    <p class="question">{{ question.lead }}</p>
+    <p class="question"><SeatText :text="question.lead" :speaker="crux.speaker" /></p>
     <details v-if="question.rest" class="more">
-      <summary>{{ question.rest.slice(0, 90) }}…</summary>
-      <p>{{ question.rest }}</p>
+      <summary><SeatText :text="question.rest.slice(0, 90)" :speaker="crux.speaker" />…</summary>
+      <p><SeatText :text="question.rest" :speaker="crux.speaker" /></p>
     </details>
 
     <div v-if="facing" class="face">
@@ -63,7 +64,7 @@ const first = computed(() => props.crux.events[0] ?? null)
         <ul v-else>
           <li v-for="s in all ? col.items : col.items.slice(0, FIRST)" :key="s.eventId">
             <p class="reason">
-              <b class="pn-who" :style="{ '--who': who?.color(s.speaker) }">{{ who?.short(s.speaker) ?? s.speaker }}</b> {{ s.text }}
+              <b class="pn-who" :style="{ '--who': who?.color(s.speaker) }">{{ who?.short(s.speaker) ?? s.speaker }}</b> <SeatText :text="s.text" :speaker="s.speaker" />
             </p>
             <PCite v-if="s.citation" :quote="s.citation.quote" :status="s.citation.status" :citation="s.citation" :numbers="s.numbers" :lines="1" />
           </li>
@@ -77,7 +78,7 @@ const first = computed(() => props.crux.events[0] ?? null)
 
     <PScoreStrip v-if="view.values.length > 1" :min="view.min" :max="view.max" :values="view.values" :median="view.median" label="Where each seat stands" />
 
-    <p v-if="crux.settle" class="settle"><span class="pn-label">What would settle it</span> {{ crux.settle }}</p>
+    <p v-if="crux.settle" class="settle"><span class="pn-label">What would settle it</span> <SeatText :text="crux.settle" :speaker="crux.speaker" /></p>
 
     <footer class="foot">
       <PButton v-if="crux.spanIds.length" size="sm" icon="document" @click="emit('span', crux.spanIds[0]!)">

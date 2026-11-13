@@ -6,6 +6,7 @@ import { formatValue, type CitationSelection, type LedgerEntry } from './adapter
 import { eventText, isFlagged, verificationLabel, verificationTone, type Roster } from './display'
 import EventRef from '../record/EventRef.vue'
 import PCite from '../record/PCite.vue'
+import SeatText from '../record/SeatText.vue'
 import SynthesisView from '../record/SynthesisView.vue'
 import { readSynthesis } from '../record/synthesis'
 import { unsupportedNumbers } from '../record/verify'
@@ -47,8 +48,8 @@ const addressed = computed(() => props.event.addressedTo.map((id) => props.roste
       <span v-if="invalid" class="pn-badge" data-tone="danger">Withdrawn</span>
       <span class="seq">{{ event.eventId }}</span>
     </div>
-    <p v-if="event.text" class="text">{{ eventText(event) }}</p>
-    <SynthesisView v-if="synthesis" :synthesis="synthesis" compact />
+    <p v-if="event.text" class="text"><SeatText :text="eventText(event)" :speaker="event.speaker" /></p>
+    <SynthesisView v-if="synthesis" :synthesis="synthesis" :speaker="event.speaker" compact />
     <p v-else-if="refIds.length" class="refs">
       <span class="pn-faint">Draws on</span>
       <EventRef v-for="id in refIds" :key="id" :ids="[id]" :label="id" />

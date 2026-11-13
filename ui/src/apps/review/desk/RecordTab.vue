@@ -7,6 +7,7 @@
 // the record event by event in ledger order, from there or from the start.
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import RecordExplorer from '../../../kernel/record/RecordExplorer.vue'
+import SeatText from '../../../kernel/record/SeatText.vue'
 import type { CitationSelection, LedgerEntry } from '../../../kernel/run/adapters'
 import { modelWhere, roster } from '../../../kernel/run/display'
 import type { RunStore } from '../../../kernel/stores/run'
@@ -102,7 +103,7 @@ const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.model
                   <span>{{ e.kind }}</span>
                   <span class="pn-mono id">{{ e.eventId }}</span>
                 </span>
-                <span class="text">{{ e.text || e.kind }}</span>
+                <span class="text"><SeatText :text="e.text || e.kind" :speaker="e.speaker" /></span>
                 <span v-if="!mine(e) && served(e)" class="by pn-mono" :title="PLACES[modelWhere(served(e))!].title">
                   {{ model(served(e)!) }}<PIcon :name="PLACES[modelWhere(served(e))!].icon" :size="11" />
                 </span>
