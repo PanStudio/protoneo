@@ -6,6 +6,7 @@
 // on the view last used there. A view with a key shows it.
 import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
+import PButton from '../ui/PButton.vue'
 
 export interface RoomTab {
   id: string
@@ -25,8 +26,19 @@ export interface RoomGroup {
   tabs: readonly RoomTab[]
 }
 
-const props = defineProps<{ groups: readonly RoomGroup[] }>()
+const props = defineProps<{
+  groups: readonly RoomGroup[]
+  /** Where the pane is a sheet, whether it is folded to this row; null where it is not a sheet. */
+  folded?: boolean | null
+}>()
+const emit = defineEmits<{ open: []; toggle: [] }>()
 const model = defineModel<string>({ required: true })
+
+/** Picking a view, the one already open included, opens a folded sheet on it. */
+function pick(id: string): void {
+  model.value = id
+  emit('open')
+}
 const list = ref<{ $el?: HTMLElement } | null>(null)
 
 const last = reactive(new Map<string, string>())
@@ -66,26 +78,39 @@ watch(model, async () => {
               :class="['tab', { on: model === t.id }]"
               :aria-label="t.short ? t.label : undefined"
               :aria-keyshortcuts="t.keyHint"
-              @click="model = t.id"
+              @click="pick(t.id)"
             >
               <span class="word">{{ t.short ?? t.label }}</span>
               <span v-if="t.count" class="count pn-num">{{ t.count }}</span>
               <kbd v-if="t.keyHint" class="key" aria-hidden="true">{{ t.keyHint }}</kbd>
             </TabsTrigger>
           </template>
-          <TabsTrigger v-else :value="g.back.id" class="tab fold" :aria-label="`${g.label}: ${g.back.label}`" @click="model = g.back.id">
+          <TabsTrigger v-else :value="g.back.id" class="tab fold" :aria-label="`${g.label}: ${g.back.label}`" @click="pick(g.back.id)">
             <span class="word">{{ g.label }}</span>
             <span v-if="g.waiting" class="count pn-num">{{ g.waiting }}</span>
           </TabsTrigger>
         </div>
       </TabsList>
     </TabsRoot>
+    <PButton
+      v-if="folded != null"
+      :class="['sheet', { folded }]"
+      variant="ghost"
+      size="sm"
+      icon="down"
+      :aria-expanded="!folded"
+      :label="folded ? 'Open the side pane' : 'Fold the side pane away'"
+      :title="folded ? 'Open the side pane' : 'Fold the side pane away (Esc)'"
+      @click="emit('toggle')"
+    />
   </div>
 </template>
 
 <style scoped>
 .room-head {
   container: room-head / inline-size;
+  display: flex;
+  align-items: center;
   position: sticky;
   z-index: 5;
   top: 0;
@@ -94,6 +119,8 @@ watch(model, async () => {
 }
 
 .views {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: stretch;
   min-height: 44px;
@@ -216,6 +243,20 @@ watch(model, async () => {
     opacity: 0;
     transform: translateX(-4px);
   }
+}
+
+/* The sheet's handle: down folds it away, up opens it. */
+.sheet {
+  flex: none;
+  margin-right: var(--pn-space-2);
+}
+
+.sheet :deep(svg) {
+  transition: transform var(--pn-dur-2) var(--pn-ease);
+}
+
+.sheet.folded :deep(svg) {
+  transform: rotate(180deg);
 }
 
 /* A touch screen has no keys to show, and a narrow pane keeps the names only. */
