@@ -49,10 +49,10 @@ onBeforeUnmount(() => timer && clearInterval(timer))
   <header class="drive">
     <button type="button" class="tool burger" aria-label="Open navigation" @click="$emit('openNav')"><PIcon name="menu" :size="20" /></button>
     <RouterLink to="/" class="brand" aria-label="ProtoNeo home"><ProtoNeoMark /></RouterLink>
-    <button type="button" class="jump" aria-label="Jump to a place, a run or a setting" @click="$emit('openPalette')">
+    <button type="button" class="jump" aria-label="Jump to a place, a run or a setting" aria-keyshortcuts="Control+K Meta+K" @click="$emit('openPalette')">
       <PIcon name="search" :size="16" />
       <span class="ph">Jump to a place, a run or a setting</span>
-      <kbd aria-hidden="true">{{ mod }}</kbd>
+      <kbd aria-hidden="true" :data-key="mod" />
     </button>
 
     <div class="status">
@@ -78,7 +78,7 @@ onBeforeUnmount(() => timer && clearInterval(timer))
         <template #trigger>
           <button type="button" :class="['you', { has: count }]" :aria-label="count ? `${count} waiting on you. Show them` : 'Nothing waits on you'">
             <span v-if="count" class="ring pn-waiting-ring" aria-hidden="true" />
-            <span class="n">{{ count || 'Nothing' }}</span><span class="word">{{ count ? 'waiting on you' : 'waits on you' }}</span>
+            <span class="n">{{ count || 'Nothing' }}</span>{{ ' ' }}<span class="word">{{ count ? 'waiting on you' : 'waits on you' }}</span>
           </button>
         </template>
         <div class="pop">

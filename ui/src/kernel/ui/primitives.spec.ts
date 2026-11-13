@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import PCombobox from './PCombobox.vue'
 import PIcon from './PIcon.vue'
+import PRoute from './PRoute.vue'
 import PSteer from './PSteer.vue'
 import PTabs from './PTabs.vue'
 import PVirtualList from './PVirtualList.vue'
@@ -96,6 +97,19 @@ describe('modernized kernel UI primitives', () => {
     await nextTick()
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(stops).toBe(1)
+    app.unmount()
+  })
+
+  it('says how far a partly walked route leg is instead of calling it at work', () => {
+    const host = document.createElement('div')
+    const stages = [
+      { id: 'review', label: 'Your review', owner: 'human' as const, state: 'done' as const },
+      { id: 'export', label: 'Export', owner: 'human' as const, state: 'queued' as const },
+    ]
+    const app = createApp({ render: () => h(PRoute, { legs: [{ id: 'doc', label: 'Report', stages }] }) })
+    app.mount(host)
+    expect(host.querySelector('.state')?.textContent).toBe('1 of 2 done')
+    expect(host.querySelector('.leg')?.classList.contains('is-queued')).toBe(true)
     app.unmount()
   })
 })

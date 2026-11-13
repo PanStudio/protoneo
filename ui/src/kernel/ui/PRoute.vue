@@ -46,7 +46,7 @@ const WORDS: Record<StageState, string> = {
 function legState(stages: readonly Stage[]): StageState {
   for (const s of ['failed', 'waiting', 'running'] as const) if (stages.some((x) => x.state === s)) return s
   if (stages.length && stages.every((x) => x.state === 'done' || x.state === 'skipped')) return stages.every((x) => x.state === 'skipped') ? 'skipped' : 'done'
-  return stages.some((x) => x.state === 'done') ? 'running' : 'queued'
+  return 'queued'
 }
 
 const view = computed(() =>
@@ -54,7 +54,10 @@ const view = computed(() =>
     const aside = !leg.stages.length
     const state = legState(leg.stages)
     const lead = leg.stages.find((s) => s.state === state)
-    const detail = leg.detail ?? (aside ? '' : state === 'done' || state === 'queued' || state === 'skipped' ? WORDS[state] : (lead?.detail ?? WORDS[state]))
+    // Partly walked with nothing at work: say how far, not that a machine is busy.
+    const walked = leg.stages.filter((s) => s.state === 'done' || s.state === 'skipped').length
+    const word = state === 'queued' && walked ? `${walked} of ${leg.stages.length} done` : WORDS[state]
+    const detail = leg.detail ?? (aside ? '' : state === 'done' || state === 'queued' || state === 'skipped' ? word : (lead?.detail ?? word))
     const spoken = leg.stages.map((s) => `${s.label}, ${WORDS[s.state].toLowerCase()}`).join('; ')
     return { ...leg, aside, state: aside ? 'aside' : state, detail, spoken }
   }),

@@ -59,6 +59,11 @@
   white-space: nowrap;
 }
 
+/* The shortcut is drawn, not written, so the button's name stays its words. */
+kbd::after {
+  content: attr(data-key);
+}
+
 kbd {
   padding: 1px 6px;
   border: 1px solid var(--pn-border);
