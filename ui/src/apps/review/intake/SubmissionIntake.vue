@@ -201,13 +201,23 @@ onBeforeUnmount(() => generation++)
   padding: 0;
 }
 
+.files {
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+}
+
 .file {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  border-bottom: 1px solid var(--pn-border);
+  padding-inline: var(--pn-space-3) var(--pn-space-2);
   font-size: var(--pn-text-sm);
+}
+
+.file + .file {
+  border-top: 1px solid var(--pn-border);
 }
 
 .name {
@@ -259,17 +269,16 @@ onBeforeUnmount(() => generation++)
 .warn,
 .bad {
   padding: 8px 12px;
+  border-radius: var(--pn-radius);
   font-size: var(--pn-text-sm);
+  line-height: 1.45;
 }
 
 .warn {
-  border: 1px solid var(--pn-warn);
   background: var(--pn-warn-soft);
-  color: var(--pn-warn);
 }
 
 .bad {
-  border: 1px solid var(--pn-danger);
   background: var(--pn-danger-soft);
   color: var(--pn-danger);
 }

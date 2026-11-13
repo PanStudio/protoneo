@@ -122,12 +122,12 @@ onBeforeUnmount(() => {
 }
 
 .counts {
-  font-weight: 500;
+  color: var(--pn-text-muted);
 }
 
 .bad {
   padding: 8px 12px;
-  border: 1px solid var(--pn-danger);
+  border-radius: var(--pn-radius);
   background: var(--pn-danger-soft);
   color: var(--pn-danger);
   overflow-wrap: anywhere;

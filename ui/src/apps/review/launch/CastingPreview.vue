@@ -16,13 +16,14 @@ const nodes = computed(() => [...new Set(props.casting?.seats.map((s) => s.node)
     <PSkeleton v-if="loading" :lines="5" />
     <p v-else-if="error" class="bad" role="alert">{{ error }}</p>
     <template v-else-if="casting">
-      <div v-for="(s, i) in casting.seats" :key="s.roleId" class="seat">
-        <span class="swatch" :style="{ background: `var(--pn-series-${(i % 6) + 1})` }" />
-        <span class="role">{{ s.displayRole }}</span>
-        <span class="model pn-mono">{{ s.route.split('/').slice(1).join('/') || s.route }}</span>
-        <span class="pn-faint node">{{ s.node }}{{ s.thinking ? ' · thinking' : '' }}</span>
-        <PBadge>{{ s.locality === 'cloud' ? 'Cloud' : 'Local' }}</PBadge>
-      </div>
+      <ul class="seats pn-card">
+        <li v-for="(s, i) in casting.seats" :key="s.roleId" class="seat">
+          <span class="role pn-who" :style="{ '--who': `var(--pn-series-${(i % 6) + 1})` }">{{ s.displayRole }}</span>
+          <span class="model pn-mono">{{ s.route.split('/').slice(1).join('/') || s.route }}</span>
+          <span class="pn-faint node">{{ s.node }}{{ s.thinking ? ' · thinking' : '' }}</span>
+          <PBadge>{{ s.locality === 'cloud' ? 'Cloud' : 'Local' }}</PBadge>
+        </li>
+      </ul>
       <p class="pn-faint foot">
         {{ casting.seats.length }} seats on {{ nodes.length }} {{ nodes.length === 1 ? 'node' : 'nodes' }} ·
         {{ casting.panelFamilies.length }} model {{ casting.panelFamilies.length === 1 ? 'family' : 'families' }} ({{ casting.panelFamilies.join(', ') }}) ·
@@ -39,23 +40,28 @@ const nodes = computed(() => [...new Set(props.casting?.seats.map((s) => s.node)
   flex-direction: column;
 }
 
+/* The seats as one card: a row a seat. */
+.seats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .seat {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 0.8fr) auto;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 0.8fr) auto;
+  gap: 4px 12px;
   align-items: center;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--pn-border);
+  padding: 10px var(--pn-space-4);
   font-size: var(--pn-text-sm);
 }
 
-.swatch {
-  width: 10px;
-  height: 10px;
+.seat + .seat {
+  border-top: 1px solid var(--pn-border);
 }
 
 .role {
-  font-weight: 500;
+  white-space: normal;
 }
 
 .model,
@@ -65,44 +71,46 @@ const nodes = computed(() => [...new Set(props.casting?.seats.map((s) => s.node)
   white-space: nowrap;
 }
 
+.pn-mono {
+  font-size: var(--pn-text-xs);
+}
+
 .foot {
   font-size: var(--pn-text-sm);
-  padding-top: 8px;
+  padding-top: 10px;
 }
 
 .warn,
 .bad {
   margin-top: 8px;
   padding: 8px 12px;
+  border-radius: var(--pn-radius);
   font-size: var(--pn-text-sm);
+  line-height: 1.45;
 }
-.pn-mono { font-size: var(--pn-text-xs); }
 
 .warn {
-  border: 1px solid var(--pn-warn);
   background: var(--pn-warn-soft);
-  color: var(--pn-warn);
 }
 
 .bad {
-  border: 1px solid var(--pn-danger);
   background: var(--pn-danger-soft);
   color: var(--pn-danger);
 }
 
 @media (max-width: 700px) {
   .seat {
-    grid-template-columns: 10px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .seat > :last-child {
-    grid-column: 3;
+    grid-column: 2;
     grid-row: 1;
   }
 
   .model,
   .node {
-    grid-column: 2 / -1;
+    grid-column: 1 / -1;
   }
 }
 </style>

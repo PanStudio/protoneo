@@ -31,31 +31,35 @@ const passed = computed(() => props.result.checks.filter((c) => c.status === 'pa
 <template>
   <div class="compliance">
     <p class="head">
-      <span>{{ passed }} of {{ result.checks.length }} checks passed<template v-if="failed"> · {{ failed }} failed</template></span>
+      <span class="sum">{{ passed }} of {{ result.checks.length }} checks passed<template v-if="failed"> · {{ failed }} failed</template></span>
       <span class="pn-faint">{{ result.pages === null ? 'No page count' : `${result.pages} pages` }} · {{ result.words.toLocaleString() }} words</span>
     </p>
-    <section v-for="c in result.checks" :key="c.check" :class="['check', 'pn-own--panel', `is-${c.status}`]">
-      <div class="row">
-        <h3>{{ checkLabel(c.check) }}</h3>
-        <PBadge :tone="STATUS[c.status]?.tone ?? 'neutral'" mono>{{ STATUS[c.status]?.label ?? c.status }}</PBadge>
-        <p class="detail pn-prose pn-muted">{{ c.detail }}</p>
-      </div>
-      <ul v-if="c.findings.length || c.omitted" class="findings">
-        <li v-for="(f, i) in c.findings" :key="i" class="finding">
-          <template v-if="f.span_id && f.source_id">
-            <PCite :quote="f.quote" status="not_checked" :page="f.page" :span="f.page == null ? f.span_id : null" @open="router.push({ path: `/sources/${f.source_id}`, query: { span: f.span_id } })" />
-            <span class="meta pn-faint">
-              {{ f.note }}<template v-if="f.page !== null && f.page !== undefined"> · page {{ f.page }}</template><template v-if="multi"> · {{ titles.get(f.source_id) ?? f.source_id }}</template>
-            </span>
-          </template>
-          <template v-else>
-            <span class="absent"><PBadge tone="warn" mono>Not found</PBadge>{{ f.note }}</span>
-            <template v-if="f.quote"><VerifyMark status="uncited" /><POwn by="source" inline>{{ f.quote }}</POwn></template>
-          </template>
-        </li>
-        <li v-if="c.omitted" class="more pn-faint">{{ c.omitted }} more {{ c.omitted === 1 ? 'finding' : 'findings' }} not listed</li>
-      </ul>
-    </section>
+    <div class="checks pn-card">
+      <section v-for="c in result.checks" :key="c.check" :class="['check', `is-${c.status}`]">
+        <div class="row">
+          <h3>{{ checkLabel(c.check) }}</h3>
+          <PBadge :tone="STATUS[c.status]?.tone ?? 'neutral'">{{ STATUS[c.status]?.label ?? c.status }}</PBadge>
+        </div>
+        <div class="body">
+          <p class="detail">{{ c.detail }}</p>
+          <ul v-if="c.findings.length || c.omitted" class="findings">
+            <li v-for="(f, i) in c.findings" :key="i" class="finding">
+              <template v-if="f.span_id && f.source_id">
+                <PCite :quote="f.quote" :page="f.page" :span="f.page == null ? f.span_id : null" @open="router.push({ path: `/sources/${f.source_id}`, query: { span: f.span_id } })" />
+                <span v-if="f.note || multi" class="meta">
+                  {{ f.note }}<template v-if="multi">{{ f.note ? ' · ' : '' }}{{ titles.get(f.source_id) ?? f.source_id }}</template>
+                </span>
+              </template>
+              <template v-else>
+                <span class="absent"><PBadge tone="warn">Not found</PBadge>{{ f.note }}</span>
+                <template v-if="f.quote"><VerifyMark status="uncited" /><POwn by="source" inline>{{ f.quote }}</POwn></template>
+              </template>
+            </li>
+            <li v-if="c.omitted" class="more">{{ c.omitted }} more {{ c.omitted === 1 ? 'finding' : 'findings' }} not listed</li>
+          </ul>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -63,41 +67,65 @@ const passed = computed(() => props.result.checks.filter((c) => c.status === 'pa
 .compliance {
   display: flex;
   flex-direction: column;
+  gap: 10px;
 }
 
 .head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 10px;
+  align-items: baseline;
+  gap: 4px 12px;
   font-size: var(--pn-text-sm);
 }
 
+.sum {
+  font-weight: 550;
+}
+
+/* One card for the checks: a row a check, its name and verdict beside what it found. */
 .check {
-  padding: 12px 0 12px 14px;
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 6px var(--pn-space-4);
+  padding: 14px var(--pn-space-4);
+}
+
+.check + .check {
   border-top: 1px solid var(--pn-border);
 }
 
 .row {
-  display: grid;
-  grid-template-columns: 160px auto minmax(0, 1fr);
-  gap: 6px 14px;
-  align-items: baseline;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 h3 {
-  font-size: var(--pn-text-md);
+  font-size: var(--pn-text-sm);
+  font-weight: 550;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
 .detail {
-  font-size: var(--pn-text-read);
+  font-size: var(--pn-text-sm);
+  line-height: 1.5;
+}
+
+.detail::first-letter {
+  text-transform: uppercase;
 }
 
 .findings {
   list-style: none;
-  margin: 8px 0 0;
-  padding: 0 0 0 174px;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -109,13 +137,20 @@ h3 {
   gap: 2px;
 }
 
-.finding :deep(.quote) { font-size: var(--pn-text-source); }
-.finding :deep(.chip) { max-width: 100%; flex-wrap: wrap; }
-.finding :deep(.loc) { white-space: normal; overflow-wrap: anywhere; }
+.finding :deep(.loc) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 .meta,
 .more {
-  font-size: var(--pn-text-sm);
+  padding-left: 24px;
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-faint);
+}
+
+.more {
+  padding-left: 0;
 }
 
 .absent {
@@ -126,16 +161,14 @@ h3 {
 }
 
 @media (max-width: 760px) {
+  .check {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .detail {
-    grid-column: 1 / -1;
-  }
-
-  .findings {
-    padding-left: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
   }
 }
 </style>
