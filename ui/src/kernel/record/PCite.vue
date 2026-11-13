@@ -94,9 +94,10 @@ function open(event: MouseEvent): void {
         :title="quote"
         @click="canOpen && open($event)"
       >{{ quote }}</q>
-      <span v-if="loud || locator" class="foot">
+      <span v-if="loud || locator || $slots.note" class="foot">
         <span v-if="loud" class="flag">{{ state!.word }}</span>
         <span v-if="locator" class="loc">{{ locator }}</span>
+        <span v-if="$slots.note" class="note"><slot name="note" /></span>
       </span>
     </span>
   </span>
@@ -190,6 +191,11 @@ function open(event: MouseEvent): void {
 .loc {
   font-family: var(--pn-font-mono);
   font-size: 12px;
+  color: var(--pn-text-faint);
+}
+
+.note {
+  font-size: var(--pn-text-xs);
   color: var(--pn-text-faint);
 }
 

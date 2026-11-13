@@ -25,6 +25,11 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
 const titles = computed(() => new Map(props.sources.map((s) => [s.source_id, s.title])))
 const multi = computed(() => props.sources.length > 1)
 const failed = computed(() => props.result.checks.filter((c) => c.status === 'fail').length)
+// The locator already prints the page, so a note's own "page 9" is dropped.
+function note(f: { note?: string | null; page?: number | null }): string {
+  const text = f.note ?? ''
+  return f.page == null ? text : text.replace(new RegExp(`,?\\s*(on )?page ${f.page}\\b`, 'i'), '').trim()
+}
 const passed = computed(() => props.result.checks.filter((c) => c.status === 'pass').length)
 </script>
 
@@ -45,10 +50,11 @@ const passed = computed(() => props.result.checks.filter((c) => c.status === 'pa
           <ul v-if="c.findings.length || c.omitted" class="findings">
             <li v-for="(f, i) in c.findings" :key="i" class="finding">
               <template v-if="f.span_id && f.source_id">
-                <PCite :quote="f.quote" :page="f.page" :span="f.page == null ? f.span_id : null" @open="router.push({ path: `/sources/${f.source_id}`, query: { span: f.span_id } })" />
-                <span v-if="f.note || multi" class="meta">
-                  {{ f.note }}<template v-if="multi">{{ f.note ? ' · ' : '' }}{{ titles.get(f.source_id) ?? f.source_id }}</template>
-                </span>
+                <PCite :quote="f.quote" :page="f.page" :span="f.page == null ? f.span_id : null" @open="router.push({ path: `/sources/${f.source_id}`, query: { span: f.span_id } })">
+                  <template v-if="note(f) || multi" #note>
+                    {{ note(f) }}<template v-if="multi">{{ note(f) ? ' · ' : '' }}{{ titles.get(f.source_id) ?? f.source_id }}</template>
+                  </template>
+                </PCite>
               </template>
               <template v-else>
                 <span class="absent"><PBadge tone="warn">Not found</PBadge>{{ f.note }}</span>
@@ -142,15 +148,9 @@ h3 {
   overflow-wrap: anywhere;
 }
 
-.meta,
 .more {
-  padding-left: 24px;
   font-size: var(--pn-text-xs);
   color: var(--pn-text-faint);
-}
-
-.more {
-  padding-left: 0;
 }
 
 .absent {
