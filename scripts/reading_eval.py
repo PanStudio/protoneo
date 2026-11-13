@@ -4,6 +4,8 @@ Run with ``uv run --locked --env-file /path/to/.env python scripts/reading_eval.
 --cases /private/inputs/cases.json --base-url http://127.0.0.1:5023``.
 ``--in-process`` exercises the same routes without server startup or run recovery.
 Cases and results stay outside the repository. Only new conversations are written.
+``--repeats`` creates a fresh conversation for every case on every repetition.
+Use server-side ``capture`` mode for live repeats, not a response-replay cache.
 """
 
 from __future__ import annotations
@@ -38,8 +40,10 @@ from protoneo.eval.reading import (
     ReadingDataset,
     ReadingSample,
     ReadingScore,
+    ReadingSource,
     score_answer,
     summarize,
+    summarize_by_case,
 )
 from protoneo.runtime.context import build_context
 
@@ -109,18 +113,18 @@ def _sample(exchange: ReaderExchange, latency: float, first_token: float | None)
     )
 
 
-async def _spans(client: httpx.AsyncClient, dataset: ReadingDataset) -> list[Span]:
-    source = await _json(client, f"/api/v1/sources/{dataset.source_id}")
-    if source["status"] != "ready" or source["content_hash"] != dataset.source_hash:
+async def _spans(client: httpx.AsyncClient, source: ReadingSource) -> list[Span]:
+    row = await _json(client, f"/api/v1/sources/{source.source_id}")
+    if row["status"] != "ready" or row["content_hash"] != source.source_hash:
         raise ValueError(
-            "the source is not ready or does not match the question set's content hash"
+            f"source {source.source_id} is not ready or does not match its pinned content hash"
         )
     found: list[Span] = []
     offset = 0
     while True:
         page = await _json(
             client,
-            f"/api/v1/sources/{dataset.source_id}/spans",
+            f"/api/v1/sources/{source.source_id}/spans",
             params={"from": offset, "to": offset + 199},
         )
         spans = [Span.model_validate(s) for s in page["items"]]
@@ -128,30 +132,44 @@ async def _spans(client: httpx.AsyncClient, dataset: ReadingDataset) -> list[Spa
         if len(spans) < 200:
             break
         offset += 200
-    known = {s.span_id for s in found}
+    return found
+
+
+async def _case_spans(client: httpx.AsyncClient, dataset: ReadingDataset) -> dict[str, list[Span]]:
+    if len({c.case_id for c in dataset.cases}) != len(dataset.cases):
+        raise ValueError("question case ids must be unique")
+    cache: dict[tuple[str, str], list[Span]] = {}
+    found = {}
     for case in dataset.cases:
+        source = case.source or dataset
+        key = (source.source_id, source.source_hash)
+        if key not in cache:
+            cache[key] = await _spans(client, source)
+        known = {s.span_id for s in cache[key]}
         for group in case.required_span_groups:
             if not group or not set(group) <= known:
                 raise ValueError(f"case {case.case_id} has an unknown expected span")
-    if len({c.case_id for c in dataset.cases}) != len(dataset.cases):
-        raise ValueError("question case ids must be unique")
+        found[case.case_id] = cache[key]
     return found
 
 
 async def _case(
     client: httpx.AsyncClient,
-    dataset: ReadingDataset,
+    source: ReadingSource,
     case: ReadingCase,
     spans: list[Span],
     measure_first_token: bool,
 ) -> tuple[ReadingScore, dict[str, Any]]:
     started = perf_counter()
-    details: dict[str, Any] = {"case": case.model_dump()}
+    details: dict[str, Any] = {
+        "case": case.model_dump(),
+        "source": source.model_dump(include={"source_id", "source_hash"}),
+    }
     try:
         conversation = Conversation.model_validate(
             await _json(
                 client,
-                f"/api/v1/sources/{dataset.source_id}/conversations",
+                f"/api/v1/sources/{source.source_id}/conversations",
                 json={"title": f"Grounding evaluation: {case.case_id}"},
             )
         )
@@ -181,23 +199,35 @@ async def evaluate_dataset(
     dataset: ReadingDataset,
     *,
     measure_first_token: bool = True,
+    repeats: int = 1,
 ) -> dict[str, Any]:
+    if repeats < 1:
+        raise ValueError("repeats must be positive")
     info = ReaderInfo.model_validate(await _json(client, "/api/v1/reader"))
     if not info.available:
         raise RuntimeError(f"reader unavailable: {info.detail}")
-    spans = await _spans(client, dataset)
+    spans = await _case_spans(client, dataset)
     scores, cases = [], []
-    for case in dataset.cases:
-        score, detail = await _case(client, dataset, case, spans, measure_first_token)
-        scores.append(score)
-        cases.append(detail)
-        print(f"{case.case_id}: {'pass' if score.passed else ', '.join(score.failures)}")
+    for repeat in range(1, repeats + 1):
+        for case in dataset.cases:
+            score, detail = await _case(
+                client, case.source or dataset, case, spans[case.case_id], measure_first_token
+            )
+            detail["repeat"] = repeat
+            scores.append(score)
+            cases.append(detail)
+            outcome = "pass" if score.passed else ", ".join(score.failures)
+            print(f"{repeat}/{repeats} {case.case_id}: {outcome} ({score.latency_ms:.0f} ms)",
+                  flush=True)  # fmt: skip
     return {
         "dataset": dataset.name,
         "source_id": dataset.source_id,
         "source_hash": dataset.source_hash,
+        "repeats": repeats,
+        "reader": info.model_dump(),
         "created_at": datetime.now(UTC).isoformat(),
         "summary": summarize(scores),
+        "by_case": summarize_by_case(scores),
         "cases": cases,
         "first_token_measurement": (
             "First provisional delta, possibly from a discarded repair attempt."
@@ -249,14 +279,19 @@ async def main() -> int:
     parser.add_argument("--cases", type=Path, required=True)
     parser.add_argument("--base-url", default="http://127.0.0.1:5023")
     parser.add_argument("--in-process", action="store_true")
+    parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.repeats < 1:
+        parser.error("--repeats must be positive")
     home = Path(os.environ.get("PROTONEO_HOME", "~/.protoneo")).expanduser()
     if args.cases.resolve().is_relative_to(Path(__file__).resolve().parents[1]):
         raise ValueError("real question sets must stay outside the repository")
     dataset = ReadingDataset.model_validate_json(args.cases.read_text())
     async with evaluation_client(home, args.base_url, args.in_process) as client:
-        result = await evaluate_dataset(client, dataset, measure_first_token=not args.in_process)
+        result = await evaluate_dataset(
+            client, dataset, measure_first_token=not args.in_process, repeats=args.repeats
+        )
     result["transport"] = "in_process" if args.in_process else "http"
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
     output = args.output or home / "eval" / "reading" / f"{stamp}.json"

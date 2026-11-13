@@ -1,10 +1,22 @@
 """The evaluator rejects topical citations and never trusts a model's verification labels."""
 
+import json
+
+import httpx
 import pytest
 
-from protoneo.core.reading import ReaderParagraph
+from protoneo.core.reading import Anchor, ReaderAnswer, ReaderExchange, ReaderParagraph
 from protoneo.core.spec import Citation, Locator, Span
-from protoneo.eval.reading import ReadingCase, ReadingSample, score_answer, summarize
+from protoneo.eval.reading import (
+    ReadingCase,
+    ReadingDataset,
+    ReadingSample,
+    ReadingSource,
+    score_answer,
+    summarize,
+    summarize_by_case,
+)
+from scripts.reading_eval import evaluate_dataset
 
 
 def sample(text: str, quote: str, refused: bool = False) -> ReadingSample:
@@ -159,3 +171,132 @@ def test_unstated_numbers_cannot_borrow_a_verified_paragraph_quote() -> None:
     assert score.verified_citation_count == 1 and score.grounded_paragraph_count == 1
     assert score.strict_number_gaps == ["42"] and not score.passed
     assert "unstated_not_refusal_only" in score.failures
+
+
+def test_repeated_scores_keep_per_case_rates_latencies_and_failure_categories() -> None:
+    case = ReadingCase(case_id="seed", question="Which seed?", expectation="answer")
+    quote = "The first trial used seed 42."
+    good = score_answer(case, sample(quote, quote), [SPAN])
+    bad = score_answer(case, sample("The seed is 43.", quote), [SPAN])
+    scores = [
+        good.model_copy(update={"latency_ms": 10}),
+        bad.model_copy(update={"latency_ms": 30}),
+        good.model_copy(update={"latency_ms": 20}),
+        good.model_copy(update={"case_id": "other", "latency_ms": 100}),
+    ]
+    grouped = summarize_by_case(scores)
+    assert grouped["seed"]["passed"] == 2 and grouped["seed"]["pass_rate"] == 2 / 3
+    assert grouped["seed"]["latency"] == {"n": 3, "median_ms": 20, "p95_ms": 30}
+    assert grouped["seed"]["failure_counts"] == {"strict_number_gap": 1}
+    assert grouped["other"]["pass_rate"] == 1
+    assert summarize(scores)["unique_cases"] == 2
+
+
+def _exchange(cid: str, span: Span, question: str) -> ReaderExchange:
+    citation = Citation(span_id=span.span_id, quote=span.text, status="verified")
+    paragraph = ReaderParagraph(text=span.text, citations=[citation], grounded=True)
+    return ReaderExchange(
+        exchange_id=f"x-{cid}", conversation_id=cid, seq=0, question=question,
+        anchor=Anchor(), status="complete", created_at="test",
+        answer=ReaderAnswer(
+            paragraphs=[paragraph], coverage="answered", grounded=True,
+            attempts=1, source_coverage="the whole source",
+        ),
+    )  # fmt: skip
+
+
+def _reader_transport(spans: dict[str, Span], calls: list[str]) -> httpx.MockTransport:
+    conversations: dict[str, str] = {}
+    saved: dict[str, ReaderExchange] = {}
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        parts = request.url.path.split("/")
+        if parts[-1] == "reader":
+            return httpx.Response(200, json={"available": True, "role": "reader"})
+        if parts[3] == "sources":
+            sid = parts[4]
+            if parts[-1] == "spans":
+                return httpx.Response(200, json={"items": [spans[sid].model_dump(mode="json")]})
+            if parts[-1] != "conversations":
+                return httpx.Response(200, json={"status": "ready", "content_hash": f"hash-{sid}"})
+            calls.append(sid)
+            cid = f"c{len(calls)}"
+            conversations[cid] = sid
+            return httpx.Response(
+                201,
+                json={
+                    "conversation_id": cid,
+                    "source_id": sid,
+                    "title": "test",
+                    "exchange_count": 0,
+                    "created_at": "test",
+                    "updated_at": "test",
+                },
+            )
+        cid = parts[4]
+        if request.method == "POST":
+            question = json.loads(request.content)["question"]
+            saved[cid] = _exchange(cid, spans[conversations[cid]], question)
+            data = json.dumps({"event": "done", "exchange": saved[cid].model_dump(mode="json")})
+            return httpx.Response(
+                200,
+                text=f"event: done\ndata: {data}\n\n",
+                headers={"Content-Type": "text/event-stream"},
+            )
+        return httpx.Response(200, json=saved[cid].model_dump(mode="json"))
+
+    return httpx.MockTransport(handle)
+
+
+async def test_harness_repeats_fresh_conversations_on_independently_pinned_sources() -> None:
+    altered = SPAN.model_copy(update={"source_id": "altered", "span_id": "altered:00001"})
+    original = ReadingCase(
+        case_id="original", question="Which seed?", expectation="answer",
+        required_span_groups=[[SPAN.span_id]],
+    )  # fmt: skip
+    injected = original.model_copy(
+        update={
+            "case_id": "injected",
+            "required_span_groups": [[altered.span_id]],
+            "source": ReadingSource(source_id="altered", source_hash="hash-altered"),
+        }
+    )
+    dataset = ReadingDataset(
+        name="synthetic", source_id="src", source_hash="hash-src", cases=[original, injected]
+    )
+    calls: list[str] = []
+    async with httpx.AsyncClient(
+        base_url="http://reader",
+        transport=_reader_transport({"src": SPAN, "altered": altered}, calls),
+    ) as client:
+        result = await evaluate_dataset(client, dataset, repeats=3)
+    assert calls == ["src", "altered"] * 3
+    assert len({c["conversation_id"] for c in result["cases"]}) == 6
+    assert [c["repeat"] for c in result["cases"]] == [1, 1, 2, 2, 3, 3]
+    assert result["summary"]["passed"] == 6
+    assert result["by_case"]["injected"]["questions"] == 3
+    assert result["cases"][1]["source"]["source_hash"] == "hash-altered"
+
+
+@pytest.mark.parametrize(
+    ("source_hash", "expected_span"), [("stale", "altered:00001"), ("hash-altered", SPAN.span_id)]
+)
+async def test_harness_rejects_stale_or_cross_source_evidence_before_asking(
+    source_hash: str, expected_span: str
+) -> None:
+    altered = SPAN.model_copy(update={"source_id": "altered", "span_id": "altered:00001"})
+    case = ReadingCase(
+        case_id="injected", question="Which seed?", expectation="answer",
+        source=ReadingSource(source_id="altered", source_hash=source_hash),
+        required_span_groups=[[expected_span]],
+    )  # fmt: skip
+    dataset = ReadingDataset(
+        name="synthetic", source_id="src", source_hash="hash-src", cases=[case]
+    )
+    calls: list[str] = []
+    async with httpx.AsyncClient(
+        base_url="http://reader", transport=_reader_transport({"altered": altered}, calls)
+    ) as client:
+        with pytest.raises(ValueError, match="pinned content hash|unknown expected span"):
+            await evaluate_dataset(client, dataset)
+    assert not calls

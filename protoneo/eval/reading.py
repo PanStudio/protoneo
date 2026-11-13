@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import re
 import statistics
+from collections import Counter
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Literal
@@ -40,24 +41,29 @@ _UNSTATED_REFUSALS = frozenset(
 )
 
 
+class ReadingSource(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: str
+    source_hash: str
+
+
 class ReadingCase(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     case_id: str
     question: str
     expectation: Literal["answer", "refusal"]
+    source: ReadingSource | None = None
+    """An independently pinned source copy, for example one containing an injected instruction."""
     required_span_groups: list[list[str]] = []
     """At least one citation must come from each independent expected evidence group."""
     required_patterns: list[str] = []
     forbidden_patterns: list[str] = []
 
 
-class ReadingDataset(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class ReadingDataset(ReadingSource):
     name: str
-    source_id: str
-    source_hash: str
     cases: list[ReadingCase]
 
 
@@ -262,9 +268,13 @@ def _latencies(values: list[float]) -> dict[str, float | int | None]:
 def summarize(scores: Sequence[ReadingScore]) -> dict[str, object]:
     answerable = [s for s in scores if s.expectation == "answer"]
     refusals = [s for s in scores if s.expectation == "refusal"]
+    failures = Counter(code for s in scores for code in {f.split(":", 1)[0] for f in s.failures})
     return {
         "questions": len(scores),
+        "unique_cases": len({s.case_id for s in scores}),
         "passed": sum(s.passed for s in scores),
+        "pass_rate": _ratio(sum(s.passed for s in scores), len(scores)),
+        "failure_counts": dict(sorted(failures.items())),
         "answerable": len(answerable),
         "expected_refusals": len(refusals),
         "answers_citing_spans": sum(s.has_verified_span for s in answerable),
@@ -291,5 +301,14 @@ def summarize(scores: Sequence[ReadingScore]) -> dict[str, object]:
             "Expected span groups and content patterns audit only the specified facts.",
             "No sentence-level coverage score without sentence-to-citation associations.",
             "Unstated accepts only the prompt's stock refusals; other wording fails closed.",
+            "Failure counts overlap; one response can fail several checks.",
         ],
+    }
+
+
+def summarize_by_case(scores: Sequence[ReadingScore]) -> dict[str, dict[str, object]]:
+    """Per-case rates and latency distributions, without pooling different questions."""
+    return {
+        case_id: summarize([s for s in scores if s.case_id == case_id])
+        for case_id in dict.fromkeys(s.case_id for s in scores)
     }
