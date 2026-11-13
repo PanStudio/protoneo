@@ -56,7 +56,7 @@ onMounted(() => {
         <li v-for="(r, i) in stopped" :key="r.runId" class="s pn-open-row" :title="runWords(r.status, r.error, r.stopReason).detail">
           <span class="mark" aria-hidden="true">{{ marks[i] }}</span>
           <RouterLink :to="{ name: 'run', params: { runId: r.runId } }" class="t pn-cover">{{ r.title || r.runId }}</RouterLink>
-          <span class="m"><span class="why">{{ runWords(r.status, r.error, r.stopReason).label }}</span><span class="when">{{ formatWhen(r.createdAt) }}</span></span>
+          <span class="m"><span class="why">{{ runWords(r.status, r.error, r.stopReason).label }}</span><time v-if="r.createdAt" class="when pn-mono" :datetime="r.createdAt">{{ formatWhen(r.createdAt) }}</time></span>
         </li>
       </ul>
     </section>
@@ -155,9 +155,10 @@ onMounted(() => {
 }
 
 .s {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px var(--pn-space-3);
   padding-block: 2px;
 }
 
@@ -187,25 +188,24 @@ onMounted(() => {
   text-decoration: none;
 }
 
+/* Keyed like a footnote: the title and its time on one line, why it stopped
+   under them at full width, so the reason is never cut short. */
 .m {
-  display: flex;
-  align-items: baseline;
-  gap: var(--pn-space-3);
+  display: contents;
   font-size: var(--pn-text-xs);
 }
 
 .why {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  grid-column: 1 / -1;
   color: var(--pn-danger);
+  text-wrap: pretty;
 }
 
 .when {
-  flex: none;
+  grid-row: 1;
+  grid-column: 2;
   color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
 }
 
 /* The tally closes the note under a short footnote rule. */
