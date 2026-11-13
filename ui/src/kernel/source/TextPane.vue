@@ -8,6 +8,7 @@ import type { Mark } from './highlight'
 import LatexSource from './LatexSource.vue'
 import type { PassageSelection, SpanMark } from './layers'
 import MarkdownSource from './MarkdownSource.vue'
+import { revealInPane } from './reveal'
 
 const props = defineProps<{
   mode: 'latex' | 'markdown'
@@ -66,7 +67,7 @@ function onScroll(): void {
 
 async function reveal(spanId: string, block: 'center' | 'start' = 'center'): Promise<void> {
   await nextTick()
-  scroller.value?.querySelector(`[data-span-id="${CSS.escape(spanId)}"]`)?.scrollIntoView?.({ block })
+  revealInPane(scroller.value?.querySelector(`[data-span-id="${CSS.escape(spanId)}"]`), block)
 }
 
 defineExpose({ reveal })

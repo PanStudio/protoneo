@@ -13,7 +13,7 @@ import type { RunStore } from '../../../kernel/stores/run'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
-import PSplit from '../../../kernel/ui/PSplit.vue'
+import PaperSplit from '../desk/PaperSplit.vue'
 import { cruxes, evidence, gridRows, metrics } from './model'
 import ReportDocument from './ReportDocument.vue'
 
@@ -87,7 +87,7 @@ watch(
 
 <template>
   <div ref="container" class="ws">
-    <PSplit storage-key="report" :initial="560">
+    <PaperSplit storage-key="report" :initial="560">
       <template #left>
         <PSkeleton v-if="!report && store.status !== 'error'" :lines="10" class="pad" />
         <PEmpty v-else-if="store.status === 'error'" title="Could not load the report" tone="bad" icon="alert" class="pad">{{ store.error?.message }}</PEmpty>
@@ -113,7 +113,7 @@ watch(
           <SourceViewer v-if="activeSource" :source-id="activeSource" :anchors="anchors" :focus-span-id="focusSpan" :rail="false" @span-click="focusSpan = $event" />
         </div>
       </template>
-    </PSplit>
+    </PaperSplit>
     <PConnector :container="container" :from="origin" :to-selector="focusSpan ? `.focused[data-span-id='${focusSpan}']` : null" />
   </div>
 </template>
