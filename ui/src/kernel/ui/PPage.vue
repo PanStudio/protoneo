@@ -85,13 +85,18 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
   display: flex;
   gap: 6px;
   font-size: 13px;
-  font-stretch: 92%;
-  letter-spacing: 0.012em;
   color: var(--pn-text-faint);
 }
 
 .crumbs a {
-  color: var(--pn-text-faint);
+  color: var(--pn-text-muted);
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  color: var(--pn-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .crumbs .sep:last-child {
@@ -113,11 +118,14 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
   gap: var(--pn-space-2);
 }
 
+/* A place's name is set like a chapter head: the serif, tight, large. */
 .title {
+  font-family: var(--pn-font-display);
   font-size: var(--pn-title-size);
-  font-weight: 600;
-  line-height: 1.04;
-  letter-spacing: -0.032em;
+  font-weight: 560;
+  font-optical-sizing: auto;
+  line-height: var(--pn-display-lead);
+  letter-spacing: var(--pn-display-track);
   text-wrap: balance;
 }
 
@@ -125,7 +133,7 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
   max-width: 36ch;
   font-size: var(--pn-text-xl);
   line-height: 1.12;
-  letter-spacing: -0.026em;
+  letter-spacing: -0.016em;
 }
 
 .lede {

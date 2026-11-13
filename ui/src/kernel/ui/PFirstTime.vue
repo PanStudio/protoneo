@@ -61,14 +61,17 @@ defineProps<{ eyebrow: string; stops: readonly FirstStop[]; routeLabel: string }
   margin: 0;
   font-family: var(--pn-font-display);
   font-size: clamp(1.9rem, 1.2rem + 1.9vw, 2.75rem);
-  font-weight: 650;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
+  font-weight: 560;
+  font-optical-sizing: auto;
+  line-height: var(--pn-display-lead);
+  letter-spacing: var(--pn-display-track);
   text-wrap: balance;
 }
 
+/* The words that are yours are written in your ink, by hand. */
 .title :deep(em) {
-  font-style: normal;
+  font-style: italic;
+  font-weight: 500;
   color: var(--pn-ink);
 }
 
@@ -177,13 +180,15 @@ defineProps<{ eyebrow: string; stops: readonly FirstStop[]; routeLabel: string }
 
 .who .pn-num {
   color: var(--pn-text-faint);
-  font-weight: 500;
+  font: 400 11px / 1.4 var(--pn-font-mono);
 }
 
 h3 {
   margin: 0 0 var(--pn-space-1);
+  font-family: var(--pn-font-display);
   font-size: var(--pn-text-lg);
-  font-weight: 620;
+  font-weight: 580;
+  letter-spacing: -0.01em;
 }
 
 .card p:last-child {

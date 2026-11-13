@@ -154,8 +154,7 @@
     margin: 0 0 var(--pn-space-3);
     font-size: var(--pn-label-size);
     font-weight: 550;
-    font-stretch: 92%;
-    letter-spacing: 0.012em;
+    letter-spacing: 0.006em;
     color: var(--pn-text-faint);
   }
 
