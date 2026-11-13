@@ -36,6 +36,8 @@ const props = defineProps<{
   closed: boolean
   /** The composer is open under this passage and quotes it itself. */
   composing: boolean
+  /** The paper's title, which the parser files top-level passages under; it is not a section. */
+  title?: string | null
 }>()
 const emit = defineEmits<{
   compose: [kind: ComposeKind, target: LedgerEntry | null]
@@ -47,7 +49,11 @@ const byId = computed(() => new Map(props.spans.map((s) => [s.spanId, s])))
 const first = computed(() => (props.passage?.spanIds[0] ? (byId.value.get(props.passage.spanIds[0]) ?? null) : null))
 const quote = computed(() => (props.passage?.quote ?? first.value?.text ?? '').replace(/^#+\s+/, ''))
 const page = computed(() => props.passage?.page ?? first.value?.locator.page ?? null)
-const section = computed(() => first.value?.locator.sectionPath.join(' / ') ?? '')
+const plain = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
+const section = computed(() => {
+  const title = plain(props.title ?? '')
+  return (first.value?.locator.sectionPath ?? []).filter((part) => !title || plain(part) !== title).join(' / ')
+})
 const detail = computed(() => !!props.object || !!props.reference)
 const empty = computed(() => !props.passage && !detail.value && !props.node)
 const links = computed(() => props.facts.nodes.map((n) => ({ node: n, neighbors: neighbors(n, props.analysis) })))

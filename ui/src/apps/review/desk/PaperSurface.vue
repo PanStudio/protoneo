@@ -153,6 +153,7 @@ defineExpose({ showSpan, showTab })
           :actions="!!actions"
           :closed="!!closed"
           :composing="!!composing"
+          :title="store.source?.title ?? null"
           @compose="(kind, target) => emit('compose', kind, target)"
           @node="pickNode"
           @span="showSpan"
