@@ -15,7 +15,7 @@ import { pageAt, pageTops, pageWindow, type PageSize } from './pageLayout'
 import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
 import PdfPage from './PdfPage.vue'
 import GutterMarks from './GutterMarks.vue'
-import { smooth, usePdfScroll } from './pdfScroll'
+import { smooth, usePdfScroll, useZoomPlace } from './pdfScroll'
 import type { PdfZoom } from './pdfZoom'
 import { placeMarks } from './placement'
 import { usePdfGround } from './pdfGround'
@@ -218,16 +218,7 @@ function page(direction: 1 | -1): void {
 
 defineExpose({ reveal, revealAt, clearPassage, page, ground })
 
-// A zoom keeps the reader at the same place in the document.
-watch(scale, () => {
-  const el = scroller.value
-  if (!el || el.scrollTop === 0) return
-  const at = el.scrollTop / el.scrollHeight
-  void nextTick(() => {
-    el.scrollTop = at * el.scrollHeight
-    follow()
-  })
-}, { flush: 'pre' })
+const onWheel = useZoomPlace(scroller, scale, () => props.zoom, follow)
 watch(() => props.outline, () => {
   section = undefined
   follow()
@@ -262,7 +253,7 @@ onBeforeUnmount(() => {
     :class="{ compact, passage: highlight.size > 0, grounded }"
     :style="{ '--pn-gutter': `${compact ? 0 : GUTTER}px`, '--pn-mark-cell': `${cell}px` }"
     @scroll.passive="onScroll"
-    @wheel="zoom.wheel"
+    @wheel="onWheel"
   >
     <p v-if="failure" class="note err" role="alert">Could not render the PDF: {{ failure }}</p>
     <p v-else-if="!sizes.length" class="note">Rendering pages.</p>
