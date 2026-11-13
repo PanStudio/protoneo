@@ -2,6 +2,7 @@
 // reader's notes as gutter marks, and where the reader left off.
 import type { HeadingEntry, ObjectEntry } from '../source/adapters'
 import type { SpanMark } from '../source/layers'
+import type { RoomGroup, RoomTab } from './RoomTabs.vue'
 import type { Note } from './types'
 
 /** The heading `direction` steps from the one the reader is in; none past either end. */
@@ -90,4 +91,32 @@ export function saveNotesLayer(on: boolean): void {
   } catch {
     // The choice just lasts for this page view.
   }
+}
+
+export interface GroupCounts {
+  /** The source's noun, "paper" or "source". */
+  noun: string
+  asked: number
+  notes: number
+  aiText: boolean
+  app: readonly RoomTab[]
+  appLabel: string
+}
+
+/**
+ * The room's views in three kinds of work, in their materials: the source's own
+ * tools, the app's machines, your notes. Counts say what waits in a view; an
+ * empty one shows none.
+ */
+export function roomGroups(c: GroupCounts): RoomGroup[] {
+  const source: RoomTab[] = [
+    { id: 'passage', label: 'Passage' },
+    { id: 'ask', label: `Ask the ${c.noun}`, short: 'Ask', count: c.asked || null, keyHint: 'A' },
+    ...(c.aiText ? [{ id: 'ai-text', label: 'Machine text' }] : []),
+  ]
+  return [
+    { id: 'source', label: c.noun.replace(/^./, (ch) => ch.toUpperCase()), sign: 'paper', tabs: source },
+    ...(c.app.length ? [{ id: 'app', label: c.appLabel, sign: 'pencil' as const, tabs: c.app }] : []),
+    { id: 'yours', label: 'Notes', sign: 'ink', tabs: [{ id: 'notes', label: 'Notes', count: c.notes || null, keyHint: 'N' }] },
+  ]
 }

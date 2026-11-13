@@ -52,6 +52,7 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
           props: (route) => ({
             sourceId: String(route.params.sourceId),
             focusSpanId: typeof route.query.span === 'string' ? route.query.span : null,
+            focusQuote: typeof route.query.quote === 'string' ? route.query.quote : null,
             runId: typeof route.query.run === 'string' ? route.query.run : null,
           }),
         },

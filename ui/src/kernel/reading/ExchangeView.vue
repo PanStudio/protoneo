@@ -28,7 +28,7 @@ const props = defineProps<{
   /** The room takes a note on an answer's passage; off where there is no room to take it. */
   notable?: boolean
 }>()
-const emit = defineEmits<{ span: [spanId: string]; event: [eventId: string]; again: [question: string, anchor: Anchor]; stop: []; note: [passage: Passage] }>()
+const emit = defineEmits<{ span: [spanId: string, quote: string | null]; event: [eventId: string]; again: [question: string, anchor: Anchor]; stop: []; note: [passage: Passage] }>()
 const noun = useSourceNoun()
 
 const PHASE: Record<ReaderPhase, string> = { reading: 'Reading', thinking: 'Thinking', writing: 'Writing', verifying: 'Checking quotes' }
@@ -91,7 +91,7 @@ const statuses = computed(() => {
 })
 
 function open(c: Citation): void {
-  if (c.span_id) emit('span', c.span_id)
+  if (c.span_id) emit('span', c.span_id, c.quote || null)
   else if (c.event_id) emit('event', c.event_id)
 }
 
