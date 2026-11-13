@@ -250,6 +250,13 @@ kbd {
   list-style: none;
 }
 
+/* Every item waiting on you, however many: the list scrolls, nothing is cut. */
+.list.all-of {
+  max-height: min(60vh, 440px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .row {
   display: flex;
   padding: 8px 6px;

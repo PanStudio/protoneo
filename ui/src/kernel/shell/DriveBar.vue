@@ -101,8 +101,8 @@ onBeforeUnmount(() => timer && clearInterval(timer))
         </template>
         <div class="pop">
           <p class="pop-h you-h"><span class="pn-sign pn-sign--ink" aria-hidden="true" />Waiting on you</p>
-          <ol v-if="count" class="list">
-            <li v-for="i in waiting.items.slice(0, 8)" :key="i.id">
+          <ol v-if="count" class="list all-of" :aria-label="`${count} waiting on you`">
+            <li v-for="i in waiting.items" :key="i.id">
               <RouterLink :to="i.to" class="row item">
                 <span :class="['t', { 'pn-source-title': i.sourceTitle }]">{{ i.title }}</span>
                 <span class="a">{{ i.action }}<PIcon name="right" :size="13" /></span>
