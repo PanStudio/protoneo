@@ -53,7 +53,7 @@ function link(row: CohortRow) {
             <td data-label="Paper" class="sub">
               <RouterLink v-if="link(row)" :to="link(row)!">{{ row.title || row.itemKey }}</RouterLink>
               <span v-else>{{ row.title || row.itemKey }}</span>
-              <span class="pn-mono pn-faint key">{{ row.itemKey }}</span>
+              <span v-if="row.title && row.title !== row.itemKey" class="pn-mono pn-faint key">{{ row.itemKey }}</span>
             </td>
             <template v-if="row.status === 'completed'">
               <td v-for="c in criteria" :key="c.criterionId" :data-label="c.title" class="score">
@@ -96,7 +96,9 @@ function link(row: CohortRow) {
   text-transform: inherit;
   letter-spacing: inherit;
   cursor: pointer;
-  min-height: 32px;
+  /* A tall target that keeps the head's baseline: the padding is given back. */
+  padding-block: 8px;
+  margin-block: -8px;
   text-align: left;
   white-space: normal;
   text-wrap: balance;
