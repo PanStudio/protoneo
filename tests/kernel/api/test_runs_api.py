@@ -117,6 +117,14 @@ async def test_generic_run_over_http_with_no_app(bare: httpx.AsyncClient, kit: A
     state = (await bare.get(f"/api/v1/runs/{run_id}/state", params={"as_of": 2})).json()
     assert state["as_of_seq"] == 2 and set(state["stances"]["q1"]) == {"p_a", "p_b"}
     assert state["cruxes"][0]["criterion_id"] == "q1"  # 2 vs 3 on a 1..4 scale
+    # Each seat's own labels for the others: every other seat once, none for itself.
+    seats = {p["participant_id"] for p in run["spec"]["participants"]}
+    viewers = (await bare.get(f"/api/v1/runs/{run_id}/labels")).json()["viewers"]
+    assert set(viewers) == seats
+    for viewer, labels in viewers.items():
+        assert set(labels.values()) == seats - {viewer}
+        assert all(label.startswith("Panelist ") for label in labels)
+    assert (await bare.get(f"/api/v1/runs/{run_id}/labels")).json()["viewers"] == viewers
     metrics = (await bare.get(f"/api/v1/runs/{run_id}/metrics")).json()
     assert metrics["usage"]["total"]["turns"] == 4
 

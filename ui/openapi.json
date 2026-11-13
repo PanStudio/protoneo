@@ -4356,6 +4356,26 @@
         "title": "Judgment",
         "type": "object"
       },
+      "LabelsOut": {
+        "description": "The labels each participant's view gives the others, such as ``Panelist A``.\n\nLabels are drawn per viewer, so ``Panelist A`` in one participant's text and\nin another's may be different participants.",
+        "properties": {
+          "viewers": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Viewers",
+            "type": "object"
+          }
+        },
+        "required": [
+          "viewers"
+        ],
+        "title": "LabelsOut",
+        "type": "object"
+      },
       "LatexFile": {
         "properties": {
           "path": {
@@ -15430,6 +15450,51 @@
         "summary": "Interview Stream",
         "tags": [
           "probes"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/labels": {
+      "get": {
+        "description": "For each participant, the labels its view gave the others, to participant IDs.\n\nA participant's text names the others by these labels, so a reader of that\ntext resolves them in the writer's view, not in any shared one.",
+        "operationId": "labels_api_v1_runs__id__labels_get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Labels",
+        "tags": [
+          "ledger"
         ]
       }
     },

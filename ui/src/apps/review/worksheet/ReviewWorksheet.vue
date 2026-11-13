@@ -7,6 +7,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { provideRecord } from '../../../kernel/record/context'
+import { useSeatResolver } from '../../../kernel/record/seats'
 import type { LedgerCitation } from '../../../kernel/run/adapters'
 import { roster } from '../../../kernel/run/display'
 import type { RunStore } from '../../../kernel/stores/run'
@@ -67,6 +68,7 @@ provideRecord({
   openCitation,
   openEvent: (id) => void router.replace({ query: { tab: 'record', event: id } }),
   spanId: (seq) => (sourceId.value ? `${sourceId.value}:${String(seq).padStart(5, '0')}` : null),
+  seat: useSeatResolver(() => props.run.runId),
 })
 
 function setField(fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }): void {

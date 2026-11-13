@@ -10,9 +10,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from protoneo.api.v1.schemas import LedgerEntry, Page, RunId, StanceOut, StateOut
+from protoneo.api.v1.schemas import LabelsOut, LedgerEntry, Page, RunId, StanceOut, StateOut
 from protoneo.ledger.query import query
-from protoneo.ledger.views import state_as_of
+from protoneo.ledger.views import LedgerView, state_as_of
 from protoneo.probes.metrics import RunMetrics
 from protoneo.runtime.context import KernelContext
 
@@ -70,6 +70,28 @@ def ledger_router(ctx: KernelContext) -> APIRouter:
             as_of_seq=state.seq, stances=stances, cruxes=state.cruxes(spec.criteria),
             open_items={k: v for k, v in open_items.items() if v},
         )  # fmt: skip
+
+    @router.get("/runs/{id}/labels")
+    async def labels(run_id: RunId) -> LabelsOut:
+        """For each participant, the labels its view gave the others, to participant IDs.
+
+        A participant's text names the others by these labels, so a reader of that
+        text resolves them in the writer's view, not in any shared one.
+        """
+        run_state = await ctx.runs.state(run_id)
+        spec, state = run_state.spec, run_state.ledger
+        viewers: dict[str, dict[str, str]] = {}
+        for p in spec.participants:
+            view = LedgerView.build(
+                state, viewer_id=p.participant_id, visibility="anonymized",
+                participants=spec.participants, seed=spec.seed,
+            )  # fmt: skip
+            viewers[p.participant_id] = {
+                label: pid
+                for label, pid in view.label_to_participant.items()
+                if pid != p.participant_id
+            }
+        return LabelsOut(viewers=viewers)
 
     @router.get("/runs/{id}/metrics")
     async def metrics(run_id: RunId) -> RunMetrics:
