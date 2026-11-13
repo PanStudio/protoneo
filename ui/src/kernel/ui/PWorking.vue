@@ -46,14 +46,15 @@ const pct = computed(() => (counted.value ? Math.min(100, Math.round((props.done
 </script>
 
 <template>
-  <div :class="['pn-working', `is-${state}`, { inline }]" role="status" aria-live="polite">
+  <div :class="['pn-working', `is-${state}`, { inline }]">
     <span class="nib" aria-hidden="true" />
-    <span class="what">
+    <!-- Only the words are live: the clock ticks every second and would be read out each time. -->
+    <span class="what" role="status" aria-live="polite">
       <span class="label">{{ label }}</span>
       <span v-if="phase" class="phase">{{ phase }}</span>
     </span>
     <span v-if="counted" class="count">{{ done }} of {{ total }}</span>
-    <span v-if="elapsed" class="time">{{ elapsed }}</span>
+    <span v-if="elapsed" class="time" aria-hidden="true">{{ elapsed }}</span>
     <span v-if="counted && !inline" class="bar" aria-hidden="true"><i :style="{ width: `${pct}%` }" /></span>
   </div>
 </template>

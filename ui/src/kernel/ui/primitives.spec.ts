@@ -9,6 +9,7 @@ import PRoute from './PRoute.vue'
 import PSteer from './PSteer.vue'
 import PTabs from './PTabs.vue'
 import PVirtualList from './PVirtualList.vue'
+import PWorking from './PWorking.vue'
 
 beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => undefined
@@ -158,6 +159,19 @@ describe('modernized kernel UI primitives', () => {
     expect(host.querySelector('.hold')?.getAttribute('aria-label')).toBe('2 with you, 5 done')
     expect(host.querySelectorAll('.seg')).toHaveLength(2)
     expect(host.querySelectorAll('.legend li.none')).toHaveLength(1)
+    app.unmount()
+  })
+
+  it('keeps a working clock out of the live region so it is not read out every second', () => {
+    const host = document.createElement('div')
+    const since = new Date(Date.now() - 90_000).toISOString()
+    const app = createApp({ render: () => h(PWorking, { label: 'Three seats are reading', phase: 'Checking quotes', since }) })
+    app.mount(host)
+    const live = host.querySelector('[role="status"]')
+    expect(live?.textContent).toContain('Three seats are reading')
+    expect(live?.textContent).toContain('Checking quotes')
+    expect(live?.querySelector('.time')).toBeNull()
+    expect(host.querySelector('.time')?.getAttribute('aria-hidden')).toBe('true')
     app.unmount()
   })
 })
