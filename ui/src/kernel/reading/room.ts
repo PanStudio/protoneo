@@ -112,7 +112,7 @@ export function roomGroups(c: GroupCounts): RoomGroup[] {
   const source: RoomTab[] = [
     { id: 'passage', label: 'Passage' },
     { id: 'ask', label: `Ask the ${c.noun}`, short: 'Ask', count: c.asked || null, keyHint: 'A' },
-    ...(c.aiText ? [{ id: 'ai-text', label: 'Machine text' }] : []),
+    ...(c.aiText ? [{ id: 'ai-text', label: 'AI text estimate', short: 'AI text' }] : []),
   ]
   return [
     { id: 'source', label: c.noun.replace(/^./, (ch) => ch.toUpperCase()), sign: 'paper', tabs: source },

@@ -93,7 +93,15 @@ function step(dir: 1 | -1): boolean {
   return true
 }
 
-defineExpose({ focus: () => steer.value?.focus(), step })
+// The first `a` lands while the reader is still loading: focus the composer once it mounts.
+let wantFocus = false
+watch(steer, (s) => s && wantFocus && ((wantFocus = false), s.focus()))
+function focus(): void {
+  if (steer.value) steer.value.focus()
+  else wantFocus = true
+}
+
+defineExpose({ focus, step })
 </script>
 
 <template>
