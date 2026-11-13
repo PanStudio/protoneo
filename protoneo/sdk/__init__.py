@@ -27,6 +27,7 @@ from protoneo.core.spec import (
 from protoneo.core.turns import AgendaItem, TurnKind, TurnRequest
 from protoneo.ensemble.spec import CriterionAggregate, EnsembleResult, EnsembleSpec
 from protoneo.ledger.cruxes import Crux
+from protoneo.ledger.reducer import reduce as reduce_ledger
 from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import LedgerEvent, LedgerEventDraft
 from protoneo.ledger.views import LedgerView
@@ -139,6 +140,7 @@ __all__: list[str] = [
     "event_verification",
     "now_iso",
     "open_kernel",
+    "reduce_ledger",
     "render_metrics_markdown",
     "strip_markers",
     "render_retry",

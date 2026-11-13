@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from protoneo.store.db import Database, Tx
 from protoneo.store.gateways.rows import TurnRow, columns, from_db, insert_sql, to_db
 
@@ -55,3 +57,21 @@ class TurnGateway:
                 (run_id, step_index),
             )
         return [from_db(TurnRow, r) for r in rows]
+
+    async def statuses_for_runs(
+        self, run_ids: Sequence[str], *, participant_id: str, kind: str
+    ) -> dict[str, set[str]]:
+        """Distinct turn statuses per run for one participant and turn kind."""
+        unique = list(dict.fromkeys(run_ids))
+        if not unique:
+            return {}
+        marks = ", ".join("?" for _ in unique)
+        rows = await self._db.fetchall(
+            f"SELECT run_id, status FROM turns WHERE run_id IN ({marks}) "
+            "AND participant_id = ? AND kind = ?",
+            [*unique, participant_id, kind],
+        )
+        out: dict[str, set[str]] = {}
+        for r in rows:
+            out.setdefault(str(r["run_id"]), set()).add(str(r["status"]))
+        return out

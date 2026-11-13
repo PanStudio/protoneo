@@ -25,7 +25,7 @@ T = TypeVar("T")
 Params = Sequence[Any] | dict[str, Any]
 
 BUSY_TIMEOUT_MS = 10_000
-READER_POOL_SIZE = 4
+READER_POOL_SIZE = 8
 
 
 def connect(path: Path) -> sqlite3.Connection:
@@ -38,6 +38,9 @@ def connect(path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA synchronous = NORMAL")
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA temp_store = MEMORY")
+    conn.execute("PRAGMA cache_size = -16384")
+    conn.execute("PRAGMA mmap_size = 67108864")
     return conn
 
 

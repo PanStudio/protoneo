@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import builtins
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from protoneo.core.canonical import canonical_json
@@ -51,6 +52,17 @@ class SourceGateway:
     async def get(self, source_id: str) -> SourceRow | None:
         raw = await self._db.fetchone("SELECT * FROM sources WHERE source_id = ?", (source_id,))
         return None if raw is None else from_db(SourceRow, raw)
+
+    async def get_many(self, source_ids: Sequence[str]) -> dict[str, SourceRow]:
+        """Sources keyed by ``source_id`` for a batch of IDs."""
+        unique = builtins.list(dict.fromkeys(source_ids))
+        if not unique:
+            return {}
+        marks = ", ".join("?" for _ in unique)
+        rows = await self._db.fetchall(
+            f"SELECT * FROM sources WHERE source_id IN ({marks})", unique
+        )
+        return {r["source_id"]: from_db(SourceRow, r) for r in rows}
 
     async def get_by_hash(
         self, workspace_id: str, content_hash: str, parse_options_hash: str

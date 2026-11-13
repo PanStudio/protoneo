@@ -82,6 +82,21 @@ __all__ = [
 ]
 
 
+_KERNEL_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS runs_by_created ON runs (created_at DESC, run_id DESC)",
+    "CREATE INDEX IF NOT EXISTS runs_by_app_created ON runs (app, created_at DESC, run_id DESC)",
+    "CREATE INDEX IF NOT EXISTS runs_by_status_created "
+    "ON runs (status, created_at DESC, run_id DESC)",
+    "CREATE INDEX IF NOT EXISTS runs_by_ensemble ON runs (ensemble_id, created_at, run_id)",
+    "CREATE INDEX IF NOT EXISTS sources_by_ws_created "
+    "ON sources (workspace_id, created_at, source_id)",
+    "CREATE INDEX IF NOT EXISTS turns_by_run_step "
+    "ON turns (run_id, step_index, created_at, turn_id)",
+    "CREATE INDEX IF NOT EXISTS reports_by_run_tpl_rev "
+    "ON reports (run_id, template_id, revision DESC)",
+)
+
+
 class Store:
     """The kernel store: one database file plus its artifact directory."""
 
@@ -136,7 +151,10 @@ class Store:
 
         def apply(conn: sqlite3.Connection) -> list[int]:
             done = apply_migrations(conn, "kernel", kernel)
-            return done + apply_migrations(conn, READING_SCOPE, reading)
+            done += apply_migrations(conn, READING_SCOPE, reading)
+            for ddl in _KERNEL_INDEXES:
+                conn.execute(ddl)
+            return done
 
         return await self.db.raw_writer(apply)
 

@@ -17,7 +17,7 @@ def _row(text: str) -> LedgerRow:
 
 def test_gateway_has_no_mutators() -> None:
     public = {name for name in dir(LedgerGateway) if not name.startswith("_")}
-    assert public == {"append", "read", "max_seq", "max_seq_in_tx"}
+    assert public == {"append", "read", "read_many", "max_seq", "max_seq_in_tx"}
 
 
 async def test_append_assigns_contiguous_seq(store: Store, run_id: str) -> None:

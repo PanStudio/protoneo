@@ -19,6 +19,7 @@ report keeps its finished sections.
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query
@@ -34,7 +35,7 @@ from apps.review.orchestrate import program_for_run, role_reports
 from apps.review.programs import JobRole, Program, ReviewJob
 from apps.review.report_worker import ReportWorker
 from apps.review.reports import TEMPLATES, template_for
-from protoneo.sdk import Conflict, KernelContext, NotFound, Report, RunSpec
+from protoneo.sdk import Conflict, KernelContext, NotFound, Report, ReportSection, RunSpec
 
 __all__ = [
     "BuildRequest",
@@ -44,6 +45,7 @@ __all__ = [
     "ReportState",
     "SectionState",
     "jobs_router",
+    "list_job_views",
 ]
 
 
@@ -176,28 +178,32 @@ def _report_state(
     )  # fmt: skip
 
 
-async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> JobView:
-    submission = await JobStore(ctx).submission(job.submission_id)
-    run = await ctx.store.runs.get(job.run_id)
-    if run is None:
-        raise NotFound(f"run {job.run_id} of job {job.job_id} not found")
-    spec = RunSpec.model_validate(run.spec)
-    program = await program_for_run(ctx, spec)
+def _build_job_view(
+    ctx: KernelContext,
+    worker: ReportWorker,
+    job: ReviewJob,
+    title: str,
+    source_ids: list[str],
+    run: Any,
+    spec: RunSpec,
+    program: Program,
+    latest: dict[str, Report | None],
+    expected_reports: bool,
+) -> JobView:
     role_template = next(iter(role_reports(program, spec)), None)
     listed = [t for t in program.reports if t in TEMPLATES]
-    latest = {t: await ctx.reports.latest(job.run_id, t) for t in listed}
     building = worker.building_templates(job.run_id)
     role_only = [role_template] if role_template else []
     in_build = set() if building is None else set(building or role_only)
     states = [
         _report_state(
-            ctx, program, t, latest[t], role_report=t == role_template, building=t in in_build
+            ctx, program, t, latest.get(t), role_report=t == role_template, building=t in in_build
         )
         for t in listed
     ]
     mine = latest.get(role_template) if role_template else None
     status, error = run.status, None
-    if run.status == "completed" and await reports_expected(ctx, spec):
+    if run.status == "completed" and expected_reports:
         error = worker.error(job.run_id)
         if role_template in in_build:
             status, error = "reporting", None
@@ -209,7 +215,7 @@ async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> 
             status = "report_failed" if error else "reporting"
     shown = mine or next((r for r in latest.values() if r is not None), None)
     return JobView(
-        **job.model_dump(), title=submission.title, source_ids=submission.source_ids,
+        **job.model_dump(), title=title, source_ids=source_ids,
         status=status, run_status=run.status, stop_reason=run.stop_reason, run_error=run.error,
         ensemble_id=run.ensemble_id, report_template=role_template, report=_ref(mine),
         report_error=error, reports=states,
@@ -217,6 +223,114 @@ async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> 
             shown.structured, [str(c.get("criterion_id")) for c in run.spec.get("criteria", [])]
         ),
     )  # fmt: skip
+
+
+async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> JobView:
+    submission = await JobStore(ctx).submission(job.submission_id)
+    run = await ctx.store.runs.get(job.run_id)
+    if run is None:
+        raise NotFound(f"run {job.run_id} of job {job.job_id} not found")
+    spec = RunSpec.model_validate(run.spec)
+    program = await program_for_run(ctx, spec)
+    listed = [t for t in program.reports if t in TEMPLATES]
+    latest = {t: await ctx.reports.latest(job.run_id, t) for t in listed}
+    expected = await reports_expected(ctx, spec) if run.status == "completed" else False
+    return _build_job_view(
+        ctx, worker, job, submission.title, submission.source_ids, run, spec,
+        program, latest, expected,
+    )
+
+
+def _report_from_completed_row(row: Any, titles: list[tuple[str, str]]) -> Report:
+    sections = [
+        ReportSection.model_construct(section_id=sid, title=title, markdown="", status="done")
+        for sid, title in titles
+    ]
+    return Report.model_construct(
+        report_id=row.report_id, run_id=row.run_id, template_id=row.template_id,
+        revision=row.revision, status=row.status, body="", structured=row.structured,
+        sections=sections, protected_fields=row.protected_fields,
+        edited_by=row.edited_by, error=None, created_at=row.created_at,
+    )
+
+
+def _resolve_latest_reports(
+    ctx: KernelContext,
+    run_id: str,
+    pkey: str,
+    program: Program,
+    reps_by_key: dict[tuple[str, str], Report],
+    rep_rows: dict[tuple[str, str], Any],
+    titles_cache: dict[tuple[str, str], list[tuple[str, str]]],
+) -> dict[str, Report | None]:
+    listed = [t for t in program.reports if t in TEMPLATES]
+    latest: dict[str, Report | None] = {}
+    for t in listed:
+        if (run_id, t) in reps_by_key:
+            latest[t] = reps_by_key[(run_id, t)]
+        elif (row := rep_rows.get((run_id, t))) is not None:
+            if (pkey, t) not in titles_cache:
+                sects = template_for(t, program, ctx.lineup).sections if ctx.lineup else []
+                titles_cache[(pkey, t)] = [(s.section_id, s.title) for s in sects]
+            latest[t] = _report_from_completed_row(row, titles_cache[(pkey, t)])
+        else:
+            latest[t] = None
+    return latest
+
+
+async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -> list[JobView]:
+    jobs = await JobStore(ctx).list(limit)
+    if not jobs:
+        return []
+    sub_ids = list(dict.fromkeys(j.submission_id for j in jobs))
+    run_ids = list(dict.fromkeys(j.run_id for j in jobs))
+    marks = ", ".join("?" for _ in sub_ids)
+    sub_rows, runs_by_id, rep_rows = await asyncio.gather(
+        ctx.store.app("review").fetchall(
+            f"SELECT submission_id, title, source_ids FROM app_review_submissions "
+            f"WHERE submission_id IN ({marks})",
+            sub_ids,
+        ),
+        ctx.store.runs.get_many(run_ids),
+        ctx.store.reports.latest_for_runs(run_ids),
+    )
+    subs = {
+        str(r["submission_id"]): (str(r["title"]), list(json.loads(r["source_ids"])))
+        for r in sub_rows
+    }
+    untitled = [sids[0] for t, sids in subs.values() if not t and sids]
+    srcs = await ctx.store.sources.get_many(untitled) if untitled else {}
+    non_completed = [r for r in rep_rows.values() if r.status != "completed"]
+    loaded_reps = await asyncio.gather(*(ctx.reports.get(r.report_id) for r in non_completed))
+    reps_by_key = {(r.run_id, r.template_id): r for r in loaded_reps}
+    spec_cache: dict[str, RunSpec] = {}
+    prog_cache: dict[str, Program] = {}
+    titles_cache: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    out: list[JobView] = []
+    for job in jobs:
+        if job.submission_id not in subs:
+            raise NotFound(f"no submission {job.submission_id!r}")
+        title, source_ids = subs[job.submission_id]
+        if not title and source_ids and source_ids[0] in srcs:
+            title = srcs[source_ids[0]].title
+        run = runs_by_id.get(job.run_id)
+        if run is None:
+            raise NotFound(f"run {job.run_id} of job {job.job_id} not found")
+        if run.spec_hash not in spec_cache:
+            spec_cache[run.spec_hash] = RunSpec.model_validate(run.spec)
+        spec = spec_cache[run.spec_hash]
+        pkey = json.dumps(spec.meta.get("program") or spec.meta.get("program_id"), sort_keys=True)
+        if pkey not in prog_cache:
+            prog_cache[pkey] = await program_for_run(ctx, spec)
+        program = prog_cache[pkey]
+        latest = _resolve_latest_reports(
+            ctx, job.run_id, pkey, program, reps_by_key, rep_rows, titles_cache
+        )
+        expected = bool(role_reports(program, spec)) if run.status == "completed" else False
+        out.append(_build_job_view(
+            ctx, worker, job, title, source_ids, run, spec, program, latest, expected,
+        ))  # fmt: skip
+    return out
 
 
 def jobs_router(ctx: KernelContext, worker: ReportWorker) -> APIRouter:
@@ -235,7 +349,7 @@ def jobs_router(ctx: KernelContext, worker: ReportWorker) -> APIRouter:
 
     @router.get("/jobs")
     async def list_jobs(limit: int = Query(100, ge=1, le=1000)) -> list[JobView]:
-        return [await job_view(ctx, worker, job) for job in await JobStore(ctx).list(limit)]
+        return await list_job_views(ctx, worker, limit)
 
     @router.get("/jobs/{job_id}")
     async def get_job(job_id: str) -> JobView:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from protoneo.core.canonical import canonical_json
@@ -99,6 +100,27 @@ class ReportGateway:
             (run_id, run_id),
         )
         return [from_db(ReportRow, r) for r in rows]
+
+    async def latest_for_runs(
+        self, run_ids: Sequence[str], *, include_body: bool = False
+    ) -> dict[tuple[str, str], ReportRow]:
+        """Latest revision per ``(run_id, template_id)`` across ``run_ids``."""
+        unique = list(dict.fromkeys(run_ids))
+        if not unique:
+            return {}
+        marks = ", ".join("?" for _ in unique)
+        body_col = "r.body" if include_body else "'' AS body"
+        cols = (
+            f"r.report_id, r.run_id, r.template_id, r.revision, r.status, {body_col}, "
+            "r.structured, r.protected_fields, r.edited_by, r.created_at"
+        )
+        rows = await self._db.fetchall(
+            f"SELECT {cols} FROM reports r JOIN (SELECT run_id, template_id, MAX(revision) AS top "
+            f"FROM reports WHERE run_id IN ({marks}) GROUP BY run_id, template_id) m "
+            "ON r.run_id = m.run_id AND r.template_id = m.template_id AND r.revision = m.top",
+            unique,
+        )
+        return {(str(r["run_id"]), str(r["template_id"])): from_db(ReportRow, r) for r in rows}
 
 
 class EnsembleGateway:
