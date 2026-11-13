@@ -42,6 +42,7 @@ export function createKernelRouter(apps: AppRegistry, history: RouterHistory = c
           component: () => import('./ensemble/EnsemblePage.vue'),
           props: (route) => ({ ensembleId: String(route.params.ensembleId) }),
         },
+        { path: 'design', name: 'design', component: () => import('./shell/DesignPage.vue') },
         { path: 'settings/:section?', name: 'settings', component: () => import('./settings/SettingsPage.vue') },
         { path: 'sources', name: 'sources', component: () => import('./source/SourcesPage.vue') },
         {

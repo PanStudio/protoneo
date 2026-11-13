@@ -1,0 +1,90 @@
+<script setup lang="ts">
+// Where a machine's words come from (spec 09, the exchange): who said it, which
+// model, whether it ran on this machine or in the cloud, what it cost and when.
+// Set in pencil, so it never outranks the words or your controls.
+import { computed } from 'vue'
+import PIcon from './PIcon.vue'
+
+export type Where = 'local' | 'cloud'
+
+const props = defineProps<{
+  /** The role that wrote it: a seat, a reader, a writer. */
+  who?: string | null
+  model?: string | null
+  where?: Where | null
+  /** Already formatted, e.g. "2 turns · 55k tokens". */
+  cost?: string | null
+  /** Already formatted, e.g. "5 min ago". */
+  when?: string | null
+}>()
+
+const whereWord = computed(() => (props.where === 'local' ? 'This machine' : props.where === 'cloud' ? 'Cloud' : null))
+// A model id is long and mostly prefix; the tail names it, the tooltip keeps the rest.
+const short = computed(() => props.model?.split('/').pop() ?? null)
+</script>
+
+<template>
+  <span class="pn-prov">
+    <span class="pn-sign pn-sign--pencil" aria-hidden="true" />
+    <span class="pn-sr-only">From a machine: </span>
+    <span v-if="who" class="who">{{ who }}</span>
+    <span v-if="short" class="model" :title="`Model ${model}`">{{ short }}</span>
+    <span v-if="whereWord" :class="['where', where]" :title="where === 'local' ? 'Ran on this machine' : 'Ran on a cloud model'">
+      <PIcon :name="where === 'cloud' ? 'cloud' : 'server'" :size="12" />{{ whereWord }}
+    </span>
+    <span v-if="cost" class="cost">{{ cost }}</span>
+    <span v-if="when" class="when">{{ when }}</span>
+  </span>
+</template>
+
+<style scoped>
+.pn-prov {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--pn-space-2);
+  min-width: 0;
+  font-size: var(--pn-text-xs);
+  line-height: 1.4;
+  color: var(--pn-text-faint);
+}
+
+.who {
+  font-weight: 600;
+  color: var(--pn-text-muted);
+}
+
+.model {
+  font-family: var(--pn-font-mono);
+  font-size: 0.92em;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.where {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border: 1px dashed var(--pn-pencil-line);
+  border-radius: var(--pn-radius-pill);
+}
+
+.cost,
+.when {
+  font-variant-numeric: tabular-nums;
+}
+
+.who + .model::before,
+.model + .cost::before,
+.where + .cost::before,
+.cost + .when::before,
+.model + .when::before,
+.who + .when::before {
+  content: '·';
+  margin-right: var(--pn-space-2);
+  color: var(--pn-text-faint);
+}
+</style>

@@ -38,6 +38,12 @@ export const ICONS: Readonly<Record<string, string>> = {
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   menu: 'M4 7h16M4 12h16M4 17h16',
   copy: 'M8 8h12v12H8zM4 16V4h12',
+  keyboard: 'M3 7h18v10H3zM7 10h.5M10.5 10h.5M14 10h.5M17 10h.5M8 14h8',
+  pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  send: 'M4 12 20 4l-6 16-3-7zM11 13l9-9',
+  undo: 'M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3',
+  gate: 'M12 3l9 9-9 9-9-9zM12 9v4M12 15.5v.5',
+  waiting: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18M12 7v5l3 2',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
 }
 
