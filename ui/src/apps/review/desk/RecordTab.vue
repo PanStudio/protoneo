@@ -11,6 +11,7 @@ import type { CitationSelection, LedgerEntry } from '../../../kernel/run/adapter
 import { modelWhere, roster } from '../../../kernel/run/display'
 import type { RunStore } from '../../../kernel/stores/run'
 import PIcon from '../../../kernel/ui/PIcon.vue'
+import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import { recordBands, type Band } from './record'
 import RecordReplay from './RecordReplay.vue'
 import { useReplay } from './replay'
@@ -73,7 +74,9 @@ const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.model
           <span><span class="pn-sign pn-sign--ink" aria-hidden="true" />You</span>
         </p>
       </header>
-      <ol class="life" aria-label="The run by stage">
+      <!-- The bands fill from the ledger, which lands after the steps: wait for both, then show them once. -->
+      <PSkeleton v-if="!run.landed" :lines="12" class="life-wait" />
+      <ol v-else class="life" aria-label="The run by stage">
         <li v-for="b in bands" :key="b.id" :class="['stage', `own-${b.owner}`]">
           <header class="node">
             <span :class="['pn-sign', b.owner === 'human' ? 'pn-sign--ink' : 'pn-sign--pencil']" aria-hidden="true" />
