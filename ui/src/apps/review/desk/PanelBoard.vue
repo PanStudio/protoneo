@@ -52,6 +52,7 @@ function cell(seat: string, criterionId: string): number | null {
 
     <section class="seats" aria-labelledby="seats-h">
       <h3 id="seats-h" class="pn-label">Seats <span class="pn-num">{{ seats.length }}</span></h3>
+      <p v-if="strips.length" class="key">Scores, left to right: {{ strips.map((c) => c.title).join(' · ') }}</p>
       <ul>
         <li v-for="s in seats" :key="s.id" class="seat pn-card">
           <header class="seat-head">
@@ -102,6 +103,13 @@ h3 {
 
 .seats {
   grid-area: seats;
+}
+
+/* The seat cells carry no names of their own; this line says which criterion each one is. */
+.key {
+  margin: calc(-1 * var(--pn-space-2)) 0 var(--pn-space-3);
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-sm);
 }
 
 .scores {
