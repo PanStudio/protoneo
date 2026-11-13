@@ -1,16 +1,16 @@
 <script setup lang="ts">
+// The writer's steps on one turn, in order, as the server saved them. A quiet
+// log inside the turn: the act, its words, the time. Only the newest status of
+// a turn still in that state draws the live lamp; older ones are history.
 import { computed } from 'vue'
-import PEmpty from '../../kernel/ui/PEmpty.vue'
-import POwn from '../../kernel/ui/POwn.vue'
-import PProgress from '../../kernel/ui/PProgress.vue'
+import { clockTime } from '../../kernel/run/display'
 import PStatus from '../../kernel/ui/PStatus.vue'
-import { formatWhen, statusTone } from '../../kernel/ui/status'
+import { statusTone } from '../../kernel/ui/status'
 import type { WriteEvent, WriteTurn } from './store'
 
 const props = defineProps<{ turn: WriteTurn; events: WriteEvent[]; following: boolean }>()
 const shown = computed(() => props.events.slice(-250))
 const hidden = computed(() => Math.max(0, props.events.length - shown.value.length))
-// Only the newest status event of a turn still in that state may draw the live lamp; older ones are history.
 const liveStatusId = computed(() => {
   const last = [...props.events].reverse().find((e) => e.body.type === 'write_status')
   return last && String(last.body.status) === props.turn.status ? last.event_id : null
@@ -44,39 +44,23 @@ function detail(event: WriteEvent): string {
 </script>
 
 <template>
-  <section class="activity">
-    <div class="pn-section-head">
-      <div>
-        <h2>Activity</h2>
-        <p>Events are saved as the turn runs. Reopen this page to replay them.</p>
-      </div>
-      <PStatus :status="turn.status" :label="turn.status === 'failed' ? 'Stopped' : undefined" />
-    </div>
-    <PEmpty v-if="turn.status === 'failed'" title="Stopped" tone="bad">
-      {{ turn.error || 'The writer did not finish this turn. Earlier edits remain in the workspace.' }}
-    </PEmpty>
-    <p v-else-if="turn.status === 'cancelled'" class="notice">Stopped: cancelled by you. Edits already written remain in the workspace.</p>
-    <p v-else-if="turn.status === 'completed' && !turn.changed_files.length" class="notice">Finished without changing a tracked manuscript file.</p>
-    <PProgress v-else-if="following && turn.status === 'running'" label="Running workspace edits" current="Streaming activity events" />
-    <PEmpty v-if="!events.length" title="No events yet">
-      {{ turn.status === 'pending' || turn.status === 'running' ? 'Waiting for the writer to report progress.' : 'This turn has no recorded events.' }}
-    </PEmpty>
-    <POwn v-else by="panel" label="Writer activity">
-      <p v-if="hidden" class="trimmed pn-num">Showing the latest 250 of {{ events.length }} events.</p>
+  <section class="activity" :aria-label="`The writer's steps on this turn`" :aria-busy="following || undefined">
+    <p v-if="!events.length" class="quiet">
+      {{ turn.status === 'pending' || turn.status === 'running' ? 'The writer has not reported a step yet.' : 'No steps were recorded for this turn.' }}
+    </p>
+    <template v-else>
+      <p v-if="hidden" class="quiet pn-num">The latest 250 of {{ events.length }} steps.</p>
       <ol class="timeline">
         <li v-for="event in shown" :key="event.event_id" :class="{ status: event.body.type === 'write_status' }">
-          <div class="index pn-num">{{ event.event_id }}</div>
+          <span class="at pn-num">{{ clockTime(event.created_at) }}</span>
           <div class="content">
-            <div class="event-head">
-              <PStatus v-if="event.body.type === 'write_status'" :status="logStatus(event)" :label="label(event)" />
-              <strong v-else>{{ label(event) }}</strong>
-              <span>{{ formatWhen(event.created_at) }}</span>
-            </div>
+            <PStatus v-if="event.body.type === 'write_status'" :status="logStatus(event)" :label="label(event)" />
+            <span v-else class="act">{{ label(event) }}</span>
             <p v-if="detail(event)">{{ detail(event) }}</p>
           </div>
         </li>
       </ol>
-    </POwn>
+    </template>
   </section>
 </template>
 
@@ -84,77 +68,52 @@ function detail(event: WriteEvent): string {
 .activity {
   display: flex;
   flex-direction: column;
-  gap: var(--pn-space-4);
+  gap: var(--pn-space-1);
 }
 
-.notice {
-  padding: 10px 14px;
-  border-radius: var(--pn-radius);
-  background: var(--pn-surface-muted);
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
-}
-
-.trimmed {
+.quiet {
+  margin: 0;
   color: var(--pn-text-faint);
-  font-size: var(--pn-text-sm);
+  font-size: var(--pn-text-xs);
 }
 
-/* What the writer did, in order: a number, the act, when; its words under it. */
+/* What the writer did, in order: the time, the act, its words under it. */
 .timeline {
-  list-style: none;
   margin: 0;
   padding: 0;
+  list-style: none;
+  font-size: var(--pn-text-xs);
 }
 
 .timeline li {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-columns: 7ch minmax(0, 1fr);
   gap: var(--pn-space-2);
-  padding: 9px 0;
-  border-bottom: 1px solid var(--pn-border);
+  padding: 3px 0;
 }
 
-.timeline li:last-child {
-  border-bottom: 0;
-}
-
-.index {
-  padding-top: 2px;
+.at {
   color: var(--pn-text-faint);
-  font-size: 12px;
-  text-align: right;
 }
 
 .content {
   min-width: 0;
 }
 
-.event-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+.act {
+  color: var(--pn-text-muted);
 }
 
-.event-head strong {
-  font-size: var(--pn-text-sm);
-  font-weight: 500;
-}
-
-.event-head span:last-child {
+.content :deep(.pn-status) {
   font-size: var(--pn-text-xs);
-  color: var(--pn-text-faint);
 }
 
 .content p {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   max-width: 76ch;
-  max-height: 140px;
+  max-height: 120px;
   overflow: auto;
   color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

@@ -36,6 +36,8 @@ export const useWriteStore = defineStore('app-write', () => {
   const browseResult = shallowRef<BrowseResult | null>(null)
   const verifications = shallowRef<Verification[]>([])
   const reviewJobs = shallowRef<ReviewJob[]>([])
+  /** Each listed session's turns, so the list can say whose move it is. */
+  const overview = shallowRef<Readonly<Record<string, WriteTurn[]>>>({})
   const loading = ref(false)
   const busy = ref(false)
   const following = ref(false)
@@ -65,6 +67,20 @@ export const useWriteStore = defineStore('app-write', () => {
     } finally {
       loading.value = false
     }
+  }
+
+  async function loadOverview(): Promise<void> {
+    const pairs = await Promise.all(
+      sessions.value.map(async (item) => {
+        try {
+          const history = await api.get('/api/v1/apps/write/sessions/{session_id}/turns', { path: { session_id: item.session_id } })
+          return [item.session_id, history] as const
+        } catch {
+          return null
+        }
+      }),
+    )
+    overview.value = Object.fromEntries(pairs.filter((pair) => pair !== null))
   }
 
   async function browse(path?: string): Promise<BrowseResult> {
@@ -176,7 +192,8 @@ export const useWriteStore = defineStore('app-write', () => {
     diff.value = await api.get('/api/v1/apps/write/turns/{turn_id}/diff', { path: { turn_id: turnId } })
   }
 
-  async function loadEvents(turnId: string): Promise<void> {
+  /** A turn's saved events, without touching the followed turn's. */
+  async function turnEvents(turnId: string): Promise<WriteEvent[]> {
     let cursor = 0
     let recent: WriteEvent[] = []
     while (true) {
@@ -187,7 +204,11 @@ export const useWriteStore = defineStore('app-write', () => {
       cursor = page.at(-1)?.event_id ?? cursor
       if (page.length < 200) break
     }
-    events.value = recent
+    return recent
+  }
+
+  async function loadEvents(turnId: string): Promise<void> {
+    events.value = await turnEvents(turnId)
   }
 
   function stopFollowing(): void {
@@ -262,9 +283,9 @@ export const useWriteStore = defineStore('app-write', () => {
 
   return {
     sessions, session, turns, turn, events, diff, weaknesses, preview, browseResult,
-    verifications, reviewJobs, loading, busy, following, error,
-    loadSessions, browse, createSession, loadSession, loadWeaknesses, previewHandoff,
-    clearPreview, launchHandoff, launchTask, loadTurn, loadDiff, loadEvents, follow,
+    verifications, reviewJobs, overview, loading, busy, following, error,
+    loadSessions, loadOverview, browse, createSession, loadSession, loadWeaknesses, previewHandoff,
+    clearPreview, launchHandoff, launchTask, loadTurn, loadDiff, turnEvents, loadEvents, follow,
     stopFollowing, cancel, verify, loadReviewJobs,
   }
 })

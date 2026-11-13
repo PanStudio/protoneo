@@ -39,54 +39,161 @@ onMounted(() => void open())
 
 <template>
   <div class="picker">
-    <PField label="Workspace path" hint="Browse a folder on this server. Write can edit text manuscripts there.">
+    <PField label="Folder" hint="A folder on this machine the server may open. Press Enter to go there.">
       <template #default="{ id }">
         <div class="path-row">
-          <input :id="id" v-model="pathInput" class="pn-input" placeholder="Choose an allowed folder" @keydown.enter.prevent="open(pathInput || undefined)" />
-          <PButton icon="search" :disabled="!pathInput" @click="open(pathInput)">Open</PButton>
+          <input :id="id" v-model="pathInput" class="pn-input" placeholder="Choose an allowed folder" spellcheck="false" @keydown.enter.prevent="open(pathInput || undefined)" />
+          <PButton icon="search" :disabled="!pathInput" @click="open(pathInput)">Go to the folder</PButton>
         </div>
       </template>
     </PField>
 
     <div class="browser">
       <div class="browser-head">
-        <strong :class="{ path: current?.path }">{{ current?.path ?? 'Allowed roots' }}</strong>
-        <PButton v-if="current?.parent" size="sm" variant="ghost" icon="left" @click="open(current.parent!)">Up</PButton>
-        <PButton v-else-if="current?.path" size="sm" variant="ghost" icon="left" @click="open()">Roots</PButton>
+        <strong :class="{ path: current?.path }">{{ current?.path ?? 'Folders you may open' }}</strong>
+        <PButton v-if="current?.parent" size="sm" variant="ghost" icon="left" @click="open(current.parent!)">Up one folder</PButton>
+        <PButton v-else-if="current?.path" size="sm" variant="ghost" icon="left" @click="open()">Back to the roots</PButton>
       </div>
       <PSkeleton v-if="loading && !current" :lines="4" class="pad" />
-      <PEmpty v-else-if="error" title="Could not open this folder" tone="bad" icon="alert">{{ error }}</PEmpty>
-      <PEmpty v-else-if="!current?.directories.length && !current?.files.length" title="No manuscript files here" icon="document">
-        Open another folder or enter its server path above. PDF files need an editable text source for Write.
+      <PEmpty v-else-if="error" title="This folder did not open" tone="bad">{{ error }}</PEmpty>
+      <PEmpty v-else-if="!current?.directories.length && !current?.files.length" title="No manuscript here." icon="document">
+        The writer edits text files such as .tex or .md. Open another folder; a PDF needs its text source.
       </PEmpty>
-      <div v-else class="entries">
-        <button v-for="folder in current?.directories" :key="folder.path" type="button" class="entry" @click="open(folder.path)">
-          <PIcon class="symbol" name="right" :size="14" /><span>{{ folder.name }}</span><small>Folder</small>
-        </button>
-        <button v-for="file in current?.files" :key="file.path" type="button" :class="['entry', { selected: chosen === file.name }]" @click="pick(file.name)">
-          <PIcon class="symbol" name="document" :size="14" /><span>{{ file.name }}</span><small>{{ chosen === file.name ? 'Selected' : 'Text file' }}</small>
-        </button>
-      </div>
+      <ul v-else class="entries">
+        <li v-for="folder in current?.directories" :key="folder.path">
+          <button type="button" class="entry" @click="open(folder.path)">
+            <PIcon class="symbol" name="right" :size="14" /><span>{{ folder.name }}</span><small>Folder</small>
+          </button>
+        </li>
+        <li v-for="f in current?.files" :key="f.path">
+          <button type="button" :class="['entry', { selected: chosen === f.name }]" :aria-pressed="chosen === f.name" @click="pick(f.name)">
+            <PIcon class="symbol" :name="chosen === f.name ? 'check' : 'document'" :size="14" /><span>{{ f.name }}</span><small>{{ chosen === f.name ? 'Your manuscript' : 'Text file' }}</small>
+          </button>
+        </li>
+      </ul>
     </div>
   </div>
 </template>
 
 <style scoped>
-.picker { display: flex; flex-direction: column; gap: 16px; }
-.path-row { display: flex; gap: 8px; }
-.path-row input { flex: 1; min-width: 0; font-family: var(--pn-font-mono); font-size: var(--pn-text-sm); }
-.browser { overflow: hidden; border: 1px solid var(--pn-border); border-radius: var(--pn-radius-md); background: var(--pn-surface); min-height: 210px; }
-.browser-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--pn-border); background: var(--pn-bg); }
-.browser-head strong { font: 600 var(--pn-text-sm) var(--pn-font); overflow-wrap: anywhere; }
-.browser-head strong.path { font: 500 var(--pn-text-sm) var(--pn-font-mono); }
-.pad { padding: 16px; }
-.entries { max-height: 310px; overflow: auto; }
-.entry { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; width: 100%; align-items: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 0; border-bottom: 1px solid var(--pn-border); background: transparent; color: var(--pn-text); text-align: left; cursor: pointer; font: inherit; }
-.entry:hover { background: var(--pn-surface-muted); }
-.entry.selected { background: var(--pn-surface-muted); box-shadow: inset var(--pn-rule-own) 0 0 var(--pn-own-you); font-weight: 500; }
-.entry span { overflow-wrap: anywhere; }
-.entry small { color: var(--pn-text-faint); font-size: var(--pn-text-xs); }
-.symbol { color: var(--pn-text-faint); }
-.entry:last-child { border-bottom: 0; }
-@media (max-width: 500px) { .path-row { flex-wrap: wrap; } .path-row input { flex-basis: 100%; } }
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+}
+
+.path-row {
+  display: flex;
+  gap: var(--pn-space-2);
+}
+
+.path-row input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--pn-font-mono);
+  font-size: var(--pn-text-sm);
+}
+
+.browser {
+  overflow: hidden;
+  min-height: 210px;
+  border: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-surface);
+}
+
+.browser-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pn-space-3);
+  min-height: 44px;
+  padding: 6px var(--pn-space-2) 6px var(--pn-space-4);
+  border-bottom: 1px solid var(--pn-border);
+}
+
+.browser-head strong {
+  font: 600 var(--pn-text-sm) var(--pn-font);
+  overflow-wrap: anywhere;
+}
+
+.browser-head strong.path {
+  font: 500 var(--pn-text-sm) var(--pn-font-mono);
+}
+
+.pad {
+  padding: var(--pn-space-4);
+}
+
+.entries {
+  max-height: 310px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.entries li + li {
+  border-top: 1px solid var(--pn-border);
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--pn-space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 9px var(--pn-space-4);
+  border: 0;
+  background: transparent;
+  color: var(--pn-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entry:hover {
+  background: var(--pn-surface-muted);
+}
+
+.entry:focus-visible {
+  outline: var(--pn-focus-ring);
+  outline-offset: -2px;
+}
+
+/* The file you chose is yours: ink ground and ink edge. */
+.entry.selected {
+  background: var(--pn-ink-ground);
+  box-shadow: inset 2px 0 0 var(--pn-ink);
+  font-weight: 600;
+}
+
+.entry.selected small,
+.entry.selected .symbol {
+  color: var(--pn-ink);
+}
+
+.entry span {
+  overflow-wrap: anywhere;
+}
+
+.entry small {
+  color: var(--pn-text-faint);
+  font-size: var(--pn-text-xs);
+}
+
+.symbol {
+  color: var(--pn-text-faint);
+}
+
+@media (max-width: 500px) {
+  .path-row {
+    flex-wrap: wrap;
+  }
+
+  .path-row input {
+    flex-basis: 100%;
+  }
+}
 </style>
