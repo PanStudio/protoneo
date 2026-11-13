@@ -100,7 +100,7 @@ const columns = computed(() => [
 }
 
 .crux.is-agenda {
-  border-color: color-mix(in oklch, var(--pn-accent) 50%, var(--pn-border));
+  border-color: color-mix(in oklab, var(--pn-accent) 50%, var(--pn-border));
 }
 
 .crux.is-settled::before {

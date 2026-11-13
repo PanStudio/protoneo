@@ -5,6 +5,7 @@
 // injected registry.
 import { computed, onMounted, ref } from 'vue'
 import { useKernelServices } from '../services'
+import ProtoNeoMark from '../shell/ProtoNeoMark.vue'
 import { useRunsStore } from '../stores/runs'
 import { useSourcesStore } from '../stores/sources'
 import { useSystemStore } from '../stores/system'
@@ -79,6 +80,7 @@ onMounted(() => {
   <PPage wide>
     <div class="setup">
       <header class="hero">
+        <ProtoNeoMark class="mark" />
         <p class="pn-label">First run</p>
         <h1>Set up ProtoNeo</h1>
         <p class="lead">
@@ -165,10 +167,15 @@ onMounted(() => {
   gap: var(--pn-space-4);
 }
 
+.mark {
+  --pn-mark-size: 48px;
+  margin-bottom: var(--pn-space-2);
+}
+
 h1 {
-  font-size: var(--pn-text-2xl);
-  line-height: 1.05;
-  letter-spacing: -0.035em;
+  font-size: var(--pn-text-3xl);
+  line-height: 1;
+  letter-spacing: -0.03em;
 }
 
 .lead {

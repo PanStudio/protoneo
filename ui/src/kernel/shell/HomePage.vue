@@ -157,6 +157,7 @@ onMounted(() => {
 .att .m :deep(.pn-status) { flex: 0 1 auto; font-size: 13px; }
 .att .when { flex: none; margin-left: auto; color: var(--pn-text-faint); }
 .att.is-quiet .t { font-weight: 450; color: var(--pn-text-muted); }
+.att.is-quiet .m :deep(.pn-status) { color: var(--pn-text-muted); }
 .att :deep(.pn-progress) { margin-top: 8px; }
 
 @container shell-main (max-width: 920px) {

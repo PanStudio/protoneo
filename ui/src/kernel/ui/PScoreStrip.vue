@@ -165,39 +165,49 @@ const dotColor = (v: StripValue) => `var(--pn-series-${v.series ?? 0})`
 }
 
 .micro {
-  --box: 14px;
-  min-width: 70px;
-  gap: 1px;
+  --box: 18px;
+  min-width: 100px;
+  gap: 2px;
 }
 
 .micro .scale {
-  gap: 1px;
+  gap: 2px;
 }
 
+/* In a list row the empty steps recede, so the eye lands on where seats sit. */
 .micro .box {
   display: flex;
   justify-content: center;
-  gap: 1px;
-  padding: 2px 0;
+  gap: 2px;
+  padding: 3px 0;
+  border-color: color-mix(in oklch, var(--pn-border) 70%, transparent);
+  border-radius: 2px;
+  background: transparent;
+}
+
+.micro .box.hit {
+  border-color: var(--pn-border-strong);
+  background: var(--pn-surface);
 }
 
 .micro .tick {
-  width: 3px;
+  width: 4px;
   height: 100%;
+  border-radius: 1px;
 }
 
 .micro .under {
-  height: 4px;
+  height: 5px;
 }
 
 .micro .spread {
-  top: 0;
+  top: 1px;
   height: 2px;
 }
 
 .micro .mine {
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
 }
 </style>

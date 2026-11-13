@@ -122,17 +122,18 @@
     --pn-page-warn: oklch(0.4516 0.0959 73.7);
     --pn-page-danger: oklch(0.4774 0.1673 16.6);
 
-    /* Diverging stance scale, 1 (low) to 5 (high), with accessible cell ink. */
+    /* Diverging stance scale, 1 (low) to 5 (high), with accessible cell ink.
+       Clay to teal: the high end stays off the ink hue, so a panel score never reads as yours. */
     --pn-stance-1: light-dark(oklch(0.7809 0.0793 29.7), oklch(0.4001 0.0718 31.4));
     --pn-stance-2: light-dark(oklch(0.9061 0.036 32.8), oklch(0.2938 0.0323 25.3));
     --pn-stance-3: light-dark(oklch(0.928 0 0), oklch(0.2645 0 0));
-    --pn-stance-4: light-dark(oklch(0.9142 0.0271 255.1), oklch(0.301 0.0401 254.7));
-    --pn-stance-5: light-dark(oklch(0.7951 0.0699 254.6), oklch(0.4145 0.07 254.5));
+    --pn-stance-4: light-dark(oklch(0.918 0.03 192), oklch(0.3 0.04 192));
+    --pn-stance-5: light-dark(oklch(0.81 0.068 192), oklch(0.415 0.066 192));
     --pn-stance-ink-1: light-dark(oklch(0.2856 0.0701 27.4), oklch(0.9172 0.0429 32.2));
     --pn-stance-ink-2: light-dark(oklch(0.3201 0.0704 29.2), oklch(0.8981 0.0369 30.4));
     --pn-stance-ink-3: light-dark(oklch(0.2809 0 0), oklch(0.9491 0 0));
-    --pn-stance-ink-4: light-dark(oklch(0.3289 0.0615 254.8), oklch(0.9254 0.0363 256));
-    --pn-stance-ink-5: light-dark(oklch(0.3001 0.0697 256), oklch(0.9452 0.0263 257));
+    --pn-stance-ink-4: light-dark(oklch(0.33 0.06 192), oklch(0.925 0.035 192));
+    --pn-stance-ink-5: light-dark(oklch(0.3 0.066 192), oklch(0.945 0.026 192));
 
     /* Participant series markers (never body text). Seats are machines, so no
        series takes the ink hue: seat 1 is brass. */

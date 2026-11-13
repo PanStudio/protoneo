@@ -87,9 +87,10 @@ const showHead = computed(() => !props.bare && (props.label !== undefined || pro
   color: var(--pn-text-faint);
 }
 
+/* Meta is mostly words ("not yours yet", "edited"), so it reads in the UI face. */
 .meta {
-  font-family: var(--pn-font-mono);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--pn-text-faint);
 }
 
