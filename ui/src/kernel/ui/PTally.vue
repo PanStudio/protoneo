@@ -2,7 +2,8 @@
 // The state of the desk in a few counts: a big number in the display face, a
 // status dot and a short label under it (09-brand, layout). A count that is
 // yours is ink; zero goes faint so the eye lands on what has something in it.
-// A count with `to` opens its list. `null` means not known yet, and says so.
+// A count with `to` opens its list; `active` marks the one a list is filtered
+// to. `null` means not known yet, and says so.
 import type { RouteLocationRaw } from 'vue-router'
 import type { StatusTone } from './status'
 
@@ -13,6 +14,7 @@ export interface TallyItem {
   tone?: StatusTone
   to?: RouteLocationRaw
   hint?: string
+  active?: boolean
 }
 
 defineProps<{ items: readonly TallyItem[]; label?: string }>()
@@ -20,8 +22,8 @@ defineProps<{ items: readonly TallyItem[]; label?: string }>()
 
 <template>
   <ul class="pn-tally" :aria-label="label">
-    <li v-for="item in items" :key="item.id" :class="[`tone-${item.tone ?? 'muted'}`, { zero: item.value === 0, unknown: item.value === null }]">
-      <component :is="item.to ? 'RouterLink' : 'div'" class="cell" :to="item.to" :title="item.hint" :aria-busy="item.value === null || undefined">
+    <li v-for="item in items" :key="item.id" :class="[`tone-${item.tone ?? 'muted'}`, { zero: item.value === 0, unknown: item.value === null, on: item.active }]">
+      <component :is="item.to ? 'RouterLink' : 'div'" class="cell" :to="item.to" :title="item.hint" :aria-busy="item.value === null || undefined" :aria-current="item.active ? 'true' : undefined">
         <span class="n">{{ item.value ?? '–' }}</span>
         <span class="l"><span class="dot" aria-hidden="true" />{{ item.label }}</span>
       </component>
@@ -63,6 +65,15 @@ a.cell:hover {
 }
 
 a.cell:hover .l {
+  color: var(--pn-text);
+}
+
+.on .cell {
+  background: var(--pn-surface);
+  box-shadow: inset 0 2px 0 var(--pn-ink);
+}
+
+.on .l {
   color: var(--pn-text);
 }
 

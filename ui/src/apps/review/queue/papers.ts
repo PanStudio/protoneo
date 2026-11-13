@@ -136,3 +136,13 @@ export function stageSummary(item: QueueItem & { runStatus?: string | null; pack
   }[item.stage]
   return n ? `Stage ${n} of 9 · ${label}` : label
 }
+
+/** Who the paper is with: you, the panel, nobody (it stopped), or it is done. */
+export type PaperGroup = 'yours' | 'panel' | 'stopped' | 'done'
+
+export function paperGroup(item: PaperRow): PaperGroup {
+  if (item.needs_you) return 'yours'
+  if (item.stage === 'failed') return 'stopped'
+  if (item.stage === 'exported' || (item.author && item.stage === 'your_review')) return 'done'
+  return 'panel'
+}

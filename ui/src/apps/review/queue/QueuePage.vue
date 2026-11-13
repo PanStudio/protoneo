@@ -9,10 +9,11 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
+import PTally, { type TallyItem } from '../../../kernel/ui/PTally.vue'
 import type { Job } from '../api'
 import { useReviewStore } from '../store'
 import { type QueueItem, type QueueOverview, type ScanReport } from './format'
-import { mergePapers, withPaperDetails } from './papers'
+import { mergePapers, paperGroup, withPaperDetails, type PaperGroup } from './papers'
 import PapersTable from './PapersTable.vue'
 import { useQueueStore } from './store'
 import { usePaperDetails } from './usePaperDetails'
@@ -30,7 +31,6 @@ const router = useRouter()
 const overview = shallowRef<QueueOverview | null>(null)
 const packets = shallowRef<QueueItem[]>([])
 const jobs = shallowRef<Job[]>([])
-const onlyNeedsYou = ref(route.query.needs === '1')
 const error = ref<string | null>(null)
 const scanning = ref(false)
 const starting = ref(false)
@@ -46,7 +46,28 @@ const programId = computed(() => {
 const records = computed(() => mergePapers(packets.value, jobs.value.filter((j) => !programId.value || j.programId === programId.value)))
 const { details, detailErrors } = usePaperDetails(records)
 const papers = computed(() => records.value.map((i) => withPaperDetails(i, details.value[i.job_id ?? ''])).sort((a, b) => Number(b.needs_you) - Number(a.needs_you)))
-const items = computed(() => papers.value.filter((i) => !onlyNeedsYou.value || i.needs_you))
+// The list is split by who the paper is with, yours first. A count in the
+// tally narrows the list to its group; choosing it again shows them all.
+const GROUPS: { id: PaperGroup; title: string; tone: TallyItem['tone'] }[] = [
+  { id: 'yours', title: 'Waiting for you', tone: 'you' },
+  { id: 'panel', title: 'With the panel', tone: 'live' },
+  { id: 'stopped', title: 'Stopped', tone: 'bad' },
+  { id: 'done', title: 'Done', tone: 'ok' },
+]
+const show = computed<PaperGroup | null>(() => {
+  const asked = route.query.show
+  if (route.query.needs === '1') return 'yours'
+  return GROUPS.some((g) => g.id === asked) ? (asked as PaperGroup) : null
+})
+const groups = computed(() => GROUPS.map((g) => ({ ...g, items: papers.value.filter((p) => paperGroup(p) === g.id) })))
+const shown = computed(() => groups.value.filter((g) => g.items.length && (!show.value || g.id === show.value)))
+const tally = computed<TallyItem[]>(() =>
+  groups.value.map((g) => ({
+    id: g.id, value: g.items.length, label: g.title, tone: g.tone, active: show.value === g.id,
+    to: { query: { ...route.query, needs: undefined, show: show.value === g.id ? undefined : g.id } },
+  })),
+)
+const showAll = () => void router.replace({ query: { ...route.query, needs: undefined, show: undefined } })
 const ready = computed(() => papers.value.filter((i) => i.stage === 'ready' && i.packet))
 const needsYou = computed(() => papers.value.filter((i) => i.needs_you).length)
 const choices = computed(() => {
@@ -212,17 +233,20 @@ onBeforeUnmount(() => {
       Add a paper to read it against a program's criteria.
       <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: programId || undefined } }">Add papers</PButton></template>
     </PEmpty>
-    <template v-else>
-      <div class="filters">
-        <div class="pn-seg seg" role="group" aria-label="Filter papers">
-          <button type="button" class="filter" :aria-pressed="!onlyNeedsYou" @click="onlyNeedsYou = false">All papers <span class="pn-num">{{ papers.length }}</span></button>
-          <button type="button" class="filter" :aria-pressed="onlyNeedsYou" @click="onlyNeedsYou = true">Needs you <span class="pn-num">{{ needsYou }}</span></button>
-        </div>
-        <PButton v-if="ready.length" size="sm" :loading="starting" @click="startAll">Start {{ ready.length }} panel{{ ready.length === 1 ? '' : 's' }}</PButton>
+    <div v-else class="queue-body">
+      <PTally :items="tally" label="Papers by who they are with" class="tally" />
+      <div v-if="ready.length" class="ready">
+        <span>{{ ready.length }} paper{{ ready.length === 1 ? ' is' : 's are' }} ready for the panel.</span>
+        <PButton size="sm" icon="play" :loading="starting" @click="startAll">Start {{ ready.length }} panel{{ ready.length === 1 ? '' : 's' }}</PButton>
       </div>
-      <PapersTable v-if="items.length" :items="items" :details="details" :errors="detailErrors" :acting="acting" @start="(item) => act(item, () => queue.start(item.program_id, [item.submission_id]))" @retry="(item) => act(item, () => queue.retry(item.program_id, item.submission_id))" />
-      <PEmpty v-else title="No papers need you" icon="check">The other papers are still available in All papers.<template #actions><PButton @click="onlyNeedsYou = false">Show all papers</PButton></template></PEmpty>
-    </template>
+      <section v-for="g in shown" :key="g.id" class="group" :aria-labelledby="`group-${g.id}`">
+        <h2 :id="`group-${g.id}`" class="pn-eyebrow">{{ g.title }} <span class="pn-num">{{ g.items.length }}</span></h2>
+        <PapersTable :items="g.items" :details="details" :errors="detailErrors" :acting="acting" @start="(item) => act(item, () => queue.start(item.program_id, [item.submission_id]))" @retry="(item) => act(item, () => queue.retry(item.program_id, item.submission_id))" />
+      </section>
+      <PEmpty v-if="!shown.length" :title="`No papers are ${show === 'yours' ? 'waiting for you' : show === 'panel' ? 'with the panel' : show === 'stopped' ? 'stopped' : 'done'}`" icon="check">
+        The others are still in the full list.<template #actions><PButton @click="showAll">Show all papers</PButton></template>
+      </PEmpty>
+    </div>
     <details class="folder-tools">
       <summary>Folder tools</summary>
       <p class="pn-muted">Choose a program above to import a folder of packets or scan its existing packet directory.</p>
@@ -241,11 +265,13 @@ onBeforeUnmount(() => {
   font-size: var(--pn-text-sm);
 }
 
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: var(--pn-space-4); }
-.seg { display: inline-flex; }
-.filter { flex: none; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.filter span { font-family: var(--pn-font-mono); font-size: 12px; color: var(--pn-text-faint); }
-.folder-tools { margin-top: var(--pn-space-6); padding-top: var(--pn-space-4); border-top: 1px solid var(--pn-border); font-size: var(--pn-text-sm); color: var(--pn-text-muted); }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.queue-body { display: flex; flex-direction: column; gap: var(--pn-rhythm); }
+.queue-body > .tally { margin-bottom: calc(var(--pn-rhythm) * -0.4); }
+.ready { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border-radius: var(--pn-radius); background: var(--pn-surface-muted); font-size: var(--pn-text-sm); }
+.group .pn-eyebrow { margin-bottom: 0; color: var(--pn-text); font-size: var(--pn-text-md); font-weight: 600; font-stretch: 100%; }
+.group .pn-eyebrow .pn-num { color: var(--pn-text-faint); font-weight: 500; }
+.folder-tools { margin-top: var(--pn-rhythm); padding-top: var(--pn-space-4); border-top: 1px solid var(--pn-border); font-size: var(--pn-text-sm); color: var(--pn-text-muted); }
 .folder-tools summary { cursor: pointer; width: fit-content; }
 .folder-tools summary:hover { color: var(--pn-text); }
 .folder-tools p { margin: 12px 0; }

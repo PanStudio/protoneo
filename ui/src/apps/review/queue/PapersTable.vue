@@ -2,6 +2,7 @@
 // The queue as a contents page: each paper's own title in the paper's serif,
 // then where it stands, what the panel scored, how much of the form is yours,
 // and the one next action.
+import { useRouter } from 'vue-router'
 import PScoreStrip from '../../../kernel/ui/PScoreStrip.vue'
 import PVirtualList from '../../../kernel/ui/PVirtualList.vue'
 import type { QueueItem } from './format'
@@ -14,6 +15,13 @@ defineEmits<{ start: [item: QueueItem]; retry: [item: QueueItem] }>()
 
 const LIVE = ['panel', 'debate', 'drafting', 'preparing']
 const pct = (yours: number, total: number) => `${total ? Math.round((yours / total) * 100) : 0}%`
+const router = useRouter()
+const href = (item: PaperRow) => (item.job_id ? `/review/jobs/${item.job_id}` : `/review/submissions/${item.submission_id}`)
+// The whole row opens the paper; its own links and buttons keep their jobs.
+function open(event: MouseEvent, item: PaperRow): void {
+  if ((event.target as HTMLElement).closest('a, button, input, select') || window.getSelection()?.toString()) return
+  void router.push(href(item))
+}
 </script>
 
 <template>
@@ -30,9 +38,9 @@ const pct = (yours: number, total: number) => `${total ? Math.round((yours / tot
       <tr><th>Paper</th><th>Stage</th><th>Panel scores</th><th>Open cruxes</th><th>Your review</th><th><span class="pn-sr-only">Next action</span></th></tr>
     </template>
     <template #default="{ item }">
-      <tr :class="{ waiting: item.needs_you }">
+      <tr :class="['is-open-row', { waiting: item.needs_you }]" @click="open($event, item)">
         <td data-label="Paper" class="paper">
-          <RouterLink class="title pn-source-title" :to="item.job_id ? `/review/jobs/${item.job_id}` : `/review/submissions/${item.submission_id}`">{{ item.title || item.packet_key }}</RouterLink>
+          <RouterLink class="title pn-source-title" :to="href(item)">{{ item.title || item.packet_key }}</RouterLink>
           <span class="detail pn-faint"><span class="pn-mono">{{ item.program_id }}</span><template v-if="item.track"> · {{ item.track }}</template></span>
           <span v-if="item.error" class="error detail">{{ item.error }}</span>
           <span v-if="item.job_id && errors[item.job_id]" class="error detail" role="status">Record details unavailable: {{ errors[item.job_id] }}</span>
@@ -80,19 +88,18 @@ const pct = (yours: number, total: number) => `${total ? Math.round((yours / tot
 </template>
 
 <style scoped>
-.queue :deep(.papers) { table-layout: fixed; }
-.queue :deep(.papers th:first-child) { width: 35%; }
+.queue :deep(.papers) { table-layout: fixed; width: calc(100% + 2 * var(--pn-space-3)); margin-inline: calc(-1 * var(--pn-space-3)); }
+.queue :deep(.papers tbody tr) { cursor: pointer; }
+.queue :deep(.papers th:first-child) { width: 36%; }
 .queue :deep(.papers th:nth-child(2)) { width: 17%; }
 .queue :deep(.papers th:nth-child(3)) { width: 12%; }
 .queue :deep(.papers th:nth-child(4)) { width: 9%; }
 .queue :deep(.papers th:nth-child(5)) { width: 11%; }
-.queue :deep(.papers td) { padding-block: 16px; vertical-align: top; }
-.queue :deep(.papers td:first-child), .queue :deep(.papers th:first-child) { padding-left: 0; }
-.queue :deep(.papers td:last-child), .queue :deep(.papers th:last-child) { padding-right: 0; }
+.queue :deep(.papers td) { padding-block: var(--pn-row-y); vertical-align: top; }
 .queue :deep(.papers tbody tr) { transition: background var(--pn-dur-1) var(--pn-ease); }
 
 .paper { overflow-wrap: anywhere; padding-right: var(--pn-space-5); }
-.title { display: block; color: var(--pn-text); font-size: calc(var(--pn-text-lg) * 0.98); text-wrap: pretty; }
+.title { display: block; color: var(--pn-text); font-size: var(--pn-row-title); text-wrap: pretty; }
 .title:hover { text-decoration: none; color: var(--pn-accent); }
 .detail { display: block; margin-top: 7px; font-size: 12.5px; }
 .detail .pn-mono { font-size: 12px; }
@@ -122,9 +129,11 @@ const pct = (yours: number, total: number) => `${total ? Math.round((yours / tot
       display: grid;
       grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr) auto;
       gap: 10px var(--pn-space-4);
-      padding: var(--pn-space-4) 0;
+      padding: var(--pn-row-y) var(--pn-space-3);
       border-bottom: 1px solid var(--pn-border);
     }
+    .queue :deep(.papers tbody tr:hover) { background: var(--pn-surface); box-shadow: inset 2px 0 0 var(--pn-ink); }
+    .queue :deep(.papers tbody tr:hover td) { background: none; box-shadow: none; }
     .queue :deep(.papers tbody tr:last-child) { border-bottom: 0; }
     .queue :deep(.papers td) { display: block; padding: 0; border: 0; min-width: 0; }
     .queue :deep(.papers td.paper), .queue :deep(.papers .spacer td) { grid-column: 1 / -1; }
@@ -144,7 +153,7 @@ const pct = (yours: number, total: number) => `${total ? Math.round((yours / tot
 /* A phone: the title, then the four readings two by two, then the action. */
 @media (max-width: 600px) {
   .queue :deep(.papers), .queue :deep(.papers td) { width: 100%; }
-  .queue :deep(.papers tbody tr) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px var(--pn-space-4); padding-block: var(--pn-space-4); }
+  .queue :deep(.papers tbody tr) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px var(--pn-space-4); padding: var(--pn-row-y) var(--pn-space-3); }
   .queue :deep(.papers td) { padding: 0; }
   .queue :deep(.papers td.paper), .queue :deep(.papers td.act), .queue :deep(.papers .spacer td) { grid-column: 1 / -1; }
   .queue :deep(.papers td.act::before), .queue :deep(.papers td.paper::before) { display: none; }

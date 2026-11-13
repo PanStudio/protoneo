@@ -695,17 +695,34 @@
   }
 
   .pn-table td {
-    padding: var(--pn-space-3);
+    padding: var(--pn-row-y) var(--pn-space-3);
     border-bottom: 1px solid var(--pn-border);
     vertical-align: top;
+    transition: background var(--pn-dur-1) var(--pn-ease), box-shadow var(--pn-dur-2) var(--pn-ease);
+  }
+
+  /* Column heads stay in view down a long list. */
+  .pn-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--pn-bg);
+    box-shadow: inset 0 -1px 0 var(--pn-border-strong);
   }
 
   .pn-table tr.is-link {
     cursor: pointer;
   }
 
-  .pn-table tr.is-link:hover td {
-    background: var(--pn-surface-muted);
+  /* A row that opens: the ground lifts and your ink marks its edge. */
+  .pn-table tr.is-link:hover td,
+  .pn-table tr.is-open-row:hover td {
+    background: var(--pn-surface);
+  }
+
+  .pn-table tr.is-link:hover td:first-child,
+  .pn-table tr.is-open-row:hover td:first-child {
+    box-shadow: inset 2px 0 0 var(--pn-ink);
   }
 
   .pn-table tbody tr:last-child td {
