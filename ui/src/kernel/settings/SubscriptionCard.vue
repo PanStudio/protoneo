@@ -10,6 +10,7 @@ import { useSettingsStore, type LoginStart } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
 import { useToastsStore } from '../stores/toasts'
 import PButton from '../ui/PButton.vue'
+import PDialog from '../ui/PDialog.vue'
 import { formatWhen } from '../ui/status'
 import { roleLabel, subscriptionFor, type Subscription } from './adapters'
 
@@ -20,6 +21,7 @@ const toasts = useToastsStore()
 const flow = ref<LoginStart | null>(null)
 const pasted = ref('')
 const busy = ref(false)
+const confirming = ref(false)
 const error = ref<string | null>(null)
 let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -92,13 +94,22 @@ async function submitPaste(): Promise<void> {
   }
 }
 
+function cancel(): void {
+  stop()
+  flow.value = null
+  pasted.value = ''
+}
+
 async function signOut(): Promise<void> {
   busy.value = true
+  error.value = null
   try {
     await settings.logout(props.sub.provider)
+    confirming.value = false
     await system.load()
     toasts.push(`Signed out of ${props.sub.name}`)
   } catch (cause) {
+    confirming.value = false
     error.value = problem(cause)
   } finally {
     busy.value = false
@@ -122,9 +133,9 @@ onBeforeUnmount(stop)
       </div>
       <span class="acts">
         <template v-if="sub.loginCommand" />
-        <PButton v-else-if="sub.loggedIn" size="sm" :loading="busy" @click="signOut">Sign out</PButton>
+        <PButton v-else-if="sub.loggedIn" size="sm" :loading="busy" @click="seats.length ? (confirming = true) : signOut()">Sign out</PButton>
         <PButton v-else-if="!flow" size="sm" icon="link" :loading="busy" @click="start">Sign in</PButton>
-        <PButton v-else size="sm" @click="finish(false, 'Sign-in cancelled.')">Cancel</PButton>
+        <PButton v-else size="sm" @click="cancel">Cancel</PButton>
       </span>
     </div>
     <p class="seats">{{ seatLine }}.</p>
@@ -149,6 +160,9 @@ onBeforeUnmount(stop)
       </label>
     </div>
     <p v-if="error" class="err" role="alert">{{ error }}</p>
+    <PDialog v-model:open="confirming" :title="`Sign out of ${sub.name}?`" primary="Sign out" danger :busy="busy" @confirm="signOut">
+      <p>{{ seatLine }}. Until you sign in again, {{ seats.length === 1 ? 'that seat waits' : 'those seats wait' }} on you and a run that needs {{ seats.length === 1 ? 'it' : 'them' }} stops.</p>
+    </PDialog>
   </li>
 </template>
 
