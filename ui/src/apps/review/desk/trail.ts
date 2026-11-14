@@ -21,8 +21,8 @@ function placesSaid(places: Set<ReturnType<typeof modelWhere>>): string {
   return words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '')
 }
 
-/** A machine stage's signature: one model and where it ran when that is all, else the count. */
-export function signature(b: Band): { model: string | null; where: ReturnType<typeof modelWhere>; cost: string } {
+/** A machine stage's signature: one model and where it ran when that is all, else the count, fact by fact. */
+export function signature(b: Band): { model: string | null; where: ReturnType<typeof modelWhere>; cost: string[] } {
   const places = new Set(b.models.map((m) => modelWhere(m.name)))
   const n = b.models.reduce((sum, m) => sum + m.turns, 0)
   const cost = [
@@ -35,6 +35,6 @@ export function signature(b: Band): { model: string | null; where: ReturnType<ty
   return {
     model: b.models.length === 1 ? b.models[0]!.name : null,
     where: places.size === 1 ? ([...places][0] ?? null) : null,
-    cost: cost.filter(Boolean).join(' · '),
+    cost: cost.filter((c): c is string => !!c),
   }
 }
