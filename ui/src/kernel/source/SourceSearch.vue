@@ -3,10 +3,11 @@
 // passages as they type, in reading order, starting from where they are. Enter
 // takes them to the next place and paints the words on the page, Shift+Enter
 // back; the field keeps count ("3/21") and the arrows reopen the list.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import { useSourceStore } from '../stores/source'
-import { excerpt, findIn } from './find'
+import type { Found, Part } from './find'
+import { lookup } from './lookupLoad'
 import { describedAs, sectionPaths } from './navigator'
 
 const props = defineProps<{ sourceId: string; activeSpanId: string | null }>()
@@ -21,13 +22,18 @@ const list = ref<HTMLElement | null>(null)
 const q = ref('')
 const asked = ref('')
 let wait = 0
+/** The matcher, fetched when the field is first used rather than with the page. */
+const matcher = shallowRef<Awaited<ReturnType<typeof lookup>> | null>(null)
+const want = () => void (matcher.value ?? lookup().then((m) => (matcher.value = m), () => undefined))
+const excerpt = (f: Found, query: string): Part[] => matcher.value?.excerpt(f, query) ?? []
 watch(q, (v) => {
+  if (v.trim()) want()
   clearTimeout(wait)
   wait = window.setTimeout(() => (asked.value = v), v.trim() ? 120 : 0)
 })
 // Another source starts a fresh find.
 watch(() => props.sourceId, () => (q.value = asked.value = ''))
-const found = computed(() => (asked.value.trim() ? findIn(store.value.spans, asked.value) : null))
+const found = computed(() => (asked.value.trim() && matcher.value ? matcher.value.findIn(store.value.spans, asked.value) : null))
 const open = ref(false)
 /** The result under the list's cursor, and the one last opened on the page. */
 const at = ref(-1)
@@ -143,7 +149,7 @@ defineExpose({
       ref="field" v-model="q" class="pn-input" type="search" role="combobox" autocomplete="off" spellcheck="false"
       :placeholder="narrow ? 'Find' : `Find in the ${noun()}`" :aria-label="`Find in the ${noun()}`"
       aria-autocomplete="list" :aria-expanded="open" :aria-controls="`${id}-list`" :aria-activedescendant="open && at >= 0 ? `${id}-${at}` : undefined"
-      aria-keyshortcuts="/" :style="{ '--count': count.length }" @keydown="onKey" @focus="open = !!found" @click="open = !!found"
+      aria-keyshortcuts="/" :style="{ '--count': count.length }" @keydown="onKey" @focus="want(), (open = !!found)" @click="open = !!found"
     />
     <span class="count" aria-hidden="true">{{ count }}</span>
     <span class="pn-sr-only" role="status">{{ said }}</span>
