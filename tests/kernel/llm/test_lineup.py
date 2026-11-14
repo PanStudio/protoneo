@@ -179,3 +179,19 @@ def test_switching_the_active_lineup_adds_and_never_drops_routes(tmp_path: Path)
     assert gateway.capabilities(SIDE).max_context == 50000
     assert gateway.capabilities("beta/new-model").max_context == 50000
     assert gate.loads("beta") == [] and set(gate._slots) >= {SIDE, "beta/new-model"}
+
+
+def test_swap_warnings_count_intake_before_the_panel(tmp_path: Path) -> None:
+    from protoneo.llm.lineup_edit import phase_plan
+
+    data = _data()
+    data["roles"] = {"vision": "deep", "analysis": "fast", "panel": {"first": "fast"},
+                     "synthesizer": "deep"}  # fmt: skip
+    lineup = Lineup.load("fake", home=_write(tmp_path, data))
+    plan = phase_plan(lineup)
+    assert plan == [("intake", {DEEP, FAST}), ("panel", {FAST}), ("synthesize", {DEEP})]
+    warnings = lineup.order_conflicts(plan)
+    assert any("phase 'intake' uses 2 models on node 'alpha'" in w for w in warnings)
+    # Intake leaves fast loaded for the panel, so the synthesizer loads deep a second time.
+    assert lineup.model_loads(plan)["alpha"] == [DEEP, FAST, DEEP]
+    assert any("loads ['alpha/deep-model@q5'] more than once" in w for w in warnings)

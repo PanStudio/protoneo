@@ -39,6 +39,9 @@ THINKING_ON = {"reasoning_effort": "medium"}
 CLOUD_NODE = "cloud"
 _DEFAULT_CONTEXT = 32768
 _PHASE_ROLES = {"synthesize": "synthesizer", "report": "report_writer"}
+INTAKE_ROLES = ("vision", "analysis", "fast_structured")
+"""Roles that run on a source before any panel turn: figure descriptions, the source's
+analysis and structured extraction. They load their models on the node first."""
 
 
 class RoleChoice(BaseModel):
@@ -165,11 +168,13 @@ def save(home: Path, data: Mapping[str, Any], *, today: date | None = None) -> L
 
 
 def phase_plan(lineup: Lineup) -> list[tuple[str, set[str]]]:
-    """The routes each ``phase_order`` phase calls, for ``Lineup.order_conflicts``.
-    ``panel`` is every ``panel.*`` role; another phase is the role of its name, or
-    ``synthesizer`` and ``report_writer`` for ``synthesize`` and ``report``."""
+    """The routes each phase calls, for ``Lineup.order_conflicts``: an ``intake`` phase of
+    the ``INTAKE_ROLES`` the lineup binds, then each ``phase_order`` phase. ``panel`` is
+    every ``panel.*`` role; another phase is the role of its name, or ``synthesizer`` and
+    ``report_writer`` for ``synthesize`` and ``report``."""
     roles = lineup.roles()
-    plan: list[tuple[str, set[str]]] = []
+    intake = {lineup.resolve(r).route for r in INTAKE_ROLES if r in roles}
+    plan: list[tuple[str, set[str]]] = [("intake", intake)] if intake else []
     for phase in lineup.phase_order:
         role = _PHASE_ROLES.get(phase, phase)
         picked = [r for r in roles if r == role or r.startswith(f"{role}.")]
