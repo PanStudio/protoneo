@@ -102,7 +102,10 @@ def serve(args: argparse.Namespace) -> int:
         return 0
     args.host, args.port = settings.host, settings.port
     args.allow_remote, args.app = settings.allow_remote, settings.apps
-    args.lineup = settings.lineup
+    # The lineup Settings last made active wins, so a switch from the UI survives a restart.
+    from protoneo.llm.lineup_edit import read_active
+
+    args.lineup = read_active(settings.data_root) or settings.lineup
     os.environ["PROTONEO_HOME"] = str(settings.data_root)
     os.environ["PROTONEO_APPS"] = ",".join(settings.apps)
     if settings.provider_url is not None:

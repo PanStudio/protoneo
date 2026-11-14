@@ -5036,6 +5036,33 @@
         "title": "LedgerEvent",
         "type": "object"
       },
+      "LineupChoices": {
+        "properties": {
+          "gateway_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Error"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelChoice"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "LineupChoices",
+        "type": "object"
+      },
       "LineupRole": {
         "properties": {
           "context_window": {
@@ -5058,6 +5085,11 @@
             "title": "Model Key",
             "type": "string"
           },
+          "node": {
+            "default": "",
+            "title": "Node",
+            "type": "string"
+          },
           "role": {
             "title": "Role",
             "type": "string"
@@ -5078,6 +5110,36 @@
           "thinking"
         ],
         "title": "LineupRole",
+        "type": "object"
+      },
+      "LineupSave": {
+        "additionalProperties": false,
+        "properties": {
+          "activate": {
+            "default": false,
+            "title": "Activate",
+            "type": "boolean"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "roles": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RoleChoice"
+            },
+            "title": "Roles",
+            "type": "object"
+          }
+        },
+        "title": "LineupSave",
         "type": "object"
       },
       "LineupSummary": {
@@ -5112,6 +5174,14 @@
           "valid": {
             "title": "Valid",
             "type": "boolean"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -5358,6 +5428,54 @@
           "logged_in"
         ],
         "title": "LogoutResult",
+        "type": "object"
+      },
+      "ModelChoice": {
+        "properties": {
+          "context_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Window"
+          },
+          "family": {
+            "default": "",
+            "title": "Family",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "gateway",
+              "subscription"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          },
+          "thinking": {
+            "default": false,
+            "title": "Thinking",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "route",
+          "kind",
+          "node"
+        ],
+        "title": "ModelChoice",
         "type": "object"
       },
       "ModelDiversity": {
@@ -8370,6 +8488,26 @@
           "note"
         ],
         "title": "ReviseBody",
+        "type": "object"
+      },
+      "RoleChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "route": {
+            "minLength": 1,
+            "title": "Route",
+            "type": "string"
+          },
+          "thinking": {
+            "default": false,
+            "title": "Thinking",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "route"
+        ],
+        "title": "RoleChoice",
         "type": "object"
       },
       "RoleTemplate": {
@@ -15429,6 +15567,124 @@
           }
         },
         "summary": "List Lineups",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/lineups/choices": {
+      "get": {
+        "description": "Every route the gateway serves, asked again, plus the subscription models.",
+        "operationId": "list_choices_api_v1_lineups_choices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineupChoices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Choices",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/lineups/{name}": {
+      "put": {
+        "description": "Bind roles to models and save the file; ``activate`` also makes it active.",
+        "operationId": "save_lineup_api_v1_lineups__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineupSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineupSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Lineup",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/lineups/{name}/activate": {
+      "post": {
+        "description": "Make ``name`` the lineup new work resolves roles from. A run's seats stay as\nlaunched; a job keeps the lineup it launched with.",
+        "operationId": "activate_lineup_api_v1_lineups__name__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineupSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate Lineup",
         "tags": [
           "models"
         ]

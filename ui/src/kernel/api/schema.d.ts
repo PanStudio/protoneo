@@ -1284,6 +1284,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lineups/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Choices
+         * @description Every route the gateway serves, asked again, plus the subscription models.
+         */
+        get: operations["list_choices_api_v1_lineups_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lineups/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Lineup
+         * @description Bind roles to models and save the file; ``activate`` also makes it active.
+         */
+        put: operations["save_lineup_api_v1_lineups__name__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lineups/{name}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate Lineup
+         * @description Make ``name`` the lineup new work resolves roles from. A run's seats stay as
+         *     launched; a job keeps the lineup it launched with.
+         */
+        post: operations["activate_lineup_api_v1_lineups__name__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models": {
         parameters: {
             query?: never;
@@ -4274,6 +4335,13 @@ export interface components {
              */
             verification: "verified" | "partially_verified" | "unverified" | "uncited" | "not_applicable";
         };
+        /** LineupChoices */
+        LineupChoices: {
+            /** Gateway Error */
+            gateway_error?: string | null;
+            /** Models */
+            models: components["schemas"]["ModelChoice"][];
+        };
         /** LineupRole */
         LineupRole: {
             /** Context Window */
@@ -4285,12 +4353,31 @@ export interface components {
             family: string;
             /** Model Key */
             model_key: string;
+            /**
+             * Node
+             * @default
+             */
+            node: string;
             /** Role */
             role: string;
             /** Route */
             route: string;
             /** Thinking */
             thinking: boolean;
+        };
+        /** LineupSave */
+        LineupSave: {
+            /**
+             * Activate
+             * @default false
+             */
+            activate: boolean;
+            /** Base */
+            base?: string | null;
+            /** Roles */
+            roles?: {
+                [key: string]: components["schemas"]["RoleChoice"];
+            };
         };
         /** LineupSummary */
         LineupSummary: {
@@ -4307,6 +4394,11 @@ export interface components {
             roles: components["schemas"]["LineupRole"][];
             /** Valid */
             valid: boolean;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
         /**
          * LiveRuns
@@ -4391,6 +4483,30 @@ export interface components {
             logged_in: boolean;
             /** Provider */
             provider: string;
+        };
+        /** ModelChoice */
+        ModelChoice: {
+            /** Context Window */
+            context_window?: number | null;
+            /**
+             * Family
+             * @default
+             */
+            family: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "gateway" | "subscription";
+            /** Node */
+            node: string;
+            /** Route */
+            route: string;
+            /**
+             * Thinking
+             * @default false
+             */
+            thinking: boolean;
         };
         /**
          * ModelDiversity
@@ -5560,6 +5676,16 @@ export interface components {
         ReviseBody: {
             /** Note */
             note: string;
+        };
+        /** RoleChoice */
+        RoleChoice: {
+            /** Route */
+            route: string;
+            /**
+             * Thinking
+             * @default false
+             */
+            thinking: boolean;
         };
         /**
          * RoleTemplate
@@ -9344,6 +9470,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_LineupSummary_"];
+                };
+            };
+        };
+    };
+    list_choices_api_v1_lineups_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupChoices"];
+                };
+            };
+        };
+    };
+    save_lineup_api_v1_lineups__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineupSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_lineup_api_v1_lineups__name__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

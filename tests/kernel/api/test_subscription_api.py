@@ -146,6 +146,45 @@ async def test_lineups_lists_files_with_roles_and_errors(
     assert (parsed, fixed["valid"], again) == (["broken"], True, lab)
 
 
+async def test_settings_binds_roles_saves_with_a_bak_and_switches_without_restart(
+    api: httpx.AsyncClient, isolated_env: Path
+) -> None:
+    _write_lineup(isolated_env, "lab")
+    folder = isolated_env / "lineups"
+    body = {"roles": {"synthesizer": {"route": "lab/m", "thinking": True},
+                      "panel.skeptic": {"route": "lab/other", "thinking": False}}}  # fmt: skip
+    saved = await api.put("/api/v1/lineups/lab", json=body)
+    assert saved.status_code == 200, saved.text
+    roles = {r["role"]: (r["route"], r["thinking"], r["node"]) for r in saved.json()["roles"]}
+    assert roles == {
+        "panel.technical": ("lab/m", False, "lab"),
+        "synthesizer": ("lab/m", True, "lab"),
+        "panel.skeptic": ("lab/other", False, "lab"),
+    }
+    [bak] = folder.glob("lab.*.yaml.bak")
+    assert "codex/gpt-5.4" in bak.read_text() and "lab/other" in (folder / "lab.yaml").read_text()
+    with_order = (folder / "lab.yaml").read_text() + "phase_order: [panel, synthesize]\n"
+    (folder / "lab.yaml").write_text(with_order)
+    [lab] = (await api.get("/api/v1/lineups")).json()["items"]
+    assert any("phase 'panel' uses 2 models on node 'lab'" in w for w in lab["warnings"])
+
+    # Save as a new name and make it active: the next run reads it, no restart.
+    copy = {"base": "lab", "roles": {"synthesizer": {"route": "codex/gpt-5.4"}}, "activate": True}
+    made = await api.put("/api/v1/lineups/lab-cloud", json=copy)
+    assert made.status_code == 200 and made.json()["active"], made.text
+    assert (folder / ".active").read_text().strip() == "lab-cloud"
+    assert not list(folder.glob("lab-cloud.*.bak"))
+    names = {i["name"]: i["active"] for i in (await api.get("/api/v1/lineups")).json()["items"]}
+    assert names == {"lab": False, "lab-cloud": True}
+    back = await api.post("/api/v1/lineups/lab/activate")
+    assert back.json()["active"] and (folder / ".active").read_text().strip() == "lab"
+
+    bad = await api.put("/api/v1/lineups/x", json={"base": "lab", "roles": {
+        "synthesizer": {"route": "copilot/gpt-6"}}})  # fmt: skip
+    assert bad.status_code == 422 and "no longer supported" in bad.text
+    assert not (folder / "x.yaml").exists()
+
+
 async def test_readiness_is_health_lineups_and_sign_ins_in_one_read(
     api: httpx.AsyncClient, isolated_env: Path
 ) -> None:

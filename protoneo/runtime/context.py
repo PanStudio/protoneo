@@ -93,6 +93,8 @@ class KernelContext:
     claude_sdk: ClaudeSdkGateway
     node_gate: NodeGate | None
     """The per-node model gate inside ``llm`` (D-43); None when a gateway was injected."""
+    gateway: LiteLLMGateway | None
+    """The lineup's OpenAI-compatible gateway, for listing the routes it serves."""
     http_transport: httpx.AsyncBaseTransport | None
     notes: NoteBook
     reader: Reader
@@ -178,6 +180,7 @@ async def build_context(
     gateway = llm
     node_gate: NodeGate | None = None
     declares: tuple[Declares, ...] = ()
+    served: LiteLLMGateway | None = None
     if gateway is None:
         if mode == "replay_strict":
             default: LLMGateway = UnavailableGateway("replay_strict makes no model calls", declared)
@@ -187,6 +190,7 @@ async def build_context(
         # Inside the cache, so a cached answer never waits for a node (D-43).
         node_gate = NodeGate(composite, loaded.node_slots() if loaded is not None else {})
         declares = (default, claude_sdk) if isinstance(default, Declares) else (claude_sdk,)
+        served = default if isinstance(default, LiteLLMGateway) else None
         gateway = node_gate
     path = db_path or default_db_path({**os.environ, "PROTONEO_HOME": str(home)})
     store = await Store.open(path)
@@ -196,7 +200,8 @@ async def build_context(
         registered = {GenericPolicy.name: GenericPolicy(), **(policies or {})}
         ctx = _wire(
             home, store, gateway, loaded, registered, parse_fn,
-            _Extras(health, auth, codex, claude_sdk, http_transport, mode, node_gate, declares),
+            _Extras(health, auth, codex, claude_sdk, http_transport, mode, node_gate, declares,
+                    served),
         )  # fmt: skip
         if node_gate is not None:
             node_gate.on_wait = gate_reporter(ctx.events)
@@ -293,6 +298,7 @@ class _Extras:
     llm_cache: LLMCacheMode
     node_gate: NodeGate | None
     declares: tuple[Declares, ...] = ()
+    gateway: LiteLLMGateway | None = None
 
 
 def _wire(
@@ -330,7 +336,7 @@ def _wire(
         interviews=InterviewProbe(store, llm, tools, policies, spans_for, events=events),
         gateway_health=extras.health, subscriptions=extras.auth,
         logins=LoginFlows(extras.auth), codex=extras.codex, claude_sdk=extras.claude_sdk,
-        http_transport=extras.transport, node_gate=extras.node_gate,
+        http_transport=extras.transport, node_gate=extras.node_gate, gateway=extras.gateway,
         llm_cache=extras.llm_cache, notes=NoteBook(store, sources),
         reader=Reader(store, sources, llm, lineups),
     )  # fmt: skip
