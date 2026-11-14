@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
-import type { ObjectEntry } from '../../../kernel/source/adapters'
+import type { ObjectEntry, Span } from '../../../kernel/source/adapters'
 import { composeClaims, type ClaimInputs, type ClaimsAid } from './claimsMap'
 import type { AnalysisNode, DeskCrux, PaperAnalysis } from './layers'
 
@@ -129,6 +129,24 @@ describe('composeClaims', () => {
     const [k] = composeClaims(inputs(nodes, [])).claims
     expect(k!.backing.map((b) => [b.nodeId, b.match])).toEqual([['same', '3×']])
     expect(k).toMatchObject({ support: 'thin', why: 'One result, in no figure or table.' })
+  })
+
+  it('points a claim with no result to the later passage that states its own number on its subject', () => {
+    const nodes = [node('k', 'claim', 1, 'Memory Aperture load/store latency is about 600 ns.')]
+    nodes[0]!.label = 'Memory Aperture load/store latency ~600 ns'
+    const passage = (n: number, page: number, text: string): Span => ({ spanId: span(n), seq: n, kind: 'paragraph', text, locator: { page } as Span['locator'] })
+    const spans = [
+      passage(1, 1, 'Memory Aperture load/store latency is about 600 ns.'),
+      passage(2, 1, 'Methods over the Memory Aperture reach 600 ns latency, we find.'),
+      passage(3, 3, 'Fig. 2 presents the measured latency. The Memory Aperture methods achieve a latency of 600 ns for small payloads. RDMA is slower.'),
+      passage(4, 4, 'A DPA thread wakes in 600 ns on its own.'),
+    ]
+    const [k] = composeClaims(inputs(nodes, [], { spans })).claims
+    expect(k!.echo).toMatchObject({ spanId: span(3), page: 3, quantity: '600ns', quote: 'The Memory Aperture methods achieve a latency of 600 ns for small payloads.' })
+    expect(k).toMatchObject({ support: 'open', why: 'No result was found behind it. Its 600 ns recurs on p. 3.' })
+
+    // A number stated again on another subject is not an echo.
+    expect(composeClaims(inputs(nodes, [], { spans: [spans[0]!, spans[3]!] })).claims[0]!.echo).toBeNull()
   })
 
   it('brings in what the panel said of the claim or its results, and the cruxes there, leaving withdrawn words out', () => {

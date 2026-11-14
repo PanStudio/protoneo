@@ -3,10 +3,11 @@
 // it, and what the panel said of it. How well a claim is supported is read off
 // the paper's own evidence only; the panel's view sits beside it, never in it.
 // The links are a machine's extraction, so a claim with nothing behind it reads
-// "No result was found behind it", not "the paper has none".
+// "No result was found behind it", not "the paper has none", and points to the
+// passage that states its own number again, where the paper may measure it.
 import type { components } from '../../../kernel/api/schema'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
-import type { ObjectEntry } from '../../../kernel/source/adapters'
+import type { ObjectEntry, Span } from '../../../kernel/source/adapters'
 import { isPassageEvent, spanCitations, type AnalysisNode, type DeskCrux, type PaperAnalysis } from './layers'
 
 export type ClaimsAid = components['schemas']['ClaimEvidencePage']
@@ -40,6 +41,16 @@ export interface Backing {
   match: string | null
 }
 
+/** A passage that states a claim's own quantity again on its subject: found by the two, not linked. */
+export interface Echo {
+  spanId: string
+  page: number | null
+  quantity: string
+  /** The sentence that states it, as the paper has it. */
+  quote: string
+  shown: Shown[]
+}
+
 export interface Said {
   event: LedgerEntry
   spanId: string
@@ -68,6 +79,8 @@ export interface MapClaim {
   limits: Backing[]
   /** Its numbers that no quote behind it holds. */
   missing: string[]
+  /** With no result behind it, where the paper states its quantity again. */
+  echo: Echo | null
   said: Said[]
   cruxes: DeskCrux[]
   support: Support
@@ -87,6 +100,8 @@ export interface ClaimInputs {
   order: ReadonlyMap<string, number>
   pageOf: (spanId: string) => number | null
   objects: readonly ObjectEntry[]
+  /** The paper's passages, for finding a claim's number again; none, and nothing is looked for. */
+  spans?: readonly Span[]
   ledger: readonly LedgerEntry[]
   cruxes: readonly DeskCrux[]
   sourceId: string
@@ -106,6 +121,10 @@ const quantities = (text: string) =>
 /** Words long enough to name what a sentence is about. */
 const words = (text: string) => new Set(text.toLowerCase().match(/[a-z][a-z-]{4,}/g) ?? [])
 const meets = <T>(a: Set<T>, b: Set<T>) => [...a].find((x) => b.has(x)) ?? null
+/** "600ns" as one writes it, "600 ns"; "3×" and "5%" stay closed. */
+export const spoken = (q: string) => q.replace(/^([\d.]+)([a-zµ])/i, '$1 $2')
+/** A passage's sentences, split at a stop before a capital, so "Fig. 2" and "2.5×" stay whole. */
+const sentences = (text: string) => text.split(/(?<=[.!?])\s+(?=[A-Z(])/).map((x) => x.trim())
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /** Each object under every span that shows it, captions it or points to it. */
@@ -151,6 +170,27 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
     }
   }
 
+  /**
+   * The passage that best states one of a claim's quantities again on its subject, outside the claim's own:
+   * the most subject words shared, at least two where the claim has them, a later page before the same one.
+   */
+  function echoOf(own: Set<string>, about: Set<string>, mine: Set<string>, page: number | null): Echo | null {
+    if (!own.size || !input.spans?.length) return null
+    const need = Math.min(2, about.size)
+    let best: { span: Span; quantity: string; rank: number } | null = null
+    for (const span of input.spans) {
+      const quantity = mine.has(span.spanId) ? null : meets(own, quantities(span.text))
+      if (!quantity) continue
+      const score = [...words(span.text)].filter((w) => about.has(w)).length
+      const rank = score + (page === null || (span.locator.page ?? 0) > page ? 100 : 0)
+      if (score >= need && rank > (best?.rank ?? -1)) best = { span, quantity, rank }
+    }
+    if (!best) return null
+    const { span, quantity } = best
+    const quote = sentences(span.text).find((x) => quantities(x).has(quantity)) ?? span.text.trim()
+    return { spanId: span.spanId, page: span.locator.page ?? null, quantity, quote, shown: objects.get(span.spanId) ?? [] }
+  }
+
   /** Results straight behind a node: those that support it and, for a design, those it produces. */
   const results = (id: string) => [...into(id, 'supports'), ...outOf(id, 'produces')].filter((r) => nodes.get(r)?.type === 'result')
 
@@ -191,6 +231,7 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
       .filter((id) => nodes.get(id)?.type === 'limitation')
       .flatMap((id) => backing(id, null) ?? [])
       .sort((a, b) => position(a.spanId) - position(b.spanId))
+    const echo = rows.length ? null : echoOf(own, about, new Set(c.citations.flatMap((x) => (x.span_id ? [x.span_id] : []))), node?.page ?? null)
     const proof = new Set(rows.filter((r) => r.held && r.quote).flatMap((r) => [...values(r.quote!)]))
     const missing = c.unsupported_numbers.filter((n) => ![...values(n)].every((v) => proof.has(v)))
 
@@ -209,7 +250,8 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
     const found = rows.filter((r) => r.held)
     const pointed = new Map(c.citations.flatMap((x) => (x.span_id ? (objects.get(x.span_id) ?? []) : [])).map((o) => [o.label, o]))
     const figures = [...new Set([...found.flatMap((r) => r.shown.map((s) => s.label)), ...pointed.keys()])]
-    const [support, why] = grade(held, found.length, figures, behind.length + ahead.length, missing)
+    const [support, graded] = grade(held, found.length, figures, behind.length + ahead.length, missing)
+    const why = echo ? `${graded} Its ${spoken(echo.quantity)} recurs${echo.page !== null ? ` on p. ${echo.page}` : ' later'}.` : graded
     return {
       nodeId: c.node_id,
       type: c.type,
@@ -225,6 +267,7 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
       claims: behind.length + ahead.length,
       limits,
       missing,
+      echo,
       said,
       cruxes,
       support,

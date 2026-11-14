@@ -8,7 +8,7 @@ const crux = (id: string, spans: number, settle?: string): DeskCrux => ({
 } as DeskCrux)
 const claim = (label: string, support: MapClaim['support'], missing: string[] = []): MapClaim => ({
   nodeId: label, type: 'claim', label, detail: '', spanId: `at:${label}`, quote: 'q', page: 4, section: null, held: true,
-  backing: [], shown: [], claims: 0, limits: [], missing, said: [], cruxes: [], support, why: '',
+  backing: [], shown: [], claims: 0, limits: [], missing, echo: null, said: [], cruxes: [], support, why: '',
 })
 const map = (claims: MapClaim[]): ClaimsMap => ({ contributions: [], claims, counts: { held: 0, thin: 0, open: 0 }, caveats: [] })
 
