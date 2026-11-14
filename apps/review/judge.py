@@ -197,7 +197,10 @@ _COMMITTEE = re.compile(r"committee only|only the committee|for the committee", 
 _STRENGTHS_ONLY = (
     "The form asks for no weaknesses, so the review can state the limits behind its rating "
     "only inside its strengths. A limit stated with a strength is right there, not a mixed "
-    "section; judge whether the limits it states explain the rating.\n"
+    "section; judge whether the limits it states explain the rating. A missed_issue here is "
+    "a limit of a strength the review states, or one its rating needs: copy that strength's "
+    "sentence, or the rating, as review_excerpt. A problem with a result the review never "
+    "praises is not missing from this form.\n"
 )
 
 

@@ -162,6 +162,7 @@ def test_on_a_strengths_only_form_the_judge_expects_limits_inside_the_strengths(
     committee = _text("committee", "Comments for the Committee", False, "Only the committee.")
     alone = ReviewForm(format="linklings", fields=[strengths])
     assert "only inside its strengths" in form_text(alone)
+    assert "a result the review never praises is not missing" in form_text(alone)
     assert "only inside its strengths" not in form_text(
         ReviewForm(format="linklings", fields=[strengths, committee])
     )
