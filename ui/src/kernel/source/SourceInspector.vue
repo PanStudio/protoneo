@@ -87,7 +87,7 @@ const passageText = computed(() =>
         <p class="body">{{ passageText }}</p>
         <p class="pn-faint hint">A model wrote this description from the image. It is not text from the source.</p>
       </section>
-      <blockquote v-else-if="passageText" class="quote pn-own--source">{{ passageText }}</blockquote>
+      <blockquote v-else-if="passageText" class="quote pn-own--source" data-peekable>{{ passageText }}</blockquote>
       <section class="block">
         <h3 class="pn-label">Spans</h3>
         <p v-if="!passageSpans.length" class="pn-faint hint">This text sits outside every parsed span.</p>

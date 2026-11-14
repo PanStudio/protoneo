@@ -36,7 +36,7 @@ const section = computed(() => {
       <span v-if="page !== null" class="loc">p. {{ page }}</span>
       <span v-if="section" class="sec">{{ section }}</span>
     </p>
-    <blockquote v-if="!described" class="quote">{{ words }}</blockquote>
+    <blockquote v-if="!described" class="quote" data-peekable>{{ words }}</blockquote>
     <template v-else>
       <p class="quote machine">{{ words }}</p>
       <p class="hint">A model wrote this from the image. It is not text from the paper.</p>

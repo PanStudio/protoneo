@@ -163,6 +163,7 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
         </li>
       </ul>
     </section>
+    <slot v-if="passage && !detail && !composing" name="aids" />
   </div>
 </template>
 

@@ -3,6 +3,7 @@
 // the passage panel in its Passage tab. It owns the facts on what the reader has
 // in hand; the review and the pre-launch page differ only in marks and extra tabs.
 import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
+import PassageAids from '../../../kernel/reading/PassageAids.vue'
 import ReadingRoom from '../../../kernel/reading/ReadingRoom.vue'
 import type { RoomTab } from '../../../kernel/reading/RoomTabs.vue'
 import type { Roster } from '../../../kernel/run/display'
@@ -80,6 +81,12 @@ const origin = shallowRef<HTMLElement | null>(null)
 
 const facts = computed(() => passageFacts(passage.value?.spanIds ?? [], props.inputs))
 const spans = computed(() => store.value.spans)
+const passageText = computed(() => {
+  const p = passage.value
+  if (!p || p.quote) return p?.quote ?? ''
+  const ids = new Set(p.spanIds)
+  return spans.value.filter((s) => ids.has(s.spanId)).map((s) => s.text).join(' ')
+})
 
 // A figure or table clicked on the page is in hand as itself, unless words of it were picked.
 const objectAt = computed(() => {
@@ -227,6 +234,9 @@ defineExpose({ showSpan, showTab })
           @span="(id: string, quote?: string | null) => showSpan(id, quote ?? null)"
         >
           <template #composer><slot name="composer" /></template>
+          <template #aids>
+            <PassageAids :text="passageText" :source-id="sourceId" @reference="(e) => room?.goReference(e)" @span="(id, quote) => showSpan(id, quote)" />
+          </template>
           <template #object>
             <ObjectReader
               v-if="inHand"

@@ -68,6 +68,7 @@ const MARGIN = 232
 const KeyHelp = defineAsyncComponent(() => import('./KeyHelp.vue'))
 const AiTextPanel = defineAsyncComponent(() => import('./AiTextPanel.vue'))
 const SelectionMenu = defineAsyncComponent(() => import('./SelectionMenu.vue'))
+const PaperPeek = defineAsyncComponent(() => import('./PaperPeek.vue'))
 const GroundNote = defineAsyncComponent(() => import('./GroundNote.vue'))
 // Mounted hidden with the room, so they are in hand by the time anyone asks or notes.
 const AskPanel = defineAsyncComponent(() => import('./AskPanel.vue'))
@@ -297,7 +298,7 @@ watch([tab, passage], ([id], [was]) => {
   if ((id !== was || id === 'passage') && top.value?.parentElement) top.value.parentElement.scrollTop = 0
 })
 
-defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal(spanId) })
+defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal(spanId), goReference: (entry: ReferenceEntry) => surface.value?.goReference(entry) })
 </script>
 
 <template>
@@ -359,6 +360,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
         @note="note" @ask="ask" @define="define" @ask-meaning="askMeaning" @span="showSpan" @close="menu = null" />
     </Teleport>
     <KeyHelp v-if="help" v-model:open="help" />
+    <PaperPeek :host="root" :source-id="sourceId" @span="showSpan" @reference="(r) => surface?.goReference(r)" />
   </div>
 </template>
 

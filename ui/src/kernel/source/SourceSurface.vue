@@ -163,8 +163,7 @@ async function open(sourceId: string): Promise<void> {
   if (focus.value) void scrollTo(focus.value)
 }
 
-void open(props.sourceId)
-watch(() => props.sourceId, (id) => void open(id))
+watch(() => props.sourceId, (id) => void open(id), { immediate: true })
 watch(() => props.focusSpanId, (id) => {
   focus.value = id
   if (id) void scrollTo(id)
@@ -180,6 +179,7 @@ defineExpose({
   ground,
   goHeading,
   goObject,
+  goReference,
   showInspectorTab,
   showDocTab,
   toggleNav,
