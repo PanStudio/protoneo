@@ -17,12 +17,13 @@ from apps.review.reports.reviewer_report import (
 )
 from protoneo.core.scale import Scale
 from protoneo.core.spec import Citation, Span
+from protoneo.core.turns import TurnKind
 from protoneo.ledger.reducer import reduce
 from protoneo.ledger.types import LedgerEvent
 from protoneo.probes.report_bindings import render_selectors
 from protoneo.probes.report_types import ReportSection
 from protoneo.sdk import Criterion, Report
-from tests.apps.review.conftest import SPEC
+from tests.apps.review.conftest import SPEC, request_for
 
 
 def _text(field_id: str, question: str, required: bool, instructions: str = "") -> FormField:
@@ -176,6 +177,22 @@ def test_every_seat_sees_the_same_roster_of_assessing_seats_and_their_remits() -
     assert "- Synthesizer" not in roster and "own remit" in roster
     alone = SPEC.model_copy(update={"participants": seats[:1]})
     assert "# This panel" not in policy.system_rules(seats[0], alone)
+
+
+def test_each_seat_is_told_its_points_come_from_its_own_remit() -> None:
+    policy = ReviewPolicy()
+    seats = [p for p in SPEC.participants if "assess" in p.capabilities]
+    tasks = {
+        p.role: policy.contract(
+            request_for(TurnKind.ASSESS, p.participant_id, "open"), p, SPEC
+        ).instructions
+        for p in seats
+    }
+    assert len(seats) > 1 and len(set(tasks.values())) == len(seats)
+    for role, task in tasks.items():
+        head = task.split("\n- strongest_reason_to_reject", 1)[0]
+        assert f"You are the panel's {role}." in head and "remit under YOUR ROLE" in head
+    assert len({t.replace(f"panel's {r}.", "") for r, t in tasks.items()}) == 1
 
 
 def test_the_judge_never_settles_a_finding_with_a_machine_figure_description() -> None:

@@ -94,7 +94,7 @@ class ReviewPolicy(Policy):
     ) -> OutputContract:
         if req.kind is TurnKind.ASSESS:
             scored = c.scored_criteria(spec, participant.participant_id)
-            schema, text = c.assess_schema(scored), c.assess_instructions(scored)
+            schema, text = c.assess_schema(scored), c.assess_instructions(scored, participant.role)
         elif req.kind is TurnKind.RESPOND:
             scored = c.scored_criteria(spec, participant.participant_id)
             concede = c.concedable(req.agenda)

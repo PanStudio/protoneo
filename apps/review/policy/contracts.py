@@ -417,7 +417,9 @@ fixability for what the weakness is, not for the score you want.
 """
 
 
-def assess_instructions(criteria: Sequence[Criterion]) -> str:
+def assess_instructions(criteria: Sequence[Criterion], role: str = "") -> str:
+    """The assess turn's task. ``role`` names the seat, so its points come from its remit:
+    seats on one model with one source otherwise converge on the same list."""
     caps = [
         f'- "{c.criterion_id}": a critical decisive weakness that is hard to fix allows at most '
         f"{ceiling(c, 'critical', 'hard')!r}; a major one that is hard to fix, at most "
@@ -429,7 +431,18 @@ def assess_instructions(criteria: Sequence[Criterion]) -> str:
     block = criteria_block(criteria)
     if caps:
         block += "\n\nCaps:\n" + "\n".join(caps)
-    return _ASSESS.format(criteria=block, cap_rule=_CAP_RULE if caps else "")
+    text = _ASSESS.format(criteria=block, cap_rule=_CAP_RULE if caps else "")
+    if not role:
+        return text
+    lead, rest = text.split("\n", 1)
+    return f"{lead}\n{_REMIT.format(role=role)}\n{rest}"
+
+
+_REMIT = (
+    "You are the panel's {role}. Your reject case, strengths and weaknesses come from the "
+    "remit under YOUR ROLE; the other seats cover theirs. A point another remit owns is "
+    "yours only when your remit gives evidence that seat would not see."
+)
 
 
 _CONCEDE = """\
