@@ -6,6 +6,7 @@ import { computed, defineAsyncComponent, provide, ref, shallowRef, watch } from 
 import PassageAids from '../../../kernel/reading/PassageAids.vue'
 import ReadingRoom from '../../../kernel/reading/ReadingRoom.vue'
 import { ASK_LEADS } from '../../../kernel/reading/leads'
+import { useReaderStore } from '../../../kernel/reading/reader'
 import { RELIED_ON } from '../../../kernel/reading/relied'
 import type { RoomTab } from '../../../kernel/reading/RoomTabs.vue'
 import type { Roster } from '../../../kernel/run/display'
@@ -15,6 +16,7 @@ import type { PassageSelection, SourceLayer, SpanMark } from '../../../kernel/so
 import { useSourceStore } from '../../../kernel/stores/source'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import AnalysisNav from './AnalysisNav.vue'
+import { PROBLEM_TOPIC } from './briefProblem'
 import { deskLeads } from './askLeads'
 import { useClaimsMap } from './claimsAid'
 // In hand the moment a figure is: loaded later, it would push the passage's actions down.
@@ -73,6 +75,9 @@ const reference = shallowRef<ReferenceEntry | null>(null)
 const node = shallowRef<AnalysisNode | null>(null)
 // A link to a passage opens on it; otherwise the paper opens on its brief.
 const tab = ref(props.focusSpanId ? 'passage' : 'brief')
+// The brief's standing question is read beside the room's own reads, in one
+// request, rather than once the brief's code has loaded.
+watch(() => [props.sourceId, tab.value === 'brief'] as const, ([id, on]) => on && void useReaderStore(id, null, PROBLEM_TOPIC).load(), { immediate: true })
 type Steps = { step: (direction: 1 | -1) => boolean }
 const brief = ref<Steps | null>(null)
 const claims = ref<(Steps & { reveal: (nodeId: string) => void }) | null>(null)
