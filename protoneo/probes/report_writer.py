@@ -54,11 +54,20 @@ _MARK = r"(?:s:\d+|e\d+|src_[0-9a-z]+:\d+)"
 _MARKER = rf"[\[⟦(]\s*{_MARK}(?:\s*[,;]\s*{_MARK})*\s*[\]⟧)]"
 _MARKERS = re.compile(rf"[ \t]*{_MARKER}(?:\s*[,;]\s*{_MARKER})*")
 _PLACEHOLDER = re.compile(r"\b(?:[Xx]{3,}|TODO|TBD|FIXME)\b|\?{2,}")
+_PANEL_LABEL = re.compile(r"\bPanelists? [A-Z]{1,2}\b")
 
 
 def placeholders(text: str) -> list[str]:
     """Placeholder text left in ``text``, such as ``xxx``, ``TODO``, ``TBD`` or ``??``."""
     return list(dict.fromkeys(m.group(0) for m in _PLACEHOLDER.finditer(text)))
+
+
+def panel_labels(text: str) -> list[str]:
+    """Anonymous panel labels such as ``Panelist B`` in ``text``.
+
+    Labels are shuffled per viewer and a report's reader sees none of them, so in a
+    report they name no one; the writer's view shows each seat's role beside its label."""
+    return list(dict.fromkeys(m.group(0) for m in _PANEL_LABEL.finditer(text)))
 
 
 def strip_markers(text: str) -> str:
@@ -280,6 +289,11 @@ def _note(
         problems.append(
             f"{where}body_md holds placeholder text {found}; write the actual words from the "
             "record, or drop the statement if the record does not give them"
+        )
+    if labels := panel_labels(body):
+        problems.append(
+            f"{where}body_md names {labels}; the report's reader never sees panel labels, so "
+            "name each panelist by the role the ledger shows beside the label"
         )
     words = len(body.split())
     if words > int(section.max_words * WORD_SLACK):

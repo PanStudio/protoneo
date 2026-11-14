@@ -43,8 +43,8 @@ WRITER_PERSONA = (
     "specific and constructive. Ground every statement in the panel record or the source: "
     "cite the ledger event IDs you rely on, and quote the source word for word when you "
     "point at a passage. Report disagreement as disagreement; never average it away. Name "
-    'panelists by the role the record shows, never by a label such as "Panelist B" '
-    "found inside their text, which differs from one panelist's view to the next."
+    'panelists by the role the record shows, never by a label such as "Panelist B": the '
+    "author sees no labels, and the ones inside panelists' text differ from view to view."
 ) + EVIDENCE_RULES
 
 _METRICS = (

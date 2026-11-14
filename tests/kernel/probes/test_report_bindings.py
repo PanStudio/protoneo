@@ -272,6 +272,21 @@ async def test_placeholder_text_is_sent_back_to_the_writer(env: Env) -> None:
     assert len(retries) == 1 and "['xxx', 'TBD']" in retries[0]
 
 
+async def test_a_panel_label_in_a_section_is_sent_back_for_the_role(env: Env) -> None:
+    draft = writer_reply(env.spans) | {"body_md": "Panelist B and Panelists C, D disagree."}
+    both = {"sections": {"summary": writer_reply(env.spans), "details": draft}}
+    env.llm.add(Rule(contains=BATCH, content=both, times=1))
+
+    report = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
+
+    details = report.section("details")
+    assert details is not None and details.status == "done"
+    assert "Panelist" not in details.body_md
+    prompts = ["\n".join(m.content for m in r.messages) for r in env.llm.calls]
+    retries = [p for p in prompts if "sections.details.body_md names" in p]
+    assert len(retries) == 1 and "['Panelist B', 'Panelists C']" in retries[0]
+
+
 async def test_one_turn_writes_every_section_and_they_commit_in_order(env: Env) -> None:
     report = await env.builder.build(RUN, TEMPLATE, spans=env.spans)
 
