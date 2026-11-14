@@ -24,6 +24,11 @@ sign closes up ("10 . 75" reads 10.75), and a subscript underscore reads as a
 space ("T_comp" reads "T comp"). The quote alone may also close up a range of
 two decimals, as a parse that lost its dash prints it ("2.4-4.7" reads 2.44.7);
 a span that kept its dash holds the quote to the same two numbers.
+
+A citation whose quote does not verify at its span is looked for in the rest of
+that span's source: a quote of six tokens or more that verifies elsewhere moves
+there, to the nearest span that holds it, since the words are the document's
+even when the model named the wrong place for them.
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ from protoneo.sources.render import group_by_source, resolve_span_ref
 
 __all__ = [
     "MAX_ALIGNED_WINDOWS",
+    "MIN_RELOCATE_TOKENS",
     "MIN_WINDOW_TOKENS",
     "NEGATIONS",
     "SUBSTANTIVE_KINDS",
@@ -62,6 +68,7 @@ QuoteStatus = Literal["verified", "unverified"]
 Verification = Literal["verified", "partially_verified", "unverified", "uncited", "not_applicable"]
 
 MIN_WINDOW_TOKENS = 4
+MIN_RELOCATE_TOKENS = 6
 WINDOW_OVERLAP = 0.85
 MAX_ALIGNED_WINDOWS = 32
 NEGATIONS: frozenset[str] = frozenset(
@@ -331,10 +338,48 @@ class SpanLookup:
         self._position = {
             s.span_id: (k, i) for k, group in enumerate(self._groups) for i, s in enumerate(group)
         }
+        self._word_sets: dict[str, frozenset[str]] = {}
 
     def resolve(self, ref: str) -> Span | None:
         span_id = resolve_span_ref(ref, self._by_seq, self._by_id)
         return self._by_id[span_id] if span_id is not None else None
+
+    def relocate(self, quote: str, cited: Span) -> Span | None:
+        """The span of ``cited``'s source that holds ``quote``, when ``cited`` does not.
+
+        A model can copy a passage word for word and name a span a page away from
+        it. The words are still the document's, so the citation can move to where
+        they are: a span that holds the quote alone or, failing any, one that holds
+        it joined with a neighbor; of several, the one nearest ``cited``. A quote of
+        fewer than ``MIN_RELOCATE_TOKENS`` tokens is too common to place this way.
+        """
+        said = tokens(normalize(quote))
+        if len(said) < MIN_RELOCATE_TOKENS:
+            return None
+        want = set(said)
+        k, at = self._position[cited.span_id]
+        # A span must hold half the quote's words to be read; one side of a quote
+        # that crosses into a neighbor always does.
+        near = [
+            s
+            for s in self._groups[k]
+            if s.span_id != cited.span_id and 2 * len(want & self._words(s)) >= len(want)
+        ]
+        for joined in (False, True):
+            hits = [
+                s
+                for s in near
+                if verify_quote(quote, s, self.neighbors(s) if joined else (None, None))
+                == "verified"
+            ]
+            if hits:
+                return min(hits, key=lambda s: abs(self._position[s.span_id][1] - at))
+        return None
+
+    def _words(self, span: Span) -> frozenset[str]:
+        if (words := self._word_sets.get(span.span_id)) is None:
+            words = self._word_sets[span.span_id] = frozenset(tokens(normalize(span.text)))
+        return words
 
     def neighbors(self, span: Span) -> tuple[Span | None, Span | None]:
         """The spans either side; for running text, the running text past any floats."""
@@ -371,6 +416,8 @@ def _check(
     if span is None:
         return citation.model_copy(update={"status": "missing_span"})
     status = verify_quote(citation.quote, span, lookup.neighbors(span))
+    if status == "unverified" and (holder := lookup.relocate(citation.quote, span)) is not None:
+        span, status = holder, "verified"
     return citation.model_copy(update={"span_id": span.span_id, "status": status})
 
 
@@ -382,7 +429,9 @@ def verify_citations(
     """Citations with ``status`` set and span references rewritten to full span IDs.
 
     A span reference that does not resolve is ``missing_span``. A span citation
-    with an empty quote is ``unverified``. Event citations verify by existence
+    with an empty quote is ``unverified``. A quote found in another span of the
+    cited source instead verifies there, and the citation names that span (see
+    ``SpanLookup.relocate``). Event citations verify by existence
     through ``event_exists`` (which also decides visibility) and stay
     ``not_checked`` without it.
     """

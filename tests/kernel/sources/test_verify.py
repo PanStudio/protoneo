@@ -293,6 +293,31 @@ def test_verify_citations_statuses() -> None:
     assert unchecked[0].status == "not_checked"
 
 
+def test_a_quote_cited_at_the_wrong_span_moves_to_the_span_that_holds_it() -> None:
+    moved, short, invented = verify_citations(
+        [
+            Citation(span_id="src-3", quote="71% of writes are not aligned to the stripe unit"),
+            Citation(span_id="src-3", quote="47 KiB"),
+            Citation(span_id="src-3", quote="71% of writes are always aligned to the stripe unit"),
+        ],
+        LOOKUP,
+    )
+    assert (moved.span_id, moved.status) == ("src-1", "verified")
+    assert (short.span_id, short.status) == ("src-3", "unverified")
+    assert (invented.span_id, invented.status) == ("src-3", "unverified")
+
+
+def test_a_moved_quote_goes_to_the_nearest_span_that_holds_it() -> None:
+    held = "The scheduler drains every queue before it admits a new batch of jobs."
+    filler = [f"Paragraph {n} says nothing about scheduling at all." for n in range(7)]
+    spans = [_span(i, held if i in (1, 6) else filler[i]) for i in range(7)]
+    lookup = SpanLookup(spans)
+    [early] = verify_citations([Citation(span_id="src-3", quote=held)], lookup)
+    [late] = verify_citations([Citation(span_id="src-4", quote=held)], lookup)
+    assert (early.span_id, early.status) == ("src-1", "verified")
+    assert (late.span_id, late.status) == ("src-6", "verified")
+
+
 def test_multi_source_refs_need_a_source_index() -> None:
     lookup = SpanLookup(
         [_span(0, "alpha beta gamma delta", "a"), _span(0, "one two three four", "b")]
