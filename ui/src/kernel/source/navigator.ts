@@ -45,6 +45,21 @@ export function headingAt(track: readonly HeadingPlace[], first: string | null, 
   return best
 }
 
+/** The spans with a box between two points of the document, each a page and y in points, in page order. */
+export function spansInView(
+  boxes: ReadonlyMap<number, readonly SpanBox[]>,
+  from: { page: number; y: number },
+  to: { page: number; y: number },
+): string[] {
+  const seen = new Set<string>()
+  for (let p = from.page; p <= to.page; p++) {
+    for (const box of boxes.get(p) ?? []) {
+      if ((p > from.page || box.top + box.height > from.y) && (p < to.page || box.top < to.y)) seen.add(box.spanId)
+    }
+  }
+  return [...seen]
+}
+
 /** The last heading at or above a point in the document, as page and y in points. Above them all, the first. */
 export function currentHeading(
   outline: readonly HeadingEntry[],

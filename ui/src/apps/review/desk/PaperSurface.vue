@@ -2,9 +2,10 @@
 // The paper as a desk: the reading room with the analysis in its navigator and
 // the passage panel in its Passage tab. It owns the facts on what the reader has
 // in hand; the review and the pre-launch page differ only in marks and extra tabs.
-import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, provide, ref, shallowRef, watch } from 'vue'
 import PassageAids from '../../../kernel/reading/PassageAids.vue'
 import ReadingRoom from '../../../kernel/reading/ReadingRoom.vue'
+import { RELIED_ON } from '../../../kernel/reading/relied'
 import type { RoomTab } from '../../../kernel/reading/RoomTabs.vue'
 import type { Roster } from '../../../kernel/run/display'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
@@ -80,6 +81,17 @@ const frame = ref<HTMLElement | null>(null)
 const origin = shallowRef<HTMLElement | null>(null)
 
 const facts = computed(() => passageFacts(passage.value?.spanIds ?? [], props.inputs))
+// What the review rests on, the panel's citations and the claims' evidence, so the reading log can say which is unread.
+provide(
+  RELIED_ON,
+  computed(() => {
+    const n = new Map<string, number>()
+    const add = (id: string | null | undefined) => id && n.set(id, (n.get(id) ?? 0) + 1)
+    for (const e of props.inputs.ledger) if (e.valid !== false) for (const c of e.citations) add(c.spanId)
+    for (const node of props.analysis?.nodes ?? []) for (const c of node.citations) add(c.span_id)
+    return n
+  }),
+)
 const spans = computed(() => store.value.spans)
 const passageText = computed(() => {
   const p = passage.value

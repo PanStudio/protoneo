@@ -324,7 +324,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       @position="onPosition"
     >
       <template #toolbar>
-        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :paged="store.mode === 'pdf'" :alone="alone" @open="(id, quote) => showSpan(id, quote, true)" @alone="alone = !alone" @help="help = true">
+        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :paged="store.mode === 'pdf'" :alone="alone" @open="(id, quote) => showSpan(id, quote, true)" @heading="(id) => surface?.goHeading(id)" @alone="alone = !alone" @help="help = true">
           <slot name="toolbar" />
         </RoomTools>
       </template>
