@@ -34,7 +34,7 @@ from protoneo.ledger.types import LedgerEvent
 from protoneo.protocols.state import TurnSummary
 from protoneo.runtime.context import KernelContext
 from protoneo.runtime.loop import require_run
-from protoneo.store import TurnRow
+from protoneo.store import RunRow, TurnRow
 
 __all__ = ["GENERIC_APP", "check_run_spec", "runs_router"]
 
@@ -88,21 +88,21 @@ async def _detail(ctx: KernelContext, run_id: str) -> RunDetail:
     return RunDetail(**base, spec=record.spec, summary=summary)
 
 
-def _page(rows: list[RunOut], cursor: str | None, limit: int) -> Page[RunOut]:
-    start = 0
-    if cursor is not None:
-        ids = [r.run_id for r in rows]
-        if cursor not in ids:
-            raise ValidationFailed(f"unknown cursor {cursor!r}")
-        start = ids.index(cursor) + 1
-    items = rows[start : start + limit]
+def _page(rows: list[RunRow], cursor: str, limit: int) -> Page[RunOut]:
+    ids = [r.run_id for r in rows]
+    if cursor not in ids:
+        raise ValidationFailed(f"unknown cursor {cursor!r}")
+    start = ids.index(cursor) + 1
+    items = [RunOut.of(r) for r in rows[start : start + limit]]
     more = start + limit < len(rows)
     return Page(items=items, next_cursor=items[-1].run_id if more and items else None)
 
 
-async def _first(ctx: KernelContext, status: str, limit: int) -> Page[RunOut]:
-    """The newest ``limit`` runs in ``status``: the first page ``GET /runs`` gives."""
-    rows = await ctx.store.runs.list(status=status, limit=limit + 1)
+async def _first(
+    ctx: KernelContext, limit: int, *, app: str | None = None, status: str | None = None
+) -> Page[RunOut]:
+    """The newest ``limit`` runs: the first page ``GET /runs`` gives."""
+    rows = await ctx.store.runs.list(app=app, status=status, limit=limit + 1)
     items = [RunOut.of(r) for r in rows[:limit]]
     return Page(items=items, next_cursor=items[-1].run_id if len(rows) > limit else None)
 
@@ -124,15 +124,17 @@ def runs_router(ctx: KernelContext) -> APIRouter:
         cursor: str | None = None,
     ) -> Page[RunOut]:
         """Runs newest first. ``next_cursor`` continues the listing."""
+        if cursor is None:
+            return await _first(ctx, limit, app=app, status=status)
         rows = await ctx.store.runs.list(app=app, status=status, limit=_SCAN_LIMIT)
-        return _page([RunOut.of(r) for r in rows], cursor, limit)
+        return _page(rows, cursor, limit)
 
     @router.get("/runs/live")
     async def live_runs(limit: Annotated[int, Query(ge=1, le=500)] = 20) -> LiveRuns:
         """Runs awaiting a human and runs running, each the first page of its status."""
         return LiveRuns(
-            waiting=await _first(ctx, "awaiting_human", limit),
-            running=await _first(ctx, "running", limit),
+            waiting=await _first(ctx, limit, status="awaiting_human"),
+            running=await _first(ctx, limit, status="running"),
         )
 
     @router.get("/runs/{id}")
