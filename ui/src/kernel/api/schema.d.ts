@@ -3368,6 +3368,15 @@ export interface components {
             criterion_id: string;
             /** Label */
             label: string | null;
+            /**
+             * Seats
+             * @default {}
+             */
+            seats: {
+                [key: string]: boolean | number | string;
+            };
+            /** Spread */
+            spread?: number | null;
             /** Title */
             title: string;
             /** Value */

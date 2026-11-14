@@ -241,3 +241,26 @@ async def test_k_panel_job_runs_an_ensemble_and_reports_once(
     assert result["run_ids"][0] == job["run_id"] and len(result["run_ids"]) == 2
     assert [len(r) for r in reports] == [1, 0]  # only the first panel gets a report
     assert got["status"] == "completed" and got["ensemble_id"] == ensemble_id
+
+
+def test_a_job_decision_carries_each_seat_and_the_spread() -> None:
+    """Rule 8: the job view shows where the seats split, not only the decided value."""
+    from apps.review.api.jobs import _decisions
+
+    structured = {
+        "decisions": {
+            "merit": {"status": "decided", "title": "Merit", "value": 2, "label": "2. Weak"},
+            "fit": {"status": "decided", "title": "Fit", "value": 1, "label": None},
+            "repro": {"status": "decided", "title": "Repro", "value": True, "label": None},
+        },
+        "distributions": {
+            "merit": {"p_a": 3, "p_b": 2, "p_c": 2, "p_d": 3},
+            "fit": {"p_a": 1},
+            "repro": {"p_a": True, "p_b": False},
+        },
+    }
+    merit, fit, repro = _decisions(structured, ["merit", "fit", "repro"])
+    assert merit.seats == {"p_a": 3, "p_b": 2, "p_c": 2, "p_d": 3} and merit.spread == 1.0
+    assert fit.seats == {"p_a": 1} and fit.spread is None
+    assert repro.seats == {"p_a": True, "p_b": False} and repro.spread is None
+    assert _decisions({"decisions": structured["decisions"]}, [])[0].seats == {}

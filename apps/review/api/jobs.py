@@ -100,6 +100,10 @@ class DecisionBrief(BaseModel):
     title: str
     value: bool | float | int | str | None
     label: str | None
+    seats: dict[str, bool | float | int | str] = {}
+    """Each seat's final stance on the criterion, by participant (rule 8)."""
+    spread: float | None = None
+    """Highest minus lowest seat stance on a numeric criterion with two or more seats."""
 
 
 class JobView(BaseModel):
@@ -142,16 +146,28 @@ def _decisions(structured: dict[str, Any], order: list[str]) -> list[DecisionBri
         return []
     out = []
     rank = {cid: i for i, cid in enumerate(order)}
+    shares = structured.get("distributions")
+    shares = shares if isinstance(shares, dict) else {}
     for cid, d in sorted(raw.items(), key=lambda kv: rank.get(kv[0], len(order))):
         if not isinstance(d, dict) or d.get("status") != "decided":
             continue
         value = d.get("value")
+        seats = shares.get(cid) if isinstance(shares.get(cid), dict) else {}
+        seats = {str(k): v for k, v in seats.items() if isinstance(v, bool | int | float | str)}
         out.append(DecisionBrief(
             criterion_id=str(cid), title=str(d.get("title") or cid),
             value=value if isinstance(value, int | float | str) else None,
             label=d.get("label") if isinstance(d.get("label"), str) else None,
+            seats=seats, spread=_spread(list(seats.values())),
         ))  # fmt: skip
     return out
+
+
+def _spread(values: list[Any]) -> float | None:
+    numbers = [float(v) for v in values if isinstance(v, int | float) and not isinstance(v, bool)]
+    if len(numbers) < 2 or len(numbers) != len(values):
+        return None
+    return max(numbers) - min(numbers)
 
 
 def _ref(report: Report | None) -> ReportRef | None:
@@ -349,7 +365,7 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
             sub_ids,
         ),
         ctx.store.runs.get_many(run_ids),
-        ctx.store.reports.latest_for_runs(run_ids, structured_keys=["decisions"]),
+        ctx.store.reports.latest_for_runs(run_ids, structured_keys=["decisions", "distributions"]),
         WorksheetStore(ctx).finished([j.job_id for j in jobs]),
     )
     subs = {
