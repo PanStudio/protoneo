@@ -15,6 +15,7 @@ export function mountKernel(selector: string, apps: AppRegistry): void {
   const router = createKernelRouter(apps)
   const api = createApiClient({
     auth: createTokenBootstrap(window),
+    batch: true,
     onUnauthorized: () => void routeToUnauthorized(router),
     // A write anywhere (start, approve, skip) moves what the drive bar shows.
     onMutated: () => app.runWithContext(() => useWaitingStore().nudge()),

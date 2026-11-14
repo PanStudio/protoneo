@@ -91,6 +91,25 @@ describe('reader store', () => {
     expect(yours.conversations.map((c) => c.conversation_id)).toEqual(['mine'])
     expect(topic.conversations.map((c) => c.conversation_id)).toEqual(['brief'])
   })
+
+  it('asks for the conversations without waiting on the reader, whose refusal still decides', async () => {
+    const asked: string[] = []
+    let refuse = (): void => undefined
+    const { app } = setup([], (path) => {
+      asked.push(path)
+      if (path !== '/api/v1/reader') return Promise.reject(new ApiError({ type: 'about:blank', title: 'Gone', status: 500 }))
+      return new Promise((_, reject) => {
+        refuse = () => reject(new ApiError({ type: 'about:blank', title: 'Not Implemented', status: 501 }))
+      })
+    })
+    const store = app.runWithContext(() => useReaderStore('src'))
+    const loading = store.load()
+    await Promise.resolve()
+    expect(asked).toEqual(['/api/v1/sources/{id}/conversations', '/api/v1/reader'])
+    refuse()
+    await loading
+    expect(store.status).toBe('unavailable')
+  })
 })
 
 describe('notes store', () => {

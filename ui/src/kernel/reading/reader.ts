@@ -32,8 +32,11 @@ export function readerStoreSetup(sourceId: string, runId: string | null, topic: 
     status.value = 'loading'
     error.value = null
     try {
+      // The list does not wait on the reader's info; the info's error still speaks first.
+      const listed = api.get('/api/v1/sources/{id}/conversations', { path: { id: sourceId }, query: { limit: 100 } })
+      listed.catch(() => undefined)
       info.value = await api.get('/api/v1/reader')
-      const page = await api.get('/api/v1/sources/{id}/conversations', { path: { id: sourceId }, query: { limit: 100 } })
+      const page = await listed
       conversations.value = page.items.filter(mine).sort((a, b) => b.updated_at.localeCompare(a.updated_at))
       const latest = conversations.value.find((c) => (c.run_id ?? null) === runId)
       if (latest) await open(latest.conversation_id)
