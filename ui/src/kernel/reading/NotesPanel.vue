@@ -14,7 +14,7 @@ import PIcon from '../ui/PIcon.vue'
 import POwn from '../ui/POwn.vue'
 import NoteCard from './NoteCard.vue'
 import NoteEditor from './NoteEditor.vue'
-import { download, exportName, notesBySection, notesDocument, notesMarkdown, type NotesDocument, type NotesExport, type NotesGroup } from './export'
+import { download, exportName, notesBySection, notesDocument, notesMarkdown, opening, type NotesDocument, type NotesExport, type NotesGroup } from './export'
 import NotesPrint from './NotesPrint.vue'
 import { problemText, type NotesStore } from './notes'
 import { inReadingOrder } from './room'
@@ -50,9 +50,11 @@ const notes = computed(() => inReadingOrder(props.store.notes, props.order))
 // Under the sections they sit in, as print and export have them; one plain list until the outline is known.
 const groups = computed<(Omit<NotesGroup, 'title'> & { title: string | null })[]>(() => {
   const s = source.value
-  if (!s.spans.length || !s.structure.outline.length) return [{ title: null, spanId: null, notes: notes.value }]
+  if (!s.spans.length || !s.structure.outline.length) return [{ title: null, spanId: null, within: [], notes: notes.value }]
   return notesBySection(props.store.notes, s.spans, s.structure.outline, noun())
 })
+// A subsection names the section it is in when no notes above it have.
+const opens = computed(() => opening(groups.value))
 
 function exportContext(): NotesExport {
   const s = source.value
@@ -163,8 +165,11 @@ function excerpt(quote: string): string {
     </PEmpty>
     <!-- A long list moves to a virtualized list once the kernel has one. -->
     <div v-if="notes.length" class="list">
-      <section v-for="g in groups" :key="g.title ?? ''" class="group" :aria-label="g.title ?? undefined">
-        <h3 v-if="g.title" :class="['section', { heading: g.spanId }]"><span :class="['title', { caps: g.spanId && printed(g.title).caps }]">{{ g.spanId ? printed(g.title).text : g.title }}</span><span class="n pn-num">{{ g.notes.length }}</span></h3>
+      <section v-for="(g, i) in groups" :key="g.spanId ?? g.title ?? ''" class="group" :aria-label="g.title ?? undefined">
+        <h3 v-if="g.title" :class="['section', { heading: g.spanId }]">
+          <span class="title"><span v-for="h in opens[i]" :key="h.spanId" :class="['under', { caps: printed(h.title).caps }]">{{ printed(h.title).text }}</span><span :class="{ caps: g.spanId && printed(g.title).caps }">{{ g.spanId ? printed(g.title).text : g.title }}</span></span>
+          <span class="n pn-num">{{ g.notes.length }}</span>
+        </h3>
         <NoteCard
           v-for="n in g.notes"
           :key="n.note_id"
@@ -299,7 +304,7 @@ function excerpt(quote: string): string {
 /* A section of the source, named the way its outline names it, over the notes in it. */
 .section {
   display: flex;
-  align-items: baseline;
+  align-items: last baseline;
   gap: var(--pn-space-2);
   margin: 0;
   padding: 0 var(--pn-space-1) var(--pn-space-1);
@@ -317,6 +322,12 @@ function excerpt(quote: string): string {
 .section.heading .title {
   color: var(--pn-text);
   font: 400 var(--pn-text-sm) / 1.3 var(--pn-font-source);
+}
+
+.section .under {
+  display: block;
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
 }
 
 .section .caps {
