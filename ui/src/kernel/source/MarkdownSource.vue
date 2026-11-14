@@ -20,6 +20,8 @@ const segments = computed(() => textSegments(props.text, props.spans, props.mark
         :class="{ marked: seg.mark, focused: seg.mark?.focused }"
         :data-span-id="seg.spanId"
         :data-status="seg.mark?.status ?? ''"
+        :data-tint="seg.mark?.tint"
+        :data-hollow="seg.mark?.hollow ? '' : undefined"
         @click="emit('span-click', seg.spanId)"
         >{{ seg.text }}</span
       ><template v-else>{{ seg.text }}</template>
@@ -54,10 +56,29 @@ const segments = computed(() => textSegments(props.text, props.spans, props.mark
   box-shadow: inset 0 -2px 0 var(--pn-accent);
 }
 
+/* Tinted as a page paints the same span's box. */
+.span.marked[data-tint='signal'] {
+  background: var(--pn-signal-soft);
+  box-shadow: inset 0 -2px 0 var(--pn-signal);
+}
+
+.span.marked[data-tint='warn'] {
+  background: var(--pn-warn-soft);
+  box-shadow: inset 0 -2px 0 var(--pn-warn);
+}
+
+.span.marked[data-tint='danger'],
 .span.marked[data-status='unverified'],
 .span.marked[data-status='missing_span'] {
   background: var(--pn-danger-soft);
   box-shadow: inset 0 -2px 0 var(--pn-danger);
+}
+
+/* Only hollow marks here, a quote not checked or not found: drawn in pencil, as its glyph is beside a page. */
+.span.marked[data-hollow] {
+  box-shadow: none;
+  text-decoration: underline dashed var(--pn-graphite) 1.5px;
+  text-underline-offset: 3px;
 }
 
 .span.focused {

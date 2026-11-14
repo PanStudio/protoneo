@@ -2,6 +2,7 @@
 // PDF pages get rectangles from span bboxes, Markdown gets non-overlapping
 // text segments from char ranges, and LaTeX gets span ids per file line.
 import type { Anchor, Span } from './adapters'
+import type { SpanMark } from './layers'
 
 export interface Mark {
   spanId: string
@@ -11,6 +12,8 @@ export interface Mark {
   focused: boolean
   /** Paints the span box in a soft token tint. */
   tint?: 'accent' | 'signal' | 'warn' | 'danger'
+  /** Every mark on the span is hollow: drawn in pencil where text has no gutter for its glyph. */
+  hollow?: boolean
 }
 
 export interface PageRect extends Mark {
@@ -72,6 +75,32 @@ export function marks(spans: readonly Span[], anchors: readonly Anchor[], focusS
   }
   return out
 }
+
+/**
+ * The text renderers' marks from a surface's layer marks, one per span. Text has
+ * no gutter for the glyphs, so the span carries what a page draws beside it: the
+ * strongest tint among its marks, as a page paints its box, and whether every
+ * mark on it is hollow, a quote not checked or not found, drawn in pencil.
+ */
+export function layerMarks(layer: readonly SpanMark[], focusSpanId: string | null): Map<string, Mark> {
+  const out = new Map<string, Mark>()
+  for (const m of layer) {
+    const had = out.get(m.spanId)
+    const tint = (TINT_RANK[m.tint ?? ''] ?? 0) > (TINT_RANK[had?.tint ?? ''] ?? 0) ? m.tint : had?.tint
+    out.set(m.spanId, {
+      spanId: m.spanId,
+      anchorIds: [...(had?.anchorIds ?? []), m.id],
+      status: null,
+      focused: m.spanId === focusSpanId,
+      ...(tint ? { tint } : {}),
+      hollow: !!m.hollow && (had?.hollow ?? true),
+    })
+  }
+  if (focusSpanId && !out.has(focusSpanId)) out.set(focusSpanId, { spanId: focusSpanId, anchorIds: [], status: null, focused: true })
+  return out
+}
+
+const TINT_RANK: Record<string, number> = { accent: 1, signal: 2, warn: 3, danger: 4 }
 
 /** A span's box on its page, in points at scale 1 with a top-left origin. */
 export interface SpanBox {
