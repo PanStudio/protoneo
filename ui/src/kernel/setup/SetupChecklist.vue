@@ -9,7 +9,7 @@ import { useSourcesStore } from '../stores/sources'
 import { useSystemStore } from '../stores/system'
 import PIcon from '../ui/PIcon.vue'
 import { guideFor } from './guide'
-import { deriveSetupSteps, readCompletedSteps, setupNeedsChecklist } from './setup'
+import { deriveSetupSteps, readCompletedSteps, setupNeedsChecklist, sourceTally } from './setup'
 
 const { apps } = useKernelServices()
 const system = useSystemStore()
@@ -23,7 +23,7 @@ const steps = computed(() =>
     lineup: system.lineup,
     subscriptions: system.subscriptions,
     catalogCount: system.catalog.length,
-    sourceCount: sources.items.length,
+    ...sourceTally(sources.items),
     runCount: runs.items.length,
     completedSteps: completed.value,
     apps,

@@ -26,7 +26,10 @@ export interface SetupInputs {
   lineup: Lineup | null
   subscriptions: readonly Subscription[]
   catalogCount: number
+  /** Sources parsed into spans; one that failed to parse cannot be cited. */
   sourceCount: number
+  /** Sources that could not be parsed, said beside the count. */
+  sourceFailed?: number
   runCount: number
   completedSteps: ReadonlySet<SetupStepId>
   apps: AppRegistry
@@ -216,6 +219,8 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
   }
 
   const docsDone = input.completedSteps.has('documents') || input.sourceCount > 0
+  const failed = input.sourceFailed ?? 0
+  const docs = (n: number) => `${n} ${n === 1 ? 'document' : 'documents'}`
   const docsStep: SetupStep = {
     id: 'documents',
     number: 4,
@@ -223,10 +228,12 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
     state: docsDone ? 'done' : 'pending',
     summary:
       input.sourceCount > 0
-        ? `${input.sourceCount} ${input.sourceCount === 1 ? 'document' : 'documents'} parsed into citable spans`
+        ? `${docs(input.sourceCount)} parsed into citable spans${failed ? `; ${failed} could not be read` : ''}`
         : docsDone
           ? 'Document step marked complete'
-          : 'Upload a PDF, Markdown, text or LaTeX source to parse into spans.',
+          : failed
+            ? `${docs(failed)} could not be read. Upload a PDF, Markdown, text or LaTeX source to parse into spans.`
+            : 'Upload a PDF, Markdown, text or LaTeX source to parse into spans.',
     detail: 'Files are kept in your data folder and cut into spans on this machine.',
     actionLabel: 'Add documents',
     actionTo: routes.documentsTo,
@@ -235,6 +242,14 @@ export function deriveSetupSteps(input: SetupInputs): SetupStep[] {
   }
 
   return [modelsStep, seatsStep, programStep, docsStep]
+}
+
+/** The sources setup counts: parsed ones, and apart from them the ones that failed. */
+export function sourceTally(items: readonly { status: string }[]): Pick<SetupInputs, 'sourceCount' | 'sourceFailed'> {
+  return {
+    sourceCount: items.filter((s) => s.status === 'ready').length,
+    sourceFailed: items.filter((s) => s.status === 'failed').length,
+  }
 }
 
 /** True when any foundational check (models or seats) has regressed or setup is still incomplete. */

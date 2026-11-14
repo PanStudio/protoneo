@@ -3,7 +3,7 @@
 // so Home never says "nothing waits" while a step does.
 import { computed, onMounted } from 'vue'
 import { guideFor } from '../setup/guide'
-import { deriveSetupSteps, readCompletedSteps, setupNeedsChecklist } from '../setup/setup'
+import { deriveSetupSteps, readCompletedSteps, setupNeedsChecklist, sourceTally } from '../setup/setup'
 import { useKernelServices } from '../services'
 import { useRunsStore } from '../stores/runs'
 import { useSourcesStore } from '../stores/sources'
@@ -25,7 +25,7 @@ export function useSetupMove() {
       lineup: system.lineup,
       subscriptions: system.subscriptions,
       catalogCount: system.catalog.length,
-      sourceCount: sources.items.length,
+      ...sourceTally(sources.items),
       runCount: runs.items.length,
       completedSteps: completed,
       apps,
