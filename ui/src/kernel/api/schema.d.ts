@@ -1521,6 +1521,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{id}/console": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Console
+         * @description ``/runs/{id}``, ``/turns``, ``/ledger``, ``/state`` and ``/labels`` in one response.
+         */
+        get: operations["console_api_v1_runs__id__console_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{id}/events": {
         parameters: {
             query?: never;
@@ -5538,6 +5558,14 @@ export interface components {
             side?: ("higher" | "lower" | "holds" | "falls" | "neither") | null;
             /** Value */
             value?: string | boolean | null;
+        };
+        /** RunConsole */
+        RunConsole: {
+            labels: components["schemas"]["LabelsOut"];
+            ledger: components["schemas"]["Page_LedgerEntry_"];
+            run: components["schemas"]["RunDetail"];
+            state: components["schemas"]["StateOut"];
+            turns: components["schemas"]["Page_TurnOut_"];
         };
         /** RunDetail */
         RunDetail: {
@@ -9623,6 +9651,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Accepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    console_api_v1_runs__id__console_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Run id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunConsole"];
                 };
             };
             /** @description Validation Error */

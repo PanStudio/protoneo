@@ -8493,6 +8493,34 @@
         "title": "RulingUpdate",
         "type": "object"
       },
+      "RunConsole": {
+        "properties": {
+          "labels": {
+            "$ref": "#/components/schemas/LabelsOut"
+          },
+          "ledger": {
+            "$ref": "#/components/schemas/Page_LedgerEntry_"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunDetail"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StateOut"
+          },
+          "turns": {
+            "$ref": "#/components/schemas/Page_TurnOut_"
+          }
+        },
+        "required": [
+          "run",
+          "turns",
+          "ledger",
+          "state",
+          "labels"
+        ],
+        "title": "RunConsole",
+        "type": "object"
+      },
       "RunDetail": {
         "properties": {
           "app": {
@@ -15914,6 +15942,51 @@
           }
         },
         "summary": "Cancel Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/console": {
+      "get": {
+        "description": "``/runs/{id}``, ``/turns``, ``/ledger``, ``/state`` and ``/labels`` in one response.",
+        "operationId": "console_api_v1_runs__id__console_get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunConsole"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Console",
         "tags": [
           "runs"
         ]

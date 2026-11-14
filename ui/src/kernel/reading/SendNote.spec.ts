@@ -15,6 +15,7 @@ const participants = [
   { participant_id: 'm1', role: 'skeptic', kind: 'ai', model: 'gpt-x' },
   { participant_id: 'c1', role: 'clerk', kind: 'ai', capabilities: ['clerk'] },
 ]
+const empty = { items: [], next_cursor: null }
 const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r))
   await nextTick()
@@ -25,7 +26,7 @@ afterEach(() => document.body.replaceChildren())
 async function mount(status: string) {
   const send = vi.fn(async (_id: string, _body: NoteSendBody) => ({ event_id: 'e42', kind: 'question', verification: 'not_applicable', citations: [] }) as unknown as SentEvent)
   const api = {
-    get: vi.fn(async (path: string) => (path === '/api/v1/runs/{id}' ? { run_id: 'r1', status, spec: { participants } } : { items: [], next_cursor: null })),
+    get: vi.fn(async (path: string) => (path === '/api/v1/runs/{id}/console' ? { run: { run_id: 'r1', status, spec: { participants } }, turns: empty, ledger: empty, state: { seq: 0, stances: {}, cruxes: [], open_items: {} }, labels: { viewers: {} } } : empty)),
   } as unknown as ApiClient
   const app = createApp({ render: () => h(SendNote, { note, runId: 'r1', sourceId: 'src', send, open: true }) })
   app.provide(kernelServicesKey, { api, apps: [] })

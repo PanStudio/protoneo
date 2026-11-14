@@ -36,7 +36,7 @@ from protoneo.runtime.context import KernelContext
 from protoneo.runtime.loop import require_run
 from protoneo.store import RunRow, TurnRow
 
-__all__ = ["GENERIC_APP", "check_run_spec", "runs_router"]
+__all__ = ["GENERIC_APP", "check_run_spec", "run_detail", "runs_router", "turns_of"]
 
 GENERIC_APP = "generic"
 _SCAN_LIMIT = 100_000
@@ -76,7 +76,12 @@ async def _turn(ctx: KernelContext, run_id: str, turn_id: str) -> TurnRow:
     return row
 
 
-async def _detail(ctx: KernelContext, run_id: str) -> RunDetail:
+async def turns_of(ctx: KernelContext, run_id: str) -> Page[TurnOut]:
+    await require_run(ctx.store, run_id)
+    return Page(items=[TurnOut.of(t) for t in await ctx.store.turns.list_for_run(run_id)])
+
+
+async def run_detail(ctx: KernelContext, run_id: str) -> RunDetail:
     record = await ctx.runs.record(run_id)
     steps = await ctx.store.steps.list_for_run(run_id)
     summary = RunSummary(
@@ -139,7 +144,7 @@ def runs_router(ctx: KernelContext) -> APIRouter:
 
     @router.get("/runs/{id}")
     async def get_run(run_id: RunId) -> RunDetail:
-        return await _detail(ctx, run_id)
+        return await run_detail(ctx, run_id)
 
     async def _after(run_id: str) -> Accepted:
         return Accepted(run_id=run_id, status=(await require_run(ctx.store, run_id)).status)
@@ -166,8 +171,7 @@ def runs_router(ctx: KernelContext) -> APIRouter:
 
     @router.get("/runs/{id}/turns")
     async def list_turns(run_id: RunId) -> Page[TurnOut]:
-        await require_run(ctx.store, run_id)
-        return Page(items=[TurnOut.of(t) for t in await ctx.store.turns.list_for_run(run_id)])
+        return await turns_of(ctx, run_id)
 
     @router.get("/runs/{id}/turns/{turn_id}")
     async def get_turn(run_id: RunId, turn_id: str) -> TurnDetail:

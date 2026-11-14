@@ -39,13 +39,28 @@ const token = (turnId: string, text: string) => ({ type: 'token', turn_id: turnI
 
 const Empty = defineComponent({ render: () => null })
 
+const CONSOLE = '/api/v1/runs/{id}/console'
+
+function plain(path: string): unknown {
+  if (path === '/api/v1/runs/{id}') return { run_id: 'r1', status: 'running', spec: {} }
+  if (path === '/api/v1/runs/{id}/state') return { seq: 0, stances: {}, cruxes: [], open_items: {} }
+  if (path === '/api/v1/runs/{id}/labels') return { viewers: {} }
+  return { items: [], next_cursor: null }
+}
+
+/** Each read as `parts` answers it, the console as the five parts it carries. */
+function answering(parts: Record<string, unknown> = {}) {
+  const part = (path: string) => (path in parts ? parts[path] : plain(path))
+  return async (path: string) => {
+    if (path !== CONSOLE) return part(path)
+    const [run, turns, ledger, state, labels] = ['', '/turns', '/ledger', '/state', '/labels'].map((s) => part(`/api/v1/runs/{id}${s}`))
+    return { run, turns, ledger, state, labels }
+  }
+}
+
 function setup() {
   const sockets: FakeSocket[] = []
-  const get = vi.fn(async (path: string) => {
-    if (path === '/api/v1/runs/{id}') return { run_id: 'r1', status: 'running', spec: {} }
-    if (path === '/api/v1/runs/{id}/state') return { seq: 0, stances: {}, cruxes: [], open_items: {} }
-    return { items: [], next_cursor: null }
-  })
+  const get = vi.fn(answering())
   const api = { get, post: vi.fn(async () => ({ run_id: 'r1', status: 'paused' })) } as unknown as ApiClient
   const app = createApp(Empty)
   app.provide(kernelServicesKey, { api, apps: [] })
@@ -191,21 +206,31 @@ describe('run event store', () => {
     expect(paths).toContain('/api/v1/runs/{id}/state')
   })
 
-  it('knows the ledger only once its first read settles, after the run itself is ready', async () => {
+  it('opens with the run, its turns, ledger and state in one read', async () => {
     const { store, get } = setup()
+    const turn = { turn_id: 't1', participant_id: 'p_a', kind: 'assess', status: 'accepted', model_served: null, finished_at: null }
+    const replies = answering({
+      '/api/v1/runs/{id}/turns': { items: [turn], next_cursor: null },
+      '/api/v1/runs/{id}/ledger': { items: [{ event_id: 'e2', seq: 2 }, { event_id: 'e1', seq: 1 }], next_cursor: null },
+      '/api/v1/runs/{id}/state': { as_of_seq: 2, stances: {}, cruxes: [], open_items: {} },
+    })
     let release!: () => void
     const held = new Promise<void>((r) => (release = r))
-    const plain = get.getMockImplementation()!
     get.mockImplementation(async (path: string) => {
-      if (path === '/api/v1/runs/{id}/ledger') await held
-      return plain(path)
+      await held
+      return replies(path)
     })
     const loading = store.load()
-    await vi.waitFor(() => expect(store.status).toBe('ready'))
+    expect(store.status).toBe('loading')
     expect(store.ledgerKnown).toBe(false)
     release()
     await loading
-    expect(store.ledgerKnown).toBe(true)
+
+    expect(get.mock.calls.map((c) => c[0])).toEqual([CONSOLE])
+    expect([store.status, store.ledgerKnown, store.run?.status]).toEqual(['ready', true, 'running'])
+    expect(store.ledger.map((e) => e.seq)).toEqual([1, 2])
+    expect(store.snapshot?.seq).toBe(2)
+    expect(Object.keys(store.feed.turns)).toEqual(['t1'])
   })
 
   it('tracks run status through pause, resume and completion', () => {
@@ -225,8 +250,7 @@ describe('run event store', () => {
 
   it('holds a finished run finished while the stream replays its history', async () => {
     const { store, last, get } = setup()
-    const plain = get.getMockImplementation()!
-    get.mockImplementation(async (path: string) => (path === '/api/v1/runs/{id}' ? { run_id: 'r1', status: 'failed', spec: {} } : plain(path)))
+    get.mockImplementation(answering({ '/api/v1/runs/{id}': { run_id: 'r1', status: 'failed', spec: {} } }))
     await store.load()
     store.connect()
     last().open()
@@ -267,8 +291,7 @@ describe('run event store', () => {
 
   it('lands the replay of an ended run at once, never showing it live', async () => {
     const { store, last, get } = setup()
-    const base = get.getMockImplementation()!
-    get.mockImplementation(async (path: string) => (path === '/api/v1/runs/{id}' ? { run_id: 'r1', status: 'completed', spec: {} } : base(path)))
+    get.mockImplementation(answering({ '/api/v1/runs/{id}': { run_id: 'r1', status: 'completed', spec: {} } }))
     store.attach()
     last().open()
     last().send(durable(1, 'run_started'))
@@ -292,13 +315,14 @@ describe('run event store', () => {
   it('reads nothing again when an ended run’s replay lands after its load', async () => {
     const { store, last, get } = setup()
     const chair = { turn_id: 't1', participant_id: 'p_chair', kind: 'moderate', status: 'accepted', model_served: null, finished_at: '2026-09-25T00:00:00Z' }
-    const replies: Record<string, unknown> = {
-      '/api/v1/runs/{id}': { run_id: 'r1', status: 'completed', spec: {} },
-      '/api/v1/runs/{id}/state': { as_of_seq: 2, stances: {}, cruxes: [], open_items: {} },
-      '/api/v1/runs/{id}/ledger': { items: [{ event_id: 'e1', seq: 1 }, { event_id: 'e2', seq: 2 }], next_cursor: null },
-      '/api/v1/runs/{id}/turns': { items: [chair], next_cursor: null },
-    }
-    get.mockImplementation((async (path: string) => replies[path]) as never)
+    get.mockImplementation(
+      answering({
+        '/api/v1/runs/{id}': { run_id: 'r1', status: 'completed', spec: {} },
+        '/api/v1/runs/{id}/state': { as_of_seq: 2, stances: {}, cruxes: [], open_items: {} },
+        '/api/v1/runs/{id}/ledger': { items: [{ event_id: 'e1', seq: 1 }, { event_id: 'e2', seq: 2 }], next_cursor: null },
+        '/api/v1/runs/{id}/turns': { items: [chair], next_cursor: null },
+      }),
+    )
     store.attach()
     last().open()
     last().send(durable(1, 'run_started'))
@@ -309,8 +333,7 @@ describe('run event store', () => {
     await vi.advanceTimersByTimeAsync(300)
 
     expect(seqs(store)).toEqual([1, 2, 3, 4, 5])
-    const reads = get.mock.calls.map((c) => c[0]).filter((p) => p !== '/api/v1/runs/{id}')
-    expect(reads.sort()).toEqual(['/api/v1/runs/{id}/ledger', '/api/v1/runs/{id}/state', '/api/v1/runs/{id}/turns'])
+    expect(get.mock.calls.map((c) => c[0])).toEqual([CONSOLE])
   })
 
   it('applies a live run’s held frames as soon as its record says it is live', async () => {
