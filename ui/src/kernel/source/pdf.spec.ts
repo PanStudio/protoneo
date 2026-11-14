@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const pdf = vi.hoisted(() => ({
-  tasks: [] as { args: Record<string, unknown>; destroy: () => Promise<void>; promise: Promise<unknown> }[],
+  tasks: [] as { args: Record<string, unknown>; destroy: () => Promise<void>; ended: () => Promise<void>; promise: Promise<unknown> }[],
   workers: [] as { destroy: () => void }[],
 }))
 
@@ -17,7 +17,10 @@ vi.mock('pdfjs-dist', () => ({
     }
   },
   getDocument: (args: Record<string, unknown>) => {
-    const task = { args, destroy: vi.fn(async () => undefined), promise: Promise.resolve({ args }) }
+    // Like pdf.js, a document's destroy goes through its loading task's.
+    const ended = vi.fn(async () => undefined)
+    const task = { args, destroy: ended, ended, promise: null as unknown as Promise<unknown> }
+    task.promise = Promise.resolve({ args, destroy: () => task.destroy() })
     pdf.tasks.push(task)
     return task
   },
@@ -25,6 +28,7 @@ vi.mock('pdfjs-dist', () => ({
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/worker.mjs' }))
 
 const URL_A = '/api/v1/sources/a/file'
+const URL_B = '/api/v1/sources/b/file'
 
 beforeEach(() => {
   vi.resetModules()
@@ -139,5 +143,40 @@ describe('expectPdf', () => {
     await openPdf(URL_A)
     expect(pdf.workers).toHaveLength(2)
     expect(pdf.tasks[0]!.args.worker).toBe(pdf.workers[1])
+  })
+})
+
+describe('closePdf', () => {
+  it('hands the paper a pane closed to the next pane that opens it, without a fetch, worker or parse', async () => {
+    const { warmPdf, openPdf, closePdf } = await import('./pdf')
+    warmPdf(URL_A)
+    const doc = await openPdf(URL_A)
+    closePdf(doc)
+    closePdf(doc)
+    warmPdf(URL_A)
+
+    expect(await openPdf(URL_A)).toBe(doc)
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(pdf.tasks).toHaveLength(1)
+    expect(pdf.workers).toHaveLength(1)
+    expect(pdf.tasks[0]!.ended).not.toHaveBeenCalled()
+  })
+
+  it('keeps only the last paper closed, and lets it go, worker and all, when no pane takes it', async () => {
+    vi.useFakeTimers()
+    const { openPdf, closePdf, KEEP_MS } = await import('./pdf')
+    const a = await openPdf(URL_A)
+    const b = await openPdf(URL_B)
+    closePdf(a)
+    closePdf(b)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(pdf.tasks[0]!.ended).toHaveBeenCalledOnce()
+    expect(pdf.workers[0]!.destroy).toHaveBeenCalledOnce()
+    expect(pdf.tasks[1]!.ended).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(KEEP_MS)
+    expect(pdf.workers[1]!.destroy).toHaveBeenCalledOnce()
+    expect(await openPdf(URL_B)).not.toBe(b)
+    expect(pdf.tasks).toHaveLength(3)
   })
 })

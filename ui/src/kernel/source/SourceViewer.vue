@@ -10,7 +10,7 @@ import AnchorRail from './AnchorRail.vue'
 import { marks, pageRects, spanBoxes } from './highlight'
 import LatexSource from './LatexSource.vue'
 import MarkdownSource from './MarkdownSource.vue'
-import { openPdf, pdfFailure, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
+import { closePdf, openPdf, pdfFailure, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
 import PdfPage from './PdfPage.vue'
 import { smooth } from './pdfScroll'
 import { revealInPane } from './reveal'
@@ -74,7 +74,7 @@ async function loadPdf(): Promise<void> {
 }
 
 async function open(sourceId: string): Promise<void> {
-  void doc?.destroy()
+  if (doc) closePdf(doc)
   doc = null
   pages.value = []
   store.value = useSourceStore(sourceId)
@@ -114,7 +114,7 @@ watch(
 defineExpose({ reveal })
 onBeforeUnmount(() => {
   observer?.disconnect()
-  void doc?.destroy()
+  if (doc) closePdf(doc)
 })
 </script>
 
