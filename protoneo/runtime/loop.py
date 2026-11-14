@@ -59,7 +59,7 @@ from protoneo.runtime.commit import (
 from protoneo.runtime.events import EventService
 from protoneo.runtime.memo import RunMemo, adjudicators
 from protoneo.runtime.tokens import TokenHub
-from protoneo.store import RunRow, Store
+from protoneo.store import RunRow, StepRow, Store, TurnRow
 from protoneo.tools.registry import ToolRegistry
 
 __all__ = [
@@ -70,6 +70,7 @@ __all__ = [
     "TurnRunner",
     "load_run_state",
     "spec_and_ledger",
+    "state_from_rows",
     "state_of_run",
     "require_run",
 ]
@@ -133,6 +134,17 @@ async def state_of_run(store: Store, run: RunRow, memo: RunMemo | None = None) -
     spec, ledger = await spec_and_ledger(store, run, memo)
     step_rows = await store.steps.list_for_run(run_id)
     turn_rows = await store.turns.list_for_run(run_id)
+    return state_from_rows(run, spec, ledger, step_rows, turn_rows)
+
+
+def state_from_rows(
+    run: RunRow,
+    spec: RunSpec,
+    ledger: LedgerState,
+    step_rows: Sequence[StepRow],
+    turn_rows: Sequence[TurnRow],
+) -> RunState:
+    """``state_of_run`` from the run's spec, ledger, step rows and turn rows already read."""
     steps = [
         StepSummary(
             step_index=s.step_index,
@@ -156,7 +168,7 @@ async def state_of_run(store: Store, run: RunRow, memo: RunMemo | None = None) -
         for t in turn_rows
     }
     return RunState(
-        run_id=run_id,
+        run_id=run.run_id,
         spec=spec,
         ledger=ledger,
         turns=turns,

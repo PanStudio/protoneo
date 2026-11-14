@@ -96,7 +96,17 @@ async def finished_run(api: httpx.AsyncClient, kit: Any, spec: dict[str, Any]) -
     return run_id
 
 
-async def test_generic_run_over_http_with_no_app(bare: httpx.AsyncClient, kit: Any) -> None:
+def _counting(reads: list[str], name: str, read: Any) -> Any:
+    async def counted(*args: Any, **kwargs: Any) -> Any:
+        reads.append(name)
+        return await read(*args, **kwargs)
+
+    return counted
+
+
+async def test_generic_run_over_http_with_no_app(
+    bare: httpx.AsyncClient, kit: Any, ctx: KernelContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
     sid = await ready_source(bare, kit)
     spans = (await bare.get(f"/api/v1/sources/{sid}/spans", params={"from": 0, "to": 2})).json()
     assert [s["seq"] for s in spans["items"]] == [0, 1, 2] and spans["next_cursor"] is None
@@ -125,8 +135,16 @@ async def test_generic_run_over_http_with_no_app(bare: httpx.AsyncClient, kit: A
         assert set(labels.values()) == seats - {viewer}
         assert all(label.startswith("Panelist ") for label in labels)
     assert (await bare.get(f"/api/v1/runs/{run_id}/labels")).json()["viewers"] == viewers
-    # The console is those five reads in one.
-    console = (await bare.get(f"/api/v1/runs/{run_id}/console")).json()
+    # The console is those five reads in one, reading the run, its steps and turns once.
+    reads: list[str] = []
+    with monkeypatch.context() as m:
+        for name, gateway, method in (
+            ("run", ctx.store.runs, "get"), ("steps", ctx.store.steps, "list_for_run"),
+            ("turns", ctx.store.turns, "list_for_run"),
+        ):  # fmt: skip
+            m.setattr(gateway, method, _counting(reads, name, getattr(gateway, method)))
+        console = (await bare.get(f"/api/v1/runs/{run_id}/console")).json()
+    assert sorted(reads) == ["run", "steps", "turns"]
     assert console["run"] == run and console["turns"]["items"] == turns
     assert console["ledger"] == (await bare.get(f"/api/v1/runs/{run_id}/ledger")).json()
     assert console["state"] == (await bare.get(f"/api/v1/runs/{run_id}/state")).json()
