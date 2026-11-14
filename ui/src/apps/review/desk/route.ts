@@ -49,7 +49,9 @@ export function routeLegs(stages: readonly Stage[], docTab: string, events: numb
     const lead = own.find((s) => s.state === state)
     // Partly walked with nothing at work: say how far, not that a machine is busy.
     const walked = own.filter((s) => s.state === 'done' || s.state === 'skipped').length
-    const word = state === 'queued' && walked ? `${walked} of ${own.length} done` : STAGE_WORDS[state]
+    // Written, with only the file left to take whenever you like: the work is ready, not a third done.
+    const ready = state === 'queued' && walked > 0 && own.every((s) => s.state === 'done' || s.state === 'skipped' || s.id === 'export')
+    const word = ready ? 'Ready' : state === 'queued' && walked ? `${walked} of ${own.length} done` : STAGE_WORDS[state]
     const detail = state === 'done' || state === 'queued' || state === 'skipped' ? word : (lead?.detail ?? word)
     const spoken = own.map((s) => `${s.label}, ${STAGE_WORDS[s.state].toLowerCase()}`).join('; ')
     return { id, label: LABEL[id]!, stages: own, state, detail, spoken }

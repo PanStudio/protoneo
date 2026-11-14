@@ -21,6 +21,11 @@ describe('routeLegs', () => {
     expect(legs[1]).toMatchObject({ state: 'queued', detail: '2 of 3 done' })
     expect(legs.at(-1)!.detail).toBe('The log')
   })
+
+  it('calls a written report with only its file left ready, not half done', () => {
+    const legs = routeLegs(stages({ export: ['queued', 'When you want it'] }), 'report', 0)
+    expect(legs[3]).toMatchObject({ id: 'report', state: 'queued', detail: 'Ready' })
+  })
 })
 
 describe('deskMove', () => {
