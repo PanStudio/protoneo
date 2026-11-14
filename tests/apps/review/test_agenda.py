@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 import pytest
@@ -15,7 +15,7 @@ from apps.review.jobs import LaunchRequest, launch
 from apps.review.manifest import ReviewApp
 from protoneo.api.factory import create_app
 from protoneo.core.scale import Scale
-from protoneo.core.spec import Criterion
+from protoneo.core.spec import Citation, Criterion
 from protoneo.ledger.reducer import reduce
 from protoneo.ledger.types import LedgerEvent
 from protoneo.llm.testing import ScriptedLLM
@@ -101,3 +101,22 @@ def test_default_pick_is_the_seat_lowest_across_its_own_criteria() -> None:
     built = build_agenda(reduce(events), criteria, ["p1", "p2", "p3"])
     picked = [i.speakers[0] for i in built if i.kind == "reject_case" and i.selected]
     assert picked == ["p2"]
+
+
+def test_an_untrusted_claim_names_what_failed_a_quote_or_a_number() -> None:
+    def claim(n: int, status: Literal["verified", "unverified"], numbers: list[str]) -> LedgerEvent:
+        return LedgerEvent(
+            run_id="r", seq=n, event_id=f"e{n}", local_id=f"l{n}", kind="claim", speaker="p1",
+            text="It runs 31.4x faster.", created_at=datetime(2026, 1, 1, tzinfo=UTC),
+            citations=[Citation(span_id="s:1", quote="it runs faster", status=status)],
+            verification="partially_verified" if status == "verified" else "unverified",
+            ext={"unsupported_numbers": numbers} if numbers else {},
+        )  # fmt: skip
+
+    events = [claim(1, "verified", ["31.4x"]), claim(2, "unverified", [])]
+    built = build_agenda(reduce(events), [], ["p1"])
+    number, quote = (next(i for i in built if i.event_ids == [e]) for e in ("e1", "e2"))
+    assert number.title.startswith("Number not in the quote: ")
+    assert number.detail.startswith("The claim states 31.4x, which its quoted words do not contain")
+    assert quote.title.startswith("Quote failed the check: ")
+    assert "does not match the paper" in quote.detail

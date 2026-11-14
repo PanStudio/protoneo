@@ -5,26 +5,40 @@
 import { computed } from 'vue'
 import { useRecord } from '../../../kernel/record/context'
 import PCite from '../../../kernel/record/PCite.vue'
+import { unsupportedNumbers, useSourceNoun } from '../../../kernel/record/verify'
 import type { Roster } from '../../../kernel/run/display'
 import PExchange, { type ExchangeState } from '../../../kernel/ui/PExchange.vue'
 import PScoreCell from '../../../kernel/ui/PScoreCell.vue'
-import type { AgendaItem, ContestedScores } from './model'
+import { agendaHeadline, type AgendaItem, type ContestedScores } from './model'
 
 const props = defineProps<{ item: AgendaItem; picked: boolean; people: Roster; scores: ContestedScores | null; disabled: boolean; settled?: boolean }>()
 const note = defineModel<string>('note', { default: '' })
 const emit = defineEmits<{ toggle: [on: boolean] }>()
 
 const record = useRecord()
+const noun = useSourceNoun()
 
-const KINDS: Record<string, string> = { contested: 'Split score', reject_case: 'Case for rejection', weakness: 'Weakness', unverified: 'Unchecked quote' }
+const KINDS: Record<string, string> = { contested: 'Split score', reject_case: 'Case for rejection', weakness: 'Weakness', unverified: `Quote not in the ${noun()}` }
 
 const ask = computed(() => props.people.ids.filter((id) => props.item.ask?.includes(id)))
 const raisedBy = computed(() => props.people.ids.filter((id) => props.item.speakers?.includes(id)))
 // Only a claim's author raises it; a contested criterion is every seat's.
 const showRaised = computed(() => props.item.kind !== 'contested' && raisedBy.value.length > 0)
 const who = computed(() => (showRaised.value ? raisedBy.value.map((id) => props.people.short(id)).join(', ') : 'The panel'))
-const showDetail = computed(() => !!props.item.detail && !props.item.title.includes(props.item.detail))
 const source = computed(() => record?.event(props.item.event_ids?.[0] ?? '') ?? null)
+// The API files a claim whose quotes all match but miss a number it states as a
+// failed quote; the record says which it is.
+const numbers = computed(() => {
+  const ev = source.value
+  const held = props.item.kind === 'unverified' && !!ev && ev.citations.every((c) => c.status === 'verified')
+  return held ? unsupportedNumbers(ev.ext) : []
+})
+const kind = computed(() => (numbers.value.length ? (numbers.value.length === 1 ? 'Number not in the quote' : 'Numbers not in the quotes') : (KINDS[props.item.kind] ?? 'Proposal')))
+const head = computed(() => {
+  const h = agendaHeadline(props.item, source.value?.text)
+  if (!numbers.value.length) return h
+  return { ...h, why: `The claim states ${numbers.value.join(', ')}, which its quoted words do not contain, so the synthesis excludes it unless another panelist supports it with a verified quote.` }
+})
 const verification = computed(() => source.value?.citations.find((c) => c.spanId === props.item.span_id)?.status ?? source.value?.verification ?? null)
 const spread = computed(() => {
   const n = props.scores?.spread
@@ -43,15 +57,16 @@ const citation = computed(() => {
 <template>
   <li :class="['row', { picked, settled }]">
     <PExchange
-      :kind="KINDS[item.kind] ?? 'Proposal'"
+      :kind="kind"
       :state="state"
       :who="who"
-      :title="item.title"
+      :title="head.title"
       :statuses="item.quote ? [verification] : null"
       :lines="0"
       dense
     >
-      <p v-if="showDetail" class="detail">{{ item.detail }}</p>
+      <p v-if="head.why" class="detail why">{{ head.why }}</p>
+      <p v-if="head.more" class="detail">{{ head.more }}</p>
 
       <div v-if="scores && scores.seats.length" class="scores">
         <ul aria-label="Scores on this criterion">
@@ -68,7 +83,7 @@ const citation = computed(() => {
       </p>
 
       <template #aside>
-        <span class="kind">{{ KINDS[item.kind] ?? item.kind }}</span>
+        <span class="kind">{{ kind }}</span>
       </template>
       <template v-if="item.quote" #quotes>
         <PCite class="cited" :quote="item.quote" :status="verification" :citation="citation" :lines="3" />
@@ -76,7 +91,7 @@ const citation = computed(() => {
       <template v-if="picked && !settled" #note>
         <label class="mine">
           <span class="pn-label"><span class="pn-sign pn-sign--ink" aria-hidden="true" /> In your words</span>
-          <input v-model="note" class="pn-input" type="text" :disabled="disabled" :aria-label="`Your own words for ${item.title}`" placeholder="Ask it your own way (optional)" title="Your words replace the default question to the panel" />
+          <input v-model="note" class="pn-input" type="text" :disabled="disabled" :aria-label="`Your own words for ${head.title}`" placeholder="Ask it your own way (optional)" title="Your words replace the default question to the panel" />
         </label>
       </template>
       <template v-if="!settled" #actions>
@@ -97,6 +112,7 @@ const citation = computed(() => {
 }
 
 .row :deep(.pn-x .title) {
+  max-width: 62ch;
   overflow-wrap: anywhere;
 }
 
@@ -117,6 +133,11 @@ const citation = computed(() => {
   font-size: var(--pn-text-sm);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+/* Why it is on the agenda is the system's note, set apart from the seat's words. */
+.why {
+  font-size: var(--pn-text-xs);
 }
 
 .scores {
