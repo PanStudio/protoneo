@@ -34,7 +34,7 @@ __all__ = [
     "check_compliance",
 ]
 
-CHECKS_VERSION = 4
+CHECKS_VERSION = 5
 """Bumped when a check is added or changes, so a stored result older than it is rerun."""
 
 WORDS_PER_PAGE = 800
@@ -373,9 +373,13 @@ def _consistency(meta: DocumentAnatomy) -> CheckResult:
     for span, m in found.orphans:
         note = f"abstract states {m.group(0)}, which appears nowhere else in the paper"
         findings.append(_finding(span, note, _locate(span, m.group(1))))
+    for mismatch in found.versions:
+        for span, m in zip(mismatch.spans, mismatch.matches, strict=True):
+            findings.append(_finding(span, mismatch.note, _locate(span, m.group(0))))
     detail = (
-        f"{found.count} number(s) stated differently in different places, to confirm "
-        "against the source" if found.count
-        else "no count stated with two values, and every abstract number recurs in the paper"
+        f"{found.count} number(s) or version(s) stated differently in different places, to "
+        "confirm against the source" if found.count
+        else "no count stated with two values, every abstract number recurs in the paper, "
+        "and no tool is named at two versions"
     )  # fmt: skip
     return _result("consistency", detail, findings, False, warn=bool(found.count))

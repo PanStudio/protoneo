@@ -216,7 +216,9 @@ def compliance_rules(compliance: dict[str, Any]) -> str:
             "The consistency check lists numbers the paper states differently in different "
             "places. Each is a lead: read both spans. When they report the same quantity with "
             "different values, raise a weakness that cites both; when they are different "
-            "quantities, ignore the lead."
+            "quantities, ignore the lead. A tool named at two versions is a lead too: when "
+            "a baseline ran an older release than the paper uses elsewhere, raise a weakness "
+            "that cites both and asks for the comparison at one release."
         )
     return "\n".join(lines)
 

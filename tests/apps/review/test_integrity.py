@@ -69,6 +69,26 @@ def test_an_abstract_number_absent_from_the_paper_is_a_lead() -> None:
     assert check.findings[0].quote and check.findings[0].span_id == spans[2].span_id
 
 
+def test_a_tool_named_at_two_versions_is_a_lead_and_sizes_units_and_series_are_not() -> None:
+    spans = _paper(
+        ("Allreduce of 1GB takes 1200ms, outperforming OpenMPI (v1.10).", ["V. Results"]),
+        ("Megatron-LM (8.3B) and GPT 8.3B are larger; PCIe 4.0 x16 caps it.", ["II. Background"]),
+        ("We moved from RHEL 9.7 to RHEL 9.8; idle times were 7.71, 7.27 s.", ["IV. Setup"]),
+        ("A PCIe 5.0 link carries 63 GB/s.", ["IV. Setup"]),
+    )  # fmt: skip
+    spans.append(_span(30, "We used OpenMPI 3.0, TF 1.8, and NCCL2 for all runs.",
+                       ["V. Results"], "caption"))  # fmt: skip
+    spans.append(_span(31, "| BFQ 5.3 | BFQ 5.9 |", ["V. Results"], "table"))
+    check = _check(spans, "consistency")
+    assert check.status == "warn"
+    assert [f.note for f in check.findings] == ["'OpenMPI' named at version 1.10 and 3.0"] * 2
+    assert [f.span_id for f in check.findings] == [spans[-6].span_id, spans[-2].span_id]
+    assert "OpenMPI (v1.10)" in (check.findings[0].quote or "")
+    rules = compliance_rules(check_compliance("p", None, [("src_x", spans)]).model_dump())
+    assert "'OpenMPI' named at version 1.10 and 3.0 (span src_x:00030)" in rules
+    assert "asks for the comparison at one release" in rules
+
+
 def test_the_panel_sees_consistency_leads_and_never_an_ai_writing_estimate() -> None:
     ack = "Claude assisted with drafting and editing; the authors reviewed all text."
     spans = _paper(
