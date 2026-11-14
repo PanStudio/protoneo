@@ -182,18 +182,18 @@ export function paperGroup(item: PaperRow): PaperGroup {
   return 'panel'
 }
 
-/** One line on where a paper stands, for a ledger row's glance: the panel's
- *  headline reading (or the stage, before there is one), a split worth seeing,
+/** One line on a paper for a ledger row's glance: what the Stage column does
+ *  not already say. The panel's headline reading with a split worth seeing,
  *  and when the paper last moved. */
 export function paperGlance(item: PaperRow, now: Date = new Date()): string {
   const d = headline(item)
-  let lead: string
-  if (item.stage === 'failed') lead = stoppedWords(item)
-  else if (d && d.value !== null && d.value !== undefined) {
+  const when = formatWhen(item.updated_at, now).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())
+  if (d && d.value !== null && d.value !== undefined) {
     // A venue's scale label runs on after a colon ("2. Weak reject: I have concerns..."); its name is enough here.
     const reading = quietCaps(d.label?.split(':')[0]?.trim() ?? '') || (typeof d.value === 'number' && d.scale_max !== null ? `${d.value} of ${d.scale_max}` : String(d.value))
-    lead = `Panel ${d.decided ? 'settled on' : 'leans'} ${reading} for ${d.title}${contested(d) ? `, seats ${spreadText(d)} apart` : ''}`
-  } else lead = stageSummary(item).split(' · ').pop()!
-  const when = formatWhen(item.updated_at, now).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())
-  return when ? `${lead} · moved ${when}` : lead
+    const lead = `Panel ${d.decided ? 'settled on' : 'leans'} ${reading} for ${d.title}${contested(d) ? `, seats ${spreadText(d)} apart` : ''}`
+    return when ? `${lead} · moved ${when}` : lead
+  }
+  if (when) return `Moved ${when}`
+  return item.stage === 'failed' ? 'The panel left no reading' : 'No reading from the panel yet'
 }
