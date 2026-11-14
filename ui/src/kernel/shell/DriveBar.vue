@@ -86,11 +86,24 @@ const poll = () => {
     poll()
   }, atWork.value.length ? 5000 : 30000)
 }
+// A tab out of sight skips its reads, so coming back reads at once instead of
+// showing what it last saw until the next beat. The store's own freshness
+// window keeps quick tab switches from asking again.
+function onVisible(): void {
+  if (document.visibilityState !== 'visible') return
+  load()
+  if (timer) clearTimeout(timer)
+  poll()
+}
 onMounted(() => {
   load(true)
   poll()
+  document.addEventListener('visibilitychange', onVisible)
 })
-onBeforeUnmount(() => timer && clearTimeout(timer))
+onBeforeUnmount(() => {
+  if (timer) clearTimeout(timer)
+  document.removeEventListener('visibilitychange', onVisible)
+})
 </script>
 
 <template>
