@@ -3,7 +3,8 @@
 // citation opens its span in that pane. On a phone the paper sits behind a
 // toggle and a citation opens it. The tally on top counts what is yours, one
 // mark per required answer; the form ends on its last checkpoint, the export.
-import { computed, ref, watch } from 'vue'
+// The keys judge it answer by answer, laying out the evidence of the one in hand.
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { provideRecord } from '../../../kernel/record/context'
 import type { LedgerCitation } from '../../../kernel/run/adapters'
@@ -16,13 +17,17 @@ import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PGate from '../../../kernel/ui/PGate.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import PSplit from '../../../kernel/ui/PSplit.vue'
-import PStatus from '../../../kernel/ui/PStatus.vue'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import type { Job } from '../api'
 import type { Answer, Worksheet } from './api'
+import { provideReview } from './context'
 import FormFilePrompt from './FormFilePrompt.vue'
+import { judgeBody, judgeSaid, type JudgeAct } from './judging'
+import { useJudgeKeys } from './useJudgeKeys'
 import { useWorksheet } from './useWorksheet'
+import WorksheetBar from './WorksheetBar.vue'
 import WorksheetField from './WorksheetField.vue'
+import { questionTitle } from './words'
 
 const props = defineProps<{ job: Job; run: RunStore }>()
 const emit = defineEmits<{ 'no-form': []; sheet: [sheet: Worksheet] }>()
@@ -39,21 +44,6 @@ const sourceId = computed(() => props.job.sourceIds[0] ?? '')
 const who = computed(() => roster(props.run.participants))
 const byId = computed(() => new Map(props.run.ledger.map((e) => [e.eventId, e])))
 const sheet = ws.sheet
-const STATUS: Record<string, [string, string]> = { draft: ['draft', 'Draft'], ready: ['completed', 'Ready to export'], exported: ['completed', 'Exported'] }
-const status = computed(() => STATUS[sheet.value?.status ?? 'draft'] ?? STATUS.draft!)
-const missingNames = computed(() => {
-  const s = sheet.value
-  const name = (id: string) => (s?.fields.find((f) => f.fieldId === id)?.question ?? id).replace(/\s*\(required\)\s*$/i, '')
-  return s ? s.missing.map((id) => ({ id, name: name(id) })) : []
-})
-const mine = computed(() => sheet.value?.fields.filter((f) => f.required && !sheet.value!.missing.includes(f.fieldId)).length ?? 0)
-const requiredCount = computed(() => sheet.value?.fields.filter((f) => f.required).length ?? 0)
-// One mark per required answer: ink when it is yours, hatched while it is the panel's draft.
-const marks = computed(() =>
-  (sheet.value?.fields ?? [])
-    .filter((f) => f.required)
-    .map((f) => ({ id: f.fieldId, by: !sheet.value!.missing.includes(f.fieldId) ? 'you' : f.origin === 'panel' && f.value ? 'panel' : 'none' })),
-)
 const gate = computed(() => {
   const s = sheet.value
   if (!s) return null
@@ -87,8 +77,50 @@ function setField(fieldId: string, body: { value?: Answer | null; confirmed?: bo
   void ws.setField(fieldId, body)
 }
 
-function jump(fieldId: string): void {
-  container.value?.querySelector(`[data-field="${fieldId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+function goTo(el: Element | null | undefined): void {
+  if (!(el instanceof HTMLElement)) return
+  el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' })
+  el.focus({ preventScroll: true })
+}
+const fieldEl = (fieldId: string) => container.value?.querySelector(`[data-field="${fieldId}"]`)
+const jump = (fieldId: string) => goTo(fieldEl(fieldId))
+provideReview({ sheet, rule: ws.rule, goTo: (id) => goTo(document.getElementById(id)) })
+
+// The judging keys act on the answer in hand, said once in the live line.
+const said = ref('')
+// Only a key lays an answer's evidence open: a click must not move the button under it.
+const opened = ref<string | null>(null)
+const editors = new Map<string, { edit(): Promise<void> }>()
+const fieldOf = (id: string) => sheet.value?.fields.find((f) => f.fieldId === id)
+const judge = useJudgeKeys(sheet, {
+  async move(id) {
+    // Fold the last answer's evidence and lay this one's out before aiming the scroll.
+    opened.value = id
+    await nextTick()
+    jump(id)
+  },
+  act(id: string, act: JudgeAct) {
+    const f = fieldOf(id)
+    const body = f && judgeBody(f, act)
+    if (!f || !body) return void (said.value = `Nothing to ${act === 'aside' ? 'set aside' : act} on this answer.`)
+    setField(id, body)
+    said.value = judgeSaid(f, act, questionTitle(f.question))
+  },
+  edit: (id) => void editors.get(id)?.edit(),
+  open(id) {
+    const c = fieldOf(id)?.citations.find((x) => x.spanId)
+    if (c) openCitation({ spanId: c.spanId, eventId: c.eventId, quote: c.quote, status: c.status }, fieldEl(id) as HTMLElement)
+    else said.value = 'This answer cites no passage.'
+  },
+  idle: () => (said.value = 'Press j to take the first answer.'),
+})
+// Clicking into an answer puts it in hand, so the keys and the mouse agree.
+function hold(event: Event): void {
+  const id = (event.target as HTMLElement).closest<HTMLElement>('[data-field]')?.dataset.field
+  if (!id) return
+  judge.current.value = id
+  if (opened.value !== id) opened.value = null
 }
 
 async function download(): Promise<void> {
@@ -113,28 +145,20 @@ void ws.load()
           <PSkeleton v-if="!sheet && !ws.error.value" :lines="10" />
           <PEmpty v-else-if="!sheet" title="Could not load the form" tone="bad" icon="alert">{{ ws.error.value }}</PEmpty>
           <template v-else>
-            <header class="bar">
-              <div class="tally">
-                <span class="count"><b class="pn-num">{{ mine }}</b> of {{ requiredCount }} answers are yours</span>
-                <PStatus :status="status[0]!" :label="status[1]" />
-                <span class="own-bar" aria-hidden="true"><i v-for="m in marks" :key="m.id" :class="m.by" /></span>
-              </div>
-              <PButton class="paper-toggle" size="sm" icon="document" @click="paperOpen = !paperOpen">{{ paperOpen ? 'Hide paper' : 'Show paper' }}</PButton>
-              <PButton variant="primary" icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export the form</PButton>
-              <p v-if="missingNames.length" class="missing" role="status">
-                <span class="pn-label">Not yet yours</span>
-                <a v-for="m in missingNames" :key="m.id" :href="`#ws-${m.id}-q`" class="jump" @click.prevent="jump(m.id)">{{ m.name }}</a>
-              </p>
-            </header>
+            <WorksheetBar :sheet="sheet" :saving="ws.saving.value" :paper-open="paperOpen" @paper="paperOpen = !paperOpen" @export="download" @jump="jump" />
+            <p class="pn-sr-only" role="status">{{ said }}</p>
             <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
             <FormFilePrompt v-if="!sheet.packetKey" :blocks="ws.blocks.value" @file="(text, submission) => ws.setForm(text, submission)" />
             <p v-if="!reportDone" class="pn-muted waiting">The text drafts arrive when the panel finishes and its report is written.</p>
-            <ol class="fields">
+            <ol class="fields" @focusin="hold" @pointerdown="hold">
               <WorksheetField
                 v-for="f in sheet.fields"
                 :key="f.fieldId"
+                :ref="(c) => (c ? editors.set(f.fieldId, c as unknown as { edit(): Promise<void> }) : editors.delete(f.fieldId))"
                 :field="f"
                 :active-span="focusSpan"
+                :current="judge.current.value === f.fieldId"
+                :open="opened === f.fieldId"
                 @set="setField"
                 @revise="(id, note) => ws.revise(id, note)"
               />
@@ -170,125 +194,6 @@ void ws.load()
   max-width: 860px;
   margin-inline: auto;
   padding: 0 var(--pn-space-6) var(--pn-space-7);
-}
-
-/* The tally stays in view: how much of the form is in your ink, drawn as ink. */
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-3);
-  margin-bottom: var(--pn-space-4);
-  padding-block: var(--pn-space-4) var(--pn-space-3);
-  background: var(--pn-bg);
-  border-bottom: 1px solid var(--pn-border);
-  font-size: var(--pn-text-sm);
-}
-
-.tally {
-  flex: 1;
-  min-width: 220px;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  gap: 8px var(--pn-space-3);
-}
-
-.count {
-  font-size: var(--pn-text-md);
-  color: var(--pn-text-muted);
-}
-
-.count b {
-  font-family: var(--pn-font-display);
-  font-size: var(--pn-text-xl);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  color: var(--pn-ink);
-  margin-right: 2px;
-}
-
-.own-bar {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 3px;
-  max-width: 420px;
-}
-
-.own-bar i {
-  flex: 1;
-  height: 8px;
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1px var(--pn-border-strong);
-  transition: background-color var(--pn-dur-3) var(--pn-ease);
-}
-
-.own-bar i.you {
-  background: var(--pn-ink);
-  box-shadow: none;
-}
-
-.own-bar i.panel {
-  background: var(--pn-hatch-fine);
-  box-shadow: inset 0 0 0 1px var(--pn-graphite);
-}
-
-.missing {
-  display: flex;
-  flex-basis: 100%;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  /* One row that scrolls sideways: ten open questions must not pin four rows of chips. */
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  padding-right: 32px;
-  color: var(--pn-text-muted);
-  font-size: 13px;
-}
-
-.missing .pn-label {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  flex: none;
-  padding-right: 10px;
-  background: var(--pn-bg);
-}
-
-.jump {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 9px 2px 7px;
-  white-space: nowrap;
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-pill);
-  background: var(--pn-surface);
-  color: var(--pn-text-muted);
-}
-
-.jump::before {
-  content: '';
-  width: 4px;
-  height: 11px;
-  background: var(--pn-hatch-fine);
-}
-
-.jump:hover {
-  border-color: var(--pn-border-strong);
-  color: var(--pn-text);
-  text-decoration: none;
-}
-
-.paper-toggle {
-  display: none;
 }
 
 .waiting,
@@ -343,10 +248,6 @@ void ws.load()
     flex: none;
   }
 
-  .paper-toggle {
-    display: inline-flex;
-  }
-
   .source:not(.open) {
     display: none;
   }
@@ -365,18 +266,6 @@ void ws.load()
 
   .doc {
     padding-inline: var(--pn-space-4);
-  }
-}
-
-/* A phone: the tally takes its own line, and the bar scrolls away so the ten
-   "not yet yours" links do not hold a third of the screen. */
-@media (max-width: 600px) {
-  .bar {
-    position: static;
-  }
-
-  .tally {
-    flex-basis: 100%;
   }
 }
 </style>

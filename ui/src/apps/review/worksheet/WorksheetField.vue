@@ -3,7 +3,7 @@
 // the answer. A rating is a scale you set yourself, with the panel's median as
 // a pencil tick; a text answer starts as the panel's draft and is yours in ink
 // once you accept or edit it. The margin says at a glance whose it is.
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PVerdict, { type VerdictValue } from '../../../kernel/ui/PVerdict.vue'
@@ -11,7 +11,8 @@ import type { Answer, WorksheetField } from './api'
 import TextAnswer from './TextAnswer.vue'
 import { questionHint, questionTitle, scaleOptions } from './words'
 
-const props = defineProps<{ field: WorksheetField; activeSpan: string | null }>()
+// `current`: the answer in hand, where the judging keys act; `open` lays its evidence out.
+const props = defineProps<{ field: WorksheetField; activeSpan: string | null; current?: boolean; open?: boolean }>()
 const emit = defineEmits<{
   set: [fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }]
   revise: [fieldId: string, note: string]
@@ -42,6 +43,18 @@ function choose(v: VerdictValue): void {
   if (o) emit('set', props.field.fieldId, { value: o.option })
 }
 
+const root = ref<HTMLElement | null>(null)
+const text = ref<InstanceType<typeof TextAnswer> | null>(null)
+
+// The edit key: a text answer opens for editing; a rating or a check takes focus.
+async function edit(): Promise<void> {
+  if (text.value) return text.value.edit()
+  await nextTick()
+  const el = root.value
+  ;(el?.querySelector<HTMLElement>('input:checked') ?? el?.querySelector<HTMLElement>('input'))?.focus()
+}
+defineExpose({ edit })
+
 // Whose the answer is as it stands: yours, still the panel's, or nobody's yet.
 const stand = computed(() => {
   const f = props.field
@@ -53,7 +66,7 @@ const stand = computed(() => {
 </script>
 
 <template>
-  <li :class="['field', `by-${stand.by}`, { private: committeeOnly }]" :aria-labelledby="`${inputId}-q`" :data-field="field.fieldId">
+  <li ref="root" :class="['field', `by-${stand.by}`, { private: committeeOnly, cur: current }]" :aria-labelledby="`${inputId}-q`" :aria-current="current ? 'true' : undefined" :data-field="field.fieldId" tabindex="-1">
     <header class="head">
       <h3 :id="`${inputId}-q`">{{ title }}</h3>
       <p class="meta">
@@ -90,7 +103,7 @@ const stand = computed(() => {
       <span>{{ field.value === true ? 'Confirmed by you' : 'Confirm' }}</span>
     </label>
 
-    <TextAnswer v-else :field="field" :active-span="activeSpan" :input-id="inputId" @set="(id, body) => emit('set', id, body)" @revise="(id, note) => emit('revise', id, note)" />
+    <TextAnswer v-else ref="text" :field="field" :active-span="activeSpan" :input-id="inputId" :open="open" @set="(id, body) => emit('set', id, body)" @revise="(id, note) => emit('revise', id, note)" />
   </li>
 </template>
 
@@ -104,7 +117,7 @@ const stand = computed(() => {
   gap: var(--pn-space-3);
   padding: var(--pn-space-5) 0 var(--pn-space-6) 4.5rem;
   border-top: 1px solid var(--pn-border);
-  scroll-margin-top: 11rem;
+  scroll-margin-top: 11.75rem;
   counter-increment: field;
 }
 
@@ -120,6 +133,21 @@ const stand = computed(() => {
 
 .field.by-you::before {
   color: var(--pn-ink);
+}
+
+.field:focus {
+  outline: none;
+}
+
+/* The answer in hand: a nib in the margin points at it. */
+.field.cur::before {
+  color: var(--pn-ink);
+  text-decoration: underline 2px var(--pn-ink);
+  text-underline-offset: 6px;
+}
+
+.field.cur {
+  background: linear-gradient(to right, color-mix(in oklch, var(--pn-ink-soft) 70%, transparent), transparent 4.5rem);
 }
 
 /* The margin rule: ink when the answer is yours, hatched while it is a draft. */
@@ -337,6 +365,13 @@ h3 {
     left: 2.25rem;
     width: 2rem;
     height: 3px;
+  }
+}
+
+/* A phone: the tally scrolls away with the form, so an answer lands at the top. */
+@media (max-width: 600px) {
+  .field {
+    scroll-margin-top: var(--pn-space-2);
   }
 }
 </style>

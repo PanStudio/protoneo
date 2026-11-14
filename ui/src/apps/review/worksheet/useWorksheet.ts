@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import { useKernelServices } from '../../../kernel/services'
 import { saveFile } from './saveFile'
-import { toWorksheet, type Answer, type FormBlock, type Worksheet } from './api'
+import { toVerifyItem, toWorksheet, type Answer, type FormBlock, type Side, type VerifyItem, type Worksheet } from './api'
 
 const REVISE_POLL_MS = 3000
 
@@ -88,9 +88,54 @@ export function useWorksheet(jobId: string) {
     }
   }
 
+  /** Settle an open crux; a side on a split score may set its rating in the same write. */
+  async function rule(cruxId: string, body: { side: Side | null; note?: string; value?: Answer | null }): Promise<boolean> {
+    try {
+      show(await api.put(`${base}/rulings/{crux_id}`, { path: { ...path, crux_id: cruxId }, body: { note: '', ...body } }))
+      return true
+    } catch (cause) {
+      fail(cause)
+      return false
+    }
+  }
+
+  const verifyItems = shallowRef<VerifyItem[] | null>(null)
+  const verifyError = ref<string | null>(null)
+
+  async function loadVerify(): Promise<void> {
+    try {
+      verifyItems.value = ((await api.get(`${base}/verify`, { path })) as unknown[]).map(toVerifyItem)
+      verifyError.value = null
+    } catch (cause) {
+      if (!(cause instanceof ApiError)) throw cause
+      verifyError.value = cause.detail ?? cause.message
+    }
+  }
+
+  async function check(itemId: string, done: boolean): Promise<void> {
+    try {
+      show(await api.put(`${base}/checks/{item_id}`, { path: { ...path, item_id: itemId }, body: { done } }))
+    } catch (cause) {
+      fail(cause)
+    }
+  }
+
+  async function approve(): Promise<boolean> {
+    saving.value = true
+    try {
+      show(await api.post(`${base}/approve`, { path }))
+      return true
+    } catch (cause) {
+      fail(cause)
+      return false
+    } finally {
+      saving.value = false
+    }
+  }
+
   onBeforeUnmount(() => {
     if (timer) clearTimeout(timer)
   })
 
-  return { sheet, error, noForm, saving, blocks, revising, load, setField, revise, setForm, exportForm }
+  return { sheet, error, noForm, saving, blocks, revising, verifyItems, verifyError, load, setField, revise, setForm, exportForm, rule, loadVerify, check, approve }
 }
