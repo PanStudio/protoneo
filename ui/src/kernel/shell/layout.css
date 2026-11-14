@@ -114,7 +114,7 @@
     outline-offset: calc(-1 * var(--pn-focus-ring-width));
   }
 
-  .pn-open-row :is(button, .pn-btn, a:not(.pn-cover), input, select, [role='button']) {
+  .pn-open-row :is(button, .pn-btn, a:not(.pn-cover), input, select, summary, [role='button']) {
     position: relative;
     z-index: 1;
   }
