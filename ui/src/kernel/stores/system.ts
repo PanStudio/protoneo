@@ -105,16 +105,29 @@ export const useSystemStore = defineStore('system', () => {
     return read(true)
   }
 
+  /** Health and sign-ins: the shell's readiness read (shared while in flight), or, to
+   * ask the CLIs again, each on its own so the gateway's time is not the probe's. */
+  async function healthAndSignIns(fresh: boolean) {
+    if (!fresh) {
+      const [r, ms] = await timed(() => api.get('/api/v1/readiness'))
+      return { h: r.health, p: r.providers, hMs: ms, pMs: ms }
+    }
+    const [[h, hMs], [p, pMs]] = await Promise.all([
+      timed(() => api.get('/api/v1/health')),
+      timed(() => api.get('/api/v1/providers', { query: { fresh } })),
+    ])
+    return { h, p, hMs, pMs }
+  }
+
   function read(fresh: boolean): Promise<void> {
     if (loadPromise) return loadPromise
     status.value = 'loading'
     error.value = null
     loadPromise = (async () => {
       try {
-        const [[h, hMs], [m, mMs], [p, pMs]] = await Promise.all([
-          timed(() => api.get('/api/v1/health')),
+        const [{ h, p, hMs, pMs }, [m, mMs]] = await Promise.all([
+          healthAndSignIns(fresh),
           timed(() => api.get('/api/v1/models')),
-          timed(() => api.get('/api/v1/providers', { query: { fresh } })),
         ])
         health.value = toHealth(h)
         const models = toModels(m)

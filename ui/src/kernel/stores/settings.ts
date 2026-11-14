@@ -42,9 +42,10 @@ export const useSettingsStore = defineStore('settings', () => {
     status.value = 'loading'
     error.value = null
     try {
-      const [settings, lu] = await Promise.all([api.get('/api/v1/settings'), api.get('/api/v1/lineups')])
+      // The lineups as /lineups lists them, from the readiness read the shell makes too.
+      const [settings, ready] = await Promise.all([api.get('/api/v1/settings'), api.get('/api/v1/readiness')])
       raw.value = settings as Json
-      lineups.value = lu.items
+      lineups.value = ready.lineups.items
       status.value = 'ready'
     } catch (cause) {
       if (!(cause instanceof ApiError)) throw cause
