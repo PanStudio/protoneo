@@ -28,10 +28,12 @@ _QUOTED = re.compile(
     r"\s+(?:means|is defined as|refers to)\s+(?P<meaning>[^;]+)"
 )
 _FORMULA = re.compile(rf"^(?:\[Equation\]\s*)?(?P<term>{_SYMBOL})\s*=\s*(?P<meaning>.+)")
-_ACRONYM = re.compile(r"\((?P<short>[A-Z][A-Z0-9-]{1,11})\)")
+# "(RDMA)", "(LLMs)", "(ModSim)": a capital first and at least two capitals in all.
+_ACRONYM = re.compile(r"\((?P<short>[A-Z][A-Za-z0-9-]{1,11})\)")
 _WORDS = re.compile(r"\S+")
 _PARTS = re.compile(r"[^\W_]+")
 _KINDS = frozenset({"paragraph", "list"})
+_SHORT_KINDS = _KINDS | {"heading", "caption"}
 
 
 def _entry(span: Span, match: re.Match[str], start: int, end: int, kind: str) -> DefinitionAid:
@@ -71,10 +73,19 @@ def _initials(text: str, short: str) -> int | None:
     return parts[0].start()
 
 
+def _expands(meaning: str, short: str) -> bool:
+    """Two words, hyphenated or not, or one word clearly longer than "bandwidth (BW)"."""
+    if len(_PARTS.findall(meaning)) >= 2:
+        return True
+    return len(meaning) >= len(short) + 3 and meaning.casefold() != short.casefold()
+
+
 def _abbreviations(span: Span) -> list[DefinitionAid]:
     found = []
     for match in _ACRONYM.finditer(span.text):
         short = match.group("short")
+        if sum(c.isupper() for c in short) < 2:
+            continue
         before = span.text[: match.start()].rstrip()
         words = list(_WORDS.finditer(before))
         if not words:
@@ -94,7 +105,7 @@ def _abbreviations(span: Span) -> list[DefinitionAid]:
             while start > 0 and before[start - 1].isalnum():
                 start -= 1
         meaning = before[start:]
-        if len(meaning.split()) < 2 or any(c in meaning for c in ".!?;:()"):
+        if any(c in meaning for c in ".!?;:()") or not _expands(meaning, short):
             continue
         found.append(
             DefinitionAid(
@@ -117,18 +128,18 @@ def definitions(spans: Sequence[Span]) -> tuple[list[DefinitionAid], list[Defini
             formula = _FORMULA.match(span.text)
             if formula:
                 notation.append(_entry(span, formula, 0, len(span.text), "notation"))
-        if span.kind not in _KINDS:
-            continue
-        for start, end in sentences(span.text):
-            text = span.text[start:end]
-            for pattern in (_NOTATION, _DENOTES, _DEFINE, _QUOTED):
-                for match in pattern.finditer(text):
-                    if match.group("meaning").lstrip().lower().startswith("not "):
-                        continue
-                    target = notation if pattern in (_NOTATION, _DENOTES) else glossary
-                    kind = "notation" if target is notation else "definition"
-                    target.append(_entry(span, match, start, end, kind))
-        glossary.extend(_abbreviations(span))
+        if span.kind in _KINDS:
+            for start, end in sentences(span.text):
+                text = span.text[start:end]
+                for pattern in (_NOTATION, _DENOTES, _DEFINE, _QUOTED):
+                    for match in pattern.finditer(text):
+                        if match.group("meaning").lstrip().lower().startswith("not "):
+                            continue
+                        target = notation if pattern in (_NOTATION, _DENOTES) else glossary
+                        kind = "notation" if target is notation else "definition"
+                        target.append(_entry(span, match, start, end, kind))
+        if span.kind in _SHORT_KINDS:
+            glossary.extend(_abbreviations(span))
     return _unique(notation), _unique(glossary)
 
 

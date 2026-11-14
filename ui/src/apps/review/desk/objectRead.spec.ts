@@ -83,6 +83,78 @@ describe('readObject', () => {
     expect(one.summary).toBe('The text reads 1 number off it; its description does not show it.')
   })
 
+  it('takes a cell held to more places as the number rounded, and never flags a bound', () => {
+    const t = '| Mode | p50 | p99 |\n|---|---|---|\n| BASE | 22.404 | 27.916 |\n| INVESTIGATION | 23.915 | 28.251 |'
+    const m = 'The window stayed below 29 ms at p99 in both modes, about 24 ms at p50, and 28.3 ms at worst (Table II). It never exceeded 31.5 ms (Table II).'
+    const r = readObject(object({ number: 'II', label: 'Table II', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(nums(r).map((n) => [n.value, n.check, n.cells.map((c) => c.where)])).toEqual([
+      ['24', 'in', ['INVESTIGATION · p50']],
+      ['28.3', 'in', ['INVESTIGATION · p99']],
+    ])
+    expect(r.absent).toEqual([])
+  })
+
+  it('reads a row’s own name, and the end of a number at a comma', () => {
+    const t = '| Cadence | Mode | Detected/30 |\n|---|---|---|\n| 500 ms | BASE | 30 |\n| 1 s | BASE | 28 |\n| 5 s | BASE | 62 |'
+    const m = 'At 500 ms, the detector caught all 30 events; fixed 5 s detected 62, missing 41 (Table III).'
+    const r = readObject(object({ number: 'III', label: 'Table III', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(nums(r).map((n) => [n.text, n.check])).toEqual([['500', 'in'], ['30', 'in'], ['62', 'in'], ['41', 'absent']])
+  })
+
+  it('does not flag what a sentence pointing to other tables too may be giving from them', () => {
+    const t = '| Gap | Broker | TP |\n|---|---|---|\n| 45 s | BrokerA | 6,923 |\n| 15 s | BrokerA | 6,987 |\n| 15 s | BrokerB | 1,720 |'
+    const m = "This trial is excluded for the 15-second-gap condition (Table V reflects n = 19 of the 20 trials, and Table VI's cell reflects n = 17); it is retained in Table II at 6 , 987 msg/s."
+    const r = readObject(object({ number: 'II', label: 'Table II', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(nums(r).map((n) => [n.value, n.check])).toEqual([['15', 'in'], ['6987', 'in']])
+  })
+
+  it('works out a percentage from a cell’s spread, or from two numbers the sentence gives', () => {
+    const t = '| Conc. | TP producer |\n|---|---|\n| 1 | 24 , 846 ± 6 , 783 |\n| 5 | 29 , 549 ± 662 |\n| 50 | 28 , 836 ± 1 , 852 |'
+    const m = 'The outlier in Table III is concurrency 1, whose coefficient of variation was 27.3% against 2.2 -6.4% at all other levels.'
+    const r = readObject(object({ number: 'III', label: 'Table III', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(nums(r).map((n) => [n.value, n.check, n.from])).toEqual([
+      ['27.3', 'worked', '6,783 ÷ 24,846'],
+      ['2.2', 'worked', '662 ÷ 29,549'],
+      ['6.4', 'worked', '1,852 ÷ 28,836'],
+    ])
+    const t3 = '| Workload | Mean | Min thr |\n|---|---|---|\n| B one-shot | 1054 | 492.65 |\n| D ramp-up | 1012 | 785.32 |'
+    const fall = 'During the spikes throughput falls by up to 53% (to 492.65 from a mean of 1054 queries/s; Table III).'
+    const r3 = readObject(object({ number: 'III', label: 'Table III', mentions: ['m'] }), spans(span('t', t3), span('m', fall)))
+    expect(r3.worked).toMatchObject([{ value: '53', from: '(1054 − 492.65) ÷ 1054' }])
+    expect(r3.absent).toEqual([])
+  })
+
+  it('works out a total of a row under one head, and leaves a share it cannot place unflagged', () => {
+    const t = [
+      '| Condition | Policy | Detected/18 | Detected/18 | Detected/18 | Detected/18 | Agent CPU ms/s |',
+      '|---|---|---|---|---|---|---|',
+      '| In-job | Fixed 5 s | 8 | 18 | 18 | 18 | 17.3 [17.0, 17.5] |',
+      '| In-job | Fixed 500 ms | 18 | 18 | 18 | 18 | 62.6 [59.2, 63.9] |',
+      '| In-job | Adaptive | 18 | 18 | 18 | 18 | 39.2 [38.2, 39.8] |',
+    ].join('\n')
+    const m = 'Adaptation detected all 72 while they ran, as did fixed 500 ms sampling, at 62% of its agent CPU; fixed 5 s detected 62, missing 10 (Table VIII).'
+    const r = readObject(object({ number: 'VIII', label: 'Table VIII', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(r.worked.map((n) => [n.value, n.from])).toEqual([
+      ['72', '18 + 18 + 18 + 18'],
+      ['62', '8 + 18 + 18 + 18'],
+      ['10', '72 − 62'],
+    ])
+    expect(r.absent).toEqual([])
+  })
+
+  it('leaves a set of numbers no cell holds, said beside ones the table holds, as another measure', () => {
+    const t = '| Wkld. | Sched. | Mean/Peak |\n|---|---|---|\n| Opt.-E | none | 5.4/6.7 |\n| Opt.-E | BFQ | 6.4/12.5 |\n| NAND-E | none | 6.5/10.1 |'
+    const m =
+      'Search latency rises to 12.5 ms/6.4 ms from 6.7 ms/5.4 ms with none, due to higher I/O latency (7.5 ms/1.7 ms vs. 1.9 ms/0.8 ms; Table IV).'
+    const r = readObject(object({ number: 'IV', label: 'Table IV', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(r.quoted.map((n) => n.value)).toEqual(['12.5', '6.4', '6.7', '5.4'])
+    expect(r.absent).toEqual([])
+    // One number off among numbers the table holds is still flagged.
+    const typo = 'Search latency rises to 12.6 ms/6.4 ms (Table IV).'
+    const r2 = readObject(object({ number: 'IV', label: 'Table IV', mentions: ['m'] }), spans(span('t', t), span('m', typo)))
+    expect(r2.absent.map((n) => n.value)).toEqual(['12.6'])
+  })
+
   it('says plainly when nothing points to it', () => {
     expect(readObject(object({ kind: 'figure', label: 'Fig. 3' }), spans()).summary).toBe('No passage of the text points to it.')
   })

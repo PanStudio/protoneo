@@ -151,6 +151,31 @@ def test_quotes_match_extracted_number_and_subscript_spacing() -> None:
     assert verify_quote("4.2×", span) == "unverified"
 
 
+def test_a_decimal_range_reads_as_the_parse_that_lost_its_dash_prints_it() -> None:
+    span = _span(0, "BFQ pays for it twice: deprioritization lengthens merges 2.44.7 × in all.")
+    assert verify_quote("deprioritization lengthens merges 2.4-4.7 × in all", span) == "verified"
+    assert verify_quote("deprioritization lengthens merges 2.4–4.8 × in all", span) == "unverified"
+
+
+def test_running_text_reads_on_past_a_figure_set_into_it() -> None:
+    texts = [
+        ("paragraph", "Agents debate in three roles, a proposer advancing a position, a reviewer"),
+        ("figure", "[Figure description] A flowchart of the discovery loop."),
+        ("caption", "Fig. 3. Multi-agent orchestration."),
+        ("paragraph", "attempting to falsify it, and a referee ruling, with scientists posting."),
+    ]
+    spans = [
+        Span(source_id="src", span_id=f"src-{i}", seq=i, kind=kind, text=text)
+        for i, (kind, text) in enumerate(texts)
+    ]
+    lookup = SpanLookup(spans)
+    quote = "a proposer advancing a position, a reviewer attempting to falsify it, and a referee"
+    assert verify_quote(quote, spans[0], lookup.neighbors(spans[0])) == "verified"
+    assert verify_quote(quote, spans[3], lookup.neighbors(spans[3])) == "verified"
+    # A figure's neighbours are what sits beside it.
+    assert lookup.neighbors(spans[1]) == (spans[0], spans[2])
+
+
 def test_verify_citations_statuses() -> None:
     citations = [
         Citation(span_id="s:1", quote="71% of writes are not aligned"),
