@@ -5,6 +5,7 @@
 import { ref } from 'vue'
 import PButton from '../ui/PButton.vue'
 import DesignDirections from './DesignDirections.vue'
+import DesignStates from './DesignStates.vue'
 import PConfidence from '../ui/PConfidence.vue'
 import PDecision from '../ui/PDecision.vue'
 import PExchange, { type ExchangeState } from '../ui/PExchange.vue'
@@ -74,6 +75,7 @@ const scale = [
     <template #lede>Paper is the input, pencil is the machine, ink is you. Each part below is shown in the states it can take.</template>
     <div class="gallery">
       <DesignDirections />
+      <DesignStates />
 
       <section class="band">
         <h2 class="pn-eyebrow">Signs and materials</h2>
