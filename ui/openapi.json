@@ -6841,6 +6841,14 @@
             "title": "Counts",
             "type": "object"
           },
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
           "program": {
             "$ref": "#/components/schemas/ProgramRef"
           }

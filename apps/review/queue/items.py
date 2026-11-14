@@ -121,6 +121,8 @@ class QueueView(BaseModel):
 class QueueProgram(BaseModel):
     program: ProgramRef
     counts: dict[str, int]
+    items: list[QueueItem] = []
+    """The program's rows, as its queue view lists them."""
 
 
 class QueueOverview(BaseModel):
@@ -437,10 +439,11 @@ async def queue_view(ctx: KernelContext, worker: ReportWorker, program_id: str) 
 
 
 async def queue_overview(ctx: KernelContext, worker: ReportWorker) -> QueueOverview:
-    """Every program with packets, and the rows across them that need the human."""
+    """Every program with packets and its rows, and the rows across them that need the human."""
     programs, waiting = [], []
     for program_id in await PacketStore(ctx).program_ids():
         items = await _program_items(ctx, worker, program_id)
-        programs.append(QueueProgram(program=await _ref(ctx, program_id), counts=_counts(items)))
+        ref = await _ref(ctx, program_id)
+        programs.append(QueueProgram(program=ref, counts=_counts(items), items=items))
         waiting += [i for i in items if i.needs_you]
     return QueueOverview(programs=programs, needs_you=waiting)

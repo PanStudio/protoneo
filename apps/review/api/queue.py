@@ -5,7 +5,7 @@
     GET  /programs/{id}/queue           one row per paper with its stage and next action
     POST /programs/{id}/queue/start     queue panels for ready papers; they run one at a time
     POST /programs/{id}/queue/retry     redo what failed for one paper
-    GET  /queue/overview                programs with packets and the rows needing the human
+    GET  /queue/overview                programs with packets, their rows, the rows needing you
     GET  /queue/details?job_id=...      run, stances and worksheet standing of many jobs
 """
 

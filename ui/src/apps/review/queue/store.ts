@@ -15,10 +15,6 @@ export const useQueueStore = defineStore('app-review-queue', () => {
   let cachedOverview: { at: number; value: QueueOverview } | null = null
   const detailCache = new Map<string, PaperDetails>()
 
-  async function view(programId: string): Promise<QueueView> {
-    return api.get(`${R}/programs/{program_id}/queue`, { path: { program_id: programId } })
-  }
-
   let overviewInFlight: Promise<QueueOverview> | null = null
 
   /** The nav badge, the waiting list and Papers ask at once; they share one read. */
@@ -53,8 +49,7 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     const at = Date.now()
     const read = (async () => {
       const [next, records] = await Promise.all([overview(), jobs()])
-      const views = await Promise.all(next.programs.map((p) => view(p.program.program_id)))
-      const value = mergePapers(views.flatMap((v) => v.items), records)
+      const value = mergePapers(next.programs.flatMap((p) => p.items), records)
       cachedPapers = { at, value }
       return value
     })()
@@ -118,5 +113,5 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     return { details, errors: body.errors }
   }
 
-  return { view, overview, papers, scan, upload, start, retry, jobs, detailsMany }
+  return { overview, papers, scan, upload, start, retry, jobs, detailsMany }
 })

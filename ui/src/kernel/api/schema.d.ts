@@ -4682,6 +4682,11 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["QueueItem"][];
             program: components["schemas"]["ProgramRef"];
         };
         /** QueueView */
