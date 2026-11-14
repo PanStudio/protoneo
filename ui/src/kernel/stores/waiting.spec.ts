@@ -119,7 +119,7 @@ describe('useWaitingStore', () => {
         navLabel: 'Review',
         icon: 'document',
         routes: [{ path: '/review', component: Empty }],
-        waiting: async () => [],
+        waiting: async () => async () => [],
         working: async () => {
           if (fail) throw new Error('down')
           return [{ id: 'report:s1', title: 'Writing the report on A source', to: '/review/jobs/j1' }]
