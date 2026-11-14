@@ -12,7 +12,7 @@ import { pageRects, spanBoxes, type Mark, type SpanBox } from './highlight'
 import type { PassageSelection, SpanMark } from './layers'
 import { headingAt, headingTrack, spansInView } from './navigator'
 import { pageAt, pageTops, pageWindow, type PageSize } from './pageLayout'
-import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
+import { closePdf, openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
 import PdfPage from './PdfPage.vue'
 import GutterMarks from './GutterMarks.vue'
 import { smooth, usePdfScroll, useZoomPlace } from './pdfScroll'
@@ -141,7 +141,7 @@ function size(page: PDFPageProxy): PageSize {
 // until their own sizes arrive, which for nearly every paper are the same.
 async function open(url: string): Promise<void> {
   failure.value = null
-  void doc?.destroy()
+  if (doc) closePdf(doc)
   sizes.value = []
   proxies.value = new Map()
   painted = false
@@ -246,7 +246,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   resize?.disconnect()
   cancelAnimationFrame(frame)
-  void doc?.destroy()
+  if (doc) closePdf(doc)
   doc = null
 })
 </script>

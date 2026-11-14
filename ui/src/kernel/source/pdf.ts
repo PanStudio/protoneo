@@ -9,6 +9,9 @@
 // A page that expects a paper before any row has come back (a job opening on
 // its paper) loads pdf.js and boots a spare worker even earlier, so the bytes
 // find a worker ready instead of waiting ~50 ms for one to compile.
+// Panes hand their document back through closePdf, and the last one stays
+// parsed a while: a reviewer stepping back to the paper they just left (job,
+// queue, the job again) sees it drawn without another fetch, worker and parse.
 import type { PDFDocumentProxy, PDFWorker } from 'pdfjs-dist'
 
 export type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
@@ -16,12 +19,14 @@ export type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 type PdfJs = typeof import('pdfjs-dist')
 type Task = ReturnType<PdfJs['getDocument']>
 
-/** How long a warmed document waits for a pane before it is let go. */
+/** How long a warmed or closed document waits for a pane before it is let go. */
 export const KEEP_MS = 30_000
 
 let lib: Promise<PdfJs> | null = null
 let warm: { url: string; task: Promise<Task>; timer: ReturnType<typeof setTimeout> } | null = null
 let spare: { worker: PDFWorker; timer: ReturnType<typeof setTimeout> } | null = null
+let kept: { url: string; doc: PDFDocumentProxy; timer: ReturnType<typeof setTimeout> } | null = null
+const urls = new WeakMap<PDFDocumentProxy, string>()
 
 function pdfjs(): Promise<PdfJs> {
   lib ??= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(
@@ -92,21 +97,52 @@ function letGo(): void {
 }
 
 export function warmPdf(url: string): void {
-  if (warm?.url === url || typeof Worker === 'undefined') return
+  if (warm?.url === url || kept?.url === url || typeof Worker === 'undefined') return
   letGo()
   const task = early(url)
   task.catch(() => undefined)
   warm = { url, task, timer: setTimeout(letGo, KEEP_MS) }
 }
 
-/** Opens a PDF, adopting the warmed document when it is this file; the caller then owns it. */
+/** Opens a PDF, adopting the kept or warmed document when it is this file; the caller then owns it and hands it to closePdf. */
 export async function openPdf(url: string): Promise<PDFDocumentProxy> {
+  if (kept?.url === url) {
+    const { doc, timer } = kept
+    clearTimeout(timer)
+    kept = null
+    return doc
+  }
   if (warm?.url === url) {
     const { task, timer } = warm
     clearTimeout(timer)
     warm = null
-    return (await task).promise
+    return opened(url, (await task).promise)
   }
   const pdf = await pdfjs()
-  return own(pdf, worker(pdf), { url, withCredentials: true }).promise
+  return opened(url, own(pdf, worker(pdf), { url, withCredentials: true }).promise)
+}
+
+async function opened(url: string, doc: Promise<PDFDocumentProxy>): Promise<PDFDocumentProxy> {
+  const ready = await doc
+  urls.set(ready, url)
+  return ready
+}
+
+/** A pane is done with its paper: the last one closed is kept a while, worker and all, for a pane that opens it again. */
+export function closePdf(doc: PDFDocumentProxy): void {
+  if (kept?.doc === doc) return
+  const url = urls.get(doc)
+  dropKept()
+  if (!url) {
+    void doc.destroy()
+    return
+  }
+  kept = { url, doc, timer: setTimeout(dropKept, KEEP_MS) }
+}
+
+function dropKept(): void {
+  if (!kept) return
+  clearTimeout(kept.timer)
+  void kept.doc.destroy()
+  kept = null
 }
