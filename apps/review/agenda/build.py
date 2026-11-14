@@ -92,10 +92,12 @@ def _unverified(ledger: LedgerState) -> list[AgendaItem]:
         if not ev.citations or not ledger.is_valid(ev.event_id):
             continue
         title, detail = _why_untrusted(ev)
+        # Show the quote that failed, not a matching one beside it.
+        cite = next((c for c in ev.citations if c.status != "verified"), ev.citations[0])
         out.append(AgendaItem(
             item_id=f"unverified:{ev.event_id}", kind="unverified", title=title, detail=detail,
             event_ids=[ev.event_id], speakers=[ev.speaker], ask=[ev.speaker],
-            span_id=ev.citations[0].span_id, quote=ev.citations[0].quote,
+            span_id=cite.span_id, quote=cite.quote,
         ))  # fmt: skip
     return out
 
@@ -114,10 +116,19 @@ def _why_untrusted(ev: LedgerEvent) -> tuple[str, str]:
             f"Number not in the quote: {_clip(ev.text, 90)}",
             f"The claim states {stated}, which its quoted words do not contain, {_UNTRUSTED}",
         )
-    return (
-        f"Quote failed the check: {_clip(ev.text, 90)}",
-        f"This claim's quote does not match the paper, {_UNTRUSTED}",
-    )
+    return f"Quote failed the check: {_clip(ev.text, 90)}", f"{_failed_quotes(ev)}, {_UNTRUSTED}"
+
+
+def _failed_quotes(ev: LedgerEvent) -> str:
+    total = len(ev.citations)
+    failed = sum(c.status != "verified" for c in ev.citations)
+    if total == 1:
+        return "This claim's quote does not match the paper"
+    if failed == total:
+        return f"None of this claim's {total} quotes matches the paper"
+    if failed == 1:
+        return f"One of this claim's {total} quotes does not match the paper"
+    return f"{failed} of this claim's {total} quotes do not match the paper"
 
 
 def _critical(ledger: LedgerState, panel: Sequence[str]) -> list[AgendaItem]:
