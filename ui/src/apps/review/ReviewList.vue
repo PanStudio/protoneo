@@ -18,7 +18,7 @@ import PWorking from '../../kernel/ui/PWorking.vue'
 import { useQueryRef } from '../../kernel/ui/queryRef'
 import { formatWhen } from '../../kernel/ui/status'
 import { ROLES, type Job } from './api'
-import { JOB_STATE_LABELS, jobStatus, roleLabel } from './format'
+import { JOB_STATE_LABELS, jobStatus, jobWords, roleLabel, stateWord } from './format'
 import { useReviewStore } from './store'
 import { useProgramsStore } from './programs/store'
 
@@ -113,7 +113,7 @@ onMounted(load)
         </select>
         <select v-model="state" class="pn-input" aria-label="State">
           <option value="">Any state</option>
-          <option v-for="s in STATES" :key="s" :value="s">{{ s }}</option>
+          <option v-for="s in STATES" :key="s" :value="s">{{ stateWord(s) }}</option>
         </select>
       </div>
       <p v-if="filtered && review.jobs.length" class="shown">
@@ -161,11 +161,11 @@ onMounted(load)
                 </span>
                 <span v-if="j.decisions[0]?.label" class="lbl" :title="fullLabel(j.decisions[0].label)">{{ shortLabel(j.decisions[0].label) }}</span>
               </template>
-              <span v-else class="none">No decisions yet</span>
+              <span v-else class="none">{{ g.id === 'stopped' ? 'No decisions' : 'No decisions yet' }}</span>
             </div>
             <div class="state">
               <PWorking v-if="g.id === 'panel'" inline :label="jobStatus(j).label" :state="jobStatus(j).label === 'Queued' ? 'queued' : 'working'" />
-              <PStatus v-else :status="jobStatus(j).status" :label="jobStatus(j).label" />
+              <PStatus v-else wrap :status="jobWords(j).status" :label="jobWords(j).label" />
             </div>
             <PIcon name="right" :size="16" class="pn-chev" />
           </li>

@@ -1,4 +1,5 @@
 // Display rules for review app values: roles, job states and stop reasons.
+import { runWords } from '../../kernel/run/display'
 import { ROLES, type Job } from './api'
 
 export function roleLabel(role: string): string {
@@ -53,6 +54,20 @@ export function jobStatus(job: Job): { status: string; label: string } {
   if (!job.report && !job.reportTemplate) return { status: 'completed', label: 'Completed' }
   return { status: 'completed', label: 'Report ready' }
 }
+
+/** jobStatus as a row says it: a stopped job says why, in the words Papers and Runs use. */
+export function jobWords(job: Job): { status: string; label: string } {
+  const state = jobStatus(job)
+  if (job.runStatus === 'failed') return { ...state, label: runWords('failed', job.runError, job.stopReason).label ?? 'Stopped' }
+  if (job.runStatus === 'cancelled') return { ...state, label: runWords('cancelled').label! }
+  if (state.label === 'Report failed') return { ...state, label: 'Stopped: the report failed' }
+  return state
+}
+
+const STOP_FILTERS: Record<string, string> = { 'Run failed': 'Stopped in the run', 'Report failed': 'Stopped in the report', Cancelled: 'Cancelled by you' }
+
+/** A JOB_STATE_LABELS entry as the state filter shows it; the label stays the URL value. */
+export const stateWord = (label: string): string => STOP_FILTERS[label] ?? label
 
 const REPORTS: Record<string, { label: string; hint: string }> = {
   author_report: { label: 'Author report', hint: 'What an author needs before submitting or revising, with the evidence behind each point.' },

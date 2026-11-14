@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { toRunInfo, toSnapshot } from '../../../kernel/run/adapters'
 import { toJob } from '../api'
+import { jobWords } from '../format'
 import { toWorksheet } from '../worksheet/api'
 import { spreadText, type QueueItem } from './format'
 import { cruxTally, mergePapers, ownership, paperAction, paperGlance, paperStatus, scoreSummary, stageSummary, stoppedWords, withPaperDetails, type PaperDetails } from './papers'
@@ -79,6 +80,14 @@ describe('Papers records', () => {
     expect(stoppedWords(stopped({ run_status: 'failed', run_error: 'independent:quorum_failed (2 of 3 turns accepted, 3 needed)' }))).toBe('Stopped: 2 turns accepted, 3 needed')
     expect(stoppedWords(stopped({ run_status: 'cancelled' }))).toBe('Stopped: cancelled by you')
     expect(stoppedWords(stopped({ run_status: 'completed', report_error: 'template missing' }))).toBe('Stopped: the report failed')
+  })
+
+  it('says the same stop on the All reviews row as on Papers', () => {
+    const stop = (o: Record<string, unknown>) => jobWords(toJob({ job_id: 'x', submission_id: 's', program_id: 'p', run_id: 'run_x', ...o }))
+    expect(stop({ run_status: 'failed', run_error: 'independent:quorum_failed (2 of 3 turns accepted, 3 needed)' })).toEqual({ status: 'failed', label: 'Stopped: 2 turns accepted, 3 needed' })
+    expect(stop({ run_status: 'cancelled' }).label).toBe('Stopped: cancelled by you')
+    expect(stop({ run_status: 'completed', status: 'report_failed' }).label).toBe('Stopped: the report failed')
+    expect(stop({ run_status: 'completed' }).label).toBe('Completed')
   })
 
   it('uses the worksheet for the next action and removes exported papers from Needs you', () => {
