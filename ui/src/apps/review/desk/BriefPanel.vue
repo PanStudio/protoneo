@@ -7,12 +7,13 @@
 import { computed, nextTick, reactive, ref } from 'vue'
 import { localityOf } from '../../../kernel/reading/answer'
 import type { Span } from '../../../kernel/source/adapters'
+import { useSourceStore } from '../../../kernel/stores/source'
 import { useSystemStore } from '../../../kernel/stores/system'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PProvenance from '../../../kernel/ui/PProvenance.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import { formatWhen } from '../../../kernel/ui/status'
-import { composeBrief, numberRuns, type BriefLine, type BriefPart } from './brief'
+import { composeBrief, numberRuns, retitledAs, titleSpanOf, type BriefLine, type BriefPart } from './brief'
 import { useBriefProblem } from './briefProblem'
 import type { PaperAnalysis } from './layers'
 
@@ -25,6 +26,8 @@ const props = defineProps<{
   held: string | null
   /** The brief is in view: only then is the paper asked what problem it solves. */
   shown: boolean
+  /** The title the paper was submitted under; the brief says so when its PDF is titled otherwise. */
+  submitted?: string | null
 }>()
 const emit = defineEmits<{ span: [spanId: string, quote: string]; ask: [] }>()
 
@@ -40,8 +43,13 @@ const reader = computed(() => problem.store.value)
 const opened = reactive(new Set<BriefPart>())
 const picked = ref<string | null>(null)
 
+const source = computed(() => useSourceStore(props.sourceId))
+const retitled = computed(() => retitledAs(props.submitted, source.value.source?.title))
+const titleSpan = computed(() => (retitled.value ? titleSpanOf(props.spans, retitled.value) : null))
+const titled = computed(() => !props.submitted || source.value.status === 'ready' || source.value.status === 'error')
+
 // Painted once, when what it rests on has answered, so nothing below moves as the parts arrive.
-const ready = computed(() => (!!props.analysis || !!props.analysisError) && problem.settled.value)
+const ready = computed(() => (!!props.analysis || !!props.analysisError) && problem.settled.value && titled.value)
 
 const system = useSystemStore()
 void system.loadSummary()
@@ -102,6 +110,11 @@ defineExpose({ step })
   <div ref="root" class="brief-panel">
     <PSkeleton v-if="!ready" :lines="9" />
     <template v-else>
+      <p v-if="retitled" class="retitled">
+        <span>The PDF’s own title differs from the one submitted:</span>
+        <button v-if="titleSpan" type="button" class="own" title="Show it on the first page" @click="emit('span', titleSpan.spanId, titleSpan.text)">{{ retitled }}</button>
+        <cite v-else class="own">{{ retitled }}</cite>
+      </p>
       <header class="slip">
         <PProvenance who="Paper brief" :model="prov?.model ?? reader.info?.model ?? null" :where="prov?.where ?? null" :when="prov?.when ?? null" />
         <p class="lede">
@@ -171,6 +184,34 @@ defineExpose({ step })
   gap: var(--pn-space-4);
   min-width: 0;
 }
+
+/* A fact of the submission, in ink: the brief's pencil starts below it. */
+.retitled {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 0 2px var(--pn-space-3);
+  border-left: 2px solid var(--pn-warn);
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
+  line-height: 1.45;
+}
+
+.own {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pn-text);
+  font: 400 var(--pn-text-sm) / 1.35 var(--pn-font-source);
+  text-align: start;
+  text-decoration: underline dotted var(--pn-border-strong);
+  text-underline-offset: 3px;
+}
+
+button.own { cursor: pointer; }
+button.own:hover { text-decoration-color: currentColor; }
 
 .slip {
   display: flex;

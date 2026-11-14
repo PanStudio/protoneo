@@ -10,7 +10,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import type { HeadingEntry, Span } from './adapters'
 import { pageRects, spanBoxes, type Mark, type SpanBox } from './highlight'
 import type { PassageSelection, SpanMark } from './layers'
-import { headingAt, headingTrack } from './navigator'
+import { headingAt, headingTrack, spansInView } from './navigator'
 import { pageAt, pageTops, pageWindow, type PageSize } from './pageLayout'
 import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
 import PdfPage from './PdfPage.vue'
@@ -29,6 +29,8 @@ export interface PdfPosition {
   /** How far through the document, 0 to 1. */
   fraction: number
   pages: number
+  /** The spans on screen, for counting what the reader has in view. */
+  seen?: readonly string[]
 }
 
 const props = withDefaults(
@@ -199,7 +201,10 @@ function follow(): void {
   const page = pageAt(tops.value, Math.max(0, y))
   const offset = Math.max(0, (y - (tops.value[page - 1] ?? 0)) / scale.value)
   const room = el.scrollHeight - el.clientHeight
-  emit('position', { page, offset, fraction: room > 0 ? Math.min(1, el.scrollTop / room) : 1, pages: sizes.value.length })
+  const endPage = pageAt(tops.value, Math.max(0, y + viewHeight))
+  const end = { page: endPage, y: Math.max(0, (y + viewHeight - (tops.value[endPage - 1] ?? 0)) / scale.value) }
+  const seen = spansInView(boxes.value, { page, y: offset }, end)
+  emit('position', { page, offset, fraction: room > 0 ? Math.min(1, el.scrollTop / room) : 1, pages: sizes.value.length, seen })
 }
 
 const { revealAt, revealBox } = usePdfScroll(scroller, stage, scale, GUTTER)

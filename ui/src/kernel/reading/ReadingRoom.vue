@@ -7,17 +7,16 @@ import { useSourceNoun } from '../record/verify'
 import type { ObjectEntry, ReferenceEntry } from '../source/adapters'
 import type { PassageSelection, SourceLayer, SpanMark } from '../source/layers'
 import type { PdfPosition } from '../source/PdfPane.vue'
-import SourceInspector from '../source/SourceInspector.vue'
 import SourceSurface from '../source/SourceSurface.vue'
 import { useSurfaceLayout } from '../source/surfaceLayout'
+import PButton from '../ui/PButton.vue'
 import { useSourceStore } from '../stores/source'
 import { useAidsStore } from './aids'
+import { provideHeadingReads } from './clock'
 import { AI_TEXT_LAYER, aiTextMarks, useAiTextStore } from './aitext'
 import { leaveField, useRoomKeys } from './keys'
-import NotationList from './NotationList.vue'
 import { useNotesStore } from './notes'
 import NotesMargin from './NotesMargin.vue'
-import PassageHints from './PassageHints.vue'
 import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
 import RoomTabs, { type RoomTab } from './RoomTabs.vue'
@@ -68,10 +67,15 @@ const MARGIN = 232
 const KeyHelp = defineAsyncComponent(() => import('./KeyHelp.vue'))
 const AiTextPanel = defineAsyncComponent(() => import('./AiTextPanel.vue'))
 const SelectionMenu = defineAsyncComponent(() => import('./SelectionMenu.vue'))
+const PaperPeek = defineAsyncComponent(() => import('./PaperPeek.vue'))
 const GroundNote = defineAsyncComponent(() => import('./GroundNote.vue'))
 // Mounted hidden with the room, so they are in hand by the time anyone asks or notes.
 const AskPanel = defineAsyncComponent(() => import('./AskPanel.vue'))
 const NotesPanel = defineAsyncComponent(() => import('./NotesPanel.vue'))
+// Only where the page brings no passage view of its own; the review desk does.
+const SourceInspector = defineAsyncComponent(() => import('../source/SourceInspector.vue'))
+const NotationList = defineAsyncComponent(() => import('./NotationList.vue')) // last in the contents
+const PassageHints = defineAsyncComponent(() => import('./PassageHints.vue'))
 
 const noun = useSourceNoun()
 const store = computed(() => useSourceStore(props.sourceId))
@@ -100,6 +104,7 @@ const notesOn = ref(notesLayerOn())
 const aiTextOn = ref(false)
 
 const { layout } = useSurfaceLayout(root)
+provideHeadingReads(() => props.sourceId)
 // A tablet folds the side pane to its row of views until the reader asks for one; a link to a passage or a view asks.
 const sheet = useSheet(layout, tab, () => (tab.value !== 'passage' && !props.leadTabs.some((t) => t.id === tab.value)) || !!props.focusSpanId)
 const appTabs = computed(() => [...props.leadTabs, ...props.tabs])
@@ -144,7 +149,7 @@ const groups = computed(() =>
 const { unplaced, ground, dismiss, held } = useGround(() => store.value, () => surface.value)
 
 function show(id: string): void {
-  alone.value = false
+  if (layout.value !== 'tabs') alone.value = false
   sheet.show()
   tab.value = id
   surface.value?.showInspectorTab()
@@ -297,7 +302,7 @@ watch([tab, passage], ([id], [was]) => {
   if ((id !== was || id === 'passage') && top.value?.parentElement) top.value.parentElement.scrollTop = 0
 })
 
-defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal(spanId) })
+defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal(spanId), goReference: (entry: ReferenceEntry) => surface.value?.goReference(entry) })
 </script>
 
 <template>
@@ -323,10 +328,11 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       @position="onPosition"
     >
       <template #toolbar>
-        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :paged="store.mode === 'pdf'" :alone="alone" @open="(id, quote) => showSpan(id, quote, true)" @alone="alone = !alone" @help="help = true">
+        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :paged="store.mode === 'pdf'" :alone="alone" @open="(id, quote) => showSpan(id, quote, true)" @heading="(id) => surface?.goHeading(id)" @alone="alone = !alone" @help="help = true">
           <slot name="toolbar" />
         </RoomTools>
       </template>
+      <template #switch><PButton class="whole" variant="ghost" icon="book" :aria-pressed="alone" aria-keyshortcuts="F" label="Read in the whole window" @click="alone = !alone" /></template>
       <template v-if="unplaced" #note><GroundNote :note="unplaced" @close="dismiss" /></template>
       <template #navigator-extra>
         <slot name="navigator-extra" />
@@ -359,6 +365,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
         @note="note" @ask="ask" @define="define" @ask-meaning="askMeaning" @span="showSpan" @close="menu = null" />
     </Teleport>
     <KeyHelp v-if="help" v-model:open="help" />
+    <PaperPeek :host="root" :source-id="sourceId" @span="showSpan" @reference="(r) => surface?.goReference(r)" />
   </div>
 </template>
 
@@ -373,7 +380,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   min-width: 0;
 }
 
-/* Read: the page alone over the whole window, the app and the shell behind it. */
+/* Read: the page alone over the whole window, the app and the shell behind it; on a phone, the room with its views. */
 .room.alone {
   position: fixed;
   inset: 0;
@@ -381,15 +388,13 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   background: var(--pn-bg);
 }
 
+.whole[aria-pressed='true'] { color: var(--pn-ink); box-shadow: inset 0 -2px 0 var(--pn-ink); }
+
 @media (prefers-reduced-motion: no-preference) {
   .room.alone { animation: pn-room-alone var(--pn-dur-2) var(--pn-ease); }
   @keyframes pn-room-alone { from { opacity: 0; } }
 }
 
-.surface {
-  flex: 1;
-  min-height: 0;
-}
-
+.surface { flex: 1; min-height: 0; }
 .pane { padding: var(--pn-space-4); min-width: 0; }
 </style>

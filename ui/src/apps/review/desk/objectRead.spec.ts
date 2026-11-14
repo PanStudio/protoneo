@@ -31,6 +31,11 @@ describe('readTable', () => {
     expect(t.rows).toHaveLength(2)
     expect(readTable('| Clause | Class |\n|---|---|\n| P3 Facility | enforced |\n| P4 Gates | advisory |')!.numeric).toBe(false)
   })
+
+  it('closes up the spaces the PDF puts inside brackets and around an equals sign', () => {
+    const t = readTable('| Referee confidence (mean / max, n =38 ) | 0.46 / 0.72 |\n|---|---|\n| Turn failures ( BLOCKED ) | 6 [ 2 ] |')!
+    expect(t.rows.map((r) => r.join(' · '))).toEqual(['Referee confidence (mean / max, n = 38) · 0.46 / 0.72', 'Turn failures (BLOCKED) · 6 [2]'])
+  })
 })
 
 describe('readObject', () => {
@@ -59,6 +64,13 @@ describe('readObject', () => {
     expect(r.summary).toBe('The text quotes 5 numbers from it, each one in the table.')
   })
 
+  it('does not flag a count of the setup, and still finds one a cell holds', () => {
+    const t = '| Gate | Runs | Mean (ms) |\n|---|---|---|\n| MCP layer | 256 | 1.0 |\n| Fast tier | 128 | 0.3 |'
+    const m = 'Table VIII reports overheads from canned campaigns (100-256 runs) on 32 nodes; the layer adds 1.4 ms.'
+    const r = readObject(object({ number: 'VIII', label: 'Table VIII', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(nums(r).map((n) => [n.value, n.check])).toEqual([['256', 'in'], ['1.4', 'absent']])
+  })
+
   it('reads a figure against its description and flags nothing', () => {
     const fig = span('f', '[Figure description] A bar chart of throughput for 1 to 32 concurrent campaigns; p95 latency stays under 4 ms.')
     const m = span('m', 'The generator sustains at least 32 concurrent campaigns, and tool-call success is 100% across the replay (Fig. 9).')
@@ -67,6 +79,8 @@ describe('readObject', () => {
     expect(nums(r).map((n) => [n.value, n.check])).toEqual([['32', 'described'], ['100', 'unread']])
     expect(r.absent).toEqual([])
     expect(r.summary).toBe('The text reads 2 numbers off it; its description shows 1 of them.')
+    const one = readObject(object({ kind: 'figure', number: '8', label: 'Fig. 8', span_id: 'f', status: 'described', mentions: ['m'] }), spans(fig, span('m', 'Enabling all gates shifts wall time by about 2% (Fig. 8).')))
+    expect(one.summary).toBe('The text reads 1 number off it; its description does not show it.')
   })
 
   it('says plainly when nothing points to it', () => {

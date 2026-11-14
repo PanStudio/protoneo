@@ -22,6 +22,7 @@ const props = withDefaults(
 const emit = defineEmits<{ submit: [text: string]; cancel: [] }>()
 const text = defineModel<string>({ default: '' })
 const field = ref<HTMLTextAreaElement | null>(null)
+const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
 function submit(): void {
   const value = text.value.trim()
@@ -57,7 +58,7 @@ defineExpose({ focus: () => field.value?.focus() })
       @keydown="onKey"
     />
     <div class="row">
-      <span class="hint" aria-hidden="true"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
+      <span class="hint" aria-hidden="true"><kbd>{{ mod }}</kbd><kbd>Enter</kbd></span>
       <slot name="extra" />
       <PButton v-if="cancel || text" size="sm" variant="ghost" @click="emit('cancel')">{{ cancel ? 'Cancel' : 'Clear' }}</PButton>
       <PButton size="sm" variant="primary" type="submit" :icon="icon" :loading="busy" :disabled="!text.trim()">{{ verb }}</PButton>

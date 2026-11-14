@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
-import type { ObjectEntry } from '../../../kernel/source/adapters'
+import type { ObjectEntry, Span } from '../../../kernel/source/adapters'
 import { composeClaims, type ClaimInputs, type ClaimsAid } from './claimsMap'
 import type { AnalysisNode, DeskCrux, PaperAnalysis } from './layers'
 
@@ -86,6 +86,29 @@ describe('composeClaims', () => {
     expect(through.backing).toMatchObject([{ nodeId: 'r', via: 'claim base' }])
   })
 
+  it('backs a design linked forward by the results behind the claims it makes, and by its method of the same name', () => {
+    const nodes = [
+      node('mha', 'contribution', 0), node('subspaces', 'claim', 1), node('ablation', 'result', 2),
+      node('guard', 'contribution', 3), node('m', 'method', 4), node('conform', 'result', 5), node('lone', 'contribution', 6), node('says', 'claim', 7),
+    ]
+    nodes[4]!.label = 'Contribution: guard!'
+    const map = composeClaims(inputs(nodes, [['mha', 'supports', 'subspaces'], ['ablation', 'supports', 'subspaces'], ['m', 'produces', 'conform'], ['lone', 'supports', 'says']]))
+    const by = Object.fromEntries(map.contributions.map((c) => [c.nodeId, c]))
+    expect(by.mha!.backing).toMatchObject([{ nodeId: 'ablation', via: 'claim subspaces' }])
+    expect(by.guard!.backing).toMatchObject([{ nodeId: 'conform', via: null }])
+    expect(by.lone).toMatchObject({ support: 'thin', why: 'Only another claim stands behind it, no result.' })
+    // The claim a design makes is not backed by the design's own results in turn.
+    expect(map.claims.find((c) => c.nodeId === 'subspaces')!.backing.map((b) => b.nodeId)).toEqual(['ablation'])
+  })
+
+  it("finds a limitation linked either way, and one on a design's method of the same name", () => {
+    const nodes = [node('k', 'claim', 0), node('l1', 'limitation', 1), node('l2', 'limitation', 2), node('d', 'contribution', 3), node('m', 'method', 4), node('l3', 'limitation', 5)]
+    nodes[4]!.label = 'contribution d'
+    const map = composeClaims(inputs(nodes, [['k', 'limits', 'l1'], ['l2', 'limits', 'k'], ['l3', 'limits', 'm']]))
+    expect(map.claims[0]!.limits.map((l) => l.nodeId)).toEqual(['l1', 'l2'])
+    expect(map.contributions[0]!.limits.map((l) => l.nodeId)).toEqual(['l3'])
+  })
+
   it('counts a number as held when a quote behind the claim has it, in any spelling', () => {
     const nodes = [node('k', 'claim', 1), node('r', 'result', 2, 'reduced post time from 8 . 70 to 1,024 μ s')]
     const input = inputs(nodes, [['r', 'supports', 'k']])
@@ -106,6 +129,24 @@ describe('composeClaims', () => {
     const [k] = composeClaims(inputs(nodes, [])).claims
     expect(k!.backing.map((b) => [b.nodeId, b.match])).toEqual([['same', '3×']])
     expect(k).toMatchObject({ support: 'thin', why: 'One result, in no figure or table.' })
+  })
+
+  it('points a claim with no result to the later passage that states its own number on its subject', () => {
+    const nodes = [node('k', 'claim', 1, 'Memory Aperture load/store latency is about 600 ns.')]
+    nodes[0]!.label = 'Memory Aperture load/store latency ~600 ns'
+    const passage = (n: number, page: number, text: string): Span => ({ spanId: span(n), seq: n, kind: 'paragraph', text, locator: { page } as Span['locator'] })
+    const spans = [
+      passage(1, 1, 'Memory Aperture load/store latency is about 600 ns.'),
+      passage(2, 1, 'Methods over the Memory Aperture reach 600 ns latency, we find.'),
+      passage(3, 3, 'Fig. 2 presents the measured latency. The Memory Aperture methods achieve a latency of 600 ns for small payloads. RDMA is slower.'),
+      passage(4, 4, 'A DPA thread wakes in 600 ns on its own.'),
+    ]
+    const [k] = composeClaims(inputs(nodes, [], { spans })).claims
+    expect(k!.echo).toMatchObject({ spanId: span(3), page: 3, quantity: '600ns', quote: 'The Memory Aperture methods achieve a latency of 600 ns for small payloads.' })
+    expect(k).toMatchObject({ support: 'open', why: 'No result was found behind it. Its 600 ns recurs on p. 3.' })
+
+    // A number stated again on another subject is not an echo.
+    expect(composeClaims(inputs(nodes, [], { spans: [spans[0]!, spans[3]!] })).claims[0]!.echo).toBeNull()
   })
 
   it('brings in what the panel said of the claim or its results, and the cruxes there, leaving withdrawn words out', () => {

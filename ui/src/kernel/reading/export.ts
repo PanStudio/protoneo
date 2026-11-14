@@ -43,39 +43,76 @@ export interface NotesItem {
   edited: string | null
 }
 
+export interface NotesSection {
+  title: string
+  /** 1 for a top section, 2 for one under it, and so on. */
+  level: number
+  /** Empty for a section shown only to place the ones under it. */
+  items: NotesItem[]
+}
+
 export interface NotesDocument {
   title: string
   count: string
-  sections: { title: string; items: NotesItem[] }[]
+  sections: NotesSection[]
+}
+
+export interface Heading {
+  title: string
+  spanId: string
 }
 
 export interface NotesGroup {
   title: string
   /** The heading the title is taken from; null when the group is named here, not by the source. */
   spanId: string | null
+  /** The headings it sits under, outermost first. */
+  within: Heading[]
   notes: Note[]
+}
+
+/** For each group, the headings it sits under that the groups before it have not opened: shown first, to place it. */
+export function opening(groups: readonly Pick<NotesGroup, 'spanId' | 'within'>[]): Heading[][] {
+  let open: string[] = []
+  return groups.map(({ spanId, within }) => {
+    let k = 0
+    while (k < within.length && open[k] === within[k]!.spanId) k++
+    open = spanId ? [...within.map((h) => h.spanId), spanId] : []
+    return within.slice(k)
+  })
 }
 
 /** Notes in reading order under the section each sits in: notes on the whole source first, lost passages last. */
 export function notesBySection(notes: readonly Note[], spans: readonly Span[], outline: readonly HeadingEntry[], noun: string): NotesGroup[] {
   const index = new Map(spans.map((s, i) => [s.spanId, i]))
+  // The top sections are at the shallowest depth with three headings, as the rail has them,
+  // so a paper's title above its sections does not hold them all.
+  const depths = [...new Set(outline.map((h) => h.depth))].sort((a, b) => a - b)
+  const top = depths.find((d) => outline.filter((h) => h.depth === d).length >= 3) ?? depths[0] ?? 0
   const headings = outline
-    .flatMap((h) => (index.has(h.span_id) ? [{ at: index.get(h.span_id)!, title: h.title, spanId: h.span_id }] : []))
+    .flatMap((h) => (index.has(h.span_id) ? [{ at: index.get(h.span_id)!, title: h.title, spanId: h.span_id, depth: h.depth, within: [] as Heading[] }] : []))
     .sort((a, b) => a.at - b.at)
+  const stack: typeof headings = []
+  for (const h of headings) {
+    while (stack.length && stack.at(-1)!.depth >= h.depth) stack.pop()
+    h.within = stack.map(({ title, spanId }) => ({ title, spanId }))
+    if (h.depth >= top) stack.push(h)
+  }
   const sectionOf = (at: number) => {
-    let found: { title: string; spanId: string | null } = { title: 'Before the first section', spanId: null }
+    let found: Omit<NotesGroup, 'notes'> = { title: 'Before the first section', spanId: null, within: [] }
     for (const h of headings) if (h.at <= at) found = h
     return found
   }
   const groups = new Map<string, NotesGroup>()
   for (const note of inReadingOrder(notes, index)) {
     const at = note.anchor.span_ids.flatMap((id) => (index.has(id) ? [index.get(id)!] : []))
-    const { title, spanId } = !note.anchor.span_ids.length
-      ? { title: `The whole ${noun}`, spanId: null }
+    const { title, spanId, within } = !note.anchor.span_ids.length
+      ? { title: `The whole ${noun}`, spanId: null, within: [] }
       : at.length
         ? sectionOf(Math.min(...at))
-        : { title: 'Passages no longer in the source', spanId: null }
-    const group = groups.get(title) ?? groups.set(title, { title, spanId, notes: [] }).get(title)!
+        : { title: 'Passages no longer in the source', spanId: null, within: [] }
+    const key = spanId ?? title
+    const group = groups.get(key) ?? groups.set(key, { title, spanId, within, notes: [] }).get(key)!
     group.notes.push(note)
   }
   return [...groups.values()]
@@ -95,7 +132,13 @@ export function notesDocument(notes: readonly Note[], ctx: NotesExport): NotesDo
       edited: note.updated_at !== note.created_at ? day(note.updated_at) : null,
     }
   }
-  const sections = notesBySection(notes, ctx.spans, ctx.outline, ctx.noun).map(({ title, notes }) => ({ title, items: notes.map(item) }))
+  const groups = notesBySection(notes, ctx.spans, ctx.outline, ctx.noun)
+  const opens = opening(groups)
+  const sections = groups.flatMap(({ title, within, notes }, i): NotesSection[] => {
+    const above = opens[i]!
+    const from = within.length - above.length + 1
+    return [...above.map((h, j) => ({ title: h.title, level: from + j, items: [] })), { title, level: within.length + 1, items: notes.map(item) }]
+  })
   const count = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`
   return { title: ctx.title, count, sections }
 }
@@ -106,7 +149,7 @@ export function notesMarkdown(notes: readonly Note[], ctx: NotesExport): string 
     `# Notes on ${doc.title}`,
     `${doc.count} on \`${ctx.sourceId}\`, exported ${day(ctx.exportedAt.toISOString())}. Quotes cite the page and the ${ctx.noun}'s span number (s:NNN).`,
   ]
-  const body = doc.sections.map(({ title, items }) => {
+  const body = doc.sections.map(({ title, level, items }) => {
     const text = items.map((item) => {
       const parts: string[] = []
       if (item.quote) parts.push(`${blockquote(item.quote)}\n>\n> — ${item.cite ?? 'no span'}${item.unchecked ? ' (these words were not found in the source)' : ''}`)
@@ -115,7 +158,8 @@ export function notesMarkdown(notes: readonly Note[], ctx: NotesExport): string 
       parts.push(`*Noted ${item.noted}${item.edited ? `, edited ${item.edited}` : ''}.*`)
       return parts.join('\n\n')
     })
-    return `## ${title}\n\n${text.join('\n\n---\n\n')}`
+    const heading = `${'#'.repeat(Math.min(level + 1, 6))} ${title}`
+    return items.length ? `${heading}\n\n${text.join('\n\n---\n\n')}` : heading
   })
   return `${[...head, ...body].join('\n\n')}\n`
 }

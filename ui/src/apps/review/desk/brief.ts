@@ -71,13 +71,15 @@ export function composeBrief(analysis: PaperAnalysis | null, order: ReadonlyMap<
   const degree = new Map<string, number>()
   for (const e of analysis.edges) for (const id of [e.source, e.target]) degree.set(id, (degree.get(id) ?? 0) + 1)
   const supports = new Set(analysis.edges.filter((e) => e.type === 'supports').map((e) => e.source))
+  const against = (id: string) => {
+    const base = analysis.edges.find((c) => c.type === 'compared_to' && c.source === id)
+    return (base && byId.get(base.target)?.label) || null
+  }
+  // What a result is measured against: its own comparison, else that of what produced it.
   const versus = (resultId: string): string | null => {
-    for (const p of analysis.edges) {
-      if (p.type !== 'produces' || p.target !== resultId) continue
-      const base = analysis.edges.find((c) => c.type === 'compared_to' && c.source === p.source)
-      const label = base ? byId.get(base.target)?.label : undefined
-      if (label) return label
-    }
+    const own = against(resultId)
+    if (own) return own
+    for (const p of analysis.edges) if (p.type === 'produces' && p.target === resultId && against(p.source)) return against(p.source)
     return null
   }
   const at = (l: BriefLine) => order.get(l.spanId) ?? Number.MAX_SAFE_INTEGER
@@ -122,4 +124,29 @@ export function numberRuns(text: string): { text: string; number: boolean }[] {
   }
   if (last < text.length) out.push({ text: text.slice(last), number: false })
   return out
+}
+
+const titleWords = (title: string) =>
+  new Set(title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2).map((w) => w.replace(/(?<=\p{L}{3})(?:es|s)$/u, '')))
+
+/**
+ * The PDF's own title when the paper was submitted under another: most of
+ * their words differ. One reworded ("Index" for "Indexes") is the same title;
+ * a file name is no title at all.
+ */
+export function retitledAs(submitted: string | null | undefined, pdf: string | null | undefined): string | null {
+  const own = pdf?.trim()
+  if (!submitted?.trim() || !own || /\.pdf$/i.test(own)) return null
+  const a = titleWords(submitted)
+  const b = titleWords(own)
+  if (a.size < 3 || b.size < 3) return null
+  const shared = [...a].filter((w) => b.has(w)).length
+  return shared / (a.size + b.size - shared) < 0.6 ? own : null
+}
+
+/** Where the paper prints its title: the first span on its first page that opens with the title's words. */
+export function titleSpanOf<S extends { text: string; locator: { page?: number | null } }>(spans: readonly S[], title: string): S | null {
+  const words = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const head = words(title).slice(0, 4).join(' ')
+  return spans.find((s) => (s.locator.page ?? 1) === 1 && words(s.text).join(' ').includes(head)) ?? null
 }
