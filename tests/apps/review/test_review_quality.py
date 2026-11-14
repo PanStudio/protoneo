@@ -153,6 +153,11 @@ def test_both_writers_keep_number_scope_and_never_settle_a_dispute() -> None:
         assert '"but", "however" or "except"' in persona
         assert "Never name the record, the ledger or its checks" in persona
         assert "never say the authors answered or ignored one" in persona
+        assert "A ratio or speedup has two sides" in persona
+        assert "the source sentence decides" in persona
+    seat = ReviewPolicy().system_rules(SPEC.participants[0], SPEC)
+    assert "A ratio or speedup has two sides" in seat
+    assert "is not the system's gain over that competitor" in seat
     assert "never settle an open dispute" in reviewer.WRITER_PERSONA
     assert "Panelist B" in author.WRITER_PERSONA
 
