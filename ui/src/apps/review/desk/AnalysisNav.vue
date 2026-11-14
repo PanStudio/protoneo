@@ -4,7 +4,7 @@
 // It is a machine's reading, so it sits in pencil under a line saying which
 // machine, and starts folded so the paper's own contents lead.
 import { computed, ref } from 'vue'
-import { localityOf } from '../../../kernel/reading/answer'
+import { localityOf } from '../../../kernel/reading/locality'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import MarkGlyph from '../../../kernel/source/MarkGlyph.vue'
 import NavGroup from '../../../kernel/source/NavGroup.vue'

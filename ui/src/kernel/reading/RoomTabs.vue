@@ -66,22 +66,38 @@ watch(model, async () => {
 
 // Measured, not guessed from a width: the row is tight only while its words overflow it.
 // Set on the element itself, so the fold lands in the same frame as the measure.
+// The room's reads land a few at a time, so a change measures once, in the next
+// frame, instead of forcing a layout of the whole page after every render.
 function fit(): void {
   const row = list.value?.$el
   if (!head.value || !row) return
   delete head.value.dataset.tight
   if (row.scrollWidth > row.clientWidth + 1) head.value.dataset.tight = ''
 }
+let frame = 0
+function fitSoon(): void {
+  frame ||= requestAnimationFrame(() => {
+    frame = 0
+    fit()
+  })
+}
 let watcher: ResizeObserver | null = null
 onMounted(() => {
-  fit()
-  void document.fonts?.ready.then(fit)
+  // Asking for fonts.ready lays the page out there and then, so it is asked in the frame too.
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    void document.fonts?.ready.then(fitSoon)
+    fit()
+  })
   if (typeof ResizeObserver === 'undefined' || !list.value?.$el) return
   watcher = new ResizeObserver(fit)
   watcher.observe(list.value.$el)
 })
-onBeforeUnmount(() => watcher?.disconnect())
-watch(view, fit, { flush: 'post' })
+onBeforeUnmount(() => {
+  watcher?.disconnect()
+  cancelAnimationFrame(frame)
+})
+watch(view, fitSoon)
 </script>
 
 <template>

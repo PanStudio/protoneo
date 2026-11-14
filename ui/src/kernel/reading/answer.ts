@@ -1,9 +1,8 @@
 // What a stored answer stands on and what it cost, in the words the exchange
 // card shows. Every figure comes from the exchange; what it does not carry is
-// said as not recorded, never guessed.
-import { whereOfRole } from '../settings/adapters'
+// said as not recorded, never guessed. Only Ask reads these; where the model ran
+// is in ./locality, which a desk reads at first paint.
 import { gatewayAddress, gatewayTrouble } from '../settings/gateway'
-import type { Where } from '../ui/PProvenance.vue'
 import { formatDuration, formatTokens, formatWhen } from '../ui/status'
 import type { Anchor, Citation, Passage, ReaderAnswer, ReaderExchange } from './types'
 
@@ -64,15 +63,6 @@ export function answerFailure(error: string | null | undefined, lead = 'The read
   if (at) return { says: `${lead}: the gateway at ${at.label} does not answer.`, next: 'Start the gateway, or check its address.', detail }
   if (detail && detail.length <= 120 && !/https?:\/\//.test(detail)) return { says: `${lead}: ${detail.replace(/^the reader\b/i, 'it').replace(/\.$/, '')}.`, next: null, detail: null }
   return { says: `${lead}.`, next: null, detail }
-}
-
-/** Where the model ran (this machine, the local network, the cloud), from the lineup the reader seat uses; null when the lineup does not say. */
-export function localityOf(model: string | null | undefined, roles: readonly { role: string; modelKey: string; route: string; locality: string; node?: string }[]): Where | null {
-  if (!model) return null
-  const role = roles.find((r) => r.route === model || r.modelKey === model)
-  if (!role) return null
-  const where = whereOfRole({ node: role.node ?? '', locality: role.locality })
-  return where === 'machine' ? 'local' : where
 }
 
 /** The passage a note on this answer hangs on: what was asked about, else its first cited span. */

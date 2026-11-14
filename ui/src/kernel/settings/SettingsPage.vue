@@ -3,7 +3,7 @@
 // list of sections on the left says how each one stands; the section on the
 // right opens with what it controls for you, then its ruled groups. Under
 // 900px of sheet the list becomes one line that scrolls sideways.
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
@@ -42,12 +42,13 @@ const section = computed<SettingsSectionId>(() => {
 })
 
 // On a narrow sheet the list scrolls sideways; the current section is brought into view.
+// In the next frame, with the page's own layout: asked mid-mount, it lays the page out
+// before the settings are even sent for.
 const nav = ref<HTMLElement | null>(null)
 watch(
   section,
-  async () => {
-    await nextTick()
-    nav.value?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
+  () => {
+    requestAnimationFrame(() => nav.value?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }))
   },
   { immediate: true, flush: 'post' },
 )

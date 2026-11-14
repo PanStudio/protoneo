@@ -27,11 +27,16 @@ function reveal(): void {
   edges()
 }
 const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(edges)
+// Measured in the next frame, with the page's own layout, rather than forcing one as the route mounts.
+let frame = 0
 onMounted(() => {
-  reveal()
+  frame = requestAnimationFrame(reveal)
   if (list.value) sized?.observe(list.value)
 })
-onBeforeUnmount(() => sized?.disconnect())
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  sized?.disconnect()
+})
 watch(model, () => void nextTick(reveal))
 watch(() => props.legs, () => void nextTick(edges))
 

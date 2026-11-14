@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HeadingEntry, Span } from '../source/adapters'
-import { clip, firstSentence, probes, unasked, unreadLeads } from './leads'
+import { clip, firstSentence } from './leads'
+import { probes, unasked, unreadLeads } from './roomLeads'
 import { sectionsOf } from './sections'
 
 const span = (seq: number, text: string, page = 1): Span => ({

@@ -5,7 +5,7 @@
 // tell. The strip on top counts the grades and filters by them; j and k walk
 // the claims, each opening on its page.
 import { computed, nextTick, ref } from 'vue'
-import { localityOf } from '../../../kernel/reading/answer'
+import { localityOf } from '../../../kernel/reading/locality'
 import type { Roster } from '../../../kernel/run/display'
 import { useSystemStore } from '../../../kernel/stores/system'
 import PButton from '../../../kernel/ui/PButton.vue'
