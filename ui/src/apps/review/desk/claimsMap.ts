@@ -1,0 +1,246 @@
+// The claims map: every claim and contribution the paper makes, the results it
+// offers for each (with the figures and tables that show them), what narrows
+// it, and what the panel said of it. How well a claim is supported is read off
+// the paper's own evidence only; the panel's view sits beside it, never in it.
+// The links are a machine's extraction, so a claim with nothing behind it reads
+// "No result was found behind it", not "the paper has none".
+import type { components } from '../../../kernel/api/schema'
+import type { LedgerEntry } from '../../../kernel/run/adapters'
+import type { ObjectEntry } from '../../../kernel/source/adapters'
+import { isPassageEvent, spanCitations, type AnalysisNode, type DeskCrux, type PaperAnalysis } from './layers'
+
+export type ClaimsAid = components['schemas']['ClaimEvidencePage']
+
+export type Support = 'held' | 'thin' | 'open'
+export const SUPPORT: Record<Support, string> = { held: 'Well supported', thin: 'Thin', open: 'Unsupported' }
+
+export interface Shown {
+  label: string
+  kind: ObjectEntry['kind']
+  spanId: string
+  page: number | null
+}
+
+export interface Backing {
+  nodeId: string
+  type: AnalysisNode['type']
+  label: string
+  detail: string
+  spanId: string | null
+  quote: string | null
+  page: number | null
+  section: string | null
+  /** The paper holds its quote. */
+  held: boolean
+  /** Figures and tables its passage shows or points to. */
+  shown: Shown[]
+  /** The claim it stands behind this one through, when it does not directly. */
+  via: string | null
+  /** Not linked by the analysis: found by the quantity it shares with the claim, such as "3×". */
+  match: string | null
+}
+
+export interface Said {
+  event: LedgerEntry
+  spanId: string
+  quote: string | null
+  page: number | null
+  stance: 'strength' | 'weakness' | null
+}
+
+export interface MapClaim {
+  nodeId: string
+  type: 'contribution' | 'claim'
+  label: string
+  detail: string
+  spanId: string | null
+  quote: string | null
+  page: number | null
+  section: string | null
+  /** The paper holds its own quote. */
+  held: boolean
+  /** Results behind it, the paper-held ones first. */
+  backing: Backing[]
+  /** Figures and tables its own passage points to. */
+  shown: Shown[]
+  /** Other claims behind it, which are not results themselves. */
+  claims: number
+  limits: Backing[]
+  /** Its numbers that no quote behind it holds. */
+  missing: string[]
+  said: Said[]
+  cruxes: DeskCrux[]
+  support: Support
+  why: string
+}
+
+export interface ClaimsMap {
+  contributions: MapClaim[]
+  claims: MapClaim[]
+  counts: Record<Support, number>
+  caveats: string[]
+}
+
+export interface ClaimInputs {
+  aid: ClaimsAid
+  analysis: PaperAnalysis | null
+  order: ReadonlyMap<string, number>
+  pageOf: (spanId: string) => number | null
+  objects: readonly ObjectEntry[]
+  ledger: readonly LedgerEntry[]
+  cruxes: readonly DeskCrux[]
+  sourceId: string
+}
+
+const NUMBER = /\d[\d,]*(?:\.\d+)?/g
+const QUANTITY = /(\d[\d,]*(?:\.\d+)?)\s*(×|x(?![a-z])|%|[nµμum]s\b|s\b|[kmgt]i?b\b|b\b)/gi
+const UNIT: Record<string, string> = { x: '×', μs: 'µs', us: 'µs' }
+/** Text as the PDF spells it ("2 . 7 ×") read as written ("2.7×"). */
+export const unspaced = (text: string) => text.replace(/(\d) ?\. ?(?=\d)/g, '$1.').replace(/(\d) ([×%]|[µμ] ?s\b)/g, '$1$2').replace(/([µμ]) s\b/g, '$1s')
+/** "1,024" and "1024.0" are one value. */
+export const value = (n: string) => n.replace(/,/g, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+const values = (text: string) => new Set((unspaced(text).match(NUMBER) ?? []).map(value))
+/** Numbers with their unit, the only ones distinctive enough to match a claim to a result by. */
+const quantities = (text: string) =>
+  new Set([...unspaced(text).matchAll(QUANTITY)].map(([, n, u]) => `${value(n!)}${UNIT[u!.toLowerCase()] ?? u!.toLowerCase()}`))
+/** Words long enough to name what a sentence is about. */
+const words = (text: string) => new Set(text.toLowerCase().match(/[a-z][a-z-]{4,}/g) ?? [])
+const meets = <T>(a: Set<T>, b: Set<T>) => [...a].find((x) => b.has(x)) ?? null
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+/** Each object under every span that shows it, captions it or points to it. */
+function objectIndex(objects: readonly ObjectEntry[]): Map<string, Shown[]> {
+  const at = new Map<string, Shown[]>()
+  for (const o of objects) {
+    const spanId = o.span_id ?? o.caption_span_id
+    if (!spanId || o.kind === 'equation') continue
+    const shown = { label: o.label, kind: o.kind, spanId, page: o.page ?? null }
+    for (const id of new Set([spanId, ...o.caption_span_ids, ...o.mentions])) at.set(id, [...(at.get(id) ?? []), shown])
+  }
+  return at
+}
+
+export function composeClaims(input: ClaimInputs): ClaimsMap {
+  const nodes = new Map((input.analysis?.nodes ?? []).map((n) => [n.node_id, n]))
+  const edges = input.analysis?.edges ?? []
+  const objects = objectIndex(input.objects)
+  const into = (id: string, type: string) => edges.filter((e) => e.target === id && e.type === type).map((e) => e.source)
+  const outOf = (id: string, type: string) => edges.filter((e) => e.source === id && e.type === type).map((e) => e.target)
+  const position = (spanId: string | null) => (spanId ? (input.order.get(spanId) ?? Infinity) : Infinity)
+
+  function backing(id: string, via: string | null, match: string | null = null): Backing | null {
+    const n = nodes.get(id)
+    if (!n) return null
+    const cite = n.citations.find((c) => c.verification === 'verified' && c.span_id) ?? n.citations.find((c) => c.span_id)
+    const spanId = cite?.span_id ?? null
+    const shown = new Map<string, Shown>()
+    for (const c of n.citations) for (const s of objects.get(c.span_id) ?? []) shown.set(s.label, s)
+    return {
+      nodeId: n.node_id,
+      type: n.type,
+      label: n.label.trim(),
+      detail: n.detail.trim(),
+      spanId,
+      quote: cite?.quote ?? null,
+      page: n.page ?? (spanId ? input.pageOf(spanId) : null),
+      section: n.section ?? null,
+      held: n.verified && cite?.verification === 'verified',
+      shown: [...shown.values()],
+      via,
+      match,
+    }
+  }
+
+  /** Results straight behind a node: those that support it and, for a design, those it produces. */
+  const results = (id: string) => [...into(id, 'supports'), ...outOf(id, 'produces')].filter((r) => nodes.get(r)?.type === 'result')
+
+  function claim(entry: ClaimsAid['claims'][number]): MapClaim | null {
+    const c = entry.claim
+    const node = nodes.get(c.node_id)
+    if (c.type !== 'claim' && c.type !== 'contribution') return null
+    const cite = c.citations.find((x) => x.status === 'verified') ?? c.citations[0]
+    const behind = into(c.node_id, 'supports').filter((id) => nodes.get(id)?.type !== 'result')
+    const seen = new Set<string>()
+    const rows: Backing[] = []
+    const add = (id: string, via: string | null, match: string | null = null) => {
+      if (seen.has(id)) return
+      seen.add(id)
+      const b = backing(id, via, match)
+      if (b) rows.push(b)
+    }
+    for (const id of results(c.node_id)) add(id, null)
+    for (const id of behind) for (const r of results(id)) add(r, nodes.get(id)?.label.trim() ?? null)
+    // A result the analysis left unlinked still counts when it has the claim's own quantity and subject.
+    const own = quantities(`${c.label} ${c.citations.map((x) => x.quote).join(' ')}`)
+    const about = words(c.label)
+    if (own.size)
+      for (const r of nodes.values()) {
+        if (r.type !== 'result' || seen.has(r.node_id) || !meets(about, words(r.label))) continue
+        const shared = meets(own, quantities(`${r.label} ${r.citations.map((x) => x.quote).join(' ')}`))
+        if (shared) add(r.node_id, null, shared)
+      }
+    rows.sort((a, b) => Number(b.held) - Number(a.held) || position(a.spanId) - position(b.spanId))
+
+    const limits = into(c.node_id, 'limits').flatMap((id) => backing(id, null) ?? [])
+    const proof = new Set(rows.filter((r) => r.held && r.quote).flatMap((r) => [...values(r.quote!)]))
+    const missing = c.unsupported_numbers.filter((n) => ![...values(n)].every((v) => proof.has(v)))
+
+    const spans = new Set([...c.citations.flatMap((x) => (x.span_id ? [x.span_id] : [])), ...rows.flatMap((r) => (r.spanId ? [r.spanId] : []))])
+    const said: Said[] = []
+    for (const event of input.ledger) {
+      if (!isPassageEvent(event) || event.valid === false) continue
+      const hit = spanCitations(event, input.sourceId).find((x) => spans.has(x.spanId))
+      if (!hit) continue
+      const stance = event.tags.includes('strength') ? 'strength' : event.tags.includes('weakness') ? 'weakness' : null
+      said.push({ event, spanId: hit.spanId, quote: hit.quote || null, page: input.pageOf(hit.spanId), stance })
+    }
+    const cruxes = input.cruxes.filter((x) => x.spanIds.some((id) => spans.has(id)))
+
+    const held = c.verification === 'verified'
+    const found = rows.filter((r) => r.held)
+    const pointed = new Map(c.citations.flatMap((x) => (x.span_id ? (objects.get(x.span_id) ?? []) : [])).map((o) => [o.label, o]))
+    const figures = [...new Set([...found.flatMap((r) => r.shown.map((s) => s.label)), ...pointed.keys()])]
+    const [support, why] = grade(held, found.length, figures, behind.length, missing)
+    return {
+      nodeId: c.node_id,
+      type: c.type,
+      label: c.label.trim(),
+      detail: c.detail.trim(),
+      spanId: cite?.span_id ?? null,
+      quote: cite?.quote ?? null,
+      page: node?.page ?? (cite?.span_id ? input.pageOf(cite.span_id) : null),
+      section: node?.section ?? null,
+      held,
+      backing: rows,
+      shown: [...pointed.values()],
+      claims: behind.length,
+      limits,
+      missing,
+      said,
+      cruxes,
+      support,
+      why,
+    }
+  }
+
+  const all = input.aid.claims.flatMap((e) => claim(e) ?? []).sort((a, b) => position(a.spanId) - position(b.spanId))
+  const counts: Record<Support, number> = { held: 0, thin: 0, open: 0 }
+  for (const c of all) counts[c.support] += 1
+  return {
+    contributions: all.filter((c) => c.type === 'contribution'),
+    claims: all.filter((c) => c.type === 'claim'),
+    counts,
+    caveats: input.aid.limitations,
+  }
+}
+
+function grade(held: boolean, results: number, figures: string[], claims: number, missing: string[]): [Support, string] {
+  const shown = figures.length ? `, shown in ${figures.slice(0, 3).join(', ')}` : ''
+  if (!held) return ['open', 'The paper does not hold its own quote.']
+  if (!results && figures.length) return ['thin', `It points to ${figures.slice(0, 3).join(', ')}, but no result was linked.`]
+  if (!results && claims) return ['thin', claims === 1 ? 'Only another claim stands behind it, no result.' : `Only ${claims} other claims stand behind it, no result.`]
+  if (!results) return ['open', 'No result was found behind it.']
+  if (missing.length) return ['thin', `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} in no quote behind it.`]
+  if (results >= 2 || figures.length) return ['held', `${plural(results, 'result')}${shown}.`]
+  return ['thin', 'One result, in no figure or table.']
+}

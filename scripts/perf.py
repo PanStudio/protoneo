@@ -30,99 +30,10 @@ from nodejs_wheel import node
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "ui" / "dist"
 ASSETS = DIST / "assets"
-DEFAULT_SUBMISSION = "sub_bdc6f5035f4c4a06b827d5a9"
-DEFAULT_JOB = "job_cce6f28d51a44686842d73a8"
+DEFAULT_TITLE = "PaperT"
 DEFAULT_PROGRAM = "venuex27"
 
-PROBE_JS = r"""
-import { createRequire } from 'node:module';
-const require = createRequire(process.env.PERF_UI_PKG);
-const { chromium } = require('playwright');
-
-const cfg = JSON.parse(process.env.PERF_CONFIG);
-const INIT_SCRIPT = `(() => {
-  window.__perf = { fcp: null, lcp: null, longTasks: [], pdfPaint: null };
-  const obs = (type, fn) => {
-    try {
-      const po = new PerformanceObserver((l) => l.getEntries().forEach(fn));
-      po.observe({ type, buffered: true });
-    } catch {}
-  };
-  obs('paint', (e) => {
-    if (e.name === 'first-contentful-paint') window.__perf.fcp = e.startTime;
-  });
-  obs('largest-contentful-paint', (e) => { window.__perf.lcp = e.startTime; });
-  obs('longtask', (e) => {
-    window.__perf.longTasks.push({ start: e.startTime, end: e.startTime + e.duration });
-  });
-  const checkPdf = () => {
-    if (window.__perf.pdfPaint !== null) return;
-    const c = document.querySelector('[data-page] canvas');
-    if (c && c.width > 0 && c.height > 0) window.__perf.pdfPaint = performance.now();
-  };
-  const mo = new MutationObserver(checkPdf);
-  document.addEventListener('DOMContentLoaded', () => {
-    checkPdf();
-    mo.observe(document.documentElement, { childList: true, subtree: true });
-  });
-})();`;
-
-async function measurePage(context, baseUrl, route) {
-  const page = await context.newPage();
-  const requests = [];
-  page.on('response', (res) => {
-    if (res.url().startsWith(baseUrl)) requests.push({ path: res.url().slice(baseUrl.length) });
-  });
-  await page.goto(baseUrl + route.path, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForFunction((expectPdf) => {
-    // A skeleton in a tab nobody has opened (display: none) is not waiting on anything shown.
-    if ([...document.querySelectorAll('.pn-skeleton')].some(e => e.checkVisibility())) return false;
-    if (!document.querySelector('main h1, [data-page], .desk')) return false;
-    const c = document.querySelector('[data-page] canvas');
-    return !expectPdf || Boolean(c && c.width > 0 && c.height > 0);
-  }, route.expectPdf, { timeout: 25000 });
-  const readyAt = await page.evaluate(() => performance.now());
-  await page.waitForTimeout(550);
-  const perf = await page.evaluate((ready) => {
-    const p = window.__perf;
-    const dcl = performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd ?? 0;
-    const fcp = p.fcp ?? dcl;
-    const ends = p.longTasks.filter((t) => t.end > fcp).map((t) => t.end);
-    const tti = Math.max(fcp, dcl, ready, ends.length ? Math.max(...ends) : 0);
-    return { fcp, lcp: p.lcp ?? fcp, tti, pdfPaint: p.pdfPaint };
-  }, readyAt);
-  await page.close();
-  const isJs = (r) => r.path.startsWith('/assets/') && /\.m?js(\?|$)/.test(r.path);
-  return {
-    name: route.name, path: route.path, cached: Boolean(route.cached),
-    expectPdf: Boolean(route.expectPdf), fcp_ms: Math.round(perf.fcp),
-    lcp_ms: Math.round(perf.lcp), tti_ms: Math.round(perf.tti),
-    pdf_paint_ms: perf.pdfPaint !== null ? Math.round(perf.pdfPaint) : null,
-    ships_pdf: requests.some((r) => /\/assets\/pdf[-.][^/]*\.m?js(\?|$)/.test(r.path)),
-    js_chunks: requests.filter(isJs).length,
-    api_calls: requests.filter((r) => r.path.startsWith('/api/')).length,
-  };
-}
-
-const browser = await chromium.launch(
-  cfg.chromePath ? { headless: true, executablePath: cfg.chromePath } : { headless: true },
-);
-const results = [];
-try {
-  for (const route of cfg.routes) {
-    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
-    await context.addInitScript(INIT_SCRIPT);
-    await context.addCookies([{
-      name: 'protoneo_session', value: cfg.token,
-      url: cfg.baseUrl, httpOnly: true, sameSite: 'Strict',
-    }]);
-    if (route.cached) await measurePage(context, cfg.baseUrl, { ...route, cached: false });
-    results.push(await measurePage(context, cfg.baseUrl, route));
-    await context.close();
-  }
-} finally { await browser.close(); }
-process.stdout.write(JSON.stringify(results));
-"""
+PROBE = Path(__file__).with_name("perf_probe.mjs")
 
 
 def _gzip_kb(data: bytes) -> float:
@@ -152,14 +63,20 @@ def measure_bundles() -> dict[str, Any]:
     bad_libs = ("katex", "shiki", "markdown-it", "markdownit")
     forbidden = [m for m in bad_libs if m.encode() in eb_low]
     return {
-        "entry_js_name": entry.name, "entry_js_kb": _kb(len(eb)), "entry_js_gzip_kb": _gzip_kb(eb),
-        "entry_css_kb": _kb(len(cb)), "entry_css_gzip_kb": _gzip_kb(cb) if cb else 0.0,
+        "entry_js_name": entry.name,
+        "entry_js_kb": _kb(len(eb)),
+        "entry_js_gzip_kb": _gzip_kb(eb),
+        "entry_css_kb": _kb(len(cb)),
+        "entry_css_gzip_kb": _gzip_kb(cb) if cb else 0.0,
         "max_non_pdf_js_name": biggest.name if biggest else "",
-        "max_non_pdf_js_kb": _kb(len(bb)), "max_non_pdf_js_gzip_kb": _gzip_kb(bb) if bb else 0.0,
-        "pdf_js_kb": _kb(len(pb)), "pdf_js_gzip_kb": _gzip_kb(pb) if pb else 0.0,
+        "max_non_pdf_js_kb": _kb(len(bb)),
+        "max_non_pdf_js_gzip_kb": _gzip_kb(bb) if bb else 0.0,
+        "pdf_js_kb": _kb(len(pb)),
+        "pdf_js_gzip_kb": _gzip_kb(pb) if pb else 0.0,
         "pdf_worker_kb": _kb(pdf_worker[0].stat().st_size) if pdf_worker else 0.0,
         "pdf_isolated": bool(pdf_js) and b"pdf.worker" not in eb_low,
-        "entry_forbidden": forbidden, "total_js_chunks": len(js_files),
+        "entry_forbidden": forbidden,
+        "total_js_chunks": len(js_files),
         "total_css_kb": _kb(sum(p.stat().st_size for p in css_files)),
     }
 
@@ -239,25 +156,23 @@ def _decode_json(hdrs: dict[str, str], raw: bytes) -> Any:
     return json.loads(body.decode("utf-8"))
 
 
-def _discover_targets(base_url: str, token: str, home: Path | None) -> dict[str, str]:
+def _discover_targets(base_url: str, token: str) -> dict[str, str]:
     jobs = _decode_json(*_http_get(f"{base_url}/api/v1/apps/review/jobs", token)[1:3])
-    job = next((j for j in jobs if j["job_id"] == DEFAULT_JOB), jobs[0] if jobs else None)
+    # The newest finished PaperT job: the paper every agent measures against.
+    done = [j for j in jobs if j.get("run_status") == "completed"]
+    job = next((j for j in done if j.get("title", "").startswith(DEFAULT_TITLE)), None)
+    job = job or (done[0] if done else (jobs[0] if jobs else None))
     sources = _decode_json(*_http_get(f"{base_url}/api/v1/sources", token)[1:3]).get("items", [])
-    sub_id = job["submission_id"] if job else DEFAULT_SUBMISSION
-    if home is not None and (home / "data" / "protoneo.db").exists():
-        with sqlite3.connect(str(home / "data" / "protoneo.db")) as conn:
-            q = "SELECT submission_id FROM app_review_submissions WHERE submission_id = ?"
-            row = conn.execute(q, (DEFAULT_SUBMISSION,)).fetchone()
-            if row is not None:
-                sub_id = str(row[0])
     src = ""
     if job and job.get("source_ids"):
         src = job["source_ids"][0]
     elif sources:
         src = sources[0]["source_id"]
     return {
-        "program_id": job["program_id"] if job else DEFAULT_PROGRAM, "submission_id": sub_id,
-        "job_id": job["job_id"] if job else "", "run_id": job["run_id"] if job else "",
+        "program_id": job["program_id"] if job else DEFAULT_PROGRAM,
+        "submission_id": job["submission_id"] if job else "",
+        "job_id": job["job_id"] if job else "",
+        "run_id": job["run_id"] if job else "",
         "source_id": src,
     }
 
@@ -289,13 +204,18 @@ def measure_api_and_caching(
     src_id = targets["source_id"]
     caching = _probe_caching(base_url, token, entry_js_name, src_id)
     endpoints = [
-        ("health", "/api/v1/health"), ("apps", "/api/v1/apps"),
-        ("models", "/api/v1/models"), ("providers", "/api/v1/providers"),
-        ("runs_list", "/api/v1/runs?limit=50"), ("sources_list", "/api/v1/sources"),
+        ("health", "/api/v1/health"),
+        ("apps", "/api/v1/apps"),
+        ("models", "/api/v1/models"),
+        ("providers", "/api/v1/providers"),
+        ("runs_list", "/api/v1/runs?limit=50"),
+        ("sources_list", "/api/v1/sources"),
         ("queue_overview", "/api/v1/apps/review/queue/overview"),
         ("program_queue", f"/api/v1/apps/review/programs/{targets['program_id']}/queue"),
         ("jobs_list", "/api/v1/apps/review/jobs"),
         ("job_detail", f"/api/v1/apps/review/jobs/{targets['job_id']}"),
+        ("job_worksheet", f"/api/v1/apps/review/jobs/{targets['job_id']}/worksheet"),
+        ("run_labels", f"/api/v1/runs/{targets['run_id']}/labels"),
         ("run_detail", f"/api/v1/runs/{targets['run_id']}"),
         ("run_ledger", f"/api/v1/runs/{targets['run_id']}/ledger"),
         ("run_state", f"/api/v1/runs/{targets['run_id']}/state"),
@@ -315,16 +235,23 @@ def measure_api_and_caching(
             is_gz = hdrs.get("content-encoding") == "gzip"
             raw_len = len(gzip.decompress(wire)) if is_gz else wire_len
         times.sort()
-        rows.append({
-            "name": name, "path": path, "cold_ms": round(cold_ms, 2),
-            "p50_ms": round(statistics.median(times), 2),
-            "p95_ms": round(times[max(0, int(len(times) * 0.95) - 1)], 2),
-            "wire_kb": _kb(wire_len), "raw_kb": _kb(raw_len),
-        })
+        rows.append(
+            {
+                "name": name,
+                "path": path,
+                "cold_ms": round(cold_ms, 2),
+                "p50_ms": round(statistics.median(times), 2),
+                "p95_ms": round(times[max(0, int(len(times) * 0.95) - 1)], 2),
+                "wire_kb": _kb(wire_len),
+                "raw_kb": _kb(raw_len),
+            }
+        )
     return caching, rows
 
 
-def measure_routes(base_url: str, token: str, targets: dict[str, str]) -> list[dict[str, Any]]:
+def measure_routes(
+    base_url: str, token: str, targets: dict[str, str], only: set[str], warm: bool
+) -> list[dict[str, Any]]:
     sub_path = f"/review/submissions/{targets['submission_id']}"
     job_path = f"/review/jobs/{targets['job_id']}"
     routes = [
@@ -339,32 +266,51 @@ def measure_routes(base_url: str, token: str, targets: dict[str, str]) -> list[d
         {"name": "reading_cached", "path": sub_path, "expectPdf": True, "cached": True},
         {"name": "job_paper_cached", "path": job_path, "expectPdf": True, "cached": True},
     ]
+    if only:
+        routes = [r for r in routes if r["name"] in only]
     chrome = os.environ.get("PLAYWRIGHT_CHROME") or shutil.which("google-chrome") or ""
-    cfg = {"baseUrl": base_url, "token": token, "chromePath": chrome, "routes": routes}
+    cfg = {
+        "baseUrl": base_url,
+        "token": token,
+        "chromePath": chrome,
+        "routes": routes,
+        "warm": warm,
+    }
     env = {
         **os.environ,
         "PERF_UI_PKG": str(ROOT / "ui" / "package.json"),
         "PERF_CONFIG": json.dumps(cfg),
     }
-    with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False, encoding="utf-8") as tmp:
-        tmp.write(PROBE_JS)
-        script_path = Path(tmp.name)
-    try:
-        res = node(
-            [str(script_path)], cwd=ROOT / "ui", env=env,
-            capture_output=True, text=True, return_completed_process=True,
-        )
-        if res.returncode != 0:
-            raise RuntimeError(f"Playwright probe failed:\n{res.stderr}")
-        parsed: list[dict[str, Any]] = json.loads(res.stdout)
-        return parsed
-    finally:
-        script_path.unlink(missing_ok=True)
+    res = node(
+        [str(PROBE)],
+        cwd=ROOT / "ui",
+        env=env,
+        capture_output=True,
+        text=True,
+        return_completed_process=True,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"Playwright probe failed:\n{res.stderr}")
+    parsed: list[dict[str, Any]] = json.loads(res.stdout)
+    return parsed
 
 
-def check_budgets(report: dict[str, Any]) -> list[str]:
+API_P95_MS = {
+    "health": 30.0,
+    "apps": 30.0,
+    "runs_list": 50.0,
+    "queue_overview": 80.0,
+    "jobs_list": 80.0,
+    "job_detail": 80.0,
+    "run_ledger": 80.0,
+    "source_spans": 80.0,
+}
+API_P95_DEFAULT_MS = 100.0
+NETIDLE_MS, FCP_MS, MAX_API_CALLS = 800, 300, 8
+
+
+def _bundle_budgets(b: dict[str, Any], c: dict[str, Any]) -> list[str]:
     failures: list[str] = []
-    b, c = report["bundles"], report["caching"]
     if b["entry_js_gzip_kb"] > 95.27:
         failures.append(f"entry JS gzip {b['entry_js_gzip_kb']} KB > 95.27 KB (+40 KB ceiling)")
     if b.get("entry_forbidden"):
@@ -385,62 +331,108 @@ def check_budgets(report: dict[str, Any]) -> list[str]:
         failures.append("API GET JSON lacks ETag / 304 Not Modified")
     if not c["etag_file_304"]:
         failures.append("source file route lacks ETag / 304 Not Modified")
-    limits = {
-        "health": 30.0, "apps": 30.0, "runs_list": 50.0, "queue_overview": 80.0,
-        "jobs_list": 80.0, "job_detail": 80.0, "run_ledger": 80.0, "source_spans": 80.0,
-    }
-    for row in report["api"]:
-        if row["name"] in limits and row["p95_ms"] > limits[row["name"]]:
-            failures.append(f"API {row['name']} p95 {row['p95_ms']} ms > {limits[row['name']]} ms")
-    for r in report["routes"]:
-        if not r["expectPdf"] and r["ships_pdf"]:
-            failures.append(f"route {r['name']} ({r['path']}) shipped PDF engine")
-        if not r["expectPdf"] and (r["tti_ms"] > 1500 or r["lcp_ms"] > 1500):
-            failures.append(f"route {r['name']} LCP={r['lcp_ms']}ms TTI={r['tti_ms']}ms > 1500 ms")
-        if r["cached"] and r["tti_ms"] > 1500:
-            failures.append(f"cached {r['name']} TTI {r['tti_ms']} ms > 1500 ms (D-40)")
-        if r["cached"] and (r["pdf_paint_ms"] is None or r["pdf_paint_ms"] > 1000):
-            failures.append(f"cached {r['name']} PDF paint {r['pdf_paint_ms']} ms > 1000 ms (D-40)")
     return failures
+
+
+def _route_budgets(r: dict[str, Any]) -> list[str]:
+    failures: list[str] = []
+    name = r["name"]
+    if not r["expectPdf"] and r["ships_pdf"]:
+        failures.append(f"route {name} ({r['path']}) shipped PDF engine")
+    if not r["expectPdf"] and (r["tti_ms"] > 1500 or r["lcp_ms"] > 1500):
+        failures.append(f"route {name} LCP={r['lcp_ms']}ms TTI={r['tti_ms']}ms > 1500 ms")
+    if r["cached"] and r["tti_ms"] > 1500:
+        failures.append(f"cached {name} TTI {r['tti_ms']} ms > 1500 ms (D-40)")
+    if r["cached"] and (r["pdf_paint_ms"] is None or r["pdf_paint_ms"] > 1000):
+        failures.append(f"cached {name} PDF paint {r['pdf_paint_ms']} ms > 1000 ms (D-40)")
+    if r["netidle_ms"] > NETIDLE_MS or not r["reached_idle"]:
+        failures.append(f"route {name} network idle {r['netidle_ms']} ms > {NETIDLE_MS} ms")
+    if r["fcp_ms"] > FCP_MS:
+        failures.append(f"route {name} FCP {r['fcp_ms']} ms > {FCP_MS} ms")
+    if r["api_calls"] > MAX_API_CALLS:
+        failures.append(f"route {name} made {r['api_calls']} API calls > {MAX_API_CALLS}")
+    return failures
+
+
+def check_budgets(report: dict[str, Any]) -> list[str]:
+    failures = _bundle_budgets(report["bundles"], report["caching"]) if report["bundles"] else []
+    for row in report["api"]:
+        limit = API_P95_MS.get(row["name"], API_P95_DEFAULT_MS)
+        if row["p95_ms"] > limit:
+            failures.append(f"API {row['name']} p95 {row['p95_ms']} ms > {limit} ms")
+    for r in report["routes"]:
+        failures.extend(_route_budgets(r))
+    return failures
+
+
+def _print_routes(routes: list[dict[str, Any]]) -> None:
+    print("\nRoutes (1920x1080 Headless Chrome, warm server):")
+    for r in routes:
+        pm = r["pdf_paint_ms"]
+        pdf_s = f"pdf={pm}ms" if pm is not None else f"ships_pdf={r['ships_pdf']}"
+        print(
+            f"  {r['name']:17s} FCP={r['fcp_ms']:4d}ms LCP={r['lcp_ms']:4d}ms "
+            f"TTI={r['tti_ms']:4d}ms idle={r['netidle_ms']:5d}ms {pdf_s} js={r['js_chunks']} "
+            f"api={r['api_calls']} polls={r['poll_calls']}"
+        )
+        slow = ", ".join(f"{c['path'].split('?')[0]} {c['ms']}ms" for c in r["slowest"][:3])
+        if slow:
+            print(f"      slowest: {slow}")
+        if r["dup_calls"]:
+            print("      repeated: " + ", ".join(f"{d['path']} x{d['n']}" for d in r["dup_calls"]))
 
 
 def _print_summary(report: dict[str, Any], failures: list[str]) -> None:
     b, c = report["bundles"], report["caching"]
-    print(f"Bundles: entry={b['entry_js_kb']}KB ({b['entry_js_gzip_kb']}KB gz), "
-          f"max={b['max_non_pdf_js_name']} {b['max_non_pdf_js_kb']}KB "
-          f"({b['max_non_pdf_js_gzip_kb']}KB gz)")
-    print(f"Caching: immutable={c['immutable_assets']}, gzip={c['gzip_json']}, "
-          f"etag_json={c['etag_json_304']}, etag_file={c['etag_file_304']}")
+    if b:
+        print(
+            f"Bundles: entry={b['entry_js_kb']}KB ({b['entry_js_gzip_kb']}KB gz), "
+            f"max={b['max_non_pdf_js_name']} {b['max_non_pdf_js_kb']}KB "
+            f"({b['max_non_pdf_js_gzip_kb']}KB gz)"
+        )
+        print(
+            f"Caching: immutable={c['immutable_assets']}, gzip={c['gzip_json']}, "
+            f"etag_json={c['etag_json_304']}, etag_file={c['etag_file_304']}"
+        )
     print("\nAPI Latency:")
     for row in report["api"]:
-        print(f"  {row['name']:17s} cold={row['cold_ms']:7.1f}ms p50={row['p50_ms']:6.2f}ms "
-              f"p95={row['p95_ms']:6.2f}ms wire={row['wire_kb']:6.2f}KB "
-              f"(raw={row['raw_kb']:6.2f}KB)")
-    print("\nRoutes (1920x1080 Headless Chrome):")
-    for r in report["routes"]:
-        pm = r["pdf_paint_ms"]
-        pdf_s = f"pdf={pm}ms" if pm is not None else f"ships_pdf={r['ships_pdf']}"
-        print(f"  {r['name']:17s} FCP={r['fcp_ms']:4d}ms LCP={r['lcp_ms']:4d}ms "
-              f"TTI={r['tti_ms']:4d}ms {pdf_s} js={r['js_chunks']} api={r['api_calls']}")
+        print(
+            f"  {row['name']:17s} cold={row['cold_ms']:7.1f}ms p50={row['p50_ms']:6.2f}ms "
+            f"p95={row['p95_ms']:6.2f}ms wire={row['wire_kb']:6.2f}KB "
+            f"(raw={row['raw_kb']:6.2f}KB)"
+        )
+    _print_routes(report["routes"])
     msg = f"\nBUDGET FAILURES ({len(failures)}):" if failures else "\nALL BUDGETS PASSED"
     print(msg)
     for item in failures:
         print(f"  FAIL {item}")
 
 
-def _measure_against(url: str, token: str, home: Path, bundles: dict[str, Any]) -> dict[str, Any]:
+def _measure_against(
+    url: str, token: str, args: argparse.Namespace, bundles: dict[str, Any]
+) -> dict[str, Any]:
     base = url.rstrip("/")
-    targets = _discover_targets(base, token, home)
-    caching, api_rows = measure_api_and_caching(base, token, bundles["entry_js_name"], targets)
-    routes = measure_routes(base, token, targets)
-    return {"bundles": bundles, "caching": caching, "api": api_rows, "routes": routes}
+    targets = _discover_targets(base, token)
+    only = set(filter(None, (args.routes or "").split(",")))
+    caching: dict[str, Any] = {}
+    api_rows: list[dict[str, Any]] = []
+    if not args.routes_only:
+        caching, api_rows = measure_api_and_caching(base, token, bundles["entry_js_name"], targets)
+    routes = [] if args.api_only else measure_routes(base, token, targets, only, not args.no_warm)
+    return {
+        "bundles": bundles if caching else {},
+        "caching": caching,
+        "api": api_rows,
+        "routes": routes,
+        "targets": targets,
+    }
 
 
 def _run_with_server(args: argparse.Namespace, bundles: dict[str, Any]) -> dict[str, Any]:
     source_home = Path(args.home).expanduser().resolve()
     if args.url:
         token = args.token or (source_home / "token").read_text().strip()
-        return _measure_against(args.url, token, source_home, bundles)
+        return _measure_against(args.url, token, args, bundles)
     port = _pick_port(args.port)
     base_url = f"http://127.0.0.1:{port}"
     with tempfile.TemporaryDirectory(prefix="protoneo-perf-") as tmp:
@@ -449,8 +441,18 @@ def _run_with_server(args: argparse.Namespace, bundles: dict[str, Any]) -> dict[
         env_file = Path(".env")
         env_args = ["--env-file", str(env_file)] if env_file.is_file() else []
         cmd = [
-            "uv", "run", "--locked", *env_args, "protoneo", "serve",
-            "--host", "127.0.0.1", "--port", str(port), "--data-root", str(snap),
+            "uv",
+            "run",
+            "--locked",
+            *env_args,
+            "protoneo",
+            "serve",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--data-root",
+            str(snap),
         ]
         env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
         proc = subprocess.Popen(
@@ -458,7 +460,7 @@ def _run_with_server(args: argparse.Namespace, bundles: dict[str, Any]) -> dict[
         )
         try:
             _wait_ready(base_url, token, proc)
-            return _measure_against(base_url, token, snap, bundles)
+            return _measure_against(base_url, token, args, bundles)
         finally:
             if proc.poll() is None:
                 os.kill(proc.pid, signal.SIGTERM)
@@ -478,6 +480,10 @@ def main() -> int:
     parser.add_argument("--build", action="store_true", help="Run UI build before measuring")
     parser.add_argument("--json", type=Path, help="Write JSON report to path")
     parser.add_argument("--no-fail", action="store_true", help="Exit 0 even on budget failures")
+    parser.add_argument("--routes", help="Comma-separated route names to measure (default all)")
+    parser.add_argument("--api-only", action="store_true", help="Skip the browser routes")
+    parser.add_argument("--routes-only", action="store_true", help="Skip API latency and caching")
+    parser.add_argument("--no-warm", action="store_true", help="Skip the warm-up pass")
     args = parser.parse_args()
 
     if args.build or not ASSETS.is_dir():

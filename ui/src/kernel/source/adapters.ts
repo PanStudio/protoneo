@@ -154,10 +154,14 @@ export function bboxOrigin(source: SourceInfo | null): 'top_left' | 'bottom_left
 
 export type ViewMode = 'pdf' | 'latex' | 'markdown'
 
+/** The source's row says it is a PDF, before any span confirms it can be drawn as one. */
+export function isPdf(source: SourceInfo | null): boolean {
+  return source?.mime === 'application/pdf' || !!source?.title.toLowerCase().endsWith('.pdf')
+}
+
 /** Picks the renderer from what the spans can locate. */
 export function viewMode(source: SourceInfo | null, spans: readonly Span[]): ViewMode {
   if (spans.some((s) => s.locator.file !== null)) return 'latex'
-  const pdf = source?.mime === 'application/pdf' || source?.title.toLowerCase().endsWith('.pdf')
-  if (pdf && spans.some((s) => s.locator.bbox !== null && s.locator.page !== null)) return 'pdf'
+  if (isPdf(source) && spans.some((s) => s.locator.bbox !== null && s.locator.page !== null)) return 'pdf'
   return 'markdown'
 }

@@ -70,4 +70,22 @@ describe('useJob', () => {
     expect(state.missing.value).toBe(false)
     scope.stop()
   })
+
+  it('re-reads on a report event only while the job still moves', async () => {
+    let calls = 0
+    let status: Job['status'] = 'completed'
+    const { state, scope } = open({ j: async () => (calls++, job('j', { status })) })
+    await settle()
+    expect(state.settled.value).toBe(true)
+    state.heard()
+    await settle()
+    expect(calls).toBe(1)
+
+    status = 'reporting'
+    await state.refresh()
+    state.heard()
+    await settle()
+    expect(calls).toBe(3)
+    scope.stop()
+  })
 })

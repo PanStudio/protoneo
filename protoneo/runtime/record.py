@@ -17,7 +17,8 @@ from protoneo.ledger.types import LedgerEvent
 from protoneo.llm.gateway import LLMGateway
 from protoneo.probes.metrics import RunMetrics, compute_metrics, deliberation_only
 from protoneo.runtime.commit import SYSTEM_SPEAKER
-from protoneo.runtime.loop import load_run_state
+from protoneo.runtime.loop import require_run, state_of_run
+from protoneo.runtime.memo import RunMemo
 from protoneo.store import RunRow, Store, TurnRow
 
 __all__ = ["RunRecord", "load_record"]
@@ -42,11 +43,13 @@ class RunRecord:
         return {cid: latest[cid] for cid in order if cid in latest}
 
 
-async def load_record(store: Store, run_id: str, *, llm: LLMGateway | None = None) -> RunRecord:
-    """Everything durable about ``run_id``. ``llm`` supplies model families for diversity."""
-    state = await load_run_state(store, run_id)
-    run = await store.runs.get(run_id)
-    assert run is not None  # load_run_state raised NotFound otherwise
+async def load_record(
+    store: Store, run_id: str, *, llm: LLMGateway | None = None, memo: RunMemo | None = None
+) -> RunRecord:
+    """Everything durable about ``run_id``. ``llm`` supplies model families for diversity;
+    ``memo`` supplies the spec and the reduced ledger."""
+    run = await require_run(store, run_id)
+    state = await state_of_run(store, run, memo)
     turns = await store.turns.list_for_run(run_id)
     families: dict[str, str] = {}
     if llm is not None:

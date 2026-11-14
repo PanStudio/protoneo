@@ -203,6 +203,16 @@ def test_stances_history_current_and_changes() -> None:
     assert changes == [("e1", "e3")]
 
 
+def test_current_stances_follow_apply_after_a_read() -> None:
+    """Reading a snapshot's stances must not hide a later speaker from the next snapshot."""
+    base = reduce([ev(1, "stance", "b", criterion_id="q", value=1)])
+    assert list(base.current_stances("q")) == ["b"]
+    later = apply(base, ev(2, "stance", "a", criterion_id="q", value=3))
+    assert list(later.current_stances("q")) == ["a", "b"]
+    assert list(base.current_stances("q")) == ["b"]
+    assert later.current_stances("none") == {}
+
+
 def test_valid_claims_filters_and_replacements() -> None:
     events = [
         ev(1, "claim", "a", tags=["weak"], verification="unverified"),

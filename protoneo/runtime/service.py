@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from typing import Any
@@ -28,6 +28,7 @@ from protoneo.core.events import (
 )
 from protoneo.core.ids import new_id
 from protoneo.core.spec import ProtocolSpec, RunSpec, Span
+from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import LedgerEvent
 from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.lineup import Lineup
@@ -46,6 +47,7 @@ from protoneo.runtime.loop import (
     load_run_state,
     require_run,
 )
+from protoneo.runtime.memo import RunMemo
 from protoneo.runtime.record import RunRecord, load_record
 from protoneo.runtime.tokens import TokenHub
 from protoneo.store import RunRow, Store
@@ -107,6 +109,7 @@ class RunService:
         self.events = events
         self.tokens = tokens
         self.lineup = lineup
+        self.memo = RunMemo(store)
         self._deps = LoopDeps(
             store=store, events=events, tokens=tokens, protocols=protocols, policies=policies,
             tools=tools, runner=executor_factory(llm),
@@ -234,11 +237,19 @@ class RunService:
             await etx.emit(run_id, RUN_CANCELLED, {"reason": "cancelled", "detail": ""})
 
     async def state(self, run_id: str) -> RunState:
-        return await load_run_state(self.store, run_id)
+        return await load_run_state(self.store, run_id, self.memo)
 
     async def record(self, run_id: str) -> RunRecord:
         """The run's durable record with metrics, for summaries and reports."""
-        return await load_record(self.store, run_id, llm=self.llm)
+        return await load_record(self.store, run_id, llm=self.llm, memo=self.memo)
+
+    def spec(self, run: RunRow) -> RunSpec:
+        """``run.spec`` validated, parsed once per spec hash."""
+        return self.memo.spec(run)
+
+    async def ledgers(self, runs: Sequence[RunRow]) -> dict[str, LedgerState]:
+        """The current reduced ledger of each of ``runs``, in one store read."""
+        return await self.memo.ledgers(runs)
 
     async def respond_human(self, run_id: str, turn_id: str, payload: Any) -> TurnSummary:
         """Answer a turn awaiting a human; the run then continues (§8.5)."""

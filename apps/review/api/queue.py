@@ -5,19 +5,22 @@
     GET  /programs/{id}/queue           one row per paper with its stage and next action
     POST /programs/{id}/queue/start     queue panels for ready papers; they run one at a time
     POST /programs/{id}/queue/retry     redo what failed for one paper
-    GET  /queue/overview                programs with packets and the rows needing the human
+    GET  /queue/overview                programs with packets, their rows, the rows needing you
+    GET  /queue/details?job_id=...      run, stances and worksheet standing of many jobs
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 from starlette.datastructures import UploadFile
 
 from apps.review.api.uploads import relative_parts, save_upload, upload_limit
 from apps.review.programs.store import ProgramStore
+from apps.review.queue.details import MAX_DETAIL_JOBS, PaperDetails, paper_details
 from apps.review.queue.items import QueueOverview, QueueView, queue_overview, queue_view
 from apps.review.queue.packets import PacketStore, ScanReport, packets_root
 from apps.review.queue.scheduler import QueueScheduler
@@ -102,5 +105,12 @@ def queue_router(
     @router.get("/queue/overview")
     async def overview() -> QueueOverview:
         return await queue_overview(ctx, worker)
+
+    @router.get("/queue/details")
+    async def details(
+        job_id: Annotated[list[str], Query(min_length=1, max_length=MAX_DETAIL_JOBS)],
+    ) -> PaperDetails:
+        """What each job's Papers row shows, for many jobs in one read."""
+        return await paper_details(ctx, job_id)
 
     return router

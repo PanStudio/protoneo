@@ -27,9 +27,9 @@ describe('useWaitingStore', () => {
       { run_id: 'r1', app: 'review', title: 'Owned by review', status: 'awaiting_human' },
       { run_id: 'r2', app: 'decision', title: 'Which option', status: 'awaiting_human', created_at: '2026-01-02T00:00:00Z' },
     ]
-    const get = vi.fn(async (path: string, opts?: { query?: { status?: string } }) => {
+    const get = vi.fn(async (path: string) => {
       if (path === '/api/v1/apps') return { items: [ui('review', 'Review'), ui('decision', 'Decide')] }
-      return { items: opts?.query?.status === 'awaiting_human' ? runs : [], next_cursor: null }
+      return { waiting: { items: runs, next_cursor: null }, running: { items: [], next_cursor: null } }
     })
     const app = createApp(Empty)
     app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: registry })
@@ -61,7 +61,7 @@ describe('useWaitingStore', () => {
       if (path === '/api/v1/apps') {
         return { items: [{ name: 'review', display_name: 'review', version: '1', description: '', ui: { route_prefix: '/review', nav_label: 'Review', icon: 'app' } }] }
       }
-      return { items: [], next_cursor: null }
+      return { waiting: { items: [], next_cursor: null }, running: { items: [], next_cursor: null } }
     })
     const app = createApp(Empty)
     app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: registry })
@@ -71,7 +71,8 @@ describe('useWaitingStore', () => {
     await Promise.all([waiting.load(true), waiting.load(true)])
 
     expect(waiting.count).toBe(1)
-    expect(get.mock.calls.filter(([path]) => path === '/api/v1/runs')).toHaveLength(2)
+    // Both run lists, waiting and running, come back in one read.
+    expect(get.mock.calls.filter(([path]) => path.startsWith('/api/v1/runs'))).toHaveLength(1)
   })
 
   it('keeps what it last read when a list fails, and says the count is unread', async () => {
@@ -93,7 +94,7 @@ describe('useWaitingStore', () => {
         return { items: [{ name: 'review', display_name: 'review', version: '1', description: '', ui: { route_prefix: '/review', nav_label: 'Review', icon: 'app' } }] }
       }
       if (fail) throw new ApiError({ type: 'urn:protoneo:ui:network-error', title: 'The ProtoNeo server does not answer', status: 0 })
-      return { items: [], next_cursor: null }
+      return { waiting: { items: [], next_cursor: null }, running: { items: [], next_cursor: null } }
     })
     const app = createApp(Empty)
     app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: registry })

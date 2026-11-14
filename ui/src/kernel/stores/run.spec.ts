@@ -289,6 +289,30 @@ describe('run event store', () => {
     expect(store.steps[0]!.turns.map((t) => t.status)).toEqual(['accepted'])
   })
 
+  it('reads nothing again when an ended run’s replay lands after its load', async () => {
+    const { store, last, get } = setup()
+    const chair = { turn_id: 't1', participant_id: 'p_chair', kind: 'moderate', status: 'accepted', model_served: null, finished_at: '2026-09-25T00:00:00Z' }
+    const replies: Record<string, unknown> = {
+      '/api/v1/runs/{id}': { run_id: 'r1', status: 'completed', spec: {} },
+      '/api/v1/runs/{id}/state': { as_of_seq: 2, stances: {}, cruxes: [], open_items: {} },
+      '/api/v1/runs/{id}/ledger': { items: [{ event_id: 'e1', seq: 1 }, { event_id: 'e2', seq: 2 }], next_cursor: null },
+      '/api/v1/runs/{id}/turns': { items: [chair], next_cursor: null },
+    }
+    get.mockImplementation((async (path: string) => replies[path]) as never)
+    store.attach()
+    last().open()
+    last().send(durable(1, 'run_started'))
+    last().send(durable(2, 'turn_started', { turn_id: 't1', participant_id: 'p_chair', kind: 'moderate', step_index: 0 }))
+    last().send(durable(3, 'turn_accepted', { turn_id: 't1', status: 'accepted' }))
+    last().send(durable(4, 'ledger_appended', { turn_id: 't1', from_seq: 1, to_seq: 2 }))
+    last().send(durable(5, 'run_completed'))
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(seqs(store)).toEqual([1, 2, 3, 4, 5])
+    const reads = get.mock.calls.map((c) => c[0]).filter((p) => p !== '/api/v1/runs/{id}')
+    expect(reads.sort()).toEqual(['/api/v1/runs/{id}/ledger', '/api/v1/runs/{id}/state', '/api/v1/runs/{id}/turns'])
+  })
+
   it('applies a live run’s held frames as soon as its record says it is live', async () => {
     const { store, last } = setup()
     store.attach()

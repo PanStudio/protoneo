@@ -146,6 +146,8 @@ export interface GroupCounts {
   aiText: boolean
   app: readonly RoomTab[]
   appLabel: string
+  /** The app's own views of the source, read before the room's: a brief, a map of its claims. */
+  lead?: readonly RoomTab[]
 }
 
 /** Where a span sits, as a note's card names it: "p. 6", or "s:042" for a source without pages. */
@@ -161,6 +163,7 @@ export function spanPlace(span: Pick<Span, 'seq' | 'locator'> | undefined): stri
  */
 export function roomGroups(c: GroupCounts): RoomGroup[] {
   const source: RoomTab[] = [
+    ...(c.lead ?? []),
     { id: 'passage', label: 'Passage' },
     { id: 'ask', label: `Ask the ${c.noun}`, short: 'Ask', count: c.asked || null, keyHint: 'A' },
     ...(c.aiText ? [{ id: 'ai-text', label: 'AI text estimate', short: 'AI text' }] : []),

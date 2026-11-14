@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest'
+import type { LedgerEntry } from '../../../kernel/run/adapters'
+import type { ObjectEntry } from '../../../kernel/source/adapters'
+import { composeClaims, type ClaimInputs, type ClaimsAid } from './claimsMap'
+import type { AnalysisNode, DeskCrux, PaperAnalysis } from './layers'
+
+const SOURCE = 'src_a'
+const span = (n: number) => `${SOURCE}:${String(n).padStart(5, '0')}`
+
+function node(id: string, type: AnalysisNode['type'], at: number, quote = `quote ${id}`, verified = true): AnalysisNode {
+  return {
+    node_id: id, type, label: `${type} ${id}`, detail: '', page: 1, section: null, verified,
+    citations: [{ span_id: span(at), quote, verification: verified ? 'verified' : 'unverified' }],
+  }
+}
+
+/** The aid lists claims and contributions with the server's own checks on them. */
+function aid(nodes: AnalysisNode[], numbers: Record<string, string[]> = {}): ClaimsAid {
+  const claims = nodes
+    .filter((n) => n.type === 'claim' || n.type === 'contribution')
+    .map((n) => ({
+      claim: {
+        node_id: n.node_id, type: n.type, label: n.label, detail: n.detail, interpretation: 'unverified' as const,
+        citations: n.citations.map((c) => ({ span_id: c.span_id, quote: c.quote, event_id: null, status: c.verification })),
+        verification: n.verified ? ('verified' as const) : ('unverified' as const), unsupported_numbers: numbers[n.node_id] ?? [],
+      },
+      evidence: [],
+    }))
+  return { source_id: SOURCE, analysis_version: 1, status: 'done', claims, limitations: ['Support links are machine extractions.'], total: claims.length, offset: 0, limit: 100 }
+}
+
+function inputs(nodes: AnalysisNode[], edges: [string, string, string][], extra: Partial<ClaimInputs> = {}): ClaimInputs {
+  const analysis = { status: 'done', nodes, edges: edges.map(([source, type, target]) => ({ source, type, target })) } as unknown as PaperAnalysis
+  return {
+    aid: aid(nodes), analysis, order: new Map(Array.from({ length: 20 }, (_, i) => [span(i), i])), pageOf: () => 1,
+    objects: [], ledger: [], cruxes: [], sourceId: SOURCE, ...extra,
+  }
+}
+
+function figure(label: string, at: number, mentions: number[]): ObjectEntry {
+  return { kind: 'figure', label, span_id: span(at), caption: '', caption_span_ids: [], mentions: mentions.map(span), page: 3, status: 'described', has_crop: true }
+}
+
+function event(eventId: string, at: number, tags: string[], valid: boolean | null = true): LedgerEntry {
+  return {
+    eventId, seq: 1, turnId: null, speaker: 'p_a', kind: 'claim', criterionId: null, targets: [], addressedTo: [], text: 'said',
+    value: null, confidence: null, citations: [{ spanId: span(at), eventId: null, quote: 'q', status: 'verified' }],
+    verification: 'verified', tags, valid, createdAt: null,
+  }
+}
+
+describe('composeClaims', () => {
+  it('grades a claim on the results the paper holds, a figure making one enough, and a design on what it produces', () => {
+    const nodes = [
+      node('two', 'claim', 1), node('r1', 'result', 2), node('r2', 'result', 3),
+      node('fig', 'claim', 4), node('r3', 'result', 5),
+      node('one', 'claim', 6), node('r4', 'result', 7), node('r5', 'result', 8, 'gone', false),
+      node('design', 'contribution', 0), node('r6', 'result', 9), node('r7', 'result', 10),
+    ]
+    const map = composeClaims(
+      inputs(nodes, [['r1', 'supports', 'two'], ['r2', 'supports', 'two'], ['r3', 'supports', 'fig'], ['r4', 'supports', 'one'], ['r5', 'supports', 'one'], ['design', 'produces', 'r6'], ['design', 'produces', 'r7']], {
+        objects: [figure('Fig. 6', 15, [5])],
+      }),
+    )
+    const by = Object.fromEntries([...map.contributions, ...map.claims].map((c) => [c.nodeId, c]))
+    expect(by.two).toMatchObject({ support: 'held', why: '2 results.' })
+    expect(by.fig).toMatchObject({ support: 'held', why: '1 result, shown in Fig. 6.' })
+    // A result whose quote the paper does not hold is listed after, and does not count.
+    expect(by.one).toMatchObject({ support: 'thin', why: 'One result, in no figure or table.' })
+    expect(by.one!.backing.map((b) => [b.nodeId, b.held])).toEqual([['r4', true], ['r5', false]])
+    expect(by.design).toMatchObject({ support: 'held' })
+    expect(map.claims.map((c) => c.nodeId)).toEqual(['two', 'fig', 'one'])
+    expect(map.counts).toEqual({ held: 3, thin: 1, open: 0 })
+  })
+
+  it('says plainly when nothing stands behind a claim, or only another claim does, or its own quote fails', () => {
+    const nodes = [node('bare', 'claim', 1), node('leaning', 'claim', 2), node('base', 'claim', 3), node('r', 'result', 4), node('false', 'claim', 5, 'x', false)]
+    const map = composeClaims(inputs(nodes, [['base', 'supports', 'leaning']]))
+    const by = Object.fromEntries(map.claims.map((c) => [c.nodeId, c]))
+    expect(by.bare).toMatchObject({ support: 'open', why: 'No result was found behind it.' })
+    expect(by.leaning).toMatchObject({ support: 'thin', why: 'Only another claim stands behind it, no result.' })
+    expect(by.false).toMatchObject({ support: 'open', why: 'The paper does not hold its own quote.' })
+
+    // Results behind the claim it leans on count, and say whose they are.
+    const through = composeClaims(inputs(nodes, [['base', 'supports', 'leaning'], ['r', 'supports', 'base']])).claims.find((c) => c.nodeId === 'leaning')!
+    expect(through.backing).toMatchObject([{ nodeId: 'r', via: 'claim base' }])
+  })
+
+  it('counts a number as held when a quote behind the claim has it, in any spelling', () => {
+    const nodes = [node('k', 'claim', 1), node('r', 'result', 2, 'reduced post time from 8 . 70 to 1,024 μ s')]
+    const input = inputs(nodes, [['r', 'supports', 'k']])
+    input.aid = aid(nodes, { k: ['8.7', '1024 μs', '98%'] })
+    const [k] = composeClaims(input).claims
+    expect(k).toMatchObject({ missing: ['98%'], support: 'thin', why: '98% is in no quote behind it.' })
+  })
+
+  it('finds a result the analysis left unlinked by the quantity and subject it shares with the claim', () => {
+    const nodes = [
+      node('k', 'claim', 1, 'scheduling lowers kernel latency by up to 3 × .'), node('same', 'result', 2, 'achieves 3 × lower latency'),
+      node('other', 'result', 3, 'is 3 × faster'), node('near', 'result', 4, 'achieves 3 . 4 × lower latency'),
+    ]
+    nodes[0]!.label = 'Spread scheduling lowers kernel latency up to 3×'
+    nodes[1]!.label = 'Spread scheduling cuts latency 3×'
+    nodes[2]!.label = 'Allgather is 3× faster'
+    nodes[3]!.label = 'Kernel latency 3.4× lower'
+    const [k] = composeClaims(inputs(nodes, [])).claims
+    expect(k!.backing.map((b) => [b.nodeId, b.match])).toEqual([['same', '3×']])
+    expect(k).toMatchObject({ support: 'thin', why: 'One result, in no figure or table.' })
+  })
+
+  it('brings in what the panel said of the claim or its results, and the cruxes there, leaving withdrawn words out', () => {
+    const nodes = [node('k', 'claim', 1), node('r', 'result', 2)]
+    const cruxes = [{ id: 'x', text: 'Is it real?', criterionId: null, events: ['e9'], spanIds: [span(2)] }, { id: 'y', text: 'Elsewhere', criterionId: null, events: [], spanIds: [span(9)] }] as DeskCrux[]
+    const ledger = [event('e1', 1, ['strength']), event('e2', 2, ['weakness']), event('e3', 2, [], false), event('e4', 9, ['weakness'])]
+    const [k] = composeClaims(inputs(nodes, [['r', 'supports', 'k']], { ledger, cruxes })).claims
+    expect(k!.said.map((s) => [s.event.eventId, s.stance])).toEqual([['e1', 'strength'], ['e2', 'weakness']])
+    expect(k!.cruxes.map((c) => c.id)).toEqual(['x'])
+  })
+})

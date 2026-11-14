@@ -38,6 +38,7 @@ const router = useRouter()
 const toasts = useToastsStore()
 
 const ws = useWorksheet(props.job.jobId)
+const documents = { markdown: ws.documentUrl('markdown'), pdf: ws.documentUrl('pdf') }
 const container = ref<HTMLElement | null>(null)
 const origin = ref<HTMLElement | null>(null)
 const focusSpan = ref<string | null>(null)
@@ -168,7 +169,7 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
           <PSkeleton v-if="!sheet && !ws.error.value" :lines="10" />
           <PEmpty v-else-if="!sheet" title="Could not load the form" tone="bad" icon="alert">{{ ws.error.value }}</PEmpty>
           <template v-else>
-            <WorksheetBar :sheet="sheet" :saving="ws.saving.value" :paper-open="paperOpen" :document-url="ws.documentUrl" @paper="paperOpen = !paperOpen" @export="download" @sign="review.goTo('ws-sign')" @jump="jump" />
+            <WorksheetBar :sheet="sheet" :saving="ws.saving.value" :paper-open="paperOpen" :documents="documents" @paper="paperOpen = !paperOpen" @export="download" @sign="review.goTo('ws-sign')" @jump="jump" />
             <p class="pn-sr-only" role="status">{{ said }}</p>
             <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
             <FormFilePrompt v-if="!sheet.packetKey" :blocks="ws.blocks.value" @file="(text, submission) => ws.setForm(text, submission)" />
@@ -241,49 +242,9 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
   counter-reset: field;
 }
 
-.back {
-  display: none;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  width: calc(100% + 2 * var(--pn-space-4));
-  margin-inline: calc(-1 * var(--pn-space-4));
-  min-height: 44px;
-  padding: 0 var(--pn-space-4);
-  border: 0;
-  border-bottom: 1px solid var(--pn-border);
-  background: var(--pn-surface);
-  color: var(--pn-accent);
-  font: 500 var(--pn-text-sm) var(--pn-font);
-  text-align: left;
-  cursor: pointer;
-}
-
-.source {
-  min-height: 100%;
-  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-5);
-  background: var(--pn-well);
-}
-
 @media (max-width: 960px) {
   .ws {
     flex: none;
-  }
-
-  .source:not(.open) {
-    display: none;
-  }
-
-  .source.open {
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-    overflow: auto;
-    padding-top: 0;
-  }
-
-  .source.open .back {
-    display: block;
   }
 
   .doc {
