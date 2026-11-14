@@ -247,8 +247,10 @@ onBeforeUnmount(() => run.value?.detach())
 }
 
 /* Beside the move, a column this narrow sets most titles in three lines, and the
-   move's narrower why may take the third line their height leaves it. */
-@container job-head (min-width: 880px) and (max-width: 1279px) {
+   move's narrower why may take the third line their height leaves it. From
+   1090px the move has room for its why in two lines and the title column sets
+   most titles in two, so a laptop keeps that line for the paper. */
+@container job-head (min-width: 880px) and (max-width: 1089px) {
   .job :deep(> .head .titles) {
     --title-lines: 3;
   }
