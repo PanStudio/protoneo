@@ -6,6 +6,7 @@ import { ApiError } from '../api/problem'
 import {
   bboxOrigin,
   emptyStructure,
+  isPdf,
   toItems,
   toMarkdown,
   toSourceFile,
@@ -18,6 +19,7 @@ import {
   type SourceStructure,
   type Span,
 } from '../source/adapters'
+import { warmPdf } from '../source/pdf'
 import { useKernelServices } from '../services'
 import type { LoadStatus } from './apps'
 
@@ -55,11 +57,14 @@ function sourceStoreSetup(sourceId: string) {
     status.value = 'loading'
     error.value = null
     try {
-      const [info, spanBody] = await Promise.all([
-        api.get('/api/v1/sources/{id}', path),
-        api.get('/api/v1/sources/{id}/spans', path),
-      ])
-      source.value = toSourceInfo(info)
+      // The row comes back long before the spans: a PDF starts on its way now.
+      const row = api.get('/api/v1/sources/{id}', path).then((info) => {
+        const parsed = toSourceInfo(info)
+        if (isPdf(parsed)) warmPdf(fileUrl.value)
+        return parsed
+      })
+      const [info, spanBody] = await Promise.all([row, api.get('/api/v1/sources/{id}/spans', path)])
+      source.value = info
       spans.value = toItems(spanBody, toSpan).items.sort((a, b) => a.seq - b.seq)
       await loadBody()
       status.value = 'ready'
