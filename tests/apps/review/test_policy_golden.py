@@ -189,8 +189,35 @@ def test_only_the_merit_criterion_lists_caps(spec: RunSpec) -> None:
     assert "Caps:" not in c.assess_instructions(others)
     assert "under Caps" not in c.assess_instructions(others)
     text = c.assess_instructions(merit)
-    assert '"overall_merit": a critical decisive weakness that is hard to fix' in text
+    assert '"overall_merit": a critical decisive weakness (w1, w2, ...) that is hard' in text
     assert "A higher value is lowered to the cap" in text
+    assert "Your reject case argues one side, so it sets no cap" in text
+
+
+def test_only_a_listed_weakness_caps_merit_not_the_reject_case(
+    spec: RunSpec, make_view: Callable[..., LedgerView], make_req: Callable[..., TurnRequest]
+) -> None:
+    """The reject case is an advocate's case and always reads major, so capping from it set
+    every merit score from its fixability label; a listed weakness with the same labels caps."""
+    case = json.loads((Path(__file__).parent / "golden" / "assess_score_over_cap.json").read_text())
+    output, speaker = dict(case["output"]), case["speaker"]
+    hard = {"severity": "major", "fixability": "hard"}
+    output["strongest_reason_to_reject"] = output["strongest_reason_to_reject"] | hard
+    output["weaknesses"] = [output["weaknesses"][0] | hard, *output["weaknesses"][1:]]
+
+    def merit(decisive: str) -> tuple[Any, Any]:
+        scores = [s | {"decisive_weakness": decisive} if s["criterion_id"] == "overall_merit"
+                  else s for s in output["scores"]]  # fmt: skip
+        drafts = ReviewPolicy().interpret(
+            make_req(TurnKind.ASSESS, speaker, "open"), {**output, "scores": scores},
+            make_view(speaker, "open"), spec,
+        )  # fmt: skip
+        [stance] = [d for d in drafts if d.kind == "stance" and d.criterion_id == "overall_merit"]
+        return stance.value, stance.ext.get("review", {}).get("capped_from")
+
+    cap = c.ceiling(next(cr for cr in spec.criteria if c.capped(cr)), "major", "hard")
+    assert merit("r1") == (4, None)
+    assert merit("w1") == (cap, 4)
 
 
 def test_a_critical_weakness_that_is_hard_to_fix_caps_merit_at_the_bottom(spec: RunSpec) -> None:

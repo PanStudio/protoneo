@@ -411,9 +411,11 @@ _DECISIONS = """\
 
 
 _CAP_RULE = """\
-  - On a criterion listed under Caps, the decisive weakness caps the value by its severity \
-and fixability, as listed there. A higher value is lowered to the cap, so rate severity and \
-fixability for what the weakness is, not for the score you want.
+  - On a criterion listed under Caps, a decisive weakness from your weaknesses (w1, w2, \
+...) caps the value by its severity and fixability, as listed there. A higher value is \
+lowered to the cap, so rate severity and fixability for what the weakness is, not for the \
+score you want. Your reject case argues one side, so it sets no cap: when it is decisive, \
+weigh it against your strongest strength and give the level both of them meet.
 """
 
 
@@ -421,10 +423,10 @@ def assess_instructions(criteria: Sequence[Criterion], role: str = "") -> str:
     """The assess turn's task. ``role`` names the seat, so its points come from its remit:
     seats on one model with one source otherwise converge on the same list."""
     caps = [
-        f'- "{c.criterion_id}": a critical decisive weakness that is hard to fix allows at most '
-        f"{ceiling(c, 'critical', 'hard')!r}; a major one that is hard to fix, at most "
-        f"{ceiling(c, 'major', 'hard')!r}; a major or critical one that is moderate to fix, "
-        f"at most {ceiling(c, 'major', 'moderate')!r}."
+        f'- "{c.criterion_id}": a critical decisive weakness (w1, w2, ...) that is hard to fix '
+        f"allows at most {ceiling(c, 'critical', 'hard')!r}; a major one that is hard to fix, "
+        f"at most {ceiling(c, 'major', 'hard')!r}; a major or critical one that is moderate "
+        f"to fix, at most {ceiling(c, 'major', 'moderate')!r}."
         for c in criteria
         if capped(c)
     ]

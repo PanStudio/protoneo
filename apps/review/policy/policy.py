@@ -309,7 +309,8 @@ def _score_basis(
     the level above, so every score points at the evidence that sets it. On a capped
     criterion a score above the bottom must also name the strength that keeps it from the
     level below, and a score over the cap its decisive weakness sets (``contracts.ceiling``)
-    is lowered to the cap in ``s``, which keeps the score it gave under ``capped_from``."""
+    is lowered to the cap in ``s``, which keeps the score it gave under ``capped_from``. Only
+    a listed weakness caps; the reject case ``r1`` does not."""
     refs: dict[str, str | None] = {}
     for field, allowed in (("decisive_weakness", list(weak)), ("strongest_strength", strong)):
         ref = (s.get(field) or "").strip().lower() or None
@@ -334,7 +335,9 @@ def _score_basis(
                 f"name it (w{len(weak)})"
             )
         decisive = refs["decisive_weakness"]
-        if decisive is not None:
+        # The reject case is argued as an advocate's case, so its severity and fixability
+        # are one side's labels; a cap from it set every merit score from one label.
+        if decisive is not None and decisive != "r1":
             severity, fixability = weak[decisive]
             cap = c.ceiling(criterion, severity, fixability)
             if cap is not None and position > criterion.scale.normalize(cap) + 1e-9:
