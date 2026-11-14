@@ -16,6 +16,7 @@ import protoneo.llm.settings as llm_settings
 from protoneo.api.factory import create_app
 from protoneo.core.errors import ValidationFailed
 from protoneo.llm import gateway_discovery
+from protoneo.llm.lineup import Lineup
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.policy.generic import GenericPolicy
 from protoneo.runtime.context import KernelContext, build_context
@@ -118,7 +119,7 @@ async def test_subscription_login_paste_flow_status_models_and_logout(
 
 
 async def test_lineups_lists_files_with_roles_and_errors(
-    api: httpx.AsyncClient, isolated_env: Path
+    api: httpx.AsyncClient, isolated_env: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _write_lineup(isolated_env, "lab")
     _write_lineup(isolated_env, "broken", "name: broken\nnodes: {}\n")
@@ -129,6 +130,20 @@ async def test_lineups_lists_files_with_roles_and_errors(
     assert {r["role"]: (r["route"], r["context_window"]) for r in lab["roles"]} == {
         "panel.technical": ("lab/m", 8192), "synthesizer": ("codex/gpt-5.4", 272000)
     }
+
+    # A file is parsed again only once it changes.
+    parsed: list[str] = []
+    load = Lineup.load
+
+    def counted(name: str | None = None, **kw: Any) -> Lineup:
+        parsed.append(str(name))
+        return load(name, **kw)
+
+    monkeypatch.setattr(Lineup, "load", counted)
+    assert (await api.get("/api/v1/lineups")).json()["items"] == items
+    _write_lineup(isolated_env, "broken")
+    fixed, again = (await api.get("/api/v1/lineups")).json()["items"]
+    assert (parsed, fixed["valid"], again) == (["broken"], True, lab)
 
 
 async def test_readiness_is_health_lineups_and_sign_ins_in_one_read(

@@ -7,6 +7,8 @@ that fails validation is listed with its error instead of being hidden.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
@@ -15,7 +17,7 @@ from protoneo.core.errors import ProtoNeoError
 from protoneo.llm.lineup import Lineup
 from protoneo.runtime.context import KernelContext
 
-__all__ = ["LineupRole", "LineupSummary", "lineups_of", "lineups_router"]
+__all__ = ["LineupFiles", "LineupRole", "LineupSummary", "lineups_router"]
 
 
 class LineupRole(BaseModel):
@@ -54,17 +56,44 @@ def _summary(ctx: KernelContext, name: str) -> LineupSummary:
     return LineupSummary(name=name, active=active, valid=True, roles=roles)
 
 
-def lineups_of(ctx: KernelContext) -> Page[LineupSummary]:
-    folder = ctx.home / "lineups"
-    names = sorted(p.stem for p in folder.glob("*.yaml")) if folder.is_dir() else []
-    return Page(items=[_summary(ctx, name) for name in names])
+class LineupFiles:
+    """The lineup files' summaries, each file parsed again only once it changes.
+
+    Every page reads them through ``/readiness``; parsing the YAML was most of that.
+    """
+
+    def __init__(self, ctx: KernelContext) -> None:
+        self._ctx = ctx
+        self._seen: dict[str, tuple[tuple[int, int], LineupSummary]] = {}
+
+    def page(self) -> Page[LineupSummary]:
+        folder = self._ctx.home / "lineups"
+        names = sorted(p.stem for p in folder.glob("*.yaml")) if folder.is_dir() else []
+        self._seen = {n: seen for n, seen in self._seen.items() if n in names}
+        return Page(items=[self._summary(folder, name) for name in names])
+
+    def _summary(self, folder: Path, name: str) -> LineupSummary:
+        try:
+            st = (folder / f"{name}.yaml").stat()
+        except OSError:
+            return _summary(self._ctx, name)
+        stamp = (st.st_mtime_ns, st.st_size)
+        seen = self._seen.get(name)
+        if seen is None or seen[0] != stamp:
+            seen = self._seen[name] = (stamp, _summary(self._ctx, name))
+        active = self._ctx.lineup is not None and self._ctx.lineup.name == name
+        summary = seen[1]
+        if summary.active != active:
+            return summary.model_copy(update={"active": active})
+        return summary
 
 
 def lineups_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["models"])
+    files = LineupFiles(ctx)
 
     @router.get("/lineups")
     async def list_lineups() -> Page[LineupSummary]:
-        return lineups_of(ctx)
+        return files.page()
 
     return router

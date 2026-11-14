@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from protoneo.api.v1.lineups import LineupSummary, lineups_of
+from protoneo.api.v1.lineups import LineupFiles, LineupSummary
 from protoneo.api.v1.providers import providers_of
 from protoneo.api.v1.schemas import Page
 from protoneo.api.v1.system import Health, health_of
@@ -32,11 +32,12 @@ class Readiness(BaseModel):
 def readiness_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["system"])
     registry = ProviderRegistry()  # type: ignore[no-untyped-call]  # legacy module
+    lineups = LineupFiles(ctx)
 
     @router.get("/readiness")
     async def readiness() -> Readiness:
         """``/health``, ``/lineups`` and ``/providers`` in one response."""
         providers = await providers_of(ctx, registry)
-        return Readiness(health=health_of(ctx), lineups=lineups_of(ctx), providers=providers)
+        return Readiness(health=health_of(ctx), lineups=lineups.page(), providers=providers)
 
     return router
