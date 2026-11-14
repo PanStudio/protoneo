@@ -114,6 +114,10 @@ async function discover(one?: EndpointSetting): Promise<void> {
     else toasts.push(`${one.display_name} did not answer at ${one.url}`, 'bad', { actor: 'machine' })
     return
   }
+  if (!all.value.some((e) => e.enabled)) {
+    toasts.push('No server is switched on, so none was asked. Switch one on below.', 'info', { actor: 'machine' })
+    return
+  }
   const silent = all.value.filter((e) => e.enabled && system.liveCheck(e.id)?.online === false).map((e) => e.display_name)
   toasts.push(
     silent.length ? `Checked the servers: ${listWords(silent)} did not answer` : `Checked the servers: ${plural(system.catalog.length)} found`,
