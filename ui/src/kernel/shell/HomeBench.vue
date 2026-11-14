@@ -12,13 +12,14 @@ import PIcon from '../ui/PIcon.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import PWorking from '../ui/PWorking.vue'
 import { formatWhen } from '../ui/status'
+import { stillStopped } from './bench'
 
 const runs = useRunsStore()
 // The runs at work are read with what waits on you; until then "idle" is a guess.
 const waiting = useWaitingStore()
 const connection = useConnectionStore()
 const active = computed(() => runs.active.slice(0, 5))
-const stopped = computed(() => runs.items.filter((r) => ['failed', 'interrupted'].includes(r.status)).slice(0, 4))
+const stopped = computed(() => stillStopped(runs.items).slice(0, 4))
 // The footnote marks, in a compositor's order; there are never more than four.
 const marks = ['†', '‡', '§', '¶']
 const known = computed(() => runs.status === 'ready' || runs.items.length > 0)
