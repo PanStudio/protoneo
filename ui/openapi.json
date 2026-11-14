@@ -126,6 +126,11 @@
             "title": "Kind",
             "type": "string"
           },
+          "qualifier": {
+            "default": "",
+            "title": "Qualifier",
+            "type": "string"
+          },
           "quote": {
             "default": "",
             "title": "Quote",

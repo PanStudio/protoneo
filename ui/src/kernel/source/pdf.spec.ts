@@ -66,7 +66,7 @@ describe('warmPdf', () => {
     expect(pdf.tasks.map((t) => t.args.url ?? 'bytes')).toEqual(['bytes', URL_A])
   })
 
-  it('lets the worker go quietly when the file does not come, and asks for it by address', async () => {
+  it('asks for the file by address on the booted worker when the bytes do not come, quietly', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })))
     const unhandled = vi.fn()
     process.on('unhandledRejection', unhandled)
@@ -75,7 +75,8 @@ describe('warmPdf', () => {
       warmPdf(URL_A)
       await openPdf(URL_A)
       await new Promise((r) => setTimeout(r, 20))
-      expect(pdf.workers[0]!.destroy).toHaveBeenCalledOnce()
+      expect(pdf.workers).toHaveLength(1)
+      expect(pdf.workers[0]!.destroy).not.toHaveBeenCalled()
       expect(pdf.tasks.map((t) => t.args.url)).toEqual([URL_A])
       expect(unhandled).not.toHaveBeenCalled()
     } finally {

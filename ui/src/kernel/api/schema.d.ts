@@ -2324,6 +2324,11 @@ export interface components {
              */
             kind: "contested" | "reject_case" | "weakness" | "unverified";
             /**
+             * Qualifier
+             * @default
+             */
+            qualifier: string;
+            /**
              * Quote
              * @default
              */
