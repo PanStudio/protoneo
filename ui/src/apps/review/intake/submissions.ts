@@ -114,15 +114,30 @@ function plural(n: number, one: string, many = `${one}s`): string {
 export function intakeCounts(structure: Pick<SourceStructure, 'objects' | 'references'>, analysis: Pick<PaperAnalysis, 'nodes' | 'stages' | 'status'>): string {
   const figures = structure.objects.filter((o) => o.kind === 'figure')
   const described = figures.filter((o) => o.status === 'described').length
-  const flagged = structure.references.filter((r) => r.flags.length > 0).length
   const nodes = (type: string) => analysis.nodes.filter((n) => n.type === type).length
   const built = analysis.status === 'done' && analysis.stages.length > 0 && analysis.stages.every((s) => s.status === 'done')
   return [
     figures.length ? `${described} of ${plural(figures.length, 'figure')} described` : 'No figures',
     plural(structure.objects.filter((o) => o.kind === 'table').length, 'table'),
-    `${plural(structure.references.length, 'reference')}, ${flagged} flagged`,
+    referenceCount(structure.references),
     ...(built ? [plural(nodes('claim'), 'claim'), plural(nodes('method'), 'method')] : []),
   ].join(', ')
+}
+
+// Most venues' references carry no DOI or link, so a bare one is named as such
+// and only a reference with no year, never cited, or unread is one to check.
+function referenceCount(refs: Pick<SourceStructure, 'references'>['references']): string {
+  const odd = refs.filter((r) => r.flags.some((f) => f !== 'no_identifier')).length
+  const bare = refs.filter((r) => r.flags.includes('no_identifier')).length
+  const notes = [odd ? `${odd} to check` : '', bare ? `${bare} without a DOI or link` : ''].filter(Boolean)
+  return `${plural(refs.length, 'reference')}${notes.length ? ` (${notes.join(', ')})` : ''}`
+}
+
+/** The pages compliance counted: the text to its last page, with the references only when the program counts them. */
+export function countedPages(result: Pick<ComplianceResult, 'pages' | 'checks'>): string {
+  if (result.pages === null) return 'no page count'
+  const withRefs = result.checks.some((c) => c.check === 'page_limit' && /\bincluding references\b/.test(c.detail))
+  return `${plural(result.pages, 'page')} ${withRefs ? 'with' : 'without'} references`
 }
 
 /** Why the analysis failed, in plain words: the stage it stopped at and the cause without its exception name. */
