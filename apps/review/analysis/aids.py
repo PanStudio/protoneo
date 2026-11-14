@@ -130,7 +130,7 @@ class ClaimMapService:
         aids = await self._ctx.sources.aids(source_id)
         analysis = await self._store.get(source_id) or empty_analysis(source_id)
         identity = analysis.model_dump_json(exclude={"aids_cache"})
-        key = hashlib.sha256(f"claim-map-1:{aids.parsed_hash}:{identity}".encode()).hexdigest()
+        key = hashlib.sha256(f"claim-map-2:{aids.parsed_hash}:{identity}".encode()).hexdigest()
         if analysis.aids_cache is not None and analysis.aids_cache.get("key") == key:
             raw = await self._ctx.store.artifacts.get(analysis.aids_cache["artifact"])
             return ClaimEvidenceMap.model_validate_json(raw)
