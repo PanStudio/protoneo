@@ -109,6 +109,15 @@ describe('composeClaims', () => {
     expect(map.contributions[0]!.limits.map((l) => l.nodeId)).toEqual(['l3'])
   })
 
+  it('names the section a claim and its results sit in by the outline, over the analysis', () => {
+    const nodes = [{ ...node('c', 'claim', 1), section: 'environment.' }, { ...node('r', 'result', 2), section: 'Output:' }]
+    const sectionOf = (id: string) => (id === span(1) ? 'I. INTRODUCTION' : null)
+    const [claim] = composeClaims(inputs(nodes, [['r', 'supports', 'c']], { sectionOf })).claims
+    expect(claim!.section).toBe('I. INTRODUCTION')
+    expect(claim!.backing[0]!.section).toBeNull()
+    expect(composeClaims(inputs(nodes, [['r', 'supports', 'c']])).claims[0]!.section).toBe('environment.')
+  })
+
   it('counts a number as held when a quote behind the claim has it, in any spelling', () => {
     const nodes = [node('k', 'claim', 1), node('r', 'result', 2, 'reduced post time from 8 . 70 to 1,024 μ s')]
     const input = inputs(nodes, [['r', 'supports', 'k']])

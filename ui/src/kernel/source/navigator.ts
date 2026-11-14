@@ -92,6 +92,29 @@ export function spanLabel(span: Span): string {
   return parts.join(' · ')
 }
 
+const plainTitle = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
+
+/**
+ * The headings each span sits under, by the outline. A parse's own section path names
+ * whatever it took for a heading (a figure's label, a sentence's end); the outline has
+ * those out. The document's title, when given, is no section.
+ */
+export function sectionPaths(outline: readonly HeadingEntry[], spans: readonly Span[], title: string | null = null): Map<string, string[]> {
+  const heads = new Map(outline.map((h) => [h.span_id, h]))
+  const skip = title ? plainTitle(title) : null
+  const open: HeadingEntry[] = []
+  const out = new Map<string, string[]>()
+  for (const span of [...spans].sort((a, b) => a.seq - b.seq)) {
+    const head = heads.get(span.spanId)
+    if (head) {
+      while (open.length && open[open.length - 1]!.depth >= head.depth) open.pop()
+      open.push(head)
+    }
+    out.set(span.spanId, open.map((h) => h.title).filter((t) => plainTitle(t) !== skip))
+  }
+  return out
+}
+
 /** A pipe table's cells, or null when the text is not a pipe table. */
 export function pipeTable(text: string): string[][] | null {
   // The parse may fold the caption, or a note under the table, into its text: only the

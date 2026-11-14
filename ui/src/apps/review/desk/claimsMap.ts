@@ -102,6 +102,8 @@ export interface ClaimInputs {
   objects: readonly ObjectEntry[]
   /** The paper's passages, for finding a claim's number again; none, and nothing is looked for. */
   spans?: readonly Span[]
+  /** The section a passage sits in, by the outline; without it, the analysis's own word. */
+  sectionOf?: (spanId: string) => string | null
   ledger: readonly LedgerEntry[]
   cruxes: readonly DeskCrux[]
   sourceId: string
@@ -146,6 +148,8 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
   const into = (id: string, type: string) => edges.filter((e) => e.target === id && e.type === type).map((e) => e.source)
   const outOf = (id: string, type: string) => edges.filter((e) => e.source === id && e.type === type).map((e) => e.target)
   const position = (spanId: string | null) => (spanId ? (input.order.get(spanId) ?? Infinity) : Infinity)
+  const sectionAt = (spanId: string | null, said: string | null | undefined) =>
+    input.sectionOf ? (spanId ? input.sectionOf(spanId) : null) : (said ?? null)
 
   function backing(id: string, via: string | null, match: string | null = null): Backing | null {
     const n = nodes.get(id)
@@ -162,7 +166,7 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
       spanId,
       quote: cite?.quote ?? null,
       page: n.page ?? (spanId ? input.pageOf(spanId) : null),
-      section: n.section ?? null,
+      section: sectionAt(spanId, n.section),
       held: n.verified && cite?.verification === 'verified',
       shown: [...shown.values()],
       via,
@@ -260,7 +264,7 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
       spanId: cite?.span_id ?? null,
       quote: cite?.quote ?? null,
       page: node?.page ?? (cite?.span_id ? input.pageOf(cite.span_id) : null),
-      section: node?.section ?? null,
+      section: sectionAt(cite?.span_id ?? null, node?.section),
       held,
       backing: rows,
       shown: [...pointed.values()],
