@@ -113,7 +113,7 @@ export function toLineup(raw: unknown): Lineup | null {
       family: str(r.family),
       contextWindow: num(r.context_window),
       thinking: r.thinking === true,
-      locality: str(r.locality, /^(codex|claude|copilot)\//.test(str(r.route)) ? 'cloud' : 'lan'),
+      locality: str(r.locality, /^(codex|claude)\//.test(str(r.route)) ? 'cloud' : 'lan'),
     }
   })
   return { name: str(o.name), roles }

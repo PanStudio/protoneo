@@ -203,7 +203,6 @@ const TURN_ERROR = /^([A-Z][a-z]+(?:[A-Z][a-z]*)+):\s*([\s\S]*)$/
 const SIGN_INS: readonly (readonly [RegExp, string])[] = [
   [/chatgpt|codex/i, 'ChatGPT'],
   [/claude/i, 'Claude'],
-  [/copilot/i, 'GitHub Copilot'],
 ]
 const SUBSCRIPTIONS = { label: 'Open subscriptions', to: '/settings/subscriptions' }
 
@@ -254,7 +253,7 @@ export function formatTime(iso: string | null): string {
 }
 
 // Routes served by a hosted provider; every other node runs on your own hardware.
-const CLOUD_ROUTE = /^(codex|claude|copilot)\//
+const CLOUD_ROUTE = /^(codex|claude)\//
 const LOOPBACK_NODE = /^(localhost|local|127\.0\.0\.1|::1)\//i
 
 /** Where a model route runs, for provenance: this machine ("local"), another on the local network, or the cloud. */

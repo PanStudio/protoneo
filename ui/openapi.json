@@ -15484,7 +15484,7 @@
     },
     "/api/v1/providers": {
       "get": {
-        "description": "Configured endpoints and subscription providers with their login status.\n\nThe Claude and Copilot logins come from their CLIs, which take a second\nor two to ask. A read answers with the last answer and refreshes it in\nthe background once it is old; ``fresh=true`` asks the CLIs again and\nwaits, for an explicit re-check after signing in or out.",
+        "description": "Configured endpoints and subscription providers with their login status.\n\nThe Claude login comes from its CLI, which takes a second or two to\nask. A read answers with the last answer and refreshes it in\nthe background once it is old; ``fresh=true`` asks the CLIs again and\nwaits, for an explicit re-check after signing in or out.",
         "operationId": "list_providers_api_v1_providers_get",
         "parameters": [
           {

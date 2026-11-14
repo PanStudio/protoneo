@@ -1,11 +1,10 @@
-"""The Claude and Copilot SDK adapters: one turn with no tools, served-model passthrough.
+"""The Claude SDK adapter: one turn with no tools, served-model passthrough.
 Their cached login and catalog never keep a page waiting on a CLI once answered."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -13,7 +12,6 @@ from claude_agent_sdk import AssistantMessage, ProcessError, ResultMessage, Text
 
 from protoneo.core.errors import GatewayUnavailable, LoginRequired, ValidationFailed
 from protoneo.llm.gateway_claude_sdk import ClaudeSdkGateway
-from protoneo.llm.gateway_copilot_sdk import CopilotSdkGateway
 from protoneo.llm.gateway_litellm import ServedModelMismatch
 from protoneo.llm.sdk_common import Expiring
 from protoneo.llm.types import ChatMessage, LLMRequest, ModelTier, ToolDef
@@ -133,101 +131,6 @@ async def test_claude_plain_text_at_the_turn_limit_reaches_the_kernel_as_raw_tex
         LLMRequest(model="claude/claude-opus-5-5", messages=MESSAGES)
     )
     assert result.content == "ok"
-
-
-class _Session:
-    session_id = "sid"
-
-    def __init__(self, events: list[Any]) -> None:
-        self.events = events
-        self.handler: Any = None
-
-    def on(self, handler: Any) -> None:
-        self.handler = handler
-
-    async def send(self, prompt: str, response_schema: Any = None) -> None:
-        for kind, data in self.events:
-            self.handler(SimpleNamespace(type=kind, data=data))
-
-    async def disconnect(self) -> None:
-        return None
-
-
-class _Client:
-    def __init__(self, events: list[Any], authed: bool = True) -> None:
-        self.events, self.authed = events, authed
-        self.kwargs: dict[str, Any] = {}
-        self.deleted: list[str] = []
-
-    async def start(self) -> None:
-        return None
-
-    async def stop(self) -> None:
-        return None
-
-    async def get_auth_status(self) -> Any:
-        return SimpleNamespace(isAuthenticated=self.authed, login="me")
-
-    async def list_models(self) -> list[Any]:
-        return []
-
-    async def create_session(self, **kwargs: Any) -> _Session:
-        self.kwargs = kwargs
-        return _Session(self.events)
-
-    async def delete_session(self, session_id: str) -> None:
-        self.deleted.append(session_id)
-
-
-def _usage(model: str | None) -> tuple[str, Any]:
-    return "assistant.usage", SimpleNamespace(
-        model=model, input_tokens=4, output_tokens=2, reasoning_tokens=0, finish_reason="stop"
-    )
-
-
-def _events(usage: tuple[str, Any]) -> list[Any]:
-    return [
-        ("assistant.message", SimpleNamespace(content="ok", model=None)),
-        usage,
-        ("session.idle", SimpleNamespace()),
-    ]
-
-
-async def test_copilot_call_has_no_tools_and_cleans_up_its_session() -> None:
-    client = _Client(_events(_usage("gpt-6-luna")))
-    result = await CopilotSdkGateway(client_factory=lambda: client).generate(
-        LLMRequest(model="copilot/gpt-6-luna", messages=MESSAGES)
-    )
-    assert client.kwargs["available_tools"] == []
-    assert client.kwargs["system_message"] == {"mode": "replace", "content": "S"}
-    assert client.deleted == ["sid"]
-    assert result.content == "ok" and result.model_served == "copilot/gpt-6-luna"
-
-
-async def test_copilot_unreported_served_model_stays_absent() -> None:
-    client = _Client(_events(_usage(None)))
-    result = await CopilotSdkGateway(client_factory=lambda: client).generate(
-        LLMRequest(model="copilot/gpt-6-luna", messages=MESSAGES)
-    )
-    assert result.model_served == ""
-
-
-async def test_copilot_rejects_a_substitute_model() -> None:
-    client = _Client(_events(_usage("gpt-6-sol")))
-    with pytest.raises(ServedModelMismatch):
-        await CopilotSdkGateway(client_factory=lambda: client).generate(
-            LLMRequest(model="copilot/gpt-6-luna", messages=MESSAGES)
-        )
-
-
-async def test_copilot_missing_login_names_the_command() -> None:
-    client = _Client([], authed=False)
-    with pytest.raises(LoginRequired, match="copilot login"):
-        await CopilotSdkGateway(client_factory=lambda: client).generate(
-            LLMRequest(model="copilot/gpt-6-luna", messages=MESSAGES)
-        )
-
-
 async def test_an_old_answer_is_served_at_once_while_a_shared_reload_runs() -> None:
     loads: list[int] = []
     gate = asyncio.Event()

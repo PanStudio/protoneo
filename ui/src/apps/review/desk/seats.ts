@@ -7,7 +7,7 @@ import type { Where } from '../../../kernel/ui/PProvenance.vue'
 /** Cloud routes are the hosted ones; every other route runs on your own hardware. */
 export function whereOf(model: string | null | undefined): Where | null {
   if (!model) return null
-  return /^(codex|claude|copilot)\//.test(model) ? 'cloud' : 'local'
+  return /^(codex|claude)\//.test(model) ? 'cloud' : 'local'
 }
 
 /** A seat's own account of the source: its first note, else its first claim. */

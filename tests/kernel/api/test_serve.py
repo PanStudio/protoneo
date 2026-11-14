@@ -77,7 +77,7 @@ async def test_the_server_asks_the_cli_logins_and_models_before_any_page_does(
             return []
 
     class Ctx:
-        claude_sdk, copilot_sdk = Sdk("claude"), Sdk("copilot")
+        claude_sdk = Sdk("claude")
 
         async def close(self) -> None:
             pass
@@ -86,7 +86,7 @@ async def test_the_server_asks_the_cli_logins_and_models_before_any_page_does(
         async def serve(self) -> None:
             with contextlib.suppress(TimeoutError):
                 async with asyncio.timeout(1):
-                    while len(asked) < 3:
+                    while len(asked) < 2:
                         await asyncio.sleep(0)
 
     async def build_context(*_: Any, **__: Any) -> Ctx:
@@ -98,4 +98,4 @@ async def test_the_server_asks_the_cli_logins_and_models_before_any_page_does(
     monkeypatch.setattr("protoneo.api.factory.create_app", lambda *_, **__: object())
     monkeypatch.setattr("protoneo.api.serve._server", lambda _: Server())
     await _serve(argparse.Namespace(app=[], lineup=None, host="127.0.0.1", port=1))
-    assert sorted(asked) == ["claude", "claude models", "copilot"]
+    assert sorted(asked) == ["claude", "claude models"]

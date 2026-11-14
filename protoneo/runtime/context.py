@@ -35,7 +35,6 @@ from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.gateway_claude_sdk import CLAUDE_PREFIX, ClaudeSdkGateway
 from protoneo.llm.gateway_codex import CODEX_PREFIX, CodexGateway
 from protoneo.llm.gateway_composite import CompositeGateway, UnavailableGateway
-from protoneo.llm.gateway_copilot_sdk import COPILOT_PREFIX, CopilotSdkGateway
 from protoneo.llm.gateway_litellm import LiteLLMGateway
 from protoneo.llm.lineup import Lineup
 from protoneo.llm.vision import image_describer
@@ -89,7 +88,6 @@ class KernelContext:
     logins: LoginFlows
     codex: CodexGateway
     claude_sdk: ClaudeSdkGateway
-    copilot_sdk: CopilotSdkGateway
     http_transport: httpx.AsyncBaseTransport | None
     notes: NoteBook
     reader: Reader
@@ -167,7 +165,6 @@ async def build_context(
     loaded, health = _load_lineup(home, lineup, degraded_ok)
     declared = loaded.model_infos() if loaded is not None else {}
     claude_sdk = ClaudeSdkGateway(declared=declared)
-    copilot_sdk = CopilotSdkGateway(declared=declared)
     mode = parse_cache_mode(llm_cache or os.environ.get("PROTONEO_LLM_CACHE") or default_llm_cache)
     gateway = llm
     if gateway is None:
@@ -176,7 +173,7 @@ async def build_context(
         else:
             health, default = await _default_gateway(loaded, health, degraded_ok)
         gateway = CompositeGateway(
-            default, {CODEX_PREFIX: codex, CLAUDE_PREFIX: claude_sdk, COPILOT_PREFIX: copilot_sdk}
+            default, {CODEX_PREFIX: codex, CLAUDE_PREFIX: claude_sdk}
         )
     path = db_path or default_db_path({**os.environ, "PROTONEO_HOME": str(home)})
     store = await Store.open(path)
@@ -186,7 +183,7 @@ async def build_context(
         registered = {GenericPolicy.name: GenericPolicy(), **(policies or {})}
         ctx = _wire(
             home, store, gateway, loaded, registered, parse_fn,
-            _Extras(health, auth, codex, claude_sdk, copilot_sdk, http_transport, mode),
+            _Extras(health, auth, codex, claude_sdk, http_transport, mode),
         )  # fmt: skip
         for manifest in sorted(manifests, key=lambda item: item.name):
             await migrate_app(ctx, manifest)
@@ -277,7 +274,6 @@ class _Extras:
     auth: CodexAuth
     codex: CodexGateway
     claude_sdk: ClaudeSdkGateway
-    copilot_sdk: CopilotSdkGateway
     transport: httpx.AsyncBaseTransport | None
     llm_cache: LLMCacheMode
 
@@ -316,7 +312,7 @@ def _wire(
         interviews=InterviewProbe(store, llm, tools, policies, spans_for, events=events),
         gateway_health=extras.health, subscriptions=extras.auth,
         logins=LoginFlows(extras.auth), codex=extras.codex, claude_sdk=extras.claude_sdk,
-        copilot_sdk=extras.copilot_sdk, http_transport=extras.transport,
+        http_transport=extras.transport,
         llm_cache=extras.llm_cache, notes=NoteBook(store, sources),
         reader=Reader(store, sources, llm, lineup),
     )  # fmt: skip

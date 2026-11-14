@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.spec import InferenceParams
@@ -33,7 +33,8 @@ from protoneo.store.paths import protoneo_home
 __all__ = ["Lineup", "LineupModel", "LineupNode", "ModelBinding"]
 
 DEFAULT_MAX_TOKENS = 8192
-SUBSCRIPTION_PREFIXES = ("codex/", "claude/", "copilot/")
+SUBSCRIPTION_PREFIXES = ("codex/", "claude/")
+REMOVED_PREFIXES = {"copilot/": "GitHub Copilot routes were removed (D-42)"}
 _OFF_EFFORTS = frozenset({"", "none", "off"})
 _CAPABILITY_FLAGS: dict[str, ModelCapability] = {
     "tools": ModelCapability.FUNCTION_CALLING,
@@ -85,6 +86,17 @@ class LineupModel(_Strict):
     thinking: dict[str, Any] | None = None
     max_tokens: int | None = Field(default=None, ge=1)
     server_args: Any = None
+
+    @field_validator("route")
+    @classmethod
+    def _supported_kind(cls, route: str) -> str:
+        for prefix, why in REMOVED_PREFIXES.items():
+            if route.startswith(prefix):
+                raise ValueError(
+                    f"route {route!r}: the {prefix} route kind is no longer supported; {why}. "
+                    "Use a codex/, claude/ or gateway route."
+                )
+        return route
 
 
 class ModelBinding(_Strict):

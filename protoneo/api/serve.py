@@ -27,7 +27,6 @@ if TYPE_CHECKING:
     import uvicorn
 
     from protoneo.llm.gateway_claude_sdk import ClaudeSdkGateway
-    from protoneo.llm.gateway_copilot_sdk import CopilotSdkGateway
     from protoneo.runtime.context import KernelContext
 
 __all__ = ["add_serve_arguments", "discover_manifests", "is_loopback", "serve"]
@@ -167,18 +166,16 @@ def _server(config: uvicorn.Config) -> uvicorn.Server:
 
 
 async def _ask_logins(ctx: KernelContext) -> None:
-    """Ask the Claude and Copilot CLIs for their logins, and each one logged in for
-    its models, as the server starts.
-
-    The Copilot CLI takes most of a second to answer each. Asked here, the first
-    page finds the answers waiting instead of waiting for them.
+    """Ask the Claude CLI for its login, and for its models when logged in, as the server
+    starts. The CLI takes a moment to answer; asked here, the first page finds the
+    answer waiting instead of waiting for it.
     """
 
-    async def ask(cli: ClaudeSdkGateway | CopilotSdkGateway) -> None:
+    async def ask(cli: ClaudeSdkGateway) -> None:
         if (await cli.status()).logged_in:
             await cli.models()
 
-    await asyncio.gather(ask(ctx.claude_sdk), ask(ctx.copilot_sdk), return_exceptions=True)
+    await asyncio.gather(ask(ctx.claude_sdk), return_exceptions=True)
 
 
 async def _serve(args: argparse.Namespace) -> None:

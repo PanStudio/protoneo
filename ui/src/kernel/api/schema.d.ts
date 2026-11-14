@@ -1335,8 +1335,8 @@ export interface paths {
          * List Providers
          * @description Configured endpoints and subscription providers with their login status.
          *
-         *     The Claude and Copilot logins come from their CLIs, which take a second
-         *     or two to ask. A read answers with the last answer and refreshes it in
+         *     The Claude login comes from its CLI, which takes a second or two to
+         *     ask. A read answers with the last answer and refreshes it in
          *     the background once it is old; ``fresh=true`` asks the CLIs again and
          *     waits, for an explicit re-check after signing in or out.
          */

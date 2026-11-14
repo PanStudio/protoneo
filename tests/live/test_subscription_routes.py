@@ -1,7 +1,7 @@
-"""The Claude and Copilot subscription routes against the real services.
+"""The Claude subscription route against the real service.
 
 One tiny structured call per route. Skipped when the machine has no such
-login. ``PROTONEO_CLAUDE_MODEL`` and ``PROTONEO_COPILOT_MODEL`` pick the models.
+login. ``PROTONEO_CLAUDE_MODEL`` picks the model.
 """
 
 from __future__ import annotations
@@ -13,13 +13,11 @@ import time
 import pytest
 
 from protoneo.llm.gateway_claude_sdk import ClaudeSdkGateway
-from protoneo.llm.gateway_copilot_sdk import CopilotSdkGateway
 from protoneo.llm.types import ChatMessage, JsonSchemaFormat, LLMRequest
 
 pytestmark = pytest.mark.live
 
 CLAUDE = os.environ.get("PROTONEO_CLAUDE_MODEL", "claude-haiku-5-5")
-COPILOT = os.environ.get("PROTONEO_COPILOT_MODEL", "gpt-6-luna")
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["answer"],
     "properties": {"answer": {"type": "integer"}},
@@ -35,7 +33,7 @@ def _request(route: str) -> LLMRequest:
     )  # fmt: skip
 
 
-async def _check(gateway: ClaudeSdkGateway | CopilotSdkGateway, route: str) -> None:
+async def _check(gateway: ClaudeSdkGateway, route: str) -> None:
     if not (await gateway.status()).logged_in:
         pytest.skip(f"no login for {route}; run `{gateway.login_command}`")
     tokens: list[str] = []
@@ -51,6 +49,3 @@ async def _check(gateway: ClaudeSdkGateway | CopilotSdkGateway, route: str) -> N
 async def test_claude_route_structured_call() -> None:
     await _check(ClaudeSdkGateway(), f"claude/{CLAUDE}")
 
-
-async def test_copilot_route_structured_call() -> None:
-    await _check(CopilotSdkGateway(), f"copilot/{COPILOT}")

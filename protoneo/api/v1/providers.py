@@ -6,9 +6,9 @@ mode. In ``callback`` mode the server's one-shot listener on
 127.0.0.1:1455 completes the flow when the browser lands there; in ``paste``
 mode the user pastes the redirect URL into ``POST /providers/{name}/callback``.
 The UI polls ``GET /providers/{name}/login-status`` in either mode. Tokens
-never leave the server; responses carry only ``AuthStatus``. The Claude and
-Copilot routes use the machine's own CLI logins, so they report status and the
-command to run, and offer no login flow here.
+never leave the server; responses carry only ``AuthStatus``. The Claude
+routes use the machine's own CLI login, so they report status and the command
+to run, and offer no login flow here.
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ async def providers_of(
     settings = llm_settings.load_settings()
     endpoints = [e.model_dump() for e in llm_settings.all_configured_endpoints(settings)]
     codex = ctx.subscriptions.status().model_dump() | {"oauth_enabled": True}
-    sdks = (ctx.claude_sdk, ctx.copilot_sdk)
+    sdks = (ctx.claude_sdk,)
     statuses = await asyncio.gather(*(sdk.status(fresh=fresh) for sdk in sdks))
     external = [
         _external_status(status, sdk.login_command, sdk.prefix)
@@ -99,8 +99,8 @@ def providers_router(ctx: KernelContext) -> APIRouter:
     async def list_providers(fresh: bool = False) -> dict[str, Any]:
         """Configured endpoints and subscription providers with their login status.
 
-        The Claude and Copilot logins come from their CLIs, which take a second
-        or two to ask. A read answers with the last answer and refreshes it in
+        The Claude login comes from its CLI, which takes a second or two to
+        ask. A read answers with the last answer and refreshes it in
         the background once it is old; ``fresh=true`` asks the CLIs again and
         waits, for an explicit re-check after signing in or out.
         """

@@ -12,7 +12,7 @@ const props = defineProps<{ lineups: readonly LineupSummary[] }>()
 const ready = computed(() => props.lineups.filter((l) => l.valid && !l.active))
 const broken = computed(() => props.lineups.filter((l) => !l.valid))
 
-const CLOUD = /^(codex|claude|copilot)\//
+const CLOUD = /^(codex|claude)\//
 function places(l: LineupSummary): string {
   const cloud = l.roles.filter((r) => CLOUD.test(r.route)).length
   const home = l.roles.length - cloud
@@ -72,8 +72,8 @@ roles:
           <summary>What goes in a lineup file</summary>
           <pre class="pn-mono">{{ EXAMPLE }}</pre>
           <p class="pn-faint">
-            Seats on a gateway keep your documents on your own machines. A route that starts with <code>claude/</code>,
-            <code>copilot/</code> or <code>codex/</code> runs on that cloud subscription instead, and what the seat reads goes to its provider.
+            Seats on a gateway keep your documents on your own machines. A route that starts with <code>claude/</code>
+            or <code>codex/</code> runs on that cloud subscription instead, and what the seat reads goes to its provider.
           </p>
         </details>
       </li>

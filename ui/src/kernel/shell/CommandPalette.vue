@@ -67,7 +67,7 @@ const builtIns = computed<CommandEntry[]>(() => {
     { slug: '', title: 'Readiness', keywords: ['check', 'health', 'status', 'gateway', 'nodes'] },
     { slug: 'models', title: 'Models and seats', keywords: ['lineup', 'panel', 'seat', 'senior', 'chair'] },
     { slug: 'endpoints', title: 'Endpoints', keywords: ['server', 'url', 'test', 'local', 'lm studio', 'ollama', 'openai'] },
-    { slug: 'subscriptions', title: 'Subscriptions', keywords: ['sign in', 'sign out', 'login', 'account', 'claude', 'copilot', 'cloud'] },
+    { slug: 'subscriptions', title: 'Subscriptions', keywords: ['sign in', 'sign out', 'login', 'account', 'claude', 'cloud'] },
     { slug: 'documents', title: 'Documents', keywords: ['ocr', 'text recognition', 'figures', 'pdf'] },
     { slug: 'appearance', title: 'Appearance and density', keywords: ['theme', 'dark', 'light', 'rows', 'compact', 'roomy'] },
     { slug: 'storage', title: 'Storage', keywords: ['data folder', 'disk', 'files'] },

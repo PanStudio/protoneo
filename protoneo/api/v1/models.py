@@ -8,7 +8,6 @@ discovery cache. Credentials are never returned.
 
 from __future__ import annotations
 
-import asyncio
 import os
 from typing import Any
 
@@ -21,7 +20,6 @@ from protoneo.llm.codex_oauth import CODEX_PROVIDER
 from protoneo.llm.discovery import discover_all
 from protoneo.llm.gateway_claude_sdk import ClaudeSdkGateway
 from protoneo.llm.gateway_codex import CODEX_PREFIX
-from protoneo.llm.gateway_copilot_sdk import CopilotSdkGateway
 from protoneo.llm.model_catalog import build_model_catalog, cache_from_discovery_results
 from protoneo.llm.providers.registry import ProviderRegistry
 from protoneo.runtime.context import KernelContext
@@ -42,7 +40,7 @@ class SubscriptionModel(BaseModel):
     logged_in: bool
 
 
-async def _sdk_models(gateway: ClaudeSdkGateway | CopilotSdkGateway) -> list[SubscriptionModel]:
+async def _sdk_models(gateway: ClaudeSdkGateway) -> list[SubscriptionModel]:
     """The models a CLI login can serve, or none when that login is absent."""
     if not (await gateway.status()).logged_in:
         return []
@@ -71,8 +69,7 @@ async def subscription_models(ctx: KernelContext) -> list[SubscriptionModel]:
             reasoning_efforts=list(entry.get("supported_reasoning_efforts") or []),
             logged_in=logged_in,
         ))  # fmt: skip
-    for found in await asyncio.gather(_sdk_models(ctx.claude_sdk), _sdk_models(ctx.copilot_sdk)):
-        out.extend(found)
+    out.extend(await _sdk_models(ctx.claude_sdk))
     return out
 
 

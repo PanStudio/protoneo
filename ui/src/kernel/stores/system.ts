@@ -18,7 +18,7 @@ import type { LoadStatus } from './apps'
 import { readChecks, saveChecks, toChecks, type LiveCheck } from './checks'
 
 // Subscription routes the server places on its one "cloud" node.
-const CLOUD = /^(codex|claude|copilot)\//
+const CLOUD = /^(codex|claude)\//
 
 export const useSystemStore = defineStore('system', () => {
   const { api } = useKernelServices()
@@ -100,7 +100,7 @@ export const useSystemStore = defineStore('system', () => {
     return read(false)
   }
 
-  /** As load(), but the server asks the Claude and Copilot CLIs again: for Check again and after a sign-in change. */
+  /** As load(), but the server asks the Claude CLI again: for Check again and after a sign-in change. */
   function recheck(): Promise<void> {
     return read(true)
   }

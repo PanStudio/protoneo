@@ -94,6 +94,7 @@ def test_loads_from_env_and_flattens_roles(
         (("models", "side", "node"), "gamma", "unknown node 'gamma'"),
         (("surprise",), 1, "surprise"),
         (("models", "fast", "capabilities", "telepathy"), True, "telepathy"),
+        (("models", "side", "route"), "copilot/gpt-6-luna", "copilot/ route kind is no longer"),
     ],
 )
 def test_load_rejects_inconsistent_lineups(
