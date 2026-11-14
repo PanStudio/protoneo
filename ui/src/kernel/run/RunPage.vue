@@ -35,7 +35,7 @@ function openCitation(selection: CitationSelection): void {
 </script>
 
 <template>
-  <PPage class="run-page" :crumbs="[{ label: 'Runs', to: '/runs' }]" :title="run.run?.title || runId" wide>
+  <PPage class="run-page" :crumbs="[{ label: 'Runs', to: '/runs' }]" :title="run.run?.title || runId" wide :hold="!run.run && run.status !== 'error'">
     <template #meta>
       <span v-if="appLabel" class="sign"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />{{ appLabel }} run</span>
       <span v-if="run.run?.startedAt || run.run?.createdAt">Started {{ formatWhen(run.run.startedAt ?? run.run.createdAt) }}</span>

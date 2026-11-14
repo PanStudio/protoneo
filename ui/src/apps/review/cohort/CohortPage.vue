@@ -111,7 +111,7 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
 </script>
 
 <template>
-  <PPage :crumbs="[{ label: 'Papers', to: '/review' }, { label: 'Batches', to: '/review/batches' }]" :title="batch?.label ?? 'Batch'">
+  <PPage :crumbs="[{ label: 'Papers', to: '/review' }, { label: 'Batches', to: '/review/batches' }]" :title="batch?.label ?? 'Batch'" :hold="!batch && !error">
     <template v-if="batch" #meta>
       <span>{{ programName }}</span>
       <span>{{ roleLabel(batch.role) }}</span>

@@ -8,11 +8,13 @@
 // source's own words, so it is set in the source serif. `lede` is one
 // sentence under the title saying what the place is for. The body rises in
 // on arrival (09-brand, motion), the head first and the body just after,
-// unless the page is a compact workspace.
+// unless the page is a compact workspace. `hold` keeps the body hidden while
+// the head waits for what it names (a run's title and facts), so the body is
+// not pushed down when they arrive; it rises in once they do.
 import { computed } from 'vue'
 import PIcon from './PIcon.vue'
 
-const props = withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string }[]; flush?: boolean; wide?: boolean; compact?: boolean; sourceTitle?: boolean }>(), {
+const props = withDefaults(defineProps<{ title?: string; crumbs?: { label: string; to?: string }[]; flush?: boolean; wide?: boolean; compact?: boolean; sourceTitle?: boolean; hold?: boolean }>(), {
   title: undefined,
   crumbs: () => [],
 })
@@ -54,7 +56,7 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
         <div v-if="$slots.tabs" class="tabs"><slot name="tabs" /></div>
       </template>
     </header>
-    <div :class="['body', { 'pn-rise': !compact }]"><slot /></div>
+    <div :class="['body', { 'pn-rise': !compact && !hold, held: hold }]"><slot /></div>
   </div>
 </template>
 
@@ -173,6 +175,10 @@ const long = computed(() => (props.title?.length ?? 0) > 52)
 
 .head:has(.tabs, .route) + .body {
   padding-top: var(--pn-head-gap);
+}
+
+.body.held {
+  visibility: hidden;
 }
 
 .body {

@@ -137,7 +137,7 @@ const lede = computed(() => {
 </script>
 
 <template>
-  <PPage :crumbs="[{ label: 'Programs', to: '/review/programs' }]" :title="view?.name ?? 'Program'" class="program">
+  <PPage :crumbs="[{ label: 'Programs', to: '/review/programs' }]" :title="view?.name ?? 'Program'" :hold="!view && !error" class="program">
     <template v-if="view" #title>
       <input v-if="draft" v-model="draft.name" class="pn-input name-input" aria-label="Program name" />
       <h1 v-else class="title">{{ view.name }}</h1>
