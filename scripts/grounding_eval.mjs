@@ -216,7 +216,7 @@ async function evaluate(m, paper) {
       if (cited) {
         tablesOut.unreadTables += 1
         tablesOut.cantRead += cited
-        flag('table-unread', { label: `${o.label ?? 'Table'} ${o.number ?? ''}`.trim(), page: o.page, cited, parsed: !!r.table, table: clip(byId.get(o.span_id)?.text, 900) })
+        flag('table-unread', { label: o.label ?? `Table ${o.number ?? ''}`.trim(), page: o.page, cited, parsed: !!r.table, table: clip(byId.get(o.span_id)?.text, 900) })
       }
       continue
     }
@@ -227,7 +227,7 @@ async function evaluate(m, paper) {
     for (const n of r.absent) {
       const s = sentences.find(({ x }) => x.pieces.includes(n))
       flag('table-disagree', {
-        label: `${o.label ?? 'Table'} ${o.number ?? ''}`.trim(),
+        label: o.label ?? `Table ${o.number ?? ''}`.trim(),
         page: o.page,
         number: n.text,
         sentence: clip(s?.text ?? ''),
@@ -317,7 +317,8 @@ async function evaluate(m, paper) {
   }
 
   // Ask: each cited span exists, holds its quote, is painted on the page, and backs the paragraph's numbers.
-  const askOut = { exchanges: 0, paragraphs: 0, cites: 0, missing: 0, unheld: 0, placed: 0, numbersBacked: 0, numbersUnbacked: 0, thin: 0 }
+  // A citation of the run's record names an event instead, which must hold the quote.
+  const askOut = { exchanges: 0, paragraphs: 0, cites: 0, missing: 0, unheld: 0, placed: 0, numbersBacked: 0, numbersUnbacked: 0, thin: 0, recordCites: 0, recordHeld: 0 }
   for (const x of paper.exchanges ?? []) {
     if (x.status !== 'complete' || !x.answer) continue
     askOut.exchanges += 1
@@ -326,6 +327,15 @@ async function evaluate(m, paper) {
       askOut.paragraphs += 1
       const cited = []
       for (const c of p.citations) {
+        if (c.event_id && !c.span_id) {
+          askOut.recordCites += 1
+          const said = paper.records?.[x.run_id]?.[c.event_id]
+          if (said != null && m.quote.findPieces(m.quote.quoteKey(said), m.quote.quotePieces(c.quote))) {
+            askOut.recordHeld += 1
+            cited.push(`${c.quote} ${said}`)
+          } else flag('ask-record-missing', { question: clip(x.question, 120), eventId: c.event_id, run: x.run_id ?? null, quote: clip(c.quote), event: clip(said) })
+          continue
+        }
         askOut.cites += 1
         const span = c.span_id ? byId.get(c.span_id) : null
         if (!span) {

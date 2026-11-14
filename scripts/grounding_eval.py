@@ -20,7 +20,8 @@ them (``grounding_eval.mjs``) with pdf.js reading the PDF as the browser does:
   reference slip tells the reader of), acronyms whose definition
   does not fit their letters (wrong), and defined acronyms the list misses;
 * Ask: every cited span exists, holds its quote and is painted on the page,
-  and every number an answer states is in what it cites.
+  every cited event of the run's record holds its quote, and every number an
+  answer states is in what it cites.
 
 Reads only, unless ``--ask N`` posts the page's first N suggested questions per
 paper as new conversations on ``--ask-base``; point that at a scratch store.
@@ -125,8 +126,18 @@ def _papers(api: Api, wanted: list[str]) -> list[dict[str, Any]]:
 def _exchanges(api: Api, source_id: str) -> list[Any]:
     out: list[Any] = []
     for c in _cursor_pages(api, f"/api/v1/sources/{source_id}/conversations", limit=100):
-        out.extend(api.get(f"/api/v1/conversations/{c['conversation_id']}")["exchanges"])
+        exchanges = api.get(f"/api/v1/conversations/{c['conversation_id']}")["exchanges"]
+        out.extend({**x, "run_id": c.get("run_id")} for x in exchanges)
     return out
+
+
+def _records(api: Api, exchanges: list[Any]) -> dict[str, dict[str, str]]:
+    """The text of each event that an answer cites from its run's record."""
+    runs = {x["run_id"] for x in exchanges if x.get("run_id")}
+    return {
+        run: {e["event_id"]: e["text"] for e in _cursor_pages(api, f"/api/v1/runs/{run}/ledger")}
+        for run in sorted(runs)
+    }
 
 
 def fetch(api: Api, source: dict[str, Any], into: Path) -> None:
@@ -145,6 +156,7 @@ def fetch(api: Api, source: dict[str, Any], into: Path) -> None:
         "glossary": _offset_pages(api, f"/api/v1/sources/{sid}/aids", "glossary", kind="glossary"),
         "exchanges": _exchanges(api, sid),
     }
+    bundle["records"] = _records(api, bundle["exchanges"])
     (into / f"{sid}.json").write_text(json.dumps(bundle))
     (into / f"{sid}.pdf").write_bytes(api.raw(f"/api/v1/sources/{sid}/file"))
 
@@ -194,6 +206,7 @@ COLUMNS = (
     ("Markers ok/unres/wrong (told)", 29),
     ("Terms ok/wrong/miss", 19),
     ("Ask cites placed", 16),
+    ("Ask record", 10),
     ("Ask nums", 9),
 )
 
@@ -210,6 +223,7 @@ def _row(r: dict[str, Any]) -> list[str]:
         f"{f['resolved']}/{f['unresolved']}/{f['wrong']} ({f.get('shown', 0)})",
         f"{terms['fit']}/{terms['wrong']}/{terms['missed']}",
         f"{a['placed']}/{a['cites']} {_pct(a['placed'], a['cites'])}",
+        f"{a.get('recordHeld', 0)}/{a.get('recordCites', 0)}",
         f"{a['numbersBacked']}/{a['numbersBacked'] + a['numbersUnbacked']}",
     ]
 
@@ -282,6 +296,7 @@ def main() -> None:
                 bundle = into / f"{source['source_id']}.json"
                 data = json.loads(bundle.read_text())
                 data["exchanges"] = _exchanges(ask_api, source["source_id"])
+                data["records"] = _records(ask_api, data["exchanges"])
                 bundle.write_text(json.dumps(data))
         results = probe("eval", into)
     finally:
