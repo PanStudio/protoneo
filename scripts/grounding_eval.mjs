@@ -126,17 +126,16 @@ async function evaluate(m, paper) {
   async function ground(spanId, quote) {
     const span = spanId ? byId.get(spanId) : null
     if (!span) return { at: 'missing', inSpan: false }
-    const inSpan = !!quote && !!m.quote.findKey(keyOf(span), m.quote.quoteKey(quote))
+    const inSpan = !!quote && m.quote.quoteIn(span.text, quote)
     const hit = boxes.get(spanId)
-    const proxy = hit ? proxies.get(hit.page) : null
-    const words = quote && proxy ? await m.quote.quoteOnPage(proxy, quote, hit.box) : null
+    const words = quote && hit ? await m.quote.quoteNear((n) => proxies.get(n), hit.page, quote, hit.box) : null
     return { at: words ? 'placed' : 'span', inSpan }
   }
 
   /** Where else in the paper a quote the cited span does not hold is, if anywhere. */
   function elsewhere(quote) {
-    const q = m.quote.quoteKey(quote)
-    for (const s of spans) if (m.quote.findKey(keyOf(s), q)) return { spanId: s.spanId, page: s.locator.page ?? null, recall: 1 }
+    const q = m.quote.quotePieces(quote)
+    for (const s of spans) if (m.quote.findPieces(keyOf(s), q)) return { spanId: s.spanId, page: s.locator.page ?? null, recall: 1 }
     const want = contentWords(quote)
     let best = { spanId: null, page: null, recall: 0 }
     for (const s of spans) {

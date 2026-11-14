@@ -2,10 +2,11 @@
 // and whether the numbers the text gives with it are the ones it holds. A
 // table's cells are the paper's own words, so a number cited with a table and
 // found in no cell is flagged; one that is the difference or ratio of two cells
-// in a line, or a percentage of them, is said to be worked out. A cell held to
-// fewer places is the number as the text rounds it. A bound ("below 29 ms"),
-// a round figure ("about 24 ms") and a number in a sentence that also points
-// to another object are checked but never flagged. A count of the setup ("8 GPUs") is only
+// in a line, the sum of a row's cells under one head, or a percentage of them,
+// is said to be worked out. A cell held to more places is the number as the
+// text rounds it. A bound ("below 29 ms"), a round figure ("about 24 ms"), a
+// percentage (more often a share of two values than a cell) and a number in a
+// sentence that also points to another object are checked but never flagged. A count of the setup ("8 GPUs") is only
 // marked when a cell holds it. A figure's values are read by eye and
 // its description is a machine's, so a figure is checked against nothing and
 // flags nothing: a number the description also reads is only marked as such.
@@ -204,7 +205,7 @@ const SPREAD = /(\d[\d,]*(?:\.\d+)?)\s*±\s*(\d[\d,]*(?:\.\d+)?)/g
 /** The closest difference, or for a ratio the closest quotient, of a quoted cell and another in
  *  its row or column. A percentage may be one number of the sentence over another, the change
  *  between them, or a cell's spread over its mean. */
-function workedOut(n: Token, found: Num[], table: ReadTable, said: Token[]): string | null {
+function workedOut(n: Token, found: Num[], table: ReadTable, said: Token[], known: readonly string[]): string | null {
   // Rounded as the text gives it: "2.0" is a tenth, so 2.04 is it and 2.1 is not.
   const places = n.text.split('.')[1]?.length ?? 0
   const target = Number(n.value)
@@ -224,7 +225,13 @@ function workedOut(n: Token, found: Num[], table: ReadTable, said: Token[]): str
         else consider(Math.abs(x - y), `${hi} − ${lo}`)
       }
     }
-  if (!n.percent) return best?.[1] ?? null
+  if (!n.percent) {
+    if (!best && !n.text.includes('.')) consider(...summed(target, table))
+    // The difference of two numbers the sentence has already found or worked out: "missing 10".
+    for (const a of known)
+      for (const b of known) if (!best && Number(a) > Number(b) && !n.times) consider(Number(a) - Number(b), `${a} − ${b}`)
+    return best?.[1] ?? null
+  }
   const operands = [...new Set([...found.map((f) => f.value), ...said.filter((t) => t !== n && !t.percent).map((t) => t.value)])]
   for (const a of operands)
     for (const b of operands) {
@@ -240,6 +247,23 @@ function workedOut(n: Token, found: Num[], table: ReadTable, said: Token[]): str
         if (m) consider((d / m) * 100, `${spread} ÷ ${mean}`)
       }
   return best?.[1] ?? null
+}
+
+/** A row's whole numbers under one head that spans columns ("detections" over "2 s", "5 s"…),
+ *  summed: the total the text may give, as [sum, "8 + 18 + 18 + 18"], else [NaN, ""]. */
+function summed(target: number, table: ReadTable): [number, string] {
+  for (const row of table.rows)
+    for (let c = 1; c < row.length; ) {
+      let end = c
+      while (end < row.length && table.head[end] === table.head[c]) end++
+      const parts = row.slice(c, end).map((text) => text.trim())
+      if (end - c > 1 && table.head[c] && parts.every((p) => /^\d+$/.test(p))) {
+        const sum = parts.reduce((a, p) => a + Number(p), 0)
+        if (sum === target) return [sum, parts.join(' + ')]
+      }
+      c = end
+    }
+  return [Number.NaN, '']
 }
 
 export function readObject(object: ObjectEntry, spans: ReadonlyMap<string, Span>): ObjectRead {
@@ -280,8 +304,8 @@ export function readObject(object: ObjectEntry, spans: ReadonlyMap<string, Span>
       for (const t of nums) {
         if (checked.has(t) || t.count) continue
         if (cells) {
-          const from = workedOut(t, found, table!, nums)
-          if (!from && (t.loose || others)) continue
+          const from = workedOut(t, found, table!, nums, [...found, ...[...checked.values()].filter((c) => c.check === 'worked')].map((c) => c.value))
+          if (!from && (t.loose || t.percent || others)) continue
           const num: Num = { text: t.text, value: t.value, check: from ? 'worked' : 'absent', cells: [], from, mark: null }
           ;(from ? worked : absent).push(num)
           checked.set(t, num)

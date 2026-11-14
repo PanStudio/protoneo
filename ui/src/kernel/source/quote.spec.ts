@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findKey, placeQuote, quoteIn, quoteKey, type TextRun, type ToView } from './quote'
+import { findKey, findPieces, placeQuote, quoteIn, quoteKey, quotePieces, type TextRun, type ToView } from './quote'
 
 // A page 800 points tall with a plain flip, as pdf.js gives for an unrotated page.
 const toView: ToView = (x, y) => [x, 800 - y]
@@ -38,7 +38,33 @@ describe('findKey', () => {
   })
 })
 
+describe('findPieces', () => {
+  it('splits a quote where an ellipsis leaves words out, bracketed or not', () => {
+    expect(quotePieces('flows through MCP servers ... HPC tools […] are campaign-level')).toEqual(['flowsthroughmcpservers', 'hpctools', 'arecampaignlevel'])
+  })
+
+  it('finds each piece after the last, and nothing when one is missing or out of order', () => {
+    const key = 'xxfirstpartyyyyyyyyysecondpartzz'
+    expect(findPieces(key, ['firstpart', 'secondpart'])).toEqual([[2, 11], [20, 30]])
+    expect(findPieces(key, ['secondpart', 'firstpart'])).toBeNull()
+    expect(findPieces(key, ['firstpart', 'thirdpart'])).toBeNull()
+  })
+
+  it('does not join pieces a page apart into one quote', () => {
+    expect(findPieces(`firstpart${'y'.repeat(3000)}secondpart`, ['firstpart', 'secondpart'])).toBeNull()
+  })
+})
+
 describe('placeQuote', () => {
+  it('paints the pieces of a quote that leaves words out, and not the words between', () => {
+    const runs = [line('All agent action flows through MCP servers, which', 0), line('the scheduler never sees. HPC tools are campaign-level.', 1)]
+    const boxes = placeQuote(runs, 'All agent action flows through MCP servers ... HPC tools are campaign-level', toView)!
+    expect(boxes).toHaveLength(2)
+    expect(boxes[0]!.width).toBeCloseTo('All agent action flows through MCP servers'.length * 5)
+    // "HPC" starts after "the scheduler never sees. " on the second line.
+    expect(boxes[1]!.left).toBeCloseTo(50 + 26 * 5)
+  })
+
   it('boxes the quoted words on each line they run across', () => {
     const runs = [line('Our results show that load-', 0), line('store access moves a line.', 1)]
     const boxes = placeQuote(runs, 'that loadstore access', toView)!
@@ -77,5 +103,11 @@ describe('quoteIn', () => {
   it('matches a quote inside a passage as the reader would', () => {
     expect(quoteIn('Memory Aperture load/store access moves a single cache line in about 600 ns.', 'load-store access moves')).toBe(true)
     expect(quoteIn('Memory Aperture load/store access', 'about 900 ns')).toBe(false)
+  })
+
+  it('holds a quote that leaves words out when every piece is there in order', () => {
+    const text = 'Inference on a job only takes around 10 milliseconds. Such requirements are compatible with a small node.'
+    expect(quoteIn(text, 'Inference on a job only takes around 10 milliseconds... Such requirements are compatible')).toBe(true)
+    expect(quoteIn(text, 'Such requirements are compatible … Inference on a job')).toBe(false)
   })
 })

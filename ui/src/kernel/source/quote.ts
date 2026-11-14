@@ -2,12 +2,15 @@
 // runs, as one box per line. Matching keeps only letters and digits, so line-end
 // hyphens, ligatures, spacing and typographic quotes do not hide a quote, and a
 // quote whose middle differs (a symbol the parser read another way) is still
-// placed by its two ends.
+// placed by its two ends. A quote that leaves words out ("A ... B") is placed
+// piece by piece, in order, with the words it leaves out unpainted. A long
+// quote not on the cited span's page is looked for on the pages either side,
+// where the span before or after it, which the quote may run into, sits.
 import type { PDFPageProxy } from './pdf'
-import { fold, quoteKey } from './quoteKey'
+import { fold, quotePieces } from './quoteKey'
 import { mergeLines, type PageBox } from './selection'
 
-export { quoteIn, quoteKey } from './quoteKey'
+export { quoteIn, quoteKey, quotePieces } from './quoteKey'
 
 export interface TextRun {
   str: string
@@ -25,6 +28,10 @@ export type ToView = (x: number, y: number) => [number, number]
 const SHORTEST = 4
 /** The two ends a quote is placed by when the whole does not match. */
 const END = 20
+/** Long enough to look for beyond the cited span's page: these words do not recur by chance. */
+const SURE = 24
+/** How far past one piece of a quote the next may start: a passage, not a page. */
+const LEAP = 1500
 const ASCENT = 0.85
 const DESCENT = 0.2
 
@@ -44,6 +51,30 @@ export function findKey(key: string, quote: string): [number, number] | null {
     if (best < 0 || Math.abs(at - expected) < Math.abs(best - expected)) best = at
   }
   return best < 0 ? null : [head, best + END]
+}
+
+function findIn(key: string, piece: string, from: number, to: number): [number, number] | null {
+  const hit = findKey(key.slice(from, to), piece)
+  return hit && [hit[0] + from, hit[1] + from]
+}
+
+/** Where each piece of a quote sits in the folded text, in order, or null if any is missing. */
+export function findPieces(key: string, pieces: readonly string[]): [number, number][] | null {
+  const sure = pieces.filter((p) => p.length >= SHORTEST)
+  if (!sure.length) return null
+  for (let start = 0; ; ) {
+    const first = findIn(key, sure[0]!, start, key.length)
+    if (!first) return null
+    const hits = [first]
+    for (const piece of sure.slice(1)) {
+      const after = hits[hits.length - 1]![1]
+      const hit = findIn(key, piece, after, after + LEAP + piece.length * 2)
+      if (!hit) break
+      hits.push(hit)
+    }
+    if (hits.length === sure.length) return hits
+    start = first[0] + 1
+  }
 }
 
 function runBox(run: TextRun, from: number, to: number, toView: ToView): PageBox | null {
@@ -72,20 +103,20 @@ function place(runs: readonly TextRun[], quote: string, toView: ToView): PageBox
     text += `${run.str} `
   }
   const folded = fold(text)
-  const hit = findKey(folded.key, quoteKey(quote))
-  if (!hit) return null
-  const first = folded.at[hit[0]]!
-  const last = folded.at[hit[1] - 1]!
+  const hits = findPieces(folded.key, quotePieces(quote))
+  if (!hits) return null
   const boxes: PageBox[] = []
-  runs.forEach((run, i) => {
-    const start = starts[i]!
-    const end = start + run.str.length
-    if (end <= first || start > last) return
-    const from = Math.max(first, start) - start
-    const to = Math.min(last + 1, end) - start
-    const box = runBox(run, from, to, toView)
-    if (box) boxes.push(box)
-  })
+  for (const [a, b] of hits) {
+    const first = folded.at[a]!
+    const last = folded.at[b - 1]!
+    runs.forEach((run, i) => {
+      const start = starts[i]!
+      const end = start + run.str.length
+      if (end <= first || start > last) return
+      const box = runBox(run, Math.max(first, start) - start, Math.min(last + 1, end) - start, toView)
+      if (box) boxes.push(box)
+    })
+  }
   return boxes.length ? mergeLines(boxes) : null
 }
 
@@ -129,4 +160,27 @@ export async function quoteOnPage(page: PDFPageProxy, quote: string, within: Pag
     texts.delete(page)
     return null
   }
+}
+
+/**
+ * Where a cited quote is painted: on the span's page (inside its box, then
+ * anywhere on it), else on the page before or after, for a long quote that runs
+ * in from the span beside the cited one.
+ */
+export async function quoteNear(
+  pageOf: (page: number) => PDFPageProxy | undefined,
+  page: number,
+  quote: string,
+  within: PageBox | null,
+): Promise<{ page: number; boxes: PageBox[] } | null> {
+  const own = pageOf(page)
+  const here = own ? await quoteOnPage(own, quote, within) : null
+  if (here) return { page, boxes: here }
+  if (quotePieces(quote).join('').length < SURE) return null
+  for (const near of [page - 1, page + 1]) {
+    const proxy = pageOf(near)
+    const boxes = proxy ? await quoteOnPage(proxy, quote, null) : null
+    if (boxes) return { page: near, boxes }
+  }
+  return null
 }

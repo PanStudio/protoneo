@@ -5,7 +5,7 @@ import { nextTick, ref, type Ref } from 'vue'
 import type { SpanBox } from './highlight'
 import type { PDFPageProxy } from './pdf'
 import { around } from './pdfScroll'
-import { quoteOnPage } from './quote'
+import { quoteNear } from './quote'
 import type { PageBox } from './selection'
 
 interface GroundParts {
@@ -34,19 +34,18 @@ export function usePdfGround(parts: GroundParts) {
     const ask = ++asked
     if (!parts.loaded()) await new Promise<void>((done) => waiting.push(done))
     const hit = parts.boxById.value.get(spanId)
-    const proxy = hit ? parts.proxies.value.get(hit.page) : undefined
-    const words = hit && proxy ? await quoteOnPage(proxy, quote, hit.box) : null
+    const words = hit ? await quoteNear((n) => parts.proxies.value.get(n), hit.page, quote, hit.box) : null
     if (ask !== asked) return !!words
     grounded.value = false
-    if (!hit || !words) {
+    if (!words) {
       parts.clear()
       await parts.reveal(spanId)
       return false
     }
-    parts.show(new Map([[hit.page, words]]))
+    parts.show(new Map([[words.page, words.boxes]]))
     await nextTick()
     grounded.value = true
-    await parts.revealBox(hit.page, around(words))
+    await parts.revealBox(words.page, around(words.boxes))
     return true
   }
 

@@ -124,6 +124,24 @@ describe('readObject', () => {
     expect(r3.absent).toEqual([])
   })
 
+  it('works out a total of a row under one head, and leaves a share it cannot place unflagged', () => {
+    const t = [
+      '| Condition | Policy | Detected/18 | Detected/18 | Detected/18 | Detected/18 | Agent CPU ms/s |',
+      '|---|---|---|---|---|---|---|',
+      '| In-job | Fixed 5 s | 8 | 18 | 18 | 18 | 17.3 [17.0, 17.5] |',
+      '| In-job | Fixed 500 ms | 18 | 18 | 18 | 18 | 62.6 [59.2, 63.9] |',
+      '| In-job | Adaptive | 18 | 18 | 18 | 18 | 39.2 [38.2, 39.8] |',
+    ].join('\n')
+    const m = 'Adaptation detected all 72 while they ran, as did fixed 500 ms sampling, at 62% of its agent CPU; fixed 5 s detected 62, missing 10 (Table VIII).'
+    const r = readObject(object({ number: 'VIII', label: 'Table VIII', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(r.worked.map((n) => [n.value, n.from])).toEqual([
+      ['72', '18 + 18 + 18 + 18'],
+      ['62', '8 + 18 + 18 + 18'],
+      ['10', '72 − 62'],
+    ])
+    expect(r.absent).toEqual([])
+  })
+
   it('says plainly when nothing points to it', () => {
     expect(readObject(object({ kind: 'figure', label: 'Fig. 3' }), spans()).summary).toBe('No passage of the text points to it.')
   })
