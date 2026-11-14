@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useSourceStore } from '../stores/source'
 import type { ReferenceEntry } from '../source/adapters'
 import { useAidsStore } from './aids'
-import { aidsIn, referenceLine, termsOf, type Cited, type MarkerFound, type Peek, type TermFound } from './peek'
+import { aidsIn, referenceLines, termsOf, type Cited, type MarkerFound, type Peek, type TermFound } from './peek'
 import PeekSlip from './PeekSlip.vue'
 
 const props = defineProps<{ host: HTMLElement | null; sourceId: string }>()
@@ -21,6 +21,7 @@ const REGION = '.textLayer, [data-peekable]'
 const store = computed(() => useSourceStore(props.sourceId))
 const aids = computed(() => useAidsStore(props.sourceId))
 const terms = computed(() => termsOf([...aids.value.notation, ...aids.value.glossary]))
+const lines = computed(() => referenceLines(store.value.structure.references))
 const byNumber = computed(() => new Map(store.value.structure.references.filter((r) => r.number != null).map((r) => [r.number!, r])))
 const pageOf = computed(() => new Map(store.value.spans.map((s) => [s.spanId, s.locator.page])))
 const shown = shallowRef<Peek | null>(null)
@@ -30,7 +31,7 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined
 
 function cite(n: number): Cited {
   const entry = byNumber.value.get(n) ?? null
-  return { n, entry, line: entry ? referenceLine(entry) : null, page: entry ? (pageOf.value.get(entry.span_id) ?? null) : null }
+  return { n, entry, line: entry ? (lines.value.get(entry) ?? null) : null, page: entry ? (pageOf.value.get(entry.span_id) ?? null) : null }
 }
 
 // Text-layer spans overlap at small scales, so the caret APIs often name the

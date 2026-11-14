@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aidsIn, markerAt, markerNumbers, referenceLine, rejoinAccents, termAt, termsOf } from './peek'
+import { aidsIn, markerAt, markerNumbers, referenceLine, referenceLines, rejoinAccents, termAt, termsOf } from './peek'
 import type { DefinitionAid } from './types'
 
 const aid = (term: string, meaning: string, start = 0): DefinitionAid =>
@@ -61,5 +61,18 @@ describe('a reference in one line', () => {
     expect(referenceLine({ text: "U.S. Department of Energy, 'American Science Cloud,' 2025.", year: 2025 }).who).toBe('U.S. Department of Energy')
     expect(referenceLine({ text: "E. Ayg¨ un, A. Belyaeva, G. Comanici et al. , 'An AI system,' Nature , 2026.", year: 2026 }).who).toBe('Aygün et al.')
     expect(rejoinAccents('Garc´ ıa and Tram` er')).toBe('García and Tramèr')
+  })
+
+  it('reads "——" for the authors as the entry before', () => {
+    const refs = [
+      { text: "NVIDIA, 'Dpa development,' 2026.", year: 2026 },
+      { text: "--, 'Dpa subsystem,' 2026.", year: 2026 },
+      { text: "———, 'Doca dpa,' 2026.", year: 2026 },
+    ]
+    expect([...referenceLines(refs).values()]).toEqual([
+      { who: 'NVIDIA', title: 'Dpa development', year: 2026 },
+      { who: 'NVIDIA', title: 'Dpa subsystem', year: 2026 },
+      { who: 'NVIDIA', title: 'Doca dpa', year: 2026 },
+    ])
   })
 })

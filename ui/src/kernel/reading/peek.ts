@@ -104,6 +104,7 @@ export interface ReferenceLine {
 const NOT_AN_END = /(?:^|\s)(?:\p{Lu}|vol|no|pp|Proc|Conf|Int|Jr|Inc|eds?|St|Dept|Univ)$/u
 const INITIALS = /^(?:\p{Lu}\.\s*-?\s*)*\p{Lu}\.?$/u
 const BODY = /\b(?:of|for|the|and)\b|Department|Universit|Laborator|Center|Centre|Facility|Institute|Foundation|House|Agency|Office|Council|Association|Society|Consortium/
+const DITTO = /^[-‐‒–—―_]{2,}$|^—$/
 const ACCENT: Record<string, string> = { '´': '\u0301', '`': '\u0300', '¨': '\u0308', 'ˆ': '\u0302', '˜': '\u0303', 'ˇ': '\u030C', '¸': '\u0327' }
 
 /** A PDF sets an accent apart from its letter ("Ayg¨ un"); put them back together ("Aygün"). */
@@ -138,17 +139,30 @@ function named(author: string): string {
   return surname(author)
 }
 
-/** A reference entry in one line: who, what and when, read from its text. */
-export function referenceLine(ref: Pick<ReferenceEntry, 'text' | 'year'>): ReferenceLine {
+/** A reference entry in one line: who, what and when, read from its text; `same` is who a "——" for the authors stands for. */
+export function referenceLine(ref: Pick<ReferenceEntry, 'text' | 'year'>, same = ''): ReferenceLine {
   const text = rejoinAccents(ref.text.replace(/\s+/g, ' ').replace(/\s+([,.;:])/g, '$1').trim())
   const year = ref.year ?? Number(text.match(/\b(?:19|20)\d{2}\b(?!.*\b(?:19|20)\d{2}\b)/)?.[0] ?? NaN)
   const quoted = text.match(/[‘“'"](.{2,}?[,.?!])[’”'"]/) ?? text.match(/[‘“]([^’”]{8,})[’”]/)
   const parts = sentences(text)
   const authors = quoted ? text.slice(0, quoted.index).replace(/[,\s]+$/, '') : (parts.length > 1 ? parts[0]! : '')
   const title = (quoted?.[1] ?? (parts.length > 1 ? parts[1]! : text)).replace(/[,.\s]+$/, '').replace(/,\s*(?:19|20)\d{2}$/, '')
+  if (DITTO.test(authors)) return { who: same, title, year: Number.isFinite(year) ? year : null }
   const names = authors.split(/\s*,\s*|\s+and\s+|\s*&\s*/).map((a) => a.trim()).filter((a) => a && !INITIALS.test(a) && a !== 'and')
   const many = /\bet al\b/.test(authors) || names.length > 2
   const first = named(names[0]?.replace(/\bet al\b\.?/, '').trim() ?? '')
   const who = !first ? '' : many ? `${first} et al.` : names.length === 2 ? `${first} and ${named(names[1]!)}` : first
   return { who, title, year: Number.isFinite(year) ? year : null }
+}
+
+/** Every entry's line in list order, so an entry that repeats the authors before it ("——") names them. */
+export function referenceLines<T extends Pick<ReferenceEntry, 'text' | 'year'>>(refs: readonly T[]): Map<T, ReferenceLine> {
+  const out = new Map<T, ReferenceLine>()
+  let who = ''
+  for (const r of refs) {
+    const line = referenceLine(r, who)
+    who = line.who
+    out.set(r, line)
+  }
+  return out
 }

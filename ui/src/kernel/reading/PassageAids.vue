@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import type { ReferenceEntry } from '../source/adapters'
 import { useSourceStore } from '../stores/source'
 import { useAidsStore } from './aids'
-import { aidsIn, referenceLine, termsOf, type ReferenceLine } from './peek'
+import { aidsIn, referenceLines, termsOf, type ReferenceLine } from './peek'
 import type { DefinitionAid } from './types'
 
 const props = defineProps<{ text: string; sourceId: string }>()
@@ -15,6 +15,7 @@ const emit = defineEmits<{ reference: [entry: ReferenceEntry]; span: [spanId: st
 const store = computed(() => useSourceStore(props.sourceId))
 const aids = computed(() => useAidsStore(props.sourceId))
 const terms = computed(() => termsOf([...aids.value.notation, ...aids.value.glossary]))
+const lines = computed(() => referenceLines(store.value.structure.references))
 const byNumber = computed(() => new Map(store.value.structure.references.filter((r) => r.number != null).map((r) => [r.number!, r])))
 const found = computed(() => aidsIn(props.text, terms.value))
 
@@ -27,7 +28,7 @@ const cites = computed(() => {
       if (seen.has(n)) continue
       seen.add(n)
       const entry = byNumber.value.get(n) ?? null
-      out.push({ n, entry, line: entry ? referenceLine(entry) : null })
+      out.push({ n, entry, line: entry ? (lines.value.get(entry) ?? null) : null })
     }
   }
   return out
