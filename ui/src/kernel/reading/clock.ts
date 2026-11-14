@@ -2,10 +2,11 @@
 // section. A second counts while the paper is on screen in a visible tab and the
 // reader has touched the room in the last few minutes; it is shared among the
 // sections in view.
-import { onScopeDispose, shallowRef } from 'vue'
+import { computed, onScopeDispose, provide, shallowRef } from 'vue'
 import type { HeadingEntry, Span } from '../source/adapters'
+import { headingReadKey, type HeadingRead } from '../source/navigator'
 import { useSourceStore } from '../stores/source'
-import { sectionsOf, shareOf, type Sections } from './sections'
+import { sectionsOf, shareOf, stateOf, type Sections } from './sections'
 
 const KEY = 'protoneo.reading.time'
 const KEEP = 100
@@ -70,6 +71,20 @@ export function sectionsFor(sourceId: string): Sections | null {
   const sections = sectionsOf(outline, spans)
   built.set(spans, { outline, sections })
   return sections
+}
+
+/**
+ * Lends the source's contents each section's reading. The count moves every second;
+ * the lookup changes only when a section's state does, so the contents redraw rarely.
+ */
+export function provideHeadingReads(sourceId: () => string): void {
+  const states = computed<Map<string, HeadingRead>>((was) => {
+    const sections = sectionsFor(sourceId())
+    const spent = spentOn(sourceId())
+    const next = new Map<string, HeadingRead>(sections?.list.map((s) => [s.spanId, s.words ? stateOf(spent.sections[s.spanId] ?? 0, s.words) : null]) ?? [])
+    return was && was.size === next.size && [...next].every(([id, state]) => was.get(id) === state) ? was : next
+  })
+  provide(headingReadKey, (spanId) => states.value.get(spanId) ?? null)
 }
 
 const ACTIVITY = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'] as const

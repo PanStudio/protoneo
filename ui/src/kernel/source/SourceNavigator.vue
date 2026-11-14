@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // The document's own structure as a list to move around by: outline, figures,
 // tables, equations, references. Only the outline starts open, set lightly like
-// a contents page; which groups are open is remembered per browser.
-import { computed, provide, ref, watch } from 'vue'
+// a contents page; which groups are open is remembered per browser. A heading
+// you have read carries an ink dot, one you skimmed an ink hatch.
+import { computed, inject, provide, ref, watch } from 'vue'
 import PBadge from '../ui/PBadge.vue'
 import PIcon from '../ui/PIcon.vue'
 import type { HeadingEntry, ObjectEntry, ReferenceEntry, SourceStructure } from './adapters'
 import NavGroup from './NavGroup.vue'
-import { navGroupsKey, OBJECT_STATUS, REFERENCE_FLAG } from './navigator'
+import { headingReadKey, navGroupsKey, OBJECT_STATUS, REFERENCE_FLAG } from './navigator'
 import { revealInPane } from './reveal'
 
 const props = defineProps<{
@@ -50,6 +51,15 @@ function toggle(id: string): void {
 }
 
 provide(navGroupsKey, { open, toggle })
+const readOf = inject(headingReadKey, () => null)
+const reads = computed(() => {
+  const out = new Map<string, 'read' | 'skimmed'>()
+  for (const h of props.structure.outline) {
+    const r = readOf(h.span_id)
+    if (r === 'read' || r === 'skimmed') out.set(h.span_id, r)
+  }
+  return out
+})
 
 const root = ref<HTMLElement | null>(null)
 watch(
@@ -94,7 +104,7 @@ const objectGroups = computed(() => [
         :style="{ paddingLeft: `calc(var(--pn-space-2) + ${Math.max(0, h.depth - top)} * var(--pn-space-3))` }"
         @click="emit('heading', h)"
       >
-        {{ h.title }}
+        {{ h.title }}<template v-if="reads.has(h.span_id)"><span :class="['seen', reads.get(h.span_id)]" aria-hidden="true" /><span class="pn-sr-only">, {{ reads.get(h.span_id) }}</span></template>
       </button>
     </NavGroup>
 
@@ -177,9 +187,12 @@ const objectGroups = computed(() => [
   color: var(--pn-text);
 }
 
-/* Headings are the source's own words, so the outline is set like a contents page. */
+/* Headings are the source's own words, so the outline is set like a contents page.
+   The end keeps room for the reading mark, so a title never rewraps when one comes. */
 .heading {
+  position: relative;
   min-height: 28px;
+  padding-right: calc(var(--pn-space-2) + 12px);
   padding-block: 4px;
   color: var(--pn-text);
   font-family: var(--pn-font-source);
@@ -190,6 +203,22 @@ const objectGroups = computed(() => [
 .heading.sub {
   color: var(--pn-text-muted);
   font-size: var(--pn-text-xs);
+}
+
+/* Ink for read, an ink hatch for skimmed, as in your reading log; nothing for not yet. */
+.seen {
+  position: absolute;
+  top: 11px;
+  right: var(--pn-space-2);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pn-ink);
+}
+
+.seen.skimmed {
+  background: repeating-linear-gradient(135deg, var(--pn-ink) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 0 1.25px var(--pn-ink);
 }
 
 .thumb {

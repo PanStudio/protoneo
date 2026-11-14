@@ -2,8 +2,10 @@
 // The contents folded to the page's edge: a thumb index, one tick for each
 // top section, the one you are in drawn in ink. A tick names its section on
 // hover and goes there on a click; the mark at the top opens the contents.
-import { computed } from 'vue'
+// A section you have read keeps a short ink tick, one partly read half of one.
+import { computed, inject } from 'vue'
 import type { HeadingEntry } from './adapters'
+import { headingReadKey, sectionRead } from './navigator'
 
 const props = defineProps<{ outline: readonly HeadingEntry[]; currentSpanId: string | null }>()
 const emit = defineEmits<{ open: []; heading: [entry: HeadingEntry] }>()
@@ -15,6 +17,18 @@ const tops = computed(() => {
   const depth = depths.find((d) => props.outline.filter((h) => h.depth === d).length >= 3) ?? depths[0]
   return props.outline.filter((h) => h.depth === depth)
 })
+
+const readOf = inject(headingReadKey, () => null)
+const WORD = { read: 'read', skimmed: 'partly read' } as const
+// Each top section with the subsections under it, up to the next top one.
+const reads = computed(() => {
+  const at = tops.value.map((h) => props.outline.indexOf(h))
+  return new Map(tops.value.map((h, i) => [h.span_id, sectionRead(props.outline.slice(at[i], at[i + 1] ?? props.outline.length).map((p) => readOf(p.span_id)))]))
+})
+const word = (spanId: string) => {
+  const r = reads.value.get(spanId)
+  return r === 'read' || r === 'skimmed' ? WORD[r] : null
+}
 
 const here = computed(() => {
   const at = props.outline.findIndex((h) => h.span_id === props.currentSpanId)
@@ -29,9 +43,9 @@ const here = computed(() => {
     <button type="button" class="open" title="Contents (O)" aria-label="Open the contents" aria-keyshortcuts="O" @click="emit('open')">§</button>
     <ol class="index">
       <li v-for="h in tops" :key="h.span_id">
-        <button type="button" :class="['tick', { on: h.span_id === here }]" :aria-current="h.span_id === here ? 'location' : undefined" @click="emit('heading', h)">
+        <button type="button" :class="['tick', reads.get(h.span_id), { on: h.span_id === here }]" :aria-current="h.span_id === here ? 'location' : undefined" @click="emit('heading', h)">
           <span class="line" aria-hidden="true" />
-          <span class="name">{{ h.title }}</span>
+          <span class="name">{{ h.title }}<span v-if="word(h.span_id)" class="state"> · {{ word(h.span_id) }}</span></span>
         </button>
       </li>
     </ol>
@@ -101,6 +115,14 @@ const here = computed(() => {
     background var(--pn-dur-1) var(--pn-ease);
 }
 
+.tick.read .line {
+  background: var(--pn-ink);
+}
+
+.tick.skimmed .line {
+  background: linear-gradient(90deg, var(--pn-ink) 50%, var(--pn-border-strong) 50%);
+}
+
 .tick:hover .line,
 .tick:focus-visible .line {
   width: 18px;
@@ -140,6 +162,10 @@ const here = computed(() => {
 .tick:focus-visible .name {
   opacity: 1;
   transform: translate(0, -50%);
+}
+
+.state {
+  color: var(--pn-text-muted);
 }
 
 .tick:focus-visible {

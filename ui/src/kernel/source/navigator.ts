@@ -7,6 +7,19 @@ import type { SpanBox } from './highlight'
 /** The navigator's open groups, shared with groups an embedder adds to it. */
 export const navGroupsKey: InjectionKey<{ open: Ref<Set<string>>; toggle: (id: string) => void }> = Symbol('nav-groups')
 
+/** How far the reader has read a heading's section; null where it has no words of its own to read. */
+export type HeadingRead = 'read' | 'skimmed' | 'unread' | null
+/** Lent by a wrapper that keeps the reader's count, so the contents can show it. */
+export const headingReadKey: InjectionKey<(spanId: string) => HeadingRead> = Symbol('heading-read')
+
+/** A top section with its subsections: read once every part with words is, skimmed once any part was opened. */
+export function sectionRead(parts: readonly HeadingRead[]): HeadingRead {
+  const known = parts.filter((p) => p !== null)
+  if (!known.length) return null
+  if (known.every((p) => p === 'read')) return 'read'
+  return known.some((p) => p !== 'unread') ? 'skimmed' : 'unread'
+}
+
 export const OBJECT_STATUS: Record<ObjectEntry['status'], { word: string; tone: 'ok' | 'warn' | 'neutral' }> = {
   described: { word: 'Described', tone: 'ok' },
   not_described: { word: 'Not described', tone: 'warn' },

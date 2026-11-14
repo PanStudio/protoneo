@@ -13,6 +13,7 @@ import { useSurfaceLayout } from '../source/surfaceLayout'
 import PButton from '../ui/PButton.vue'
 import { useSourceStore } from '../stores/source'
 import { useAidsStore } from './aids'
+import { provideHeadingReads } from './clock'
 import { AI_TEXT_LAYER, aiTextMarks, useAiTextStore } from './aitext'
 import { leaveField, useRoomKeys } from './keys'
 import NotationList from './NotationList.vue'
@@ -102,6 +103,7 @@ const notesOn = ref(notesLayerOn())
 const aiTextOn = ref(false)
 
 const { layout } = useSurfaceLayout(root)
+provideHeadingReads(() => props.sourceId)
 // A tablet folds the side pane to its row of views until the reader asks for one; a link to a passage or a view asks.
 const sheet = useSheet(layout, tab, () => (tab.value !== 'passage' && !props.leadTabs.some((t) => t.id === tab.value)) || !!props.focusSpanId)
 const appTabs = computed(() => [...props.leadTabs, ...props.tabs])
