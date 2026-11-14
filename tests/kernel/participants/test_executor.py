@@ -120,6 +120,23 @@ async def test_contract_violation_retry_excludes_bad_output(
     assert second.seed != first.seed
 
 
+async def test_retry_keeps_earlier_problems_in_view(
+    scripted_llm: ScriptedLLM, make_ctx: Ctx, turn_request: TurnRequest
+) -> None:
+    # Each retry is a fresh call, so a problem fixed on attempt 2 must stay in view on
+    # attempt 3; ZeRO's methodology seat swapped one missing weakness for another.
+    off_scale = {"events": [event("s1", "stance", criterion_id="q1", value=9)]}
+    scripted_llm.add(on_attempt(1, off_scale), on_attempt(2, "not JSON"), on_attempt(3, answer()))
+    out = await TurnExecutor(scripted_llm).execute(turn_request, make_ctx())
+
+    assert out.status == "accepted" and out.attempts == 3
+    _, second, third = (user_text(c) for c in scripted_llm.calls)
+    assert "value 9 is not on the scale" in second and "Earlier attempts" not in second
+    head, kept = third.split("Earlier attempts were also rejected for these. Keep them fixed:")
+    assert "Your reply was not valid JSON" in head and "value 9 is not on the scale" not in head
+    assert "value 9 is not on the scale" in kept
+
+
 async def test_exhausted_attempts_fail(
     scripted_llm: ScriptedLLM, make_ctx: Ctx, turn_request: TurnRequest
 ) -> None:
