@@ -125,3 +125,28 @@ export function numberRuns(text: string): { text: string; number: boolean }[] {
   if (last < text.length) out.push({ text: text.slice(last), number: false })
   return out
 }
+
+const titleWords = (title: string) =>
+  new Set(title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2).map((w) => w.replace(/(?<=\p{L}{3})(?:es|s)$/u, '')))
+
+/**
+ * The PDF's own title when the paper was submitted under another: most of
+ * their words differ. One reworded ("Index" for "Indexes") is the same title;
+ * a file name is no title at all.
+ */
+export function retitledAs(submitted: string | null | undefined, pdf: string | null | undefined): string | null {
+  const own = pdf?.trim()
+  if (!submitted?.trim() || !own || /\.pdf$/i.test(own)) return null
+  const a = titleWords(submitted)
+  const b = titleWords(own)
+  if (a.size < 3 || b.size < 3) return null
+  const shared = [...a].filter((w) => b.has(w)).length
+  return shared / (a.size + b.size - shared) < 0.6 ? own : null
+}
+
+/** Where the paper prints its title: the first span on its first page that opens with the title's words. */
+export function titleSpanOf<S extends { text: string; locator: { page?: number | null } }>(spans: readonly S[], title: string): S | null {
+  const words = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const head = words(title).slice(0, 4).join(' ')
+  return spans.find((s) => (s.locator.page ?? 1) === 1 && words(s.text).join(' ').includes(head)) ?? null
+}

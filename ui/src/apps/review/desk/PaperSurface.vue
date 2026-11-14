@@ -38,6 +38,8 @@ const props = defineProps<{
   focusQuote?: string | null
   /** The review's run: questions asked of the paper may also cite its record. */
   runId?: string | null
+  /** The title the paper was submitted under, so the brief can say when its PDF says otherwise. */
+  submitted?: string | null
   actions?: boolean
   closed?: boolean
   composing?: boolean
@@ -273,6 +275,7 @@ defineExpose({ showSpan, showTab })
           :analysis="analysis"
           :analysis-error="analysisError"
           :spans="spans"
+          :submitted="submitted"
           :held="passage?.spanIds[0] ?? null"
           :shown="tab === 'brief'"
           @span="(id: string, quote: string) => room?.showSpan(id, quote)"
