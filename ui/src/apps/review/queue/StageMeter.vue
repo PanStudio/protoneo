@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Nine pipeline stages as a row of ticks: done is ink, the current stage is
 // solid when it waits for you and hatched while the panel works, the rest are
-// hairlines. The words sit beside it, so the meter never carries meaning alone.
+// hairlines; a finished paper is ink to the end. The words sit beside it, so the meter never carries meaning alone.
 import { computed } from 'vue'
 
-const props = defineProps<{ summary: string; yours?: boolean; failed?: boolean; live?: boolean }>()
+const props = defineProps<{ summary: string; yours?: boolean; failed?: boolean; live?: boolean; finished?: boolean }>()
 const parts = computed(() => {
   const m = /^Stage (\d+) of (\d+) · (.+)$/.exec(props.summary)
   if (m) return { n: Number(m[1]), total: Number(m[2]), label: m[3]!, step: `Stage ${m[1]} of ${m[2]}` }
@@ -20,7 +20,7 @@ const parts = computed(() => {
       <span v-if="parts.step" class="step">{{ parts.step }}</span>
     </div>
     <div v-if="parts.n" class="ticks" aria-hidden="true">
-      <span v-for="i in parts.total" :key="i" :class="['tick', { done: i < parts.n, now: i === parts.n }]" />
+      <span v-for="i in parts.total" :key="i" :class="['tick', { done: i < parts.n || (finished && i === parts.n), now: i === parts.n && !finished }]" />
     </div>
   </div>
 </template>

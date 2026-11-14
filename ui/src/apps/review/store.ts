@@ -68,8 +68,9 @@ export const useReviewStore = defineStore('app-review', () => {
     })
   }
 
-  function casting(programId: string): Promise<Casting> {
-    return api.get('/api/v1/apps/review/programs/{program_id}/casting', { path: { program_id: programId } }).then(toCasting)
+  /** The cast a launch would run on; with a role, also the seats that write and audit its report. */
+  function casting(programId: string, role?: JobRole): Promise<Casting> {
+    return api.get('/api/v1/apps/review/programs/{program_id}/casting', { path: { program_id: programId }, query: role ? { role } : {} }).then(toCasting)
   }
 
   async function launch(input: LaunchInput): Promise<Job> {

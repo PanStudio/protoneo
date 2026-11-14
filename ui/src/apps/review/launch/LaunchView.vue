@@ -23,7 +23,7 @@ import SubmissionIntake from '../intake/SubmissionIntake.vue'
 import { aiSeatNote, analysisOpen, failedChecks, intakeState, type SubmissionView } from '../intake/submissions'
 import { useReviewStore } from '../store'
 import CastingPreview from './CastingPreview.vue'
-import { castSignIn } from './estimate'
+import { castSignIn, seatPlaces } from './estimate'
 import LaunchSummary from './LaunchSummary.vue'
 import LibraryPicker from './LibraryPicker.vue'
 import PanelCount from './PanelCount.vue'
@@ -126,7 +126,7 @@ watch(launchSources, async (ids) => {
   const reports = await Promise.all(ids.map((id) => useAiTextStore(id).load()))
   if (ids === launchSources.value) aiReports.value = reports.filter((r): r is AiTextReport => !!r)
 }, { immediate: true })
-const aiNote = computed(() => (launchSources.value.length ? aiSeatNote(aiReports.value, casting.value?.seats.filter((s) => s.locality === 'cloud').length ?? 0) : null))
+const aiNote = computed(() => (launchSources.value.length ? aiSeatNote(aiReports.value, seatPlaces(casting.value).cloud.length) : null))
 const notes = computed(() => {
   const failed = mode.value === 'upload' && ready.value ? failedChecks(submission.value!.compliance) : []
   const out: string[] = []
@@ -164,17 +164,18 @@ watch([programId, () => submission.value?.submission.submission_id], ([pid, sid]
 
 watch(() => submission.value?.submission.submission_id, () => (skipAnalysis.value = false))
 
+// The role picks the report, and so who writes and audits it; a new role keeps the cast in view while it reloads.
 watch(
-  programId,
-  async (id, _, onCleanup) => {
+  [programId, role],
+  async ([id, r], prev, onCleanup) => {
     let active = true
     onCleanup(() => { active = false })
-    casting.value = null
+    if (id !== prev?.[0]) casting.value = null
     castingError.value = null
     if (!id) return
-    castingLoading.value = true
+    castingLoading.value = !casting.value
     try {
-      const next = await review.casting(id)
+      const next = await review.casting(id, r)
       if (active) casting.value = next
     } catch (cause) {
       if (active) castingError.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)

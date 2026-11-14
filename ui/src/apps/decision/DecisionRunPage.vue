@@ -148,7 +148,7 @@ provideRecord({
       <PRouteMove v-model="tab" :legs="legs" :move="move" label="Views of this decision, along its route" @go="go" />
     </template>
 
-    <RunConsole v-if="tab === 'panel'" :run-id="runId" ledger interventions @citation="(sel: CitationSelection) => openCitation(sel.citation)" />
+    <RunConsole v-if="tab === 'panel'" :run-id="runId" ledger interventions stop-noted @citation="(sel: CitationSelection) => openCitation(sel.citation)" />
     <AdrReport
       v-else ref="view" :run-id="runId" :record="record" :finished="finished" :stopped="stopped" :proposed="proposed"
       :labels="labels" :roster="people" :event="(id) => eventsById[id] ?? null" @citation="openCitation"

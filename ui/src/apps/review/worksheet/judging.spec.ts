@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorksheetField } from './api'
-import { answerBasis, answerMode, judgeBody } from './judging'
+import { answerBasis, answerMode, judgeBody, judgeSaid } from './judging'
 
 const field = (over: Partial<WorksheetField>): WorksheetField => ({
   fieldId: 'f',
@@ -54,6 +54,14 @@ describe('judging keys', () => {
     expect(judgeBody({ ...rating, value: '2. Yes' }, 'accept')).toBeNull()
     expect(judgeBody({ ...rating, value: '1. No' }, 'undo')).toEqual({ value: null })
     expect(judgeBody(rating, 'aside')).toBeNull()
+  })
+
+  it("names the panel's tally as the run's rule took it: a median when ordered, else the majority", () => {
+    const merit = field({ kind: 'choice', options: ['1. Reject', '2. Accept'], panelValue: '2. Accept' })
+    expect(judgeSaid(merit, 'accept', 'Merit')).toBe("Merit: the panel's median is your rating.")
+    const venue = field({ kind: 'choice', options: ['Accept', 'Reject'], panelValue: 'Accept' })
+    expect(judgeSaid({ ...venue, options: ['Yes (it is)', 'No (it is not)'] }, 'accept', 'Artifact')).toBe("Artifact: the panel's majority is your rating.")
+    expect(judgeSaid({ ...venue, options: ['Yes (it is)', 'No (it is not)'], panelSpread: 1 }, 'accept', 'Artifact')).toBe("Artifact: the panel's median is your rating.")
   })
 })
 

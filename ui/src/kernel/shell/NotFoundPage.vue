@@ -2,17 +2,18 @@
 // An address that names nothing (spec 09, honest states). It shows the address
 // you asked for, makes going on your move, and lists every place there is.
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAppsStore } from '../stores/apps'
 import PButton from '../ui/PButton.vue'
 import PDecision from '../ui/PDecision.vue'
 import PIcon from '../ui/PIcon.vue'
 import PPage from '../ui/PPage.vue'
 import { useCommandsStore } from './commands'
-import { nearestPlace } from './places'
+import { movedItem, nearestPlace } from './places'
 import type { AppNavLink } from './registry'
 
 const route = useRoute()
+const router = useRouter()
 const apps = useAppsStore()
 const commands = useCommandsStore()
 
@@ -29,7 +30,11 @@ const groups = computed<{ key: string; label: string; links: AppNavLink[] }[]>((
     ],
   },
 ])
-const near = computed(() => nearestPlace(route.path, groups.value.flatMap((g) => g.links)))
+const links = computed(() => groups.value.flatMap((g) => g.links))
+const resolves = (to: string) => router.resolve(to).matched.at(-1)?.name !== 'not-found'
+// An item under an old or misspelled place ("/batches/b1") beats the place alone.
+const moved = computed(() => movedItem(route.path, links.value, resolves))
+const near = computed(() => (moved.value ? null : nearestPlace(route.path, links.value)))
 </script>
 
 <template>
@@ -41,14 +46,15 @@ const near = computed(() => nearestPlace(route.path, groups.value.flatMap((g) =>
       <span>You asked for <code class="addr">{{ route.path }}</code></span>
     </template>
     <div class="lost">
-      <PDecision :title="near ? `Did you mean ${near.label}?` : 'Pick where to go next'">
-        <template v-if="near">Nothing you made is lost. {{ near.label }} lives at <code class="to">{{ near.to }}</code></template>
+      <PDecision :title="moved ? `Did you mean this in ${moved.label}?` : near ? `Did you mean ${near.label}?` : 'Pick where to go next'">
+        <template v-if="moved">Nothing you made is lost. In {{ moved.label }} this address is <code class="to">{{ moved.to }}</code></template>
+        <template v-else-if="near">Nothing you made is lost. {{ near.label }} lives at <code class="to">{{ near.to }}</code></template>
         <template v-else>The link may be old, or the item was removed. Nothing you made is lost: your work is still on Home.</template>
         <template #secondary>
           <PButton icon="search" @click="commands.show()">Jump to…</PButton>
         </template>
         <template #primary>
-          <PButton variant="primary" :to="near?.to ?? '/'">Open {{ near?.label ?? 'Home' }}</PButton>
+          <PButton variant="primary" :to="moved?.to ?? near?.to ?? '/'">{{ moved ? 'Open it' : `Open ${near?.label ?? 'Home'}` }}</PButton>
         </template>
       </PDecision>
 

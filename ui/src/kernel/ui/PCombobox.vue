@@ -11,8 +11,9 @@ import {
   ComboboxLabel,
   ComboboxRoot,
   ComboboxViewport,
+  injectListboxRootContext,
 } from 'reka-ui'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, defineComponent, nextTick, onMounted, ref, watch, type PropType } from 'vue'
 import PIcon from './PIcon.vue'
 
 export interface ComboboxOption {
@@ -73,6 +74,24 @@ const grouped = computed(() => {
   return [...map.entries()].map(([group, entries]) => ({ group, entries }))
 })
 
+// The list is filtered here, not by reka, so reka keeps its highlight on an
+// option the filter has dropped: Enter picks nothing and the input names a gone
+// option to a reader. A new query takes the top match; a list that lost the one
+// in hand takes the top match too, or none when nothing is left.
+const TopMatch = defineComponent({
+  props: { query: { type: String, required: true }, shown: { type: Array as PropType<readonly unknown[]>, required: true } },
+  setup(p) {
+    const box = injectListboxRootContext()
+    function settle(reset: boolean): void {
+      if (!p.shown.length) box.highlightedElement.value = null
+      else if (reset || !box.highlightedElement.value?.isConnected) box.highlightFirstItem()
+    }
+    watch(() => p.query, () => settle(true), { flush: 'post' })
+    watch(() => p.shown, () => settle(false), { flush: 'post' })
+    return () => null
+  },
+})
+
 function onPick(id: unknown): void {
   if (typeof id !== 'string') return
   const found = props.items.find((i) => i.id === id)
@@ -88,6 +107,7 @@ function onPick(id: unknown): void {
       class="pn-combobox"
       @update:model-value="onPick"
     >
+      <TopMatch :query="query" :shown="filtered" />
       <ComboboxAnchor class="anchor">
         <PIcon name="search" :size="16" class="search-icon" />
         <ComboboxInput

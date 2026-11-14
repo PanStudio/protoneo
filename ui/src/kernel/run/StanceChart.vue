@@ -26,9 +26,14 @@ const M = { top: 8, right: 8, bottom: 20, left: 72 }
 const AXIS_CHARS = 10
 const NUMERIC_LEFT = 28
 
-const PHASE_SHORT: Record<string, string> = { 'moderated debate': 'debate', independent: 'independent', synthesize: 'synthesis' }
-function shortPhase(label: string): string {
-  return PHASE_SHORT[label] ?? label
+const PHASE_SHORT: Record<string, string> = { 'moderated debate': 'debate', independent: 'alone', synthesize: 'synthesis' }
+/** Axis text width per character, in viewBox units. */
+const CHAR = 7.2
+/** A phase's band label: its short name if it fits the band, else its step number. */
+function bandLabel(label: string, i: number, width: number): string {
+  const word = PHASE_SHORT[label] ?? label
+  if (word.length * CHAR <= width - 4) return word
+  return width >= 12 ? String(i + 1) : ''
 }
 
 const charted = computed(() => props.trajectories.filter((t) => t.axis !== null))
@@ -62,10 +67,19 @@ function left(t: CriterionTrajectory): number {
   return t.axis!.ticks.length > 0 ? M.left : NUMERIC_LEFT
 }
 
+// With phases, each one gets an equal share of the width and events keep
+// their ledger order inside it. Measured in raw ledger seq, the independent
+// phase's tool calls and quotes took most of the width and squeezed every
+// change of position in the debate into the last sliver.
 function x(t: CriterionTrajectory) {
+  const lo = left(t)
+  const hi = W - M.right
+  const ph = props.phases ?? []
+  if (ph.length < 2) return scaleLinear().domain([0, Math.max(props.maxSeq, 1)]).range([lo, hi])
+  const ends = [ph[0]!.from, ...ph.map((p) => p.to)]
   return scaleLinear()
-    .domain([0, Math.max(props.maxSeq, 1)])
-    .range([left(t), W - M.right])
+    .domain(ends)
+    .range(ends.map((_, i) => lo + ((hi - lo) * i) / ph.length))
 }
 
 const xTicks = computed(() =>
@@ -143,8 +157,8 @@ function current(t: CriterionTrajectory): { label: string; value: string; color:
         <g v-if="phases?.length" class="phases">
           <template v-for="(ph, i) in phases" :key="ph.label + i">
             <rect :x="x(t)(ph.from)" :y="M.top" :width="Math.max(0, x(t)(ph.to) - x(t)(ph.from))" :height="H - M.top - M.bottom" :class="{ odd: i % 2 === 1 }" />
-            <text v-if="x(t)(ph.to) - x(t)(ph.from) >= 36" :x="(x(t)(ph.from) + x(t)(ph.to)) / 2" :y="H - 6" text-anchor="middle">
-              {{ shortPhase(ph.label) }}
+            <text :x="(x(t)(ph.from) + x(t)(ph.to)) / 2" :y="H - 6" text-anchor="middle">
+              {{ bandLabel(ph.label, i, x(t)(ph.to) - x(t)(ph.from)) }}
             </text>
           </template>
         </g>

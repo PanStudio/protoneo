@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eventText, groupViolations, modelWhere, runWords, streamProse, turnFailure } from './display'
+import { elapsedSeconds, eventText, groupViolations, modelWhere, runWords, streamProse, turnFailure, turnTitle, turnVerb } from './display'
 
 describe('runWords', () => {
   it('keeps a raw exception out of the headline', () => {
@@ -87,5 +87,32 @@ describe('eventText', () => {
   it('leaves what a seat said, and unknown notes, as written', () => {
     expect(eventText({ speaker: 'reader_1', kind: 'decision', text: 'median of 2 current stances' })).toBe('median of 2 current stances')
     expect(eventText({ speaker: 'system', kind: 'decision', text: 'something new' })).toBe('something new')
+  })
+})
+
+describe('turnVerb and turnTitle', () => {
+  it('name the judge, cross-examination and clerk turns in words', () => {
+    expect(turnVerb('adjudicate')).toBe('adjudicates')
+    expect(turnVerb('cross_examine')).toBe('cross-examines')
+    expect(turnVerb('clerk')).toBe('files an answer')
+    expect(turnTitle('adjudicate')).toBe('Ruling')
+    expect(turnTitle('cross_examine', 2)).toBe('Cross-examination, round 2')
+  })
+
+  it('fall back to the kind itself for one they do not know', () => {
+    expect(turnVerb('red_team')).toBe('red team')
+    expect(turnTitle('red_team')).toBe('Red team')
+  })
+})
+
+describe('elapsedSeconds', () => {
+  it('reads the clock from start to finish, not the turns summed', () => {
+    expect(elapsedSeconds({ createdAt: '2026-01-01T00:00:00Z', startedAt: '2026-01-01T00:00:05Z', finishedAt: '2026-01-01T00:05:35Z' })).toBe(330)
+    expect(elapsedSeconds({ createdAt: '2026-01-01T00:00:00Z', startedAt: null, finishedAt: '2026-01-01T00:01:00Z' })).toBe(60)
+  })
+
+  it('says nothing until the run finishes', () => {
+    expect(elapsedSeconds({ createdAt: '2026-01-01T00:00:00Z', startedAt: '2026-01-01T00:00:05Z', finishedAt: null })).toBeNull()
+    expect(elapsedSeconds(null)).toBeNull()
   })
 })

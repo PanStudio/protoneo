@@ -11,7 +11,7 @@ import { useConnectionStore } from '../stores/connection'
 import { useRunsStore } from '../stores/runs'
 import { useSystemStore } from '../stores/system'
 import { useThemeStore } from '../stores/theme'
-import { useWaitingStore } from '../stores/waiting'
+import { placeOf, useWaitingStore } from '../stores/waiting'
 import PIcon from '../ui/PIcon.vue'
 import PPopover from '../ui/PPopover.vue'
 import PWorking from '../ui/PWorking.vue'
@@ -86,11 +86,24 @@ const poll = () => {
     poll()
   }, atWork.value.length ? 5000 : 30000)
 }
+// A tab out of sight skips its reads, so coming back reads at once instead of
+// showing what it last saw until the next beat. The store's own freshness
+// window keeps quick tab switches from asking again.
+function onVisible(): void {
+  if (document.visibilityState !== 'visible') return
+  load()
+  if (timer) clearTimeout(timer)
+  poll()
+}
 onMounted(() => {
   load(true)
   poll()
+  document.addEventListener('visibilitychange', onVisible)
 })
-onBeforeUnmount(() => timer && clearTimeout(timer))
+onBeforeUnmount(() => {
+  if (timer) clearTimeout(timer)
+  document.removeEventListener('visibilitychange', onVisible)
+})
 </script>
 
 <template>
@@ -148,6 +161,7 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
           <ol v-if="count" class="list all-of" :aria-label="`${count} waiting on you`">
             <li v-for="i in waiting.items" :key="i.id">
               <RouterLink :to="i.to" class="row item">
+                <span class="w">{{ placeOf(i) }}</span>
                 <span :class="['t', { 'pn-source-title': i.sourceTitle }]">{{ i.title }}</span>
                 <span class="a">{{ i.action }}<PIcon name="right" :size="13" /></span>
               </RouterLink>

@@ -14,6 +14,7 @@ from apps.review.programs import Program, builtin_program_ids
 from protoneo.api.factory import create_app
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.runtime.context import build_context
+from tests.apps.review.conftest import LINEUP_YAML
 
 BASE = "http://127.0.0.1:5002"
 PREFIX = "/api/v1/apps/review"
@@ -122,6 +123,32 @@ async def test_casting_preview_warns_on_family_shortfall(client: httpx.AsyncClie
     assert (seat["route"], seat["node"], seat["thinking"]) == ("dyn/big-model", "dyn", True)
     strict = (await client.get(f"{PREFIX}/programs/diverse/casting")).json()
     assert strict["warnings"] and "at least 4" in strict["warnings"][0]
+
+
+async def test_casting_names_who_works_after_the_panel(
+    lineup_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The report writer and the judge read the submission too; a launch that lists
+    # only the panel tells you the paper stays local when it doesn't.
+    judged = LINEUP_YAML.replace("  report_writer: big\n", "  report_writer: big\n  judge: mid\n")
+    judged = judged.replace("synthesize, report]", "synthesize, report, judge]")
+    (lineup_home / "lineups" / "synthetic.yaml").write_text(judged, encoding="utf-8")
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    async for c in _client(lineup_home, "synthetic"):
+        venue = (await c.get(f"{PREFIX}/programs/adaptive_venue")).json()
+        reports = ["author_report", "reviewer_report"]
+        await c.post(f"{PREFIX}/programs", json={**venue, "program_id": "pc", "reports": reports})
+
+        async def after(role: str, c: httpx.AsyncClient = c) -> list[tuple[str, str]]:
+            got = await c.get(f"{PREFIX}/programs/pc/casting", params={"role": role})
+            return [(s["role_id"], s["route"]) for s in got.json()["after"]]
+
+        writer = ("report_writer", "dyn/big-model")
+        assert await after("reviewer") == [writer, ("judge", "edge/mid-model")]
+        assert await after("author") == [writer]
+        plain = (await c.get(f"{PREFIX}/programs/adaptive_venue/casting")).json()
+        assert [s["role_id"] for s in plain["after"]] == ["report_writer"]
+        assert "report_writer" not in [s["role_id"] for s in plain["seats"]]
 
 
 async def test_casting_without_lineup_is_a_conflict(

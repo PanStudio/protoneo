@@ -79,7 +79,7 @@ export function useClaimsMap(input: ClaimsMapInputs) {
     aid.value
       ? composeClaims({
           aid: aid.value, analysis: input.analysis(), order: order.value, pageOf: (id) => pages.value.get(id) ?? null,
-          objects: input.objects(), ledger: input.ledger(), cruxes: input.cruxes(), sourceId: input.sourceId(),
+          objects: input.objects(), spans: input.spans(), ledger: input.ledger(), cruxes: input.cruxes(), sourceId: input.sourceId(),
         })
       : null,
   )

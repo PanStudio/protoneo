@@ -4,6 +4,7 @@ import PCombobox from './PCombobox.vue'
 import PExchange from './PExchange.vue'
 import PHolders from './PHolders.vue'
 import PIcon from './PIcon.vue'
+import PMenu from './PMenu.vue'
 import { stripCells } from './PPageStrip.vue'
 import PRoute from './PRoute.vue'
 import PSteer from './PSteer.vue'
@@ -173,5 +174,68 @@ describe('modernized kernel UI primitives', () => {
     expect(live?.querySelector('.time')).toBeNull()
     expect(host.querySelector('.time')?.getAttribute('aria-hidden')).toBe('true')
     app.unmount()
+  })
+
+  it('makes the links and buttons put in PMenu its menu items; a checkbox item keeps it open', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const toggled = vi.fn()
+    const app = createApp({
+      render: () =>
+        h(PMenu, { label: 'Download' }, () => [
+          h('a', { href: '/a.md', download: '' }, 'Markdown'),
+          ...['x', 'y'].map((k) => h('button', { key: k, type: 'button', role: 'menuitemcheckbox', 'aria-checked': 'false', onClick: toggled }, k)),
+        ]),
+    })
+    app.mount(host)
+    host.querySelector('button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await nextTick()
+    await nextTick()
+    const menu = document.querySelector('[role="menu"]')
+    expect(menu).not.toBeNull()
+    expect([...menu!.children].map((c) => c.getAttribute('role'))).toEqual(['menuitem', 'menuitemcheckbox', 'menuitemcheckbox'])
+    ;(menu!.children[1] as HTMLElement).click()
+    await nextTick()
+    await nextTick()
+    expect(toggled).toHaveBeenCalledOnce()
+    expect(document.querySelector('[role="menu"]')).not.toBeNull()
+    app.unmount()
+    host.remove()
+  })
+
+  it('takes the top match as the query narrows PCombobox, and none when nothing is left', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const query = ref('')
+    const picked = vi.fn()
+    const app = createApp({
+      render: () =>
+        h(PCombobox, {
+          inline: true,
+          query: query.value,
+          'onUpdate:query': (v: string) => (query.value = v),
+          onSelect: picked,
+          items: [
+            { id: 'h', label: 'Home' },
+            { id: 's', label: 'Settings' },
+          ],
+        }),
+    })
+    app.mount(host)
+    const input = host.querySelector('input')!
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) await nextTick()
+    }
+    const inHand = () => document.getElementById(input.getAttribute('aria-activedescendant') ?? '')?.textContent
+    query.value = 'set'
+    await settle()
+    expect(inHand()).toContain('Settings')
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(picked).toHaveBeenCalledWith(expect.objectContaining({ id: 's' }))
+    query.value = 'zzz'
+    await settle()
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false)
+    app.unmount()
+    host.remove()
   })
 })

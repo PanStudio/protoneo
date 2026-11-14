@@ -371,6 +371,11 @@ kbd {
   box-shadow: inset 2px 0 0 var(--pn-ink);
 }
 
+.w {
+  font-size: var(--pn-text-xs);
+  color: var(--pn-text-muted);
+}
+
 .t {
   font-size: var(--pn-text-sm);
   line-height: 1.3;

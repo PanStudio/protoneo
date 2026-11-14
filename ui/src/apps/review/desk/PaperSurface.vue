@@ -2,8 +2,11 @@
 // The paper as a desk: the reading room with the analysis in its navigator and
 // the passage panel in its Passage tab. It owns the facts on what the reader has
 // in hand; the review and the pre-launch page differ only in marks and extra tabs.
-import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, provide, ref, shallowRef, watch } from 'vue'
+import PassageAids from '../../../kernel/reading/PassageAids.vue'
 import ReadingRoom from '../../../kernel/reading/ReadingRoom.vue'
+import { ASK_LEADS } from '../../../kernel/reading/leads'
+import { RELIED_ON } from '../../../kernel/reading/relied'
 import type { RoomTab } from '../../../kernel/reading/RoomTabs.vue'
 import type { Roster } from '../../../kernel/run/display'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
@@ -12,6 +15,7 @@ import type { PassageSelection, SourceLayer, SpanMark } from '../../../kernel/so
 import { useSourceStore } from '../../../kernel/stores/source'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import AnalysisNav from './AnalysisNav.vue'
+import { deskLeads } from './askLeads'
 import { useClaimsMap } from './claimsAid'
 // In hand the moment a figure is: loaded later, it would push the passage's actions down.
 import ObjectReader from './ObjectReader.vue'
@@ -34,6 +38,8 @@ const props = defineProps<{
   focusQuote?: string | null
   /** The review's run: questions asked of the paper may also cite its record. */
   runId?: string | null
+  /** The title the paper was submitted under, so the brief can say when its PDF says otherwise. */
+  submitted?: string | null
   actions?: boolean
   closed?: boolean
   composing?: boolean
@@ -79,7 +85,24 @@ const frame = ref<HTMLElement | null>(null)
 const origin = shallowRef<HTMLElement | null>(null)
 
 const facts = computed(() => passageFacts(passage.value?.spanIds ?? [], props.inputs))
+// What the review rests on, the panel's citations and the claims' evidence, so the reading log can say which is unread.
+provide(
+  RELIED_ON,
+  computed(() => {
+    const n = new Map<string, number>()
+    const add = (id: string | null | undefined) => id && n.set(id, (n.get(id) ?? 0) + 1)
+    for (const e of props.inputs.ledger) if (e.valid !== false) for (const c of e.citations) add(c.spanId)
+    for (const node of props.analysis?.nodes ?? []) for (const c of node.citations) add(c.span_id)
+    return n
+  }),
+)
 const spans = computed(() => store.value.spans)
+const passageText = computed(() => {
+  const p = passage.value
+  if (!p || p.quote) return p?.quote ?? ''
+  const ids = new Set(p.spanIds)
+  return spans.value.filter((s) => ids.has(s.spanId)).map((s) => s.text).join(' ')
+})
 
 // A figure or table clicked on the page is in hand as itself, unless words of it were picked.
 const objectAt = computed(() => {
@@ -98,8 +121,10 @@ const claimsMap = useClaimsMap({
   objects: () => store.value.structure.objects,
   ledger: () => props.inputs.ledger,
   cruxes: () => props.inputs.cruxes,
-  wanted: () => tab.value === 'claims' || reading.value,
+  wanted: () => tab.value === 'claims' || tab.value === 'ask' || reading.value,
 })
+const pageOf = computed(() => new Map(spans.value.map((s) => [s.spanId, s.locator.page ?? null])))
+provide(ASK_LEADS, computed(() => deskLeads({ map: claimsMap.map.value, cruxes: props.inputs.cruxes, pageOf: (id) => pageOf.value.get(id) ?? null })))
 // A claim named elsewhere opens in the map once the map is there to open it.
 const revealing = ref<string | null>(null)
 watch([claims, revealing], ([panel, nodeId]) => {
@@ -227,6 +252,9 @@ defineExpose({ showSpan, showTab })
           @span="(id: string, quote?: string | null) => showSpan(id, quote ?? null)"
         >
           <template #composer><slot name="composer" /></template>
+          <template #aids>
+            <PassageAids :text="passageText" :source-id="sourceId" @reference="(e) => room?.goReference(e)" @span="(id, quote) => showSpan(id, quote)" />
+          </template>
           <template #object>
             <ObjectReader
               v-if="inHand"
@@ -247,6 +275,7 @@ defineExpose({ showSpan, showTab })
           :analysis="analysis"
           :analysis-error="analysisError"
           :spans="spans"
+          :submitted="submitted"
           :held="passage?.spanIds[0] ?? null"
           :shown="tab === 'brief'"
           @span="(id: string, quote: string) => room?.showSpan(id, quote)"

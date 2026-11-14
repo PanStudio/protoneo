@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { toRunInfo, toSnapshot } from '../../../kernel/run/adapters'
 import { toJob } from '../api'
+import { jobWords } from '../format'
 import { toWorksheet } from '../worksheet/api'
 import { spreadText, type QueueItem } from './format'
-import { cruxTally, mergePapers, ownership, paperAction, paperGlance, paperStatus, scoreSummary, stageSummary, stoppedWords, withPaperDetails, type PaperDetails } from './papers'
+import { cruxTally, mergePapers, ownership, paperAction, paperGlance, paperStatus, scoreSummary, signatureWords, stageSummary, stoppedWords, withPaperDetails, type PaperDetails } from './papers'
 
 const job = (id: string, submission: string, created: string, status = 'completed') => toJob({
   job_id: id, submission_id: submission, program_id: 'p', run_id: `run_${id}`,
@@ -72,6 +73,8 @@ describe('Papers records', () => {
     // A review the reviewer is through with leaves what waits on you, before any details load.
     const through = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed', review_done: true })])[0]!
     expect(through).toMatchObject({ stage: 'exported', needs_you: false, next_action: { label: 'Open your review', href: '/review/jobs/r?tab=review' } })
+    // A finished paper says what was done, not the step still to take.
+    expect(stageSummary(through)).toBe('Stage 9 of 9 · Exported')
   })
 
   it('says why a stopped paper stopped: the run, a cancel, or the report', () => {
@@ -79,6 +82,14 @@ describe('Papers records', () => {
     expect(stoppedWords(stopped({ run_status: 'failed', run_error: 'independent:quorum_failed (2 of 3 turns accepted, 3 needed)' }))).toBe('Stopped: 2 turns accepted, 3 needed')
     expect(stoppedWords(stopped({ run_status: 'cancelled' }))).toBe('Stopped: cancelled by you')
     expect(stoppedWords(stopped({ run_status: 'completed', report_error: 'template missing' }))).toBe('Stopped: the report failed')
+  })
+
+  it('says the same stop on the All reviews row as on Papers', () => {
+    const stop = (o: Record<string, unknown>) => jobWords(toJob({ job_id: 'x', submission_id: 's', program_id: 'p', run_id: 'run_x', ...o }))
+    expect(stop({ run_status: 'failed', run_error: 'independent:quorum_failed (2 of 3 turns accepted, 3 needed)' })).toEqual({ status: 'failed', label: 'Stopped: 2 turns accepted, 3 needed' })
+    expect(stop({ run_status: 'cancelled' }).label).toBe('Stopped: cancelled by you')
+    expect(stop({ run_status: 'completed', status: 'report_failed' }).label).toBe('Stopped: the report failed')
+    expect(stop({ run_status: 'completed' }).label).toBe('Completed')
   })
 
   it('uses the worksheet for the next action and removes exported papers from Needs you', () => {
@@ -116,6 +127,16 @@ describe('Papers records', () => {
     expect(summary.values).toEqual([{ who: 'Technical', value: 4, series: 1 }])
     expect(summary.available).toBe(true)
     expect(scoreSummary(item).available).toBe(false)
+  })
+
+  it('says a signature on the row as the review bar does, and when it went stale', () => {
+    const now = new Date('2026-03-10T12:00:00')
+    const sheet = (approval: unknown) => toWorksheet({ status: 'ready', missing: [], fields: [], rulings: {}, cruxes: [], packet_key: null, approval })
+    expect(signatureWords(sheet(null), now)).toBeNull()
+    expect(signatureWords(null, now)).toBeNull()
+    expect(signatureWords(sheet({ at: '2026-03-10T09:05:00', current: true, counts: {} }), now)).toEqual({ text: 'Signed today 09:05', current: true })
+    expect(signatureWords(sheet({ at: '2026-03-09T09:05:00', current: true, counts: {} }), now)).toEqual({ text: 'Signed yesterday', current: true })
+    expect(signatureWords(sheet({ at: '2026-03-09T09:05:00', current: false, counts: {} }), now)).toEqual({ text: 'Changed since you signed', current: false })
   })
 
   it('glances at a paper: the panel reading and a real split, else the stage, and when it moved', () => {

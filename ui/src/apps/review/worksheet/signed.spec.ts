@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Worksheet, WorksheetField } from './api'
-import { coverage, fileStem, finalScores, signedReview, whenSaid } from './signed'
+import { coverage, fileStem, finalScores, orderedRulings, signedReview, whenSaid } from './signed'
 
 const field = (over: Partial<WorksheetField>): WorksheetField => ({
   fieldId: 'f', question: 'Q', instructions: '', kind: 'text', required: true, options: [], value: null,
@@ -20,6 +20,17 @@ const sheet: Worksheet = {
 }
 
 describe('sign-off', () => {
+  it('lists your rulings in form order, then the disputed points as raised, not by id', () => {
+    const r = (side: 'higher' | 'lower' | 'holds') => ({ side, note: '', at: '2026-11-14T00:00:00Z' })
+    const ruled: Worksheet = {
+      ...sheet,
+      fields: [field({ fieldId: 'merit', criterionId: 'overall_merit' }), field({ fieldId: 'sound', criterionId: 'soundness' }), field({ fieldId: 'nov', criterionId: 'novelty' })],
+      cruxes: ['claim:e9', 'claim:e2', 'criterion:novelty', 'criterion:overall_merit', 'criterion:soundness'],
+      rulings: { 'claim:e2': r('holds'), 'claim:e9': r('holds'), 'criterion:novelty': r('higher'), 'criterion:overall_merit': r('lower'), 'criterion:soundness': r('lower') },
+    }
+    expect(orderedRulings(ruled).map(([id]) => id)).toEqual(['criterion:overall_merit', 'criterion:soundness', 'criterion:novelty', 'claim:e9', 'claim:e2'])
+  })
+
   it('counts only what you made yours, as the approval does', () => {
     expect(coverage(sheet)).toEqual({ accepted: 1, edited: 1, written: 1, rated: 1 })
     expect(finalScores(sheet).map((s) => [s.name, s.yours, s.median])).toEqual([['Overall merit', 2, 1]])

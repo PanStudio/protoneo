@@ -100,6 +100,16 @@ def _match_block(blocks: list[FormBlockView], meta: dict[str, Any], title: str) 
     return blocks[0].submission if len(blocks) == 1 else None
 
 
+def _require_answers(fields: list[FormField], states: dict[str, FieldState]) -> None:
+    """Refuse to sign while a required answer is not the reviewer's."""
+    missing = missing_fields(fields, states)
+    if missing:
+        raise ValidationFailed(
+            f"{len(missing)} required answer(s) are not yours yet",
+            errors=[f"fields.{m}: not confirmed by the reviewer" for m in missing],
+        )
+
+
 class Worksheets:
     def __init__(self, ctx: KernelContext, reviser: SectionReviser) -> None:
         self._ctx = ctx
@@ -237,15 +247,12 @@ class Worksheets:
         job = await self._jobs.get(job_id)
         panel = await self._panel(job)
         sheet = await self._sheet(job)
-        missing = missing_fields(panel.form.fields, sheet.states)
-        if missing:
-            raise ValidationFailed(
-                f"{len(missing)} required answer(s) are not yours yet",
-                errors=[f"fields.{m}: not confirmed by the reviewer" for m in missing],
-            )
+        _require_answers(panel.form.fields, sheet.states)
         items = await self._verify(job, panel, sheet)
         async with self._ctx.store.tx() as tx:
             current = await self._store.load(job_id, tx)
+            # An answer cleared while the list was checked is not signed as current.
+            _require_answers(panel.form.fields, current.states)
             current.approval = Approval(
                 at=now_iso(), digest=digest(current.states, current.rulings),
                 counts=counts(panel.form.fields, current.states, panel.drafts, current.rulings,

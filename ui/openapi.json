@@ -1463,6 +1463,14 @@
       },
       "CastingPreview": {
         "properties": {
+          "after": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SeatPreview"
+            },
+            "title": "After",
+            "type": "array"
+          },
           "lineup": {
             "title": "Lineup",
             "type": "string"
@@ -13459,6 +13467,22 @@
             "schema": {
               "title": "Program Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
             }
           }
         ],

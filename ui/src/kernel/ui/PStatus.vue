@@ -4,13 +4,14 @@
 import { computed } from 'vue'
 import { statusLabel, statusTone } from './status'
 
-const props = defineProps<{ status: string | null | undefined; label?: string }>()
+// `wrap` lets a long reason run to a second line instead of clipping in a narrow column.
+const props = defineProps<{ status: string | null | undefined; label?: string; wrap?: boolean }>()
 const tone = computed(() => statusTone(props.status))
 const text = computed(() => props.label ?? statusLabel(props.status))
 </script>
 
 <template>
-  <span :class="['pn-status', `tone-${tone}`]">
+  <span :class="['pn-status', `tone-${tone}`, { wrap }]">
     <span class="dot" aria-hidden="true" />
     <span class="text">{{ text }}</span>
   </span>
@@ -30,6 +31,15 @@ const text = computed(() => props.label ?? statusLabel(props.status))
 .text {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.wrap {
+  align-items: flex-start;
+  white-space: normal;
+}
+
+.wrap .dot {
+  margin-top: calc(0.5lh - 3.5px);
 }
 
 .dot {

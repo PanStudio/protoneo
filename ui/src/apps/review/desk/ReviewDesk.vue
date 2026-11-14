@@ -209,6 +209,7 @@ defineExpose({ ground })
       :focus-span-id="focusSpan"
       :focus-quote="focusQuote ?? null"
       :run-id="job.runId"
+      :submitted="job.title"
       :tabs="tabs"
       actions
       :closed="run.isTerminal"

@@ -80,7 +80,8 @@ onMounted(load)
   <PPage class="pn-print-wide" title="Compare papers" :crumbs="[{ label: 'Papers', to: '/review' }]">
     <template #meta>The panel's decisions on every paper under one program, side by side.</template>
     <template #primary>
-      <PButton v-if="rows.length" variant="primary" icon="export" :disabled="loading || !!error" @click="csv">Download CSV</PButton>
+      <!-- Held in place until there are rows, so the header does not grow under you when they land. -->
+      <PButton variant="primary" icon="export" :disabled="!rows.length || loading || !!error" @click="csv">Download CSV</PButton>
     </template>
 
     <div class="compare">

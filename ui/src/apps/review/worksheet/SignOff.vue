@@ -4,7 +4,7 @@
 // unverified. Signing records it on the job and exports it; a change after
 // that shows, and asks you to sign again. Open notes and unticked checks are
 // yours to weigh, not blocks; only a required answer that is not yours is.
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRecord } from '../../../kernel/record/context'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import PButton from '../../../kernel/ui/PButton.vue'
@@ -13,7 +13,7 @@ import { useReview } from './context'
 import { fieldSplit } from './cruxes'
 import { saveFile } from './saveFile'
 import FinalScores from './FinalScores.vue'
-import { coverage, fileStem, signedReview, whenSaid, type RulingLine } from './signed'
+import { coverage, fileStem, orderedRulings, signedReview, whenSaid, type RulingLine } from './signed'
 import { questionTitle } from './words'
 
 const props = defineProps<{
@@ -39,7 +39,7 @@ const missing = computed(() => props.sheet.missing)
 const approval = computed(() => props.sheet.approval)
 
 const rulings = computed<RulingLine[]>(() =>
-  Object.entries(props.sheet.rulings).map(([id, r]) => {
+  orderedRulings(props.sheet).map(([id, r]) => {
     const [kind, target = ''] = id.split(/:(.*)/s)
     if (kind === 'claim') {
       const text = record?.event(target)?.text ?? ''
@@ -65,18 +65,27 @@ function downloadSigned(): void {
   saveFile(`${fileStem(props.title)}-signed-review.md`, new Blob([md], { type: 'text/markdown' }))
 }
 
+// What went wrong, said at the signature: the form's own error line is a page away.
+const failure = ref<string | null>(null)
+const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1).replace(/[.\s]*$/, '')}.`
+
 // One download per click: the venue's form when the job has one, else the signed review.
 async function deliver(): Promise<void> {
+  failure.value = null
   if (props.sheet.packetKey) {
     await props.exportForm()
-    if (!props.failed()) toasts.push("Signed. The venue's form is in your downloads.", 'ok')
+    const error = props.failed()
+    if (error) failure.value = `Signed, but the form did not export. ${sentence(error)} Try the export again.`
+    else toasts.push("Signed. The venue's form is in your downloads.", 'ok')
   } else {
     downloadSigned()
     toasts.push('Signed. The signed review is in your downloads.', 'ok')
   }
 }
 async function sign(): Promise<void> {
+  failure.value = null
   if (await props.approve()) await deliver()
+  else failure.value = `Not signed. ${sentence(props.failed() ?? 'the server did not answer')} Your answers are kept; try again.`
 }
 </script>
 
@@ -129,6 +138,7 @@ async function sign(): Promise<void> {
           <PButton variant="secondary" icon="document" @click="downloadSigned">Download the signed review</PButton>
         </template>
       </div>
+      <p v-if="failure" class="fail">{{ failure }}</p>
     </div>
   </section>
 </template>
@@ -299,6 +309,14 @@ dd small {
   display: flex;
   flex-wrap: wrap;
   gap: var(--pn-space-2);
+}
+
+/* The page's alert already speaks it; this is for the eye that is here. */
+.fail {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--pn-danger);
+  font-size: var(--pn-text-sm);
 }
 
 @media (max-width: 600px) {

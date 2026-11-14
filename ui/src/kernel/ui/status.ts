@@ -46,8 +46,9 @@ export function formatDuration(seconds: number | null | undefined): string {
   const s = Math.round(seconds)
   if (s < 60) return `${s} s`
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m} min ${s % 60} s`
-  return `${Math.floor(m / 60)} h ${m % 60} min`
+  // A whole minute or hour reads as one: "6 min", not "6 min 0 s".
+  if (m < 60) return s % 60 ? `${m} min ${s % 60} s` : `${m} min`
+  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`
 }
 
 export function formatTokens(n: number | null | undefined): string {

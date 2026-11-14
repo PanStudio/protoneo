@@ -6,7 +6,7 @@
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import type { RunInfo } from '../../kernel/run/adapters'
-import { runWords, seriesColor } from '../../kernel/run/display'
+import { elapsedSeconds, runWords, seriesColor } from '../../kernel/run/display'
 import PButton from '../../kernel/ui/PButton.vue'
 import PDecision from '../../kernel/ui/PDecision.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
@@ -57,10 +57,9 @@ const tally = computed<TallyItem[]>(() => [
 ])
 
 const to = (r: RunInfo) => `/decision/runs/${r.runId}`
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 function facts(r: RunInfo): string[] {
   const n = Object.keys(optionLabels(r.meta)).length
-  const took = r.finishedAt ? formatDuration(num(r.usage.wall_seconds)) : ''
+  const took = formatDuration(elapsedSeconds(r))
   return [formatWhen(r.createdAt), n ? `${n} ${n === 1 ? 'option' : 'options'}` : '', took ? `argued for ${took}` : ''].filter(Boolean)
 }
 </script>

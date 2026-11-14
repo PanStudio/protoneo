@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // The object as the paper prints it, on a scrap of its page: the crop, or the
 // table read into cells with the ones the text quotes underlined and marked.
+import { computed } from 'vue'
 import type { ObjectEntry } from '../../../kernel/source/adapters'
+import { captionOf } from '../../../kernel/source/printed'
 import { powerParts, type Num, type ReadTable } from './objectRead'
 
 const props = defineProps<{
@@ -16,6 +18,7 @@ const props = defineProps<{
   lit: ReadonlySet<string>
 }>()
 
+const caption = computed(() => captionOf(props.object))
 const key = (r: number, c: number) => `${r}:${c}`
 const litCell = (r: number, c: number) => props.marks.get(key(r, c))?.some((n) => props.lit.has(n.value)) ?? false
 const measure = (text: string) => /^[\s∼~≈<>≤≥±+−-]*\d[\d\s.,±%×()/+−-]*$/.test(text)
@@ -39,7 +42,7 @@ const measure = (text: string) => /^[\s∼~≈<>≤≥±+−-]*\d[\d\s.,±%×()/
         </tbody>
       </table>
     </div>
-    <figcaption v-if="object.caption" class="caption">{{ object.caption }}</figcaption>
+    <figcaption v-if="caption" :class="['caption', { caps: caption.caps }]">{{ caption.text }}</figcaption>
   </figure>
 </template>
 
@@ -136,5 +139,11 @@ const measure = (text: string) => /^[\s∼~≈<>≤≥±+−-]*\d[\d\s.,±%×()/
 .caption {
   font-size: var(--pn-text-sm);
   line-height: 1.45;
+}
+
+/* Set in capitals in the paper: small capitals here, as it prints them. */
+.caps {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.02em;
 }
 </style>
