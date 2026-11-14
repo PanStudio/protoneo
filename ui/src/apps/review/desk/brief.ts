@@ -3,6 +3,7 @@
 // a machine's reading resting on one quote the paper was checked to hold; a
 // line whose quote it does not hold is left out and counted, never shown.
 import type { AnalysisNode, PaperAnalysis } from './layers'
+import { paperNumbers, unstated, type PaperNumbers } from './stated'
 
 export type BriefPart = 'claims' | 'method' | 'results' | 'limits'
 
@@ -17,6 +18,8 @@ export interface BriefLine {
   page: number | null
   /** What a result was measured against, from the method that produced it, where the line does not name it. */
   versus: string | null
+  /** Figures it gives that the paper does not state. */
+  unstated: string[]
 }
 
 export interface BriefSection {
@@ -52,7 +55,7 @@ function echoes(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return small.size >= 3 && [...small].every((w) => big.has(w))
 }
 
-function line(n: AnalysisNode, versus: string | null): BriefLine | null {
+function line(n: AnalysisNode, versus: string | null, paper: PaperNumbers | null): BriefLine | null {
   const cite = n.verified ? n.citations.find((c) => c.verification === 'verified' && c.span_id) : undefined
   if (!cite) return null
   const head = n.label.trim()
@@ -61,12 +64,18 @@ function line(n: AnalysisNode, versus: string | null): BriefLine | null {
   // "OpenMPI (host-driven)" is named "OpenMPI", and not at all where the line already does.
   const name = versus?.split(' (')[0]?.trim() || null
   const named = !!name && `${head} ${detail}`.toLowerCase().includes(name.toLowerCase())
-  return { nodeId: n.node_id, head, detail: same ? null : detail, spanId: cite.span_id, quote: cite.quote, page: n.page ?? null, versus: named ? null : name }
+  const gaps = paper ? unstated(`${head}. ${detail}`, paper, cite.span_id, cite.quote) : []
+  return { nodeId: n.node_id, head, detail: same ? null : detail, spanId: cite.span_id, quote: cite.quote, page: n.page ?? null, versus: named ? null : name, unstated: gaps }
 }
 
-/** Composes the brief; `order` places a span in the paper's reading order. */
-export function composeBrief(analysis: PaperAnalysis | null, order: ReadonlyMap<string, number>): Brief | null {
+/** Composes the brief; `order` places a span in the paper's reading order, and the paper's `spans` check each line's figures. */
+export function composeBrief(
+  analysis: PaperAnalysis | null,
+  order: ReadonlyMap<string, number>,
+  spans: readonly { spanId: string; text: string }[] = [],
+): Brief | null {
   if (analysis?.status !== 'done') return null
+  const paper = spans.length ? paperNumbers(spans) : null
   const byId = new Map(analysis.nodes.map((n) => [n.node_id, n]))
   const degree = new Map<string, number>()
   for (const e of analysis.edges) for (const id of [e.source, e.target]) degree.set(id, (degree.get(id) ?? 0) + 1)
@@ -95,7 +104,7 @@ export function composeBrief(analysis: PaperAnalysis | null, order: ReadonlyMap<
     const nodes = analysis.nodes.filter((n) => n.type === part.type)
     const lines: { line: BriefLine; weight: number }[] = []
     for (const n of nodes) {
-      const l = line(n, part.id === 'results' ? versus(n.node_id) : null)
+      const l = line(n, part.id === 'results' ? versus(n.node_id) : null, paper)
       if (!l) dropped++
       else if (!said.some((w) => echoes(w, wordsOf(l.head)))) lines.push({ line: l, weight: weight(n) })
     }
