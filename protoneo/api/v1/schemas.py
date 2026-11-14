@@ -26,6 +26,7 @@ __all__ = [
     "SourceId",
     "LatexFile",
     "LedgerEntry",
+    "LiveRuns",
     "Page",
     "ReportBuild",
     "ReportEdit",
@@ -133,6 +134,14 @@ class RunOut(BaseModel):
     def of(cls, row: RunRow) -> RunOut:
         fields = {k: getattr(row, k) for k in cls.model_fields if k != "title"}
         return cls(**fields, title=str(row.spec.get("title", "")))
+
+
+class LiveRuns(BaseModel):
+    """The runs awaiting a human and the runs at work, newest first, one page each.
+    Each ``next_cursor`` continues ``GET /runs`` filtered by that status."""
+
+    waiting: Page[RunOut]
+    running: Page[RunOut]
 
 
 class RunSummary(BaseModel):

@@ -166,7 +166,7 @@ class LedgerState:
     run spec. It defaults to empty, in which case no ruling invalidates anything.
     """
 
-    __slots__ = ("_adjudicators", "_count", "_events", "_log", "_tables")
+    __slots__ = ("_adjudicators", "_count", "_events", "_log", "_speakers", "_tables")
 
     def __init__(self, *, adjudicators: Iterable[str] = ()) -> None:
         self._adjudicators = frozenset(adjudicators)
@@ -174,6 +174,7 @@ class LedgerState:
         self._count = 0
         self._tables = Tables.empty()
         self._events: tuple[LedgerEvent, ...] | None = ()
+        self._speakers: dict[str, list[str]] | None = None
 
     @classmethod
     def _derive(cls, base: LedgerState, log: list[LedgerEvent], tables: Tables) -> LedgerState:
@@ -183,6 +184,7 @@ class LedgerState:
         state._count = len(log)
         state._tables = tables
         state._events = None
+        state._speakers = None
         return state
 
     # Identity and access
@@ -275,9 +277,8 @@ class LedgerState:
 
     def current_stances(self, criterion_id: str) -> dict[str, LedgerEvent]:
         """Current stance per participant on the criterion, ordered by participant ID."""
-        speakers = sorted(p for p, c in self._stance_keys() if c == criterion_id)
         out: dict[str, LedgerEvent] = {}
-        for p in speakers:
+        for p in self._speakers_on().get(criterion_id, ()):
             current = self.current_stance(p, criterion_id)
             if current is not None:
                 out[p] = current
@@ -300,6 +301,15 @@ class LedgerState:
 
     def _stance_keys(self) -> list[tuple[str, str]]:
         return sorted(k for k, _ in self._tables.stances.items())
+
+    def _speakers_on(self) -> dict[str, list[str]]:
+        """Participant IDs with a stance on each criterion, sorted; built once per snapshot."""
+        if self._speakers is None:
+            speakers: dict[str, list[str]] = {}
+            for p, c in self._stance_keys():
+                speakers.setdefault(c, []).append(p)
+            self._speakers = speakers
+        return self._speakers
 
     def cruxes(self, criteria: Sequence[Criterion], threshold: float = 0.25) -> list[Crux]:
         """Criterion and claim cruxes; see ``protoneo.ledger.cruxes.find_cruxes``."""

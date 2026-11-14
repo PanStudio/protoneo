@@ -152,6 +152,27 @@ async def test_run_create_rejects_unknown_apps_and_unready_sources(
     assert missing.json()["errors"] == ["source 'src_missing' not found"]
 
 
+async def test_live_runs_are_the_first_page_of_each_status(
+    bare: httpx.AsyncClient, ctx: KernelContext, kit: Any
+) -> None:
+    made = [(await bare.post("/api/v1/runs", json=kit.generic_spec())).json() for _ in range(5)]
+    statuses = ["awaiting_human", "running", "awaiting_human", "completed", "awaiting_human"]
+    async with ctx.store.tx() as tx:
+        for run, status in zip(made, statuses, strict=True):
+            await ctx.store.runs.update_status(tx, run["run_id"], status)
+    live = (await bare.get("/api/v1/runs/live", params={"limit": 2})).json()
+    for key, status in (("waiting", "awaiting_human"), ("running", "running")):
+        page = (await bare.get("/api/v1/runs", params={"status": status, "limit": 2})).json()
+        assert live[key] == page
+    assert len(live["waiting"]["items"]) == 2 and live["waiting"]["next_cursor"] is not None
+    assert live["running"]["next_cursor"] is None
+    rest = await bare.get(
+        "/api/v1/runs",
+        params={"status": "awaiting_human", "cursor": live["waiting"]["next_cursor"]},
+    )
+    assert [r["run_id"] for r in rest.json()["items"]] == [made[0]["run_id"]]
+
+
 async def test_reports_build_edit_and_app_exporters(ctx: KernelContext, kit: Any) -> None:
     app: FastAPI = create_app(ctx, [reporting_manifest()], legacy=False, cors_origins=[])
     headers = {"Authorization": f"Bearer {app.state.token}"}

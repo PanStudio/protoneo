@@ -10,6 +10,7 @@ here duplicates a status the kernel already owns.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
@@ -181,6 +182,17 @@ class JobStore:
         if row is None:
             raise NotFound(f"no review job {job_id!r}")
         return _job(row)
+
+    async def get_many(self, job_ids: Sequence[str]) -> dict[str, ReviewJob]:
+        """The jobs found among ``job_ids``, keyed by ID."""
+        unique = list(dict.fromkeys(job_ids))
+        if not unique:
+            return {}
+        marks = ", ".join("?" for _ in unique)
+        rows = await self._tables.fetchall(
+            f"SELECT * FROM app_review_jobs WHERE job_id IN ({marks})", unique
+        )
+        return {str(r["job_id"]): _job(r) for r in rows}
 
     async def list(self, limit: int = 100) -> list[ReviewJob]:
         rows = await self._tables.fetchall(

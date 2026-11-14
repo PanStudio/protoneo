@@ -42,7 +42,9 @@ async def main() -> None:
     )  # fmt: skip
     try:
         app = create_app(ctx, [], token=TOKEN, cors_origins=[])
-        config = uvicorn.Config(app, host="127.0.0.1", port=PORT, lifespan="on", log_level="warning")
+        config = uvicorn.Config(
+            app, host="127.0.0.1", port=PORT, lifespan="on", log_level="warning"
+        )
         await uvicorn.Server(config).serve()
     finally:
         await ctx.close()
