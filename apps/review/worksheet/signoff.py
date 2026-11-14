@@ -30,6 +30,9 @@ _HOSTS = (
     r"|osf\.io|codeocean\.com|doi\.org/10\.5281|software\.heritage|kaggle\.com"
 )
 _URL = re.compile(rf"https?://(?:www\.)?(?:{_HOSTS})[^\s)\]}}>,;]*", re.I)
+# A PDF's line break splits a long URL after a slash ("https://github.com/uber/ tanager .").
+# The tail joins only when the sentence ends on it, so ".../uber/ under the license" stays.
+_URL_TAIL = re.compile(r"\s+([\w~%/-]+(?:\.[\w~%/-]+)*)(?=\s*(?:[.,;:)\]]|$))")
 _RELEASE = re.compile(
     r"\b(source code|our code|the code|artifacts?|implementation|data ?sets?|traces)\b"
     r"[^.]{0,80}\b(is|are|will be|has been|have been)\s+(publicly\s+)?"
@@ -151,7 +154,7 @@ def _artifacts(spans: Iterable[Any]) -> list[VerifyItem]:
         claim = None if url else _RELEASE.search(span.text)
         if url is None and claim is None:
             continue
-        what = url.group(0).rstrip(".") if url else claim.group(0)  # type: ignore[union-attr]
+        what = _whole_url(span.text, url) if url else claim.group(0)  # type: ignore[union-attr]
         if what.lower() in seen:
             continue
         seen.add(what.lower())
@@ -160,7 +163,21 @@ def _artifacts(spans: Iterable[Any]) -> list[VerifyItem]:
             title="An artifact the panel could not run", detail=_clip(what, 160),
             span_id=span.span_id,
         ))  # fmt: skip
-    return out
+    # A URL cut at a slash that the paper also gives whole is the same artifact.
+    whole = {i.detail.lower().rstrip("/") for i in out}
+
+    def cut(item: VerifyItem) -> bool:
+        stem = f"{item.detail.lower().rstrip('/')}/"
+        return any(w.startswith(stem) for w in whole)
+
+    return [i for i in out if not cut(i)]
+
+
+def _whole_url(text: str, url: re.Match[str]) -> str:
+    what = url.group(0)
+    if what.endswith("/") and (tail := _URL_TAIL.match(text, url.end())):
+        what += tail.group(1)
+    return what.rstrip(".")
 
 
 def _proofs(spans: Iterable[Any]) -> list[VerifyItem]:
