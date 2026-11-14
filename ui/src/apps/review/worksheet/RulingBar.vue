@@ -181,7 +181,30 @@ function keepNote(): void {
 }
 
 /* On paper a ruling is the side you took and why; an open split prints no buttons. */
+/* On paper the ruling is a line of ink, not a pressed key. */
 @media print {
+  .sides {
+    display: block;
+  }
+
+  .side[aria-pressed='true'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75ch;
+    min-height: 0;
+    padding: 0 0 0 10px;
+    border: 0;
+    border-left: 2px solid var(--pn-ink);
+    border-radius: 0;
+    background: none;
+    color: var(--pn-ink);
+    text-align: left;
+  }
+
+  .side[aria-pressed='true'] .sub {
+    color: var(--pn-text-muted);
+  }
+
   .side:not([aria-pressed='true']),
   .sides:not(:has([aria-pressed='true'])),
   .why:has(.pn-input:placeholder-shown) {

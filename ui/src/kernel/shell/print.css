@@ -78,6 +78,10 @@
       color: transparent !important;
     }
 
+    textarea {
+      resize: none !important;
+    }
+
     /* An empty search says nothing on paper; a filled one prints its words. */
     input[type='search']:placeholder-shown,
     label:has(> input[type='search']:placeholder-shown) {

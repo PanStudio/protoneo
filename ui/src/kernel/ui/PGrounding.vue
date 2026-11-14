@@ -110,4 +110,14 @@ const id = useId()
   flex-direction: column;
   gap: var(--pn-space-3);
 }
+
+@media print {
+  .line {
+    min-height: 0;
+  }
+
+  .chev {
+    display: none;
+  }
+}
 </style>

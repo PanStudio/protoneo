@@ -220,8 +220,8 @@ const marks = computed(() =>
   display: none;
 }
 
-/* Keys need a keyboard: a touch screen or a narrow pane shows no hint. */
-@media (pointer: coarse), (max-width: 1100px) {
+/* Keys need a keyboard: a touch screen, a narrow pane or paper shows no hint. */
+@media (pointer: coarse), (max-width: 1100px), print {
   .keys {
     display: none;
   }
