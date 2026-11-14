@@ -179,4 +179,13 @@ function keepNote(): void {
     transition: none;
   }
 }
+
+/* On paper a ruling is the side you took and why; an open split prints no buttons. */
+@media print {
+  .side:not([aria-pressed='true']),
+  .sides:not(:has([aria-pressed='true'])),
+  .why:has(.pn-input:placeholder-shown) {
+    display: none;
+  }
+}
 </style>

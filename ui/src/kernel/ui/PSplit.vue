@@ -2,7 +2,8 @@
 // Two panes side by side backed by reka-ui Splitter; stacks below 960 px.
 // Each pane scrolls on its own: Splitter pins `overflow: hidden` inline on a
 // panel, so the scroll lives on an inner sheet. The root is `pn-panes`, not
-// `pn-split`, which is the page grid in layout.css.
+// `pn-split`, which is the page grid in layout.css. On paper the left pane
+// prints alone and whole: the right is the reference you read beside it.
 import { useMediaQuery } from '@vueuse/core'
 import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui'
 import { computed } from 'vue'
@@ -122,5 +123,27 @@ const autoSaveId = computed(() => (props.storageKey ? `protoneo.split.${props.st
 .handle:focus-visible::before {
   background: var(--pn-ink);
   box-shadow: 0 0 0 2px var(--pn-bg);
+}
+
+@media print {
+  .pn-panes {
+    display: block !important;
+    height: auto !important;
+  }
+
+  .pane.left {
+    flex: none !important;
+    overflow: visible !important;
+  }
+
+  .scroll {
+    height: auto;
+    overflow: visible;
+  }
+
+  .handle,
+  .pane.right {
+    display: none !important;
+  }
 }
 </style>

@@ -322,4 +322,11 @@ const fold = (key: string) => (unfolded.has(key) ? unfolded.delete(key) : unfold
     display: none;
   }
 }
+
+/* Paper prints every reason whole, so nothing is left to unfold. */
+@media print {
+  .more {
+    display: none;
+  }
+}
 </style>

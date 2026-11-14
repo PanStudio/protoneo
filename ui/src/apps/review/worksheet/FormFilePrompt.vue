@@ -24,7 +24,7 @@ function pick(): void {
 </script>
 
 <template>
-  <section class="prompt" aria-label="Offline review file">
+  <section class="prompt pn-no-print" aria-label="Offline review file">
     <p><span class="pn-sign pn-sign--ink" aria-hidden="true" /><span>Give the venue's offline review file once. The form you complete here is written into it.</span></p>
     <label class="file">
       <input type="file" accept=".txt,text/plain" aria-label="Offline review file" @change="onFile" />

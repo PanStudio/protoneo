@@ -84,6 +84,14 @@
       display: none !important;
     }
 
+    /* A workspace pinned to the screen flows onto pages; its panes print whole (PSplit). */
+    .pn-page,
+    .pn-page > .body {
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+    }
+
     .pn-scroll-x,
     .pn-virtual-scroller {
       overflow: visible !important;
