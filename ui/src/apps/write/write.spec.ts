@@ -2,6 +2,7 @@ import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent } from 'vue'
 import { createApiClient, type ApiClient } from '../../kernel/api/client'
+import { ApiError } from '../../kernel/api/problem'
 import { kernelServicesKey } from '../../kernel/services'
 import { matchingScores } from './comparison'
 import { parseDiff } from './diff'
@@ -126,5 +127,23 @@ describe('Write store', () => {
     put.mockResolvedValueOnce({ turn_id: 't1', verdict: 'kept' } as never)
     await write.setVerdict('t1', 'kept')
     expect(write.verdictError).toEqual({})
+  })
+
+  it('tells a session the server does not have from one that failed to load', async () => {
+    const gone = new ApiError({ type: 'about:blank', title: 'Not found', status: 404, detail: "no write session 'ws_x'" })
+    const get = vi.fn(async () => {
+      throw gone
+    })
+    const app = createApp(defineComponent({ render: () => null }))
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: [] })
+    app.use(createPinia())
+    const write = app.runWithContext(() => useWriteStore())
+
+    await write.loadSession('ws_x')
+    expect([write.missing, write.error]).toEqual([true, gone.message])
+
+    get.mockRejectedValue(new ApiError({ type: 'about:blank', title: 'Server error', status: 500 }))
+    await write.loadSession('ws_x')
+    expect(write.missing).toBe(false)
   })
 })

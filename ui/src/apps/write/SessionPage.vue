@@ -10,6 +10,7 @@ import type { Move } from '../../kernel/ui/move'
 import PButton from '../../kernel/ui/PButton.vue'
 import PDecision from '../../kernel/ui/PDecision.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
+import PGone from '../../kernel/ui/PGone.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
 import PSteer from '../../kernel/ui/PSteer.vue'
@@ -243,7 +244,8 @@ onBeforeUnmount(() => {
       <span class="pn-num">{{ plural(progress.edits.length, 'edit') }}</span>
     </template>
 
-    <PEmpty v-if="write.error && !session" title="This session did not load" tone="bad">
+    <PGone v-if="write.missing && !session" what="writing session" :back="{ label: 'All sessions', to: { name: 'write-list' } }" untouched="Your files and other sessions are untouched." class="flat" />
+    <PEmpty v-else-if="write.error && !session" title="This session did not load" tone="bad">
       {{ write.error }}
       <template #actions><PButton size="sm" :to="{ name: 'write-list' }">Back to sessions</PButton></template>
     </PEmpty>
