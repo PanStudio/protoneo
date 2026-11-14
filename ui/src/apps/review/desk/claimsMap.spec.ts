@@ -177,6 +177,12 @@ describe('named', () => {
     expect(named(['Fig. 2'])).toBe('Fig. 2')
   })
 
+  it('lists the numbers of one kind in the order the paper sets them', () => {
+    expect(named(['Fig. 4', 'Fig. 2'])).toBe('Figs. 2 and 4')
+    expect(named(['Table IX', 'Table IV', 'Table VI'])).toBe('Tables IV, VI and IX')
+    expect(named(['Fig. 10', 'Fig. 9b'])).toBe('Figs. 9b and 10')
+  })
+
   it('says an object the paper did not number as a reader would, by its page', () => {
     expect(named(['Table on page 6'])).toBe('a table on p. 6')
     expect(named(['Fig. 2', 'Table on page 6'])).toBe('Fig. 2 and a table on p. 6')
