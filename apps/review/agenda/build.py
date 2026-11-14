@@ -173,8 +173,12 @@ def _lowest_case(
 
     Each seat scores only its own criteria (D-38), so seats compare by the mean of their
     current stances, each placed in [0, 1] by its criterion's scale. Ties go to the lower
-    participant ID; a case from a seat with no ordered score is the fallback.
+    participant ID; a case from a seat with no ordered score is the fallback. A case whose
+    quote or numbers failed the check is passed over while a checked case exists, so the
+    debate the human gets by default argues something the paper says.
     """
+    checked = [r for r in rejections if ledger.event(r.event_ids[0]).verification == "verified"]
+    rejections = checked or list(rejections)
     if not rejections:
         return None
     first_case: dict[str, str] = {}

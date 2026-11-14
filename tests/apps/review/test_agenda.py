@@ -104,6 +104,44 @@ def test_default_pick_is_the_seat_lowest_across_its_own_criteria() -> None:
     assert picked == ["p2"]
 
 
+def test_the_default_pick_skips_a_case_whose_numbers_failed_the_check() -> None:
+    scale = Scale(kind="numeric", min=1, max=5, step=1)
+    criteria = [Criterion(criterion_id="c", title="Merit", description="", scale=scale)]
+
+    def events(lowest_checked: bool) -> list[LedgerEvent]:
+        rows = [("p1", 1, lowest_checked), ("p2", 2, True), ("p3", 4, True)]
+        out = []
+        for n, (seat, score, checked) in enumerate(rows):
+            c, s = 2 * n + 1, 2 * n + 2
+            out += [
+                LedgerEvent(
+                    run_id="r", seq=c, event_id=f"e{c}", local_id=f"l{c}", kind="claim",
+                    speaker=seat, text="reason", tags=["reject_case"],
+                    created_at=datetime(2026, 1, 1, tzinfo=UTC),
+                    verification="verified" if checked else "partially_verified",
+                    ext={} if checked else {"unsupported_numbers": ["100"]},
+                ),
+                LedgerEvent(
+                    run_id="r", seq=s, event_id=f"e{s}", local_id=f"l{s}", kind="stance",
+                    speaker=seat, text="", criterion_id="c", value=score,
+                    created_at=datetime(2026, 1, 1, tzinfo=UTC), verification="not_applicable",
+                ),
+            ]  # fmt: skip
+        return out
+
+    def picked(evs: list[LedgerEvent]) -> list[str]:
+        built = build_agenda(reduce(evs), criteria, ["p1", "p2", "p3"])
+        return [i.speakers[0] for i in built if i.kind == "reject_case" and i.selected]
+
+    assert picked(events(lowest_checked=False)) == ["p2"]
+    assert picked(events(lowest_checked=True)) == ["p1"]
+    every_case_failed = [
+        e.model_copy(update={"verification": "partially_verified"}) if e.kind == "claim" else e
+        for e in events(lowest_checked=False)
+    ]
+    assert picked(every_case_failed) == ["p1"]
+
+
 def test_an_untrusted_claim_names_what_failed_a_quote_or_a_number() -> None:
     def claim(n: int, status: Literal["verified", "unverified"], numbers: list[str]) -> LedgerEvent:
         return LedgerEvent(
