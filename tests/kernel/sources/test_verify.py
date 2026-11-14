@@ -157,6 +157,28 @@ def test_a_decimal_range_reads_as_the_parse_that_lost_its_dash_prints_it() -> No
     assert verify_quote("deprioritization lengthens merges 2.4–4.8 × in all", span) == "unverified"
 
 
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("latency ranged from 2.44-4.7 ms", "latency ranged from 2.4-44.7 ms across runs"),
+        ("accuracy of 1.25-2.5 percent", "accuracy of 1.2–52.5 percent"),
+        ("2.44-4.7", "values 2.4-44.7 seen"),
+    ],
+)
+def test_a_source_that_kept_its_dash_holds_the_quote_to_the_same_range(
+    quote: str, text: str
+) -> None:
+    assert verify_quote(quote, _span(0, text)) == "unverified"
+
+
+def test_a_range_with_its_dash_still_matches_a_source_that_spaces_its_separators() -> None:
+    span = _span(0, "merges took 2 . 4-4 . 7 × longer on a 10 . 75 GiB slice")
+    assert verify_quote("merges took 2.4-4.7 × longer on a 10.75 GiB slice", span) == "verified"
+    assert verify_quote("merges took 2.44-4.7 × longer on a 10.75 GiB slice", span) == (
+        "unverified"
+    )
+
+
 def test_running_text_reads_on_past_a_figure_set_into_it() -> None:
     texts = [
         ("paragraph", "Agents debate in three roles, a proposer advancing a position, a reviewer"),

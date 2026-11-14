@@ -226,10 +226,12 @@ def _fragments(quote: str) -> list[str]:
     return [part for part in parts if part]
 
 
-def _layout_form(text: str) -> str:
-    """``text`` with spaced number separators and decimal ranges closed up, and subscript
-    underscores as spaces."""
-    text = _DECIMAL_RANGE_RE.sub(r"\1", _SPACED_SEPARATOR_RE.sub(r"\1", text))
+def _layout_form(text: str, *, ranges: bool = False) -> str:
+    """``text`` with spaced number separators closed up and subscript underscores as
+    spaces. With ``ranges``, a decimal range's dash goes too ("2.4-4.7" -> "2.44.7")."""
+    text = _SPACED_SEPARATOR_RE.sub(r"\1", text)
+    if ranges:
+        text = _DECIMAL_RANGE_RE.sub(r"\1", text)
     return _SUBSCRIPT_RE.sub(" ", _SPACED_UNIT_RE.sub("", text))
 
 
@@ -250,9 +252,11 @@ def verify_quote(
 
     Candidates are the span, span + next and previous + span. Every
     ellipsis-separated fragment of the quote must match within one candidate. A
-    quote that fails as written is tried once more with both sides in layout
-    form, so "10.75" and "T_comp" match extracted text that reads "10 . 75" and
-    "T comp".
+    quote that fails as written is tried again with both sides in layout form,
+    so "10.75" and "T_comp" match extracted text that reads "10 . 75" and
+    "T comp". Only the quote may also lose a decimal range's dash, to match a
+    parse that dropped it ("2.44.7"); a source that kept its dash holds the
+    quote to the same two numbers, so "2.44-4.7" never matches "2.4-44.7".
     """
     prev, nxt = neighbors
     candidates = [span.text]
@@ -262,9 +266,10 @@ def verify_quote(
         candidates.append(prev.text + "\n" + span.text)
     if _matches(quote, candidates):
         return "verified"
-    laid_quote, laid = _layout_form(quote), [_layout_form(c) for c in candidates]
-    if (laid_quote, laid) != (quote, candidates) and _matches(laid_quote, laid):
-        return "verified"
+    laid = [_layout_form(c) for c in candidates]
+    for laid_quote in dict.fromkeys((_layout_form(quote), _layout_form(quote, ranges=True))):
+        if (laid_quote, laid) != (quote, candidates) and _matches(laid_quote, laid):
+            return "verified"
     return "unverified"
 
 
