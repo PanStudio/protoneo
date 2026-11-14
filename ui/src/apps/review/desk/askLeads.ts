@@ -16,6 +16,11 @@ export interface DeskLeadInputs {
 
 const at = (page: number | null) => (page === null ? '' : ` · p. ${page}`)
 
+// Significant digits: a setting is most often round (500 ms, 5 s) and a measured
+// result is not (62%, 67.33), so a bare number to ask after is the most precise one.
+const digits = (n: string) => (/\d[\d,.]*/.exec(n)?.[0] ?? '').replace(/[,.]/g, '').replace(/^0+/, '').replace(/0+$/, '').length
+const pointed = (missing: readonly string[]) => missing.reduce<string | undefined>((best, n) => (best === undefined || digits(n) > digits(best) ? n : best), undefined)
+
 // Verbs a resolution starts with when it says what to do, which the paper can be asked.
 const DO = new Set(
   ('add analyse analyze assess benchmark bound characterize check clarify compare confirm correct define demonstrate describe '
@@ -59,7 +64,7 @@ export function deskLeads({ map, cruxes, pageOf }: DeskLeadInputs): AskLead[] {
   for (const c of weak) {
     const label = clip(c.label, 64)
     const about = { spanIds: [c.spanId!], quote: c.held ? c.quote : null, page: c.page }
-    const number = c.missing[0]
+    const number = pointed(c.missing)
     out.push(
       number
         ? {

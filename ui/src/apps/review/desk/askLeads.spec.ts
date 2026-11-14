@@ -54,4 +54,9 @@ describe('desk ask leads', () => {
     expect(leads[1]!.why).toBe('Thin in the claims map · p. 4')
     expect(leads[1]!.about).toEqual({ spanIds: ['at:Thin one'], quote: 'q', page: 4 })
   })
+
+  it('asks after the measured number a claim leaves bare, not the round setting it names', () => {
+    const leads = deskLeads({ map: map([claim('Bounded', 'open', ['500 ms', '62%', '5 s'])]), cruxes: [], pageOf: () => null })
+    expect(leads[0]!.title).toBe('Where does 62% in “Bounded” come from?')
+  })
 })
