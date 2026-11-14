@@ -116,7 +116,7 @@ async function discover(one?: EndpointSetting): Promise<void> {
   }
   const silent = all.value.filter((e) => e.enabled && system.liveCheck(e.id)?.online === false).map((e) => e.display_name)
   toasts.push(
-    silent.length ? `Checked the servers: ${listWords(silent)} did not answer` : `Checked the servers: ${system.catalog.length} models known`,
+    silent.length ? `Checked the servers: ${listWords(silent)} did not answer` : `Checked the servers: ${plural(system.catalog.length)} found`,
     silent.length ? 'bad' : 'ok',
     { actor: 'machine' },
   )
@@ -127,7 +127,7 @@ async function discover(one?: EndpointSetting): Promise<void> {
   <section class="set-panel" aria-labelledby="set-endpoints-h">
     <SettingsHead section="endpoints">
       <template #meta>
-        <span class="pn-num">{{ system.catalog.length }} models known in all</span>
+        <span class="pn-num">{{ system.catalog.length ? `${plural(system.catalog.length)} found on these servers` : 'No models found on these servers yet' }}</span>
         <span v-if="gatewayNodes.length">
           {{ listWords(gatewayNodes) }} {{ gatewayNodes.length === 1 ? 'is' : 'are' }} reached through the model gateway, so {{ gatewayNodes.length === 1 ? 'it is' : 'they are' }} under
           <RouterLink to="/settings/models">Models</RouterLink>

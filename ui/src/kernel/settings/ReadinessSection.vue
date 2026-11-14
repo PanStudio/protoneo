@@ -39,6 +39,8 @@ const gatewaySeats = computed(() => !system.lineup || system.lineup.roles.some((
 // Cloud sign-ins the lineup routes seats through but nobody has signed in to.
 const missingSignIns = computed(() => signInsWanted(system.lineup?.roles.map((r) => r.route) ?? [], system.subscriptions))
 
+const foundWords = (n: number) => (n ? `${n} ${n === 1 ? 'model' : 'models'} found on them` : 'no models found on them yet')
+
 const checks = computed<Check[]>(() => {
   const g = gateway.value
   const gw = { where: gatewayWhere(g) }
@@ -95,8 +97,8 @@ const checks = computed<Check[]>(() => {
     name: 'Model servers',
     where: null,
     detail: eps.length
-      ? `${on} of ${eps.length} ${eps.length === 1 ? 'server is' : 'servers are'} switched on; ${system.catalog.length} models known.`
-      : `No local servers listed; ${system.catalog.length} models known from providers.`,
+      ? `${on} of ${eps.length} ${eps.length === 1 ? 'server is' : 'servers are'} switched on; ${foundWords(system.catalog.length)}.`
+      : 'No local servers listed; seats reach their models through the gateway.',
     status: on ? 'ready' : 'pending',
     statusLabel: on ? `${on} on` : 'None on',
     raw: null,

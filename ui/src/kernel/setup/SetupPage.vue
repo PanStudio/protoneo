@@ -101,13 +101,21 @@ function headOf(s: SetupStep) {
   }
 }
 
+// The lineup's distinct models, then any your own servers offer besides.
+const models = computed(() => {
+  const lineup = new Set(system.lineup?.roles.map((r) => r.modelKey) ?? []).size
+  const found = system.catalog.length
+  const parts = [system.lineup ? `${lineup} in the lineup` : null, found ? `${found} on your servers` : null].filter(Boolean)
+  return parts.join(', ') || 'None yet'
+})
+
 const stand = computed(() => {
   const live = system.subscriptions.filter((s) => !s.legacy)
   return [
     { k: 'Gateway', v: GATEWAY_LABEL[system.health?.gateway.state ?? 'unknown'] },
     { k: 'Lineup', v: system.lineup ? `${system.lineup.name}, ${system.lineup.roles.length} seats` : 'None in use' },
     { k: 'Cloud sign-ins', v: `${live.filter((s) => s.loggedIn).length} of ${live.length}` },
-    { k: 'Models', v: `${system.catalog.length} known` },
+    { k: 'Models', v: models.value },
     { k: 'Sources', v: `${sources.items.length}` },
     { k: 'Runs', v: `${runs.items.length}` },
   ]
