@@ -21,7 +21,7 @@ from protoneo.runtime.loop import require_run, spec_and_ledger
 from protoneo.runtime.memo import RunMemo
 from protoneo.store import RunRow, Store, TurnRow
 
-__all__ = ["RunRecord", "load_record"]
+__all__ = ["RunRecord", "closing_decisions", "load_record"]
 
 
 @dataclass(frozen=True)
@@ -35,12 +35,17 @@ class RunRecord:
     @property
     def decisions(self) -> dict[str, LedgerEvent]:
         """The latest ``system`` decision per criterion, in criteria order."""
-        latest: dict[str, LedgerEvent] = {}
-        for ev in self.ledger.events:
-            if ev.kind == "decision" and ev.speaker == SYSTEM_SPEAKER and ev.criterion_id:
-                latest[ev.criterion_id] = ev
-        order = [c.criterion_id for c in self.spec.criteria]
-        return {cid: latest[cid] for cid in order if cid in latest}
+        return closing_decisions(self.spec, self.ledger)
+
+
+def closing_decisions(spec: RunSpec, ledger: LedgerState) -> dict[str, LedgerEvent]:
+    """The latest ``system`` decision per criterion of ``ledger``, in ``spec`` criteria order."""
+    latest: dict[str, LedgerEvent] = {}
+    for ev in ledger.events:
+        if ev.kind == "decision" and ev.speaker == SYSTEM_SPEAKER and ev.criterion_id:
+            latest[ev.criterion_id] = ev
+    order = [c.criterion_id for c in spec.criteria]
+    return {cid: latest[cid] for cid in order if cid in latest}
 
 
 async def load_record(

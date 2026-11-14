@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from dataclasses import dataclass
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
@@ -30,13 +31,24 @@ from protoneo.api.v1.schemas import (
 )
 from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.spec import RunSpec
+from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import LedgerEvent
 from protoneo.protocols.state import TurnSummary
 from protoneo.runtime.context import KernelContext
-from protoneo.runtime.loop import require_run
-from protoneo.store import RunRow, TurnRow
+from protoneo.runtime.loop import require_run, spec_and_ledger
+from protoneo.runtime.record import closing_decisions
+from protoneo.store import RunRow, StepRow, TurnRow
 
-__all__ = ["GENERIC_APP", "check_run_spec", "run_detail", "runs_router", "turns_of"]
+__all__ = [
+    "GENERIC_APP",
+    "RunRows",
+    "check_run_spec",
+    "detail_of",
+    "run_detail",
+    "run_rows",
+    "runs_router",
+    "turns_of",
+]
 
 GENERIC_APP = "generic"
 _SCAN_LIMIT = 100_000
@@ -81,16 +93,37 @@ async def turns_of(ctx: KernelContext, run_id: str) -> Page[TurnOut]:
     return Page(items=[TurnOut.of(t) for t in await ctx.store.turns.list_for_run(run_id)])
 
 
-async def run_detail(ctx: KernelContext, run_id: str) -> RunDetail:
-    record = await ctx.runs.record(run_id)
+@dataclass(frozen=True)
+class RunRows:
+    """One read of a run: its row, spec, reduced ledger, steps and turns."""
+
+    run: RunRow
+    spec: RunSpec
+    ledger: LedgerState
+    steps: list[StepRow]
+    turns: list[TurnRow]
+
+
+async def run_rows(ctx: KernelContext, run_id: str) -> RunRows:
+    run = await require_run(ctx.store, run_id)
+    spec, ledger = await spec_and_ledger(ctx.store, run, ctx.runs.memo)
     steps = await ctx.store.steps.list_for_run(run_id)
+    turns = await ctx.store.turns.list_for_run(run_id)
+    return RunRows(run=run, spec=spec, ledger=ledger, steps=steps, turns=turns)
+
+
+def detail_of(rows: RunRows) -> RunDetail:
     summary = RunSummary(
-        step_count=len(steps),
-        turn_counts=dict(sorted(Counter(t.status for t in record.turns).items())),
-        decisions=list(record.decisions.values()),
+        step_count=len(rows.steps),
+        turn_counts=dict(sorted(Counter(t.status for t in rows.turns).items())),
+        decisions=list(closing_decisions(rows.spec, rows.ledger).values()),
     )
-    base = RunOut.of(record.run).model_dump()
-    return RunDetail(**base, spec=record.spec, summary=summary)
+    base = RunOut.of(rows.run).model_dump()
+    return RunDetail(**base, spec=rows.spec, summary=summary)
+
+
+async def run_detail(ctx: KernelContext, run_id: str) -> RunDetail:
+    return detail_of(await run_rows(ctx, run_id))
 
 
 def _page(rows: list[RunRow], cursor: str, limit: int) -> Page[RunOut]:
