@@ -31,10 +31,14 @@
     border-color: var(--pn-text-muted);
   }
 
+  /* The ink ring sits outside the border, so a caller that recolours the
+     border at rest cannot leave focus as a faint halo alone. */
   .pn-input:focus {
     outline: 0;
     border-color: var(--pn-accent);
-    box-shadow: 0 0 0 3px var(--pn-accent-soft);
+    box-shadow:
+      0 0 0 1px var(--pn-accent),
+      0 0 0 4px var(--pn-accent-soft);
   }
 
   .pn-input::placeholder {

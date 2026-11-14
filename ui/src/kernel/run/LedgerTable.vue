@@ -207,8 +207,11 @@ watch(
   height: var(--pn-control-height-sm);
   min-height: var(--pn-control-height-sm);
   padding-block: 0;
-  border-color: var(--pn-border-control);
   font-size: var(--pn-text-xs);
+}
+
+.filters .pn-input:not(:focus) {
+  border-color: var(--pn-border-control);
 }
 
 .filters .search {
