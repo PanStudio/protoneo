@@ -1,6 +1,6 @@
 // Display helpers shared by the run console components.
 import type { components } from '../api/schema'
-import { statusLabel as kernelStatusLabel } from '../ui/status'
+import { clockOf, statusLabel as kernelStatusLabel } from '../ui/status'
 import type { Participant } from './adapters'
 
 type TurnKind = components['schemas']['TurnKind']
@@ -319,7 +319,7 @@ export function turnVerb(kind: string): string {
 export function clockTime(iso: string | null | undefined): string {
   if (!iso) return ''
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+  return Number.isNaN(d.getTime()) ? '' : clockOf(d)
 }
 
 /**

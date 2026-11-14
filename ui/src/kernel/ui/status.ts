@@ -75,6 +75,15 @@ export function parseTrouble(error: string | null | undefined): string {
   return `${said.charAt(0).toUpperCase()}${said.slice(1)}${/[.!?]$/.test(said) ? '' : '.'}`
 }
 
+// toLocale*String with options builds a formatter on every call; a list column calls it per row.
+let clockFormat: Intl.DateTimeFormat | undefined
+let dayFormat: Intl.DateTimeFormat | undefined
+
+/** "14:02", in the reader's own clock. */
+export function clockOf(d: Date): string {
+  return (clockFormat ??= new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hour12: false })).format(d)
+}
+
 /** "Today 14:02", "Yesterday", "22 Sep", for list columns. */
 export function formatWhen(iso: string | null | undefined, now: Date = new Date()): string {
   if (!iso) return ''
@@ -82,8 +91,7 @@ export function formatWhen(iso: string | null | undefined, now: Date = new Date(
   if (Number.isNaN(d.getTime())) return iso
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
   const diff = Math.round((day(now) - day(d)) / 86_400_000)
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
-  if (diff === 0) return `Today ${time}`
+  if (diff === 0) return `Today ${clockOf(d)}`
   if (diff === 1) return 'Yesterday'
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short' })
+  return (dayFormat ??= new Intl.DateTimeFormat([], { day: 'numeric', month: 'short' })).format(d)
 }
