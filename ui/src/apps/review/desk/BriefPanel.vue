@@ -256,9 +256,9 @@ defineExpose({ step })
   font-weight: 400;
 }
 
+/* Proportional figures: in this face a tabular point is as wide as a digit. */
 .n {
   font-weight: 650;
-  font-variant-numeric: tabular-nums;
 }
 
 .vs {

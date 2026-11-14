@@ -49,8 +49,12 @@ const emit = defineEmits<{
 
 const STORAGE = 'protoneo.review.desk'
 // The paper's own views that the app reads for you, ahead of the passage: what to know before the pages.
-const LEAD: readonly RoomTab[] = [{ id: 'brief', label: 'Paper brief', short: 'Brief' }]
+const LEAD: readonly RoomTab[] = [
+  { id: 'brief', label: 'Paper brief', short: 'Brief' },
+  { id: 'claims', label: 'Claims map', short: 'Claims' },
+]
 const BriefPanel = defineAsyncComponent(() => import('./BriefPanel.vue'))
+const ClaimsPanel = defineAsyncComponent(() => import('./ClaimsPanel.vue'))
 
 const store = computed(() => useSourceStore(props.sourceId))
 const room = ref<InstanceType<typeof ReadingRoom> | null>(null)
@@ -60,8 +64,13 @@ const reference = shallowRef<ReferenceEntry | null>(null)
 const node = shallowRef<AnalysisNode | null>(null)
 // A link to a passage opens on it; otherwise the paper opens on its brief.
 const tab = ref(props.focusSpanId ? 'passage' : 'brief')
-const brief = ref<{ step: (direction: 1 | -1) => boolean } | null>(null)
-const steps = { brief: (direction: 1 | -1) => brief.value?.step(direction) ?? false }
+type Steps = { step: (direction: 1 | -1) => boolean }
+const brief = ref<Steps | null>(null)
+const claims = ref<Steps | null>(null)
+const steps = {
+  brief: (direction: 1 | -1) => brief.value?.step(direction) ?? false,
+  claims: (direction: 1 | -1) => claims.value?.step(direction) ?? false,
+}
 const frame = ref<HTMLElement | null>(null)
 // The span of the mark the reader clicked: the connector runs from it to the passage it opened.
 const origin = shallowRef<HTMLElement | null>(null)
@@ -195,6 +204,23 @@ defineExpose({ showSpan, showTab })
           :held="passage?.spanIds[0] ?? null"
           :shown="tab === 'brief'"
           @span="(id: string, quote: string) => room?.showSpan(id, quote)"
+          @ask="showTab('ask')"
+        />
+      </template>
+      <template #claims>
+        <ClaimsPanel
+          ref="claims"
+          :source-id="sourceId"
+          :analysis="analysis"
+          :analysis-error="analysisError"
+          :spans="spans"
+          :objects="store.structure.objects"
+          :ledger="inputs.ledger"
+          :cruxes="inputs.cruxes"
+          :who="who"
+          :held="passage?.spanIds[0] ?? null"
+          :shown="tab === 'claims'"
+          @span="(id: string, quote: string | null) => room?.showSpan(id, quote)"
           @ask="showTab('ask')"
         />
       </template>
