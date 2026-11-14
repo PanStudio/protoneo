@@ -38,6 +38,11 @@ const credit = (line: ReferenceLine) => [line.who, line.year].filter(Boolean).jo
   <div class="peek pn-paper" :class="{ above }" :style="place" role="note" :aria-label="peek.kind === 'term' ? `${peek.aid.term}, as the paper defines it` : `Reference ${peek.label}`" @pointerenter="emit('hold')" @pointerleave="emit('leave')">
     <template v-if="peek.kind === 'marker'">
       <p class="head"><span class="pn-label">{{ peek.cited.length > 1 ? 'References' : 'Reference' }}</span> <span class="tag">{{ peek.label }}</span><span v-if="one?.page" class="pg">p. {{ one.page }}</span></p>
+      <p v-if="peek.misnamed" class="misnamed">
+        The text names {{ peek.misnamed.name }} here, but {{ peek.cited.length > 1 ? 'none of these entries is' : 'this entry is not' }} by {{ peek.misnamed.name }}.
+        {{ peek.misnamed.name }} is first author of
+        <template v-for="(e, i) in peek.misnamed.leads" :key="e.number ?? i"><template v-if="i">{{ i === peek.misnamed.leads.length - 1 ? ' and ' : ', ' }}</template><button type="button" class="lead" @click="emit('reference', e)">[{{ e.number }}]</button></template>.
+      </p>
       <template v-if="one?.entry && one.line">
         <button type="button" class="entry whole" @click="emit('reference', one.entry)">
           <span v-if="credit(one.line)" class="who">{{ credit(one.line) }}</span>
@@ -213,6 +218,27 @@ p {
   color: var(--pn-warn);
   font: italic 400 var(--pn-text-sm) var(--pn-font);
   cursor: default;
+}
+
+/* The sentence and the list disagree on who wrote it: said plainly, with the entries the name does lead. */
+.misnamed {
+  color: var(--pn-warn);
+  font: 400 var(--pn-text-xs) / 1.45 var(--pn-font);
+}
+
+.lead {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pn-accent);
+  font: 400 var(--pn-text-xs) var(--pn-font-mono);
+  cursor: pointer;
+}
+
+.lead:hover,
+.lead:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .def {

@@ -16,7 +16,8 @@ them (``grounding_eval.mjs``) with pdf.js reading the PDF as the browser does:
   table the reader cannot parse (can't read);
 * inline aids: reference entries numbered as the PDF prints them, citation
   markers that name a reference entry, markers after an
-  author name whose entry lacks that name (wrong), acronyms whose definition
+  author name whose entry lacks that name (wrong, and how many of those the
+  reference slip tells the reader of), acronyms whose definition
   does not fit their letters (wrong), and defined acronyms the list misses;
 * Ask: every cited span exists, holds its quote and is painted on the page,
   and every number an answer states is in what it cites.
@@ -190,7 +191,7 @@ COLUMNS = (
     ("Brief placed", 13),
     ("Tables ok/dis/cant", 18),
     ("Ref numbers", 12),
-    ("Markers ok/unres/wrong", 22),
+    ("Markers ok/unres/wrong (told)", 29),
     ("Terms ok/wrong/miss", 19),
     ("Ask cites placed", 16),
     ("Ask nums", 9),
@@ -206,7 +207,7 @@ def _row(r: dict[str, Any]) -> list[str]:
         f"{b['placed']}/{b['shown']} (−{b['dropped']})",
         f"{t['agree'] + t['worked']}/{t['disagree']}/{t['cantRead']}",
         f"{f.get('labelled', 0) - f.get('misnumbered', 0)}/{f.get('labelled', 0)}",
-        f"{f['resolved']}/{f['unresolved']}/{f['wrong']}",
+        f"{f['resolved']}/{f['unresolved']}/{f['wrong']} ({f.get('shown', 0)})",
         f"{terms['fit']}/{terms['wrong']}/{terms['missed']}",
         f"{a['placed']}/{a['cites']} {_pct(a['placed'], a['cites'])}",
         f"{a['numbersBacked']}/{a['numbersBacked'] + a['numbersUnbacked']}",

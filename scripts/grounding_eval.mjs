@@ -245,7 +245,8 @@ async function evaluate(m, paper) {
   const notation = paper.notation ?? []
   const glossary = paper.glossary ?? []
   const terms = m.peek.termsOf([...notation, ...glossary])
-  const refsOut = { entries: structure.references.length, labelled: 0, misnumbered: 0, markers: 0, resolved: 0, unresolved: 0, named: 0, wrong: 0 }
+  const refsOut = { entries: structure.references.length, labelled: 0, misnumbered: 0, markers: 0, resolved: 0, unresolved: 0, named: 0, wrong: 0, shown: 0 }
+  const refLines = m.peek.referenceLines(structure.references)
   // The number each entry is printed with: "[n]" just before its first words on the PDF page.
   const printed = new Map()
   for (const [n, proxy] of proxies) {
@@ -286,9 +287,14 @@ async function evaluate(m, paper) {
       if (!named || !entries.some(Boolean)) continue
       refsOut.named += 1
       const surname = fold(named[1])
+      // What the reader is told: the slip names the mismatch only when it is sure.
+      const told = m.peek.misnamed(m.peek.namedBefore(s.text.slice(0, f.start)), entries, refLines)
+      if (told) refsOut.shown += 1
       if (!entries.some((e) => e && fold(m.peek.rejoinAccents(e.text)).includes(surname))) {
         refsOut.wrong += 1
-        flag('marker-wrong', { marker: s.text.slice(f.start, f.end), name: named[1], page: s.locator.page ?? null, entries: entries.map((e) => (e ? clip(e.text, 160) : null)) })
+        flag('marker-wrong', { marker: s.text.slice(f.start, f.end), name: named[1], page: s.locator.page ?? null, entries: entries.map((e) => (e ? clip(e.text, 160) : null)), shown: told ? told.leads.map((e) => e.number) : null })
+      } else if (told) {
+        flag('marker-told-wrongly', { marker: s.text.slice(f.start, f.end), name: told.name, page: s.locator.page ?? null })
       }
     }
     for (const p of s.text.matchAll(PAREN)) {

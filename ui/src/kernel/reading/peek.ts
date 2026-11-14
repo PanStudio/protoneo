@@ -1,7 +1,8 @@
 // What a word under the pointer stands for, from the paper's own lists: a
 // citation marker resolves to its reference entries, a term or acronym to the
 // paper's definition of it. Nothing is guessed beyond the lists; a marker that
-// names no entry says so.
+// names no entry says so, and so does one whose entry is not by the author the
+// sentence names before it.
 import type { ReferenceEntry } from '../source/adapters'
 import type { DefinitionAid } from './types'
 
@@ -92,7 +93,7 @@ export function aidsIn(text: string, terms: readonly DefinitionAid[]): (MarkerFo
 export interface PeekBox { left: number; top: number; bottom: number; width: number; height: number }
 export interface Cited { n: number; entry: ReferenceEntry | null; line: ReferenceLine | null; page: number | null }
 /** An aid on show: where its word sits on screen and what the paper's lists say of it. */
-export type Peek = { key: string; at: PeekBox } & ({ kind: 'marker'; label: string; cited: Cited[] } | { kind: 'term'; aid: DefinitionAid })
+export type Peek = { key: string; at: PeekBox } & ({ kind: 'marker'; label: string; cited: Cited[]; misnamed?: Misnamed | null } | { kind: 'term'; aid: DefinitionAid })
 
 export interface ReferenceLine {
   /** "Ba et al.", "Li and Hoefler"; empty when the authors cannot be told apart. */
@@ -165,4 +166,40 @@ export function referenceLines<T extends Pick<ReferenceEntry, 'text' | 'year'>>(
     out.set(r, line)
   }
   return out
+}
+
+// "Wang et al. [47]", "Li and Hoefler [3]": the author a sentence names before a marker.
+const NAMED_BEFORE = /([\p{Lu}][\p{L}'’-]+)(?:\s+et\s+al\.?|\s+(?:and|&)\s+[\p{Lu}][\p{L}'’-]+)\s*,?\s*$/u
+const fold = (text: string) => rejoinAccents(text).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+
+/** The author named just before a marker, read from the text that precedes it, or null. */
+export function namedBefore(before: string): string | null {
+  return NAMED_BEFORE.exec(before.slice(-80))?.[1] ?? null
+}
+
+/** A marker whose entries do not carry the author the text names, and the entries that author leads. */
+export interface Misnamed<T = ReferenceEntry> {
+  name: string
+  leads: T[]
+}
+
+/**
+ * Whether the entries a marker cites are by the author the text names before it.
+ * It speaks only when it is sure: every cited entry is in the list, none of them
+ * carries the name anywhere, and the name leads some other entry, so it is an
+ * author and not a system called "Kyber and BFQ".
+ */
+export function misnamed<T extends Pick<ReferenceEntry, 'text' | 'number'>>(
+  name: string | null,
+  cited: readonly (T | null)[],
+  lines: ReadonlyMap<T, ReferenceLine>,
+): Misnamed<T> | null {
+  if (!name || !cited.length || cited.some((e) => !e)) return null
+  const want = fold(name)
+  if (cited.some((e) => fold(e!.text).includes(want))) return null
+  const leads: T[] = []
+  for (const [entry, line] of lines) {
+    if (entry.number != null && fold(line.who.split(/\s+(?:et al\.|and)\s*/)[0] ?? '') === want) leads.push(entry)
+  }
+  return leads.length ? { name, leads } : null
 }

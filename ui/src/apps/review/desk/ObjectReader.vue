@@ -88,6 +88,7 @@ const bears = computed(() => {
       <p :class="['words', { clamp: long && !whole, mono: object.kind === 'equation' }]">{{ read.description }}</p>
       <button v-if="long" type="button" class="more" :aria-expanded="whole" @click="whole = !whole">{{ whole ? 'Less' : 'All of it' }}</button>
     </section>
+    <slot name="aids" :text="read.description" />
 
     <section class="pn-note text" aria-labelledby="reader-text">
       <h3 id="reader-text" class="pn-note-head">What the text says of it</h3>
