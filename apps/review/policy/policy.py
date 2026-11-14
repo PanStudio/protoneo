@@ -85,7 +85,8 @@ class ReviewPolicy(Policy):
     def system_rules(self, participant: ParticipantSpec, spec: RunSpec) -> str:
         venue = spec.policy_params.get("venue")
         compliance = spec.policy_params.get("compliance")
-        rules = self._shared + venue_rules(venue) if isinstance(venue, dict) else self._shared
+        rules = self._shared + panel_rules(spec.participants)
+        rules += venue_rules(venue) if isinstance(venue, dict) else ""
         return rules + compliance_rules(compliance) if isinstance(compliance, dict) else rules
 
     def contract(
@@ -123,6 +124,24 @@ class ReviewPolicy(Policy):
             _check_schema(c.synthesize_schema(spec), output)
             return _interpret_synthesize(output, view, spec)
         return self._fallback.interpret(req, output, view, spec)
+
+
+def panel_rules(participants: Sequence[ParticipantSpec]) -> str:
+    """The panel's assessing seats, so each seat spends its points on its own remit. The text
+    is the same for every seat, so the cached prompt prefix holds across the panel."""
+    seats = [p.role for p in participants if "assess" in p.capabilities]
+    if len(seats) < 2:
+        return ""
+    return (
+        "\n\n# This panel\n"
+        "The panel has these assessing seats, each with its own remit:\n"
+        + "\n".join(f"- {s}" for s in seats)
+        + "\n\nAn assessing seat spends its strengths and weaknesses on its own remit. Each "
+        "other seat raises the points of its remit, so add a point from outside yours only "
+        "when your remit gives you evidence that seat would not see. The same point from "
+        "several seats adds no weight to the synthesis. Still score every criterion your "
+        "turn asks for."
+    )
 
 
 def venue_rules(venue: dict[str, Any]) -> str:

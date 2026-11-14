@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 from apps.review.judge import _prompt, form_text, review_text
+from apps.review.policy import ReviewPolicy
 from apps.review.programs import FormField, ReviewForm, load_program
 from apps.review.reports.reviewer_report import (
     CARRIER_NOTE,
@@ -160,3 +161,15 @@ def test_on_a_strengths_only_form_the_judge_expects_limits_inside_the_strengths(
     assert "only inside its strengths" not in form_text(
         ReviewForm(format="linklings", fields=[strengths, committee])
     )
+
+
+def test_every_seat_sees_the_same_roster_of_assessing_seats_and_their_remits() -> None:
+    policy = ReviewPolicy()
+    rules = {policy.system_rules(p, SPEC) for p in SPEC.participants}
+    assert len(rules) == 1
+    roster = rules.pop().split("# This panel", 1)[1]
+    seats = [p for p in SPEC.participants if "assess" in p.capabilities]
+    assert len(seats) > 1 and all(f"- {p.role}\n" in roster for p in seats)
+    assert "- Synthesizer" not in roster and "own remit" in roster
+    alone = SPEC.model_copy(update={"participants": seats[:1]})
+    assert "# This panel" not in policy.system_rules(seats[0], alone)
