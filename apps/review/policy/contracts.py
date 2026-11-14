@@ -323,10 +323,12 @@ to hold, call it minor. It is recorded as your first weakness, "r1".
 - strengths: [{{"text", "evidence"}}]. Real strengths only; do not fill a quota. Each \
 names where the paper shows it (a section, figure, table or number) and what it shows \
 there. Praise that would fit any paper, such as clear writing or thorough related work, \
-does not count.
+does not count. A criticism is never a strength, even of a result you also praise: put it \
+under weaknesses.
 - weaknesses: your other weaknesses, each once, as [{{"text", "severity", "fixability", \
-"section", "evidence"}}]. Do not restate r1 here in other words; an empty list is right \
-when r1 is your only weakness. Each names where the paper falls short (a section, figure, \
+"section", "evidence"}}]. Do not restate r1 here in other words: a weakness about the \
+same claim and the same evidence as r1 is r1. An empty list is right when r1 is your only \
+weakness. Each names where the paper falls short (a section, figure, \
 table or number) and what would settle it; a request that names no experiment, baseline \
 or analysis does not count. Keep each number's scope: the workload, setting and baseline \
 it holds for. \

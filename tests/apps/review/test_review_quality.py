@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
 
-from apps.review.judge import _prompt, review_text
+from apps.review.judge import _prompt, form_text, review_text
 from apps.review.programs import FormField, ReviewForm, load_program
 from apps.review.reports.reviewer_report import (
     CARRIER_NOTE,
@@ -150,3 +150,13 @@ def test_both_writers_keep_number_scope_and_never_settle_a_dispute() -> None:
         assert "not found in its quotes" in persona
     assert "never settle an open dispute" in reviewer.WRITER_PERSONA
     assert "Panelist B" in author.WRITER_PERSONA
+
+
+def test_on_a_strengths_only_form_the_judge_expects_limits_inside_the_strengths() -> None:
+    strengths = _text("strengths", "Strengths", True, "List the positive aspects of the paper.")
+    committee = _text("committee", "Comments for the Committee", False, "Only the committee.")
+    alone = ReviewForm(format="linklings", fields=[strengths])
+    assert "only inside its strengths" in form_text(alone)
+    assert "only inside its strengths" not in form_text(
+        ReviewForm(format="linklings", fields=[strengths, committee])
+    )

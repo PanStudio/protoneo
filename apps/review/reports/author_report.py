@@ -31,7 +31,11 @@ EVIDENCE_RULES = (
     "its quotes. When a weakness in the record qualifies a strength, such as an older or "
     "handicapped baseline, a result that holds for one workload, or a cost that rests on "
     "an assumed price, state the limit with the strength or leave the strength out. Drop "
-    "praise that would fit any paper."
+    "praise that would fit any paper. Before you state a result, read the setup, caption "
+    "and footnotes the source gives for it and keep their limits with the number: a "
+    "baseline older than, or configured unlike, the system it is compared with, a remote "
+    "call against an in-process one, a structure the authors chose for the baseline, or a "
+    "figure that rests on an assumed price."
 )
 
 WRITER_PERSONA = (

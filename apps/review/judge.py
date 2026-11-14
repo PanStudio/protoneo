@@ -24,6 +24,7 @@ from pydantic import BaseModel, ValidationError
 
 from apps.review.policy.contracts import capped
 from apps.review.reports.author_report import WRITER_ROLE
+from apps.review.reports.reviewer_report import strengths_only
 from protoneo.sdk import (
     ChatMessage,
     Criterion,
@@ -188,6 +189,11 @@ review answers only the questions below, so a question the form does not ask is 
 
 """
 _COMMITTEE = re.compile(r"committee only|only the committee|for the committee", re.I)
+_STRENGTHS_ONLY = (
+    "The form asks for no weaknesses, so the review can state the limits behind its rating "
+    "only inside its strengths. A limit stated with a strength is right there, not a mixed "
+    "section; judge whether the limits it states explain the rating.\n"
+)
 
 
 def _shown(value: Any, label: Any, criterion: Criterion | None) -> str:
@@ -218,7 +224,8 @@ def form_text(form: ReviewForm) -> str:
         committee = "; for the committee only" if _COMMITTEE.search(f"{f.question} {ask}") else ""
         need = "required" if f.required else "optional"
         lines.append(f"- {f.question} ({need}, {who}{committee}): {ask}")
-    return _FORM.format(questions="\n".join(lines))
+    note = _STRENGTHS_ONLY if strengths_only(form) else ""
+    return _FORM.format(questions="\n".join(lines)) + note
 
 
 def review_text(report: Report, criteria: Iterable[Criterion] = ()) -> str:

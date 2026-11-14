@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import NamedTuple
 
-from apps.review.programs import Program
+from apps.review.programs import Program, ReviewForm
 from apps.review.reports.author_report import (
     EVIDENCE_RULES,
     WRITER_ID,
@@ -21,7 +21,7 @@ from apps.review.reports.author_report import (
 )
 from protoneo.sdk import Lineup, ParticipantSpec, ReportTemplate, SectionSpec
 
-__all__ = ["REVIEWER_REPORT", "reviewer_report_template"]
+__all__ = ["REVIEWER_REPORT", "reviewer_report_template", "strengths_only"]
 
 REVIEWER_REPORT = "reviewer_report"
 MAX_WORDS = 600
@@ -121,19 +121,28 @@ def _carrier(rows: list[_Row]) -> _Row | None:
     return next((r for r in rows if not r.praise), None)
 
 
+def _rows(form: ReviewForm | None) -> list[_Row]:
+    if form is None:
+        return [_Row(sid, title, text, True) for sid, title, text in _DEFAULT_SECTIONS]
+    return [
+        _Row(f.ref or f.field_id, f.question, f.instructions or f.question, f.required)
+        for f in form.fields
+        if f.kind == "text" and f.source == "section"
+    ]
+
+
+def strengths_only(form: ReviewForm | None) -> bool:
+    """Whether every question the review writes asks for strengths, so the limits behind
+    its rating can only go inside them."""
+    rows = _rows(form)
+    return bool(rows) and all(r.praise for r in rows)
+
+
 def _sections(program: Program) -> list[SectionSpec]:
     note = _venue_note(program)
-    form = program.review_form
-    if form is None:
-        rows = [_Row(sid, title, text, True) for sid, title, text in _DEFAULT_SECTIONS]
-    else:
-        rows = [
-            _Row(f.ref or f.field_id, f.question, f.instructions or f.question, f.required)
-            for f in form.fields
-            if f.kind == "text" and f.source == "section"
-        ]
+    rows = _rows(program.review_form)
     carrier = _carrier(rows)
-    critique = carrier is not None or any(r.required and not r.praise for r in rows)
+    critique = not strengths_only(program.review_form)
 
     # The venue's assessment aspects shape the review itself. An optional question such
     # as remarks for the committee only takes what it asks for, or it becomes a second
