@@ -315,11 +315,21 @@ Task: assess the source independently. You cannot see the other panelists yet.
 Answer with one JSON object with these fields, in this order:
 - strongest_reason_to_reject: {{"text", "severity", "fixability", "evidence"}}. Before \
 anything else, make the strongest case for rejecting this work, with at least one exact \
-quote. A reason that fits any paper does not count. severity and fixability are as for \
-weaknesses below; if the case fails to hold, call it minor.
+quote. A reason that fits any paper does not count. The case must be true of the paper: \
+where the paper reports results for a claim, say why they fall short rather than that \
+there are none. severity and fixability are as for weaknesses below; if the case fails \
+to hold, call it minor. It is recorded as your first weakness, "r1".
 - summary: two to four sentences on what the work claims and contributes.
-- strengths: [{{"text", "evidence"}}]. Real strengths only; do not fill a quota.
-- weaknesses: at least one, as [{{"text", "severity", "fixability", "section", "evidence"}}]. \
+- strengths: [{{"text", "evidence"}}]. Real strengths only; do not fill a quota. Each \
+names where the paper shows it (a section, figure, table or number) and what it shows \
+there. Praise that would fit any paper, such as clear writing or thorough related work, \
+does not count.
+- weaknesses: your other weaknesses, each once, as [{{"text", "severity", "fixability", \
+"section", "evidence"}}]. Do not restate r1 here in other words; an empty list is right \
+when r1 is your only weakness. Each names where the paper falls short (a section, figure, \
+table or number) and what would settle it; a request that names no experiment, baseline \
+or analysis does not count. Keep each number's scope: the workload, setting and baseline \
+it holds for. \
 severity is "minor", "major" or "critical". critical means the source's own evidence \
 contradicts a central claim or cannot support it at all, so the claim does not stand as \
 submitted; a weakness that may undermine a claim, or leaves it untested in some setting, is \

@@ -14,7 +14,10 @@ Evidence rules:
 Judgment rules:
 
 - Keep technical correctness, novelty and presentation separate.
-- Make every criticism specific and actionable for the authors.
+- Tie every point to where the source shows it: a section, figure, table, equation, footnote or number. A point that would fit any paper, such as clear writing, a comprehensive related-work section or a call for more experiments, is not a finding: make it specific or leave it out.
+- Make every criticism specific and actionable for the authors: name the experiment, baseline or analysis that would settle it.
+- Keep each number's scope. Say which workload, setting and baseline a result holds for, and do not state a result from one workload as if it held for all.
+- Read captions and footnotes: authors often state a caveat or a handicapped baseline there.
 - Keep your confidence proportional to the evidence you can see.
 - Use the whole scale of each criterion when the evidence warrants it.
 

@@ -1,0 +1,168 @@
+{
+  "turn": "assess",
+  "speaker": "p_skeptic",
+  "visibility": "blind",
+  "output": {
+    "summary": "The work proposes a batching layer for a storage service and reports a speedup.",
+    "strengths": [
+      {
+        "text": "The design is explained step by step.",
+        "evidence": [
+          {
+            "span": "s:4",
+            "quote": "we describe the design in three steps"
+          }
+        ]
+      }
+    ],
+    "weaknesses": [],
+    "questions": [
+      {
+        "text": "How many runs does Table 2 average?"
+      }
+    ],
+    "scores": [
+      {
+        "criterion_id": "overall_merit",
+        "decisive_weakness": "r1",
+        "strongest_strength": "s1",
+        "value": 2,
+        "confidence": 0.7,
+        "reason": "Evaluation gaps undermine the headline claim."
+      },
+      {
+        "criterion_id": "soundness",
+        "decisive_weakness": "r1",
+        "strongest_strength": "s1",
+        "value": 2,
+        "confidence": 0.8,
+        "reason": "No variance."
+      },
+      {
+        "criterion_id": "novelty",
+        "decisive_weakness": "r1",
+        "strongest_strength": "s1",
+        "value": 3,
+        "confidence": 0.5,
+        "reason": "Incremental."
+      },
+      {
+        "criterion_id": "presentation",
+        "decisive_weakness": "r1",
+        "strongest_strength": "s1",
+        "value": 4,
+        "confidence": 0.6,
+        "reason": "Clear."
+      }
+    ],
+    "strongest_reason_to_reject": {
+      "text": "The scale claim in the introduction rests on no measurement.",
+      "severity": "major",
+      "fixability": "moderate",
+      "evidence": [
+        {
+          "span": "s:2",
+          "quote": "scales to any size"
+        }
+      ]
+    }
+  },
+  "drafts": [
+    {
+      "local_id": "n1",
+      "kind": "note",
+      "text": "The work proposes a batching layer for a storage service and reports a speedup.",
+      "tags": [
+        "summary"
+      ]
+    },
+    {
+      "local_id": "r1",
+      "kind": "claim",
+      "text": "The scale claim in the introduction rests on no measurement.",
+      "citations": [
+        {
+          "span_id": "s:2",
+          "quote": "scales to any size"
+        }
+      ],
+      "tags": [
+        "weakness",
+        "reject_case"
+      ],
+      "ext": {
+        "review": {
+          "severity": "major",
+          "fixability": "moderate"
+        }
+      }
+    },
+    {
+      "local_id": "s1",
+      "kind": "claim",
+      "text": "The design is explained step by step.",
+      "citations": [
+        {
+          "span_id": "s:4",
+          "quote": "we describe the design in three steps"
+        }
+      ],
+      "tags": [
+        "strength"
+      ]
+    },
+    {
+      "local_id": "q1",
+      "kind": "question",
+      "text": "How many runs does Table 2 average?"
+    },
+    {
+      "local_id": "v1",
+      "kind": "stance",
+      "targets": [
+        "r1",
+        "s1"
+      ],
+      "criterion_id": "overall_merit",
+      "text": "Evaluation gaps undermine the headline claim.",
+      "value": 2,
+      "confidence": 0.7
+    },
+    {
+      "local_id": "v2",
+      "kind": "stance",
+      "targets": [
+        "r1",
+        "s1"
+      ],
+      "criterion_id": "soundness",
+      "text": "No variance.",
+      "value": 2,
+      "confidence": 0.8
+    },
+    {
+      "local_id": "v3",
+      "kind": "stance",
+      "targets": [
+        "r1",
+        "s1"
+      ],
+      "criterion_id": "novelty",
+      "text": "Incremental.",
+      "value": 3,
+      "confidence": 0.5
+    },
+    {
+      "local_id": "v4",
+      "kind": "stance",
+      "targets": [
+        "r1",
+        "s1"
+      ],
+      "criterion_id": "presentation",
+      "text": "Clear.",
+      "value": 4,
+      "confidence": 0.6
+    }
+  ]
+}

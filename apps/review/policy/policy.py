@@ -300,8 +300,6 @@ def _interpret_assess(
     summary = output["summary"].strip()
     if not summary:
         problems.append("output.summary is empty; summarize what the work claims")
-    if not output["weaknesses"]:
-        problems.append("output.weaknesses is empty; name at least one weakness with evidence")
     drafts = [LedgerEventDraft(local_id="n1", kind="note", text=summary, tags=["summary"])]
     drafts.append(_reject_case(output["strongest_reason_to_reject"], problems))
     for i, item in enumerate(output["strengths"], start=1):
