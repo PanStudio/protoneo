@@ -172,7 +172,7 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
             <WorksheetBar :sheet="sheet" :saving="ws.saving.value" :paper-open="paperOpen" :documents="documents" @paper="paperOpen = !paperOpen" @export="download" @sign="review.goTo('ws-sign')" @jump="jump" />
             <p class="pn-sr-only" role="status">{{ said }}</p>
             <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
-            <FormFilePrompt v-if="!sheet.packetKey" :blocks="ws.blocks.value" @file="(text, submission) => ws.setForm(text, submission)" />
+            <FormFilePrompt v-if="!sheet.packetKey" :blocks="ws.blocks.value" :signed="sheet.approval?.current === true" @file="(text, submission) => ws.setForm(text, submission)" />
             <p v-if="!reportDone" class="pn-muted waiting">The text drafts arrive when the panel finishes and its report is written.</p>
             <ol class="fields" @focusin="hold" @pointerdown="hold">
               <WorksheetField

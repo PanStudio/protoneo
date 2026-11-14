@@ -150,8 +150,11 @@ def _standing(
         f"criterion:{c.criterion_id}" if c.kind == "criterion" else f"claim:{c.event_id}"
         for c in panel_cruxes
     )
+    # The packet's key is filled in, so no key means no venue form: the signature is the export.
+    through = approval is not None and approval.current and sheet.packet_key is None
     return SheetStanding(
-        status=sheet_status(missing, sheet.exported_at), missing=missing, fields=fields,
+        status=sheet_status(missing, sheet.exported_at, signed_through=through),
+        missing=missing, fields=fields,
         packet_key=sheet.packet_key, rulings=sheet.rulings, approval=approval, cruxes=cruxes,
     )  # fmt: skip
 

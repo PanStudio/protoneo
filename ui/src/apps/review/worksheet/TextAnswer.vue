@@ -34,14 +34,20 @@ const boxed = computed(() => mode.value === 'edited' || writing.value)
 const statuses = computed(() => (props.field.citations.length ? props.field.citations.map((c) => c.status) : null))
 const canSendBack = computed(() => !!props.field.origin && props.field.panelValue !== null)
 
+// What the last save sent, so Save after the box's own blur does not send it twice.
+let sent: string | null = null
+
 // A poll must not rewrite text you are typing.
 watch(
   () => props.field.value,
   (v) => {
+    sent = null
     if (!editing.value) text.value = typeof v === 'string' ? v : ''
   },
 )
 watch(mode, () => (writing.value = false))
+// Save and Cancel while a draft is open in the box, or an edit of yours has focus.
+const drafting = computed(() => (writing.value && (mode.value === 'draft' || mode.value === 'accepted')) || (editing.value && mode.value === 'edited'))
 
 async function edit(): Promise<void> {
   text.value = typeof props.field.value === 'string' ? props.field.value : (draft.value ?? '')
@@ -52,8 +58,19 @@ async function edit(): Promise<void> {
 
 function save(): void {
   editing.value = false
-  if (text.value !== props.field.value) emit('set', props.field.fieldId, { value: text.value })
-  else writing.value = false
+  if (text.value === props.field.value) writing.value = false
+  else if (text.value !== sent) {
+    sent = text.value
+    emit('set', props.field.fieldId, { value: text.value })
+  }
+}
+
+function cancel(): void {
+  editing.value = false
+  writing.value = false
+  text.value = typeof props.field.value === 'string' ? props.field.value : ''
+  // An edit of yours stays boxed; leave it so the next keystroke is not lost to a poll.
+  box.value?.blur()
 }
 
 function sendBack(): void {
@@ -113,6 +130,7 @@ const cite = (c: FieldCitation) => ({ spanId: c.spanId, eventId: null, quote: c.
         :aria-labelledby="`${inputId}-q`"
         @focus="editing = true"
         @blur="save"
+        @keydown.esc.prevent="drafting && cancel()"
       />
       <p v-else class="words">{{ mode === 'aside' ? draft : field.value }}</p>
       <template v-if="field.citations.length" #quotes>
@@ -144,7 +162,15 @@ const cite = (c: FieldCitation) => ({ spanId: c.spanId, eventId: null, quote: c.
           <PButton size="sm" variant="ghost" icon="edit" @click="edit">Edit</PButton>
           <PButton size="sm" variant="ghost" @click="set({ confirmed: false })">Undo accept</PButton>
         </template>
-        <PButton v-else-if="mode === 'edited'" size="sm" variant="ghost" :aria-expanded="comparing" @click="comparing = !comparing">{{ comparing ? 'Hide the draft' : 'Compare with the draft' }}</PButton>
+        <!-- Pressing either must not blur the box first, or the blur would save the edit. -->
+        <template v-else-if="drafting">
+          <PButton size="sm" icon="check" @mousedown.prevent @click="save">Save the edit</PButton>
+          <PButton size="sm" variant="ghost" title="Esc" @mousedown.prevent @click="cancel">Cancel</PButton>
+        </template>
+        <template v-else-if="mode === 'edited'">
+          <PButton size="sm" variant="ghost" :aria-expanded="comparing" @click="comparing = !comparing">{{ comparing ? 'Hide the draft' : 'Compare with the draft' }}</PButton>
+          <PButton size="sm" variant="ghost" icon="refresh" @click="set({ value: null })">Restore the draft</PButton>
+        </template>
         <PButton v-else-if="mode === 'aside'" size="sm" variant="ghost" icon="refresh" @click="set({ value: null })">Bring the draft back</PButton>
         <PButton v-if="canSendBack && mode !== 'aside'" size="sm" variant="ghost" icon="send" :disabled="field.revising || sending" @click="sending = true">Send back to the writer</PButton>
       </template>

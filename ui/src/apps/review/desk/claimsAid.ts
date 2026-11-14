@@ -6,7 +6,8 @@ import { ApiError } from '../../../kernel/api/problem'
 import { problemText } from '../../../kernel/reading/notes'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
 import { useKernelServices } from '../../../kernel/services'
-import type { ObjectEntry, Span } from '../../../kernel/source/adapters'
+import type { HeadingEntry, ObjectEntry, Span } from '../../../kernel/source/adapters'
+import { sectionPaths } from '../../../kernel/source/navigator'
 import { composeClaims, type ClaimsAid } from './claimsMap'
 import type { DeskCrux, PaperAnalysis } from './layers'
 
@@ -64,6 +65,9 @@ export interface ClaimsMapInputs {
   analysis: () => PaperAnalysis | null
   spans: () => readonly Span[]
   objects: () => readonly ObjectEntry[]
+  /** The outline and the title, for naming the section a claim sits in. */
+  outline: () => readonly HeadingEntry[]
+  title: () => string | null
   ledger: () => readonly LedgerEntry[]
   cruxes: () => readonly DeskCrux[]
   /** Something on the page shows the map: only then is it read. */
@@ -75,11 +79,13 @@ export function useClaimsMap(input: ClaimsMapInputs) {
   const { aid, error } = useClaimsAid(input.sourceId, input.analysis, input.wanted)
   const order = computed(() => new Map(input.spans().map((s, i) => [s.spanId, i])))
   const pages = computed(() => new Map(input.spans().map((s) => [s.spanId, s.locator.page ?? null])))
+  const sections = computed(() => (input.outline().length ? sectionPaths(input.outline(), input.spans(), input.title()) : null))
   const map = computed(() =>
     aid.value
       ? composeClaims({
           aid: aid.value, analysis: input.analysis(), order: order.value, pageOf: (id) => pages.value.get(id) ?? null,
           objects: input.objects(), spans: input.spans(), ledger: input.ledger(), cruxes: input.cruxes(), sourceId: input.sourceId(),
+          sectionOf: sections.value ? (id) => sections.value?.get(id)?.at(-1) ?? null : undefined,
         })
       : null,
   )

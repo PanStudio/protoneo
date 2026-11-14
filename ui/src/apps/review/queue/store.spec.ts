@@ -65,3 +65,21 @@ describe('useQueueStore.papers', () => {
     expect(listed.map((w) => w.where)).toEqual(['Venue 26'])
   })
 })
+
+describe('review commands', () => {
+  it('offers each paper once, at its latest job, with its program and state in words', async () => {
+    const program = { program_id: 'p1', name: 'Venue 26', kind: 'conference', status: 'active', packets_dir: '' }
+    const job = (id: string, at: string, status: string) => ({ job_id: id, program_id: 'p1', submission_id: 's1', source_ids: ['src1'], run_id: `r_${id}`, run_status: status, created_at: at, title: 'A paper' })
+    const get = vi.fn(async (path: string) => path.endsWith('/programs')
+      ? { items: [program] }
+      : { programs: [], needs_you: [], jobs: [job('old', '2026-01-01T00:00:00Z', 'completed'), job('new', '2026-01-02T00:00:00Z', 'cancelled')] })
+    const app = createApp(Empty)
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: [] })
+    app.use(createPinia())
+    const { apps } = await import('../../apps')
+    const commands = await app.runWithContext(() => apps.find((a) => a.name === 'review')!.commands!())
+
+    const papers = commands.filter((c) => c.group === 'Papers')
+    expect(papers.map((c) => [c.to, c.detail])).toEqual([['/review/jobs/new', 'Venue 26 · Stopped: cancelled by you']])
+  })
+})

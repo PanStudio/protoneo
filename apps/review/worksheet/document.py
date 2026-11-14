@@ -43,6 +43,10 @@ def review_markdown(title: str, fields: Sequence[FieldView], *, when: str) -> st
 
 
 def document_stem(title: str, fallback: str) -> str:
-    """A file name stem from the paper's title."""
-    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", title).strip("._")[:60]
-    return f"{stem or fallback}_your_review"
+    """A file name stem from the paper's title, as the signed review names its file:
+    lower case, hyphens, at most 60 characters and whole words."""
+    stem = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    if len(stem) > 60:
+        cut = stem[:61]
+        stem = cut[: cut.rfind("-")] if cut.rfind("-") > 0 else stem[:60]
+    return f"{stem or fallback}-your-review"

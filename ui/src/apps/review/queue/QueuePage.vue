@@ -252,7 +252,7 @@ onBeforeUnmount(() => {
         The others are still in the full list.<template #actions><PButton @click="showAll">Show all papers</PButton></template>
       </PEmpty>
     </div>
-    <details v-if="!loading" class="folder-tools">
+    <details v-if="!loading" class="folder-tools pn-no-print">
       <summary>Folder tools</summary>
       <p class="pn-muted">Choose a program above to import a folder of packets or scan its existing packet directory.</p>
       <div class="filters">

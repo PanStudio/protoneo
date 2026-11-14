@@ -94,6 +94,7 @@
   },
   "violations": [
     "scores[0] scores 2, below the top of the scale, but names no decisive_weakness",
+    "if none is, add a weakness about 'Overall merit' to weaknesses and name it (w3)",
     "scores[3].strongest_strength 's7' is not one of your events"
   ]
 }

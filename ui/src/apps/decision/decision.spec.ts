@@ -53,7 +53,10 @@ describe('decisionsWaiting', () => {
       [run('choose', 'completed', '2025-01-01'), run('done', 'completed', '2025-01-01'), run('busy', 'running', '2025-01-01'), run('answer', 'awaiting_human', '2025-01-02')],
       (id) => (chosen.has(id) ? { option: 'A', at: '' } : null),
     )
-    expect(waiting.map((w) => [w.id, w.action])).toEqual([['answer', 'Answer the panel'], ['choose', 'Choose the option']])
+    expect(waiting.map((w) => [w.id, w.action, w.say])).toEqual([
+      ['answer', 'Answer the panel', 'The panel waits on your answer'],
+      ['choose', 'Choose the option', 'The panel has proposed; the choice is yours'],
+    ])
     expect(waiting[0]).toMatchObject({ title: 'ADR answer', to: '/decision/runs/answer' })
   })
 })

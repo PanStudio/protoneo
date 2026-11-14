@@ -124,6 +124,8 @@ const claimsMap = useClaimsMap({
   analysis: () => props.analysis,
   spans: () => spans.value,
   objects: () => store.value.structure.objects,
+  outline: () => store.value.structure.outline,
+  title: () => store.value.source?.title ?? null,
   ledger: () => props.inputs.ledger,
   cruxes: () => props.inputs.cruxes,
   wanted: () => tab.value === 'claims' || tab.value === 'ask' || reading.value,
@@ -252,6 +254,7 @@ defineExpose({ showSpan, showTab })
           :closed="!!closed"
           :composing="!!composing"
           :title="store.source?.title ?? null"
+          :outline="store.structure.outline"
           @compose="(kind, target) => emit('compose', kind, target)"
           @node="pickNode"
           @span="(id: string, quote?: string | null) => showSpan(id, quote ?? null)"

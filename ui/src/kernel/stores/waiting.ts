@@ -32,7 +32,7 @@ export const useWaitingStore = defineStore('waiting', () => {
     ...listed.value,
     ...runs.waiting
       .filter((r) => !owned.value.has(r.app))
-      .map((r) => ({ id: r.runId, title: r.title || r.runId, action: 'Answer the run', to: `/runs/${r.runId}`, from: 'Runs', where: r.app, since: r.createdAt })),
+      .map((r) => ({ id: r.runId, title: r.title || r.runId, action: 'Answer the run', say: 'The run waits on your answer', to: `/runs/${r.runId}`, from: 'Runs', where: r.app, since: r.createdAt })),
   ])
   const count = computed(() => items.value.length)
   let inflight: Promise<void> | null = null

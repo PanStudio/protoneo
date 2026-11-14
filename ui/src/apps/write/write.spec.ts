@@ -72,7 +72,10 @@ describe('Write presentation contracts', () => {
       summary({ session_id: 'busy', turns: 1, latest: brief('running'), active: brief('running') }),
       summary({ session_id: 'edits', turns: 1, edits: 1, waiting: 1, latest: brief('completed', 1), updated_at: '2025-01-02' }),
     ])
-    expect(waiting.map((w) => [w.id, w.action])).toEqual([['edits', 'Review edits'], ['new', 'Ask for an edit']])
+    expect(waiting.map((w) => [w.id, w.action, w.say])).toEqual([
+      ['edits', 'Review edits', '1 edit waits for you'],
+      ['new', 'Ask for an edit', 'Waiting for your first instruction'],
+    ])
     expect(waiting[1]).toMatchObject({ to: '/write/sessions/new', where: 'thesis', title: 'paper.tex' })
   })
 

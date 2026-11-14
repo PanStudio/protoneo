@@ -226,7 +226,7 @@ async function launch(): Promise<void> {
       <div class="launch">
         <ol class="guide">
           <li id="launch-input" class="step">
-            <PStepHead title="Choose what the panel reads" :step="1" :of="3" :status="open === 1 ? 'Waiting on you' : 'Done'">
+            <PStepHead title="Choose what the panel reads" :step="1" :of="3" :status="open !== 1 ? 'Done' : reading ? 'Reading' : 'Waiting on you'">
               The program sets the criteria and who sits on the panel. The submission is what they read; a new upload is checked against the program's rules first.
             </PStepHead>
             <div class="body">

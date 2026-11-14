@@ -4,7 +4,9 @@ Entries come from the spans under a references or bibliography heading, or from
 ``reference`` spans (LaTeX). A list item is one entry unless the parser broke it
 across a page or column; a paragraph may hold several numbered entries. Parsers
 often strip the printed ``[n]`` from list items, so an entry with no marker takes
-the number after the previous entry's.
+the number after the previous entry's. A list item that starts in lower case
+continues the latest unfinished entry; an entry the parser read between the two
+halves sits in a later row of the page, before the entry beside it there.
 """
 
 from __future__ import annotations
@@ -29,6 +31,9 @@ _FINISHED = re.compile(r"[.)\]]\s*$|/\S*$|\.\w+$")
 _STARTS_LIKE_ENTRY = re.compile(
     r"^\s*(?:-{2,}|—|\[\d+\]|\d+\.|[A-Z][\w'`´¨-]*[,.]|[A-Z]\.\s?[A-Z])"
 )
+_CONTINUES = re.compile(r"^\s*[a-z]")
+_COLUMN_GAP = 50.0
+_ROW_SLACK = 4.0
 _NUMBERED = re.compile(r"\n(?=\s*\[\d+\]\s)")
 _ENTRY_NUMBER = re.compile(r"^\s*(?:\[(\d{1,3})\]|(\d{1,3})[.)])\s*")
 _MIN_ENTRY_CHARS = 20
@@ -64,19 +69,57 @@ class _Raw:
     text: str
     number: int | None
     span_ids: tuple[str, ...]
+    page: int | None = None
+    bbox: tuple[float, float, float, float] | None = None
 
 
-def _piece(span_id: str, text: str) -> _Raw:
+def _piece(span: Span, text: str) -> _Raw:
+    page, bbox = span.locator.page, span.locator.bbox
     match = _ENTRY_NUMBER.match(text)
     if match is None:
-        return _Raw(span_id, text.strip(), None, (span_id,))
-    return _Raw(
-        span_id, text[match.end() :].strip(), int(match.group(1) or match.group(2)), (span_id,)
-    )
+        return _Raw(span.span_id, text.strip(), None, (span.span_id,), page, bbox)
+    number = int(match.group(1) or match.group(2))
+    return _Raw(span.span_id, text[match.end() :].strip(), number, (span.span_id,), page, bbox)
+
+
+def _extend(raw: _Raw, span: Span, text: str) -> _Raw:
+    return replace(raw, text=f"{raw.text} {text}", span_ids=(*raw.span_ids, span.span_id))
+
+
+def _depth(bbox: tuple[float, float, float, float]) -> float:
+    """How far down the page a box starts, whichever corner its origin is."""
+    left, top, right, bottom = bbox
+    return top if top <= bottom else -top
+
+
+def _beside(stray: _Raw, later: Sequence[_Raw]) -> int | None:
+    """The index in ``later`` of the first entry in another column of the stray's row or below."""
+    if stray.bbox is None or stray.number is not None:
+        return None
+    depth = _depth(stray.bbox)
+    for index, item in enumerate(later):
+        if item.page != stray.page or item.bbox is None:
+            continue
+        across = abs(item.bbox[0] - stray.bbox[0]) > _COLUMN_GAP
+        if across and _depth(item.bbox) >= depth - _ROW_SLACK:
+            return index
+    return None
+
+
+def _reorder(out: list[_Raw], strays: list[str]) -> list[_Raw]:
+    """Move each stray before the entry beside it; one with none stays where it was read."""
+    for span_id in strays:
+        at = next(i for i, item in enumerate(out) if item.span_id == span_id)
+        stray, rest = out[at], out[at + 1 :]
+        index = _beside(stray, rest)
+        if index is not None:
+            out = [*out[:at], *rest[:index], stray, *rest[index:]]
+    return out
 
 
 def _raw_entries(spans: Iterable[Span]) -> list[_Raw]:
     out: list[_Raw] = []
+    strays: list[str] = []
     last_kind, last_page = "", None
     for span in spans:
         text = span.text.strip()
@@ -91,17 +134,24 @@ def _raw_entries(spans: Iterable[Span]) -> list[_Raw]:
         if out and not _ENTRY_NUMBER.match(text) and (
             broken or (loose and not _STARTS_LIKE_ENTRY.match(text))
         ):
-            out[-1] = replace(
-                out[-1], text=f"{out[-1].text} {text}",
-                span_ids=(*out[-1].span_ids, span.span_id),
-            )
+            out[-1] = _extend(out[-1], span, text)
             continue
+        if _CONTINUES.match(text):
+            back = next(
+                (i for i in (-1, -2) if len(out) >= -i and not _FINISHED.search(out[i].text)),
+                None,
+            )
+            if back is not None:
+                out[back] = _extend(out[back], span, text)
+                if back == -2:
+                    strays.append(out[-1].span_id)
+                continue
         for piece in _NUMBERED.split(text) if loose else [text]:
-            raw = _piece(span.span_id, piece)
+            raw = _piece(span, piece)
             plausible = not loose or raw.number or _YEAR.search(piece) or _ET_AL.search(piece)
             if plausible and raw.text:
                 out.append(raw)
-    return out
+    return _reorder(out, strays)
 
 
 def _doi(text: str) -> str | None:

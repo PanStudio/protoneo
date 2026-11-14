@@ -3,28 +3,33 @@
 // slip of the paper. A figure in hand is the reading model's account of the
 // image, so it is signed and set as a machine's words, never as the paper's.
 import { computed } from 'vue'
-import type { Span } from '../../../kernel/source/adapters'
+import type { HeadingEntry, Span } from '../../../kernel/source/adapters'
 import type { PassageSelection } from '../../../kernel/source/layers'
-import { describedAs, descriptionText } from '../../../kernel/source/navigator'
+import { describedAs, descriptionText, sectionPaths } from '../../../kernel/source/navigator'
+import { readable } from '../../../kernel/source/printed'
 
 const props = defineProps<{
   passage: PassageSelection
   spans: readonly Span[]
   /** The paper's title, which the parser files top-level passages under; it is not a section. */
   title?: string | null
+  /** The outline, which names the sections; without it, the parse's own section path. */
+  outline?: readonly HeadingEntry[]
 }>()
 
 const first = computed(() => props.spans.find((s) => s.spanId === props.passage.spanIds[0]) ?? null)
 const described = computed(() => (props.passage.quote ? null : describedAs(first.value)))
 const words = computed(() =>
-  described.value ? descriptionText(first.value) : (props.passage.quote ?? first.value?.text ?? '').replace(/^#+\s+/, ''),
+  described.value ? descriptionText(first.value) : readable((props.passage.quote ?? first.value?.text ?? '').replace(/^#+\s+/, '')),
 )
 const page = computed(() => props.passage.page ?? first.value?.locator.page ?? null)
 const plain = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
+const paths = computed(() => (props.outline?.length ? sectionPaths(props.outline, props.spans, props.title ?? null) : null))
 /** The section path, less the paper title and, for a heading, the heading the words already show. */
 const section = computed(() => {
   const skip = new Set([plain(props.title ?? ''), plain(words.value)])
-  return (first.value?.locator.sectionPath ?? []).filter((part) => !skip.has(plain(part))).join(' / ')
+  const path = first.value ? (paths.value?.get(first.value.spanId) ?? first.value.locator.sectionPath) : []
+  return path.filter((part) => !skip.has(plain(part))).join(' / ')
 })
 </script>
 

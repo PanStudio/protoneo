@@ -80,6 +80,11 @@ describe('modernized kernel UI primitives', () => {
     expect(host.textContent).toContain('Second item')
     expect(host.textContent).not.toContain('First item')
     expect(host.querySelectorAll('.v-item')).toHaveLength(3)
+    // Each word matches on its own, in any order, across label and group.
+    query.value = 'places  FIRST'
+    await nextTick()
+    expect(host.textContent).toContain('First item')
+    expect(host.textContent).not.toContain('Second item')
     app.unmount()
     host.remove()
   })

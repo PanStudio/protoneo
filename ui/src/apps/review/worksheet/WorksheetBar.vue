@@ -9,6 +9,7 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import PMenu from '../../../kernel/ui/PMenu.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
 import type { Worksheet } from './api'
+import { signatureStatus } from './signed'
 
 const props = defineProps<{
   sheet: Worksheet
@@ -21,14 +22,7 @@ const emit = defineEmits<{ paper: []; export: []; sign: []; jump: [fieldId: stri
 const shortcuts = useShortcutsStore()
 
 const signed = computed(() => props.sheet.approval?.current === true)
-// Where the signature stands: the last step is yours (ink) until it covers the answers as they are.
-const status = computed<[string, string]>(() => {
-  const approval = props.sheet.approval
-  if (props.sheet.status === 'exported' && (!approval || approval.current)) return ['completed', 'Exported']
-  if (approval?.current) return ['completed', 'Signed']
-  if (props.sheet.missing.length) return ['draft', 'Draft']
-  return ['awaiting_human', approval ? 'Changed since you signed' : 'Ready to sign']
-})
+const status = computed(() => signatureStatus(props.sheet))
 const name = (id: string) => (props.sheet.fields.find((f) => f.fieldId === id)?.question ?? id).replace(/\s*\(required\)\s*$/i, '')
 const missingNames = computed(() => props.sheet.missing.map((id) => ({ id, name: name(id) })))
 const required = computed(() => props.sheet.fields.filter((f) => f.required))
@@ -226,8 +220,8 @@ const marks = computed(() =>
   display: none;
 }
 
-/* Keys need a keyboard: a touch screen or a narrow pane shows no hint. */
-@media (pointer: coarse), (max-width: 1100px) {
+/* Keys need a keyboard: a touch screen, a narrow pane or paper shows no hint. */
+@media (pointer: coarse), (max-width: 1100px), print {
   .keys {
     display: none;
   }

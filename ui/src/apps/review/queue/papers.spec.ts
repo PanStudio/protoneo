@@ -4,7 +4,7 @@ import { toJob } from '../api'
 import { jobWords } from '../format'
 import { toWorksheet } from '../worksheet/api'
 import { spreadText, type QueueItem } from './format'
-import { cruxTally, mergePapers, ownership, paperAction, paperGlance, paperStatus, scoreSummary, signatureWords, stageSummary, stoppedWords, withPaperDetails, type PaperDetails } from './papers'
+import { cruxTally, mergePapers, ownership, paperAction, paperGlance, paperWhy, paperStatus, scoreSummary, signatureWords, stageSummary, stoppedWords, withPaperDetails, type PaperDetails } from './papers'
 
 const job = (id: string, submission: string, created: string, status = 'completed') => toJob({
   job_id: id, submission_id: submission, program_id: 'p', run_id: `run_${id}`,
@@ -49,6 +49,14 @@ describe('Papers records', () => {
   it('surfaces a paused run as needing the human, without pretending it is actively progressing', () => {
     const item = mergePapers([], [job('j', 's', '', 'paused')])[0]!
     expect(item).toMatchObject({ runStatus: 'paused', needs_you: true })
+    expect(paperWhy(item)).toBe('You paused the panel')
+  })
+
+  it('says why a paper waits on you, under the action Home asks for', () => {
+    const [agenda, review, running] = ['awaiting_human', 'completed', 'running'].map((s) => mergePapers([], [job('j', 's', '', s)])[0]!)
+    expect(paperWhy(agenda!)).toBe('The panel has read it and waits for your agenda')
+    expect(paperWhy(review!)).toBe('The panel has written its report')
+    expect(paperWhy(running!)).toBeNull()
   })
 
   it('counts required, confirmed answers, as the workspace does', () => {
@@ -139,15 +147,30 @@ describe('Papers records', () => {
     expect(signatureWords(sheet({ at: '2026-03-09T09:05:00', current: false, counts: {} }), now)).toEqual({ text: 'Changed since you signed', current: false })
   })
 
-  it('glances at a paper: the panel reading and a real split, else the stage, and when it moved', () => {
+  it('glances at what the Stage column does not say: the reading, a real split, when it moved', () => {
     const now = new Date('2026-03-10T12:00:00')
     const base = { ...mergePapers([], [job('j', 's', '')])[0]!, updated_at: '2026-03-09T09:00:00' }
     const reading = { criterion_id: 'm', title: 'Merit', value: 3, label: null, spread: 2, decided: false, scale_min: 1, scale_max: 5 }
     expect(paperGlance({ ...base, decisions: [reading] }, now)).toBe('Panel leans 3 of 5 for Merit, seats 2 points apart · moved yesterday')
     expect(paperGlance({ ...base, decisions: [{ ...reading, spread: 1, decided: true, label: '4. Accept: sound work' }] }, now)).toBe('Panel settled on 4. Accept for Merit · moved yesterday')
-    expect(paperGlance({ ...base, stage: 'panel', decisions: [] }, now)).toBe('Panel in progress · moved yesterday')
-    expect(paperGlance({ ...base, stage: 'failed', runStatus: 'failed', error: 'Out of memory', updated_at: '' }, now)).toBe('Stopped: Out of memory')
-    expect(paperGlance({ ...base, stage: 'failed', runStatus: 'failed', error: 'independent:quorum_failed (2 of 3 turns accepted, 3 needed)', updated_at: '' }, now)).toBe('Stopped: 2 turns accepted, 3 needed')
+    // The stage, stopped or not, is the next column's to say; the glance does not repeat it.
+    expect(paperGlance({ ...base, stage: 'panel', decisions: [] }, now)).toBe('Moved yesterday')
+    const stopped = { ...base, stage: 'failed' as const, runStatus: 'failed', error: 'independent:quorum_failed (2 of 3 turns accepted, 3 needed)' }
+    expect(paperGlance(stopped, now)).toBe('Moved yesterday')
+    expect(paperGlance({ ...stopped, decisions: [reading] }, now)).toBe('Panel leans 3 of 5 for Merit, seats 2 points apart · moved yesterday')
+    expect(paperGlance({ ...stopped, updated_at: '' }, now)).toBe('The panel left no reading')
+    expect(paperGlance({ ...base, stage: 'panel', decisions: [], updated_at: '' }, now)).toBe('No reading from the panel yet')
+  })
+
+  it('offers a stopped panel a fresh start from its checked submission, not a dead record', () => {
+    const [row] = mergePapers([], [job('j', 'sub_1', '2026-01-01', 'failed')])
+    expect(row!.next_action).toEqual({ kind: 'start', label: 'Start again', href: '/review/new?program=p&submission=sub_1' })
+    expect(paperAction(row!)).toEqual(row!.next_action)
+    expect(mergePapers([], [job('c', 'sub_2', '2026-01-01', 'cancelled')])[0]!.next_action.label).toBe('Start again')
+    // A library review has no submission to reopen, and a failed report is not a stopped panel.
+    expect(mergePapers([], [job('l', '', '2026-01-01', 'failed')])[0]!.next_action.label).toBe('Open paper')
+    const report = toJob({ job_id: 'r', submission_id: 'sub_3', program_id: 'p', run_id: 'run_r', title: 'r', created_at: '', run_status: 'completed', report_error: 'boom' })
+    expect(mergePapers([], [report])[0]!.next_action.label).toBe('Open paper')
   })
 
   it('does not present a max-minus-min spread as a plus-or-minus interval', () => {

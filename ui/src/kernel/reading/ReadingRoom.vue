@@ -347,7 +347,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
         <div v-show="!sheet.peek.value" ref="body" class="sheet-body">
           <div v-show="tab === 'passage'">
             <slot name="passage" :passage="passage">
-              <SourceInspector :selection="passage" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan">
+              <SourceInspector :selection="passage" :object="object" :reference="reference" :spans="store.spans" :outline="store.structure.outline" :title="store.source?.title" :figure-url="store.figureUrl" @span-link="showSpan">
                 <template #empty><PassageHints /></template>
               </SourceInspector>
             </slot>

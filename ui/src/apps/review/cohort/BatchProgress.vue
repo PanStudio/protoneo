@@ -6,6 +6,7 @@ import { computed, ref } from 'vue'
 import { runWords } from '../../../kernel/run/display'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PDecision from '../../../kernel/ui/PDecision.vue'
+import PIcon from '../../../kernel/ui/PIcon.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
 import PWorking from '../../../kernel/ui/PWorking.vue'
 import { ITEM_STATUS, type Batch, type BatchItem } from './model'
@@ -55,14 +56,15 @@ function why(i: BatchItem) {
 
     <h2 id="prog-h" class="pn-eyebrow">Every paper</h2>
     <ul class="items">
-      <li v-for="i in batch.items" :key="i.itemKey" :class="['item', `is-${i.status}`]">
+      <li v-for="i in batch.items" :key="i.itemKey" :class="['item', `is-${i.status}`, { 'pn-open-row': i.jobId }]">
         <span class="name">
-          <RouterLink v-if="i.jobId" :to="{ name: 'review-job', params: { jobId: i.jobId } }">{{ i.itemKey }}</RouterLink>
+          <RouterLink v-if="i.jobId" class="pn-cover" :to="{ name: 'review-job', params: { jobId: i.jobId } }">{{ i.itemKey }}</RouterLink>
           <span v-else>{{ i.itemKey }}</span>
           <span class="file pn-mono">{{ i.inputName }}</span>
         </span>
         <PWorking v-if="i.status === 'running'" inline label="A panel is reading" />
         <PStatus v-else :status="TONE[i.status] ?? i.status" :label="ITEM_STATUS[i.status] ?? i.status" />
+        <PIcon v-if="i.jobId" class="pn-chev" name="right" :size="16" />
         <p v-if="why(i).sentence" class="why">{{ why(i).sentence }}</p>
         <details v-if="why(i).detail" class="raw">
           <summary>The raw code</summary>
@@ -124,7 +126,7 @@ function why(i: BatchItem) {
 
 .item {
   display: grid;
-  grid-template-columns: minmax(12ch, 1fr) auto;
+  grid-template-columns: minmax(12ch, 1fr) auto auto;
   align-content: start;
   align-items: baseline;
   gap: 4px var(--pn-space-3);
@@ -180,6 +182,10 @@ function why(i: BatchItem) {
 @container (max-width: 420px) {
   .item {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pn-chev {
+    display: none;
   }
 }
 </style>

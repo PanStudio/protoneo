@@ -30,6 +30,8 @@ export interface AppWaitingItem {
   title: string
   /** The action it asks for, as a button label: "Confirm 10 answers". */
   action: string
+  /** Why it waits, in a few words: "The writer stopped". Home sets it under the action. */
+  say?: string | null
   to: string
   /** The title is the source's own words, set in the source face. */
   sourceTitle?: boolean

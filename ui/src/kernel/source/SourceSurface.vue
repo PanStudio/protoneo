@@ -280,7 +280,7 @@ defineExpose({
             :selection="selection"
             :object="object"
             :reference="reference"
-            :spans="store.spans"
+            :spans="store.spans" :outline="store.structure.outline" :title="store.source?.title"
             :figure-url="store.figureUrl"
             @span-link="reveal"
           />

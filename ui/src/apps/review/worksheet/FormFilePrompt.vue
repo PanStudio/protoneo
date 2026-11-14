@@ -6,7 +6,7 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import PIcon from '../../../kernel/ui/PIcon.vue'
 import type { FormBlock } from './api'
 
-const props = defineProps<{ blocks: readonly FormBlock[] }>()
+const props = defineProps<{ blocks: readonly FormBlock[]; signed?: boolean }>()
 const emit = defineEmits<{ file: [text: string, submission: string | null] }>()
 const picked = ref<string | null>(null)
 const text = ref<string | null>(null)
@@ -24,8 +24,9 @@ function pick(): void {
 </script>
 
 <template>
-  <section class="prompt pn-no-print" aria-label="Offline review file">
-    <p><span class="pn-sign pn-sign--ink" aria-hidden="true" /><span>Give the venue's offline review file once. The form you complete here is written into it.</span></p>
+  <section :class="['prompt', 'pn-no-print', { done: props.signed }]" aria-label="Offline review file">
+    <p v-if="props.signed"><span>Your signed review is exported. If the venue also wants its offline form, give its file and your answers are written into it.</span></p>
+    <p v-else><span class="pn-sign pn-sign--ink" aria-hidden="true" /><span>If the venue gave you an offline review file, give it once and your answers are written into it. Without one, signing exports your review as it stands.</span></p>
     <label class="file">
       <input type="file" accept=".txt,text/plain" aria-label="Offline review file" @change="onFile" />
       <PIcon name="upload" :size="15" />
@@ -65,6 +66,14 @@ function pick(): void {
 
 .prompt > p .pn-sign {
   flex: none;
+}
+
+/* Signed with no form: the file is now an extra, said in pencil, not ink. */
+.prompt.done {
+  border-style: solid;
+  border-color: var(--pn-border);
+  background: transparent;
+  color: var(--pn-text-muted);
 }
 
 .file {

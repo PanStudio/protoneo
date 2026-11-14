@@ -162,10 +162,14 @@ def missing_fields(fields: Sequence[FormField], states: Mapping[str, FieldState]
     ]
 
 
-def status_of(missing: Sequence[str], exported_at: str | None) -> Status:
+def status_of(
+    missing: Sequence[str], exported_at: str | None, *, signed_through: bool = False
+) -> Status:
+    """``signed_through``: no venue form to fill and the review signed as it stands, which
+    ``WorksheetStore.finished`` counts as through. The signed review is then the export."""
     if missing:
         return "draft"
-    return "exported" if exported_at else "ready"
+    return "exported" if exported_at or signed_through else "ready"
 
 
 def apply_update(
