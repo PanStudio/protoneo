@@ -75,6 +75,7 @@ const yours = computed(() => !!report.value.editedBy || report.value.status === 
 const writing = computed(() => !['completed', 'edited'].includes(report.value.status))
 const models = computed(() => props.provenance.models)
 // The contents: the panel's scores and its split lead, then the numbered sections, then the comments.
+// The panel's own instruments carry its hatched sign where a section has its number.
 const contents = computed(() => [
   ...(props.rows.length ? [{ id: 'rep-decision', title: "The panel's scores", n: null }] : []),
   ...(props.cruxes.length ? [{ id: 'rep-split', title: 'Where the panel split', n: null }] : []),
@@ -127,7 +128,9 @@ defineExpose({ startEdit })
       <h2 id="toc-h" class="pn-label">In this report</h2>
       <ol>
         <li v-for="c in contents" :key="c.id">
-          <a :href="`#${c.id}`" @click.prevent="go(c.id)"><span class="n">{{ c.n ?? '' }}</span>{{ c.title }}</a>
+          <a :href="`#${c.id}`" @click.prevent="go(c.id)">
+            <span class="n"><template v-if="c.n">{{ c.n }}</template><span v-else class="pn-sign pn-sign--pencil" aria-hidden="true" /></span>{{ c.title }}
+          </a>
         </li>
       </ol>
     </nav>
