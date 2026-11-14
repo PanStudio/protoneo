@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from typing import Any
 
 from apps.review.programs import FormField
-from apps.review.worksheet.document import document_stem
-from apps.review.worksheet.model import Approval, CitationView, FieldState, Ruling
+from apps.review.worksheet.document import document_stem, review_markdown
+from apps.review.worksheet.model import Approval, CitationView, FieldState, FieldView, Ruling
 from apps.review.worksheet.signoff import counts, digest, signed_as_it_stands, verify_items
 
 
@@ -122,3 +122,20 @@ def test_the_review_files_share_the_signed_review_name() -> None:
     assert document_stem("A short title", "job_1") == "a-short-title-your-review"
     assert document_stem("???", "job_1") == "job_1-your-review"
 
+
+def test_a_signed_review_says_an_open_optional_question_was_left_not_pending() -> None:
+    def field(fid: str, origin: Any, confirmed: bool, value: Any = None) -> FieldView:
+        return FieldView(
+            field_id=fid, question=fid.title(), instructions="", kind="text", required=False,
+            options=[], value=value, origin=origin, confirmed=confirmed, panel_value=None,
+            panel_spread=None, panel_label=None, citations=[], suggestion=None,
+        )  # fmt: skip
+
+    fields = [field("strengths", "you", True, "Clear."), field("comments", "panel", False),
+              field("copy", None, False)]  # fmt: skip
+    signed = review_markdown("T", fields, when="2026-11-14", signed="2026-11-14 02:20",
+                             current=True)  # fmt: skip
+    assert "Clear." in signed and signed.count("_Left unanswered._") == 2
+    assert "yet" not in signed
+    draft = review_markdown("T", fields, when="2026-11-14")
+    assert "_Not yours yet:" in draft and "_Not answered yet._" in draft

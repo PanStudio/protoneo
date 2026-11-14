@@ -18,8 +18,11 @@ def _question(text: str) -> str:
     return re.sub(r"\s*\(required\)\s*$", "", text, flags=re.IGNORECASE).strip()
 
 
-def _answer(f: FieldView) -> str:
+def _answer(f: FieldView, signed: bool) -> str:
     if not f.confirmed:
+        # Signed, an optional question left open was the reviewer's choice, not a to-do.
+        if signed:
+            return "_Left unanswered._"
         if f.origin == "panel":
             return "_Not yours yet: the panel's draft is still on the worksheet._"
         return "_Not answered yet._"
@@ -51,7 +54,7 @@ def review_markdown(
         out += [f"> {n} required {'answer needs' if n == 1 else 'answers need'} you: "
                 + "; ".join(open_) + ".", ""]  # fmt: skip
     for f in fields:
-        out += [f"## {_question(f.question)}", "", _answer(f), ""]
+        out += [f"## {_question(f.question)}", "", _answer(f, bool(signed and current)), ""]
     return "\n".join(out).rstrip() + "\n"
 
 
