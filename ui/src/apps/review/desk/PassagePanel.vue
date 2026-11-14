@@ -51,6 +51,8 @@ const emit = defineEmits<{
 }>()
 
 const detail = computed(() => !!props.object || !!props.reference)
+// A figure or table has a reader of its own, when the page gives one.
+const readable = computed(() => props.object?.kind === 'figure' || props.object?.kind === 'table')
 const empty = computed(() => !props.passage && !detail.value && !props.node)
 const links = computed(() => props.facts.nodes.map((n) => ({ node: n, neighbors: neighbors(n, props.analysis) })))
 const soleTarget = computed(() => (props.facts.citing.length === 1 ? props.facts.citing[0]!.event : null))
@@ -63,8 +65,9 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
   <div class="passage-panel">
     <PassageHints v-if="empty" />
 
+    <slot v-if="readable && $slots.object" name="object" />
     <SourceInspector
-      v-if="detail"
+      v-else-if="detail"
       class="detail"
       :selection="null"
       :object="object"

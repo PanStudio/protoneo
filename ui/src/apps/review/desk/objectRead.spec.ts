@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import type { ObjectEntry, Span } from '../../../kernel/source/adapters'
+import { readObject, readTable, type Num } from './objectRead'
+
+const span = (spanId: string, text: string, page = 8) => ({ spanId, text, locator: { page } }) as Span
+const object = (over: Partial<ObjectEntry>) =>
+  ({ kind: 'table', span_id: 't', number: '2', label: 'Table 2', caption_span_ids: ['cap'], caption: '', mentions: [], page: 8, status: 'parsed', has_crop: true, ...over }) as ObjectEntry
+const spans = (...list: Span[]) => new Map(list.map((s) => [s.spanId, s]))
+const nums = (r: ReturnType<typeof readObject>) => r.mentions.flatMap((m) => m.pieces.filter((p): p is Num => typeof p !== 'string'))
+
+const TABLE_2 = `| Model | BLEU | BLEU | Training Cost (FLOPs) | Training Cost (FLOPs) |
+|---|---|---|---|---|
+| | EN-DE | EN-FR | EN-DE | EN-FR |
+| ByteNet [18] | 23.75 | | | |
+| MoE [32] | 26.03 | 40.56 | 2 . 0 · 10 19 | 1 . 2 · 10 20 |
+| GNMT + RL Ensemble [38] | 26.30 | 41.16 | 1 . 8 · 10 20 | 1 . 1 · 10 21 |
+| ConvS2S Ensemble [9] | 26.36 | 41.29 | 7 . 7 · 10 19 | 1 . 2 · 10 21 |
+| Transformer (big) | 28.4 | 41.8 | 2 . 3 · 10 19 | 2 . 3 · 10 19 |`
+
+describe('readTable', () => {
+  it('joins a two-line head and reads the PDF’s spaced numbers whole', () => {
+    const t = readTable(TABLE_2)!
+    expect(t.head).toEqual(['Model', 'BLEU EN-DE', 'BLEU EN-FR', 'Training Cost (FLOPs) EN-DE', 'Training Cost (FLOPs) EN-FR'])
+    expect(t.rows[1]![3]).toBe('2.0 · 10 19')
+    expect(t.numeric).toBe(true)
+  })
+
+  it('keeps a table that starts on data headless, and a table of words is not numeric', () => {
+    const t = readTable('| Threads / posts | 13 / 122 |\n|---|---|\n| Posts with evidence | 70 (57%) |')!
+    expect(t.head).toEqual(['', ''])
+    expect(t.rows).toHaveLength(2)
+    expect(readTable('| Clause | Class |\n|---|---|\n| P3 Facility | enforced |\n| P4 Gates | advisory |')!.numeric).toBe(false)
+  })
+})
+
+describe('readObject', () => {
+  const text =
+    'On the WMT 2014 English-to-German translation task, the big transformer model (Transformer (big) in Table 2) outperforms the best previously reported models by more than 2 . 0 BLEU, establishing a new state-of-the-art BLEU score of 28 . 4 . The configuration of this model is listed in the bottom line of Table 3. Training took 3 . 5 days on 8 P100 GPUs.'
+
+  it('finds a quoted number in its cell, works one out, and flags one in no cell', () => {
+    const o = object({ mentions: ['m1', 'm2'] })
+    const r = readObject(o, spans(span('t', TABLE_2), span('m1', text), span('m2', 'Table 2 shows 40.4 BLEU on EN-FR [9].')))
+    expect(r.mentions).toHaveLength(2)
+    const [worked, quoted, absent] = nums(r)
+    expect(quoted).toMatchObject({ value: '28.4', check: 'in', mark: 1, cells: [{ where: 'Transformer (big) · BLEU EN-DE' }] })
+    // 2.0 is a tenth: 28.4 − 26.36 is it; 28.4 − 26.30 and 28.4 − 26.03 are not.
+    expect(worked).toMatchObject({ text: '2.0', check: 'worked', from: '28.4 − 26.36' })
+    expect(absent).toMatchObject({ value: '40.4', check: 'absent' })
+    // The year, the table's own number, the citation and Table 3's sentence are not read.
+    expect(nums(r).map((n) => n.value)).toEqual(['2', '28.4', '40.4'])
+    expect(r.summary).toBe('The text quotes 1 number from it. 1 number is worked out from its cells. 1 number cited with it is in no cell.')
+  })
+
+  it('says when the text quotes every number from the table', () => {
+    const t = '| Threads / posts / hypotheses | 13 / 122 / 38 |\n|---|---|\n| Posts carrying evidence | 70 (57%) |\n| bundles / reports | 65 / 5 |'
+    const m = 'As shown in Table IV, across 13 threads, 122 posts, and 38 adjudicated hypotheses, 57% of posts carry the evidence they rest on: 65 citation bundles and 5 simulation test reports.'
+    const r = readObject(object({ number: 'IV', label: 'Table IV', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(r.quoted.map((n) => n.value)).toEqual(['13', '122', '38', '57', '65'])
+    expect(r.summary).toBe('The text quotes 5 numbers from it, each one in the table.')
+  })
+
+  it('reads a figure against its description and flags nothing', () => {
+    const fig = span('f', '[Figure description] A bar chart of throughput for 1 to 32 concurrent campaigns; p95 latency stays under 4 ms.')
+    const m = span('m', 'The generator sustains at least 32 concurrent campaigns, and tool-call success is 100% across the replay (Fig. 9).')
+    const r = readObject(object({ kind: 'figure', number: '9', label: 'Fig. 9', span_id: 'f', status: 'described', mentions: ['m'] }), spans(fig, m))
+    expect(r.table).toBeNull()
+    expect(nums(r).map((n) => [n.value, n.check])).toEqual([['32', 'described'], ['100', 'unread']])
+    expect(r.absent).toEqual([])
+    expect(r.summary).toBe('The text reads 2 numbers off it; its description shows 1 of them.')
+  })
+
+  it('says plainly when nothing points to it', () => {
+    expect(readObject(object({ kind: 'figure', label: 'Fig. 3' }), spans()).summary).toBe('No passage of the text points to it.')
+  })
+})

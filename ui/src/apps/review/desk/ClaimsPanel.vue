@@ -6,50 +6,33 @@
 // the claims, each opening on its page.
 import { computed, nextTick, ref } from 'vue'
 import { localityOf } from '../../../kernel/reading/answer'
-import type { LedgerEntry } from '../../../kernel/run/adapters'
 import type { Roster } from '../../../kernel/run/display'
-import type { ObjectEntry, Span } from '../../../kernel/source/adapters'
 import { useSystemStore } from '../../../kernel/stores/system'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PProvenance from '../../../kernel/ui/PProvenance.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import { formatWhen } from '../../../kernel/ui/status'
 import ClaimCard from './ClaimCard.vue'
-import { useClaimsAid } from './claimsAid'
-import { composeClaims, SUPPORT, type MapClaim, type Support } from './claimsMap'
-import type { DeskCrux, PaperAnalysis } from './layers'
+import { SUPPORT, type ClaimsMap, type MapClaim, type Support } from './claimsMap'
+import type { PaperAnalysis } from './layers'
 import SupportGlyph from './SupportGlyph.vue'
 
 const props = defineProps<{
-  sourceId: string
   analysis: PaperAnalysis | null
   analysisError: string | null
-  spans: readonly Span[]
-  objects: readonly ObjectEntry[]
-  ledger: readonly LedgerEntry[]
-  cruxes: readonly DeskCrux[]
+  /** Composed by the page, which reads it only once something shows it. */
+  map: ClaimsMap | null
+  mapError: string | null
   who: Roster | null
   /** The span in hand: the claim resting on it is the current one. */
   held: string | null
-  /** The map is in view: only then is it read. */
-  shown: boolean
 }>()
 const emit = defineEmits<{ span: [spanId: string, quote: string | null]; ask: [] }>()
 
 const GRADES: readonly Support[] = ['held', 'thin', 'open']
 
 const root = ref<HTMLElement | null>(null)
-const { aid, error } = useClaimsAid(() => props.sourceId, () => props.analysis, () => props.shown)
-const order = computed(() => new Map(props.spans.map((s, i) => [s.spanId, i])))
-const pages = computed(() => new Map(props.spans.map((s) => [s.spanId, s.locator.page ?? null])))
-const map = computed(() =>
-  aid.value
-    ? composeClaims({
-        aid: aid.value, analysis: props.analysis, order: order.value, pageOf: (id) => pages.value.get(id) ?? null,
-        objects: props.objects, ledger: props.ledger, cruxes: props.cruxes, sourceId: props.sourceId,
-      })
-    : null,
-)
+const map = computed(() => props.map)
 
 const filter = ref<Support | null>(null)
 const openId = ref<string | null>(null)
@@ -72,7 +55,7 @@ const state = computed(() => {
     const done = a.stages.filter((s) => s.status === 'done').length
     return `The map follows the analysis, at step ${Math.min(done + 1, a.stages.length)} of ${a.stages.length}.`
   }
-  if (error.value) return `Could not read the claims: ${error.value}`
+  if (props.mapError) return `Could not read the claims: ${props.mapError}`
   return map.value && !map.value.contributions.length && !map.value.claims.length ? 'The analysis found no claim it could rest on a quote.' : null
 })
 // Painted once there is something to say, so nothing below moves as it arrives.
@@ -119,11 +102,22 @@ function step(dir: 1 | -1): boolean {
   const next = list[at === -1 ? (dir > 0 ? 0 : list.length - 1) : at + dir]
   if (!next) return false
   show(next)
-  void nextTick(() => root.value?.querySelector(`[data-line="${CSS.escape(next.nodeId)}"]`)?.scrollIntoView({ block: 'nearest' }))
+  bring(next.nodeId)
   return true
 }
 
-defineExpose({ step })
+function bring(nodeId: string): void {
+  void nextTick(() => root.value?.querySelector(`[data-line="${CSS.escape(nodeId)}"]`)?.scrollIntoView({ block: 'nearest' }))
+}
+
+/** Opens one claim, from wherever it was named, with no grade hiding it. */
+function reveal(nodeId: string): void {
+  filter.value = null
+  openId.value = nodeId
+  bring(nodeId)
+}
+
+defineExpose({ step, reveal })
 </script>
 
 <template>
