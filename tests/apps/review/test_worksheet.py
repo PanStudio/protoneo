@@ -122,7 +122,17 @@ async def test_form_is_the_reviewers_until_export(
                 job_id = await _finished_job(ctx, client)
                 url = f"{PREFIX}/jobs/{job_id}/worksheet"
 
-                sheet = (await client.get(url)).json()
+                records: list[str] = []
+                read_record = ctx.runs.record
+
+                async def counted(run_id: str) -> Any:
+                    records.append(run_id)
+                    return await read_record(run_id)
+
+                with monkeypatch.context() as m:
+                    m.setattr(ctx.runs, "record", counted)
+                    sheet = (await client.get(url)).json()
+                assert len(records) == 1  # one record read serves the whole worksheet
                 fields = {f["field_id"]: f for f in sheet["fields"]}
                 # Scores are blank with the panel's median beside them, text is a draft.
                 merit = fields["overall_merit"]
