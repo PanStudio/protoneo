@@ -23,6 +23,20 @@ export function printed(text: string): Printed {
   return { text: lower, caps: true }
 }
 
+/**
+ * Words as set, without the gaps a parser leaves around punctuation where a run
+ * of italics or code ends: "campaign-level , not" reads "campaign-level, not",
+ * "( acks=1 )" reads "(acks=1)". Only for showing: a quote is matched as given.
+ * A comma between digits is left, as "28 , 558" may be a list or a thousand.
+ */
+export function readable(text: string): string {
+  return text
+    .replace(/(?<=\S) +([,;])(?=\s+\D|$)/g, '$1')
+    .replace(/(?<=\S) +([)\]])/g, '$1')
+    .replace(/([([]) +(?=\S)/g, '$1')
+    .replace(/(?<=\p{L}) +([.:!?])(?=\s|$)/gu, '$1')
+}
+
 /** The caption past the label at its head, as printed; null when it is only the label again. */
 export function captionBody(object: { label: string; caption?: string | null }): string | null {
   const raw = object.caption?.trim()
@@ -35,11 +49,11 @@ export function captionBody(object: { label: string; caption?: string | null }):
 /** The caption to show beside its label, out of capitals. */
 export function captionOf(object: { label: string; caption?: string | null }): Printed | null {
   const text = captionBody(object)
-  return text ? printed(text) : null
+  return text ? printed(readable(text)) : null
 }
 
 /** The label and its caption in one line, as printed, for a mark's name. */
 export const captioned = (object: { label: string; caption?: string | null }) => {
   const text = captionBody(object)
-  return text ? `${object.label}: ${text}` : object.label
+  return text ? `${object.label}: ${readable(text)}` : object.label
 }

@@ -7,6 +7,7 @@
 import { computed, nextTick, reactive, ref } from 'vue'
 import { localityOf } from '../../../kernel/reading/answer'
 import type { Span } from '../../../kernel/source/adapters'
+import { readable } from '../../../kernel/source/printed'
 import { useSourceStore } from '../../../kernel/stores/source'
 import { useSystemStore } from '../../../kernel/stores/system'
 import PButton from '../../../kernel/ui/PButton.vue'
@@ -156,8 +157,8 @@ defineExpose({ step })
             <li v-for="l in s.lines" :key="l.nodeId">
               <button type="button" class="line" :data-line="l.nodeId" :aria-current="current === l.nodeId ? 'true' : undefined" :title="`“${l.quote}”`" @click="open(l)">
                 <span class="text">
-                  <span class="head"><template v-for="(r, i) in numberRuns(l.head)" :key="i"><b v-if="r.number" class="n">{{ r.text }}</b><template v-else>{{ r.text }}</template></template><span v-if="l.versus" class="vs"> vs {{ l.versus }}</span></span>
-                  <span v-if="l.detail" class="detail">{{ l.detail }}</span>
+                  <span class="head"><template v-for="(r, i) in numberRuns(readable(l.head))" :key="i"><b v-if="r.number" class="n">{{ r.text }}</b><template v-else>{{ r.text }}</template></template><span v-if="l.versus" class="vs"> vs {{ l.versus }}</span></span>
+                  <span v-if="l.detail" class="detail">{{ readable(l.detail) }}</span>
                 </span>
                 <span v-if="l.page !== null" class="page">p. {{ l.page }}</span>
               </button>

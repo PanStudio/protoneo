@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import type { HeadingEntry, Span } from '../../../kernel/source/adapters'
 import type { PassageSelection } from '../../../kernel/source/layers'
 import { describedAs, descriptionText, sectionPaths } from '../../../kernel/source/navigator'
+import { readable } from '../../../kernel/source/printed'
 
 const props = defineProps<{
   passage: PassageSelection
@@ -19,7 +20,7 @@ const props = defineProps<{
 const first = computed(() => props.spans.find((s) => s.spanId === props.passage.spanIds[0]) ?? null)
 const described = computed(() => (props.passage.quote ? null : describedAs(first.value)))
 const words = computed(() =>
-  described.value ? descriptionText(first.value) : (props.passage.quote ?? first.value?.text ?? '').replace(/^#+\s+/, ''),
+  described.value ? descriptionText(first.value) : readable((props.passage.quote ?? first.value?.text ?? '').replace(/^#+\s+/, '')),
 )
 const page = computed(() => props.passage.page ?? first.value?.locator.page ?? null)
 const plain = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()

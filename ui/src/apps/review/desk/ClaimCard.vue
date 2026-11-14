@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 import EventRef from '../../../kernel/record/EventRef.vue'
 import SeatText from '../../../kernel/record/SeatText.vue'
 import type { Roster } from '../../../kernel/run/display'
+import { readable } from '../../../kernel/source/printed'
 import PButton from '../../../kernel/ui/PButton.vue'
 import { numberRuns } from './brief'
 import { SUPPORT, spoken, type MapClaim } from './claimsMap'
@@ -20,6 +21,8 @@ const SAID = 3
 const all = ref(false)
 const id = computed(() => `claim-${props.claim.nodeId}`)
 const human = (speaker: string) => props.who?.human?.(speaker) ?? false
+/** Words as set, cut where they carry a number. */
+const runs = (text: string) => numberRuns(readable(text))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 const panel = computed(() => {
@@ -38,7 +41,7 @@ const detail = computed(() => (props.claim.detail && props.claim.detail !== prop
     <button type="button" class="row" :data-line="claim.nodeId" :aria-expanded="open" :aria-controls="id" :aria-current="current ? 'true' : undefined" @click="emit('toggle')">
       <SupportGlyph class="mark" :support="claim.support" />
       <span class="text">
-        <span class="label"><template v-for="(r, i) in numberRuns(claim.label)" :key="i"><b v-if="r.number" class="n">{{ r.text }}</b><template v-else>{{ r.text }}</template></template></span>
+        <span class="label"><template v-for="(r, i) in runs(claim.label)" :key="i"><b v-if="r.number" class="n">{{ r.text }}</b><template v-else>{{ r.text }}</template></template></span>
         <span class="why"><span class="word">{{ SUPPORT[claim.support] }}.</span> {{ claim.why }}</span>
         <span v-if="panel || claim.cruxes.length" class="said">
           <template v-if="panel">Panel: {{ panel }}</template><span v-if="claim.cruxes.length" class="disputed"><span aria-hidden="true">◆</span> disputed</span>
@@ -50,7 +53,7 @@ const detail = computed(() => (props.claim.detail && props.claim.detail !== prop
     <div v-if="open" :id="id" class="body">
       <p v-if="detail" class="detail">{{ detail }}</p>
       <button v-if="claim.spanId && claim.quote" type="button" class="quote" @click="emit('span', claim.spanId, claim.quote)">
-        <span class="words">“{{ claim.quote }}”</span>
+        <span class="words">“{{ readable(claim.quote) }}”</span>
         <span v-if="!claim.held" class="lost">Not found in the paper as quoted.</span>
       </button>
       <p v-if="claim.shown.length" class="points">
@@ -64,7 +67,7 @@ const detail = computed(() => (props.claim.detail && props.claim.detail !== prop
           <li v-for="b in claim.backing" :key="b.nodeId">
             <button type="button" class="item" :disabled="!b.spanId" @click="b.spanId && emit('span', b.spanId, b.quote)">
               <span class="text">
-                <span><template v-for="(r, i) in numberRuns(b.label)" :key="i"><b v-if="r.number" class="n">{{ r.text }}</b><template v-else>{{ r.text }}</template></template></span>
+                <span><template v-for="(r, i) in runs(b.label)" :key="i"><b v-if="r.number" class="n">{{ r.text }}</b><template v-else>{{ r.text }}</template></template></span>
                 <span v-if="b.section || b.via || b.match" class="via">{{ [b.section, b.via && `through “${b.via}”`, b.match && `found by its ${b.match}, not linked`].filter(Boolean).join(' · ') }}</span>
                 <span v-if="!b.held" class="lost">Its quote is not in the paper, so it does not count.</span>
               </span>
@@ -77,7 +80,7 @@ const detail = computed(() => (props.claim.detail && props.claim.detail !== prop
         </ul>
         <p v-else class="quiet">{{ claim.claims ? 'Only claims, no result. They are on this map too.' : claim.echo ? 'No result was linked to it, but the paper states its number again:' : 'No result was linked to it. The paper may still argue it in prose.' }}</p>
         <button v-for="e in claim.echo ? [claim.echo] : []" :key="e.spanId" type="button" class="item echo" @click="emit('span', e.spanId, e.quote)">
-          <span class="text"><span class="src">“<template v-for="(r, i) in numberRuns(e.quote)" :key="i"><b v-if="r.number" class="n">{{ r.text }}</b><template v-else>{{ r.text }}</template></template>”</span><span class="via"><span v-if="e.page !== null" class="page">p. {{ e.page }}</span><span v-for="s in e.shown" :key="s.label" class="chip">{{ s.label }}</span>found by its {{ spoken(e.quantity) }}, not linked</span></span>
+          <span class="text"><span class="src">“<template v-for="(r, i) in runs(e.quote)" :key="i"><b v-if="r.number" class="n">{{ r.text }}</b><template v-else>{{ r.text }}</template></template>”</span><span class="via"><span v-if="e.page !== null" class="page">p. {{ e.page }}</span><span v-for="s in e.shown" :key="s.label" class="chip">{{ s.label }}</span>found by its {{ spoken(e.quantity) }}, not linked</span></span>
         </button>
         <p v-if="claim.missing.length" class="missing">
           <span class="flag" aria-hidden="true" />
@@ -90,7 +93,7 @@ const detail = computed(() => (props.claim.detail && props.claim.detail !== prop
         <ul class="list">
           <li v-for="l in claim.limits" :key="l.nodeId">
             <button type="button" class="item" :disabled="!l.spanId" @click="l.spanId && emit('span', l.spanId, l.quote)">
-              <span class="text">{{ l.label }}</span>
+              <span class="text">{{ readable(l.label) }}</span>
               <span v-if="l.page !== null" class="where"><span class="page">p. {{ l.page }}</span></span>
             </button>
           </li>
