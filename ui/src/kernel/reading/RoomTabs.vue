@@ -77,6 +77,7 @@ watch(model, async () => {
               :value="t.id"
               :class="['tab', { on: model === t.id }]"
               :aria-label="t.short ? t.label : undefined"
+              :title="g.tabs.length === 1 ? t.label : undefined"
               :aria-keyshortcuts="t.keyHint"
               @click="pick(t.id)"
             >
@@ -85,7 +86,7 @@ watch(model, async () => {
               <kbd v-if="t.keyHint" class="key" aria-hidden="true">{{ t.keyHint }}</kbd>
             </TabsTrigger>
           </template>
-          <TabsTrigger v-else :value="g.back.id" class="tab fold" :aria-label="`${g.label}: ${g.back.label}`" @click="pick(g.back.id)">
+          <TabsTrigger v-else :value="g.back.id" class="tab fold" :aria-label="`${g.label}: ${g.back.label}`" :title="g.label" @click="pick(g.back.id)">
             <span class="word">{{ g.label }}</span>
             <span v-if="g.waiting" class="count pn-num">{{ g.waiting }}</span>
           </TabsTrigger>
@@ -284,8 +285,29 @@ watch(model, async () => {
     display: none;
   }
 
+  .views {
+    padding-inline: var(--pn-space-1);
+  }
+
   .group {
-    gap: var(--pn-space-2);
+    gap: 6px;
+    padding-inline: 3px;
+  }
+
+  .group + .group {
+    padding-left: var(--pn-space-2);
+  }
+}
+
+/* Narrower still, a group you are not in keeps its sign and what waits in it; its name is still read out. */
+@container room-head (max-width: 399px) {
+  .group:not(:has(.tab.on)) .tab:has(.count) .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 </style>

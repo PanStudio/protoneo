@@ -78,6 +78,19 @@ describe('reader store', () => {
     await store.ask('What is W?', null)
     expect(store.current?.exchanges.map((e) => e.status)).toEqual(['interrupted'])
   })
+
+  it('keeps a topic conversation apart from the reader’s own, and finds it again by its title', async () => {
+    const convo = (id: string, title: string, at: string) => ({ conversation_id: id, source_id: 'src', run_id: null, title, exchange_count: 1, created_at: at, updated_at: at })
+    const items = [convo('mine', 'What is W?', '1'), convo('brief', '§ problem', '2')]
+    const get = (path: string) =>
+      path === '/api/v1/reader' ? { role: 'reader', available: true } : path.endsWith('/conversations') ? { items, next_cursor: null } : { ...convo(path, '', '0'), exchanges: [] }
+    const { app } = setup([], get)
+    const yours = app.runWithContext(() => useReaderStore('src'))
+    const topic = app.runWithContext(() => useReaderStore('src', null, 'problem'))
+    await Promise.all([yours.load(), topic.load()])
+    expect(yours.conversations.map((c) => c.conversation_id)).toEqual(['mine'])
+    expect(topic.conversations.map((c) => c.conversation_id)).toEqual(['brief'])
+  })
 })
 
 describe('notes store', () => {
