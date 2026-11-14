@@ -18,12 +18,12 @@ Normalization absorbs what parsed documents and model quotes disagree on:
 ligatures and non-breaking spaces (NFKC), soft hyphens, Markdown emphasis
 markers, curly quotes, dash variants, hyphenated line breaks and case. An
 ellipsis in a quote marks a gap: every fragment must verify against the same
-text. A quote that fails is tried again with PDF extraction's layout undone
-on both sides: a spaced number separator or minus sign closes up ("10 . 75"
-reads 10.75), and a subscript underscore reads as a space ("T_comp" reads
-"T comp"). The quote alone may also close up a range of two decimals, as a parse
-that lost its dash prints it ("2.4-4.7" reads 2.44.7); a span that kept its dash
-holds the quote to the same two numbers.
+text, each after the one before it. A quote that fails is tried again with PDF
+extraction's layout undone on both sides: a spaced number separator or minus
+sign closes up ("10 . 75" reads 10.75), and a subscript underscore reads as a
+space ("T_comp" reads "T comp"). The quote alone may also close up a range of
+two decimals, as a parse that lost its dash prints it ("2.4-4.7" reads 2.44.7);
+a span that kept its dash holds the quote to the same two numbers.
 """
 
 from __future__ import annotations
@@ -139,8 +139,9 @@ def tokens(normalized: str) -> list[str]:
     return _TOKEN_RE.findall(normalized)
 
 
-def _exact(fragment: str, text: str) -> bool:
-    """Substring match that cannot start or end inside a word or number.
+def _exact_end(fragment: str, text: str, after: int) -> int | None:
+    """Where the first exact match of ``fragment`` at token ``after`` or later ends, as a
+    token index, or None. The match cannot start or end inside a word or number.
 
     As in ``tokens``, 41.2 and 41,000 are single numbers, so "41" does not match
     inside either, and a minus sign is the number's own, so "12.5" does not match
@@ -151,7 +152,12 @@ def _exact(fragment: str, text: str) -> bool:
         pattern = rf"(?<![^\W_])(?<![^\W_][.,])(?<!{_SIGN})" + pattern
     if fragment[-1:].isalnum():
         pattern = pattern + r"(?![^\W_]|[.,][^\W_])"
-    return re.search(pattern, text) is not None
+    found, pos = re.compile(pattern), 0
+    while (m := found.search(text, pos)) is not None:
+        if len(_alignment_tokens(text[: m.start()])) >= after:
+            return len(_alignment_tokens(text[: m.end()]))
+        pos = m.start() + 1
+    return None
 
 
 def _alignment_tokens(normalized: str) -> list[str]:
@@ -220,11 +226,12 @@ def _critical_tokens_agree(quote: list[str], region: list[str]) -> bool:
     return not any(have[t] > want[t] for t in have if t in NEGATIONS)
 
 
-def _ordered_match(quote: list[str], text: list[str]) -> bool:
-    """Whether enough quote tokens align in order with one bounded window of ``text``."""
+def _ordered_match(quote: list[str], text: list[str]) -> int | None:
+    """Where enough quote tokens align in order with one bounded window of ``text``: the
+    index just past the last aligned token of the earliest such window, or None."""
     need_hits = math.ceil(WINDOW_OVERLAP * len(quote))
     size = min(len(text), 2 * len(quote) - need_hits + 2)
-    for start in _candidate_starts(quote, text, size, need_hits):
+    for start in sorted(_candidate_starts(quote, text, size, need_hits)):
         window = text[start : start + size]
         pairs = _lcs_pairs(quote, window)
         if len(pairs) < need_hits:
@@ -234,17 +241,21 @@ def _ordered_match(quote: list[str], text: list[str]) -> bool:
         first = max(0, start + pairs[0][1] - pairs[0][0])
         last = start + pairs[-1][1] + len(quote) - pairs[-1][0]
         if _critical_tokens_agree(quote, text[first:last]):
-            return True
-    return False
+            return start + pairs[-1][1] + 1
+    return None
 
 
-def _fragment_matches(fragment: str, text: str, text_tokens: list[str]) -> bool:
+def _fragment_end(fragment: str, text: str, text_tokens: list[str], after: int) -> int | None:
+    """Where ``fragment`` matches ``text`` at token ``after`` or later: the token index
+    just past the match, or None."""
     quote_tokens = tokens(fragment)
-    if len(quote_tokens) < MIN_WINDOW_TOKENS:
-        return bool(quote_tokens) and _exact(fragment, text)
-    if _exact(fragment, text):
-        return True
-    return _ordered_match(_alignment_tokens(fragment), text_tokens)
+    if not quote_tokens:
+        return None
+    end = _exact_end(fragment, text, after)
+    if end is not None or len(quote_tokens) < MIN_WINDOW_TOKENS:
+        return end
+    found = _ordered_match(_alignment_tokens(fragment), text_tokens[after:])
+    return None if found is None else after + found
 
 
 def _fragments(quote: str) -> list[str]:
@@ -264,11 +275,16 @@ def _layout_form(text: str, *, ranges: bool = False) -> str:
 
 
 def _matches(quote: str, candidates: list[str]) -> bool:
+    """Whether every fragment of ``quote`` matches one candidate, each after the last."""
     fragments = _fragments(quote)
-    for candidate in candidates:
+    for candidate in candidates if fragments else []:
         text = normalize(candidate)
         text_tokens = _alignment_tokens(text)
-        if fragments and all(_fragment_matches(f, text, text_tokens) for f in fragments):
+        at: int | None = 0
+        for fragment in fragments:
+            if (at := _fragment_end(fragment, text, text_tokens, at)) is None:
+                break
+        if at is not None:
             return True
     return False
 

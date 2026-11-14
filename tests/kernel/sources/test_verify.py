@@ -230,6 +230,23 @@ def test_ranges_exponents_and_spaced_minus_signs_still_verify(quote: str, text: 
     assert verify_quote(quote, _span(0, text)) == "verified"
 
 
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        ("BFQ is slow ... Kyber reduces tail latency", "verified"),
+        ("BFQ … every workload", "verified"),
+        ("reduces tail latency for every workload ... BFQ", "unverified"),
+        ("Kyber reduces tail latency ... BFQ is slow under merges", "unverified"),
+        ("slow under merges ... slow under merges", "unverified"),
+    ],
+)
+def test_an_ellipsis_keeps_the_fragments_in_the_order_the_source_has_them(
+    quote: str, expected: str
+) -> None:
+    span = _span(0, "BFQ is slow under merges. Kyber reduces tail latency for every workload.")
+    assert verify_quote(quote, span) == expected
+
+
 def test_running_text_reads_on_past_a_figure_set_into_it() -> None:
     texts = [
         ("paragraph", "Agents debate in three roles, a proposer advancing a position, a reviewer"),
