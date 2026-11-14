@@ -8,8 +8,6 @@ so a row shows the same numbers from one request instead of three per job.
 
 from __future__ import annotations
 
-import json
-
 from pydantic import BaseModel
 
 from apps.review.jobs import JobStore
@@ -161,23 +159,16 @@ def _standing(
 async def _forms(
     ctx: KernelContext, specs: dict[str, RunSpec]
 ) -> tuple[dict[str, ReviewForm | None], dict[str, str]]:
-    """The review form per run, reading each distinct program once, and why, per run,
-    a program could not be read: one bad program leaves the other runs their forms."""
-    by_key: dict[str, ReviewForm | None | ProtoNeoError] = {}
+    """The review form per run (the context's program cache validates each distinct
+    program once), and why, per run, a program could not be read: one bad program
+    leaves the other runs their forms."""
     forms: dict[str, ReviewForm | None] = {}
     failed: dict[str, str] = {}
     for run_id, spec in specs.items():
-        key = json.dumps(spec.meta.get("program") or spec.meta.get("program_id"), sort_keys=True)
-        if key not in by_key:
-            try:
-                by_key[key] = (await program_for_run(ctx, spec)).review_form
-            except ProtoNeoError as cause:
-                by_key[key] = cause
-        found = by_key[key]
-        if isinstance(found, ProtoNeoError):
-            failed[run_id] = str(found)
-        else:
-            forms[run_id] = found
+        try:
+            forms[run_id] = (await program_for_run(ctx, spec)).review_form
+        except ProtoNeoError as cause:
+            failed[run_id] = str(cause)
     return forms, failed
 
 

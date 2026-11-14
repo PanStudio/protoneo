@@ -46,6 +46,7 @@ from protoneo.sdk import (
 __all__ = [
     "APP",
     "ReviewResult",
+    "RunPrograms",
     "build_spec",
     "finish_run",
     "output_dir",
@@ -159,7 +160,30 @@ async def program_for_run(ctx: KernelContext, spec: RunSpec) -> Program:
     snapshot = spec.meta.get("program")
     if isinstance(snapshot, dict):
         return program_cache(ctx).snapshot(snapshot, origin=f"program snapshot of {spec.title!r}")
-    return await ProgramStore(ctx).get(str(spec.meta.get("program_id", "adaptive_venue")))
+    return await ProgramStore(ctx).get(_stored_program_id(spec))
+
+
+class RunPrograms:
+    """``program_for_run`` across the runs of one read. Snapshots resolve through the
+    context's ProgramCache, one instance per distinct program, so a caller may key
+    per-program work on identity. A run without a snapshot reads its stored program
+    once per program id."""
+
+    def __init__(self, ctx: KernelContext) -> None:
+        self._ctx = ctx
+        self._stored: dict[str, Program] = {}
+
+    async def of(self, spec: RunSpec) -> Program:
+        if isinstance(spec.meta.get("program"), dict):
+            return await program_for_run(self._ctx, spec)
+        program_id = _stored_program_id(spec)
+        if program_id not in self._stored:
+            self._stored[program_id] = await program_for_run(self._ctx, spec)
+        return self._stored[program_id]
+
+
+def _stored_program_id(spec: RunSpec) -> str:
+    return str(spec.meta.get("program_id", "adaptive_venue"))
 
 
 async def review_file(
