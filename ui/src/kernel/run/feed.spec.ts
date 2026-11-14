@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { toTurnRow } from './adapters'
-import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, settled, timeline, type FeedEvent } from './feed'
+import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, settled, timeline, type FeedEvent, type TimelineStep } from './feed'
+import { phaseNowOf, phasesAhead } from './speaking'
 
 describe('normalizeFrame', () => {
   it('reads the server envelope, flat events and token frames', () => {
@@ -113,5 +114,18 @@ describe('settled', () => {
     ])
     expect(steps.map((s) => s.status)).toEqual(['completed', 'interrupted'])
     expect(steps[1]!.turns.map((t) => t.status)).toEqual(['accepted', 'interrupted'])
+  })
+})
+
+describe('phaseNowOf', () => {
+  const step = (i: number, phase: string, status: string): TimelineStep => ({ stepIndex: i, protocolPath: `sequence/${i}:${phase}`, asOfSeq: null, turnIds: [], status, turns: [] })
+  const phases = ['independent', 'human_gate', 'moderated_debate', 'synthesize']
+
+  it('counts the running step against the whole route and names the work, not the phase id', () => {
+    const first = [step(0, 'independent', 'running')]
+    expect(phaseNowOf(first, phasesAhead(first, phases).length)).toEqual({ index: 1, total: 4, name: 'independent assessments' })
+    const third = [step(0, 'independent', 'completed'), step(1, 'human_gate', 'completed'), step(2, 'moderated_debate', 'running')]
+    expect(phaseNowOf(third, phasesAhead(third, phases).length)).toEqual({ index: 3, total: 4, name: 'moderated debate' })
+    expect(phaseNowOf([step(0, 'independent', 'completed')], 3)).toBeNull()
   })
 })

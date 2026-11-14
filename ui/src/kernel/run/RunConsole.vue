@@ -21,7 +21,7 @@ import Timeline from './Timeline.vue'
 import { provideRecord } from '../record/context'
 import PEmpty from '../ui/PEmpty.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
-import { phaseName, phaseRanges, phasesAhead, speakingNow } from './speaking'
+import { phaseNowOf, phaseRanges, phasesAhead, speakingNow } from './speaking'
 import SpeakingNow from './SpeakingNow.vue'
 import StepRail from './StepRail.vue'
 import TurnDetailPanel from './TurnDetailPanel.vue'
@@ -76,12 +76,7 @@ const maxLedgerSeq = computed(() => s.value.ledger[s.value.ledger.length - 1]?.s
 const highlight = ref<string | null>(null)
 const now = computed(() => speakingNow(s.value.steps, s.value.ledger))
 const phases = computed(() => phaseRanges(s.value.steps, eventsByTurn.value, maxLedgerSeq.value))
-const phaseNow = computed(() => {
-  const step = [...s.value.steps].reverse().find((x) => x.status === 'running') ?? null
-  if (!step) return null
-  const i = s.value.steps.indexOf(step)
-  return { index: i + 1, total: s.value.steps.length, name: phases.value[i]?.label || phaseName(step) }
-})
+const phaseNow = computed(() => phaseNowOf(s.value.steps, ahead.value.length))
 provideRecord({
   event: (id) => eventsById.value[id] ?? null,
   get roster() {
