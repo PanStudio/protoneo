@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eventText, groupViolations, modelWhere, runWords, streamProse, turnFailure } from './display'
+import { eventText, groupViolations, modelWhere, runWords, streamProse, turnFailure, turnTitle, turnVerb } from './display'
 
 describe('runWords', () => {
   it('keeps a raw exception out of the headline', () => {
@@ -87,5 +87,20 @@ describe('eventText', () => {
   it('leaves what a seat said, and unknown notes, as written', () => {
     expect(eventText({ speaker: 'reader_1', kind: 'decision', text: 'median of 2 current stances' })).toBe('median of 2 current stances')
     expect(eventText({ speaker: 'system', kind: 'decision', text: 'something new' })).toBe('something new')
+  })
+})
+
+describe('turnVerb and turnTitle', () => {
+  it('name the judge, cross-examination and clerk turns in words', () => {
+    expect(turnVerb('adjudicate')).toBe('adjudicates')
+    expect(turnVerb('cross_examine')).toBe('cross-examines')
+    expect(turnVerb('clerk')).toBe('files an answer')
+    expect(turnTitle('adjudicate')).toBe('Ruling')
+    expect(turnTitle('cross_examine', 2)).toBe('Cross-examination, round 2')
+  })
+
+  it('fall back to the kind itself for one they do not know', () => {
+    expect(turnVerb('red_team')).toBe('red team')
+    expect(turnTitle('red_team')).toBe('Red team')
   })
 })

@@ -4,7 +4,7 @@
 // waiting on you breathes. Under each step, one line per turn (series dots
 // only, never series-colored text). Clicking a turn opens its detail.
 import type { LedgerEntry } from './adapters'
-import type { Roster } from './display'
+import { turnVerb, type Roster } from './display'
 import type { TimelineStep } from './feed'
 import QuoteMeter from './QuoteMeter.vue'
 import { phaseName } from './speaking'
@@ -71,16 +71,6 @@ function stepFacts(step: TimelineStep): string {
   const n = step.turns.length
   return n ? `${n} ${n === 1 ? 'turn' : 'turns'}` : ''
 }
-
-const TURN_KINDS: Record<string, string> = {
-  assess: 'assesses',
-  respond: 'responds',
-  synthesize: 'synthesizes',
-  vote: 'votes',
-  moderate: 'moderates',
-  write: 'writes',
-  interview: 'answers a question',
-}
 </script>
 
 <template>
@@ -113,7 +103,7 @@ const TURN_KINDS: Record<string, string> = {
                 <span class="dot" :style="{ background: roster.color(t.participantId) }" aria-hidden="true" />
                 <span class="said">
                   <span class="who">{{ roster.short(t.participantId) }}</span>
-                  <span class="kind">{{ TURN_KINDS[t.kind] ?? t.kind }}<template v-if="count > 1"> ×{{ count }}</template></span>
+                  <span class="kind">{{ turnVerb(t.kind) }}<template v-if="count > 1"> ×{{ count }}</template></span>
                 </span>
                 <span v-if="t.status === 'running'" class="sig live">speaking</span>
                 <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="sig fail">{{
@@ -145,6 +135,7 @@ const TURN_KINDS: Record<string, string> = {
   display: flex;
   flex-direction: column;
   gap: var(--pn-space-2);
+  container: rail / inline-size;
 }
 
 .empty {
@@ -324,7 +315,7 @@ const TURN_KINDS: Record<string, string> = {
   border-radius: 50%;
 }
 
-/* A narrow rail puts the kind under the name rather than cutting either. */
+/* A wide rail keeps the kind beside the name, wrapping only an outsize one under it. */
 .said {
   flex: 1;
   min-width: 0;
@@ -333,6 +324,14 @@ const TURN_KINDS: Record<string, string> = {
   column-gap: 7px;
   padding-block: 2px;
   line-height: 1.3;
+}
+
+/* A side rail too narrow for "Experimental assesses" stacks every turn the way a
+   step stacks its name over its state, so one wrapped row doesn't leave the rest ragged. */
+@container rail (max-width: 300px) {
+  .said {
+    flex-direction: column;
+  }
 }
 
 .who {
