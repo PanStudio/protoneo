@@ -5,14 +5,15 @@
 // baseline. A row under the pointer or focus glances at the paper's state in
 // the line under its title, in place, so nothing moves.
 import { useRouter } from 'vue-router'
+import PIcon from '../../../kernel/ui/PIcon.vue'
 import PScoreStrip from '../../../kernel/ui/PScoreStrip.vue'
 import PVirtualList from '../../../kernel/ui/PVirtualList.vue'
 import type { QueueItem } from './format'
-import { cruxTally, ownership, paperGlance, scoreSummary, stageSummary, stoppedWords, type PaperDetails, type PaperRow } from './papers'
+import { cruxTally, ownership, paperGlance, scoreSummary, signatureWords, stageSummary, stoppedWords, type PaperDetails, type PaperRow } from './papers'
 import QueueAction from './QueueAction.vue'
 import StageMeter from './StageMeter.vue'
 
-defineProps<{
+const props = defineProps<{
   items: PaperRow[]; details: Record<string, PaperDetails>; errors: Record<string, string>; acting?: string | null
   /** Program names by id; rows from several programs share one ledger. */
   names?: ReadonlyMap<string, string>
@@ -23,6 +24,7 @@ const LIVE = ['panel', 'debate', 'drafting', 'preparing']
 const pct = (yours: number, total: number) => `${total ? Math.round((yours / total) * 100) : 0}%`
 const folio = (index: number) => String(index + 1).padStart(2, '0')
 const router = useRouter()
+const signature = (item: PaperRow) => signatureWords(props.details[item.job_id ?? '']?.worksheet ?? null)
 const href = (item: PaperRow) => (item.job_id ? `/review/jobs/${item.job_id}` : `/review/submissions/${item.submission_id}`)
 // The whole row opens the paper; its own links and buttons keep their jobs.
 function open(event: MouseEvent, item: PaperRow): void {
@@ -89,6 +91,7 @@ function open(event: MouseEvent, item: PaperRow): void {
           <div v-if="item.job_id && details[item.job_id]?.worksheet" class="own">
             <span class="own-words"><b class="pn-num">{{ ownership(details[item.job_id]!.worksheet!).yours }}</b> of {{ ownership(details[item.job_id]!.worksheet!).total }} yours</span>
             <span class="own-bar" aria-hidden="true"><span :style="{ width: pct(ownership(details[item.job_id]!.worksheet!).yours, ownership(details[item.job_id]!.worksheet!).total) }" /></span>
+            <span v-if="signature(item)" :class="['sig', { stale: !signature(item)!.current }]"><PIcon :name="signature(item)!.current ? 'check' : 'edit'" :size="12" />{{ signature(item)!.text }}</span>
           </div>
           <span v-else class="pn-faint none">{{ item.job_id && details[item.job_id] ? 'No venue form' : 'Not available yet' }}</span>
         </td>
@@ -165,6 +168,9 @@ function open(event: MouseEvent, item: PaperRow): void {
 .own-words b { font-weight: 550; color: var(--pn-text); }
 .own-bar { display: block; height: 4px; border-radius: 1px; background: var(--pn-hatch); background-size: 7.07px 7.07px; overflow: hidden; }
 .own-bar span { display: block; height: 100%; background: var(--pn-own-you); }
+/* Signed, the row says so in ink; changed since, in the signal that asks you back. */
+.sig { display: inline-flex; align-items: center; gap: 5px; margin-top: -2px; font-size: var(--pn-text-xs); font-weight: 550; color: var(--pn-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sig.stale { color: var(--pn-signal); }
 
 .act { text-align: right; white-space: nowrap; }
 .queue :deep(.papers td.act) { vertical-align: middle; }

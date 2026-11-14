@@ -83,6 +83,15 @@ export function withPaperDetails(item: PaperRow, details?: PaperDetails): PaperR
   return { ...item, runStatus: details.run.status, needs_you: item.needs_you || details.run.status === 'paused' }
 }
 
+/** Your signature on a review, in the words its bar uses: when you signed, or that it changed since. */
+export function signatureWords(sheet: Worksheet | null, now: Date = new Date()): { text: string; current: boolean } | null {
+  const approval = sheet?.approval
+  if (!approval) return null
+  if (!approval.current) return { text: 'Changed since you signed', current: false }
+  const when = formatWhen(approval.at, now).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())
+  return { text: when ? `Signed ${when}` : 'Signed', current: true }
+}
+
 /** The panel's open cruxes, less the ones you have ruled on, counted as the review does. */
 export function cruxTally(details: PaperDetails): { open: number; ruled: number } {
   const sheet = details.worksheet
