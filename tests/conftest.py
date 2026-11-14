@@ -24,6 +24,18 @@ def offline_llm() -> ScriptedLLM:
     return ScriptedLLM([Rule(error=LiveCallInReplay("replay reached the inner gateway"))])
 
 
+@pytest.fixture(autouse=True)
+def _no_operator_lineup(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unit tests never read the operator's lineup.
+
+    litellm loads the working directory's .env on import, so in a checkout with
+    one PROTONEO_LINEUP would point every kernel a test builds at a real lineup
+    file the test's home does not have.
+    """
+    if request.node.get_closest_marker("live") is None:
+        monkeypatch.delenv("PROTONEO_LINEUP", raising=False)
+
+
 @pytest.fixture
 def scripted_llm() -> ScriptedLLM:
     """An empty ScriptedLLM. Add rules with ``scripted_llm.add(Rule(...))``."""
