@@ -96,7 +96,8 @@ function onVisible(): void {
   poll()
 }
 onMounted(() => {
-  load(true)
+  // Boot has already asked; this joins that read, or finds it fresh.
+  load()
   poll()
   document.addEventListener('visibilitychange', onVisible)
 })

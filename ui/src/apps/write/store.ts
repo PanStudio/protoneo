@@ -18,6 +18,8 @@ export type DiffView = components['schemas']['DiffView']
 export type ReviewJob = components['schemas']['JobView']
 
 const TERMINAL = new Set(['completed', 'failed', 'cancelled'])
+/** How long one summaries read answers every asker; the drive bar's nudge waits past it. */
+const SHARED_MS = 1500
 
 function failure(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
@@ -49,6 +51,10 @@ export const useWriteStore = defineStore('app-write', () => {
   const following = ref(false)
   const error = ref<string | null>(null)
   let streamAbort: AbortController | null = null
+  // The drive bar, Home and the list ask for the summaries within a beat of each
+  // other; they share one read for a moment. A write here, or news of a turn's
+  // state, drops it.
+  let shared: { at: number; read: Promise<WriteSessionSummary[]> } | null = null
 
   async function run<T>(task: () => Promise<T>): Promise<T> {
     busy.value = true
@@ -59,20 +65,27 @@ export const useWriteStore = defineStore('app-write', () => {
       error.value = failure(cause)
       throw cause
     } finally {
+      shared = null
       busy.value = false
     }
   }
 
   /** The session summaries alone, for counts kept elsewhere: the list, its loading and its error stay untouched. */
   function summaries(): Promise<WriteSessionSummary[]> {
-    return api.get('/api/v1/apps/write/sessions/summary')
+    if (shared && Date.now() - shared.at < SHARED_MS) return shared.read
+    const mine = { at: Date.now(), read: api.get('/api/v1/apps/write/sessions/summary') }
+    shared = mine
+    mine.read.catch(() => {
+      if (shared === mine) shared = null
+    })
+    return mine.read
   }
 
   async function loadSessions(): Promise<void> {
     loading.value = true
     error.value = null
     try {
-      sessions.value = await api.get('/api/v1/apps/write/sessions/summary')
+      sessions.value = await summaries()
     } catch (cause) {
       error.value = failure(cause)
     } finally {
@@ -180,6 +193,7 @@ export const useWriteStore = defineStore('app-write', () => {
 
   async function loadTurn(turnId: string): Promise<WriteTurn> {
     const loaded = await api.get('/api/v1/apps/write/turns/{turn_id}', { path: { turn_id: turnId } })
+    shared = null
     turn.value = loaded
     turns.value = [loaded, ...turns.value.filter((item) => item.turn_id !== turnId)]
     return loaded
@@ -237,6 +251,7 @@ export const useWriteStore = defineStore('app-write', () => {
             cursor = item.event_id
             events.value = [...events.value, item].slice(-500)
             if (item.body.type === 'write_status' && typeof item.body.status === 'string') {
+              shared = null
               turn.value = turn.value ? { ...turn.value, status: item.body.status as WriteTurn['status'] } : null
             }
           }
@@ -267,6 +282,7 @@ export const useWriteStore = defineStore('app-write', () => {
     } catch (cause) {
       verdictError.value = { ...verdictError.value, [turnId]: failure(cause) }
     } finally {
+      shared = null
       deciding.value = null
     }
   }

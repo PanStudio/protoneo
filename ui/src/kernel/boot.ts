@@ -29,5 +29,8 @@ export function mountKernel(selector: string, apps: AppRegistry): void {
   // The served apps are the root of the nav, Home and the drive bar; their
   // read starts now, beside the first route's code, not after it.
   void app.runWithContext(() => useAppsStore().load())
+  // Every page shows what waits on you; its reads start once the apps are
+  // known, while the first route's code still loads.
+  void app.runWithContext(() => useWaitingStore().load())
   app.mount(selector)
 }
