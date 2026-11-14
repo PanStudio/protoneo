@@ -21,7 +21,12 @@ from protoneo.core.structure import (
     ObjectStatus,
     SourceStructure,
 )
-from protoneo.sources.segment import EQUATION_PLACEHOLDER, FIGURE_DESCRIBED, heading_title
+from protoneo.sources.segment import (
+    EQUATION_PLACEHOLDER,
+    FIGURE_DESCRIBED,
+    heading_title,
+    roman_value,
+)
 from protoneo.sources.structure_refs import build_references, in_references
 
 __all__ = ["build_structure"]
@@ -323,7 +328,6 @@ _ROMAN_HEAD = re.compile(r"^([IVXLC]+)\.\s")
 _LETTER_HEAD = re.compile(r"^[A-Z]\.\s")
 _PAREN_HEAD = re.compile(r"^\d+\)\s")
 _DOTTED_HEAD = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+\S")
-_ROMAN_VALUE = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
 _SUBFIGURE = re.compile(r"^\([a-z]\)\s")
 # A sentence's broken-off end ("environment."), a run-in label ("Output:"), a float
 # that is not a figure or a table ("Algorithm 1 ...") or an item of a labelled list
@@ -380,11 +384,6 @@ def _not_headings(spans: Sequence[Span]) -> set[str]:
     }
 
 
-def _roman(numeral: str) -> int:
-    values = [_ROMAN_VALUE[c] for c in numeral]
-    return sum(-v if v < nxt else v for v, nxt in zip(values, [*values[1:], 0], strict=True))
-
-
 def _depths(headings: Sequence[Span]) -> list[int]:
     """Outline depth per heading.
 
@@ -406,8 +405,8 @@ def _depths(headings: Sequence[Span]) -> list[int]:
         parsed = max(1, len(span.locator.section_path))
         roman = _ROMAN_HEAD.match(title)
         dotted = _DOTTED_HEAD.match(title)
-        if roman and (len(roman.group(1)) > 1 or _roman(roman.group(1)) == top + 1):
-            top, depth = _roman(roman.group(1)), 1
+        if roman and (len(roman.group(1)) > 1 or roman_value(roman.group(1)) == top + 1):
+            top, depth = roman_value(roman.group(1)), 1
         elif _LETTER_HEAD.match(title):
             depth = 2
         elif _PAREN_HEAD.match(title):

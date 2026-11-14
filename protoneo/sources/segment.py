@@ -72,6 +72,8 @@ _TABLE_RE = re.compile(r"^\s*\|")
 _CAPTION_RE = re.compile(r"^(?:Table|Tab\.|Figure|Fig\.|Listing|Algorithm)\s+[\dIVXLC]+[.:]", re.I)
 _NUMBERED_RE = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+\S")
 _LETTERED_RE = re.compile(r"^[A-Z]\.\s+\S")
+_ROMAN_RE = re.compile(r"^([IVXLC]+)\.\s+\S")
+_ROMAN_VALUE = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,11 @@ def span_id(source_id: str, seq: int) -> str:
     return f"{source_id}:{seq:05d}"
 
 
+def roman_value(numeral: str) -> int:
+    values = [_ROMAN_VALUE[c] for c in numeral]
+    return sum(-v if v < nxt else v for v, nxt in zip(values, [*values[1:], 0], strict=True))
+
+
 def heading_title(text: str) -> str:
     """A heading span's text without its ``#`` markers."""
     match = _HEADING_RE.match(text.strip())
@@ -100,6 +107,8 @@ class _Sections:
 
     def __init__(self) -> None:
         self.stack: list[tuple[int, str]] = []
+        self.roman = 0
+        """The number of the last section numbered in roman."""
 
     def enter(self, depth: int, title: str) -> list[str]:
         while self.stack and self.stack[-1][0] >= depth:
@@ -115,7 +124,9 @@ class _Sections:
         if not self.stack:
             return 1
         depth, title = self.stack[-1]
-        return depth if _LETTERED_RE.match(title) else min(6, depth + 1)
+        roman = _ROMAN_RE.match(title)
+        section = roman is not None and roman_value(roman.group(1)) == self.roman
+        return depth if _LETTERED_RE.match(title) and not section else min(6, depth + 1)
 
 
 # Markdown
@@ -229,6 +240,25 @@ _DOCLING_KINDS = {
 }
 
 
+def _is_section_numeral(text: str, sections: _Sections) -> bool:
+    """Whether a heading's number is the next roman section's: ``IV.``, or ``V.`` after it.
+
+    A single letter that is also a numeral is a lettered subsection unless it is the
+    next section's number and not the letter after the last subsection's (``I.`` after ``H.``).
+    """
+    roman = _ROMAN_RE.match(text)
+    if not roman:
+        return False
+    numeral = roman.group(1)
+    if len(numeral) == 1:
+        last = sections.stack[-1][1] if sections.stack else ""
+        follows = _LETTERED_RE.match(last) is not None and ord(last[0]) + 1 == ord(numeral)
+        if follows or roman_value(numeral) != sections.roman + 1:
+            return False
+    sections.roman = roman_value(numeral)
+    return True
+
+
 def _heading_depth(text: str, level: int | None, label: str, sections: _Sections) -> int:
     """Docling reports most headers at level 1, so section numbering decides depth."""
     if label == "title":
@@ -236,6 +266,8 @@ def _heading_depth(text: str, level: int | None, label: str, sections: _Sections
     numbered = _NUMBERED_RE.match(text)
     if numbered:
         return min(6, numbered.group(1).count(".") + 1)
+    if _is_section_numeral(text, sections):
+        return 1
     if _LETTERED_RE.match(text):
         return sections.lettered_depth()
     return max(1, min(6, level or 1))
@@ -299,18 +331,75 @@ def _wants_crop(kind: str, text: str) -> bool:
     return kind in ("figure", "table") or (kind == "equation" and text == EQUATION_PLACEHOLDER)
 
 
+@dataclass(frozen=True, eq=False)
+class _Placed:
+    item: Any
+    label: str
+    kind: str
+    text: str
+    page: int | None
+    bbox: tuple[float, float, float, float] | None
+    side: str | None
+    """``left`` or ``right`` for a box within one column of its page, else None."""
+
+
+def _side(bbox: tuple[float, float, float, float] | None, width: float | None) -> str | None:
+    if bbox is None or not width:
+        return None
+    mid = width / 2
+    if bbox[2] <= mid:
+        return "left"
+    return "right" if bbox[0] >= mid else None
+
+
+def _page_width(doc: Any, page: int | None) -> float | None:
+    pages = getattr(doc, "pages", None)
+    size = getattr(pages.get(page), "size", None) if page is not None and pages else None
+    return float(size.width) if size is not None else None
+
+
+def _in_column_order(placed: list[_Placed]) -> list[_Placed]:
+    """Each heading back above what its own column reads under it.
+
+    Docling can set a narrow heading centred in a column after the text below it
+    (IEEE's ``V. RESULTS`` after its ``A.``, ``B.`` and ``C.``), which then fall
+    under the section before. Within one column a page reads down, so a heading
+    goes back before the run just ahead of it that sits below it in its column.
+    """
+    out = list(placed)
+    for heading in placed:
+        if heading.kind != "heading" or heading.side is None or heading.bbox is None:
+            continue
+        bottom = heading.bbox[3]
+        at = to = out.index(heading)
+        while to > 0:
+            prev = out[to - 1]
+            same = prev.page == heading.page and prev.side == heading.side
+            if not same or prev.bbox is None or prev.bbox[1] < bottom:
+                break
+            to -= 1
+        if to < at:
+            out.insert(to, out.pop(at))
+    return out
+
+
 def segment_docling(doc: Any) -> list[Segment]:
     """Segments from a DoclingDocument's body items in reading order."""
-    sections = _Sections()
-    out: list[Segment] = []
+    placed: list[_Placed] = []
     for item, _level in doc.iterate_items():
         label = str(getattr(getattr(item, "label", None), "value", getattr(item, "label", "")))
         kind = _DOCLING_KINDS.get(label, "paragraph")
         text = _docling_text(item, doc, kind)
         if not text:
             continue
-        crop = _crop_png(item, doc) if _wants_crop(kind, text) else None
         page, bbox = _provenance(item, doc)
+        side = _side(bbox, _page_width(doc, page))
+        placed.append(_Placed(item, label, kind, text, page, bbox, side))
+    sections = _Sections()
+    out: list[Segment] = []
+    for p in _in_column_order(placed):
+        item, label, kind, text, page, bbox = p.item, p.label, p.kind, p.text, p.page, p.bbox
+        crop = _crop_png(item, doc) if _wants_crop(kind, text) else None
         if kind == "heading":
             depth = _heading_depth(text, getattr(item, "level", None), label, sections)
             path = sections.enter(depth, text)
