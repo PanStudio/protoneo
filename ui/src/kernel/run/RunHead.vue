@@ -13,7 +13,7 @@ import PStatus from '../ui/PStatus.vue'
 import PWorking from '../ui/PWorking.vue'
 import { runMove, type RunMoveGo } from '../ui/move'
 import { formatDuration, formatTokens } from '../ui/status'
-import { runWords, stopReasonText } from './display'
+import { elapsedSeconds, runWords, stopReasonText } from './display'
 import RunControls from './RunControls.vue'
 import { citationTally, phaseName } from './speaking'
 
@@ -44,7 +44,11 @@ const status = computed(() => props.s.runStatus)
 const working = computed(() => status.value === 'running' || status.value === 'queued')
 const usage = computed(() => props.s.run?.usage ?? {})
 const tokens = computed(() => Number(usage.value.total_tokens))
-const wall = computed(() => Number(usage.value.wall_seconds))
+const wall = computed(() => elapsedSeconds(props.s.run))
+const turnTime = computed(() => {
+  const t = Number(usage.value.wall_seconds)
+  return Number.isFinite(t) && t > 0 ? `From start to finish. The turns took ${formatDuration(t)} between them.` : 'From start to finish'
+})
 const words = computed(() => runWords(status.value, props.s.run?.error, props.s.feed.stopReason ?? props.s.run?.stopReason))
 const completedNote = computed(() => {
   if (status.value !== 'completed') return ''
@@ -105,7 +109,7 @@ function act(to: RunMoveGo): void {
     <div :class="['line', { quiet: move }]">
       <PWorking v-if="working" :label="workLabel" :phase="workPhase" :since="s.run?.startedAt ?? null" inline />
       <PStatus v-else-if="!move && !stopShown" :status="status" :label="!status && !s.run ? 'Loading run…' : words.label" />
-      <span v-if="!working && Number.isFinite(wall) && wall > 0" class="fact pn-num">{{ move || stopShown ? `Ran for ${formatDuration(wall)}` : formatDuration(wall) }}</span>
+      <span v-if="!working && wall" class="fact pn-num" :title="turnTime">{{ move || stopShown ? `Ran for ${formatDuration(wall)}` : formatDuration(wall) }}</span>
       <span v-if="Number.isFinite(tokens) && tokens > 0" class="fact pn-num">{{ formatTokens(tokens) }} tokens</span>
       <span v-if="live && !s.isTerminal" class="conn" :data-state="s.connection">{{ CONNECTION_WORDS[s.connection] ?? s.connection }}</span>
       <span v-if="completedNote && !move" class="fact">{{ completedNote }}</span>

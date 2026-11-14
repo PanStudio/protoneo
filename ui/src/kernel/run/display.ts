@@ -229,6 +229,15 @@ export function formatMs(ms: number | null): string {
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
 }
 
+/** How long a run took on the clock, start to finish, in seconds; null until it
+ * finishes. Not `usage.wall_seconds`: that sums the turns' times, and seats that
+ * work side by side make it longer than the run. */
+export function elapsedSeconds(run: { startedAt: string | null; createdAt: string | null; finishedAt: string | null } | null | undefined): number | null {
+  const from = Date.parse(run?.startedAt ?? run?.createdAt ?? '')
+  const to = Date.parse(run?.finishedAt ?? '')
+  return Number.isFinite(from) && Number.isFinite(to) && to > from ? (to - from) / 1000 : null
+}
+
 export function tokenCount(usage: Record<string, unknown>): number | null {
   const total = usage.total_tokens
   if (typeof total === 'number') return total

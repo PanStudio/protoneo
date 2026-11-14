@@ -7,10 +7,11 @@ import PIcon from '../ui/PIcon.vue'
 import PStatus from '../ui/PStatus.vue'
 import { formatDuration, formatTokens, formatWhen } from '../ui/status'
 import type { RunInfo } from './adapters'
-import { runWords, stopReasonText } from './display'
+import { elapsedSeconds, runWords, stopReasonText } from './display'
 
 const props = defineProps<{ run: RunInfo; app: string }>()
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const ran = computed(() => formatDuration(elapsedSeconds(props.run)))
 const words = computed(() => runWords(props.run.status, props.run.error, props.run.stopReason))
 const note = computed(() => {
   if (props.run.status !== 'completed' || !props.run.stopReason) return ''
@@ -30,7 +31,7 @@ const glance = computed(() => words.value.sentence ?? (note.value || words.value
     </div>
     <div class="state"><PStatus :status="run.status" :label="words.label" /></div>
     <span class="c when"><span class="pn-sr-only">Started </span>{{ formatWhen(run.createdAt) }}</span>
-    <span class="c n"><span v-if="formatDuration(num(run.usage.wall_seconds))" class="pn-sr-only">Ran for </span>{{ formatDuration(num(run.usage.wall_seconds)) }}</span>
+    <span class="c n"><span v-if="ran" class="pn-sr-only">Ran for </span>{{ ran }}</span>
     <span class="c n"><span v-if="formatTokens(num(run.usage.total_tokens))" class="pn-sr-only">Tokens </span>{{ formatTokens(num(run.usage.total_tokens)) }}</span>
     <span class="end"><slot /><PIcon class="pn-chev" name="right" :size="16" /></span>
   </li>

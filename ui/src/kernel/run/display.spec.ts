@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eventText, groupViolations, modelWhere, runWords, streamProse, turnFailure, turnTitle, turnVerb } from './display'
+import { elapsedSeconds, eventText, groupViolations, modelWhere, runWords, streamProse, turnFailure, turnTitle, turnVerb } from './display'
 
 describe('runWords', () => {
   it('keeps a raw exception out of the headline', () => {
@@ -102,5 +102,17 @@ describe('turnVerb and turnTitle', () => {
   it('fall back to the kind itself for one they do not know', () => {
     expect(turnVerb('red_team')).toBe('red team')
     expect(turnTitle('red_team')).toBe('Red team')
+  })
+})
+
+describe('elapsedSeconds', () => {
+  it('reads the clock from start to finish, not the turns summed', () => {
+    expect(elapsedSeconds({ createdAt: '2026-01-01T00:00:00Z', startedAt: '2026-01-01T00:00:05Z', finishedAt: '2026-01-01T00:05:35Z' })).toBe(330)
+    expect(elapsedSeconds({ createdAt: '2026-01-01T00:00:00Z', startedAt: null, finishedAt: '2026-01-01T00:01:00Z' })).toBe(60)
+  })
+
+  it('says nothing until the run finishes', () => {
+    expect(elapsedSeconds({ createdAt: '2026-01-01T00:00:00Z', startedAt: '2026-01-01T00:00:05Z', finishedAt: null })).toBeNull()
+    expect(elapsedSeconds(null)).toBeNull()
   })
 })
