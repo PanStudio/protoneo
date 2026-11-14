@@ -306,8 +306,9 @@ watch(view, fit, { flush: 'post' })
     display: none;
   }
 
+  /* The first sign keeps the line of the surface's tabs above it. */
   .views {
-    padding-inline: var(--pn-space-1);
+    padding-inline: var(--pn-space-2) var(--pn-space-1);
   }
 
   .group {
