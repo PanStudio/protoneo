@@ -121,6 +121,13 @@ async def test_lineup_roles_need_a_lineup_or_a_model(home: Path) -> None:
     assert "names lineup role 'dev' but no lineup is active" in out.getvalue()
 
 
+async def test_a_missing_lineup_is_reported_not_raised(home: Path) -> None:
+    out = io.StringIO()
+    args = run_parser().parse_args([str(SPEC), "--lineup", "absent"])
+    assert await run_spec(args, llm=ScriptedLLM(default=respond), out=out, parse_fn=parse) == 1
+    assert "no lineup file at" in out.getvalue()
+
+
 async def _turn_outputs(home: Path) -> tuple[str, list[tuple[str, Any]]]:
     store = await Store.open(home / "data" / "protoneo.db")
     try:

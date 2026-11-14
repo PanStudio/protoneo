@@ -84,24 +84,32 @@ async def run_spec(
     """Run ``args.spec`` to its end. Tests pass a ScriptedLLM ``llm`` and a thread ``parse_fn``."""
     stream = out or sys.stdout
     replay: Path | None = getattr(args, "replay", None)
-    ctx = await build_context(
-        protoneo_home(), llm, lineup=args.lineup, parse_fn=parse_fn,
-        llm_cache="replay_strict" if replay is not None else None,
-    )  # fmt: skip
+    try:
+        ctx = await build_context(
+            protoneo_home(), llm, lineup=args.lineup, parse_fn=parse_fn,
+            llm_cache="replay_strict" if replay is not None else None,
+        )  # fmt: skip
+    except ProtoNeoError as exc:
+        # A missing lineup or an unreachable gateway is a user error, not a traceback.
+        return _report(exc, stream)
     try:
         if replay is not None:
             await import_cassette(ctx.store, replay)
         return await _drive(ctx, args, stream)
     except ProtoNeoError as exc:
-        print(f"protoneo run: {exc.detail}", file=stream)
-        for problem in getattr(exc, "errors", []):
-            print(f"  - {problem}", file=stream)
-        return 1
+        return _report(exc, stream)
     except ValidationError as exc:
         print(f"protoneo run: invalid spec: {exc}", file=stream)
         return 1
     finally:
         await ctx.close()
+
+
+def _report(exc: ProtoNeoError, stream: TextIO) -> int:
+    print(f"protoneo run: {exc.detail}", file=stream)
+    for problem in getattr(exc, "errors", []):
+        print(f"  - {problem}", file=stream)
+    return 1
 
 
 async def _ingest(ctx: KernelContext, files: list[Path], out: TextIO) -> list[str]:
