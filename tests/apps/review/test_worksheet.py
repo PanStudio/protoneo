@@ -12,6 +12,7 @@ import pytest
 from apps.review.manifest import ReviewApp
 from apps.review.programs import builtin_program_ids, load_program
 from apps.review.worksheet import section_reviser
+from apps.review.worksheet.service import Worksheets
 from protoneo.api.factory import create_app
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.llm.types import LLMRequest
@@ -249,6 +250,21 @@ async def test_rulings_checks_and_approval(
                 listed = (await client.get(f"{PREFIX}/jobs")).json()
                 assert next(j for j in listed if j["job_id"] == job_id)["review_done"] is False
                 await client.put(f"{url}/fields/strengths", json={"confirmed": True})
+                await client.put(f"{url}/fields/expertise", json={"value": "2. Expert"})
+                # A required answer cleared while the signature is being made is not signed.
+                checked_list = Worksheets._verify
+
+                async def cleared_meanwhile(self: Worksheets, *args: Any) -> Any:
+                    await client.put(f"{url}/fields/expertise", json={"value": None})
+                    return await checked_list(self, *args)
+
+                monkeypatch.setattr(Worksheets, "_verify", cleared_meanwhile)
+                raced = await client.post(f"{url}/approve")
+                monkeypatch.setattr(Worksheets, "_verify", checked_list)
+                assert raced.status_code == 422 and "fields.expertise" in raced.text
+                assert (await client.get(url)).json()["approval"] is None
+                listed = (await client.get(f"{PREFIX}/jobs")).json()
+                assert next(j for j in listed if j["job_id"] == job_id)["review_done"] is False
                 await client.put(f"{url}/fields/expertise", json={"value": "2. Expert"})
                 signed = (await client.post(f"{url}/approve")).json()
                 assert signed["approval"]["current"] is True
