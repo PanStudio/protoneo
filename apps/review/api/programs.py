@@ -8,7 +8,8 @@ POST /programs/{id}/clone          {program_id, name?} → new custom program (2
 POST /programs/import              {program_id, form_text, cfp_text? | cfp_url?, base?, name?}
                                    → draft (201)
 POST /programs/{id}/confirm        a human confirms a draft program; launch refuses drafts (409)
-GET  /programs/{id}/casting        seats, models and diversity warnings on the lineup
+GET  /programs/{id}/casting        seats, models and diversity warnings on the lineup;
+                                   ?role= also names the seats that work after the panel
 """
 
 from __future__ import annotations
@@ -16,10 +17,14 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from apps.review.judge import JUDGE_ROLE, judge_enabled
 from apps.review.programs import Program
 from apps.review.programs.cfp import load_cfp
 from apps.review.programs.importer import import_program
 from apps.review.programs.store import ProgramStore
+from apps.review.reports import TEMPLATES, reports_for_role
+from apps.review.reports.author_report import WRITER_ROLE
+from apps.review.reports.reviewer_report import REVIEWER_REPORT
 from protoneo.sdk import Conflict, KernelContext, Lineup, NotFound, ValidationFailed
 
 __all__ = [
@@ -68,26 +73,66 @@ class CastingPreview(BaseModel):
     panel_families: list[str]
     min_model_families: int
     warnings: list[str]
+    after: list[SeatPreview] = []
+    """The seats that work once the panel is done: the report writer, and the judge that
+    audits a reviewer's report. Both read the submission, so where they run is part of
+    what a launch sends where."""
 
 
-def casting_preview(ctx: KernelContext, program: Program) -> CastingPreview:
+def _seat(
+    ctx: KernelContext,
+    lineup: Lineup,
+    role_id: str,
+    display_role: str,
+    capabilities: list[str],
+    lineup_role: str,
+) -> SeatPreview:
+    b = lineup.resolve(lineup_role)
+    return SeatPreview(
+        role_id=role_id, display_role=display_role, capabilities=capabilities,
+        lineup_role=lineup_role, model_key=b.model_key, route=b.route, family=b.family,
+        node=b.node, thinking=b.thinking, locality=ctx.llm.capabilities(b.route).locality,
+    )  # fmt: skip
+
+
+def _after_panel(
+    ctx: KernelContext, lineup: Lineup, program: Program, role: str | None
+) -> list[SeatPreview]:
+    """The writer of the report a job in ``role`` builds and, for a reviewer report, the
+    judge; with no role, every report the program lists."""
+    reports = (
+        reports_for_role(program, role) if role
+        else [t for t in program.reports if t in TEMPLATES]
+    )  # fmt: skip
+    wanted = [(WRITER_ROLE, "Report writer", "write")] if reports else []
+    if REVIEWER_REPORT in reports and judge_enabled(lineup):
+        wanted.append((JUDGE_ROLE, "Judge", "audit"))
+    seats: list[SeatPreview] = []
+    for lineup_role, name, capability in wanted:
+        try:
+            seats.append(_seat(ctx, lineup, lineup_role, name, [capability], lineup_role))
+        except NotFound:
+            continue
+    return seats
+
+
+def casting_preview(
+    ctx: KernelContext, program: Program, role: str | None = None
+) -> CastingPreview:
     """What a launch of ``program`` would run on, without creating anything."""
     lineup = _lineup(ctx)
     seats: list[SeatPreview] = []
-    for role in program.panel:
+    for role_spec in program.panel:
         try:
-            b = lineup.resolve(role.lineup_role)
+            seats.append(_seat(
+                ctx, lineup, role_spec.role_id, role_spec.display_role,
+                sorted(role_spec.capabilities), role_spec.lineup_role,
+            ))  # fmt: skip
         except NotFound as exc:
             raise ValidationFailed(
-                f"lineup {lineup.name!r} has no role {role.lineup_role!r} for seat "
-                f"{role.role_id!r}", errors=[exc.detail],
+                f"lineup {lineup.name!r} has no role {role_spec.lineup_role!r} for seat "
+                f"{role_spec.role_id!r}", errors=[exc.detail],
             ) from exc  # fmt: skip
-        seats.append(SeatPreview(
-            role_id=role.role_id, display_role=role.display_role,
-            capabilities=sorted(role.capabilities), lineup_role=role.lineup_role,
-            model_key=b.model_key, route=b.route, family=b.family, node=b.node,
-            thinking=b.thinking, locality=ctx.llm.capabilities(b.route).locality,
-        ))  # fmt: skip
     families = sorted({s.family for s in seats if "assess" in s.capabilities})
     warnings: list[str] = []
     if len(families) < program.min_model_families:
@@ -100,6 +145,7 @@ def casting_preview(ctx: KernelContext, program: Program) -> CastingPreview:
         program_id=program.program_id, lineup=lineup.name,
         seats=seats, panel_families=families,
         min_model_families=program.min_model_families, warnings=warnings,
+        after=_after_panel(ctx, lineup, program, role),
     )  # fmt: skip
 
 
@@ -153,7 +199,7 @@ def programs_router(ctx: KernelContext) -> APIRouter:
         return await ProgramStore(ctx).clone(program_id, body.program_id, body.name)
 
     @router.get("/programs/{program_id}/casting")
-    async def program_casting(program_id: str) -> CastingPreview:
-        return casting_preview(ctx, await ProgramStore(ctx).get(program_id))
+    async def program_casting(program_id: str, role: str | None = None) -> CastingPreview:
+        return casting_preview(ctx, await ProgramStore(ctx).get(program_id), role)
 
     return router

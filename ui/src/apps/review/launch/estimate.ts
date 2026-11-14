@@ -43,8 +43,13 @@ export interface SeatPlaces {
   nodes: string[]
 }
 
+/** Every seat that reads the submission: the panel, then whoever writes and audits its report. */
+export function castSeats(casting: Casting | null): Seat[] {
+  return casting ? [...casting.seats, ...casting.after] : []
+}
+
 export function seatPlaces(casting: Casting | null): SeatPlaces {
-  const seats = casting?.seats ?? []
+  const seats = castSeats(casting)
   const local = seats.filter((s) => s.locality !== 'cloud')
   return { local, cloud: seats.filter((s) => s.locality === 'cloud'), nodes: [...new Set(local.map((s) => s.node).filter(Boolean))] }
 }
@@ -55,7 +60,7 @@ function list(items: string[]): string {
 
 /** The seats of a cast on a cloud sign-in nobody holds, by the sign-in they wait on. */
 export function castSignIn(casting: Casting | null, subs: readonly Subscription[]): { name: string; seats: Seat[]; line: string } | null {
-  const waiting = (casting?.seats ?? []).map((seat) => ({ seat, sub: subscriptionFor(seat.route, subs) })).filter((x) => x.sub && !x.sub.loggedIn)
+  const waiting = castSeats(casting).map((seat) => ({ seat, sub: subscriptionFor(seat.route, subs) })).filter((x) => x.sub && !x.sub.loggedIn)
   const first = waiting[0]?.sub
   if (!first) return null
   const seats = waiting.filter((x) => x.sub?.provider === first.provider).map((x) => x.seat)

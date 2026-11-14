@@ -2739,6 +2739,11 @@ export interface components {
         };
         /** CastingPreview */
         CastingPreview: {
+            /**
+             * After
+             * @default []
+             */
+            after: components["schemas"]["SeatPreview"][];
             /** Lineup */
             lineup: string;
             /** Min Model Families */
@@ -7758,7 +7763,9 @@ export interface operations {
     };
     program_casting_api_v1_apps_review_programs__program_id__casting_get: {
         parameters: {
-            query?: never;
+            query?: {
+                role?: string | null;
+            };
             header?: never;
             path: {
                 program_id: string;
