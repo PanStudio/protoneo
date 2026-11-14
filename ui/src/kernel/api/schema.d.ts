@@ -1222,6 +1222,11 @@ export interface paths {
         /**
          * List Providers
          * @description Configured endpoints and subscription providers with their login status.
+         *
+         *     The Claude and Copilot logins come from their CLIs, which take a second
+         *     or two to ask. A read answers with the last answer and refreshes it in
+         *     the background once it is old; ``fresh=true`` asks the CLIs again and
+         *     waits, for an explicit re-check after signing in or out.
          */
         get: operations["list_providers_api_v1_providers_get"];
         put?: never;
@@ -8804,7 +8809,9 @@ export interface operations {
     };
     list_providers_api_v1_providers_get: {
         parameters: {
-            query?: never;
+            query?: {
+                fresh?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8820,6 +8827,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

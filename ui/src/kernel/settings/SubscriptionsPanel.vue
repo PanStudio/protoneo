@@ -19,7 +19,7 @@ const signedIn = computed(() => subs.value.filter((s) => s.loggedIn).length)
     <SettingsHead section="subscriptions">
       <template v-if="subs.length" #meta><span><span class="pn-num">{{ signedIn }} of {{ subs.length }}</span> signed in</span></template>
       <template #actions>
-        <PButton size="sm" icon="refresh" :loading="system.status === 'loading'" @click="system.load()">Check sign-ins again</PButton>
+        <PButton size="sm" icon="refresh" :loading="system.status === 'loading'" @click="system.recheck()">Check sign-ins again</PButton>
       </template>
     </SettingsHead>
 

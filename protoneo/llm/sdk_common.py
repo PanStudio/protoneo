@@ -8,6 +8,7 @@ carries tools (rule 12) instead of dropping them.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import time
@@ -76,21 +77,47 @@ def checked_served(route: str, model: str, served: str | None) -> str:
 
 
 class Expiring[T]:
-    """One value loaded on demand and reused for ``ttl_s``. Empty values are not kept."""
+    """One value loaded on demand and reused for ``ttl_s``. Empty values are not kept.
+
+    Past ``ttl_s`` a read still answers at once with the value it holds and
+    reloads it in the background, so a page never waits on a CLI probe it
+    has already had an answer to. ``fresh=True`` (an explicit re-check)
+    waits for a new load. Reads that overlap share one load.
+    """
 
     def __init__(self, ttl_s: float, load: Callable[[], Awaitable[T]]) -> None:
         self._ttl_s = ttl_s
         self._load = load
         self._value: T | None = None
         self._at = 0.0
+        self._loading: asyncio.Task[T] | None = None
 
     def peek(self) -> T | None:
         return self._value
 
-    async def get(self) -> T:
-        if self._value is not None and time.monotonic() - self._at < self._ttl_s:
-            return self._value
+    async def get(self, *, fresh: bool = False) -> T:
+        if fresh:
+            return await asyncio.shield(self._start())
+        if self._value is None:
+            return await asyncio.shield(self._loading or self._start())
+        if time.monotonic() - self._at >= self._ttl_s and self._loading is None:
+            self._start()
+        return self._value
+
+    def _start(self) -> asyncio.Task[T]:
+        task = asyncio.create_task(self._fill())
+        self._loading = task
+        task.add_done_callback(self._settled)
+        return task
+
+    async def _fill(self) -> T:
         value = await self._load()
         if value:
             self._value, self._at = value, time.monotonic()
         return value
+
+    def _settled(self, task: asyncio.Task[T]) -> None:
+        if self._loading is task:
+            self._loading = None
+        if not task.cancelled() and (exc := task.exception()) is not None:
+            log.warning("reloading a cached value failed: %r", exc)

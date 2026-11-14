@@ -30,3 +30,23 @@ describe('useSystemStore summary', () => {
     expect(nodesOf(system.lineup).map((n) => n.node).sort()).toEqual(['cloud', 'gpu', 'edge'])
   })
 })
+
+describe('useSystemStore sign-ins', () => {
+  it('takes the server’s last answer on load and asks the CLIs again only on recheck', async () => {
+    const get = vi.fn(async (path: string, _opts?: unknown) => {
+      if (path === '/api/v1/health') return { status: 'ok', gateway: { state: 'ok' } }
+      if (path === '/api/v1/models') return { models: [], lineup: null }
+      return { endpoints: [], subscriptions: [] }
+    })
+    const app = createApp(Empty)
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: [] })
+    app.use(createPinia())
+    const system = app.runWithContext(() => useSystemStore())
+    const asked = () => get.mock.calls.filter(([path]) => path === '/api/v1/providers').map(([, opts]) => opts)
+
+    await system.load()
+    await system.recheck()
+
+    expect(asked()).toEqual([{ query: { fresh: false } }, { query: { fresh: true } }])
+  })
+})

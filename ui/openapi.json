@@ -14626,8 +14626,20 @@
     },
     "/api/v1/providers": {
       "get": {
-        "description": "Configured endpoints and subscription providers with their login status.",
+        "description": "Configured endpoints and subscription providers with their login status.\n\nThe Claude and Copilot logins come from their CLIs, which take a second\nor two to ask. A read answers with the last answer and refreshes it in\nthe background once it is old; ``fresh=true`` asks the CLIs again and\nwaits, for an explicit re-check after signing in or out.",
         "operationId": "list_providers_api_v1_providers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Fresh",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -14640,6 +14652,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Providers",

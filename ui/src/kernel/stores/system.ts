@@ -96,7 +96,17 @@ export const useSystemStore = defineStore('system', () => {
     return summaryPromise
   }
 
+  /** Health, the model catalog and providers; sign-ins are the server's last answer. */
   function load(): Promise<void> {
+    return read(false)
+  }
+
+  /** As load(), but the server asks the Claude and Copilot CLIs again: for Check again and after a sign-in change. */
+  function recheck(): Promise<void> {
+    return read(true)
+  }
+
+  function read(fresh: boolean): Promise<void> {
     if (loadPromise) return loadPromise
     status.value = 'loading'
     error.value = null
@@ -105,7 +115,7 @@ export const useSystemStore = defineStore('system', () => {
         const [[h, hMs], [m, mMs], [p, pMs]] = await Promise.all([
           timed(() => api.get('/api/v1/health')),
           timed(() => api.get('/api/v1/models')),
-          timed(() => api.get('/api/v1/providers')),
+          timed(() => api.get('/api/v1/providers', { query: { fresh } })),
         ])
         health.value = toHealth(h)
         const models = toModels(m)
@@ -148,6 +158,7 @@ export const useSystemStore = defineStore('system', () => {
 
   return {
     health, lineup, catalog, endpoints, subscriptions, status, summaryStatus,
-    error, discovering, checkedAt, latencies, liveChecks, liveCheck, load, loadSummary, discover,
+    error, discovering, checkedAt, latencies, liveChecks, liveCheck, load, recheck, loadSummary,
+    discover,
   }
 })
