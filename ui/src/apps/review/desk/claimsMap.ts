@@ -297,7 +297,14 @@ const listed = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -
 /** Labels as a reader names them: "Fig. 4, Fig. 6, Table VII" reads "Figs. 4 and 6, Table VII". */
 export function named(labels: string[]): string {
   const kinds = new Map<string, string[]>()
+  const unnumbered: string[] = []
   for (const label of labels) {
+    // An object the paper leaves unnumbered is labelled by its page, which a sentence says as "a table on p. 6".
+    const loose = /^(\w+) on page (\d+)$/.exec(label)
+    if (loose) {
+      unnumbered.push(`a ${loose[1]!.toLowerCase()} on p. ${loose[2]}`)
+      continue
+    }
     const m = /^(.*\S)\s+(\S+)$/.exec(label)
     const [kind, n] = m ? [m[1]!, m[2]!] : [label, '']
     kinds.set(kind, [...(kinds.get(kind) ?? []), n])
@@ -305,9 +312,19 @@ export function named(labels: string[]): string {
   const parts = [...kinds].map(([kind, ns]) =>
     ns.length === 1 || ns.includes('')
       ? ns.map((n) => (n ? `${kind} ${n}` : kind)).join(', ')
-      : `${kind.endsWith('.') ? `${kind.slice(0, -1)}s.` : `${kind}s`} ${listed(ns)}`,
-  )
+      : `${kind.endsWith('.') ? `${kind.slice(0, -1)}s.` : `${kind}s`} ${listed(ns.sort((a, b) => rank(a) - rank(b) || 0))}`,
+  ).concat(unnumbered)
   return parts.some((p) => p.includes(' and ')) ? parts.join(', ') : listed(parts)
+}
+
+const ROMAN: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100 }
+/** Where a figure or table number falls in the paper: 4, 4a and IV alike. */
+function rank(n: string): number {
+  const arabic = /^\d+/.exec(n)
+  if (arabic) return +arabic[0]
+  const digits = [...n.toUpperCase()].map((c) => ROMAN[c] ?? NaN)
+  const value = digits.reduce((sum, d, i) => sum + (d < (digits[i + 1] ?? 0) ? -d : d), 0)
+  return Number.isNaN(value) ? Infinity : value
 }
 
 function grade(held: boolean, results: number, figures: string[], claims: number, missing: string[]): [Support, string] {

@@ -60,6 +60,8 @@ export interface DeskCrux {
   spanIds: string[]
   /** What would settle it, in the synthesizer's words. */
   settle?: string | null
+  /** The latest question a panelist put among its events, in their words. */
+  asked?: string | null
   /** Who wrote the text, whose "Panelist A" its letters are; null for the desk's own words. */
   speaker?: string | null
 }
@@ -145,7 +147,13 @@ export function openCruxes(
       out.push({ id: `synthesis:${i}`, text, criterionId, events, spanIds: [], settle, speaker: synthesis.speaker })
     }
   })
-  return out.map((c) => ({ ...c, spanIds: cruxSpans(c.events, byId, sourceId) }))
+  const asked = (events: readonly string[]) =>
+    events
+      .map((id) => byId.get(id))
+      .filter((e): e is LedgerEntry => e?.kind === 'question' && e.valid !== false && !!e.text.trim())
+      .sort((a, b) => b.seq - a.seq)[0]
+      ?.text.trim() ?? null
+  return out.map((c) => ({ ...c, spanIds: cruxSpans(c.events, byId, sourceId), asked: asked(c.events) }))
 }
 
 /** The cruxes the synthesis records as resolved in debate. */

@@ -136,6 +136,28 @@ def test_window_tolerates_small_differences_but_not_rewording() -> None:
     assert verify_quote("the daemon never drains any buffer", span) == "unverified"
 
 
+@pytest.mark.parametrize(
+    ("said", "written"),
+    [
+        ("faster", "slower"),
+        ("higher", "lower"),
+        ("outperforms", "underperforms"),
+        ("increases", "decreases"),
+        ("better", "worse"),
+        ("before", "after"),
+        ("always", "rarely"),
+        ("most", "few"),
+    ],
+)
+def test_a_word_that_turns_the_claim_around_is_not_a_small_difference(
+    said: str, written: str
+) -> None:
+    text = "across the nine tested configurations the cache makes {} the reads under contention"
+    span = _span(0, text.format(written))
+    assert verify_quote(text.format(said), span) == "unverified"
+    assert verify_quote(text.format(written), span) == "verified"
+
+
 def test_quotes_match_extracted_number_and_subscript_spacing() -> None:
     span = _span(
         0,
@@ -155,6 +177,74 @@ def test_a_decimal_range_reads_as_the_parse_that_lost_its_dash_prints_it() -> No
     span = _span(0, "BFQ pays for it twice: deprioritization lengthens merges 2.44.7 × in all.")
     assert verify_quote("deprioritization lengthens merges 2.4-4.7 × in all", span) == "verified"
     assert verify_quote("deprioritization lengthens merges 2.4–4.8 × in all", span) == "unverified"
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("latency ranged from 2.44-4.7 ms", "latency ranged from 2.4-44.7 ms across runs"),
+        ("accuracy of 1.25-2.5 percent", "accuracy of 1.2–52.5 percent"),
+        ("2.44-4.7", "values 2.4-44.7 seen"),
+    ],
+)
+def test_a_source_that_kept_its_dash_holds_the_quote_to_the_same_range(
+    quote: str, text: str
+) -> None:
+    assert verify_quote(quote, _span(0, text)) == "unverified"
+
+
+def test_a_range_with_its_dash_still_matches_a_source_that_spaces_its_separators() -> None:
+    span = _span(0, "merges took 2 . 4-4 . 7 × longer on a 10 . 75 GiB slice")
+    assert verify_quote("merges took 2.4-4.7 × longer on a 10.75 GiB slice", span) == "verified"
+    assert verify_quote("merges took 2.44-4.7 × longer on a 10.75 GiB slice", span) == (
+        "unverified"
+    )
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("latency changed by -12.5% under load", "latency changed by 12.5% under load"),
+        ("latency changed by 12.5% under load", "latency changed by −12.5% under load"),
+        ("12.5%", "latency changed by −12.5% under load"),
+        ("the gap was −0.3 points on average", "the gap was 0.3 points on average (n = 9)"),
+    ],
+)
+def test_a_minus_sign_is_part_of_the_number(quote: str, text: str) -> None:
+    assert verify_quote(quote, _span(0, text)) == "unverified"
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("latency changed by −12.5% under load", "latency changed by -12.5% under load"),
+        ("the cost stayed within -0.3 % to +6.0 %", "the cost stayed within -0 . 3 % to +6 . 0 %"),
+        ("the ratio drops to 62-64% here", "the ratio drops to 62 -64% here"),
+        ("reduces latency by 2.7-3.1 ×", "reduces latency by 2 . 7 -3 . 1 ×"),
+        ("4.7 ms", "merges took 2.4-4.7 ms"),
+        ("stream at 93 GBs -1 , while", "all stream at 93 GBs -1 , while pinned memory"),
+        ("the gap was −0.3 points on average", "the gap was − 0.3 points on average"),
+    ],
+)
+def test_ranges_exponents_and_spaced_minus_signs_still_verify(quote: str, text: str) -> None:
+    assert verify_quote(quote, _span(0, text)) == "verified"
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        ("BFQ is slow ... Kyber reduces tail latency", "verified"),
+        ("BFQ … every workload", "verified"),
+        ("reduces tail latency for every workload ... BFQ", "unverified"),
+        ("Kyber reduces tail latency ... BFQ is slow under merges", "unverified"),
+        ("slow under merges ... slow under merges", "unverified"),
+    ],
+)
+def test_an_ellipsis_keeps_the_fragments_in_the_order_the_source_has_them(
+    quote: str, expected: str
+) -> None:
+    span = _span(0, "BFQ is slow under merges. Kyber reduces tail latency for every workload.")
+    assert verify_quote(quote, span) == expected
 
 
 def test_running_text_reads_on_past_a_figure_set_into_it() -> None:
@@ -201,6 +291,31 @@ def test_verify_citations_statuses() -> None:
     assert checked[0].span_id == "src-1"
     unchecked = verify_citations([Citation(event_id="e3")], LOOKUP)
     assert unchecked[0].status == "not_checked"
+
+
+def test_a_quote_cited_at_the_wrong_span_moves_to_the_span_that_holds_it() -> None:
+    moved, short, invented = verify_citations(
+        [
+            Citation(span_id="src-3", quote="71% of writes are not aligned to the stripe unit"),
+            Citation(span_id="src-3", quote="47 KiB"),
+            Citation(span_id="src-3", quote="71% of writes are always aligned to the stripe unit"),
+        ],
+        LOOKUP,
+    )
+    assert (moved.span_id, moved.status) == ("src-1", "verified")
+    assert (short.span_id, short.status) == ("src-3", "unverified")
+    assert (invented.span_id, invented.status) == ("src-3", "unverified")
+
+
+def test_a_moved_quote_goes_to_the_nearest_span_that_holds_it() -> None:
+    held = "The scheduler drains every queue before it admits a new batch of jobs."
+    filler = [f"Paragraph {n} says nothing about scheduling at all." for n in range(7)]
+    spans = [_span(i, held if i in (1, 6) else filler[i]) for i in range(7)]
+    lookup = SpanLookup(spans)
+    [early] = verify_citations([Citation(span_id="src-3", quote=held)], lookup)
+    [late] = verify_citations([Citation(span_id="src-4", quote=held)], lookup)
+    assert (early.span_id, early.status) == ("src-1", "verified")
+    assert (late.span_id, late.status) == ("src-6", "verified")
 
 
 def test_multi_source_refs_need_a_source_index() -> None:

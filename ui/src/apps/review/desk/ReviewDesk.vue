@@ -250,7 +250,9 @@ defineExpose({ ground })
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: 560px;
+  /* The room fills the screen under the header down to a laptop's short one,
+     so the side's composer stays in view; only below this does the page scroll. */
+  min-height: 400px;
   min-width: 0;
 }
 

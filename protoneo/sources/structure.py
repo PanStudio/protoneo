@@ -325,9 +325,12 @@ _PAREN_HEAD = re.compile(r"^\d+\)\s")
 _DOTTED_HEAD = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+\S")
 _ROMAN_VALUE = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
 _SUBFIGURE = re.compile(r"^\([a-z]\)\s")
-# A sentence's broken-off end ("environment."), a run-in label ("Output:") or a float
-# that is not a figure or a table ("Algorithm 1 ...") is not a section.
-_NOT_A_SECTION = re.compile(r"^[a-z].*[.,;]$|:$|^(?:Algorithm|Listing)\s+\d+\b")
+# A sentence's broken-off end ("environment."), a run-in label ("Output:"), a float
+# that is not a figure or a table ("Algorithm 1 ...") or an item of a labelled list
+# ("(C2) Quantified interference ...", "(RQ1) ...") is not a section.
+_NOT_A_SECTION = re.compile(
+    r"^[a-z].*[.,;]$|:$|^(?:Algorithm|Listing)\s+\d+\b|^\([A-Z]{1,4}\d{1,3}\)\s"
+)
 _LABEL_REACH = 4
 
 

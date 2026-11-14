@@ -156,6 +156,8 @@ def test_figure_words_table_titles_and_sentence_ends_leave_the_outline() -> None
         ("figure", "[Figure description] An architecture.", 14, []),
         ("heading", "# Algorithm 1 GREEDYSEARCH( s, x q , k, L )", 14, ["x"]),
         ("heading", "# System Prompt:", 15, ["x"]),
+        ("heading", "# (C2) Quantified interference across media and concurrency.", 15, ["x"]),
+        ("heading", "# (RQ1) Does it scale", 15, ["x"]),
         ("paragraph", "You are an expert.", 15, []),
     )  # fmt: skip
     structure = build_structure("src", spans)

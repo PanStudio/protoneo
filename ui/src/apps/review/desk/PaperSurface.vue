@@ -267,7 +267,11 @@ defineExpose({ showSpan, showTab })
               :map="claimsMap.map.value"
               @span="(id: string, quote: string | null) => showSpan(id, quote)"
               @claim="showClaim"
-            />
+            >
+              <template #aids="{ text }">
+                <PassageAids :text="text" :source-id="sourceId" @reference="(e) => room?.goReference(e)" @span="(id, quote) => showSpan(id, quote)" />
+              </template>
+            </ObjectReader>
           </template>
         </PassagePanel>
       </template>
