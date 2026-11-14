@@ -8,7 +8,7 @@ import { useRouter } from 'vue-router'
 import PScoreStrip from '../../../kernel/ui/PScoreStrip.vue'
 import PVirtualList from '../../../kernel/ui/PVirtualList.vue'
 import type { QueueItem } from './format'
-import { ownership, paperGlance, scoreSummary, stageSummary, stoppedWords, type PaperDetails, type PaperRow } from './papers'
+import { cruxTally, ownership, paperGlance, scoreSummary, stageSummary, stoppedWords, type PaperDetails, type PaperRow } from './papers'
 import QueueAction from './QueueAction.vue'
 import StageMeter from './StageMeter.vue'
 
@@ -78,8 +78,10 @@ function open(event: MouseEvent, item: PaperRow): void {
         </td>
         <td data-label="Open cruxes" class="num">
           <template v-if="item.job_id && details[item.job_id]">
-            <span v-if="details[item.job_id]!.state.cruxes.length" class="crux"><span class="diamond" aria-hidden="true" />{{ details[item.job_id]!.state.cruxes.length }} open</span>
+            <span v-if="cruxTally(details[item.job_id]!).open" class="crux"><span class="diamond" aria-hidden="true" />{{ cruxTally(details[item.job_id]!).open }} open</span>
+            <span v-else-if="cruxTally(details[item.job_id]!).ruled" class="crux settled"><span class="diamond" aria-hidden="true" />None open</span>
             <span v-else class="pn-faint none">None</span>
+            <span v-if="cruxTally(details[item.job_id]!).ruled" class="ruled">{{ cruxTally(details[item.job_id]!).ruled }} ruled by you</span>
           </template>
           <span v-else class="pn-faint none">{{ item.job_id ? 'Not available' : 'Not started' }}</span>
         </td>
@@ -153,6 +155,9 @@ function open(event: MouseEvent, item: PaperRow): void {
 
 .crux { display: inline-flex; align-items: baseline; gap: 7px; font-size: var(--pn-text-sm); font-weight: 550; font-variant-numeric: tabular-nums; color: var(--pn-text); white-space: nowrap; }
 .diamond { align-self: center; width: 7px; height: 7px; background: var(--pn-signal); transform: rotate(45deg); }
+.settled { font-weight: 450; color: var(--pn-text-muted); }
+.settled .diamond { background: none; box-shadow: inset 0 0 0 1.5px var(--pn-ink); }
+.ruled { display: block; margin-top: 2px; font-size: var(--pn-text-xs); color: var(--pn-text-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Ownership as ink: the solid run is yours, the hatched rest is still the panel's draft. */
 .own { display: flex; flex-direction: column; gap: 7px; max-width: 132px; }
