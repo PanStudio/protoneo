@@ -1,12 +1,14 @@
 // The paper's claims with the server's own checks on them (each quote, and the
 // numbers no quote holds), read once per finished analysis and only once the
 // map is opened. The map itself is composed in the page from the analysis.
-import { ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import { problemText } from '../../../kernel/reading/notes'
+import type { LedgerEntry } from '../../../kernel/run/adapters'
 import { useKernelServices } from '../../../kernel/services'
-import type { ClaimsAid } from './claimsMap'
-import type { PaperAnalysis } from './layers'
+import type { ObjectEntry, Span } from '../../../kernel/source/adapters'
+import { composeClaims, type ClaimsAid } from './claimsMap'
+import type { DeskCrux, PaperAnalysis } from './layers'
 
 const PATH = '/api/v1/apps/review/sources/{source_id}/aids/claims' as const
 const read = new Map<string, Promise<ClaimsAid>>()
@@ -55,4 +57,31 @@ export function useClaimsAid(sourceId: () => string, analysis: () => PaperAnalys
   )
 
   return { aid, error }
+}
+
+export interface ClaimsMapInputs {
+  sourceId: () => string
+  analysis: () => PaperAnalysis | null
+  spans: () => readonly Span[]
+  objects: () => readonly ObjectEntry[]
+  ledger: () => readonly LedgerEntry[]
+  cruxes: () => readonly DeskCrux[]
+  /** Something on the page shows the map: only then is it read. */
+  wanted: () => boolean
+}
+
+/** The claims map, composed once for the page: the map's tab and the figure reader share it. */
+export function useClaimsMap(input: ClaimsMapInputs) {
+  const { aid, error } = useClaimsAid(input.sourceId, input.analysis, input.wanted)
+  const order = computed(() => new Map(input.spans().map((s, i) => [s.spanId, i])))
+  const pages = computed(() => new Map(input.spans().map((s) => [s.spanId, s.locator.page ?? null])))
+  const map = computed(() =>
+    aid.value
+      ? composeClaims({
+          aid: aid.value, analysis: input.analysis(), order: order.value, pageOf: (id) => pages.value.get(id) ?? null,
+          objects: input.objects(), ledger: input.ledger(), cruxes: input.cruxes(), sourceId: input.sourceId(),
+        })
+      : null,
+  )
+  return { map, error }
 }

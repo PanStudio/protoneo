@@ -96,9 +96,9 @@ const NUMBER = /\d[\d,]*(?:\.\d+)?/g
 const QUANTITY = /(\d[\d,]*(?:\.\d+)?)\s*(×|x(?![a-z])|%|[nµμum]s\b|s\b|[kmgt]i?b\b|b\b)/gi
 const UNIT: Record<string, string> = { x: '×', μs: 'µs', us: 'µs' }
 /** Text as the PDF spells it ("2 . 7 ×") read as written ("2.7×"). */
-const unspaced = (text: string) => text.replace(/(\d) ?\. ?(?=\d)/g, '$1.').replace(/(\d) ([×%]|[µμ] ?s\b)/g, '$1$2').replace(/([µμ]) s\b/g, '$1s')
+export const unspaced = (text: string) => text.replace(/(\d) ?\. ?(?=\d)/g, '$1.').replace(/(\d) ([×%]|[µμ] ?s\b)/g, '$1$2').replace(/([µμ]) s\b/g, '$1s')
 /** "1,024" and "1024.0" are one value. */
-const value = (n: string) => n.replace(/,/g, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+export const value = (n: string) => n.replace(/,/g, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
 const values = (text: string) => new Set((unspaced(text).match(NUMBER) ?? []).map(value))
 /** Numbers with their unit, the only ones distinctive enough to match a claim to a result by. */
 const quantities = (text: string) =>

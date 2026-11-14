@@ -12,6 +12,9 @@ import type { PassageSelection, SourceLayer, SpanMark } from '../../../kernel/so
 import { useSourceStore } from '../../../kernel/stores/source'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import AnalysisNav from './AnalysisNav.vue'
+import { useClaimsMap } from './claimsAid'
+// In hand the moment a figure is: loaded later, it would push the passage's actions down.
+import ObjectReader from './ObjectReader.vue'
 import type { AnalysisNode, PaperAnalysis } from './layers'
 import PassagePanel, { type ComposeKind } from './PassagePanel.vue'
 import { passageFacts, type FactInputs } from './passage'
@@ -66,7 +69,7 @@ const node = shallowRef<AnalysisNode | null>(null)
 const tab = ref(props.focusSpanId ? 'passage' : 'brief')
 type Steps = { step: (direction: 1 | -1) => boolean }
 const brief = ref<Steps | null>(null)
-const claims = ref<Steps | null>(null)
+const claims = ref<(Steps & { reveal: (nodeId: string) => void }) | null>(null)
 const steps = {
   brief: (direction: 1 | -1) => brief.value?.step(direction) ?? false,
   claims: (direction: 1 | -1) => claims.value?.step(direction) ?? false,
@@ -77,6 +80,33 @@ const origin = shallowRef<HTMLElement | null>(null)
 
 const facts = computed(() => passageFacts(passage.value?.spanIds ?? [], props.inputs))
 const spans = computed(() => store.value.spans)
+
+// A figure or table clicked on the page is in hand as itself, unless words of it were picked.
+const objectAt = computed(() => {
+  const at = new Map<string, ObjectEntry>()
+  for (const o of store.value.structure.objects)
+    if (o.kind !== 'equation') for (const id of [o.span_id, o.caption_span_id, ...o.caption_span_ids]) if (id && !at.has(id)) at.set(id, o)
+  return at
+})
+const inHand = computed(() => object.value ?? (passage.value && !passage.value.quote ? (objectAt.value.get(passage.value.spanIds[0] ?? '') ?? null) : null))
+const reading = computed(() => tab.value === 'passage' && (inHand.value?.kind === 'figure' || inHand.value?.kind === 'table'))
+
+const claimsMap = useClaimsMap({
+  sourceId: () => props.sourceId,
+  analysis: () => props.analysis,
+  spans: () => spans.value,
+  objects: () => store.value.structure.objects,
+  ledger: () => props.inputs.ledger,
+  cruxes: () => props.inputs.cruxes,
+  wanted: () => tab.value === 'claims' || reading.value,
+})
+// A claim named elsewhere opens in the map once the map is there to open it.
+const revealing = ref<string | null>(null)
+watch([claims, revealing], ([panel, nodeId]) => {
+  if (!panel || !nodeId) return
+  panel.reveal(nodeId)
+  revealing.value = null
+})
 
 // Whatever put a new passage in hand, an object, reference or analysis item
 // stays beside it only while it is about that passage.
@@ -140,6 +170,11 @@ function showTab(id: string): void {
   else tab.value = id
 }
 
+function showClaim(nodeId: string): void {
+  showTab('claims')
+  revealing.value = nodeId
+}
+
 defineExpose({ showSpan, showTab })
 </script>
 
@@ -174,7 +209,7 @@ defineExpose({ showSpan, showTab })
         <PassagePanel
           v-if="landed !== false"
           :passage="passage"
-          :object="object"
+          :object="inHand"
           :reference="reference"
           :node="node"
           :facts="facts"
@@ -192,6 +227,17 @@ defineExpose({ showSpan, showTab })
           @span="(id: string, quote?: string | null) => showSpan(id, quote ?? null)"
         >
           <template #composer><slot name="composer" /></template>
+          <template #object>
+            <ObjectReader
+              v-if="inHand"
+              :object="inHand"
+              :spans="spans"
+              :figure-url="store.figureUrl"
+              :map="claimsMap.map.value"
+              @span="(id: string, quote: string | null) => showSpan(id, quote)"
+              @claim="showClaim"
+            />
+          </template>
         </PassagePanel>
       </template>
       <template #brief>
@@ -210,16 +256,12 @@ defineExpose({ showSpan, showTab })
       <template #claims>
         <ClaimsPanel
           ref="claims"
-          :source-id="sourceId"
           :analysis="analysis"
           :analysis-error="analysisError"
-          :spans="spans"
-          :objects="store.structure.objects"
-          :ledger="inputs.ledger"
-          :cruxes="inputs.cruxes"
+          :map="claimsMap.map.value"
+          :map-error="claimsMap.error.value"
           :who="who"
           :held="passage?.spanIds[0] ?? null"
-          :shown="tab === 'claims'"
           @span="(id: string, quote: string | null) => room?.showSpan(id, quote)"
           @ask="showTab('ask')"
         />
