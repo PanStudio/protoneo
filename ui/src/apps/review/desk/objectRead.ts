@@ -2,7 +2,10 @@
 // and whether the numbers the text gives with it are the ones it holds. A
 // table's cells are the paper's own words, so a number cited with a table and
 // found in no cell is flagged; one that is the difference or ratio of two cells
-// in a line is said to be worked out. A count of the setup ("8 GPUs") is only
+// in a line, or a percentage of them, is said to be worked out. A cell held to
+// fewer places is the number as the text rounds it. A bound ("below 29 ms"),
+// a round figure ("about 24 ms") and a number in a sentence that also points
+// to another object are checked but never flagged. A count of the setup ("8 GPUs") is only
 // marked when a cell holds it. A figure's values are read by eye and
 // its description is a machine's, so a figure is checked against nothing and
 // flags nothing: a number the description also reads is only marked as such.
@@ -61,16 +64,27 @@ export interface ObjectRead {
   summary: string
 }
 
-const NUMBER = /\d[\d,]*(?:\.\d+)?(?:e\d+)?/g
+// "1,024" groups thousands; the comma in "62, missing" ends the number.
+const NUMBER = /\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:e\d+)?|\d+(?:\.\d+)?(?:e\d+)?/g
 // Numbers that name rather than measure: a figure, table, section or citation.
 const NAMING = /(?:\bfig(?:ure)?s?\.?|\btab(?:le)?s?\.?|\bsec(?:tion)?s?\.?|§|\beq(?:uation)?s?\.?|\brows?|\bcolumns?|\bstep|\[[^\]]*)\s*\(?$/i
 const ORDINAL = /^(?:st|nd|rd|th)\b/i
+// Said as a limit or a round figure, not a value a cell must hold.
+const BOUND =
+  /(?:\b(?:below|under|less than|lower than|fewer than|at most|up to|within|no more than|above|over|more than|greater than|higher than|at least|exceed(?:s|ed|ing)?)|[<>≤≥])\s*$/i
+const APPROX = /(?:\b(?:about|around|approximately|roughly|nearly|almost|some)|[~∼≈])\s*$/i
+// "27.3%" and both ends of "2.2-6.4%".
+const PERCENT = /^\s?(?:[-–]\s?\d[\d.]*\s?)?%/
+// Another table or figure the sentence names: "Table V", "Tables II and III", "Fig. 4".
+const NAMED = /\b(?:[Tt]ab(?:le)?(s)?|TABLE(S)?|[Ff]ig(?:ure)?(s)?|FIG(?:URE)?(S)?)\.?\s*([IVXLC]+|\d+[a-z]?)\b/g
 // A count of what was run or used, as "100-256 runs" or "8 GPUs": the setup, not a value read off the object.
 const COUNT =
   /^(?:\s?[-–]\s?\d[\d,.]*)?\s?(?:runs?|campaigns?|trials?|seeds?|repetitions?|iterations?|epochs?|steps?|nodes?|GPUs?|CPUs?|cores?|machines?|workers?|users?|participants?|samples?|examples?|images?|documents?|papers?|tasks?|queries|prompts?|sessions?|jobs?)\b/i
 // A parse that ran a table's lines together leaves names too long to say.
 const clip = (name: string) => (name.length > 48 ? `${name.slice(0, 46).trimEnd()}…` : name)
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** "24 , 846" as the PDF spaces a grouped number: one value. */
+const grouped = (text: string) => text.replace(/\b(\d{1,3}) , (?=\d{3}\b)/g, '$1,')
 // "2.3 · 10 19" is one value, 2.3e19: its mantissa alone is another number.
 const POWER = /\s*·\s*10\s*(\d+)/g
 const powers = (text: string) => text.replace(POWER, 'e$1')
@@ -87,6 +101,11 @@ interface Token {
   times: boolean
   /** Counts what was run or used; checked when a cell holds it, never flagged. */
   count: boolean
+  /** A limit or a round figure: checked, never flagged. */
+  loose: boolean
+  /** Rounded to whole units as said ("about 24"). */
+  approx: boolean
+  percent: boolean
 }
 
 function tokens(text: string): Token[] {
@@ -101,7 +120,10 @@ function tokens(text: string): Token[] {
     if (/^(?:19|20)\d\d$/.test(v)) continue
     const times = /^\s?(?:×|x\b|times\b)/.test(after)
     const telling = m[0].includes('.') || Number(v) >= 10 || times || /^\s?%/.test(after)
-    out.push({ text: m[0], value: v, start, telling, times, count: COUNT.test(after) })
+    const approx = APPROX.test(before)
+    const percent = PERCENT.test(after)
+    const count = COUNT.test(after) || /\bn\s?=\s?$/i.test(before)
+    out.push({ text: m[0], value: v, start, telling, times, count, loose: approx || BOUND.test(before), approx, percent })
   }
   return out
 }
@@ -111,7 +133,7 @@ const closed = (cell: string) => cell.replace(/([([]) +/g, '$1').replace(/ +([)\
 
 /** A pipe table read into a head (one name per column) and rows of cells. */
 export function readTable(text: string): ReadTable | null {
-  const cells = pipeTable(unspaced(text))?.map((r) => r.map(closed))
+  const cells = pipeTable(grouped(unspaced(text)))?.map((r) => r.map(closed))
   if (!cells || cells.length < 2) return null
   const width = Math.max(...cells.map((r) => r.length))
   const pad = (r: string[]) => [...r, ...Array<string>(width - r.length).fill('')]
@@ -137,7 +159,6 @@ function cellIndex(table: ReadTable): Map<string, Cell[]> {
   table.rows.forEach((r, row) => {
     name = r[0] || name
     r.forEach((text, col) => {
-      if (col === 0 && table.head.length > 1) return
       for (const t of tokens(powers(text))) {
         const where = [clip(name), clip(table.head[col] ?? '')].filter(Boolean).join(' · ')
         at.set(t.value, [...(at.get(t.value) ?? []), { row, col, where }])
@@ -153,13 +174,37 @@ function citing(text: string, object: ObjectEntry): string[] {
   const kind = object.kind === 'table' ? 'tab(?:le)?s?\\.?' : 'fig(?:ure)?s?\\.?'
   const exact = n ? new RegExp(`\\b${kind}\\s*${n}\\b`, 'i') : null
   const loose = new RegExp(`\\b${kind}`, 'i')
-  const sentences = unspaced(text.replace(/^#+\s+/, '')).split(/(?<=[.!?])\s+(?=[A-Z(["“])/)
+  const sentences = grouped(unspaced(text.replace(/^#+\s+/, ''))).split(/(?<=[.!?])\s+(?=[A-Z(["“])/)
   const hit = exact ? sentences.filter((s) => exact.test(s)) : []
   return hit.length ? hit : sentences.filter((s) => loose.test(s)).slice(0, 1)
 }
 
-/** The closest difference, or for a ratio the closest quotient, of a quoted cell and another in its row or column. */
-function workedOut(n: Token, found: Num[], table: ReadTable): string | null {
+/** The sentence also points to another table or figure, whose numbers it may be giving. */
+function shared(sentence: string, object: ObjectEntry): boolean {
+  for (const m of sentence.matchAll(NAMED)) {
+    const kind = /^t/i.test(m[0]) ? 'table' : 'figure'
+    const many = m.slice(1, 5).some(Boolean)
+    if (many || kind !== object.kind || m[5] !== object.number) return true
+  }
+  return false
+}
+
+/** Cells that hold the number to more places than the text gives it: "28.3" for 28.251, "about 24" for 23.915. */
+function rounded(t: Token, cells: Map<string, Cell[]>): Cell[] | null {
+  const places = t.text.split('.')[1]?.length ?? 0
+  if (!places && !t.approx) return null
+  const target = Number(t.value)
+  const hit = [...cells].filter(([v]) => (v.split('.')[1]?.length ?? 0) > places && Number(Number(v).toFixed(places)) === target)
+  return hit.length ? hit.flatMap(([, at]) => at) : null
+}
+
+/** "24,846 ± 6,783": the mean and spread a cell gives, for the variation as a percentage. */
+const SPREAD = /(\d[\d,]*(?:\.\d+)?)\s*±\s*(\d[\d,]*(?:\.\d+)?)/g
+
+/** The closest difference, or for a ratio the closest quotient, of a quoted cell and another in
+ *  its row or column. A percentage may be one number of the sentence over another, the change
+ *  between them, or a cell's spread over its mean. */
+function workedOut(n: Token, found: Num[], table: ReadTable, said: Token[]): string | null {
   // Rounded as the text gives it: "2.0" is a tenth, so 2.04 is it and 2.1 is not.
   const places = n.text.split('.')[1]?.length ?? 0
   const target = Number(n.value)
@@ -179,6 +224,21 @@ function workedOut(n: Token, found: Num[], table: ReadTable): string | null {
         else consider(Math.abs(x - y), `${hi} − ${lo}`)
       }
     }
+  if (!n.percent) return best?.[1] ?? null
+  const operands = [...new Set([...found.map((f) => f.value), ...said.filter((t) => t !== n && !t.percent).map((t) => t.value)])]
+  for (const a of operands)
+    for (const b of operands) {
+      const [x, y] = [Number(a), Number(b)]
+      if (a === b || !y) continue
+      consider((x / y) * 100, `${a} ÷ ${b}`)
+      consider((Math.abs(x - y) / y) * 100, `(${x > y ? `${a} − ${b}` : `${b} − ${a}`}) ÷ ${b}`)
+    }
+  for (const row of table.rows)
+    for (const cell of row)
+      for (const [, mean, spread] of cell.matchAll(SPREAD)) {
+        const [m, d] = [Number(value(mean!)), Number(value(spread!))]
+        if (m) consider((d / m) * 100, `${spread} ÷ ${mean}`)
+      }
   return best?.[1] ?? null
 }
 
@@ -206,9 +266,10 @@ export function readObject(object: ObjectEntry, spans: ReadonlyMap<string, Span>
     for (const sentence of citing(s.text, object)) {
       const found: Num[] = []
       const nums = tokens(powers(sentence)).filter((t) => t.telling)
+      const others = shared(sentence, object)
       const checked = new Map<Token, Num>()
       for (const t of nums) {
-        const at = cells?.get(t.value)
+        const at = cells ? (cells.get(t.value) ?? rounded(t, cells)) : null
         if (cells && at) {
           const num = quoted.get(t.value) ?? { text: t.text, value: t.value, check: 'in' as const, cells: at, from: null, mark: quoted.size + 1 }
           quoted.set(t.value, num)
@@ -219,7 +280,8 @@ export function readObject(object: ObjectEntry, spans: ReadonlyMap<string, Span>
       for (const t of nums) {
         if (checked.has(t) || t.count) continue
         if (cells) {
-          const from = workedOut(t, found, table!)
+          const from = workedOut(t, found, table!, nums)
+          if (!from && (t.loose || others)) continue
           const num: Num = { text: t.text, value: t.value, check: from ? 'worked' : 'absent', cells: [], from, mark: null }
           ;(from ? worked : absent).push(num)
           checked.set(t, num)
