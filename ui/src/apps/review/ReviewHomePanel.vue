@@ -68,7 +68,7 @@ onMounted(load)
         <li v-for="item in others" :key="item.submission_id" class="row pn-open-row">
           <RouterLink class="name pn-source-title pn-cover" :to="href(item)">{{ item.title || item.packet_key }}</RouterLink>
           <span class="m">
-            <StageMeter :summary="summary(item)" :failed="item.stage === 'failed'" :live="item.runStatus !== 'paused' && LIVE.includes(item.stage)" class="meter" />
+            <StageMeter :summary="summary(item)" :failed="item.stage === 'failed'" :finished="item.stage === 'exported'" :live="item.runStatus !== 'paused' && LIVE.includes(item.stage)" class="meter" />
             <time v-if="item.updated_at" class="when pn-mono" :datetime="item.updated_at">{{ formatWhen(item.updated_at) }}</time>
           </span>
           <PIcon class="pn-chev" name="right" :size="16" />

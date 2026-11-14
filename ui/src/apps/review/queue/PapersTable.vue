@@ -64,6 +64,7 @@ function open(event: MouseEvent, item: PaperRow): void {
             :summary="item.stage === 'failed' ? stoppedWords(item) : stageSummary(item)"
             :yours="item.needs_you"
             :failed="item.stage === 'failed'"
+            :finished="item.stage === 'exported'"
             :live="item.runStatus !== 'paused' && LIVE.includes(item.stage)"
           />
         </td>

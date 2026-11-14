@@ -160,7 +160,7 @@ export function stageSummary(item: QueueItem & { runStatus?: string | null; pack
   const label = {
     preparing: 'Preparing the paper', ready: 'Ready for the panel', queued: 'Panel queued',
     panel: 'Panel at work', agenda: 'Waiting on you', debate: 'Debate',
-    drafting: 'Synthesis', your_review: 'Your review', exported: 'Export', failed: 'Stopped',
+    drafting: 'Synthesis', your_review: 'Your review', exported: 'Exported', failed: 'Stopped',
   }[item.stage]
   return n ? `Stage ${n} of 9 · ${label}` : label
 }
