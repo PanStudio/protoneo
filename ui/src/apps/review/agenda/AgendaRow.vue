@@ -71,7 +71,7 @@ const citation = computed(() => {
       <div v-if="scores && scores.seats.length" class="scores">
         <ul aria-label="Scores on this criterion">
           <li v-for="s in scores.seats" :key="s.participantId">
-            <span class="seat pn-who" :style="{ '--who': people.color(s.participantId) }">{{ people.short(s.participantId) }}</span>
+            <span class="seat pn-who" :style="{ '--who': people.color(s.participantId) }"><span class="name">{{ people.short(s.participantId) }}</span></span>
             <PScoreCell :value="s.value" :min="scores.min" :max="scores.max" :title="people.label(s.participantId)" />
           </li>
         </ul>
@@ -141,6 +141,7 @@ const citation = computed(() => {
 }
 
 .scores {
+  container: agenda-scores / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -166,6 +167,34 @@ const citation = computed(() => {
 .seat {
   font-size: var(--pn-text-xs);
   font-weight: 500;
+}
+
+/* Too narrow for one row of seats: two even columns, each seat beside its score,
+   rather than a ragged wrap that strands the last seat. */
+@container agenda-scores (max-width: 30rem) {
+  .scores ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--pn-space-2) var(--pn-space-4);
+    width: 100%;
+  }
+
+  .scores li {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--pn-space-2);
+    min-width: 0;
+  }
+
+  .seat {
+    min-width: 0;
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 /* Disagreement is a shape: the diamond carries the signal, the words stay plain. */
