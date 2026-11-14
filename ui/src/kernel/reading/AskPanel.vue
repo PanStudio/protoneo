@@ -302,6 +302,29 @@ defineExpose({ focus, step })
   line-height: 1.4;
 }
 
+/* The terms of asking show while you write a question; the rest of the time the
+   answers keep the room, as each one carries its own provenance and checks. A
+   phone, short of height and under its keyboard, keeps them for screen readers. */
+.compose:not(:focus-within) .lede {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .compose .lede {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
 /* What the question hangs on, at the foot of your words, left of the send. */
 .about {
   flex: 1 1 160px;
