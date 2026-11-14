@@ -2,7 +2,7 @@
 // the scores you give against the panel's, and the signed review as a file you
 // keep. The counts read the sheet the way the backend's approval does.
 import { formatWhen } from '../../../kernel/ui/status'
-import type { Answer, Side, VerifyItem, Worksheet, WorksheetField } from './api'
+import type { Answer, Ruling, Side, VerifyItem, Worksheet, WorksheetField } from './api'
 import { committeeOnly, questionTitle, scaleOptions, tallyOf, type ScaleOption } from './words'
 
 export interface Coverage {
@@ -53,6 +53,19 @@ export function finalScores(sheet: Worksheet): Score[] {
 }
 
 export const optionSaid = (o: ScaleOption | undefined) => (o ? (o.label.length > 28 ? String(o.value) : `${o.value} · ${o.label}`) : '')
+
+/** Your rulings in the order you met them: a split score where its question
+ * sits on the form, then the disputed points as the agenda raised them. */
+export function orderedRulings(sheet: Worksheet): [string, Ruling][] {
+  const rank = (id: string): number => {
+    const [kind, target] = id.split(/:(.*)/s)
+    const at = kind === 'criterion' ? sheet.fields.findIndex((f) => f.criterionId === target) : -1
+    if (at >= 0) return at
+    const raised = sheet.cruxes.indexOf(id)
+    return sheet.fields.length + (raised >= 0 ? raised : sheet.cruxes.length)
+  }
+  return Object.entries(sheet.rulings).sort(([a], [b]) => rank(a) - rank(b))
+}
 
 export interface RulingLine {
   title: string

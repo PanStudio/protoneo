@@ -13,7 +13,7 @@ import { useReview } from './context'
 import { fieldSplit } from './cruxes'
 import { saveFile } from './saveFile'
 import FinalScores from './FinalScores.vue'
-import { coverage, fileStem, signedReview, whenSaid, type RulingLine } from './signed'
+import { coverage, fileStem, orderedRulings, signedReview, whenSaid, type RulingLine } from './signed'
 import { questionTitle } from './words'
 
 const props = defineProps<{
@@ -39,7 +39,7 @@ const missing = computed(() => props.sheet.missing)
 const approval = computed(() => props.sheet.approval)
 
 const rulings = computed<RulingLine[]>(() =>
-  Object.entries(props.sheet.rulings).map(([id, r]) => {
+  orderedRulings(props.sheet).map(([id, r]) => {
     const [kind, target = ''] = id.split(/:(.*)/s)
     if (kind === 'claim') {
       const text = record?.event(target)?.text ?? ''
