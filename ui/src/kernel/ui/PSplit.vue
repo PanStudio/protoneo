@@ -1,5 +1,8 @@
 <script setup lang="ts">
 // Two panes side by side backed by reka-ui Splitter; stacks below 960 px.
+// Each pane scrolls on its own: Splitter pins `overflow: hidden` inline on a
+// panel, so the scroll lives on an inner sheet. The root is `pn-panes`, not
+// `pn-split`, which is the page grid in layout.css.
 import { useMediaQuery } from '@vueuse/core'
 import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui'
 import { computed } from 'vue'
@@ -26,20 +29,21 @@ const autoSaveId = computed(() => (props.storageKey ? `protoneo.split.${props.st
     <div class="pane left"><slot name="left" /></div>
     <div class="pane right"><slot name="right" /></div>
   </div>
-  <SplitterGroup v-else direction="horizontal" :auto-save-id="autoSaveId" class="pn-split">
+  <SplitterGroup v-else direction="horizontal" :auto-save-id="autoSaveId" class="pn-panes">
     <SplitterPanel :default-size="100 - rightDefaultPct" :min-size="100 - rightMaxPct" class="pane left">
-      <slot name="left" />
+      <div class="scroll"><slot name="left" /></div>
     </SplitterPanel>
     <SplitterResizeHandle class="handle" aria-label="Resize panes" />
     <SplitterPanel :default-size="rightDefaultPct" :min-size="rightMinPct" :max-size="rightMaxPct" class="pane right">
-      <slot name="right" />
+      <div class="scroll"><slot name="right" /></div>
     </SplitterPanel>
   </SplitterGroup>
 </template>
 
 <style scoped>
-.pn-split {
+.pn-panes {
   display: flex;
+  align-items: stretch;
   min-height: 0;
   height: 100%;
   width: 100%;
@@ -54,7 +58,12 @@ const autoSaveId = computed(() => (props.storageKey ? `protoneo.split.${props.st
 .pane {
   min-width: 0;
   min-height: 0;
+}
+
+.scroll {
+  height: 100%;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .pn-split-stack .pane {
