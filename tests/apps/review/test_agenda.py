@@ -11,6 +11,7 @@ import httpx
 import pytest
 
 from apps.review.agenda import build_agenda
+from apps.review.api.agenda import _scope_note
 from apps.review.jobs import LaunchRequest, launch
 from apps.review.manifest import ReviewApp
 from protoneo.api.factory import create_app
@@ -120,3 +121,8 @@ def test_an_untrusted_claim_names_what_failed_a_quote_or_a_number() -> None:
     assert number.detail.startswith("The claim states 31.4x, which its quoted words do not contain")
     assert quote.title.startswith("Quote failed the check: ")
     assert "does not match the paper" in quote.detail
+
+
+def test_the_chairs_scope_note_counts_its_items_in_words() -> None:
+    assert _scope_note(1)["text"] == "The chair set the debate agenda: 1 item."
+    assert _scope_note(3)["text"] == "The chair set the debate agenda: 3 items."
