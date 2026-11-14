@@ -20,8 +20,8 @@ from protoneo.core.spec import Citation, Span
 from protoneo.core.turns import TurnKind
 from protoneo.ledger.reducer import reduce
 from protoneo.ledger.types import LedgerEvent
-from protoneo.probes.report_bindings import render_selectors
-from protoneo.probes.report_types import ReportSection
+from protoneo.probes.report_bindings import render_selectors, select
+from protoneo.probes.report_types import ReportSection, parse_selector
 from protoneo.sdk import Criterion, Report
 from tests.apps.review.conftest import SPEC, request_for
 
@@ -131,7 +131,10 @@ def test_the_judge_audits_each_answer_against_the_venue_form() -> None:
     assert "review form" not in plain.content
 
 
-def test_the_writer_sees_which_numbers_a_claim_could_not_back() -> None:
+def test_an_unbacked_unverified_claim_never_reaches_the_writer() -> None:
+    """Rule 6: a claim whose quote or numbers failed the check stays out of the writer's
+    record and the report's lists, unless another seat backs it with a verified citation;
+    then the writer still sees what failed."""
     claim = LedgerEvent(
         run_id="r", seq=1, event_id="e1", local_id="l1", kind="claim", speaker="p_technical",
         text="PPO reaches only a 2.3x speedup at scale.", tags=["weakness"],
@@ -139,8 +142,25 @@ def test_the_writer_sees_which_numbers_a_claim_could_not_back() -> None:
         citations=[Citation(span_id="s:1", quote="PPO scales out", status="verified")],
         ext={"unsupported_numbers": ["2.3x"]},
     )  # fmt: skip
-    text = render_selectors(["claims:tag=weakness"], reduce([claim]), SPEC)
+    wrong = claim.model_copy(update={
+        "seq": 2, "event_id": "e2", "local_id": "l2", "verification": "unverified",
+        "text": "The paper reports no baseline.", "ext": {},
+        "citations": [Citation(span_id="s:2", quote="no such words", status="unverified")],
+    })  # fmt: skip
+    own = claim.model_copy(update={
+        "seq": 3, "event_id": "e3", "local_id": "l3", "kind": "support", "targets": ["e1"],
+        "verification": "verified", "tags": [], "ext": {},
+    })  # fmt: skip
+    alone = reduce([claim, wrong, own])
+    assert render_selectors(["claims:tag=weakness"], alone, SPEC) == "[claims:tag=weakness]\n(none)"
+    assert select(parse_selector("claims"), alone, SPEC) == []
+
+    backing = own.model_copy(update={"speaker": "p_skeptic"})
+    backed = reduce([claim, wrong, backing])
+    text = render_selectors(["claims:tag=weakness"], backed, SPEC)
     assert "(partially_verified; numbers not found in its quotes: 2.3x)" in text
+    assert "e2" not in text
+    assert [i["event_id"] for i in select(parse_selector("claims"), backed, SPEC)] == ["e1"]
 
 
 def test_both_writers_keep_number_scope_and_never_settle_a_dispute() -> None:

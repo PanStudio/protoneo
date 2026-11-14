@@ -9,7 +9,8 @@ or for an ``event_list`` binding:
 - ``decisions``: the latest ``system`` decision per criterion
 - ``cruxes``: open criterion and claim cruxes
 - ``stance_history``: every stance in sequence order
-- ``claims`` or ``claims:tag=<tag>``: valid claims, optionally sharing a tag
+- ``claims`` or ``claims:tag=<tag>``: valid claims, optionally sharing a tag, that are
+  verified or backed by another participant's verified citation (rule 6)
 """
 
 from __future__ import annotations

@@ -147,7 +147,10 @@ def select(selector: Selector, state: LedgerState, spec: RunSpec) -> list[dict[s
     if selector.name == "stance_history":
         return [_event_item(e, labels) for e in state.events if e.kind == "stance"]
     tags = {selector.tag} if selector.tag is not None else None
-    return [_event_item(e, labels) for e in state.valid_claims(tags=tags)]
+    # Rule 6: a claim whose quote failed the check reaches a report only when another
+    # participant backs it with a verified citation.
+    claims = state.valid_claims(tags=tags, trusted_only=True)
+    return [_event_item(e, labels) for e in claims]
 
 
 # Bindings
