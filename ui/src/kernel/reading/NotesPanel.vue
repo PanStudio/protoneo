@@ -2,8 +2,9 @@
 // The reader's notes on this source, in reading order, with the composer for a
 // new one on the passage in hand. Notes are private and never reach a model,
 // unless the reader sends one into the run the room was opened from.
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
+import { revealInPane } from '../source/reveal'
 import { useSourceStore } from '../stores/source'
 import PButton from '../ui/PButton.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
@@ -12,7 +13,8 @@ import PIcon from '../ui/PIcon.vue'
 import POwn from '../ui/POwn.vue'
 import NoteCard from './NoteCard.vue'
 import NoteEditor from './NoteEditor.vue'
-import { download, exportName, notesMarkdown } from './export'
+import { download, exportName, notesBySection, notesDocument, notesMarkdown, type NotesDocument, type NotesExport, type NotesGroup } from './export'
+import NotesPrint from './NotesPrint.vue'
 import { problemText, type NotesStore } from './notes'
 import { inReadingOrder } from './room'
 import type { Note, Passage } from './types'
@@ -28,7 +30,7 @@ const props = defineProps<{
   /** The run the room was opened from; its chair can send a note into it. */
   runId?: string | null
 }>()
-const emit = defineEmits<{ span: [spanId: string]; 'update:active': [noteId: string | null] }>()
+const emit = defineEmits<{ span: [spanId: string, quote: string | null]; 'update:active': [noteId: string | null] }>()
 // A dialog opened on demand, so it stays out of the room's first load.
 const SendNote = defineAsyncComponent(() => import('./SendNote.vue'))
 const composing = defineModel<boolean>('composing', { default: false })
@@ -44,12 +46,37 @@ const sending = ref<Note | null>(null)
 const source = computed(() => useSourceStore(props.store.sourceId))
 
 const notes = computed(() => inReadingOrder(props.store.notes, props.order))
+// Under the sections they sit in, as print and export have them; one plain list until the outline is known.
+const groups = computed<(Omit<NotesGroup, 'title'> & { title: string | null })[]>(() => {
+  const s = source.value
+  if (!s.spans.length || !s.structure.outline.length) return [{ title: null, spanId: null, notes: notes.value }]
+  return notesBySection(props.store.notes, s.spans, s.structure.outline, noun())
+})
+
+function exportContext(): NotesExport {
+  const s = source.value
+  return { title: s.source?.title || props.store.sourceId, sourceId: props.store.sourceId, noun: noun(), spans: s.spans, outline: s.structure.outline, exportedAt: new Date() }
+}
 
 function exportNotes(): void {
-  const s = source.value
-  const title = s.source?.title || props.store.sourceId
-  const text = notesMarkdown(props.store.notes, { title, sourceId: props.store.sourceId, noun: noun(), spans: s.spans, outline: s.structure.outline, exportedAt: new Date() })
-  download(exportName(title, props.store.sourceId), text)
+  const ctx = exportContext()
+  download(exportName(ctx.title, ctx.sourceId), notesMarkdown(props.store.notes, ctx))
+}
+
+// The print view exists only while the browser prints; the class lets its sheet hide the app.
+const printing = shallowRef<{ doc: NotesDocument; printed: string } | null>(null)
+async function printNotes(): Promise<void> {
+  const ctx = exportContext()
+  printing.value = { doc: notesDocument(props.store.notes, ctx), printed: ctx.exportedAt.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) }
+  await nextTick()
+  const html = document.documentElement
+  const done = () => {
+    html.classList.remove('pn-print-notes')
+    printing.value = null
+  }
+  html.classList.add('pn-print-notes')
+  window.addEventListener('afterprint', done, { once: true })
+  window.print()
 }
 
 /** j and k: the next or previous note in reading order, shown in the document. */
@@ -60,7 +87,7 @@ function step(dir: 1 | -1): boolean {
   const next = list[at < 0 ? (dir > 0 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, at + dir))]!
   emit('update:active', next.note_id)
   const spanId = next.anchor.span_ids[0]
-  if (spanId) emit('span', spanId)
+  if (spanId) emit('span', spanId, next.anchor.quote ?? null)
   return true
 }
 
@@ -88,7 +115,7 @@ async function save(body: string): Promise<void> {
 }
 
 watch(() => props.active, (id) => {
-  if (id) root.value?.querySelector(`[data-note="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'nearest' })
+  if (id) revealInPane(root.value?.querySelector(`[data-note="${CSS.escape(id)}"]`), 'nearest')
 }, { flush: 'post' })
 
 function excerpt(quote: string): string {
@@ -100,7 +127,8 @@ function excerpt(quote: string): string {
   <section ref="root" class="notes" aria-label="Your notes">
     <header class="top">
       <p class="lede"><PIcon name="lock" :size="14" /><span><b>Private to you.</b> {{ runId ? 'A note reaches the run only when you send it.' : 'Notes are never sent to a model.' }}</span></p>
-      <span v-if="notes.length" class="count">{{ notes.length === 1 ? '1 note' : `${notes.length} notes` }}<span v-if="notes.length > 1" class="order">, in reading order</span></span>
+      <span v-if="notes.length" class="count">{{ notes.length === 1 ? '1 note' : `${notes.length} notes` }}</span>
+      <PButton v-if="store.notes.length" size="sm" variant="ghost" icon="document" title="Print your notes, or save them as a PDF" @click="printNotes">Print</PButton>
       <PButton v-if="store.notes.length" size="sm" variant="ghost" icon="export" title="Save your notes as a Markdown file" @click="exportNotes">Export</PButton>
       <PButton v-if="!composing && store.status === 'ready' && notes.length" size="sm" icon="plus" @click="composing = true">New note</PButton>
     </header>
@@ -134,17 +162,20 @@ function excerpt(quote: string): string {
     </PEmpty>
     <!-- A long list moves to a virtualized list once the kernel has one. -->
     <div v-if="notes.length" class="list">
-      <NoteCard
-        v-for="n in notes"
-        :key="n.note_id"
-        :note="n"
-        :place="n.anchor.span_ids[0] ? placeOf(n.anchor.span_ids[0]) : null"
-        :active="n.note_id === active"
-        :store="store"
-        :sendable="!!runId"
-        @span="(id) => { emit('update:active', n.note_id); emit('span', id) }"
-        @send="sending = n"
-      />
+      <section v-for="g in groups" :key="g.title ?? ''" class="group" :aria-label="g.title ?? undefined">
+        <h3 v-if="g.title" :class="['section', { heading: g.spanId }]"><span class="title">{{ g.title }}</span><span class="n pn-num">{{ g.notes.length }}</span></h3>
+        <NoteCard
+          v-for="n in g.notes"
+          :key="n.note_id"
+          :note="n"
+          :place="n.anchor.span_ids[0] ? placeOf(n.anchor.span_ids[0]) : null"
+          :active="n.note_id === active"
+          :store="store"
+          :sendable="!!runId"
+          @span="(id, quote) => { emit('update:active', n.note_id); emit('span', id, quote) }"
+          @send="sending = n"
+        />
+      </section>
     </div>
     <SendNote
       v-if="sending && runId"
@@ -155,6 +186,9 @@ function excerpt(quote: string): string {
       :send="store.send"
       @update:open="(on) => !on && (sending = null)"
     />
+    <Teleport to="body">
+      <NotesPrint v-if="printing" :doc="printing.doc" :noun="noun()" :printed="printing.printed" />
+    </Teleport>
   </section>
 </template>
 
@@ -163,13 +197,6 @@ function excerpt(quote: string): string {
   container: notes / inline-size;
   display: flex;
   flex-direction: column;
-}
-
-/* A phone keeps the count and both actions on one line. */
-@container notes (max-width: 380px) {
-  .order {
-    display: none;
-  }
 }
 
 .top {
@@ -258,8 +285,42 @@ function excerpt(quote: string): string {
 .list {
   display: flex;
   flex-direction: column;
+  gap: var(--pn-space-4);
+  padding: var(--pn-space-1) var(--pn-space-3) var(--pn-space-4);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
   gap: var(--pn-space-2);
-  padding: 0 var(--pn-space-3) var(--pn-space-4);
+}
+
+/* A section of the source, named the way its outline names it, over the notes in it. */
+.section {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pn-space-2);
+  margin: 0;
+  padding: 0 var(--pn-space-1) var(--pn-space-1);
+  border-bottom: 1px solid var(--pn-border);
+  color: var(--pn-text-muted);
+  font: 600 var(--pn-text-xs) / 1.3 var(--pn-font);
+}
+
+.section .title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A heading is the source's own words, set as the outline sets it. */
+.section.heading .title {
+  color: var(--pn-text);
+  font: 400 var(--pn-text-sm) / 1.3 var(--pn-font-source);
+}
+
+.section .n {
+  color: var(--pn-text-faint);
+  font-weight: 500;
 }
 
 .state {

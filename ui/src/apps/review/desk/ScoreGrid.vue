@@ -31,7 +31,7 @@ function fmt(n: number | null): string {
 </script>
 
 <template>
-  <div class="wrap pn-scroll-x">
+  <div class="wrap pn-scroll-x" role="region" aria-label="Scores by seat" tabindex="0">
     <table class="grid">
       <caption class="pn-sr-only">Each seat's score on each criterion, with the median and the spread</caption>
       <thead>
@@ -63,7 +63,9 @@ function fmt(n: number | null): string {
 </template>
 
 <style scoped>
+/* Positioned, so the hidden words scroll with the grid instead of widening the page. */
 .wrap {
+  position: relative;
   min-width: 0;
 }
 

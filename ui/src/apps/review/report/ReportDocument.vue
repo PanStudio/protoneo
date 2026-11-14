@@ -74,9 +74,10 @@ async function save(): Promise<void> {
 const yours = computed(() => !!report.value.editedBy || report.value.status === 'edited' || report.value.protectedFields.length > 0)
 const writing = computed(() => !['completed', 'edited'].includes(report.value.status))
 const models = computed(() => props.provenance.models)
-// The contents: the forecast and the split lead, then the numbered sections, then the comments.
+// The contents: the panel's scores and its split lead, then the numbered sections, then the comments.
+// The panel's own instruments carry its hatched sign where a section has its number.
 const contents = computed(() => [
-  ...(props.rows.length ? [{ id: 'rep-decision', title: 'Decision forecast', n: null }] : []),
+  ...(props.rows.length ? [{ id: 'rep-decision', title: "The panel's scores", n: null }] : []),
   ...(props.cruxes.length ? [{ id: 'rep-split', title: 'Where the panel split', n: null }] : []),
   ...report.value.sections.map((s, i) => ({ id: `sec-${s.sectionId}`, title: s.title, n: i + 1 })),
   ...(props.weaknesses.length || props.strengths.length ? [{ id: 'rep-comments', title: 'Comments on passages', n: null }] : []),
@@ -107,6 +108,7 @@ defineExpose({ startEdit })
         <PStatus v-if="writing" :status="report.status" />
       </div>
       <span class="acts">
+        <slot name="acts" />
         <template v-if="!editing">
           <PButton size="sm" icon="edit" @click="startEdit">Edit</PButton>
           <PMenu label="Export" icon="export" variant="primary">
@@ -126,7 +128,9 @@ defineExpose({ startEdit })
       <h2 id="toc-h" class="pn-label">In this report</h2>
       <ol>
         <li v-for="c in contents" :key="c.id">
-          <a :href="`#${c.id}`" @click.prevent="go(c.id)"><span class="n">{{ c.n ?? '' }}</span>{{ c.title }}</a>
+          <a :href="`#${c.id}`" @click.prevent="go(c.id)">
+            <span class="n"><template v-if="c.n">{{ c.n }}</template><span v-else class="pn-sign pn-sign--pencil" aria-hidden="true" /></span>{{ c.title }}
+          </a>
         </li>
       </ol>
     </nav>

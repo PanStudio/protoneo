@@ -57,6 +57,8 @@ const question = ref('')
 const asking = ref(false)
 const failure = ref<string | null>(null)
 const fresh = shallowRef<Exchange[]>([])
+// The answer being written: its words arrive before the quote check runs.
+const live = shallowRef<{ participantId: string; question: string; text: string } | null>(null)
 
 // Questions asked through this panel are ledger events by a probe speaker;
 // their answers target them.
@@ -98,14 +100,19 @@ async function ask(): Promise<void> {
   asking.value = true
   failure.value = null
   const label = asOf.value === null ? null : (phases.value.find((p) => p.to === asOf.value)?.label ?? null)
+  const asked = { participantId: participantId.value, question: question.value.trim(), text: '' }
+  live.value = asked
   try {
-    const answer = await store.interview({ participantId: participantId.value, question: question.value.trim(), asOf: asOf.value ?? undefined })
+    const answer = await store.interview({ participantId: asked.participantId, question: asked.question, asOf: asOf.value ?? undefined }, (text) => {
+      live.value = { ...asked, text }
+    })
     fresh.value = [...fresh.value, fromAnswer(answer, label)]
     question.value = ''
   } catch (cause) {
     failure.value = cause instanceof ApiError ? (cause.detail ?? cause.message) : String(cause)
   } finally {
     asking.value = false
+    live.value = null
   }
 }
 </script>
@@ -135,7 +142,7 @@ async function ask(): Promise<void> {
         </POwn>
         <POwn by="panel" :label="people.label(x.participantId)">
           <p v-if="x.failed" class="err">{{ x.failed }}</p>
-          <RecordProse v-if="x.text" :text="x.text" />
+          <RecordProse v-if="x.text" :text="x.text" :speaker="x.participantId" />
           <ul v-if="x.citations.length" class="cites">
             <li v-for="(c, i) in x.citations" :key="i">
               <PCite
@@ -147,6 +154,14 @@ async function ask(): Promise<void> {
               />
             </li>
           </ul>
+        </POwn>
+      </article>
+
+      <article v-if="live" class="x" aria-busy="true">
+        <POwn by="you" label="Yours"><p class="pn-prose">{{ live.question }}</p></POwn>
+        <POwn by="panel" :label="people.label(live.participantId)">
+          <p class="pn-prose pn-caret draft">{{ live.text }}</p>
+          <p class="pn-faint note">{{ live.text ? 'Writing. Quotes are checked when it finishes.' : 'Reading the record.' }}</p>
         </POwn>
       </article>
 
@@ -308,6 +323,11 @@ async function ask(): Promise<void> {
 
 .note {
   font-size: var(--pn-text-xs);
+}
+
+.draft {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 800px) {

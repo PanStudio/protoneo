@@ -35,12 +35,14 @@ const summary = computed(() => {
   display: inline-flex;
   flex-direction: column;
   gap: 3px;
-  min-width: 96px;
+  width: var(--pn-place-w);
   font-size: var(--pn-text-sm);
   color: var(--pn-text-muted);
 }
 
 .line {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -71,10 +73,17 @@ const summary = computed(() => {
   background: var(--pn-text);
 }
 
-/* A phone keeps the page and leaves the share read to the tooltip. */
+/* A narrow column keeps the page and leaves the share read to the tooltip. */
+@container doc (max-width: 600px) {
+  .read {
+    display: none;
+  }
+}
+
+/* A phone does the same. */
 @container surface (max-width: 639px) {
   .progress {
-    min-width: 0;
+    width: auto;
   }
 
   .read {

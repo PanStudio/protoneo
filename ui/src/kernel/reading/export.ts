@@ -31,42 +31,92 @@ function citation(spans: readonly Span[]): string {
   return pages + (first === last ? label(first) : `${label(first)} to ${label(last)}`)
 }
 
-export function notesMarkdown(notes: readonly Note[], ctx: NotesExport): string {
-  const index = new Map(ctx.spans.map((s, i) => [s.spanId, i]))
-  const headings = ctx.outline
-    .flatMap((h) => (index.has(h.span_id) ? [{ at: index.get(h.span_id)!, title: h.title }] : []))
+export interface NotesItem {
+  /** The words the note is on, as the reader took them. */
+  quote: string | null
+  /** Where those words are: "p. 3, s:042"; null when the passage is gone. */
+  cite: string | null
+  /** The quote was not found in the source. */
+  unchecked: boolean
+  body: string
+  noted: string
+  edited: string | null
+}
+
+export interface NotesDocument {
+  title: string
+  count: string
+  sections: { title: string; items: NotesItem[] }[]
+}
+
+export interface NotesGroup {
+  title: string
+  /** The heading the title is taken from; null when the group is named here, not by the source. */
+  spanId: string | null
+  notes: Note[]
+}
+
+/** Notes in reading order under the section each sits in: notes on the whole source first, lost passages last. */
+export function notesBySection(notes: readonly Note[], spans: readonly Span[], outline: readonly HeadingEntry[], noun: string): NotesGroup[] {
+  const index = new Map(spans.map((s, i) => [s.spanId, i]))
+  const headings = outline
+    .flatMap((h) => (index.has(h.span_id) ? [{ at: index.get(h.span_id)!, title: h.title, spanId: h.span_id }] : []))
     .sort((a, b) => a.at - b.at)
   const sectionOf = (at: number) => {
-    let title = 'Before the first section'
-    for (const h of headings) if (h.at <= at) title = h.title
-    return title
+    let found: { title: string; spanId: string | null } = { title: 'Before the first section', spanId: null }
+    for (const h of headings) if (h.at <= at) found = h
+    return found
   }
-
-  const groups = new Map<string, string[]>()
+  const groups = new Map<string, NotesGroup>()
   for (const note of inReadingOrder(notes, index)) {
-    const spans = note.anchor.span_ids.flatMap((id) => (index.has(id) ? [ctx.spans[index.get(id)!]!] : [])).sort((a, b) => a.seq - b.seq)
-    const section = note.anchor.span_ids.length ? (spans.length ? sectionOf(index.get(spans[0]!.spanId)!) : 'Passages no longer in the source') : `The whole ${ctx.noun}`
-    const parts: string[] = []
-    if (note.anchor.quote) {
-      const checked = note.anchor.quote_status === 'verified' ? '' : ' (these words were not found in the source)'
-      parts.push(`${blockquote(note.anchor.quote)}\n>\n> — ${spans.length ? citation(spans) : 'no span'}${checked}`)
-    } else if (spans.length) {
-      parts.push(`On ${citation(spans)}.`)
-    }
-    parts.push(note.body.trim())
-    const edited = note.updated_at !== note.created_at ? `, edited ${day(note.updated_at)}` : ''
-    parts.push(`*Noted ${day(note.created_at)}${edited}.*`)
-    const list = groups.get(section) ?? []
-    list.push(parts.join('\n\n'))
-    groups.set(section, list)
+    const at = note.anchor.span_ids.flatMap((id) => (index.has(id) ? [index.get(id)!] : []))
+    const { title, spanId } = !note.anchor.span_ids.length
+      ? { title: `The whole ${noun}`, spanId: null }
+      : at.length
+        ? sectionOf(Math.min(...at))
+        : { title: 'Passages no longer in the source', spanId: null }
+    const group = groups.get(title) ?? groups.set(title, { title, spanId, notes: [] }).get(title)!
+    group.notes.push(note)
   }
+  return [...groups.values()]
+}
 
+/** The notes as one document, grouped under the section each sits in, in reading order. */
+export function notesDocument(notes: readonly Note[], ctx: NotesExport): NotesDocument {
+  const index = new Map(ctx.spans.map((s, i) => [s.spanId, i]))
+  const item = (note: Note): NotesItem => {
+    const spans = note.anchor.span_ids.flatMap((id) => (index.has(id) ? [ctx.spans[index.get(id)!]!] : [])).sort((a, b) => a.seq - b.seq)
+    return {
+      quote: note.anchor.quote || null,
+      cite: spans.length ? citation(spans) : null,
+      unchecked: !!note.anchor.quote && note.anchor.quote_status !== 'verified',
+      body: note.body.trim(),
+      noted: day(note.created_at),
+      edited: note.updated_at !== note.created_at ? day(note.updated_at) : null,
+    }
+  }
+  const sections = notesBySection(notes, ctx.spans, ctx.outline, ctx.noun).map(({ title, notes }) => ({ title, items: notes.map(item) }))
   const count = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`
+  return { title: ctx.title, count, sections }
+}
+
+export function notesMarkdown(notes: readonly Note[], ctx: NotesExport): string {
+  const doc = notesDocument(notes, ctx)
   const head = [
-    `# Notes on ${ctx.title}`,
-    `${count} on \`${ctx.sourceId}\`, exported ${day(ctx.exportedAt.toISOString())}. Quotes cite the page and the ${ctx.noun}'s span number (s:NNN).`,
+    `# Notes on ${doc.title}`,
+    `${doc.count} on \`${ctx.sourceId}\`, exported ${day(ctx.exportedAt.toISOString())}. Quotes cite the page and the ${ctx.noun}'s span number (s:NNN).`,
   ]
-  const body = [...groups].map(([section, items]) => `## ${section}\n\n${items.join('\n\n---\n\n')}`)
+  const body = doc.sections.map(({ title, items }) => {
+    const text = items.map((item) => {
+      const parts: string[] = []
+      if (item.quote) parts.push(`${blockquote(item.quote)}\n>\n> — ${item.cite ?? 'no span'}${item.unchecked ? ' (these words were not found in the source)' : ''}`)
+      else if (item.cite) parts.push(`On ${item.cite}.`)
+      parts.push(item.body)
+      parts.push(`*Noted ${item.noted}${item.edited ? `, edited ${item.edited}` : ''}.*`)
+      return parts.join('\n\n')
+    })
+    return `## ${title}\n\n${text.join('\n\n---\n\n')}`
+  })
   return `${[...head, ...body].join('\n\n')}\n`
 }
 

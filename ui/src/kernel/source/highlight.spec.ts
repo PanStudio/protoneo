@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { toSpan, viewMode, toSourceInfo, type Anchor } from './adapters'
-import { anchorIndex, lineSpans, marks, pageRects, textSegments } from './highlight'
+import { anchorIndex, layerMarks, lineSpans, marks, pageRects, textSegments } from './highlight'
+import type { SpanMark } from './layers'
 
 const spans = [
   toSpan({ span_id: 's1', seq: 1, kind: 'heading', locator: { page: 1, bbox: [63, 83.75, 549, 118.4], char_start: 0, char_end: 5 } }),
@@ -18,6 +19,19 @@ describe('marks', () => {
     expect(m.get('s1')).toEqual({ spanId: 's1', anchorIds: [], status: null, focused: true })
     expect(m.get('s2')).toMatchObject({ anchorIds: ['a1', 'a2'], status: 'unverified', focused: false })
     expect(anchorIndex(spans, anchors).unresolved.map((a) => a.id)).toEqual(['a4'])
+  })
+})
+
+describe('layerMarks', () => {
+  const mark = (id: string, spanId: string, extra: Partial<SpanMark> = {}): SpanMark => ({ id, spanId, layer: 'panel', shape: 'tick', color: 'var(--pn-ink)', label: id, ...extra })
+
+  it('carries the strongest tint and draws a span hollow only when every mark on it is', () => {
+    const m = layerMarks([mark('n', 's1', { hollow: true }), mark('a', 's2', { tint: 'signal' }), mark('b', 's2', { hollow: true, tint: 'warn' }), mark('c', 's2', { tint: 'accent' }), mark('d', 's3', { tint: 'warn' })], 's9')
+    expect(m.get('s1')).toMatchObject({ status: null, hollow: true, focused: false })
+    expect(m.get('s1')!.tint).toBeUndefined()
+    expect(m.get('s2')).toMatchObject({ anchorIds: ['a', 'b', 'c'], tint: 'warn', hollow: false })
+    expect(m.get('s3')).toMatchObject({ tint: 'warn', hollow: false })
+    expect(m.get('s9')).toEqual({ spanId: 's9', anchorIds: [], status: null, focused: true })
   })
 })
 

@@ -1,11 +1,8 @@
 <script setup lang="ts">
-// The reading room: one source to read, annotate and ask, before, during and
-// after a run. It wraps the source surface. The navigator gains notation and
-// terms, the inspector becomes Passage · Notes · Ask, the reader's notes sit in
-// the margin when the page has room (gutter marks when not), and single keys
-// move through sections, figures, and the notes or answers on show. The room
-// reopens where the reader left off.
-import { computed, defineAsyncComponent, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+// The reading room: one source to read, annotate and ask, before, during and after a run. It wraps the
+// source surface: notation and terms in the navigator, Passage · Ask · Notes in the inspector, notes in
+// the margin when there is room, single keys for moving and zoom, and it reopens where the reader left off.
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import type { ObjectEntry, ReferenceEntry } from '../source/adapters'
 import type { PassageSelection, SourceLayer, SpanMark } from '../source/layers'
@@ -16,18 +13,18 @@ import { useSurfaceLayout } from '../source/surfaceLayout'
 import { useSourceStore } from '../stores/source'
 import { useAidsStore } from './aids'
 import { AI_TEXT_LAYER, aiTextMarks, useAiTextStore } from './aitext'
-import AskPanel from './AskPanel.vue'
-import { useRoomKeys, type RoomAction } from './keys'
+import { leaveField, useRoomKeys, type RoomAction } from './keys'
 import NotationList from './NotationList.vue'
 import { useNotesStore } from './notes'
 import NotesMargin from './NotesMargin.vue'
-import NotesPanel from './NotesPanel.vue'
 import PassageHints from './PassageHints.vue'
 import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
-import RoomTabs from './RoomTabs.vue'
+import RoomTabs, { type RoomTab } from './RoomTabs.vue'
 import RoomTools from './RoomTools.vue'
-import { noteMarks, NOTES_LAYER, notesLayerOn, saveNotesLayer, stepHeading, stepObject } from './room'
+import { noteMarks, NOTES_LAYER, notesLayerOn, readingPlace, roomGroups, saveNotesLayer, selectionRect, spanPlace, stepHeading, stepMarked, stepObject } from './room'
+import { useSheet } from './sheet'
+import { useGround } from './ground'
 import type { DefinitionAid } from './types'
 
 const props = withDefaults(
@@ -41,9 +38,9 @@ const props = withDefaults(
     runId?: string | null
     /** The run still takes notes from its chair; a finished run does not. */
     sendable?: boolean
-    /** App tabs after the room's own, each filled by a slot of the same id. */
-    tabs?: readonly { id: string; label: string }[]
-    /** Names the app's row of tabs, beside the room's own row named for the source. */
+    /** App tabs, a group between the source's own and your notes, each filled by a slot of the same id. */
+    tabs?: readonly RoomTab[]
+    /** Names the app's group of tabs: whose work they show. */
     tabsLabel?: string
   }>(),
   { focusSpanId: null, storageKey: undefined, runId: null, sendable: true, tabs: () => [], tabsLabel: 'Run' },
@@ -66,6 +63,10 @@ const MARGIN = 232
 const KeyHelp = defineAsyncComponent(() => import('./KeyHelp.vue'))
 const AiTextPanel = defineAsyncComponent(() => import('./AiTextPanel.vue'))
 const SelectionMenu = defineAsyncComponent(() => import('./SelectionMenu.vue'))
+const GroundNote = defineAsyncComponent(() => import('./GroundNote.vue'))
+// Mounted hidden with the room, so they are in hand by the time anyone asks or notes.
+const AskPanel = defineAsyncComponent(() => import('./AskPanel.vue'))
+const NotesPanel = defineAsyncComponent(() => import('./NotesPanel.vue'))
 
 const noun = useSourceNoun()
 const store = computed(() => useSourceStore(props.sourceId))
@@ -77,9 +78,10 @@ const aiText = computed(() => useAiTextStore(props.sourceId))
 const root = ref<HTMLElement | null>(null)
 const surface = ref<InstanceType<typeof SourceSurface> | null>(null)
 const tools = ref<InstanceType<typeof RoomTools> | null>(null)
-const askPanel = ref<InstanceType<typeof AskPanel> | null>(null)
-const notesPanel = ref<InstanceType<typeof NotesPanel> | null>(null)
+const askPanel = ref<{ focus: () => void; step: (direction: 1 | -1) => boolean } | null>(null)
+const notesPanel = ref<{ step: (direction: 1 | -1) => boolean } | null>(null)
 const top = ref<HTMLElement | null>(null)
+const body = ref<HTMLElement | null>(null)
 
 const section = ref<string | null>(null)
 const alone = ref(false)
@@ -93,9 +95,11 @@ const notesOn = ref(notesLayerOn())
 const aiTextOn = ref(false)
 let lastObject = -1
 
-const { width, layout } = useSurfaceLayout(root)
+const { layout } = useSurfaceLayout(root)
+// A tablet folds the side pane to its row of views until the reader asks for one; a link to a passage or a view asks.
+const sheet = useSheet(layout, tab, () => tab.value !== 'passage' || !!props.focusSpanId)
 // The page keeps a comfortable size; the margin opens only when there is room beside it.
-const docWidth = computed(() => (alone.value || layout.value === 'tabs' || layout.value === 'stacked' ? width.value : width.value - (layout.value === 'wide' ? 680 : 420)))
+const docWidth = computed(() => (layout.value === 'tabs' ? 0 : (surface.value?.docWidth ?? 0)))
 // Only a note whose passage has a box on a page can sit in the margin; the rest live in the Notes tab.
 const placeable = computed(() => notes.value.notes.some((n) => !!spanById.value.get(n.anchor.span_ids[0] ?? '')?.locator.bbox))
 const margin = computed(() => (notesOn.value && placeable.value && store.value.mode === 'pdf' && docWidth.value >= 980 ? MARGIN : 0))
@@ -107,8 +111,9 @@ const layers = computed<SourceLayer[]>(() => [
   ...(aiPassages.value.length ? [{ id: AI_TEXT_LAYER, label: 'Machine-typical passages', on: aiTextOn.value, count: aiPassages.value.length }] : []),
 ])
 const marks = computed(() => [
-  ...props.marks,
+  // Yours first: a crowded gutter row folds the panel's marks into +n, never your notes.
   ...(margin.value ? [] : noteMarks(notes.value.notes)),
+  ...props.marks,
   ...(aiTextOn.value ? aiTextMarks(aiPassages.value) : []),
 ])
 
@@ -117,19 +122,24 @@ const order = computed(() => new Map(store.value.spans.map((s, i) => [s.spanId, 
 const pageOf = (spanId: string) => spanById.value.get(spanId)?.locator.page ?? null
 const spanInfo = (id: string, s = spanById.value.get(id)) => (s ? { page: s.locator.page, label: `s:${String(s.seq).padStart(3, '0')}` } : null)
 /** Where a note sits, in the words its card shows: the page, or the span's own label where there are no pages. */
-const placeOf = (id: string, s = spanInfo(id)) => (s ? (s.page === null ? s.label : `p. ${s.page}`) : null)
+const placeOf = (id: string) => spanPlace(spanById.value.get(id))
 
-const rowLabel = computed(() => noun().replace(/^./, (c) => c.toUpperCase()))
-// Counts say what waits in a view; an empty view shows none, so its name reads alone.
-const tabList = computed(() => [
-  { id: 'passage', label: 'Passage' },
-  { id: 'notes', label: 'Notes', count: notes.value.notes.length || null },
-  { id: 'ask', label: `Ask the ${noun()}`, count: reader.value.current?.exchanges.length || null },
-  ...(aiText.value.status === 'unavailable' ? [] : [{ id: 'ai-text', label: 'Machine text' }]),
-  ...props.tabs,
-])
+// Three kinds of work, in their materials: the source's own tools, the app's machines, your notes.
+const groups = computed(() =>
+  roomGroups({
+    noun: noun(),
+    asked: reader.value.current?.exchanges.length ?? 0,
+    notes: notes.value.notes.length,
+    aiText: aiText.value.status !== 'unavailable',
+    app: props.tabs,
+    appLabel: props.tabsLabel,
+  }),
+)
+const { unplaced, ground, dismiss, held } = useGround(() => store.value, () => surface.value)
 
 function show(id: string): void {
+  alone.value = false
+  sheet.show()
   tab.value = id
   surface.value?.showInspectorTab()
 }
@@ -139,13 +149,8 @@ function hold(next: PassageSelection | null): void {
   menu.value = null
 }
 
-function selectionRect(): DOMRect | null {
-  const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null
-  const rect = range?.getBoundingClientRect()
-  return rect && rect.width + rect.height > 0 ? rect : null
-}
-
 function onSelect(next: PassageSelection): void {
+  dismiss()
   hold(next)
   emit('select', next)
   const rect = next.quote ? selectionRect() : null
@@ -154,23 +159,30 @@ function onSelect(next: PassageSelection): void {
 }
 
 function onMark(mark: SpanMark): void {
+  sheet.show()
   if (mark.layer === NOTES_LAYER) return openNote(mark.id.slice('note:'.length), false)
-  if (mark.layer === AI_TEXT_LAYER) {
-    hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
-    return show('ai-text')
-  }
-  hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
+  if (mark.quote) showSpan(mark.spanId, mark.quote)
+  else hold({ spanIds: [mark.spanId], quote: null, page: pageOf(mark.spanId) })
+  if (mark.layer === AI_TEXT_LAYER) return show('ai-text')
   emit('mark-click', mark)
 }
 
 function onSpanOf(entry: { span_id?: string | null; caption_span_id?: string | null } | null): void {
   const spanId = entry ? (entry.span_id ?? entry.caption_span_id ?? null) : null
   if (spanId) hold({ spanIds: [spanId], quote: null, page: pageOf(spanId) })
+  if (entry) sheet.show()
 }
 
-/** Moves the page to a span and puts it in hand, as a click on it would. */
-function showSpan(spanId: string, quote: string | null = null): void {
-  hold({ spanIds: [spanId], quote, page: pageOf(spanId) })
+/**
+ * Moves the page to a span and puts it in hand. A citation's words are painted on the page and held only when the
+ * source holds them; a find in the paper paints its words, holds the whole passage and leaves the sheet as it was.
+ */
+function showSpan(spanId: string, quote: string | null = null, found = false): void {
+  if (!found) sheet.show()
+  const take = () => hold({ spanIds: [spanId], quote: found ? null : held(spanId, quote), page: pageOf(spanId) })
+  take()
+  if (quote) return void ground(spanId, quote, take)
+  dismiss()
   surface.value?.reveal(spanId)
 }
 
@@ -231,28 +243,38 @@ function step(action: RoomAction): boolean {
   const objects = store.value.structure.objects
   const at = stepObject(objects, position.value?.page ?? 1, lastObject, dir)
   const entry = at === null ? undefined : objects[at]
-  if (at === null || !entry) return false
-  lastObject = at
-  surface.value?.goObject(entry)
-  return true
+  if (entry) surface.value?.goObject(entry)
+  lastObject = entry ? at! : lastObject
+  return !!entry
 }
 
-useRoomKeys(() => !!root.value?.offsetParent, (action) => {
+/** j and k on the page: the next marked passage, in hand and painted, or the next section where nothing is marked. */
+function stepPassage(dir: 1 | -1): boolean {
+  const stops = [...marks.value, ...(margin.value ? noteMarks(notes.value.notes) : [])]
+  if (!stops.length) return step(dir > 0 ? 'next-section' : 'previous-section')
+  const next = stepMarked(stops, order.value, readingPlace(order.value, store.value.spans, passage.value?.spanIds[0], position.value?.page ?? null, dir), dir)
+  if (next) showSpan(next.spanId, next.quote ?? null)
+  return !!next
+}
+
+useRoomKeys(() => !!root.value?.getClientRects().length, (action) => {
   switch (action) {
-    case 'search': return void tools.value?.focus()
+    case 'search': surface.value?.showDocTab(); return void nextTick(() => tools.value?.focus())
     case 'note': return note()
     case 'ask': return void ask()
     case 'define': return define()
     case 'alone': return void (alone.value = !alone.value)
+    case 'outline': return void surface.value?.toggleNav()
     case 'help': return void (help.value = true)
+    case 'zoom-in': case 'zoom-out': case 'fit': return surface.value?.zoomKey(action) ?? false
     case 'next': case 'previous': {
       const panel = tab.value === 'notes' ? notesPanel.value : tab.value === 'ask' ? askPanel.value : undefined
-      return panel ? panel.step(action === 'next' ? 1 : -1) : step(action === 'next' ? 'next-section' : 'previous-section')
+      return panel ? panel.step(action === 'next' ? 1 : -1) : stepPassage(action === 'next' ? 1 : -1)
     }
     case 'leave':
       if (menu.value) return void (menu.value = null)
       if (alone.value) return void (alone.value = false)
-      return false
+      return leaveField(root.value) || sheet.fold(body.value)
     default: return step(action)
   }
 })
@@ -267,13 +289,12 @@ function onPosition(at: PdfPosition): void {
 
 function load(): void {
   place.reset()
+  dismiss()
   hold(null)
-  void notes.value.load()
-  void aids.value.load()
-  void aiText.value.load()
+  for (const s of [notes.value, aids.value, aiText.value]) void s.load()
 }
-onMounted(load)
-watch(() => props.sourceId, load)
+// At setup, before anything the parent asks of the room once it is mounted.
+watch(() => props.sourceId, load, { immediate: true })
 watch(tab, (id) => id === 'ask' && void reader.value.load(), { immediate: true })
 
 // The inspector scrolls as one pane, so a new tab, or a new passage in the passage tab, starts at its top.
@@ -296,6 +317,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       :storage-key="storageKey"
       :margin="margin"
       :alone="alone"
+      :peek="sheet.peek.value"
       inspector-label="Notes and Ask"
       @select="onSelect"
       @mark-click="onMark"
@@ -306,10 +328,11 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       @position="onPosition"
     >
       <template #toolbar>
-        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :alone="alone" @open="showSpan" @alone="alone = !alone" @help="help = true">
+        <RoomTools ref="tools" :source-id="sourceId" :active-span-id="passage?.spanIds[0] ?? null" :position="position" :paged="store.mode === 'pdf'" :alone="alone" @open="(id, quote) => showSpan(id, quote, true)" @alone="alone = !alone" @help="help = true">
           <slot name="toolbar" />
         </RoomTools>
       </template>
+      <template v-if="unplaced" #note><GroundNote :note="unplaced" @close="dismiss" /></template>
       <template #navigator-extra>
         <slot name="navigator-extra" />
         <NotationList :aids="aids" @span="showSpan" />
@@ -317,47 +340,28 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       <template #margin="{ top: spanTop }">
         <NotesMargin :notes="notes.notes" :top="spanTop" :active="activeNote" @open="openNote" />
       </template>
-      <template #inspector="{ selection, object, reference }">
+      <template #inspector="{ object, reference }">
         <span ref="top" hidden />
-        <RoomTabs v-model="tab" :tabs="tabList" :rows="tabs.length ? [rowLabel, tabsLabel] : null" :own="tabList.length - tabs.length" />
-        <div v-show="tab === 'passage'">
-          <slot name="passage" :passage="passage">
-            <SourceInspector :selection="selection" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan">
-              <template #empty><PassageHints /></template>
-            </SourceInspector>
-          </slot>
+        <RoomTabs v-model="tab" :groups="groups" :folded="layout === 'stacked' ? sheet.peek.value : null" @open="sheet.show" @toggle="sheet.toggle" />
+        <div v-show="!sheet.peek.value" ref="body" class="sheet-body">
+          <div v-show="tab === 'passage'">
+            <slot name="passage" :passage="passage">
+              <SourceInspector :selection="passage" :object="object" :reference="reference" :spans="store.spans" :figure-url="store.figureUrl" @span-link="showSpan">
+                <template #empty><PassageHints /></template>
+              </SourceInspector>
+            </slot>
+          </div>
+          <NotesPanel v-show="tab === 'notes'" ref="notesPanel" v-model:composing="composing" v-model:active="activeNote" :store="notes" :passage="passage" :order="order" :place-of="placeOf"
+            :run-id="sendable ? runId : null" @span="(id, quote) => (quote ? void ground(id, quote) : surface?.reveal(id))" />
+          <AiTextPanel v-if="tab === 'ai-text'" :store="aiText" :marked="aiTextOn" @span="showSpan" @note="noteOn(null)" @mark="aiTextOn = !aiTextOn" />
+          <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" @note="noteOn" />
+          <div v-for="t in tabs" v-show="tab === t.id" :key="t.id" class="pane"><slot :name="t.id" :passage="passage" /></div>
         </div>
-        <NotesPanel
-          v-show="tab === 'notes'"
-          ref="notesPanel"
-          v-model:composing="composing"
-          v-model:active="activeNote"
-          :store="notes"
-          :passage="passage"
-          :order="order"
-          :place-of="placeOf"
-          :run-id="sendable ? runId : null"
-          @span="(id) => surface?.reveal(id)"
-        />
-        <AiTextPanel v-if="tab === 'ai-text'" :store="aiText" :marked="aiTextOn" @span="showSpan" @note="noteOn(null)" @mark="aiTextOn = !aiTextOn" />
-        <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" @note="noteOn" />
-        <div v-for="t in tabs" v-show="tab === t.id" :key="t.id" class="pane"><slot :name="t.id" :passage="passage" /></div>
       </template>
     </SourceSurface>
     <Teleport to="body">
-      <SelectionMenu
-        v-if="menu"
-        :rect="menu.rect"
-        :quote="menu.quote"
-        :page="menu.page"
-        :definitions="menu.definitions"
-        @note="note"
-        @ask="ask"
-        @define="define"
-        @ask-meaning="askMeaning"
-        @span="showSpan"
-        @close="menu = null"
-      />
+      <SelectionMenu v-if="menu" :rect="menu.rect" :quote="menu.quote" :page="menu.page" :definitions="menu.definitions"
+        @note="note" @ask="ask" @define="define" @ask-meaning="askMeaning" @span="showSpan" @close="menu = null" />
     </Teleport>
     <KeyHelp v-if="help" v-model:open="help" />
   </div>
@@ -374,13 +378,23 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   min-width: 0;
 }
 
+/* Read: the page alone over the whole window, the app and the shell behind it. */
+.room.alone {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: var(--pn-bg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room.alone { animation: pn-room-alone var(--pn-dur-2) var(--pn-ease); }
+  @keyframes pn-room-alone { from { opacity: 0; } }
+}
+
 .surface {
   flex: 1;
   min-height: 0;
 }
 
-.pane {
-  padding: var(--pn-space-4);
-  min-width: 0;
-}
+.pane { padding: var(--pn-space-4); min-width: 0; }
 </style>

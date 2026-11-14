@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // One review: the paper with the panel's work on it, the panel's seats, the
-// agenda, the reviewer's form or the report, and the record. The header is the
-// route of those views with your move beside it. Report events on the run stream
-// refresh the job; a slow poll covers a dropped stream.
+// agenda, the reviewer's form or the report, and the record. The header is calm:
+// the paper's whole title with your move beside it, then the route of those
+// views on one line. Report events on the run stream refresh the job; a slow
+// poll covers a dropped stream.
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
@@ -15,19 +16,20 @@ import PButton from '../../kernel/ui/PButton.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PPage from '../../kernel/ui/PPage.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
-import PStatus from '../../kernel/ui/PStatus.vue'
-import { formatDuration, formatWhen } from '../../kernel/ui/status'
 import type { Job } from './api'
 import ChairBar from './chair/ChairBar.vue'
 import { phaseRail } from './chair/model'
-import { jobStages, nextAction, type SheetState } from './desk/stages'
+import DeskMove from './desk/DeskMove.vue'
+import DeskRoute from './desk/DeskRoute.vue'
+import JobFacts from './desk/JobFacts.vue'
+import { deskMove, routeLegs } from './desk/route'
+import { jobStages, nextAction } from './desk/stages'
+import { useJob } from './desk/useJob'
 import GoneState from './GoneState.vue'
-import JobRoute from './JobRoute.vue'
 import JobTabs from './JobTabs.vue'
-import { jobStatus, roleLabel } from './format'
 import { reportExported } from './report/exported'
 import { useReviewStore } from './store'
-import { toWorksheet, type Worksheet } from './worksheet/api'
+import { toWorksheet } from './worksheet/api'
 
 const FormExportDialog = defineAsyncComponent(() => import('./export/FormExportDialog.vue'))
 
@@ -40,19 +42,18 @@ const route = useRoute()
 const router = useRouter()
 const { api } = useKernelServices()
 
-const job = shallowRef<Job | null>(null)
 const run = shallowRef<RunStore | null>(null)
-const failure = ref<string | null>(null)
-const missing = ref(false)
 const starting = ref<string | null>(null)
 const exporting = ref(false)
-const sheet = shallowRef<SheetState | null>(null)
-const sheetRead = ref(false)
-let timer: ReturnType<typeof setTimeout> | null = null
+const { job, failure, missing, sheet, sheetRead, building, settled, refresh, showSheet } = useJob(
+  () => props.jobId,
+  {
+    job: (id) => review.getJob(id),
+    worksheet: async (id) => toWorksheet(await api.get('/api/v1/apps/review/jobs/{job_id}/worksheet', { path: { job_id: id } })),
+  },
+  { loaded: warm, reset: forgetRun },
+)
 
-const state = computed(() => (job.value ? jobStatus(job.value) : null))
-const building = computed(() => !!job.value && (job.value.status === 'reporting' || job.value.reports.some((r) => r.status === 'building')))
-const settled = computed(() => !!state.value && !building.value && ['completed', 'failed', 'cancelled'].includes(job.value?.runStatus ?? ''))
 const reviewer = computed(() => job.value?.role === 'reviewer')
 const docTab = computed(() => (reviewer.value ? 'review' : 'report'))
 const tab = computed({
@@ -87,10 +88,14 @@ function gateAt(stops: { gate: boolean; state: string }[]): { at: number; of: nu
   return at < 0 ? null : { at: at + 1, of: gates.length }
 }
 const next = computed(() => nextAction(stages.value, sheet.value))
-// The route says whose move it is, so it waits for the run and the review form;
-// read without them it would claim every step done before the form is.
-const routeKnown = computed(() => !!job.value && sheetRead.value && (!run.value || !['idle', 'loading'].includes(run.value.status)))
+// The route says whose move it is, so it waits for the run's turns and the review
+// form; read without them it would claim every step done before the form is, or
+// a finished panel skipped. A run with no turns at all is known once it has landed.
+const turnsIn = computed(() => !!run.value && run.value.status === 'ready' && Object.keys(run.value.feed.turns).length > 0)
+const routeKnown = computed(() => !!job.value && sheetRead.value && (!run.value || turnsIn.value || run.value.landed))
 const stopped = computed(() => (job.value && ['failed', 'cancelled'].includes(job.value.runStatus ?? '') ? (job.value.runError ?? (job.value.stopReason ? stopReasonText(job.value.stopReason) : 'It ended before the last step.')) : null))
+const legs = computed(() => routeLegs(stages.value, docTab.value, run.value?.ledger.length ?? 0))
+const move = computed(() => deskMove({ stages: stages.value, next: next.value, tab: tab.value, live: !settled.value, stopped: stopped.value }))
 const activeReport = computed({
   get: () => (typeof route.query.report === 'string' ? route.query.report : job.value?.reportTemplate ?? null),
   set: (id: string | null) => void router.replace({ query: { ...route.query, tab: docTab.value, report: id ?? undefined } }),
@@ -99,47 +104,24 @@ const program = computed(() => review.programs.find((p) => p.programId === job.v
 // The reviewer completes the form on the Review tab; other roles keep the one-off fill.
 const canExport = computed(() => !reviewer.value && !!program.value?.hasForm && job.value?.runStatus === 'completed')
 const programName = computed(() => program.value?.name ?? job.value?.programId ?? '')
-const wall = computed(() => Number(run.value?.run?.usage.wall_seconds))
 
-function showSheet(next: Worksheet): void {
-  const required = next.fields.filter((f) => f.required)
-  sheet.value = { status: next.status, required: required.length, mine: required.filter((f) => !next.missing.includes(f.fieldId)).length }
+function forgetRun(): void {
+  run.value?.detach()
+  run.value = null
 }
 
-async function loadSheet(): Promise<void> {
-  if (!reviewer.value || job.value?.runStatus !== 'completed') {
-    sheetRead.value = true
-    return
+// Each read warms the paper for the paper view and follows the job's run.
+function warm(next: Job): void {
+  if (tab.value === 'paper' && next.sourceIds[0]) {
+    const src = useSourceStore(next.sourceIds[0])
+    void src.load()
+    void src.loadStructure()
   }
-  try {
-    showSheet(toWorksheet(await api.get('/api/v1/apps/review/jobs/{job_id}/worksheet', { path: { job_id: props.jobId } })))
-  } catch {
-    sheet.value = null
+  if (!run.value || run.value.runId !== next.runId) {
+    run.value?.detach()
+    run.value = useRunStore(next.runId)
+    run.value.attach()
   }
-  sheetRead.value = true
-}
-
-async function refresh(): Promise<void> {
-  if (timer) clearTimeout(timer)
-  try {
-    job.value = await review.getJob(props.jobId)
-    failure.value = null
-    if (tab.value === 'paper' && job.value.sourceIds[0]) {
-      const src = useSourceStore(job.value.sourceIds[0])
-      void src.load()
-      void src.loadStructure()
-    }
-    if (!run.value || run.value.runId !== job.value.runId) {
-      run.value?.detach()
-      run.value = useRunStore(job.value.runId)
-      run.value.attach()
-    }
-    if (!sheet.value) void loadSheet()
-  } catch (cause) {
-    missing.value = !job.value && cause instanceof ApiError && cause.status === 404
-    failure.value = cause instanceof ApiError ? cause.message : String(cause)
-  }
-  if (!settled.value && !missing.value) timer = setTimeout(() => void refresh(), building.value ? 8000 : 3000)
 }
 
 // Building runs the report writer (live inference), so it starts only on a click.
@@ -164,37 +146,30 @@ if (tab.value === 'paper') {
   void import('./desk/ReviewDesk.vue')
   void import('pdfjs-dist')
 }
-watch(() => props.jobId, () => void refresh(), { immediate: true })
 if (!review.programs.length) void review.loadPrograms()
-onBeforeUnmount(() => {
-  if (timer) clearTimeout(timer)
-  run.value?.detach()
-})
+onBeforeUnmount(() => run.value?.detach())
 </script>
 
 <template>
-  <PPage :class="{ 'on-paper': tab === 'paper' || tab === 'review' || tab === 'report' }" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" :title="job?.title ?? 'Review'" :source-title="!!job" wide flush compact>
-    <template v-if="job || !failure" #meta>
-      <span v-if="!job" class="pn-faint">Opening the review</span>
-      <template v-else>
-        <PStatus :status="state!.status" :label="state!.label" />
-        <span>{{ roleLabel(job.role) }}</span>
-        <span v-if="run?.participants.length">{{ run.participants.length }} participants</span>
-        <span v-if="Number.isFinite(wall) && wall > 0">{{ formatDuration(wall) }}</span>
-        <span>{{ formatWhen(job.createdAt) }}</span>
-        <span v-if="job.stopReason && job.runStatus !== 'completed'" class="pn-faint">{{ stopReasonText(job.stopReason) }}</span>
-      </template>
+  <PPage :class="['job', { 'on-paper': tab === 'paper' || tab === 'review' || tab === 'report' }]" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" wide flush compact>
+    <template #title>
+      <JobFacts :job="job" :run="run" :program="programName" />
+      <h1 :class="['paper-title', 'pn-source-title', { waiting: !job && !failure }]">{{ job?.title ?? (failure ? 'Review' : '') }}</h1>
     </template>
-    <template v-if="job" #actions>
-      <PButton v-if="job.ensembleId" icon="scale" :to="{ name: 'ensemble', params: { ensembleId: job.ensembleId } }">Panel agreement</PButton>
-      <PButton v-if="canExport" icon="export" @click="exporting = true">Fill venue form</PButton>
-      <PButton v-if="!reviewer && writeServed && job.report?.status === 'completed'" icon="edit" :to="{ path: '/write/new', query: { reviewRunId: job.runId } }">
-        Revise with Write
-      </PButton>
+    <template v-if="job || !failure" #primary>
+      <DeskMove :move="routeKnown ? move : null" @go="tab = $event" />
     </template>
     <template v-if="job || !failure" #route>
       <div v-if="!routeKnown" class="route-wait" aria-hidden="true" />
-      <JobRoute v-else v-model="tab" :stages="stages" :next="next" :doc-tab="docTab" :live="!settled" :stopped="stopped" :events="run?.feed.events.length ?? 0" />
+      <DeskRoute v-else v-model="tab" :legs="legs">
+        <template v-if="job && (job.ensembleId || canExport || (!reviewer && writeServed && job.report?.status === 'completed'))">
+          <PButton v-if="job.ensembleId" size="sm" variant="ghost" icon="scale" :to="{ name: 'ensemble', params: { ensembleId: job.ensembleId } }">Panel agreement</PButton>
+          <PButton v-if="canExport" size="sm" variant="ghost" icon="export" @click="exporting = true">Fill venue form</PButton>
+          <PButton v-if="!reviewer && writeServed && job.report?.status === 'completed'" size="sm" variant="ghost" icon="edit" :to="{ path: '/write/new', query: { reviewRunId: job.runId } }">
+            Revise with Write
+          </PButton>
+        </template>
+      </DeskRoute>
     </template>
 
     <GoneState v-if="missing" what="review" />
@@ -242,53 +217,107 @@ onBeforeUnmount(() => {
 }
 
 
-/* A phone keeps its height for the document on every tab. */
+/* The header is calm: what the review is, the paper's whole title under it,
+   and your move set beside them. The title wraps; it is never cut. */
+.job :deep(> .head .row) {
+  align-items: center;
+  gap: var(--pn-space-5);
+}
+
+/* The header measures itself. With room, the move takes two fifths of it, enough
+   to say why beside the button; without, it drops under the title across the width. */
+.job :deep(> .head) {
+  --desk-move-w: clamp(380px, 40cqi, 440px);
+
+  container: job-head / inline-size;
+}
+
+.job :deep(> .head .titles) {
+  --fact-h: calc(var(--pn-text-xs) * 1.5);
+  --line-h: calc(var(--pn-text-lg) * 1.08 * 1.22);
+  --title-lines: 2;
+
+  /* Hung from the top, the facts sit level with the move's eyebrow and the title
+     with its title; a title shorter than the lines held for it leaves room below
+     rather than dropping into the middle once it is read. */
+  justify-content: flex-start;
+  gap: 3px;
+  /* A paper's title is held at the lines it most often takes at this width,
+     so the header keeps its height while the review and its typeface arrive. */
+  min-height: calc(var(--fact-h) + 3px + var(--title-lines) * var(--line-h));
+}
+
+/* Beside the move, a column this narrow sets most titles in three lines, and the
+   move's narrower why may take the third line their height leaves it. */
+@container job-head (min-width: 880px) and (max-width: 1279px) {
+  .job :deep(> .head .titles) {
+    --title-lines: 3;
+  }
+
+  .job :deep(> .head .row) {
+    --desk-why-lines: 3;
+  }
+}
+
+@container job-head (max-width: 879px) {
+  .job :deep(> .head .row) {
+    --desk-move-w: 100%;
+
+    flex-wrap: wrap;
+    gap: var(--pn-space-3) var(--pn-space-2);
+  }
+
+  .job :deep(> .head .titles) {
+    flex: 1 1 calc(100% - 38px);
+  }
+
+  .job :deep(> .head .actions) {
+    flex: 1 1 100%;
+  }
+}
+
+.paper-title {
+  max-width: 62ch;
+  color: var(--pn-text);
+  font-size: calc(var(--pn-text-lg) * 1.08);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+/* Until the review is read its title is an empty place at the lines kept for it,
+   so the facts above it stay where the title will leave them. */
+.paper-title.waiting {
+  min-height: calc(var(--title-lines, 1) * var(--line-h, 1lh));
+}
+
+/* The route's own line, held while the review is read. */
+.route-wait {
+  height: 44px;
+}
+
+/* A phone stacks them: the facts, the title, then the move across the width. */
 @media (max-width: 700px) {
   :deep(> .head) {
     padding-block: var(--pn-space-2) 0;
     gap: var(--pn-space-1);
   }
 
-  :deep(> .head .row) {
-    flex-wrap: wrap;
+  .job :deep(> .head .row) {
+    align-items: flex-start;
     gap: var(--pn-space-2);
   }
 
-  /* The title gives way to the next action on the same line; other actions wrap under it. */
-  :deep(> .head .titles) {
-    flex: 1 1 96px;
+  .job :deep(> .head .titles) {
+    --line-h: calc(var(--pn-text-md) * 1.25);
+    /* Across a phone a title runs to three lines. */
+    --title-lines: 3;
+
+    justify-content: flex-start;
   }
 
-  :deep(> .head .actions) {
-    flex-wrap: nowrap;
-    max-width: 100%;
-  }
-
-  /* Two lines beside the action read about twice what one ellipsed line did. */
-  :deep(> .head .title) {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+  .paper-title {
     font-size: var(--pn-text-md);
-    line-height: 1.2;
-    white-space: normal;
-    text-wrap: pretty;
-  }
-
-  :deep(> .head .meta) {
-    display: none;
-  }
-}
-
-/* The route's own height, held while the review is read, so the page below does not jump. */
-.route-wait {
-  height: 102px;
-}
-
-@media (max-width: 700px) {
-  .route-wait {
-    height: 140px;
+    line-height: 1.25;
   }
 }
 

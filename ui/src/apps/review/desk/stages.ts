@@ -58,7 +58,8 @@ function plural(n: number, one: string, many = `${one}s`): string {
 function machineStages(input: StageInput): Record<Group, Stage> {
   const order: Group[] = ['panel', 'agenda', 'debate', 'synthesis']
   const by = new Map<Group, StageTurn[]>(order.map((g) => [g, []]))
-  for (const t of input.turns) by.get(stageGroup(t.phase))!.push(t)
+  // A question put to the panel afterwards is not a stage of its work; one that fails stops nothing.
+  for (const t of input.turns) if (t.phase !== 'probe') by.get(stageGroup(t.phase))!.push(t)
   const terminal = ['completed', 'failed', 'cancelled'].includes(input.runStatus ?? '')
   const lastSeen = Math.max(-1, ...order.map((g, i) => (by.get(g)!.length ? i : -1)))
   const out = {} as Record<Group, Stage>
@@ -89,8 +90,8 @@ function reviewStages(input: StageInput, synthesisDone: boolean): [Stage, Stage]
     const yours: StageState = input.reportReady ? 'done' : synthesisDone ? 'waiting' : 'queued'
     const exported = yours === 'done' && !!input.reportExported
     return [
-      { id: 'review', label: 'Your review', owner: 'human', state: yours },
-      { id: 'export', label: 'Export', owner: 'human', state: exported ? 'done' : 'queued', detail: exported ? 'File written' : null },
+      { id: 'review', label: 'Report', owner: 'machine', state: yours, detail: yours === 'done' ? 'Written' : null },
+      { id: 'export', label: 'Download', owner: 'human', state: exported ? 'done' : 'queued', detail: exported ? 'File written' : yours === 'done' ? 'When you want it' : null },
     ]
   }
   const ready = !!sheet && sheet.required > 0 && sheet.mine >= sheet.required

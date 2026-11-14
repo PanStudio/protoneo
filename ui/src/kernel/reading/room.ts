@@ -1,7 +1,8 @@
-// Pure parts of the reading room: stepping through sections and figures, the
+// Pure parts of the reading room: stepping through sections, figures and marked passages, the
 // reader's notes as gutter marks, and where the reader left off.
-import type { HeadingEntry, ObjectEntry } from '../source/adapters'
+import type { HeadingEntry, ObjectEntry, Span } from '../source/adapters'
 import type { SpanMark } from '../source/layers'
+import type { RoomGroup, RoomTab } from './RoomTabs.vue'
 import type { Note } from './types'
 
 /** The heading `direction` steps from the one the reader is in; none past either end. */
@@ -24,6 +25,51 @@ export function stepObject(objects: readonly ObjectEntry[], page: number, last: 
   }
   for (let i = objects.length - 1; i >= 0; i -= 1) if (pageOf(i) < page || (here && pageOf(i) === page && i < last)) return i
   return null
+}
+
+/**
+ * The marked passage `direction` steps to, in reading order. `from` is a place
+ * in that order: the passage in hand, or half a step before the page in view so
+ * the first mark on it comes next. Several marks on one span are one stop.
+ */
+export function stepMarked(marks: readonly SpanMark[], order: ReadonlyMap<string, number>, from: number, direction: 1 | -1): SpanMark | null {
+  const stops = new Map<number, SpanMark>()
+  for (const m of marks) {
+    const at = order.get(m.spanId)
+    if (at !== undefined && (!stops.has(at) || (m.quote && !stops.get(at)!.quote))) stops.set(at, m)
+  }
+  const sorted = [...stops].sort((a, b) => a[0] - b[0])
+  const hit = direction === 1 ? sorted.find(([at]) => at > from) : sorted.filter(([at]) => at < from).pop()
+  return hit?.[1] ?? null
+}
+
+/** Where j and k start: the passage in hand, else just before the first span on the page in view. */
+export function readingPlace(order: ReadonlyMap<string, number>, spans: readonly Span[], held: string | undefined, page: number | null, direction: 1 | -1): number {
+  if (held !== undefined && order.has(held)) return order.get(held)!
+  const first = page === null ? -1 : spans.findIndex((s) => (s.locator.page ?? 0) >= page)
+  return first >= 0 ? first - 0.5 : direction === 1 ? -0.5 : spans.length
+}
+
+/** Where the reader's dragged words sit on screen, for a menu beside them; null without any. */
+export function selectionRect(): DOMRect | null {
+  const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null
+  const rect = range?.getBoundingClientRect()
+  return rect && rect.width + rect.height > 0 ? rect : null
+}
+
+const TASK_LINE = /^(\s*[-*•]\s+\[)([ xX])(\]\s)/
+
+/** Ticks or unticks the nth "- [ ]" box of a note, counted in the note's own order. */
+export function tickTask(body: string, n: number): string {
+  let at = -1
+  return body
+    .split('\n')
+    .map((line) => {
+      const m = TASK_LINE.exec(line)
+      if (!m || ++at !== n) return line
+      return m[1] + (m[2] === ' ' ? 'x' : ' ') + line.slice(m[1]!.length + 1)
+    })
+    .join('\n')
 }
 
 export const NOTES_LAYER = 'notes'
@@ -90,4 +136,38 @@ export function saveNotesLayer(on: boolean): void {
   } catch {
     // The choice just lasts for this page view.
   }
+}
+
+export interface GroupCounts {
+  /** The source's noun, "paper" or "source". */
+  noun: string
+  asked: number
+  notes: number
+  aiText: boolean
+  app: readonly RoomTab[]
+  appLabel: string
+}
+
+/** Where a span sits, as a note's card names it: "p. 6", or "s:042" for a source without pages. */
+export function spanPlace(span: Pick<Span, 'seq' | 'locator'> | undefined): string | null {
+  if (!span) return null
+  return span.locator.page === null ? `s:${String(span.seq).padStart(3, '0')}` : `p. ${span.locator.page}`
+}
+
+/**
+ * The room's views in three kinds of work, in their materials: the source's own
+ * tools, the app's machines, your notes. Counts say what waits in a view; an
+ * empty one shows none.
+ */
+export function roomGroups(c: GroupCounts): RoomGroup[] {
+  const source: RoomTab[] = [
+    { id: 'passage', label: 'Passage' },
+    { id: 'ask', label: `Ask the ${c.noun}`, short: 'Ask', count: c.asked || null, keyHint: 'A' },
+    ...(c.aiText ? [{ id: 'ai-text', label: 'AI text estimate', short: 'AI text' }] : []),
+  ]
+  return [
+    { id: 'source', label: c.noun.replace(/^./, (ch) => ch.toUpperCase()), sign: 'paper', tabs: source },
+    ...(c.app.length ? [{ id: 'app', label: c.appLabel, sign: 'pencil' as const, tabs: c.app }] : []),
+    { id: 'yours', label: 'Notes', sign: 'ink', tabs: [{ id: 'notes', label: 'Notes', count: c.notes || null, keyHint: 'N' }] },
+  ]
 }

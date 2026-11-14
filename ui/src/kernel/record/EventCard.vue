@@ -7,6 +7,7 @@ import { computed } from 'vue'
 import type { LedgerEntry } from '../run/adapters'
 import { useRecord } from './context'
 import PCite from './PCite.vue'
+import SeatText from './SeatText.vue'
 import { unsupportedNumbers } from './verify'
 import VerifyMark from './VerifyMark.vue'
 
@@ -45,7 +46,7 @@ const numbers = computed(() => unsupportedNumbers(props.entry.ext))
       <span v-if="value !== null" class="value pn-mono">{{ value }}</span>
       <span class="id pn-mono">{{ entry.eventId }}</span>
     </header>
-    <p class="text">{{ entry.text }}</p>
+    <p class="text"><SeatText :text="entry.text" :speaker="entry.speaker" /></p>
     <div v-if="tags.length || entry.valid === false || numbers.length" class="tags">
       <span v-if="entry.valid === false" class="tag bad">Withdrawn</span>
       <VerifyMark v-if="numbers.length" status="partially_verified" :numbers="numbers" />
@@ -160,7 +161,7 @@ const numbers = computed(() => unsupportedNumbers(props.entry.ext))
 }
 
 
-.compact .text {
+.event.compact .text {
   display: -webkit-box;
   -webkit-line-clamp: 4;
   line-clamp: 4;

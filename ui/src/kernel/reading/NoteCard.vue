@@ -8,10 +8,11 @@ import PButton from '../ui/PButton.vue'
 import NoteEditor from './NoteEditor.vue'
 import ReadingText from './ReadingText.vue'
 import { problemText, type NotesStore } from './notes'
+import { tickTask } from './room'
 import type { Note } from './types'
 
 const props = defineProps<{ note: Note; place: string | null; active: boolean; store: NotesStore; sendable?: boolean }>()
-const emit = defineEmits<{ span: [spanId: string]; send: [] }>()
+const emit = defineEmits<{ span: [spanId: string, quote: string | null]; send: [] }>()
 const noun = useSourceNoun()
 
 const editing = ref(false)
@@ -23,7 +24,7 @@ const error = ref<string | null>(null)
 const anchored = computed(() => props.note.anchor.span_ids[0] ?? null)
 const edited = computed(() => props.note.updated_at !== props.note.created_at)
 const day = computed(() => new Date(props.note.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))
-const where = computed(() => [anchored.value ? (props.place ?? 'a passage') : `whole ${noun()}`, day.value].join(' · '))
+const where = computed(() => [anchored.value ? (props.place ?? 'a passage') : `whole ${noun()}`, day.value, ...(edited.value ? ['edited'] : [])].join(' · '))
 
 function edit(): void {
   draft.value = props.note.body
@@ -49,26 +50,26 @@ const save = (body: string) =>
     editing.value = false
   })
 const remove = () => act(() => props.store.remove(props.note.note_id))
+const tick = (n: number) => act(() => props.store.update(props.note.note_id, tickTask(props.note.body, n)))
 </script>
 
 <template>
   <article class="card pn-yours" :class="{ active }" :data-note="note.note_id">
     <header class="head">
       <span class="pn-sign pn-sign--ink" aria-hidden="true" />
-      <span class="who">{{ edited ? 'Your note · edited' : 'Your note' }}</span>
-      <span class="meta">{{ where }}</span>
+      <span class="meta"><span class="pn-sr-only">Your note, </span>{{ where }}</span>
       <span v-if="!editing && !confirming" class="acts">
         <PButton v-if="sendable" class="send" size="sm" variant="ghost" icon="send" label="Send to the panel" title="Send a copy into the run" @click="emit('send')">Send</PButton>
         <PButton class="tool" size="sm" variant="ghost" icon="edit" label="Edit" title="Edit" @click="edit" />
         <PButton class="tool" size="sm" variant="ghost" icon="trash" label="Delete" title="Delete" @click="confirming = true" />
       </span>
     </header>
-    <button v-if="anchored && note.anchor.quote" type="button" class="quote" title="Show in the document" @click="emit('span', anchored)">
+    <button v-if="anchored && note.anchor.quote" type="button" class="quote" title="Show in the document" @click="emit('span', anchored, note.anchor.quote ?? null)">
       <POwn by="source" inline>{{ note.anchor.quote }}</POwn>
     </button>
-    <button v-else-if="anchored" type="button" class="quote plain" @click="emit('span', anchored)">Show the passage</button>
+    <button v-else-if="anchored" type="button" class="quote plain" @click="emit('span', anchored, note.anchor.quote ?? null)">Show the passage</button>
     <NoteEditor v-if="editing" v-model="draft" verb="Save" label="Edit note" :busy="busy" autofocus @submit="save" @cancel="editing = false" />
-    <ReadingText v-else class="body" :text="note.body" />
+    <ReadingText v-else class="body" :text="note.body" tickable @tick="tick" />
     <p v-if="error" class="err" role="alert">{{ error }}</p>
     <div v-if="confirming" class="confirm">
       <span class="ask">Delete this note? It cannot be brought back.</span>
@@ -113,11 +114,6 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
   min-height: var(--pn-control-height-sm);
 }
 
-.who {
-  color: var(--pn-ink);
-  font: 600 var(--pn-label-size) / 1.2 var(--pn-font);
-}
-
 .meta {
   min-width: 0;
   color: var(--pn-text-faint);
@@ -129,13 +125,17 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
   align-items: center;
   gap: 2px;
   margin: -4px -4px -4px auto;
+}
+
+/* The icons stay quiet until the card is in hand; a word keeps its full contrast. */
+.acts .tool {
   opacity: 0.6;
   transition: opacity var(--pn-dur-1) var(--pn-ease);
 }
 
-.card:hover .acts,
-.card:focus-within .acts,
-.card.active .acts {
+.card:hover .tool,
+.card:focus-within .tool,
+.card.active .tool {
   opacity: 1;
 }
 
@@ -208,7 +208,7 @@ const remove = () => act(() => props.store.remove(props.note.note_id))
 }
 
 @media (pointer: coarse) {
-  .acts {
+  .acts .tool {
     opacity: 1;
   }
 }

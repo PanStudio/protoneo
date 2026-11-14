@@ -9,13 +9,18 @@
     GET  /jobs/{id}/worksheet/verify               what the reviewer must check themselves
     PUT  /jobs/{id}/worksheet/checks/{item}        {done}: one of those, checked or not
     POST /jobs/{id}/worksheet/approve              signs the review as it stands
+    GET  /jobs/{id}/worksheet/document?format=     your answers as markdown (default) or pdf
 """
 
 from __future__ import annotations
 
+import asyncio
+from typing import Literal
+
 from fastapi import APIRouter, Path, Response
 from pydantic import BaseModel, Field
 
+from apps.review.export.pdf import PDF_MIME, markdown_to_pdf
 from apps.review.jobs import JobStore
 from apps.review.report_worker import ReportWorker
 from apps.review.worksheet import Worksheets, section_reviser
@@ -89,4 +94,22 @@ def worksheet_router(ctx: KernelContext, worker: ReportWorker) -> APIRouter:
     async def approve(job_id: str) -> WorksheetView:
         return await sheets.approve(job_id)
 
+    @router.get("/jobs/{job_id}/worksheet/document", response_class=Response)
+    async def document(
+        job_id: str, format: Literal["markdown", "pdf"] = "markdown"
+    ) -> Response:
+        """The reviewer's own answers, question by question. Panel drafts stay out."""
+        stem, text = await sheets.document(job_id)
+        if format == "pdf":
+            data = await asyncio.to_thread(markdown_to_pdf, text)
+            return _download(data, PDF_MIME, f"{stem}.pdf")
+        return _download(text, "text/markdown; charset=utf-8", f"{stem}.md")
+
     return router
+
+
+def _download(content: str | bytes, mime: str, filename: str) -> Response:
+    return Response(
+        content=content, media_type=mime,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )  # fmt: skip

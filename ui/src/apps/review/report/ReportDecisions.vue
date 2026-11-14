@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The decision forecast: the headline decision as the panel's pencil slip,
+// The panel's scores: the headline decision as the panel's pencil slip,
 // then every criterion by panelist. In edit mode a person can override a
 // decided value; the override becomes a protected field (rule 9).
 import { computed } from 'vue'
@@ -37,9 +37,10 @@ function range(r: GridRow): { lo: string; hi: string; width: number } | null {
 }
 const agreement = computed(() => {
   const open = props.rows.filter((r) => r.contested)
-  if (!open.length) return 'The panel left no dispute open.'
+  // Counted as scores, so it never reads as the room's list of open cruxes.
+  if (!open.length) return 'No score stays split.'
   const n = open.length
-  const lead = `${n} ${n === 1 ? 'dispute stays' : 'disputes stay'} open`
+  const lead = `${n} ${n === 1 ? 'score stays' : 'scores stay'} split`
   const ranged = open.map((r) => ({ r, s: range(r) })).filter((x) => x.s !== null)
   const widest = ranged.sort((a, b) => b.s!.width - a.s!.width)[0]
   return widest ? `${lead}; the widest is ${widest.r.title.toLowerCase()}, scored ${widest.s!.lo} to ${widest.s!.hi}.` : `${lead}.`
@@ -60,7 +61,7 @@ function onInput(row: GridRow, e: Event): void {
 
 <template>
   <section v-if="rows.length" id="rep-decision" class="decisions" aria-labelledby="dec-h">
-    <h2 id="dec-h">Decision forecast</h2>
+    <h2 id="dec-h">The panel's scores</h2>
     <div v-if="head" class="forecast pn-pencil">
       <PProvenance who="The panel" :cost="`${head.decision?.method || 'no method recorded'} of ${participants.length} seats`" />
       <div class="big">

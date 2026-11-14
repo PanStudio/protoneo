@@ -57,6 +57,8 @@ function firstLineOf(spanId: string, n: number): boolean {
         class="line"
         :class="{ marked: lineMark(i + 1), focused: lineMark(i + 1)?.focused }"
         :data-status="lineMark(i + 1)?.status ?? ''"
+        :data-tint="lineMark(i + 1)?.tint"
+        :data-hollow="lineMark(i + 1)?.hollow ? '' : undefined"
         :data-span-id="byLine.get(i + 1)?.find((id) => firstLineOf(id, i + 1))"
         @click="byLine.get(i + 1)?.[0] && emit('span-click', byLine.get(i + 1)![0]!)"
       >
@@ -118,8 +120,23 @@ function firstLineOf(spanId: string, n: number): boolean {
   background: var(--pn-accent-soft);
 }
 
+.line.marked[data-tint='signal'] {
+  background: var(--pn-signal-soft);
+}
+
+.line.marked[data-tint='warn'] {
+  background: var(--pn-warn-soft);
+}
+
+.line.marked[data-tint='danger'],
 .line.marked[data-status='unverified'] {
   background: var(--pn-danger-soft);
+}
+
+/* Only hollow marks on the line: its code underlined in pencil. */
+.line.marked[data-hollow] code {
+  text-decoration: underline dashed var(--pn-graphite) 1px;
+  text-underline-offset: 3px;
 }
 
 .line.focused {

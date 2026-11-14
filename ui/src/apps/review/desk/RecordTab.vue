@@ -3,15 +3,19 @@
 // runs through the run's stages; a machine's stretch of it is pencil, dotted and
 // signed with the models, where they ran and what they cost, and yours is ink.
 // Each stage shows its weightiest events as ticks on the spine; choosing one
-// shows the whole record as it stood then, until "Back to now".
-import { computed, ref, watch } from 'vue'
+// shows the whole record as it stood then, until "Back to now". A replay walks
+// the record event by event in ledger order, from there or from the start.
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import RecordExplorer from '../../../kernel/record/RecordExplorer.vue'
+import SeatText from '../../../kernel/record/SeatText.vue'
 import type { CitationSelection, LedgerEntry } from '../../../kernel/run/adapters'
 import { modelWhere, roster } from '../../../kernel/run/display'
 import type { RunStore } from '../../../kernel/stores/run'
-import PButton from '../../../kernel/ui/PButton.vue'
 import PIcon from '../../../kernel/ui/PIcon.vue'
+import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import { recordBands, type Band } from './record'
+import RecordReplay from './RecordReplay.vue'
+import { useReplay } from './replay'
 import { PLACES, signature } from './trail'
 
 const props = defineProps<{ run: RunStore; focus?: string | null }>()
@@ -20,19 +24,32 @@ const emit = defineEmits<{ citation: [selection: CitationSelection] }>()
 const who = computed(() => roster(props.run.participants))
 const bands = computed(() => recordBands(props.run.steps, props.run.ledger))
 const turns = computed(() => new Map(props.run.steps.flatMap((s) => s.turns.map((t) => [t.turnId, t] as const))))
-const asOf = ref<{ seq: number; eventId: string; band: string } | null>(null)
+const replay = reactive(useReplay(() => props.run.ledger))
+const bandOf = computed(() => new Map(bands.value.flatMap((b) => b.events.map((e) => [e.eventId, b] as const))))
+const asOf = computed(() => {
+  const e = replay.current
+  return e ? { seq: e.seq, eventId: e.eventId, band: bandOf.value.get(e.eventId) ?? null } : null
+})
+const speaker = computed(() => (replay.current ? { name: who.value.short(replay.current.speaker), color: who.value.color(replay.current.speaker) } : null))
 const picked = ref<string | null>(props.focus ?? null)
 const open = ref(new Set<string>())
+const trail = ref<HTMLElement | null>(null)
 watch(() => props.focus, (f) => f && (picked.value = f))
 
-function choose(e: LedgerEntry, band: Band): void {
-  asOf.value = { seq: e.seq, eventId: e.eventId, band: band.label }
-  picked.value = e.eventId
+function choose(e: LedgerEntry): void {
+  replay.standAt(e.eventId)
 }
 
-function backToNow(): void {
-  asOf.value = null
-}
+// The event the record stands at is read in the explorer, and its stage opens on the trail
+// so its tick shows; a playing replay keeps that tick in view where the trail is a column.
+watch(asOf, async (at) => {
+  if (!at) return
+  picked.value = at.eventId
+  if (at.band && !at.band.top.some((e) => e.eventId === at.eventId)) open.value = new Set([...open.value, at.band.id])
+  if (!replay.playing || window.matchMedia('(max-width: 1100px)').matches) return
+  await nextTick()
+  trail.value?.querySelector('.ev.on')?.scrollIntoView({ block: 'nearest' })
+})
 
 function toggle(id: string): void {
   const next = new Set(open.value)
@@ -50,7 +67,7 @@ const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.model
 
 <template>
   <div class="record">
-    <section class="trail" aria-labelledby="trail-h">
+    <section ref="trail" class="trail" aria-labelledby="trail-h">
       <header class="trail-head">
         <h2 id="trail-h">How this record was made</h2>
         <p class="key">
@@ -58,7 +75,9 @@ const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.model
           <span><span class="pn-sign pn-sign--ink" aria-hidden="true" />You</span>
         </p>
       </header>
-      <ol class="life" aria-label="The run by stage">
+      <!-- The bands fill from the ledger, which lands after the steps: wait for both, then show them once. -->
+      <PSkeleton v-if="!run.landed" :lines="12" class="life-wait" />
+      <ol v-else class="life" aria-label="The run by stage">
         <li v-for="b in bands" :key="b.id" :class="['stage', `own-${b.owner}`]">
           <header class="node">
             <span :class="['pn-sign', b.owner === 'human' ? 'pn-sign--ink' : 'pn-sign--pencil']" aria-hidden="true" />
@@ -77,14 +96,14 @@ const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.model
           </p>
           <ol v-if="b.events.length" class="events">
             <li v-for="e in shown(b)" :key="e.eventId" :class="['row', mine(e) ? 'by-you' : 'by-machine']">
-              <button type="button" :class="['ev', { on: asOf?.eventId === e.eventId, later: later(e) }]" :aria-pressed="asOf?.eventId === e.eventId" @click="choose(e, b)">
+              <button type="button" :class="['ev', { on: asOf?.eventId === e.eventId, later: later(e) }]" :aria-pressed="asOf?.eventId === e.eventId" @click="choose(e)">
                 <span class="tick" aria-hidden="true" />
                 <span class="meta">
                   <b class="pn-who" :style="{ '--who': who.color(e.speaker) }">{{ who.short(e.speaker) }}</b>
                   <span>{{ e.kind }}</span>
                   <span class="pn-mono id">{{ e.eventId }}</span>
                 </span>
-                <span class="text">{{ e.text || e.kind }}</span>
+                <span class="text"><SeatText :text="e.text || e.kind" :speaker="e.speaker" /></span>
                 <span v-if="!mine(e) && served(e)" class="by pn-mono" :title="PLACES[modelWhere(served(e))!].title">
                   {{ model(served(e)!) }}<PIcon :name="PLACES[modelWhere(served(e))!].icon" :size="11" />
                 </span>
@@ -99,11 +118,7 @@ const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.model
     </section>
 
     <div class="explore">
-      <div v-if="asOf" class="asof" role="status">
-        <span><b>As of {{ asOf.eventId }}</b> · {{ asOf.band }}</span>
-        <span class="pn-faint">Later events are hidden.</span>
-        <PButton size="sm" variant="primary" @click="backToNow">Back to now</PButton>
-      </div>
+      <RecordReplay :replay="replay" :band="asOf?.band?.label ?? null" :who="speaker" />
       <RecordExplorer :run="run" :focus="picked" :as-of="asOf?.seq ?? null" @citation="emit('citation', $event)" />
     </div>
   </div>
@@ -364,25 +379,5 @@ h3 {
   font: inherit;
   font-size: var(--pn-text-sm);
   cursor: pointer;
-}
-
-.asof {
-  position: sticky;
-  top: var(--pn-above, 0px);
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pn-space-2) var(--pn-space-4);
-  margin-bottom: var(--pn-space-3);
-  padding: var(--pn-space-2) var(--pn-space-2) var(--pn-space-2) var(--pn-space-4);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-accent-soft);
-  box-shadow: inset 3px 0 0 var(--pn-accent);
-  font-size: var(--pn-text-sm);
-}
-
-.asof .pn-faint {
-  margin-right: auto;
 }
 </style>

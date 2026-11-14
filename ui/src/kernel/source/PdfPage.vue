@@ -241,6 +241,7 @@ watch(
       :aria-label="`Span ${r.spanId}`"
       @click.stop="emit('span-click', r.spanId)"
     />
+    <span v-for="r in rects.filter((x) => x.focused)" :key="`side-${r.spanId}`" class="side" :data-side="r.spanId" :style="{ top: `${r.top * scale}px`, height: `${r.height * scale}px` }" aria-hidden="true" />
   </div>
 </template>
 
@@ -316,6 +317,17 @@ watch(
 .rect.focused {
   border: 2px solid var(--pn-accent);
   background: var(--pn-hl-on);
+}
+
+/* The passage in hand is ruled in the page's outer margin too, as a proofreader
+   would, so a line can leave it for the side pane without crossing a word. */
+.side {
+  position: absolute;
+  right: calc(var(--total-scale-factor) * 14px);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--pn-accent);
+  pointer-events: none;
 }
 
 .textLayer {

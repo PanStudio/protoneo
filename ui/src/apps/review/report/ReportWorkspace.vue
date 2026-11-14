@@ -1,19 +1,22 @@
 <script setup lang="ts">
-// The report beside its source. Any citation, anywhere in the report or in an
-// event card, opens its span on the right and a connector ties the two.
+// The report beside its sources and your notes. Any citation, anywhere in the
+// report or in an event card, opens its span on the right and a connector ties
+// the two; on a phone the paper covers the report until you go back.
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { provideRecord } from '../../../kernel/record/context'
+import { useSeatResolver } from '../../../kernel/record/seats'
 import type { LedgerCitation } from '../../../kernel/run/adapters'
 import { roster } from '../../../kernel/run/display'
 import type { Anchor } from '../../../kernel/source/adapters'
-import SourceViewer from '../../../kernel/source/SourceViewer.vue'
 import { useReportStore, type ReportStore } from '../../../kernel/stores/report'
 import type { RunStore } from '../../../kernel/stores/run'
+import PButton from '../../../kernel/ui/PButton.vue'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
-import PSplit from '../../../kernel/ui/PSplit.vue'
+import PaperSplit from '../desk/PaperSplit.vue'
+import SidePaper from '../desk/SidePaper.vue'
 import { cruxes, evidence, gridRows, metrics } from './model'
 import ReportDocument from './ReportDocument.vue'
 
@@ -25,11 +28,14 @@ const store = shallowRef<ReportStore>(useReportStore(props.run.runId, props.repo
 const container = ref<HTMLElement | null>(null)
 const origin = ref<HTMLElement | null>(null)
 const focusSpan = ref<string | null>(null)
-const activeSource = ref(props.sourceIds[0] ?? '')
+const paperOpen = ref(false)
 
 const who = computed(() => roster(props.run.participants))
 const byId = computed(() => new Map(props.run.ledger.map((e) => [e.eventId, e])))
 const report = computed(() => store.value.report)
+// The grid's open scores and the forecast's sentence come from the ledger's state,
+// so the document waits for it rather than rewrapping when it lands.
+const ready = computed(() => !!report.value && props.run.ledgerKnown)
 const contested = computed(() => new Set((props.run.snapshot?.cruxes ?? []).map((c) => c.criterionId).filter((x): x is string => !!x)))
 const panel = computed(() => props.run.participants.filter((p) => report.value && Object.values(report.value.structured.distributions ?? {}).some((d) => p.participantId in (d as object))).map((p) => p.participantId))
 const rows = computed(() => (report.value ? gridRows(report.value, props.run.criteria, who.value, contested.value) : []))
@@ -43,25 +49,22 @@ const provenance = computed(() => {
   }
 })
 
-// Span ids are "<source_id>:<seq>"; the prefix names the source.
-function sourceOf(spanId: string): string {
-  const prefix = spanId.includes(':') ? spanId.slice(0, spanId.lastIndexOf(':')) : ''
-  return props.sourceIds.includes(prefix) ? prefix : (props.sourceIds[0] ?? '')
-}
-
 const anchors = computed<Anchor[]>(() =>
   (report.value?.sections ?? []).flatMap((s) =>
     s.citations
-      .filter((c) => c.spanId && sourceOf(c.spanId) === activeSource.value)
+      .filter((c) => c.spanId)
       .map((c, i) => ({ id: `${s.sectionId}:${i}`, span_id: c.spanId!, quote: c.quote, label: s.title, status: c.status })),
   ),
 )
 
+const sidePaper = ref<InstanceType<typeof SidePaper> | null>(null)
 function openCitation(c: LedgerCitation, from?: HTMLElement | null): void {
   if (!c.spanId) return
-  activeSource.value = sourceOf(c.spanId)
-  focusSpan.value = c.spanId
-  origin.value = from ?? null
+  if (sidePaper.value) void sidePaper.value.cite(c.spanId)
+  else focusSpan.value = c.spanId
+  // On a phone the paper covers the report, so there is nothing to connect it to.
+  origin.value = window.matchMedia('(max-width: 960px)').matches ? null : (from ?? null)
+  paperOpen.value = true
 }
 
 provideRecord({
@@ -72,6 +75,7 @@ provideRecord({
   openCitation,
   openEvent: (id) => void router.replace({ query: { tab: 'record', event: id } }),
   spanId: (seq) => (props.sourceIds[0] ? `${props.sourceIds[0]}:${String(seq).padStart(5, '0')}` : null),
+  seat: useSeatResolver(() => props.run.runId),
 })
 
 watch(
@@ -87,10 +91,10 @@ watch(
 
 <template>
   <div ref="container" class="ws">
-    <PSplit storage-key="report" :initial="560">
+    <PaperSplit storage-key="report" :initial="560">
       <template #left>
-        <PSkeleton v-if="!report && store.status !== 'error'" :lines="10" class="pad" />
-        <PEmpty v-else-if="store.status === 'error'" title="Could not load the report" tone="bad" icon="alert" class="pad">{{ store.error?.message }}</PEmpty>
+        <PEmpty v-if="store.status === 'error'" title="Could not load the report" tone="bad" icon="alert" class="pad">{{ store.error?.message }}</PEmpty>
+        <PSkeleton v-else-if="!ready" :lines="10" class="pad" />
         <ReportDocument
           v-else-if="report"
           :store="store"
@@ -103,17 +107,27 @@ watch(
           :provenance="provenance"
           :active-span="focusSpan"
           @saved="emit('saved')"
-        />
+        >
+          <template v-if="sourceIds.length" #acts>
+            <PButton class="paper-toggle" size="sm" icon="document" @click="paperOpen = true">Show paper</PButton>
+          </template>
+        </ReportDocument>
       </template>
       <template #right>
-        <div class="source">
-          <div v-if="sourceIds.length > 1" class="stabs">
-            <button v-for="id in sourceIds" :key="id" type="button" :class="{ on: id === activeSource }" @click="activeSource = id">{{ id }}</button>
-          </div>
-          <SourceViewer v-if="activeSource" :source-id="activeSource" :anchors="anchors" :focus-span-id="focusSpan" :rail="false" @span-click="focusSpan = $event" />
-        </div>
+        <SidePaper
+          v-if="sourceIds.length"
+          ref="sidePaper"
+          v-model:focus="focusSpan"
+          :source-ids="sourceIds"
+          :anchors="anchors"
+          :open="paperOpen"
+          :run-id="run.runId"
+          back="Back to the report"
+          @close="paperOpen = false"
+          @note="origin = null"
+        />
       </template>
-    </PSplit>
+    </PaperSplit>
     <PConnector :container="container" :from="origin" :to-selector="focusSpan ? `.focused[data-span-id='${focusSpan}']` : null" />
   </div>
 </template>
@@ -125,30 +139,8 @@ watch(
   min-height: 0;
 }
 
-.source {
-  padding: 20px 24px 40px;
-  background: var(--pn-surface);
-  min-height: 100%;
-}
-
-.stabs {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 8px;
-}
-
-.stabs button {
-  border: 1px solid var(--pn-border-control);
-  border-radius: var(--pn-radius);
-  background: none;
-  min-height: 34px;
-  padding: 6px 10px;
-  font: 400 var(--pn-text-xs) var(--pn-font-mono);
-  cursor: pointer;
-}
-
-.stabs .on {
-  border-color: var(--pn-text);
+.paper-toggle {
+  display: none;
 }
 
 .pad {
@@ -158,6 +150,10 @@ watch(
 @media (max-width: 960px) {
   .ws {
     flex: none;
+  }
+
+  .paper-toggle {
+    display: inline-flex;
   }
 }
 </style>

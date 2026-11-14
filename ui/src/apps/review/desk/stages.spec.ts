@@ -32,10 +32,16 @@ describe('jobStages', () => {
     expect(nextAction(jobStages(done), done.sheet)).toBeNull()
   })
 
+  it('leaves the stages alone when the panel is asked questions afterwards', () => {
+    const turns = [turn('independent', 'accepted'), turn('gate', 'accepted'), turn('debate', 'accepted'), turn('synthesize', 'accepted')]
+    const after = jobStages({ ...base, runStatus: 'completed', turns: [...turns, turn('probe', 'failed'), turn('probe', 'running', 'b')] })
+    expect(after.find((s) => s.id === 'panel')).toMatchObject({ state: 'done', detail: '1 seat' })
+  })
+
   it('marks an author export done once the report file is written', () => {
     const turns = [turn('independent', 'accepted'), turn('synthesize', 'accepted')]
     const author = { ...base, reviewer: false, runStatus: 'completed', turns, reportReady: true }
-    expect(state(author).export).toBe('queued')
+    expect(jobStages(author).slice(-2).map((s) => [s.label, s.state, s.detail])).toEqual([['Report', 'done', 'Written'], ['Download', 'queued', 'When you want it']])
     const exported = jobStages({ ...author, reportExported: true }).find((s) => s.id === 'export')
     expect(exported).toMatchObject({ state: 'done', detail: 'File written' })
     expect(state({ ...author, reportReady: false, reportExported: true }).export).toBe('queued')

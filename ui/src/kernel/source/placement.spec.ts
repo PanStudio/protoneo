@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SpanBox } from './highlight'
 import type { SpanMark } from './layers'
-import { gutterSide, placeMarks } from './placement'
+import { gutterFit, gutterSide, placeMarks } from './placement'
 
 const PAGE = 612
 const box = (spanId: string, seq: number, left: number, top: number, width: number, height = 40): SpanBox => ({ spanId, seq, left, top, width, height })
@@ -34,5 +34,18 @@ describe('placeMarks', () => {
     const boxes = [box('a', 1, 54, 0, 240)]
     expect(placeMarks(three, boxes, PAGE, options)[0]).toMatchObject({ visible: three, overflow: [] })
     expect(placeMarks(five, boxes, PAGE, options)[0]).toMatchObject({ visible: five.slice(0, 2), overflow: five.slice(2) })
+  })
+})
+
+describe('gutterFit', () => {
+  it('never lets a row run wider than its gutter, stacking where two cells do not fit', () => {
+    for (const [gutter, cell] of [[48, 20], [48, 40], [64, 20]] as const) {
+      const fit = gutterFit(gutter, cell)
+      const many = placeMarks(['1', '2', '3', '4', '5'].map((id) => mark(id, 'l')), [box('l', 1, 54, 0, 240)], PAGE, { scale: 1, rowHeight: cell, ...fit })[0]!
+      const cells = many.visible.length + (many.overflow.length ? 1 : 0)
+      expect(fit.stacked ? 1 : cells * cell).toBeLessThanOrEqual(gutter)
+    }
+    expect(gutterFit(48, 40)).toEqual({ maxVisible: 1, stacked: true })
+    expect(gutterFit(48, 20, true).stacked).toBe(true)
   })
 })

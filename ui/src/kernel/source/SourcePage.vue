@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // One source on its own, in the reading room: one built-in layer marks the
 // document's figures, tables and equations, beside the reader's own notes.
-// Opened from a run, the room can send a note to that run's panel.
-import { computed, ref } from 'vue'
+// Opened from a run, the room can send a note to that run's panel; opened from a
+// citation, it lands on the cited words.
+import { computed, ref, watch } from 'vue'
 import ReadingRoom from '../reading/ReadingRoom.vue'
+import { useSourceNoun } from '../record/verify'
 import { useSourceStore } from '../stores/source'
 import PPage from '../ui/PPage.vue'
 import PStatus from '../ui/PStatus.vue'
@@ -13,7 +15,13 @@ import { factsOf } from './sourcesList'
 
 const LAYER_KEY = 'protoneo.source.layers'
 
-const props = defineProps<{ sourceId: string; focusSpanId: string | null; runId?: string | null }>()
+const props = defineProps<{ sourceId: string; focusSpanId: string | null; focusQuote?: string | null; runId?: string | null }>()
+const room = ref<InstanceType<typeof ReadingRoom> | null>(null)
+watch(
+  () => [props.focusSpanId, props.focusQuote, room.value] as const,
+  ([span, quote, r]) => span && quote && r?.showSpan(span, quote),
+  { immediate: true },
+)
 const store = computed(() => useSourceStore(props.sourceId))
 const objectsOn = ref(rememberedLayers(LAYER_KEY, [{ id: 'objects', label: 'Objects', on: true, count: 0 }]))
 
@@ -25,6 +33,10 @@ const marks = computed<SpanMark[]>(() =>
   }),
 )
 const facts = computed(() => (store.value.source ? factsOf(store.value.source) : []))
+// The head waits for the paper's record, and the room under it waits too, so the
+// title's lines never push the room down when they land. A failed read shows.
+const waiting = computed(() => !store.value.source && store.value.status !== 'error')
+const noun = useSourceNoun()
 const status = computed(() => store.value.source?.status)
 const layers = computed<SourceLayer[]>(() => objectsOn.value.map((l) => ({ ...l, count: marks.value.length })))
 
@@ -35,21 +47,23 @@ function toggle(id: string): void {
 </script>
 
 <template>
-  <PPage class="source-page" :crumbs="[{ label: 'Sources', to: '/sources' }]" flush wide compact>
-    <template #title><h1 class="name pn-source-title">{{ store.source?.title ?? 'Source' }}</h1></template>
+  <PPage class="source-page" :crumbs="[{ label: 'Sources', to: '/sources' }]" flush wide compact :hold="waiting">
+    <template #title><h1 :class="['name', 'pn-source-title', { waiting }]">{{ store.source?.title ?? (waiting ? '' : 'Source') }}</h1></template>
     <template #meta>
-      <span class="paper" :title="`Source ${sourceId}`">
+      <span v-if="waiting" class="pn-faint">Opening the {{ noun() }}</span>
+      <span v-else class="paper" :title="`Source ${sourceId}`">
         <span class="pn-sign pn-sign--paper" aria-hidden="true" />
         <span class="pn-sr-only">The paper, as given:</span>
         <span v-for="f in facts" :key="f" class="fact">{{ f }}</span>
       </span>
       <PWorking v-if="status && status !== 'ready' && status !== 'failed'" inline label="Parsing the paper" />
       <PStatus v-else-if="status === 'failed'" status="failed" :label="`Could not parse: ${store.source?.error || 'the parser stopped without saying why'}`" />
-      <RouterLink v-if="runId" class="from-run" :to="{ name: 'run', params: { runId } }" title="Notes you send go to this run's panel">
+      <RouterLink v-if="runId && !waiting" class="from-run" :to="{ name: 'run', params: { runId } }" title="Notes you send go to this run's panel">
         <span class="pn-sign pn-sign--pencil" aria-hidden="true" />Opened from a run
       </RouterLink>
     </template>
     <ReadingRoom
+      ref="room"
       :source-id="sourceId"
       :run-id="runId"
       :layers="layers"
@@ -90,6 +104,22 @@ function toggle(id: string): void {
 .paper .pn-sign {
   height: 12px;
   margin-right: calc(-1 * var(--pn-space-1));
+}
+
+/* The title's place is held at the lines most titles take at this width. */
+.name.waiting {
+  min-height: 1lh;
+}
+
+@container shell-main (max-width: 1100px) {
+  .name.waiting {
+    min-height: 2lh;
+  }
+}
+
+/* The line keeps a line's height before the facts arrive. */
+.paper::after {
+  content: '\200b';
 }
 
 /* Narrow: kind, pages and words; figures and tables wait for room rather than clip. */

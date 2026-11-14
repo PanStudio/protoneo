@@ -378,6 +378,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document
+         * @description The reviewer's own answers, question by question. Panel drafts stay out.
+         */
+        get: operations["document_api_v1_apps_review_jobs__job_id__worksheet_document_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/jobs/{job_id}/worksheet/export": {
         parameters: {
             query?: never;
@@ -1486,6 +1506,51 @@ export interface paths {
          * @description Ask one participant a question as of a point in the record.
          */
         post: operations["interview_api_v1_runs__id__interviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}/interviews/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Interview Stream
+         * @description Ask one participant; ``draft`` events carry the answer's text as it is written,
+         *     then ``done`` the checked answer. 404 and 422 as for ``/interviews``, before the
+         *     stream opens. The answer is stored if the client disconnects.
+         */
+        post: operations["interview_stream_api_v1_runs__id__interviews_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Labels
+         * @description For each participant, the labels its view gave the others, to participant IDs.
+         *
+         *     A participant's text names the others by these labels, so a reader of that
+         *     text resolves them in the writer's view, not in any shared one.
+         */
+        get: operations["labels_api_v1_runs__id__labels_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3574,6 +3639,40 @@ export interface components {
              */
             violations: string[];
         };
+        /** InterviewDone */
+        InterviewDone: {
+            answer: components["schemas"]["InterviewAnswer"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "done";
+        };
+        /**
+         * InterviewDraft
+         * @description More text of the answer's ``index``-th event, unchecked until ``done``.
+         */
+        InterviewDraft: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "draft";
+            /** Index */
+            index: number;
+            /** Text */
+            text: string;
+        };
+        /** InterviewError */
+        InterviewError: {
+            /** Detail */
+            detail: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "error";
+        };
         /** InterviewRequest */
         InterviewRequest: {
             /** About */
@@ -3590,6 +3689,22 @@ export interface components {
             /** Question */
             question: string;
         };
+        /**
+         * InterviewRestart
+         * @description The participant started its answer over; drop the drafts so far.
+         */
+        InterviewRestart: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "restart";
+        };
+        /**
+         * InterviewStreamEvent
+         * @description One event of an interview stream; ``event`` names its kind.
+         */
+        InterviewStreamEvent: components["schemas"]["InterviewDraft"] | components["schemas"]["InterviewRestart"] | components["schemas"]["InterviewDone"] | components["schemas"]["InterviewError"];
         /** JobView */
         JobView: {
             /** Created At */
@@ -3719,6 +3834,21 @@ export interface components {
             /** Template Id */
             template_id: string;
             verdict?: components["schemas"]["JudgeVerdict"] | null;
+        };
+        /**
+         * LabelsOut
+         * @description The labels each participant's view gives the others, such as ``Panelist A``.
+         *
+         *     Labels are drawn per viewer, so ``Panelist A`` in one participant's text and
+         *     in another's may be different participants.
+         */
+        LabelsOut: {
+            /** Viewers */
+            viewers: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
         };
         /** LatexFile */
         LatexFile: {
@@ -7075,6 +7205,37 @@ export interface operations {
             };
         };
     };
+    document_api_v1_apps_review_jobs__job_id__worksheet_document_get: {
+        parameters: {
+            query?: {
+                format?: "markdown" | "pdf";
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_api_v1_apps_review_jobs__job_id__worksheet_export_post: {
         parameters: {
             query?: never;
@@ -9189,6 +9350,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterviewAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    interview_stream_api_v1_runs__id__interviews_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Run id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["InterviewStreamEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    labels_api_v1_runs__id__labels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Run id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelsOut"];
                 };
             };
             /** @description Validation Error */

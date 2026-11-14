@@ -1,11 +1,13 @@
 <script setup lang="ts">
-// The paper analysis as navigator groups: what the paper claims and how it argues
-// it, in reading order of an argument. A node whose quote failed says so. It is a
-// machine's reading, so it sits in pencil under a line saying which machine.
+// The paper analysis as one navigator group: what the paper claims and how it
+// argues it, in reading order of an argument. A node whose quote failed says so.
+// It is a machine's reading, so it sits in pencil under a line saying which
+// machine, and starts folded so the paper's own contents lead.
 import { computed, ref } from 'vue'
 import { localityOf } from '../../../kernel/reading/answer'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import MarkGlyph from '../../../kernel/source/MarkGlyph.vue'
+import NavGroup from '../../../kernel/source/NavGroup.vue'
 import type { SpanMark } from '../../../kernel/source/layers'
 import { useSystemStore } from '../../../kernel/stores/system'
 import PIcon from '../../../kernel/ui/PIcon.vue'
@@ -70,6 +72,7 @@ const prov = computed(() => {
 })
 
 const groups = computed(() => GROUPS.map((g) => ({ ...g, nodes: (props.analysis?.nodes ?? []).filter((n) => n.type === g.type) })))
+const count = computed(() => (props.analysis?.status === 'done' ? props.analysis.nodes.length : null))
 
 const status = computed(() => {
   const a = props.analysis
@@ -88,6 +91,7 @@ const status = computed(() => {
 </script>
 
 <template>
+  <NavGroup id="analysis" label="Analysis" sign="pencil" :count="count">
   <div class="analysis">
     <p v-if="status" class="status" :class="{ bad: status.bad }" :role="status.bad ? 'alert' : 'status'">{{ status.text }}</p>
     <div v-else-if="prov" class="prov">
@@ -120,6 +124,7 @@ const status = computed(() => {
       </template>
     </section>
   </div>
+  </NavGroup>
 </template>
 
 <style scoped>
@@ -132,8 +137,9 @@ const status = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  margin: 0 6px var(--pn-space-1);
   padding: var(--pn-space-2);
-  border-bottom: 1px solid var(--pn-border);
+  border-radius: var(--pn-radius);
   background: var(--pn-pencil-ground);
 }
 
@@ -144,8 +150,7 @@ const status = computed(() => {
 }
 
 .status {
-  padding: var(--pn-space-2);
-  border-bottom: 1px solid var(--pn-border);
+  padding: 0 var(--pn-space-3) var(--pn-space-2);
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
 }
@@ -158,16 +163,14 @@ const status = computed(() => {
 .group {
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--pn-border);
-  padding-bottom: var(--pn-space-1);
 }
 
 .head {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 0 var(--pn-space-2);
+  min-height: 32px;
+  padding: 0 var(--pn-space-3) 0 var(--pn-space-4);
   border: 0;
   background: none;
   color: var(--pn-text-faint);
@@ -181,7 +184,7 @@ const status = computed(() => {
 }
 
 .none {
-  padding: 0 var(--pn-space-2) var(--pn-space-2);
+  padding: 0 var(--pn-space-2) var(--pn-space-2) var(--pn-space-6);
   color: var(--pn-text-muted);
   font-size: var(--pn-text-sm);
 }
@@ -189,11 +192,12 @@ const status = computed(() => {
 .row {
   display: flex;
   gap: var(--pn-space-2);
-  width: 100%;
-  min-height: 40px;
-  padding: 8px var(--pn-space-2);
+  width: calc(100% - 12px);
+  min-height: 36px;
+  margin-inline: 6px;
+  padding: 6px var(--pn-space-2) 6px var(--pn-space-5);
   border: 0;
-  border-left: 2px solid transparent;
+  border-radius: var(--pn-radius);
   background: none;
   color: var(--pn-text);
   font: 400 var(--pn-text-sm) / 1.35 var(--pn-font);
@@ -206,9 +210,7 @@ const status = computed(() => {
 }
 
 .row.on {
-  border-left-color: var(--pn-ink);
-  background: var(--pn-ink-ground);
-  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--pn-ink);
 }
 
 .glyph {

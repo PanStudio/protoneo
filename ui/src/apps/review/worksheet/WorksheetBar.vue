@@ -6,10 +6,11 @@
 import { computed } from 'vue'
 import { useShortcutsStore } from '../../../kernel/shell/shortcuts'
 import PButton from '../../../kernel/ui/PButton.vue'
+import PMenu from '../../../kernel/ui/PMenu.vue'
 import PStatus from '../../../kernel/ui/PStatus.vue'
 import type { Worksheet } from './api'
 
-const props = defineProps<{ sheet: Worksheet; saving: boolean; paperOpen: boolean }>()
+const props = defineProps<{ sheet: Worksheet; saving: boolean; paperOpen: boolean; documentUrl: (format: 'markdown' | 'pdf') => string }>()
 const emit = defineEmits<{ paper: []; export: []; sign: []; jump: [fieldId: string] }>()
 const shortcuts = useShortcutsStore()
 
@@ -27,8 +28,13 @@ const missingNames = computed(() => props.sheet.missing.map((id) => ({ id, name:
 const required = computed(() => props.sheet.fields.filter((f) => f.required))
 const mine = computed(() => required.value.filter((f) => !props.sheet.missing.includes(f.fieldId)).length)
 // One mark per required answer: ink when it is yours, hatched while it is the panel's draft.
+// The bar doubles as a map of the form: a mark names its answer and goes to it.
+const OWNER = { you: 'yours', panel: "the panel's draft", none: 'not answered' } as const
 const marks = computed(() =>
-  required.value.map((f) => ({ id: f.fieldId, by: !props.sheet.missing.includes(f.fieldId) ? 'you' : f.origin === 'panel' && f.value ? 'panel' : 'none' })),
+  required.value.map((f) => {
+    const by = !props.sheet.missing.includes(f.fieldId) ? 'you' : f.origin === 'panel' && f.value ? 'panel' : 'none'
+    return { id: f.fieldId, by, title: `${name(f.fieldId)}: ${OWNER[by]}` }
+  }),
 )
 </script>
 
@@ -37,17 +43,22 @@ const marks = computed(() =>
     <div class="tally">
       <span class="count"><b class="pn-num">{{ mine }}</b> of {{ required.length }} answers are yours</span>
       <PStatus :status="status[0]" :label="status[1]" />
-      <span class="own-bar" aria-hidden="true"><i v-for="m in marks" :key="m.id" :class="m.by" /></span>
+      <span class="own-bar" aria-hidden="true"><i v-for="m in marks" :key="m.id" :class="m.by" :title="m.title" @click="emit('jump', m.id)" /></span>
     </div>
     <button type="button" class="keys" title="The judging keys" @click="shortcuts.helpOpen = true">
       <kbd>j</kbd><kbd>k</kbd><span>to judge answer by answer</span>
     </button>
     <PButton class="paper-toggle" size="sm" icon="document" @click="emit('paper')">{{ paperOpen ? 'Hide paper' : 'Show paper' }}</PButton>
+    <PMenu label="Download" icon="document">
+      <a :href="documentUrl('markdown')" download>Your answers as Markdown<span class="hint">.md</span></a>
+      <a :href="documentUrl('pdf')" download>Your answers as PDF<span class="hint">.pdf</span></a>
+    </PMenu>
     <PButton v-if="signed && sheet.packetKey" variant="primary" icon="export" :loading="saving" @click="emit('export')">Export the form</PButton>
     <PButton v-else :variant="signed ? 'secondary' : 'primary'" icon="check" :disabled="sheet.missing.length > 0" @click="emit('sign')">{{ signed ? 'Your signature' : sheet.approval ? 'Sign again' : 'Sign the review' }}</PButton>
-    <p v-if="missingNames.length" class="missing" role="status">
+    <p v-if="missingNames[0]" class="missing" role="status">
       <span class="pn-label">Not yet yours</span>
-      <a v-for="m in missingNames" :key="m.id" :href="`#ws-${m.id}-q`" class="jump" @click.prevent="emit('jump', m.id)">{{ m.name }}</a>
+      <a :href="`#ws-${missingNames[0].id}-q`" class="jump" :title="missingNames[0].name" @click.prevent="emit('jump', missingNames[0].id)"><span class="nm">{{ missingNames[0].name }}</span></a>
+      <span v-if="missingNames.length > 1" class="more">and {{ missingNames.length - 1 }} more</span>
     </p>
   </header>
 </template>
@@ -108,7 +119,14 @@ const marks = computed(() =>
   height: 8px;
   border-radius: 2px;
   box-shadow: inset 0 0 0 1px var(--pn-border-strong);
-  transition: background-color var(--pn-dur-3) var(--pn-ease);
+  cursor: pointer;
+  transition:
+    background-color var(--pn-dur-3) var(--pn-ease),
+    transform var(--pn-dur-2) var(--pn-ease);
+}
+
+.own-bar i:hover {
+  transform: scaleY(1.5);
 }
 
 .own-bar i.you {
@@ -152,27 +170,25 @@ const marks = computed(() =>
   gap: 6px;
   min-width: 0;
   margin: 0;
-  /* One row that scrolls sideways: ten open questions must not pin four rows of chips. */
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  padding-right: 32px;
+  /* The first open answer and a count: the bar above maps the rest. */
   color: var(--pn-text-muted);
   font-size: 13px;
 }
 
 .missing .pn-label {
-  position: sticky;
-  left: 0;
-  z-index: 1;
   flex: none;
-  padding-right: 10px;
-  background: var(--pn-bg);
+  padding-right: 4px;
+}
+
+.missing .more {
+  flex: none;
+  white-space: nowrap;
 }
 
 .jump {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 6px;
   padding: 2px 9px 2px 7px;
@@ -183,8 +199,14 @@ const marks = computed(() =>
   color: var(--pn-text-muted);
 }
 
+.jump .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .jump::before {
   content: '';
+  flex: none;
   width: 4px;
   height: 11px;
   background: var(--pn-hatch-fine);

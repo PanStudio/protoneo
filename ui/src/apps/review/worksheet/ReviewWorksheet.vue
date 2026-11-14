@@ -7,16 +7,17 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { provideRecord } from '../../../kernel/record/context'
+import { useSeatResolver } from '../../../kernel/record/seats'
 import type { LedgerCitation } from '../../../kernel/run/adapters'
 import { roster } from '../../../kernel/run/display'
-import SourceViewer from '../../../kernel/source/SourceViewer.vue'
 import type { RunStore } from '../../../kernel/stores/run'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
-import PSplit from '../../../kernel/ui/PSplit.vue'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import type { Job } from '../api'
+import PaperSplit from '../desk/PaperSplit.vue'
+import SidePaper from '../desk/SidePaper.vue'
 import type { Answer, Worksheet } from './api'
 import { provideReview } from './context'
 import { reviewChecks, type Hint } from './checks'
@@ -48,9 +49,11 @@ const byId = computed(() => new Map(props.run.ledger.map((e) => [e.eventId, e]))
 const sheet = ws.sheet
 const reportDone = computed(() => props.job.reports.some((r) => r.roleReport && ['completed', 'partial', 'edited'].includes(r.status)))
 
+const sidePaper = ref<InstanceType<typeof SidePaper> | null>(null)
 function openCitation(c: LedgerCitation, from?: HTMLElement | null): void {
   if (!c.spanId) return
-  focusSpan.value = c.spanId
+  if (sidePaper.value) void sidePaper.value.cite(c.spanId)
+  else focusSpan.value = c.spanId
   // On a phone the paper covers the form, so there is nothing to connect it to.
   origin.value = window.matchMedia('(max-width: 960px)').matches ? null : (from ?? null)
   paperOpen.value = true
@@ -64,6 +67,7 @@ provideRecord({
   openCitation,
   openEvent: (id) => void router.replace({ query: { tab: 'record', event: id } }),
   spanId: (seq) => (sourceId.value ? `${sourceId.value}:${String(seq).padStart(5, '0')}` : null),
+  seat: useSeatResolver(() => props.run.runId),
 })
 
 function setField(fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }): void {
@@ -158,13 +162,13 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
 
 <template>
   <div ref="container" class="ws">
-    <PSplit storage-key="worksheet" :initial="720">
+    <PaperSplit storage-key="worksheet" :initial="720">
       <template #left>
         <div class="doc">
           <PSkeleton v-if="!sheet && !ws.error.value" :lines="10" />
           <PEmpty v-else-if="!sheet" title="Could not load the form" tone="bad" icon="alert">{{ ws.error.value }}</PEmpty>
           <template v-else>
-            <WorksheetBar :sheet="sheet" :saving="ws.saving.value" :paper-open="paperOpen" @paper="paperOpen = !paperOpen" @export="download" @sign="review.goTo('ws-sign')" @jump="jump" />
+            <WorksheetBar :sheet="sheet" :saving="ws.saving.value" :paper-open="paperOpen" :document-url="ws.documentUrl" @paper="paperOpen = !paperOpen" @export="download" @sign="review.goTo('ws-sign')" @jump="jump" />
             <p class="pn-sr-only" role="status">{{ said }}</p>
             <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
             <FormFilePrompt v-if="!sheet.packetKey" :blocks="ws.blocks.value" @file="(text, submission) => ws.setForm(text, submission)" />
@@ -198,12 +202,9 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
         </div>
       </template>
       <template #right>
-        <div class="source" :class="{ open: paperOpen }">
-          <button type="button" class="back" @click="paperOpen = false">Back to the form</button>
-          <SourceViewer v-if="sourceId" :source-id="sourceId" :focus-span-id="focusSpan" :rail="false" @span-click="focusSpan = $event" />
-        </div>
+        <SidePaper v-if="sourceId" ref="sidePaper" v-model:focus="focusSpan" :source-ids="job.sourceIds" :open="paperOpen" :run-id="job.runId" @close="paperOpen = false" @note="origin = null" />
       </template>
-    </PSplit>
+    </PaperSplit>
     <PConnector :container="container" :from="origin" :to-selector="focusSpan ? `.focused[data-span-id='${focusSpan}']` : null" />
   </div>
 </template>

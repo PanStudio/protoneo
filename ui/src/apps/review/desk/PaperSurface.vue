@@ -4,6 +4,7 @@
 // in hand; the review and the pre-launch page differ only in marks and extra tabs.
 import { computed, ref, shallowRef, watch } from 'vue'
 import ReadingRoom from '../../../kernel/reading/ReadingRoom.vue'
+import type { RoomTab } from '../../../kernel/reading/RoomTabs.vue'
 import type { Roster } from '../../../kernel/run/display'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
 import type { ObjectEntry, ReferenceEntry } from '../../../kernel/source/adapters'
@@ -26,13 +27,17 @@ const props = defineProps<{
   /** The model behind each seat, so the passage panel can sign what a machine wrote. */
   models?: ReadonlyMap<string, string | null>
   focusSpanId?: string | null
+  /** The words of the citation that opened the focused span, painted on its page. */
+  focusQuote?: string | null
   /** The review's run: questions asked of the paper may also cite its record. */
   runId?: string | null
   actions?: boolean
   closed?: boolean
   composing?: boolean
   /** Tabs after the room's own, each filled by a slot of the same id. */
-  tabs?: readonly { id: string; label: string }[]
+  tabs?: readonly RoomTab[]
+  /** The run's record is in: what the panel did with a passage is set once, never pushed down as it arrives. */
+  landed?: boolean
 }>()
 const emit = defineEmits<{
   'toggle-layer': [id: string]
@@ -71,10 +76,12 @@ watch(passage, (next) => {
 
 function onMark(mark: SpanMark): void {
   tab.value = 'passage'
-  // The span's highlight renders a moment after the click; the line starts at its last line.
+  // The span's highlight renders a moment after the click. The line leaves from its rule
+  // in the page's margin, so it never crosses the other column's words.
   setTimeout(() => {
-    const lines = frame.value?.querySelectorAll<HTMLElement>(`.focused[data-span-id="${CSS.escape(mark.spanId)}"]`)
-    if (passage.value?.spanIds[0] === mark.spanId) origin.value = lines?.length ? lines[0]! : null
+    const id = CSS.escape(mark.spanId)
+    const from = frame.value?.querySelector<HTMLElement>(`[data-side="${id}"]`) ?? frame.value?.querySelector<HTMLElement>(`.focused[data-span-id="${id}"]`)
+    if (passage.value?.spanIds[0] === mark.spanId) origin.value = from ?? null
   }, 150)
 }
 
@@ -88,10 +95,10 @@ function onReference(entry: ReferenceEntry | null): void {
   if (entry) tab.value = 'passage'
 }
 
-/** Moves the page to a span and puts it in hand, as a click on it would. */
-function showSpan(spanId: string): void {
+/** Moves the page to a span and puts it in hand, as a click on it would; a citation's words are painted too. */
+function showSpan(spanId: string, quote: string | null = null): void {
   tab.value = 'passage'
-  room.value?.showSpan(spanId)
+  room.value?.showSpan(spanId, quote)
 }
 
 function pickNode(next: AnalysisNode): void {
@@ -102,10 +109,12 @@ function pickNode(next: AnalysisNode): void {
   else passage.value = null
 }
 
+// The room is watched too: a source already loaded is ready before the room mounts.
 watch(
-  () => [props.focusSpanId, store.value.status] as const,
-  ([spanId, status]) => {
-    if (spanId && status === 'ready' && passage.value?.spanIds[0] !== spanId) showSpan(spanId)
+  () => [props.focusSpanId, props.focusQuote ?? null, store.value.status, room.value] as const,
+  ([spanId, quote, status, mounted], was) => {
+    if (!spanId || status !== 'ready' || !mounted) return
+    if (quote || passage.value?.spanIds[0] !== spanId || !was?.[3]) showSpan(spanId, quote)
   },
   { immediate: true },
 )
@@ -146,6 +155,7 @@ defineExpose({ showSpan, showTab })
       </template>
       <template #passage>
         <PassagePanel
+          v-if="landed !== false"
           :passage="passage"
           :object="object"
           :reference="reference"
@@ -162,7 +172,7 @@ defineExpose({ showSpan, showTab })
           :title="store.source?.title ?? null"
           @compose="(kind, target) => emit('compose', kind, target)"
           @node="pickNode"
-          @span="showSpan"
+          @span="(id: string, quote?: string | null) => showSpan(id, quote ?? null)"
         >
           <template #composer><slot name="composer" /></template>
         </PassagePanel>

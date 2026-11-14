@@ -1,10 +1,8 @@
 <script setup lang="ts">
-// A source as a working surface: navigator, document with its marks, inspector.
-// Generic by design. An embedding view supplies layers and marks and listens for
-// what the reader picks. The three panes scroll on their own inside whatever
-// height the parent gives, and the layout follows the container's width so a
-// parent can place it under other chrome. A wrapper may replace the navigator,
-// fill a margin beside the pages, and hide the side panes to read alone.
+// A source as a working surface: navigator, document with its marks, inspector. Generic:
+// a view supplies layers and marks and listens for what the reader picks. The panes scroll
+// inside the parent's height and the layout follows its width. The page has the stage: the
+// contents fold to a thumb index, and a wrapper may fill a margin or hide the side panes.
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useSourceStore, type SourceStore } from '../stores/source'
 import PEmpty from '../ui/PEmpty.vue'
@@ -12,12 +10,14 @@ import PTabs from '../ui/PTabs.vue'
 import type { ObjectEntry, ReferenceEntry } from './adapters'
 import type { PassageSelection, SourceLayer, SpanMark } from './layers'
 import PdfPane, { type PdfPosition } from './PdfPane.vue'
-import { usePdfZoom } from './pdfZoom'
+import { usePdfZoom, type ZoomKey } from './pdfZoom'
 import SourceInspector from './SourceInspector.vue'
 import SourceNavigator from './SourceNavigator.vue'
-import { useSurfaceLayout } from './surfaceLayout'
+import SourceRail from './SourceRail.vue'
+import { useSurfaceLayout, useSurfacePanes } from './surfaceLayout'
 import SurfaceBar from './SurfaceBar.vue'
 import TextPane from './TextPane.vue'
+import WaitingSheet from './WaitingSheet.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -32,6 +32,8 @@ const props = withDefaults(
     alone?: boolean
     /** The inspector's tab on a narrow screen, named for what it holds. */
     inspectorLabel?: string
+    /** Stacked, the inspector folds to its first row and the page takes the height. */
+    peek?: boolean
   }>(),
   { focusSpanId: null, storageKey: undefined, margin: 0, alone: false, inspectorLabel: 'Details' },
 )
@@ -47,9 +49,10 @@ const emit = defineEmits<{
 
 const store = shallowRef<SourceStore>(useSourceStore(props.sourceId))
 const root = ref<HTMLElement | null>(null)
+const docEl = ref<HTMLElement | null>(null)
 const pane = ref<InstanceType<typeof PdfPane> | null>(null)
 const textPane = ref<InstanceType<typeof TextPane> | null>(null)
-const zoom = usePdfZoom()
+const zoom = usePdfZoom(() => props.sourceId)
 
 const focus = ref<string | null>(props.focusSpanId)
 const selection = ref<PassageSelection | null>(null)
@@ -57,13 +60,9 @@ const object = shallowRef<ObjectEntry | null>(null)
 const reference = shallowRef<ReferenceEntry | null>(null)
 const current = ref<string | null>(null)
 
-const { layout, width } = useSurfaceLayout(root)
-const navOpen = ref(false)
-const tab = ref('document')
+const { layout, navOpen, tab, rail, showNav, showDoc, showInspector, toggleNav, settle, showInspectorTab, showDocTab } = useSurfacePanes(root, () => props.alone)
+const { width: docWidth } = useSurfaceLayout(docEl)
 const tabs = computed(() => [{ id: 'document', label: 'Document' }, { id: 'navigator', label: 'Contents' }, { id: 'inspector', label: props.inspectorLabel }])
-const showNav = computed(() => !props.alone && (layout.value === 'tabs' ? tab.value === 'navigator' : layout.value === 'wide' || navOpen.value))
-const showDoc = computed(() => props.alone || layout.value !== 'tabs' || tab.value === 'document')
-const showInspector = computed(() => !props.alone && (layout.value !== 'tabs' || tab.value === 'inspector'))
 
 const on = computed(() => new Set(props.layers.filter((l) => l.on).map((l) => l.id)))
 const drawn = computed(() => props.marks.filter((m) => on.value.has(m.layer)))
@@ -87,9 +86,7 @@ function openSpanDetail(spanId: string | null): void {
   setReference((spanId && references.find((r) => r.span_id === spanId)) || null)
 }
 
-function pageOf(spanId: string): number | null {
-  return store.value.spans.find((s) => s.spanId === spanId)?.locator.page ?? null
-}
+const pageOf = (spanId: string): number | null => store.value.spans.find((s) => s.spanId === spanId)?.locator.page ?? null
 
 function onPassage(next: PassageSelection): void {
   selection.value = next
@@ -127,14 +124,21 @@ function reveal(spanId: string): void {
   void scrollTo(spanId)
 }
 
+/** As reveal, with the words a citation quotes painted where the page has them; false when it has not. */
+async function ground(spanId: string, quote: string): Promise<boolean> {
+  focus.value = spanId
+  if (layout.value === 'tabs') tab.value = 'document'
+  return store.value.mode === 'pdf' && pane.value ? pane.value.ground(spanId, quote) : scrollTo(spanId).then(() => false)
+}
+
 function goHeading(spanId: string): void {
-  if (layout.value !== 'wide') navOpen.value = false
+  settle()
   onSpan(spanId)
   void scrollTo(spanId, 'start')
 }
 
 function goObject(entry: ObjectEntry): void {
-  if (layout.value !== 'wide') navOpen.value = false
+  settle()
   setReference(null)
   setObject(entry)
   const target = entry.span_id ?? entry.caption_span_id
@@ -143,7 +147,7 @@ function goObject(entry: ObjectEntry): void {
 }
 
 function goReference(entry: ReferenceEntry): void {
-  if (layout.value !== 'wide') navOpen.value = false
+  settle()
   setObject(null)
   setReference(entry)
   reveal(entry.span_id)
@@ -171,44 +175,31 @@ function onSection(spanId: string | null): void {
   emit('section', spanId)
 }
 
-/** On a phone the inspector is a tab; a wrapper that opens something there shows it.
-    A link can ask before the surface has measured itself, so the ask waits for the width. */
-let inspectorAsked = false
-function showInspectorTab(): void {
-  if (layout.value === 'tabs') tab.value = 'inspector'
-  else inspectorAsked = width.value === 0
-}
-watch(width, () => {
-  if (inspectorAsked && layout.value === 'tabs') tab.value = 'inspector'
-  inspectorAsked = false
-})
-
 defineExpose({
   reveal,
+  ground,
   goHeading,
   goObject,
   showInspectorTab,
+  showDocTab,
+  toggleNav,
+  /** The document pane's width, for a wrapper sizing what sits beside the pages. */
+  docWidth,
   page: (direction: 1 | -1) => pane.value?.page(direction),
+  zoomKey: (action: ZoomKey) => store.value.mode === 'pdf' && zoom.key(action),
   /** Puts a point of a page at the top edge at once, for returning to a saved place. */
   revealAt: (page: number, y: number) => pane.value?.revealAt(page, y, 'auto', 0),
 })
 </script>
 
 <template>
-  <div ref="root" class="surface" :class="[`is-${layout}`, { 'is-alone': alone }]">
+  <div ref="root" class="surface" :class="[`is-${layout}`, { 'is-alone': alone, 'is-folded': rail, 'is-peek': peek }]">
     <PTabs v-if="layout === 'tabs' && !alone" v-model="tab" class="switch" :tabs="tabs" label="Source views" />
     <div class="panes">
+      <aside v-if="rail" class="rail">
+        <SourceRail :outline="store.structure.outline" :current-span-id="current" @open="toggleNav" @heading="goHeading($event.span_id)" />
+      </aside>
       <aside v-show="showNav" class="nav">
-        <slot
-          name="navigator"
-          :structure="store.structure"
-          :current="current"
-          :object="object"
-          :reference="reference"
-          :heading="goHeading"
-          :go-object="goObject"
-          :go-reference="goReference"
-        >
         <SourceNavigator
           :structure="store.structure"
           :current-span-id="current"
@@ -216,27 +207,30 @@ defineExpose({
           :active-reference="reference"
           :storage-key="storageKey"
           :figure-url="store.figureUrl"
+          :foldable="layout !== 'tabs'"
           @heading="goHeading($event.span_id)"
           @object="goObject"
           @reference="goReference"
+          @fold="toggleNav"
         >
           <template #extra><slot name="navigator-extra" /></template>
         </SourceNavigator>
-        </slot>
       </aside>
-      <section v-show="showDoc" class="doc">
+      <section v-show="showDoc" ref="docEl" class="doc">
         <SurfaceBar
           :layers="layers"
           :zoom="store.mode === 'pdf' ? zoom : null"
-          :nav-toggle="layout === 'medium' || layout === 'stacked'"
+          :nav-toggle="layout === 'stacked'"
           :nav-open="navOpen"
-          @toggle-nav="navOpen = !navOpen"
+          :settled="store.status === 'ready'"
+          @toggle-nav="toggleNav"
           @toggle-layer="emit('toggle-layer', $event)"
         >
           <template v-if="$slots.toolbar" #default><slot name="toolbar" /></template>
+          <template v-if="$slots.note" #note><slot name="note" /></template>
         </SurfaceBar>
         <div class="doc-body">
-          <p v-if="store.status === 'loading' || store.status === 'idle'" class="note">Loading source.</p>
+          <WaitingSheet v-if="store.status === 'loading' || store.status === 'idle'" :compact="layout === 'tabs'" />
           <PEmpty v-else-if="store.status === 'error'" class="note" title="Could not load the source" tone="bad" icon="alert">{{ store.error?.message }}</PEmpty>
           <PEmpty v-else-if="store.source && store.source.status !== 'ready'" class="note" :title="`This source is ${store.source.status}`" icon="document">
             {{ store.source.error ?? 'It opens here once parsing finishes.' }}
@@ -306,10 +300,11 @@ defineExpose({
 }
 
 .panes {
+  --inspect-w: clamp(380px, 30cqw, 480px);
   position: relative;
   flex: 1;
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr) clamp(400px, 31vw, 540px);
+  grid-template-columns: 248px minmax(0, 1fr) var(--inspect-w);
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
@@ -322,8 +317,21 @@ defineExpose({
   scrollbar-width: thin;
 }
 
-.nav {
+.nav,
+.rail {
   border-right: 1px solid var(--pn-border);
+}
+
+/* The thumb index lets a section's name slide out over the page. */
+.rail {
+  position: relative;
+  z-index: 12;
+  min-height: 0;
+  background: var(--pn-bg);
+}
+
+.is-folded .panes {
+  grid-template-columns: 44px minmax(0, 1fr) var(--inspect-w);
 }
 
 .inspect {
@@ -338,18 +346,12 @@ defineExpose({
   min-height: 0;
 }
 
-.doc-body {
-  flex: 1;
-  min-height: 0;
-}
+.doc-body { position: relative; flex: 1; min-height: 0; }
 
-.note {
-  margin: var(--pn-space-4);
-  color: var(--pn-text-muted);
-}
+.note { margin: var(--pn-space-4); color: var(--pn-text-muted); }
 
 .is-medium .panes {
-  grid-template-columns: minmax(0, 1fr) clamp(380px, 36vw, 480px);
+  --inspect-w: clamp(360px, 36cqw, 440px);
 }
 
 .is-medium .nav,
@@ -368,6 +370,10 @@ defineExpose({
   grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
 }
 
+.is-stacked.is-peek .panes {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
 .is-stacked .inspect {
   border-left: 0;
   border-top: 1px solid var(--pn-border);
@@ -384,10 +390,7 @@ defineExpose({
   display: block;
 }
 
-.is-alone .doc {
-  height: 100%;
-}
-
+.is-alone .doc,
 .is-tabs .nav,
 .is-tabs .inspect,
 .is-tabs .doc {

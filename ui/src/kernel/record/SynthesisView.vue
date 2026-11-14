@@ -3,13 +3,15 @@
 // sentence with one chip for the events behind it, not a list of event ids.
 // It is the panel's word, so it reads in pencil: a hatched rule under each head.
 // `only` picks the groups when the splits are drawn elsewhere; the groups sit
-// side by side when there is room.
+// side by side when there is room. `speaker`, the synthesizer, names its
+// "Panelist A" mentions as the seats they were.
 import { computed } from 'vue'
 import EventRef from './EventRef.vue'
+import SeatText from './SeatText.vue'
 import { refLabel, type Synthesis } from './synthesis'
 
 type Group = 'agree' | 'split' | 'plan'
-const props = withDefaults(defineProps<{ synthesis: Synthesis; compact?: boolean; only?: readonly Group[] | null }>(), { compact: false, only: null })
+const props = withDefaults(defineProps<{ synthesis: Synthesis; compact?: boolean; only?: readonly Group[] | null; speaker?: string | null }>(), { compact: false, only: null, speaker: null })
 
 const groups = computed(() =>
   [
@@ -28,7 +30,7 @@ const groups = computed(() =>
         <li v-for="(item, i) in g.items" :key="i">
           <i v-if="g.key === 'split'" :class="['diamond', { settled: item.tag === 'resolved' }]" aria-hidden="true" />
           <span v-if="g.key === 'plan' && item.tag" class="tag pn-mono">{{ item.tag }}</span>
-          {{ item.text }}
+          <SeatText :text="item.text" :speaker="speaker" />
           <EventRef v-if="item.events.length" :ids="item.events" :label="refLabel(item.events)" />
         </li>
       </ol>
@@ -108,7 +110,7 @@ li::before {
   color: var(--pn-signal);
 }
 
-.compact li {
+.synth.compact li {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

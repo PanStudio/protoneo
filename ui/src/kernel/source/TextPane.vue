@@ -4,10 +4,11 @@
 // and the inspector carry them.
 import { computed, nextTick, ref } from 'vue'
 import type { HeadingEntry, SourceFile, Span } from './adapters'
-import type { Mark } from './highlight'
+import { layerMarks } from './highlight'
 import LatexSource from './LatexSource.vue'
 import type { PassageSelection, SpanMark } from './layers'
 import MarkdownSource from './MarkdownSource.vue'
+import { revealInPane } from './reveal'
 
 const props = defineProps<{
   mode: 'latex' | 'markdown'
@@ -22,21 +23,7 @@ const emit = defineEmits<{ passage: [selection: PassageSelection]; 'span-click':
 
 const scroller = ref<HTMLElement | null>(null)
 
-const markMap = computed(() => {
-  const map = new Map<string, Mark>()
-  for (const m of props.marks) {
-    const had = map.get(m.spanId)
-    map.set(m.spanId, {
-      spanId: m.spanId,
-      anchorIds: [...(had?.anchorIds ?? []), m.id],
-      status: m.hollow || had?.status ? 'unverified' : null,
-      focused: m.spanId === props.focusSpanId,
-    })
-  }
-  const focus = props.focusSpanId
-  if (focus && !map.has(focus)) map.set(focus, { spanId: focus, anchorIds: [], status: null, focused: true })
-  return map
-})
+const markMap = computed(() => layerMarks(props.marks, props.focusSpanId))
 
 function onSpan(spanId: string): void {
   const picked = document.getSelection()
@@ -66,7 +53,7 @@ function onScroll(): void {
 
 async function reveal(spanId: string, block: 'center' | 'start' = 'center'): Promise<void> {
   await nextTick()
-  scroller.value?.querySelector(`[data-span-id="${CSS.escape(spanId)}"]`)?.scrollIntoView?.({ block })
+  revealInPane(scroller.value?.querySelector(`[data-span-id="${CSS.escape(spanId)}"]`), block)
 }
 
 defineExpose({ reveal })

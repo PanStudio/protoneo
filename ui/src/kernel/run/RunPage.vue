@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A run on its own, for runs of any app: what it means for you now (the
 // decision bar), then the live console and its ledger.
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppsStore } from '../stores/apps'
 import { useRunStore } from '../stores/run'
@@ -26,6 +26,16 @@ const home = computed(() => {
 })
 const seats = computed(() => run.value.participants.length)
 const criteria = computed(() => run.value.criteria.length)
+// The console owns the stream; the page only loads.
+watch(
+  run,
+  (next, prev) => {
+    prev?.detach()
+    next.attach(false)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => run.value.detach())
 
 function openCitation(selection: CitationSelection): void {
   const span = selection.citation.spanId

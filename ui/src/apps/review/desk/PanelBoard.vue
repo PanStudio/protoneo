@@ -122,7 +122,7 @@ function showSpan(span: string): void {
           :statuses="note.citations.length ? note.citations.map((c) => c.status) : null"
           :lines="7"
         >
-          <RecordProse :text="note.text" />
+          <RecordProse :text="note.text" :speaker="note.speaker" />
           <template #quotes>
             <PCite v-for="(c, i) in note.citations.slice(0, 3)" :key="i" :quote="c.quote" :status="c.status" :citation="c" :lines="2" />
           </template>
@@ -131,7 +131,7 @@ function showSpan(span: string): void {
           </template>
         </PExchange>
         <p v-else class="pn-faint">The panel wrote no synthesis, so there is no conclusion to read. Each seat's assessment is beside this.</p>
-        <SynthesisView v-if="synthesis" class="agreed" :synthesis="synthesis" :only="['agree', 'plan']" />
+        <SynthesisView v-if="synthesis" class="agreed" :synthesis="synthesis" :speaker="note?.speaker" :only="['agree', 'plan']" />
       </section>
 
       <section class="scores" aria-labelledby="scores-h">
@@ -161,7 +161,7 @@ function showSpan(span: string): void {
         :lines="4"
         dense
       >
-        <RecordProse v-if="s.summary" :text="s.summary.text" />
+        <RecordProse v-if="s.summary" :text="s.summary.text" :speaker="s.id" />
         <p v-else class="pn-faint">This seat left no summary of its own.</p>
         <template v-if="strips.length" #aside>
           <span class="cells" :aria-label="`${s.role}: scores`">
@@ -253,5 +253,31 @@ h2 {
 .seats :deep(.pn-x .pn-prose) {
   font-size: var(--pn-text-sm);
   line-height: 1.55;
+}
+
+/* A seat is narrow: its name on the first line beside its scores, what ran it
+   below, and no separator left to open a wrapped line. */
+.seats :deep(.pn-x .top) {
+  align-items: flex-start;
+}
+
+.seats :deep(.pn-prov::after) {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+}
+
+.seats :deep(.pn-prov > :not(.who, .pn-sign)) {
+  order: 2;
+}
+
+/* From zero, so a long name wraps beside its sign rather than under it. */
+.seats :deep(.pn-prov .who) {
+  flex: 1 1 0;
+}
+
+.seats :deep(.pn-prov .who + .model::before),
+.seats :deep(.pn-prov .where + .cost::before) {
+  content: none;
 }
 </style>

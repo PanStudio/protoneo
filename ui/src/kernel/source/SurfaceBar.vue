@@ -1,28 +1,31 @@
 <script setup lang="ts">
 // The strip above the document: contents toggle on narrower layouts, zoom for
-// PDFs, the embedder's tools and the layer menu.
+// PDFs, the embedder's tools and the layer menu. Until the source says what it
+// is the capsule keeps its line unseen: a PDF's zoom and place would otherwise
+// widen it under the reader's eye.
 import PButton from '../ui/PButton.vue'
 import LayerMenu from './LayerMenu.vue'
 import type { SourceLayer } from './layers'
 import type { PdfZoom } from './pdfZoom'
 
-defineProps<{ layers: readonly SourceLayer[]; zoom: PdfZoom | null; navToggle: boolean; navOpen: boolean }>()
+defineProps<{ layers: readonly SourceLayer[]; zoom: PdfZoom | null; navToggle: boolean; navOpen: boolean; settled?: boolean }>()
 const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
 </script>
 
 <template>
   <header class="bar">
-    <div class="capsule">
+    <div :class="['capsule', { held: settled === false }]">
     <PButton v-if="navToggle" icon="menu" label="Contents" title="Contents" :aria-expanded="navOpen" @click="emit('toggle-nav')"><span class="word">Contents</span></PButton>
     <span v-if="zoom" class="zoom">
       <PButton label="Zoom out" @click="zoom.step(-0.25)">−</PButton>
-      <span class="pct pn-num">{{ Math.round(zoom.scale.value * 100) }}%</span>
+      <span class="pct pn-num">{{ zoom.known.value ? `${Math.round(zoom.scale.value * 100)}%` : '' }}</span>
       <PButton label="Zoom in" @click="zoom.step(0.25)">+</PButton>
       <PButton v-if="!zoom.fitted.value" @click="zoom.fit()">Fit</PButton>
     </span>
     <span v-if="$slots.default" class="tools"><slot /></span>
     <LayerMenu v-if="layers.length" class="layers" :layers="layers" @toggle-layer="emit('toggle-layer', $event)" />
     </div>
+    <div v-if="$slots.note" class="slip"><slot name="note" /></div>
   </header>
 </template>
 
@@ -48,6 +51,20 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
   border-radius: calc(var(--pn-radius) + 5px);
   background: var(--pn-surface-raised);
   box-shadow: var(--pn-shadow-sheet);
+}
+
+.held {
+  visibility: hidden;
+}
+/* A word about the page hangs under the capsule, over the page's top, so it
+   comes and goes without moving the pages. */
+.slip {
+  position: absolute;
+  top: calc(100% + var(--pn-space-2));
+  left: 50%;
+  width: max-content;
+  max-width: min(560px, calc(100% - 2 * var(--pn-space-4)));
+  transform: translateX(-50%);
 }
 
 .capsule :deep(.pn-btn) {
@@ -119,7 +136,7 @@ const emit = defineEmits<{ 'toggle-layer': [id: string]; 'toggle-nav': [] }>()
 }
 
 /* A narrow page column keeps the search readable; the contents toggle keeps its icon. */
-@container doc (max-width: 760px) {
+@container doc (max-width: 840px) {
   .word {
     display: none;
   }

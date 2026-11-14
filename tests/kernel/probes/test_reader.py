@@ -64,6 +64,21 @@ def test_stream_yields_paragraph_text_and_the_whole_unstated_at_any_chunking() -
     assert _feed(json.dumps(answer, ensure_ascii=True), 5) == (expected, [answer["unstated"]])
 
 
+def test_stream_reads_a_turns_events_and_counts_restarts() -> None:
+    turn = json.dumps({"events": [
+        {"kind": "answer", "citations": [{"quote": "x"}], "text": "Because \"n\" is 3."},
+        {"kind": "note", "text": "Second."},
+    ]})  # fmt: skip
+    stream, out = ParagraphStream(items="events"), {}
+    for i in range(0, len(turn), 4):
+        for index, piece in stream.feed(turn[i : i + 4]):
+            out[index] = out.get(index, "") + piece
+    assert out == {0: 'Because "n" is 3.', 1: "Second."}
+    assert stream.roots == 1
+    stream.feed(turn[:9])
+    assert stream.roots == 2
+
+
 def test_check_flags_unverified_quotes_numbers_and_missing_spans() -> None:
     data, problems = parse_answer(json.dumps({
         "paragraphs": [

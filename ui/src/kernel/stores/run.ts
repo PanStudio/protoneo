@@ -23,12 +23,16 @@ import {
   type TurnDetail,
   type PassageCitation,
 } from '../run/adapters'
-import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, resetTokens, settled, timeline } from '../run/feed'
+import { noStreamRoute, streamInterview, type InterviewBody } from '../run/interviewStream'
+import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, resetTokens, settled, timeline, type Frame } from '../run/feed'
 import { stanceTrajectories } from '../run/stances'
 import { useKernelServices } from '../services'
 import type { LoadStatus } from './apps'
 
 export type RunAction = 'start' | 'pause' | 'resume' | 'cancel'
+
+/** How long an ended run's replay stays quiet before it is taken as whole. */
+const REPLAY_QUIET_MS = 150
 
 export interface RunStoreOptions {
   /** Replaces the WebSocket helper; tests pass a fake. */
@@ -85,6 +89,28 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
   const actionError = shallowRef<ApiError | null>(null)
   let socket: RunEventsConnection | null = null
 
+  // The stream replays a run from its first event. Applied frame by frame, a run
+  // that has already ended walks the page back through every step it took (live
+  // controls, a seat speaking) before it lands. So frames wait while the record
+  // loads, and for an ended run until the replay goes quiet, then land together.
+  let held: Frame[] | null = null
+  let quiet: ReturnType<typeof setTimeout> | null = null
+  const replaying = ref(false)
+
+  function release(): void {
+    if (quiet) clearTimeout(quiet)
+    quiet = null
+    const frames = held ?? []
+    held = null
+    replaying.value = false
+    for (const frame of frames) if (!apply(frame)) break
+  }
+
+  function settle(): void {
+    if (quiet) clearTimeout(quiet)
+    quiet = setTimeout(release, REPLAY_QUIET_MS)
+  }
+
   // Finished is final. While the stream replays a finished run's history the
   // feed passes through "running"; the stored end holds until the feed ends too.
   const runStatus = computed(() => {
@@ -98,6 +124,8 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
   const steps = computed(() => (runStatus.value === 'failed' || runStatus.value === 'cancelled' ? settled(timeline(feed)) : timeline(feed)))
   const trajectories = computed(() => stanceTrajectories(criteria.value, participants.value, ledger.value))
   const awaitingHuman = computed(() => Object.values(feed.turns).filter((t) => t.status === 'awaiting_human'))
+  /** The record, its ledger and the stream's replay are all in, so views can show the run whole, once. */
+  const landed = computed(() => status.value === 'error' || (status.value === 'ready' && ledgerKnown.value && !replaying.value))
 
   async function loadRun(): Promise<void> {
     run.value = toRunInfo(await api.get('/api/v1/runs/{id}', { path: { id: runId } }))
@@ -134,13 +162,22 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     if (loadTask) return loadTask
     status.value = 'loading'
     error.value = null
+    if (!run.value) {
+      held ??= []
+      replaying.value = true
+    }
     loadTask = (async () => {
       try {
         await loadRun()
       } catch (cause) {
+        release()
         error.value = asApiError(cause)
         status.value = 'error'
         return
+      }
+      if (held) {
+        if (TERMINAL_RUN_STATUSES.has(run.value!.status)) settle()
+        else release()
       }
       status.value = 'ready'
       await Promise.all([refreshTurns(), refreshLedger()])
@@ -153,14 +190,24 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
   function onFrame(raw: Parameters<RunEventsOptions['onEvent']>[0]): void {
     const frame = normalizeFrame(raw)
     if (!frame) return
+    if (held) {
+      held.push(frame)
+      if (quiet) settle()
+      return
+    }
+    apply(frame)
+  }
+
+  /** Applies one frame; false when it found a gap and the stream is resuming. */
+  function apply(frame: Frame): boolean {
     const ledgerBefore = feed.ledgerVersion
     const result = applyFrame(feed, frame)
     if (result === 'gap') {
       // A skipped seq means the stream lost events. Resume from what we hold.
       reconnect()
-      return
+      return false
     }
-    if (result !== 'applied' || !('seq' in frame)) return
+    if (result !== 'applied' || !('seq' in frame)) return true
     if (feed.ledgerVersion !== ledgerBefore) {
       const toSeq = typeof frame.data.to_seq === 'number' ? frame.data.to_seq : null
       const heldSeq = ledger.value[ledger.value.length - 1]?.seq ?? 0
@@ -184,6 +231,7 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     ) {
       void loadRun().catch(() => {})
     }
+    return true
   }
 
   function connect(): void {
@@ -200,6 +248,7 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
         if (state === 'closed' || state === 'unauthorized') {
           ended = true
           if (conn && socket === conn) socket = null
+          if (run.value) release()
         }
       },
     })
@@ -283,24 +332,26 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     return toLedgerEntry(body)
   }
 
-  async function interview(req: {
-    participantId: string
-    question: string
-    asOf?: number
-    about?: string
-    passages?: readonly PassageCitation[]
-  }): Promise<InterviewAnswer> {
-    const body = await api.post('/api/v1/runs/{id}/interviews', {
-      path: { id: runId },
-      body: {
-        participant_id: req.participantId,
-        question: req.question,
-        ...(req.asOf !== undefined ? { as_of: req.asOf } : {}),
-        ...(req.about ? { about: req.about } : {}),
-        citations: toCitations(req.passages),
-      },
-    })
-    return toInterviewAnswer(body)
+  /** Ask one seat. With `onDraft`, the answer's text arrives as it is written. */
+  async function interview(
+    req: { participantId: string; question: string; asOf?: number; about?: string; passages?: readonly PassageCitation[] },
+    onDraft?: (text: string) => void,
+  ): Promise<InterviewAnswer> {
+    const body: InterviewBody = {
+      participant_id: req.participantId,
+      question: req.question,
+      ...(req.asOf !== undefined ? { as_of: req.asOf } : {}),
+      ...(req.about ? { about: req.about } : {}),
+      citations: toCitations(req.passages),
+    }
+    if (onDraft) {
+      try {
+        return await streamInterview(api, runId, body, onDraft)
+      } catch (cause) {
+        if (!noStreamRoute(cause)) throw cause
+      }
+    }
+    return toInterviewAnswer(await api.post('/api/v1/runs/{id}/interviews', { path: { id: runId }, body }))
   }
 
   return {
@@ -324,6 +375,7 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     steps,
     trajectories,
     awaitingHuman,
+    landed,
     load,
     connect,
     disconnect,

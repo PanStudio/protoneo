@@ -1,11 +1,14 @@
 <script setup lang="ts">
 // The document's own structure as a list to move around by: outline, figures,
-// tables, equations, references. Group open state is remembered per browser.
+// tables, equations, references. Only the outline starts open, set lightly like
+// a contents page; which groups are open is remembered per browser.
 import { computed, provide, ref, watch } from 'vue'
 import PBadge from '../ui/PBadge.vue'
+import PIcon from '../ui/PIcon.vue'
 import type { HeadingEntry, ObjectEntry, ReferenceEntry, SourceStructure } from './adapters'
 import NavGroup from './NavGroup.vue'
 import { navGroupsKey, OBJECT_STATUS, REFERENCE_FLAG } from './navigator'
+import { revealInPane } from './reveal'
 
 const props = defineProps<{
   structure: SourceStructure
@@ -14,27 +17,30 @@ const props = defineProps<{
   activeReference: ReferenceEntry | null
   storageKey?: string
   figureUrl: (spanId: string) => string
+  /** Whether the contents can fold away to the page's edge. */
+  foldable?: boolean
 }>()
-const emit = defineEmits<{ heading: [entry: HeadingEntry]; object: [entry: ObjectEntry]; reference: [entry: ReferenceEntry] }>()
+const emit = defineEmits<{ heading: [entry: HeadingEntry]; object: [entry: ObjectEntry]; reference: [entry: ReferenceEntry]; fold: [] }>()
 
-const key = computed(() => (props.storageKey ? `${props.storageKey}:navigator` : null))
+const key = computed(() => (props.storageKey ? `${props.storageKey}:contents` : null))
 
-function readClosed(): Set<string> {
-  if (!key.value) return new Set()
+function readOpen(): Set<string> {
+  const fallback = new Set(['outline'])
+  if (!key.value) return fallback
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(key.value) ?? '[]')
-    return new Set(Array.isArray(parsed) ? parsed.map(String) : [])
+    const parsed: unknown = JSON.parse(localStorage.getItem(key.value) ?? 'null')
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : fallback
   } catch {
-    return new Set()
+    return fallback
   }
 }
-const closed = ref(readClosed())
+const open = ref(readOpen())
 
 function toggle(id: string): void {
-  const next = new Set(closed.value)
+  const next = new Set(open.value)
   if (next.has(id)) next.delete(id)
   else next.add(id)
-  closed.value = next
+  open.value = next
   if (!key.value) return
   try {
     localStorage.setItem(key.value, JSON.stringify([...next]))
@@ -43,16 +49,19 @@ function toggle(id: string): void {
   }
 }
 
-provide(navGroupsKey, { closed, toggle })
+provide(navGroupsKey, { open, toggle })
 
 const root = ref<HTMLElement | null>(null)
 watch(
   () => props.currentSpanId,
   (id) => {
-    if (id) root.value?.querySelector(`[data-heading="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'nearest' })
+    if (id) revealInPane(root.value?.querySelector(`[data-heading="${CSS.escape(id)}"]`), 'nearest')
   },
   { flush: 'post' },
 )
+
+// Sub-sections step in and go quiet, so the paper's own sections carry the list.
+const top = computed(() => Math.min(...props.structure.outline.map((h) => h.depth)))
 
 const figures = computed(() => props.structure.objects.filter((o) => o.kind === 'figure'))
 const tables = computed(() => props.structure.objects.filter((o) => o.kind === 'table'))
@@ -66,6 +75,12 @@ const objectGroups = computed(() => [
 
 <template>
   <nav ref="root" class="nav" aria-label="Document structure">
+    <div class="top">
+      <span class="pn-label">Contents</span>
+      <button v-if="foldable" type="button" class="fold" title="Fold the contents (O)" aria-label="Fold the contents" aria-keyshortcuts="O" @click="emit('fold')">
+        <PIcon name="left" :size="14" />
+      </button>
+    </div>
     <NavGroup id="outline" label="Outline" :count="structure.outline.length">
       <p v-if="!structure.outline.length" class="pn-nav-none">No headings found.</p>
       <button
@@ -73,10 +88,10 @@ const objectGroups = computed(() => [
         :key="h.span_id"
         type="button"
         class="pn-nav-row heading"
-        :class="{ on: h.span_id === currentSpanId }"
+        :class="{ on: h.span_id === currentSpanId, sub: h.depth > top }"
         :aria-current="h.span_id === currentSpanId ? 'location' : undefined"
         :data-heading="h.span_id"
-        :style="{ paddingLeft: `calc(var(--pn-space-2) + ${Math.max(0, h.depth - 1)} * var(--pn-space-3))` }"
+        :style="{ paddingLeft: `calc(var(--pn-space-2) + ${Math.max(0, h.depth - top)} * var(--pn-space-3))` }"
         @click="emit('heading', h)"
       >
         {{ h.title }}
@@ -129,14 +144,52 @@ const objectGroups = computed(() => [
 .nav {
   display: flex;
   flex-direction: column;
-  padding-block: var(--pn-space-1);
+  padding-bottom: var(--pn-space-3);
+}
+
+.top {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 var(--pn-space-1) 0 var(--pn-space-3);
+  border-bottom: 1px solid var(--pn-border);
+  background: var(--pn-bg);
+}
+
+.fold {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--pn-radius);
+  background: none;
+  color: var(--pn-text-faint);
+  cursor: pointer;
+}
+
+.fold:hover {
+  background: var(--pn-surface-muted);
+  color: var(--pn-text);
 }
 
 /* Headings are the source's own words, so the outline is set like a contents page. */
 .heading {
+  min-height: 28px;
+  padding-block: 4px;
+  color: var(--pn-text);
   font-family: var(--pn-font-source);
-  font-size: calc(var(--pn-text-sm) * 1.08);
+  font-size: var(--pn-text-sm);
   line-height: 1.3;
+}
+
+.heading.sub {
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-xs);
 }
 
 .thumb {

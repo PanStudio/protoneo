@@ -4,8 +4,8 @@ import type { InjectionKey, Ref } from 'vue'
 import type { HeadingEntry, ObjectEntry, ReferenceEntry, Span } from './adapters'
 import type { SpanBox } from './highlight'
 
-/** The navigator's group open state, shared with groups an embedder adds to it. */
-export const navGroupsKey: InjectionKey<{ closed: Ref<Set<string>>; toggle: (id: string) => void }> = Symbol('nav-groups')
+/** The navigator's open groups, shared with groups an embedder adds to it. */
+export const navGroupsKey: InjectionKey<{ open: Ref<Set<string>>; toggle: (id: string) => void }> = Symbol('nav-groups')
 
 export const OBJECT_STATUS: Record<ObjectEntry['status'], { word: string; tone: 'ok' | 'warn' | 'neutral' }> = {
   described: { word: 'Described', tone: 'ok' },
@@ -75,6 +75,12 @@ export function pipeTable(text: string): string[][] | null {
 
 const MACHINE_PREFIX = /^\[(Figure description|Equation description)\]\s*/
 const PLACEHOLDER = /^\[[^\]]* not (decoded|described)\]$/i
+
+/** A figure or equation span the reading model described: its words are the model's, not the source's. */
+export function describedAs(span: Span | null): 'figure' | 'equation' | null {
+  const kind = span ? MACHINE_PREFIX.exec(span.text)?.[1] : undefined
+  return kind ? (kind.startsWith('Figure') ? 'figure' : 'equation') : null
+}
 
 /** A span's generated description without its storage prefix; a stored placeholder is no description. */
 export function descriptionText(span: Span | null): string {

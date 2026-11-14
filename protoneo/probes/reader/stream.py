@@ -7,7 +7,8 @@ with their paragraph index, so text can stream before the object is complete.
 The top-level ``unstated`` string is collected whole: ``take_unstated`` hands
 it over once it closes, so a refusal with no paragraphs can show early too.
 It tracks only the container path and string escapes; validation happens on
-the full text once the call ends.
+the full text once the call ends. ``items`` names the top-level array read:
+``events`` reads a participant's turn the same way.
 """
 
 from __future__ import annotations
@@ -30,7 +31,10 @@ class _Frame:
 class ParagraphStream:
     """Feeds JSON text; returns ``(paragraph, text)`` pieces of ``paragraphs[i].text``."""
 
-    def __init__(self) -> None:
+    def __init__(self, items: str = "paragraphs") -> None:
+        self._items = items
+        self.roots = 0
+        """Top-level containers begun. A second one means the model started over."""
         self._stack: list[_Frame] = []
         self._in_string = False
         self._is_key = False
@@ -110,6 +114,7 @@ class ParagraphStream:
         if char == '"':
             self._start_string(top)
         elif char in "{[":
+            self.roots += not self._stack
             self._stack.append(_Frame(array=char == "["))
         elif char in "}]":
             if self._stack:
@@ -137,7 +142,7 @@ class ParagraphStream:
             return
         root, items, item = self._stack
         if (
-            not root.array and root.key == "paragraphs" and items.array
+            not root.array and root.key == self._items and items.array
             and not item.array and item.key == "text"
         ):  # fmt: skip
             self._capture = items.index

@@ -9,6 +9,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import PCite from '../../../kernel/record/PCite.vue'
+import SeatText from '../../../kernel/record/SeatText.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import type { InterviewAnswer, LedgerEntry, PassageCitation } from '../../../kernel/run/adapters'
 import { modelWhere, roster } from '../../../kernel/run/display'
@@ -55,6 +56,8 @@ const failure = shallowRef<{ message: string; details: string[] } | null>(null)
 const recorded = shallowRef<LedgerEntry | null>(null)
 const recordedTiming = ref('')
 const answer = shallowRef<InterviewAnswer | null>(null)
+// The answer's words as the seat writes them; the quote check comes with `answer`.
+const draft = shallowRef<{ participantId: string; text: string } | null>(null)
 
 // A challenge goes to whoever made the claim; anything else defaults to the whole panel.
 function resetAddressees(): void {
@@ -98,7 +101,7 @@ const missing = computed(() => {
 })
 const canSend = computed(() => !sending.value && !missing.value && text.value.trim().length > 0)
 const sendLabel = computed(() => (finished.value ? 'Ask' : { question: 'Send question', challenge: 'Send challenge', note: 'Send note', answer: 'Send answer' }[choice.value]))
-const steerLabel = computed(() => (finished.value ? 'Your question to a panelist' : { question: 'Your question', challenge: 'Your challenge', note: 'Your note', answer: 'Your answer' }[choice.value]))
+const steerLabel = computed(() => (finished.value ? 'Your question to a panelist' : { question: 'Your question for the panel', challenge: 'Your challenge', note: 'Your note', answer: 'Your answer' }[choice.value]))
 const tried = ref(false)
 const placeholder = computed(() => (finished.value ? 'What you want to ask' : { question: 'What you want to ask', challenge: 'Why this claim does not hold', note: 'What the panel should read', answer: 'Your answer' }[choice.value]))
 
@@ -117,7 +120,13 @@ function setAddressee(id: string, on: boolean): void {
 }
 
 async function ask(): Promise<void> {
-  const result = await props.run.interview({ participantId: panelist.value, question: text.value.trim(), about: props.target?.eventId, passages: citations.value })
+  const participantId = panelist.value
+  draft.value = { participantId, text: '' }
+  const result = await props.run
+    .interview({ participantId, question: text.value.trim(), about: props.target?.eventId, passages: citations.value }, (words) => {
+      draft.value = { participantId, text: words }
+    })
+    .finally(() => (draft.value = null))
   answer.value = result
   text.value = ''
   await props.run.refreshLedger()
@@ -224,6 +233,17 @@ async function submit(): Promise<void> {
     </p>
 
     <PExchange
+      v-if="draft"
+      kind="Answer"
+      :who="people.label(draft.participantId)"
+      state="streaming"
+      :phase="draft.text ? 'Writing. Quotes are checked when it finishes' : 'Reading the record'"
+      aria-busy="true"
+    >
+      <p v-if="draft.text" class="pn-read"><SeatText :text="draft.text" :speaker="draft.participantId" /></p>
+    </PExchange>
+
+    <PExchange
       v-if="answer && !(threaded && answer.status === 'accepted')"
       kind="Answer"
       :who="people.label(answer.participantId)"
@@ -235,7 +255,7 @@ async function submit(): Promise<void> {
       :lines="10"
       aria-live="polite"
     >
-      <p v-if="answer.text" class="pn-read">{{ answer.text }}</p>
+      <p v-if="answer.text" class="pn-read"><SeatText :text="answer.text" :speaker="answer.participantId" /></p>
       <template v-if="answer.citations.length" #quotes>
         <ul class="cites">
           <li v-for="(c, i) in answer.citations" :key="i"><PCite :quote="c.quote" :status="c.status" /></li>
@@ -356,6 +376,7 @@ figcaption {
 .pn-read {
   font-size: var(--pn-text-md);
   line-height: 1.5;
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 

@@ -52,9 +52,17 @@ export function verificationTone(verification: string): Tone {
   return 'muted'
 }
 
+/**
+ * A participant's series number (1 to 6) from its roster index, as charts that
+ * take a series number need it to match seriesColor; 0, the neutral, for none.
+ */
+export function seriesIndex(index: number): number {
+  return index < 0 ? 0 : (index % 6) + 1
+}
+
 /** Categorical participant colors come from theme tokens, so both themes work. */
 export function seriesColor(index: number): string {
-  return `var(--pn-series-${(index % 6) + 1})`
+  return `var(--pn-series-${seriesIndex(index)})`
 }
 
 /** "Technical soundness reviewer" → "Technical"; one-word roles stay whole. */

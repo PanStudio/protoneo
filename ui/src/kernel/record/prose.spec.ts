@@ -90,4 +90,8 @@ describe('parseProse', () => {
       { type: 'ol', start: 7, items: [[{ t: 'text', text: 'Numbered' }]] },
     ])
   })
+
+  it('keeps a note\'s line breaks and its words, references and brackets as written', () => {
+    expect(parseProse('see [e5]\nand s:12', { breaks: true, refs: false })).toEqual([{ type: 'p', inline: [{ t: 'text', text: 'see [e5]\nand s:12' }] }])
+  })
 })
