@@ -109,16 +109,32 @@ def parse_output(text: str) -> dict[str, Any]:
 
 
 def _first_object(text: str) -> dict[str, Any] | None:
+    """The first top-level ``{...}`` that decodes to an object.
+
+    Only braces outside any string and outside any enclosing object start a
+    candidate. A reply cut off mid-object never closes its outer brace, and taking
+    a nested object instead would pass one fragment off as the whole answer.
+    """
     decoder = json.JSONDecoder()
-    start = text.find("{")
-    while start != -1:
-        try:
-            value, _ = decoder.raw_decode(text, start)
-        except json.JSONDecodeError:
-            value = None
-        if isinstance(value, dict):
-            return value
-        start = text.find("{", start + 1)
+    depth, in_string, escaped = 0, False, False
+    for i, ch in enumerate(text):
+        if in_string:
+            escaped = not escaped and ch == "\\"
+            in_string = escaped or ch != '"'
+            continue
+        if ch == '"':
+            in_string = depth > 0
+        elif ch == "{":
+            if depth == 0:
+                try:
+                    value, _ = decoder.raw_decode(text, i)
+                except json.JSONDecodeError:
+                    value = None
+                if isinstance(value, dict):
+                    return value
+            depth += 1
+        elif ch == "}" and depth > 0:
+            depth -= 1
     return None
 
 
@@ -196,7 +212,8 @@ class _Turn:
                 continue
             self.error = None
             self.earlier = [*self.earlier, *self.violations]
-            self.violations, self.events = self._check(result.content)
+            cut = result.finish_reason == "length"
+            self.violations, self.events = self._check(result.content, cut=cut)
             self.transcript.record_attempt(attempt, self.violations, None)
             if not self.violations:
                 return self._finish("accepted")
@@ -280,10 +297,12 @@ class _Turn:
 
     # Checking one answer
 
-    def _check(self, content: str) -> tuple[list[str], list[PendingEvent]]:
+    def _check(self, content: str, *, cut: bool = False) -> tuple[list[str], list[PendingEvent]]:
         try:
             self.output = parse_output(content)
         except ValueError as exc:
+            if cut:
+                return [_cut_off(self.ctx.participant.inference.max_tokens)], []
             return [f"Your reply was not valid JSON: {exc}"], []
         spec = self.ctx.spec
         try:
@@ -371,6 +390,15 @@ class _Turn:
             transcript=self.transcript.to_bytes(),
             events=self.events if status == "accepted" else [],
         )  # fmt: skip
+
+
+def _cut_off(max_tokens: int) -> str:
+    # Says what went wrong, so the retry writes less instead of fixing a phantom schema error.
+    return (
+        f"Your reply reached the output limit of {max_tokens} tokens and was cut off before "
+        "the JSON object closed. Answer again in fewer words: give each list only its most "
+        "important items, state each item once, and keep every text short."
+    )
 
 
 def _citation_problem(ref: str | None, status: str) -> str:

@@ -15,6 +15,7 @@ from protoneo.ledger.views import LedgerView
 from protoneo.llm.testing import Rule, ScriptedLLM
 from protoneo.llm.types import LLMRequest, ModelInfo, ToolCall
 from protoneo.participants import TurnContext, TurnExecutor
+from protoneo.participants.executor import parse_output
 from protoneo.policy import GenericPolicy
 from protoneo.policy.base import Strictness
 from protoneo.sources.parsers import parse
@@ -135,6 +136,28 @@ async def test_retry_keeps_earlier_problems_in_view(
     head, kept = third.split("Earlier attempts were also rejected for these. Keep them fixed:")
     assert "Your reply was not valid JSON" in head and "value 9 is not on the scale" not in head
     assert "value 9 is not on the scale" in kept
+
+
+async def test_cut_off_reply_is_named_not_mined_for_a_nested_object(
+    scripted_llm: ScriptedLLM, make_ctx: Ctx, turn_request: TurnRequest
+) -> None:
+    # job_ab68ebdf: a reply cut at max_tokens decoded as its first nested object, and the
+    # retry was told to fix missing top-level keys instead of writing less.
+    whole = json.dumps(answer())
+    cut = Rule(tags={"attempt": "1"}, content=whole[: whole.rindex("]")], finish_reason="length")
+    scripted_llm.add(cut, on_attempt(2, answer()))
+    out = await TurnExecutor(scripted_llm).execute(turn_request, make_ctx())
+
+    assert out.status == "accepted" and out.attempts == 2
+    retry = user_text(scripted_llm.calls[1])
+    assert "reached the output limit of 4096 tokens and was cut off" in retry
+    assert "required property" not in retry
+
+
+def test_parse_output_takes_only_a_top_level_object() -> None:
+    assert parse_output('Here it is: {"a": {"b": 1}} done') == {"a": {"b": 1}}
+    with pytest.raises(ValueError):
+        parse_output('{"a": {"b": 1}, "c": [')
 
 
 async def test_exhausted_attempts_fail(
