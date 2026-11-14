@@ -21,7 +21,6 @@ const shown = computed(() => {
   return !!s && (s.cruxes.includes(props.cruxId) || props.cruxId in s.rulings)
 })
 const ruled = computed(() => !!review?.sheet.value?.rulings[props.cruxId])
-const headId = `crux-${props.cruxId.replace(/[^\w-]/g, '-')}`
 const name = (seat: string) => record?.roster.short(seat) ?? seat
 const color = (seat: string) => record?.roster.color(seat)
 
@@ -64,15 +63,17 @@ const heading = computed(() => {
   if (kind === 'claim') return 'A point the panel still disputes'
   return props.field ? 'The panel is split on this score' : `The panel is split on ${questionTitle(props.title)}`
 })
+// Each card a region of its own name: the heading alone repeats from card to card.
+const regionName = computed(() => (kind === 'claim' ? `A disputed point: ${props.title}` : `The panel's split on ${questionTitle(props.title)}`))
 const unfolded = reactive(new Set<string>())
 const fold = (key: string) => (unfolded.has(key) ? unfolded.delete(key) : unfolded.add(key))
 </script>
 
 <template>
-  <section v-if="shown && (split || claim)" :id="kind === 'claim' ? claimAnchor(target) : undefined" :class="['crux', { ruled }]" :aria-labelledby="headId" tabindex="-1">
+  <section v-if="shown && (split || claim)" :id="kind === 'claim' ? claimAnchor(target) : undefined" :class="['crux', { ruled }]" :aria-label="regionName" tabindex="-1">
     <header class="head">
       <span class="tag">{{ ruled ? 'Ruled' : 'Open' }}</span>
-      <h4 :id="headId">{{ heading }}</h4>
+      <h4>{{ heading }}</h4>
     </header>
 
     <div v-if="split" class="camps">
