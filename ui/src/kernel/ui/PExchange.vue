@@ -330,11 +330,10 @@ onBeforeUnmount(() => observer?.disconnect())
 
 /* Paper cannot unfold: every reply prints whole. */
 @media print {
-  .folded,
-  .is-rejected .body {
-    max-height: none;
-    overflow: visible;
-    mask-image: none;
+  .body {
+    max-height: none !important;
+    overflow: visible !important;
+    mask-image: none !important;
   }
 
   .more {
