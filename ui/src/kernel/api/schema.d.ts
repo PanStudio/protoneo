@@ -61,6 +61,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/decision/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The newest ``limit`` decision runs (``GET /runs?app=decision``'s first page)
+         *     and ``/choices``: what the shell's waiting lane and Home's panel show.
+         */
+        get: operations["overview_api_v1_apps_decision_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/decision/programs": {
         parameters: {
             query?: never;
@@ -739,7 +760,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Overview */
+        /**
+         * Overview
+         * @description Everything Papers, its badge and the waiting list read, in one request.
+         */
         get: operations["overview_api_v1_apps_review_queue_overview_get"];
         put?: never;
         post?: never;
@@ -1290,6 +1314,11 @@ export interface paths {
         /**
          * List Providers
          * @description Configured endpoints and subscription providers with their login status.
+         *
+         *     The Claude and Copilot logins come from their CLIs, which take a second
+         *     or two to ask. A read answers with the last answer and refreshes it in
+         *     the background once it is old; ``fresh=true`` asks the CLIs again and
+         *     waits, for an explicit re-check after signing in or out.
          */
         get: operations["list_providers_api_v1_providers_get"];
         put?: never;
@@ -1394,6 +1423,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness
+         * @description ``/health``, ``/lineups`` and ``/providers`` in one response.
+         */
+        get: operations["readiness_api_v1_readiness_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -1466,6 +1515,26 @@ export interface paths {
         put?: never;
         /** Cancel Run */
         post: operations["cancel_run_api_v1_runs__id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}/console": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Console
+         * @description ``/runs/{id}``, ``/turns``, ``/ledger``, ``/state`` and ``/labels`` in one response.
+         */
+        get: operations["console_api_v1_runs__id__console_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3196,6 +3265,42 @@ export interface components {
             /** Value */
             value: boolean | number | string | null;
         };
+        /**
+         * DecisionRun
+         * @description A decision run as ``GET /api/v1/runs`` lists it.
+         */
+        DecisionRun: {
+            /** App */
+            app: string;
+            /** Created At */
+            created_at: string;
+            /** Ensemble Id */
+            ensemble_id: string | null;
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Parent Run Id */
+            parent_run_id: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Spec Hash */
+            spec_hash: string;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string;
+            /** Stop Reason */
+            stop_reason: string | null;
+            /** Title */
+            title: string;
+            /** Usage */
+            usage: {
+                [key: string]: unknown;
+            };
+            /** Workspace Id */
+            workspace_id: string;
+        };
         /** DefinitionAid */
         DefinitionAid: {
             citation: components["schemas"]["AidCitation"];
@@ -3761,10 +3866,20 @@ export interface components {
             decisions: components["schemas"]["DecisionBrief"][];
             /** Ensemble Id */
             ensemble_id: string | null;
+            /**
+             * Has Form
+             * @default false
+             */
+            has_form: boolean;
             /** Job Id */
             job_id: string;
             /** Program Id */
             program_id: string;
+            /**
+             * Program Name
+             * @default
+             */
+            program_name: string;
             report: components["schemas"]["ReportRef"] | null;
             /** Report Error */
             report_error: string | null;
@@ -4114,6 +4229,13 @@ export interface components {
         };
         /** LineupRole */
         LineupRole: {
+            /** Context Window */
+            context_window?: number | null;
+            /**
+             * Family
+             * @default
+             */
+            family: string;
             /** Model Key */
             model_key: string;
             /** Role */
@@ -4382,6 +4504,16 @@ export interface components {
             /** Option Id */
             option_id: string;
         };
+        /**
+         * Overview
+         * @description This app's newest runs and every option you chose, in one read.
+         */
+        Overview: {
+            /** Choices */
+            choices: components["schemas"]["Choice"][];
+            /** Runs */
+            runs: components["schemas"]["DecisionRun"][];
+        };
         /** Page[AppInfo] */
         Page_AppInfo_: {
             /** Items */
@@ -4599,6 +4731,15 @@ export interface components {
                 };
             };
         };
+        /** PapersOverview */
+        PapersOverview: {
+            /** Jobs */
+            jobs: components["schemas"]["JobView"][];
+            /** Needs You */
+            needs_you: components["schemas"]["QueueItem"][];
+            /** Programs */
+            programs: components["schemas"]["QueueProgram"][];
+        };
         /**
          * ParticipantSpec
          * @description An AI or human panel member. ``model`` is required for AI participants.
@@ -4796,13 +4937,6 @@ export interface components {
             updated_at: string;
             /** Your Scores */
             your_scores: components["schemas"]["YourScore"][];
-        };
-        /** QueueOverview */
-        QueueOverview: {
-            /** Needs You */
-            needs_you: components["schemas"]["QueueItem"][];
-            /** Programs */
-            programs: components["schemas"]["QueueProgram"][];
         };
         /** QueueProgram */
         QueueProgram: {
@@ -5088,6 +5222,15 @@ export interface components {
             exchange_id: string;
             /** Text */
             text: string;
+        };
+        /** Readiness */
+        Readiness: {
+            health: components["schemas"]["Health"];
+            lineups: components["schemas"]["Page_LineupSummary_"];
+            /** Providers */
+            providers: {
+                [key: string]: unknown;
+            };
         };
         /** ReferenceAid */
         ReferenceAid: {
@@ -5430,6 +5573,14 @@ export interface components {
             side?: ("higher" | "lower" | "holds" | "falls" | "neither") | null;
             /** Value */
             value?: string | boolean | null;
+        };
+        /** RunConsole */
+        RunConsole: {
+            labels: components["schemas"]["LabelsOut"];
+            ledger: components["schemas"]["Page_LedgerEntry_"];
+            run: components["schemas"]["RunDetail"];
+            state: components["schemas"]["StateOut"];
+            turns: components["schemas"]["Page_TurnOut_"];
         };
         /** RunDetail */
         RunDetail: {
@@ -6730,6 +6881,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Choice"][];
+                };
+            };
+        };
+    };
+    overview_api_v1_apps_decision_overview_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8100,7 +8282,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QueueOverview"];
+                    "application/json": components["schemas"]["PapersOverview"];
                 };
             };
         };
@@ -9134,7 +9316,9 @@ export interface operations {
     };
     list_providers_api_v1_providers_get: {
         parameters: {
-            query?: never;
+            query?: {
+                fresh?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9150,6 +9334,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -9306,6 +9499,26 @@ export interface operations {
             };
         };
     };
+    readiness_api_v1_readiness_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+        };
+    };
     list_runs_api_v1_runs_get: {
         parameters: {
             query?: {
@@ -9455,6 +9668,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Accepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    console_api_v1_runs__id__console_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Run id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunConsole"];
                 };
             };
             /** @description Validation Error */

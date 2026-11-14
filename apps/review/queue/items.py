@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from apps.review.analysis.store import AnalysisStore
 from apps.review.chair import CHAIR_ID
 from apps.review.intake.submissions import SubmissionStore, ensure_compliance
-from apps.review.orchestrate import program_for_run, role_reports
+from apps.review.orchestrate import RunPrograms, program_for_run, role_reports
 from apps.review.policy.contracts import MERIT_WORDS
 from apps.review.programs import Program, ReviewJob
 from apps.review.programs.store import ProgramStore
@@ -329,7 +329,7 @@ async def _load_program_batch(
         ctx.store.turns.statuses_for_runs(
             run_ids, participant_id=CHAIR_ID, kind=TurnKind.MODERATE.value
         ),
-        ctx.store.reports.latest_for_runs(run_ids),
+        ctx.store.reports.latest_for_runs(run_ids, structured_keys=[]),
     )
     ledgers = await ctx.runs.ledgers(list(runs.values()))
     ana = {str(r["source_id"]): (str(r["status"]), r["error"]) for r in ana_rows}
@@ -345,7 +345,7 @@ async def _enrich_job_item(
     job: ReviewJob,
     ws: Any,
     batch: dict[str, Any],
-    prog_cache: dict[str, Program],
+    programs: RunPrograms,
     fields: dict[str, Any],
     default_updated: str,
 ) -> tuple[list[PanelDecision], list[YourScore], str | None, str]:
@@ -363,10 +363,7 @@ async def _enrich_job_item(
             "gate_open": "awaiting_human" in g_stats, "gate_answered": "accepted" in g_stats,
         }
         spec = ctx.runs.spec(run)
-        pkey = json.dumps(spec.meta.get("program") or spec.meta.get("program_id"), sort_keys=True)
-        if pkey not in prog_cache:
-            prog_cache[pkey] = await program_for_run(ctx, spec)
-        prog = prog_cache[pkey]
+        prog = await programs.of(spec)
         if run.status == "completed":
             r_stat, r_err = await _batch_report_status(
                 ctx, worker, job.run_id, prog, spec, batch["reps"]
@@ -388,7 +385,7 @@ async def _program_items(
         return []
     jobs, sheets = await asyncio.gather(latest_jobs(ctx, program_id), _worksheets(ctx))
     batch = await _load_program_batch(ctx, packets, jobs)
-    prog_cache: dict[str, Program] = {}
+    programs = RunPrograms(ctx)
     items: list[QueueItem] = []
     for p in packets:
         sub_row = batch["subs"].get(p.submission_id)
@@ -416,7 +413,7 @@ async def _program_items(
         updated = p.created_at
         if job is not None:
             decisions, scores, started, updated = await _enrich_job_item(
-                ctx, worker, job, ws, batch, prog_cache, fields, p.created_at
+                ctx, worker, job, ws, batch, programs, fields, p.created_at
             )
         facts = PaperFacts(**fields)
         stage = stage_of(facts)

@@ -2,7 +2,8 @@
 // and whether the numbers the text gives with it are the ones it holds. A
 // table's cells are the paper's own words, so a number cited with a table and
 // found in no cell is flagged; one that is the difference or ratio of two cells
-// in a line is said to be worked out. A figure's values are read by eye and
+// in a line is said to be worked out. A count of the setup ("8 GPUs") is only
+// marked when a cell holds it. A figure's values are read by eye and
 // its description is a machine's, so a figure is checked against nothing and
 // flags nothing: a number the description also reads is only marked as such.
 import type { ObjectEntry, Span } from '../../../kernel/source/adapters'
@@ -64,6 +65,9 @@ const NUMBER = /\d[\d,]*(?:\.\d+)?(?:e\d+)?/g
 // Numbers that name rather than measure: a figure, table, section or citation.
 const NAMING = /(?:\bfig(?:ure)?s?\.?|\btab(?:le)?s?\.?|\bsec(?:tion)?s?\.?|§|\beq(?:uation)?s?\.?|\brows?|\bcolumns?|\bstep|\[[^\]]*)\s*\(?$/i
 const ORDINAL = /^(?:st|nd|rd|th)\b/i
+// A count of what was run or used, as "100-256 runs" or "8 GPUs": the setup, not a value read off the object.
+const COUNT =
+  /^(?:\s?[-–]\s?\d[\d,.]*)?\s?(?:runs?|campaigns?|trials?|seeds?|repetitions?|iterations?|epochs?|steps?|nodes?|GPUs?|CPUs?|cores?|machines?|workers?|users?|participants?|samples?|examples?|images?|documents?|papers?|tasks?|queries|prompts?|sessions?|jobs?)\b/i
 // A parse that ran a table's lines together leaves names too long to say.
 const clip = (name: string) => (name.length > 48 ? `${name.slice(0, 46).trimEnd()}…` : name)
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -81,6 +85,8 @@ interface Token {
   telling: boolean
   /** Said as a ratio: "3.2×", "3 times". */
   times: boolean
+  /** Counts what was run or used; checked when a cell holds it, never flagged. */
+  count: boolean
 }
 
 function tokens(text: string): Token[] {
@@ -95,14 +101,17 @@ function tokens(text: string): Token[] {
     if (/^(?:19|20)\d\d$/.test(v)) continue
     const times = /^\s?(?:×|x\b|times\b)/.test(after)
     const telling = m[0].includes('.') || Number(v) >= 10 || times || /^\s?%/.test(after)
-    out.push({ text: m[0], value: v, start, telling, times })
+    out.push({ text: m[0], value: v, start, telling, times, count: COUNT.test(after) })
   }
   return out
 }
 
+/** A cell as it prints: "( BLOCKED )" and "n =38 )", spaced so by the PDF's text, close up again. */
+const closed = (cell: string) => cell.replace(/([([]) +/g, '$1').replace(/ +([)\]])/g, '$1').replace(/(\w) ?= ?(?=\w)/g, '$1 = ')
+
 /** A pipe table read into a head (one name per column) and rows of cells. */
 export function readTable(text: string): ReadTable | null {
-  const cells = pipeTable(unspaced(text))
+  const cells = pipeTable(unspaced(text))?.map((r) => r.map(closed))
   if (!cells || cells.length < 2) return null
   const width = Math.max(...cells.map((r) => r.length))
   const pad = (r: string[]) => [...r, ...Array<string>(width - r.length).fill('')]
@@ -208,7 +217,7 @@ export function readObject(object: ObjectEntry, spans: ReadonlyMap<string, Span>
         }
       }
       for (const t of nums) {
-        if (checked.has(t)) continue
+        if (checked.has(t) || t.count) continue
         if (cells) {
           const from = workedOut(t, found, table!)
           const num: Num = { text: t.text, value: t.value, check: from ? 'worked' : 'absent', cells: [], from, mark: null }
@@ -257,6 +266,15 @@ function summary(object: ObjectEntry, r: Omit<ObjectRead, 'summary'>): string {
     return out.join(' ')
   }
   if (!r.read) return `${pointed}, without reading a number off it.`
-  const shows = !r.description ? '' : `; its description shows ${r.described === r.read ? (r.read === 1 ? 'it' : 'all of them') : r.described ? `${r.described} of them` : 'none of them'}`
+  const one = r.read === 1
+  const shows = !r.description
+    ? ''
+    : r.described === r.read
+      ? `; its description shows ${one ? 'it' : 'all of them'}`
+      : r.described
+        ? `; its description shows ${r.described} of them`
+        : one
+          ? '; its description does not show it'
+          : '; its description shows none of them'
   return `The text reads ${plural(r.read, 'number')} off it${shows}.`
 }

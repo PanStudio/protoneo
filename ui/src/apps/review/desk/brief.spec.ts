@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { composeBrief, numberRuns } from './brief'
+import { composeBrief, numberRuns, retitledAs, titleSpanOf } from './brief'
 import type { AnalysisNode, PaperAnalysis } from './layers'
 
 function node(id: string, type: AnalysisNode['type'], label: string, span: string, verified = true): AnalysisNode {
@@ -56,6 +56,16 @@ describe('composeBrief', () => {
     expect(found.more).toHaveLength(2)
   })
 
+  it("names the baseline a result is compared with itself before its method's", () => {
+    const nodes = [node('m', 'method', 'Direct access', 's1'), node('b', 'baseline', 'OpenMPI', 's1'), node('b2', 'baseline', 'MPICH', 's1'), node('r', 'result', 'Fewer stalls', 's2')]
+    const edges: PaperAnalysis['edges'] = [
+      { source: 'm', target: 'r', type: 'produces' },
+      { source: 'm', target: 'b', type: 'compared_to' },
+      { source: 'r', target: 'b2', type: 'compared_to' },
+    ]
+    expect(composeBrief(analysis(nodes, edges), order)!.sections.find((s) => s.id === 'results')!.lead[0]).toMatchObject({ versus: 'MPICH' })
+  })
+
   it('says a method once when the paper also claims it as a contribution', () => {
     const b = composeBrief(
       analysis([node('c', 'contribution', 'Double-shared Aperture-backed memory', 's1'), node('m', 'method', 'Double-shared aperture-backed memory regions', 's4'), node('n', 'method', 'Persistent threads', 's5')]),
@@ -74,5 +84,25 @@ describe('composeBrief', () => {
 describe('numberRuns', () => {
   it('sets figures with their units apart from words', () => {
     expect(numberRuns('drops 18.9–21.8 µs, or 3.4× at 98%').filter((r) => r.number).map((r) => r.text)).toEqual(['18.9–21.8 µs', '3.4×', '98%'])
+  })
+})
+
+describe('retitledAs', () => {
+  const pdf = 'Offloading Reduction Trees to Smart Switches for Small-Message Collectives'
+
+  it('gives the PDF title when the paper was submitted under another', () => {
+    expect(retitledAs('Fast Small-Message Collectives with Programmable Switches', pdf)).toBe(pdf)
+  })
+
+  it('takes a reworded or recased title, a file name or a missing one as the same', () => {
+    expect(retitledAs('A Look inside Disk-based Streaming Tensor Cache: A Study', 'A Look Inside Disk-Based Streaming Tensor Caches: A Study')).toBeNull()
+    expect(retitledAs('Some Title of a Paper', 'sub08.pdf')).toBeNull()
+    expect(retitledAs('Some Title of a Paper', null)).toBeNull()
+  })
+
+  it('finds where the first page prints the title', () => {
+    const at = (text: string, page: number) => ({ text, locator: { page } })
+    const spans = [at('Abstract: offloading reduction trees to', 2), at('Offloading Reduction Trees to Smart Switches for', 1)]
+    expect(titleSpanOf(spans, pdf)).toBe(spans[1])
   })
 })

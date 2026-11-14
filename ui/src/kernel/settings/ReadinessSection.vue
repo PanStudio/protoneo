@@ -161,7 +161,7 @@ const outcome = ref('')
 async function checkAgain(): Promise<void> {
   const before = new Map(checks.value.map((c) => [c.id, c.statusLabel]))
   outcome.value = ''
-  await Promise.all([system.load(), settings.load()])
+  await Promise.all([system.recheck(), settings.load()])
   const moved = checks.value.filter((c) => before.get(c.id) !== c.statusLabel)
   const [one] = moved
   outcome.value = !one

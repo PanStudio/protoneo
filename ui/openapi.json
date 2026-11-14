@@ -2650,6 +2650,128 @@
         "title": "DecisionBrief",
         "type": "object"
       },
+      "DecisionRun": {
+        "description": "A decision run as ``GET /api/v1/runs`` lists it.",
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "ensemble_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ensemble Id"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "parent_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Run Id"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "spec_hash": {
+            "title": "Spec Hash",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "title": "Usage",
+            "type": "object"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "workspace_id",
+          "app",
+          "title",
+          "spec_hash",
+          "status",
+          "stop_reason",
+          "error",
+          "parent_run_id",
+          "ensemble_id",
+          "usage",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "DecisionRun",
+        "type": "object"
+      },
       "DefinitionAid": {
         "additionalProperties": false,
         "properties": {
@@ -4030,12 +4152,22 @@
             ],
             "title": "Ensemble Id"
           },
+          "has_form": {
+            "default": false,
+            "title": "Has Form",
+            "type": "boolean"
+          },
           "job_id": {
             "title": "Job Id",
             "type": "string"
           },
           "program_id": {
             "title": "Program Id",
+            "type": "string"
+          },
+          "program_name": {
+            "default": "",
+            "title": "Program Name",
             "type": "string"
           },
           "report": {
@@ -4901,6 +5033,22 @@
       },
       "LineupRole": {
         "properties": {
+          "context_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Window"
+          },
+          "family": {
+            "default": "",
+            "title": "Family",
+            "type": "string"
+          },
           "model_key": {
             "title": "Model Key",
             "type": "string"
@@ -5559,6 +5707,31 @@
           "option_id"
         ],
         "title": "Option",
+        "type": "object"
+      },
+      "Overview": {
+        "description": "This app's newest runs and every option you chose, in one read.",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs",
+          "choices"
+        ],
+        "title": "Overview",
         "type": "object"
       },
       "Page_AppInfo_": {
@@ -6363,6 +6536,38 @@
         "title": "PaperState",
         "type": "object"
       },
+      "PapersOverview": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobView"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "needs_you": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "title": "Needs You",
+            "type": "array"
+          },
+          "programs": {
+            "items": {
+              "$ref": "#/components/schemas/QueueProgram"
+            },
+            "title": "Programs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "programs",
+          "needs_you",
+          "jobs"
+        ],
+        "title": "PapersOverview",
+        "type": "object"
+      },
       "ParticipantSpec": {
         "additionalProperties": false,
         "description": "An AI or human panel member. ``model`` is required for AI participants.",
@@ -6886,30 +7091,6 @@
           "error"
         ],
         "title": "QueueItem",
-        "type": "object"
-      },
-      "QueueOverview": {
-        "properties": {
-          "needs_you": {
-            "items": {
-              "$ref": "#/components/schemas/QueueItem"
-            },
-            "title": "Needs You",
-            "type": "array"
-          },
-          "programs": {
-            "items": {
-              "$ref": "#/components/schemas/QueueProgram"
-            },
-            "title": "Programs",
-            "type": "array"
-          }
-        },
-        "required": [
-          "programs",
-          "needs_you"
-        ],
-        "title": "QueueOverview",
         "type": "object"
       },
       "QueueProgram": {
@@ -7517,6 +7698,28 @@
           "text"
         ],
         "title": "ReaderUnstated",
+        "type": "object"
+      },
+      "Readiness": {
+        "properties": {
+          "health": {
+            "$ref": "#/components/schemas/Health"
+          },
+          "lineups": {
+            "$ref": "#/components/schemas/Page_LineupSummary_"
+          },
+          "providers": {
+            "additionalProperties": true,
+            "title": "Providers",
+            "type": "object"
+          }
+        },
+        "required": [
+          "health",
+          "lineups",
+          "providers"
+        ],
+        "title": "Readiness",
         "type": "object"
       },
       "ReferenceAid": {
@@ -8306,6 +8509,34 @@
           }
         },
         "title": "RulingUpdate",
+        "type": "object"
+      },
+      "RunConsole": {
+        "properties": {
+          "labels": {
+            "$ref": "#/components/schemas/LabelsOut"
+          },
+          "ledger": {
+            "$ref": "#/components/schemas/Page_LedgerEntry_"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunDetail"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StateOut"
+          },
+          "turns": {
+            "$ref": "#/components/schemas/Page_TurnOut_"
+          }
+        },
+        "required": [
+          "run",
+          "turns",
+          "ledger",
+          "state",
+          "labels"
+        ],
+        "title": "RunConsole",
         "type": "object"
       },
       "RunDetail": {
@@ -11646,6 +11877,52 @@
         ]
       }
     },
+    "/api/v1/apps/decision/overview": {
+      "get": {
+        "description": "The newest ``limit`` decision runs (``GET /runs?app=decision``'s first page)\nand ``/choices``: what the shell's waiting lane and Home's panel show.",
+        "operationId": "overview_api_v1_apps_decision_overview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Overview",
+        "tags": [
+          "Decision"
+        ]
+      }
+    },
     "/api/v1/apps/decision/programs": {
       "get": {
         "operationId": "programs_api_v1_apps_decision_programs_get",
@@ -13662,13 +13939,14 @@
     },
     "/api/v1/apps/review/queue/overview": {
       "get": {
+        "description": "Everything Papers, its badge and the waiting list read, in one request.",
         "operationId": "overview_api_v1_apps_review_queue_overview_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueueOverview"
+                  "$ref": "#/components/schemas/PapersOverview"
                 }
               }
             },
@@ -15158,8 +15436,20 @@
     },
     "/api/v1/providers": {
       "get": {
-        "description": "Configured endpoints and subscription providers with their login status.",
+        "description": "Configured endpoints and subscription providers with their login status.\n\nThe Claude and Copilot logins come from their CLIs, which take a second\nor two to ask. A read answers with the last answer and refreshes it in\nthe background once it is old; ``fresh=true`` asks the CLIs again and\nwaits, for an explicit re-check after signing in or out.",
         "operationId": "list_providers_api_v1_providers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Fresh",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -15172,6 +15462,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Providers",
@@ -15388,6 +15688,28 @@
         "summary": "Reader Info",
         "tags": [
           "reading"
+        ]
+      }
+    },
+    "/api/v1/readiness": {
+      "get": {
+        "description": "``/health``, ``/lineups`` and ``/providers`` in one response.",
+        "operationId": "readiness_api_v1_readiness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness",
+        "tags": [
+          "system"
         ]
       }
     },
@@ -15654,6 +15976,51 @@
           }
         },
         "summary": "Cancel Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{id}/console": {
+      "get": {
+        "description": "``/runs/{id}``, ``/turns``, ``/ledger``, ``/state`` and ``/labels`` in one response.",
+        "operationId": "console_api_v1_runs__id__console_get",
+        "parameters": [
+          {
+            "description": "Run id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Run id",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunConsole"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Console",
         "tags": [
           "runs"
         ]

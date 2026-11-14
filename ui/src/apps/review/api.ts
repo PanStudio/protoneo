@@ -125,6 +125,9 @@ export interface Job {
   ensembleId: string | null
   /** The reviewer is through: the form exported, or signed with no form to export. */
   reviewDone: boolean
+  /** The run's program, as it was launched: its name and whether it has a venue form. */
+  programName: string
+  hasForm: boolean
 }
 
 type Json = Record<string, unknown>
@@ -215,6 +218,8 @@ export function toJob(raw: unknown): Job {
     reportTemplate: strOrNull(o.report_template),
     ensembleId: strOrNull(o.ensemble_id),
     reviewDone: o.review_done === true,
+    programName: str(o.program_name),
+    hasForm: o.has_form === true,
     reports: list(o.reports).map(toReportState),
     decisions: list(o.decisions).map((raw) => {
       const d = obj(raw)

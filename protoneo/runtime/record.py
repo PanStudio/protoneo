@@ -17,7 +17,7 @@ from protoneo.ledger.types import LedgerEvent
 from protoneo.llm.gateway import LLMGateway
 from protoneo.probes.metrics import RunMetrics, compute_metrics, deliberation_only
 from protoneo.runtime.commit import SYSTEM_SPEAKER
-from protoneo.runtime.loop import require_run, state_of_run
+from protoneo.runtime.loop import require_run, spec_and_ledger
 from protoneo.runtime.memo import RunMemo
 from protoneo.store import RunRow, Store, TurnRow
 
@@ -49,13 +49,13 @@ async def load_record(
     """Everything durable about ``run_id``. ``llm`` supplies model families for diversity;
     ``memo`` supplies the spec and the reduced ledger."""
     run = await require_run(store, run_id)
-    state = await state_of_run(store, run, memo)
+    spec, ledger_state = await spec_and_ledger(store, run, memo)
     turns = await store.turns.list_for_run(run_id)
     families: dict[str, str] = {}
     if llm is not None:
-        for p in state.spec.participants:
+        for p in spec.participants:
             if p.model:
                 families[p.model] = llm.capabilities(p.model).family
-    ledger, deliberation = deliberation_only(state.ledger, turns)
-    metrics = compute_metrics(ledger, deliberation, state.spec, families=families)
-    return RunRecord(run=run, spec=state.spec, ledger=state.ledger, turns=turns, metrics=metrics)
+    ledger, deliberation = deliberation_only(ledger_state, turns)
+    metrics = compute_metrics(ledger, deliberation, spec, families=families)
+    return RunRecord(run=run, spec=spec, ledger=ledger_state, turns=turns, metrics=metrics)

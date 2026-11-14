@@ -2,10 +2,16 @@
 // Your notes on paper. Mounted at the body only while the browser prints, and
 // the print sheet hides everything else, so the page that comes out is the notes
 // alone: each quote in the source's own type with its page and span, then the note.
+import { computed } from 'vue'
+import { printed as asPrinted } from '../source/printed'
 import type { NotesDocument } from './export'
 import ReadingText from './ReadingText.vue'
 
-defineProps<{ doc: NotesDocument; noun: string; printed: string }>()
+const props = defineProps<{ doc: NotesDocument; noun: string; printed: string }>()
+// A heading set in capitals prints in small capitals, as the outline shows it.
+const heads = computed(() => props.doc.sections.map((s) => asPrinted(s.title)))
+// The day as the head prints its own ("13 November 2026"); a note's day is UTC.
+const date = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 </script>
 
 <template>
@@ -16,7 +22,7 @@ defineProps<{ doc: NotesDocument; noun: string; printed: string }>()
       <p class="np-meta">{{ doc.count }}, printed {{ printed }}. Quotes cite the page and the {{ noun }}'s span number (s:NNN).</p>
     </header>
     <section v-for="(s, at) in doc.sections" :key="at" class="np-section">
-      <h2>{{ s.title }}</h2>
+      <component :is="s.level > 1 ? 'h3' : 'h2'" :class="{ 'np-caps': heads[at]?.caps }">{{ heads[at]?.text ?? s.title }}</component>
       <div v-for="(n, i) in s.items" :key="i" class="np-note">
         <blockquote v-if="n.quote">
           <p>{{ n.quote }}</p>
@@ -24,7 +30,7 @@ defineProps<{ doc: NotesDocument; noun: string; printed: string }>()
         </blockquote>
         <p v-else-if="n.cite" class="np-on">On {{ n.cite }}</p>
         <ReadingText class="np-body" :text="n.body" />
-        <p class="np-when">Noted {{ n.noted }}<template v-if="n.edited">, edited {{ n.edited }}</template></p>
+        <p class="np-when">Noted {{ date(n.noted) }}<template v-if="n.edited">, edited {{ date(n.edited) }}</template></p>
       </div>
     </section>
   </article>
@@ -102,13 +108,33 @@ defineProps<{ doc: NotesDocument; noun: string; printed: string }>()
     break-after: avoid;
   }
 
+  /* A section under one: smaller, in the reading face, as the paper sets its subheads. */
+  .pn-notes-print h3 {
+    margin: 12pt 0 4pt;
+    font-family: var(--pn-font-source);
+    font-size: 11pt;
+    font-style: italic;
+    font-weight: 400;
+    break-after: avoid;
+  }
+
+  .pn-notes-print h2 + h3 {
+    margin-top: 6pt;
+  }
+
+  .pn-notes-print .np-caps {
+    font-variant-caps: small-caps;
+    font-style: normal;
+    letter-spacing: 0.02em;
+  }
+
   .pn-notes-print .np-note {
     padding: 8pt 0;
     border-top: 0.5pt solid var(--pn-border-strong);
     break-inside: avoid;
   }
 
-  .pn-notes-print h2 + .np-note {
+  .pn-notes-print :is(h2, h3) + .np-note {
     border-top: 0;
   }
 

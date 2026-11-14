@@ -16,13 +16,18 @@ import logging
 import re
 import time
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Any
 
 import httpx
 import jsonschema
 
 from protoneo import __version__
-from protoneo.llm.catalogs import OPENAI_SUBSCRIPTION_MODELS, load_codex_cli_models
+from protoneo.llm.catalogs import (
+    CODEX_MODELS_CACHE,
+    OPENAI_SUBSCRIPTION_MODELS,
+    load_codex_cli_models,
+)
 from protoneo.llm.codex_oauth import ORIGINATOR, CodexAuth
 from protoneo.llm.codex_wire import CodexStreamError, StreamState, map_effort, request_body
 from protoneo.llm.errors import sanitize_error_message
@@ -36,7 +41,7 @@ from protoneo.llm.types import (
     ModelTier,
 )
 
-__all__ = ["CODEX_PREFIX", "CodexGateway", "codex_catalog", "is_codex_route"]
+__all__ = ["CODEX_PREFIX", "CodexCatalog", "CodexGateway", "codex_catalog", "is_codex_route"]
 
 log = logging.getLogger(__name__)
 
@@ -55,6 +60,29 @@ def is_codex_route(model: str) -> bool:
 def codex_catalog() -> list[dict[str, Any]]:
     """Subscription models: the local Codex CLI cache, else the bundled fallback list."""
     return load_codex_cli_models() or [dict(m) for m in OPENAI_SUBSCRIPTION_MODELS]
+
+
+class CodexCatalog:
+    """``codex_catalog``, read again only once the Codex CLI cache file changes.
+
+    The file is about half a megabyte of JSON and every ``capabilities`` call asks
+    for the catalog, so a read that resolves a few routes parsed it each time.
+    """
+
+    def __init__(self, path: Path | None = None) -> None:
+        self._path = path if path is not None else CODEX_MODELS_CACHE
+        self._key: tuple[int, int] | None = None
+        self._models: list[dict[str, Any]] | None = None
+
+    def __call__(self) -> list[dict[str, Any]]:
+        try:
+            st = self._path.stat()
+            key: tuple[int, int] | None = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            key = None
+        if self._models is None or key != self._key:
+            self._models, self._key = codex_catalog(), key
+        return self._models
 
 
 def _info(route: str, entry: dict[str, Any] | None) -> ModelInfo:
@@ -79,19 +107,19 @@ class CodexGateway:
         self,
         auth: CodexAuth,
         *,
-        catalog: Callable[[], list[dict[str, Any]]] = codex_catalog,
+        catalog: Callable[[], list[dict[str, Any]]] | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
         url: str = CODEX_URL,
         timeout_s: float = TIMEOUT_S,
     ) -> None:
         self.auth = auth
-        self._catalog = catalog
+        self._catalog = catalog if catalog is not None else CodexCatalog()
         self._transport = transport
         self.url = url
         self.timeout_s = timeout_s
 
     def models(self) -> list[dict[str, Any]]:
-        return self._catalog()
+        return [dict(m) for m in self._catalog()]
 
     def _entry(self, model: str) -> dict[str, Any] | None:
         return next((m for m in self._catalog() if m.get("id") == model), None)

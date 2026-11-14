@@ -9,7 +9,7 @@ import PButton from '../ui/PButton.vue'
 import ReadingProgress from './ReadingProgress.vue'
 
 defineProps<{ sourceId: string; activeSpanId: string | null; position: PdfPosition | null; alone: boolean; paged?: boolean }>()
-const emit = defineEmits<{ open: [spanId: string, quote: string]; alone: []; help: [] }>()
+const emit = defineEmits<{ open: [spanId: string, quote: string]; heading: [spanId: string]; alone: []; help: [] }>()
 const search = ref<InstanceType<typeof SourceSearch> | null>(null)
 
 defineExpose({ focus: () => search.value?.focus() })
@@ -18,7 +18,7 @@ defineExpose({ focus: () => search.value?.focus() })
 <template>
   <span class="tools">
     <SourceSearch ref="search" class="find" :source-id="sourceId" :active-span-id="activeSpanId" @open="(id, quote) => emit('open', id, quote)" />
-    <ReadingProgress v-if="position" :position="position" :source-id="sourceId" />
+    <ReadingProgress v-if="position" :position="position" :source-id="sourceId" @heading="emit('heading', $event)" />
     <span v-else-if="paged" class="hold" aria-hidden="true" />
     <PButton class="read" variant="ghost" icon="book" :aria-pressed="alone" aria-keyshortcuts="F" label="Read the page alone" title="Read the page alone (F)" @click="emit('alone')">
       <span class="word">Read</span><kbd aria-hidden="true">F</kbd>
@@ -30,7 +30,7 @@ defineExpose({ focus: () => search.value?.focus() })
 
 <style scoped>
 .tools {
-  /* The place's room: a page and the share read, "p. 12 of 24 · 50% read". */
+  /* The place's room: a page and the share seen, "p. 12 of 24 · 50% seen". */
   --pn-place-w: 10.5em;
   display: flex;
   align-items: center;
@@ -80,7 +80,7 @@ defineExpose({ focus: () => search.value?.focus() })
   }
 }
 
-/* A phone has the search, the place and Read as a book; the keys need a keyboard. */
+/* A phone has the search and the place; Read sits with its views, the keys need a keyboard. */
 @container surface (max-width: 639px) {
   .find {
     flex: 1 1 auto;
@@ -89,8 +89,7 @@ defineExpose({ focus: () => search.value?.focus() })
 
   .keyed,
   .hold,
-  .read .word,
-  .read kbd {
+  .read {
     display: none;
   }
 }

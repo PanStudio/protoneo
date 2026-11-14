@@ -28,7 +28,7 @@ from protoneo.llm.codex_oauth import CODEX_PROVIDER
 from protoneo.llm.providers.registry import ProviderRegistry
 from protoneo.runtime.context import KernelContext
 
-__all__ = ["providers_router"]
+__all__ = ["providers_of", "providers_router"]
 
 
 class LoginRequest(BaseModel):
@@ -73,25 +73,38 @@ def _external_status(status: AuthStatus, login_command: str, route_prefix: str) 
     }  # fmt: skip
 
 
+async def providers_of(
+    ctx: KernelContext, registry: ProviderRegistry, *, fresh: bool = False
+) -> dict[str, Any]:
+    """The body of ``GET /providers``."""
+    settings = llm_settings.load_settings()
+    endpoints = [e.model_dump() for e in llm_settings.all_configured_endpoints(settings)]
+    codex = ctx.subscriptions.status().model_dump() | {"oauth_enabled": True}
+    sdks = (ctx.claude_sdk, ctx.copilot_sdk)
+    statuses = await asyncio.gather(*(sdk.status(fresh=fresh) for sdk in sdks))
+    external = [
+        _external_status(status, sdk.login_command, sdk.prefix)
+        for sdk, status in zip(sdks, statuses, strict=True)
+    ]
+    body = {"endpoints": endpoints, "subscriptions": [codex, *external, *registry.all_status()]}
+    masked: dict[str, Any] = mask_secrets(body)
+    return masked
+
+
 def providers_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["providers"])
     registry = ProviderRegistry()  # type: ignore[no-untyped-call]  # legacy module
 
     @router.get("/providers")
-    async def list_providers() -> dict[str, Any]:
-        """Configured endpoints and subscription providers with their login status."""
-        settings = llm_settings.load_settings()
-        endpoints = [e.model_dump() for e in llm_settings.all_configured_endpoints(settings)]
-        codex = ctx.subscriptions.status().model_dump() | {"oauth_enabled": True}
-        sdks = (ctx.claude_sdk, ctx.copilot_sdk)
-        statuses = await asyncio.gather(*(sdk.status() for sdk in sdks))
-        external = [
-            _external_status(status, sdk.login_command, sdk.prefix)
-            for sdk, status in zip(sdks, statuses, strict=True)
-        ]
-        body = {"endpoints": endpoints, "subscriptions": [codex, *external, *registry.all_status()]}
-        masked: dict[str, Any] = mask_secrets(body)
-        return masked
+    async def list_providers(fresh: bool = False) -> dict[str, Any]:
+        """Configured endpoints and subscription providers with their login status.
+
+        The Claude and Copilot logins come from their CLIs, which take a second
+        or two to ask. A read answers with the last answer and refreshes it in
+        the background once it is old; ``fresh=true`` asks the CLIs again and
+        waits, for an explicit re-check after signing in or out.
+        """
+        return await providers_of(ctx, registry, fresh=fresh)
 
     @router.post("/providers/login")
     async def start_login(body: LoginRequest) -> LoginStart:

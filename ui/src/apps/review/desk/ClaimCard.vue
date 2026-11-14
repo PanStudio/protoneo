@@ -1,15 +1,16 @@
 <script setup lang="ts">
 // One claim on the map. Closed, it is the claim, how well the paper holds it up
 // and why, and a word on what the panel said. Open, it is the paper's own quote,
-// the results behind it with the figures that show them, any number no quote
-// holds, what narrows it, and the panel's statements; each opens on the page.
+// the results behind it with the figures that show them (or, with none, where
+// it states its number again), any number no quote holds, what narrows it, and
+// the panel's statements; each opens on the page.
 import { computed, ref } from 'vue'
 import EventRef from '../../../kernel/record/EventRef.vue'
 import SeatText from '../../../kernel/record/SeatText.vue'
 import type { Roster } from '../../../kernel/run/display'
 import PButton from '../../../kernel/ui/PButton.vue'
 import { numberRuns } from './brief'
-import { SUPPORT, type MapClaim } from './claimsMap'
+import { SUPPORT, spoken, type MapClaim } from './claimsMap'
 import SupportGlyph from './SupportGlyph.vue'
 
 const props = defineProps<{ claim: MapClaim; open: boolean; current: boolean; who: Roster | null }>()
@@ -74,7 +75,10 @@ const detail = computed(() => (props.claim.detail && props.claim.detail !== prop
             </button>
           </li>
         </ul>
-        <p v-else class="quiet">{{ claim.claims ? 'Only claims, no result. They are on this map too.' : 'No result was linked to it. The paper may still argue it in prose.' }}</p>
+        <p v-else class="quiet">{{ claim.claims ? 'Only claims, no result. They are on this map too.' : claim.echo ? 'No result was linked to it, but the paper states its number again:' : 'No result was linked to it. The paper may still argue it in prose.' }}</p>
+        <button v-for="e in claim.echo ? [claim.echo] : []" :key="e.spanId" type="button" class="item echo" @click="emit('span', e.spanId, e.quote)">
+          <span class="text"><span class="src">“<template v-for="(r, i) in numberRuns(e.quote)" :key="i"><b v-if="r.number" class="n">{{ r.text }}</b><template v-else>{{ r.text }}</template></template>”</span><span class="via"><span v-if="e.page !== null" class="page">p. {{ e.page }}</span><span v-for="s in e.shown" :key="s.label" class="chip">{{ s.label }}</span>found by its {{ spoken(e.quantity) }}, not linked</span></span>
+        </button>
         <p v-if="claim.missing.length" class="missing">
           <span class="flag" aria-hidden="true" />
           <span>In the claim but in no quote behind it: <b v-for="(m, i) in claim.missing" :key="m" class="n">{{ m }}<template v-if="i < claim.missing.length - 1">, </template></b>.</span>
@@ -240,9 +244,7 @@ const detail = computed(() => (props.claim.detail && props.claim.detail !== prop
   cursor: pointer;
 }
 
-.quote:hover {
-  border-left-color: var(--pn-ink);
-}
+.quote:hover { border-left-color: var(--pn-ink); }
 
 .lost {
   color: var(--pn-text-muted);
@@ -255,9 +257,7 @@ const detail = computed(() => (props.claim.detail && props.claim.detail !== prop
   gap: var(--pn-space-1);
 }
 
-.part > .pn-label {
-  margin: 0;
-}
+.part > .pn-label { margin: 0; }
 
 .list {
   display: flex;
@@ -284,13 +284,14 @@ const detail = computed(() => (props.claim.detail && props.claim.detail !== prop
   cursor: pointer;
 }
 
-.item:hover:not(:disabled) {
-  background: var(--pn-surface);
-}
+.item:hover:not(:disabled) { background: var(--pn-surface); }
 
-.item:disabled {
-  cursor: default;
-}
+.item:disabled { cursor: default; }
+
+/* A passage found, not linked: the paper's words in the paper's face, the whole width. */
+.echo { grid-template-columns: minmax(0, 1fr); }
+.echo .src { font: italic 400 var(--pn-text-sm) / 1.45 var(--pn-font-source); }
+.echo .via { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
 
 .where {
   display: flex;

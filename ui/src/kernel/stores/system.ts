@@ -49,7 +49,11 @@ export const useSystemStore = defineStore('system', () => {
     return [out, Math.max(1, Math.round(performance.now() - start))]
   }
 
-  /** Fast shell readiness read (/health + /lineups) without spawning external CLI probes. */
+  /**
+   * The shell's readiness in one read (/readiness: health, lineups and sign-ins)
+   * without spawning external CLI probes. Sign-ins too: a seat on one nobody
+   * holds is setup still waiting on you.
+   */
   function loadSummary(): Promise<void> {
     if (status.value === 'ready' || summaryStatus.value === 'ready') return Promise.resolve()
     if (loadPromise) return loadPromise
@@ -57,16 +61,11 @@ export const useSystemStore = defineStore('system', () => {
     summaryStatus.value = 'loading'
     summaryPromise = (async () => {
       try {
-        // Sign-ins too: a seat on one nobody holds is setup still waiting on you.
-        const [[h, hMs], ls, p] = await Promise.all([
-          timed(() => api.get('/api/v1/health')),
-          api.get('/api/v1/lineups').catch(() => ({ items: [] })),
-          api.get('/api/v1/providers').catch(() => null),
-        ])
-        health.value = toHealth(h)
-        if (p && !subscriptions.value.length) subscriptions.value = toProviders(p).subscriptions
-        latencies.value = { ...latencies.value, health: hMs }
-        const items = Array.isArray((ls as { items?: unknown }).items) ? ls.items : []
+        const [shell, ms] = await timed(() => api.get('/api/v1/readiness'))
+        health.value = toHealth(shell.health)
+        if (!subscriptions.value.length) subscriptions.value = toProviders(shell.providers).subscriptions
+        latencies.value = { ...latencies.value, health: ms }
+        const items = Array.isArray(shell.lineups?.items) ? shell.lineups.items : []
         const active = items.find((item) => item.active && item.valid)
         if (active && !lineup.value) {
           lineup.value = {
@@ -77,8 +76,8 @@ export const useSystemStore = defineStore('system', () => {
               route: r.route,
               // As the server counts them: every cloud subscription is one node.
               node: CLOUD.test(r.route) ? 'cloud' : r.route.split('/')[0] || 'unknown',
-              family: '',
-              contextWindow: null,
+              family: r.family ?? '',
+              contextWindow: r.context_window ?? null,
               thinking: r.thinking === true,
               locality: CLOUD.test(r.route) ? 'cloud' : 'lan',
             })),
@@ -96,16 +95,39 @@ export const useSystemStore = defineStore('system', () => {
     return summaryPromise
   }
 
+  /** Health, the model catalog and providers; sign-ins are the server's last answer. */
   function load(): Promise<void> {
+    return read(false)
+  }
+
+  /** As load(), but the server asks the Claude and Copilot CLIs again: for Check again and after a sign-in change. */
+  function recheck(): Promise<void> {
+    return read(true)
+  }
+
+  /** Health and sign-ins: the shell's readiness read (shared while in flight), or, to
+   * ask the CLIs again, each on its own so the gateway's time is not the probe's. */
+  async function healthAndSignIns(fresh: boolean) {
+    if (!fresh) {
+      const [r, ms] = await timed(() => api.get('/api/v1/readiness'))
+      return { h: r.health, p: r.providers, hMs: ms, pMs: ms }
+    }
+    const [[h, hMs], [p, pMs]] = await Promise.all([
+      timed(() => api.get('/api/v1/health')),
+      timed(() => api.get('/api/v1/providers', { query: { fresh } })),
+    ])
+    return { h, p, hMs, pMs }
+  }
+
+  function read(fresh: boolean): Promise<void> {
     if (loadPromise) return loadPromise
     status.value = 'loading'
     error.value = null
     loadPromise = (async () => {
       try {
-        const [[h, hMs], [m, mMs], [p, pMs]] = await Promise.all([
-          timed(() => api.get('/api/v1/health')),
+        const [{ h, p, hMs, pMs }, [m, mMs]] = await Promise.all([
+          healthAndSignIns(fresh),
           timed(() => api.get('/api/v1/models')),
-          timed(() => api.get('/api/v1/providers')),
         ])
         health.value = toHealth(h)
         const models = toModels(m)
@@ -148,6 +170,7 @@ export const useSystemStore = defineStore('system', () => {
 
   return {
     health, lineup, catalog, endpoints, subscriptions, status, summaryStatus,
-    error, discovering, checkedAt, latencies, liveChecks, liveCheck, load, loadSummary, discover,
+    error, discovering, checkedAt, latencies, liveChecks, liveCheck, load, recheck, loadSummary,
+    discover,
   }
 })

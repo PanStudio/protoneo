@@ -14,7 +14,7 @@ from protoneo.api.v1.schemas import Page
 from protoneo.runtime.context import GatewayHealth, KernelContext
 from protoneo.runtime.manifest import AppManifest
 
-__all__ = ["AppInfo", "Health", "UIPluginInfo", "system_router"]
+__all__ = ["AppInfo", "Health", "UIPluginInfo", "health_of", "system_router"]
 
 
 class Health(BaseModel):
@@ -46,14 +46,18 @@ def _info(m: AppManifest) -> AppInfo:
     )  # fmt: skip
 
 
+def health_of(ctx: KernelContext) -> Health:
+    gateway = ctx.gateway_health
+    status = "ok" if gateway.state == "ok" else "degraded"
+    return Health(status=status, version=__version__, gateway=gateway)
+
+
 def system_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["system"])
 
     @router.get("/health")
     async def health() -> Health:
-        gateway = ctx.gateway_health
-        status = "ok" if gateway.state == "ok" else "degraded"
-        return Health(status=status, version=__version__, gateway=gateway)
+        return health_of(ctx)
 
     @router.get("/apps")
     async def apps() -> Page[AppInfo]:

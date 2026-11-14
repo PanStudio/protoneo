@@ -2,14 +2,15 @@
 
 The UI uploads the record through the kernel ``POST /sources``, then launches here. The
 run console, the ledger and the ADR report use the kernel run and report routes. The
-panel proposes; the option you choose is stored here, one per run.
+panel proposes; the option you choose is stored here, one per run. ``/overview`` gives
+the newest decision runs with your choices, so the shell asks once.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from apps.decision.orchestrate import APP, build_spec
@@ -35,6 +36,32 @@ class Choice(BaseModel):
     run_id: str
     option_id: str | None = None
     chosen_at: str | None = None
+
+
+class DecisionRun(BaseModel):
+    """A decision run as ``GET /api/v1/runs`` lists it."""
+
+    run_id: str
+    workspace_id: str
+    app: str
+    title: str
+    spec_hash: str
+    status: str
+    stop_reason: str | None
+    error: str | None
+    parent_run_id: str | None
+    ensemble_id: str | None
+    usage: dict[str, Any]
+    created_at: str
+    started_at: str | None
+    finished_at: str | None
+
+
+class Overview(BaseModel):
+    """This app's newest runs and every option you chose, in one read."""
+
+    runs: list[DecisionRun]
+    choices: list[Choice]
 
 
 class ChooseBody(BaseModel):
@@ -72,6 +99,18 @@ def decision_router(ctx: KernelContext) -> APIRouter:
             "SELECT run_id, option_id, chosen_at FROM app_decision_choices ORDER BY chosen_at DESC"
         )
         return [Choice.model_validate(dict(row)) for row in rows]
+
+    @router.get("/overview")
+    async def overview(limit: Annotated[int, Query(ge=1, le=500)] = 50) -> Overview:
+        """The newest ``limit`` decision runs (``GET /runs?app=decision``'s first page)
+        and ``/choices``: what the shell's waiting lane and Home's panel show."""
+        rows = await ctx.store.runs.list(app=APP, limit=limit)
+        fields = [k for k in DecisionRun.model_fields if k != "title"]
+        runs = [
+            DecisionRun(**{k: getattr(r, k) for k in fields}, title=str(r.spec.get("title", "")))
+            for r in rows
+        ]
+        return Overview(runs=runs, choices=await choices())
 
     @router.put("/runs/{run_id}/choice")
     async def choose(run_id: str, body: ChooseBody) -> Choice:

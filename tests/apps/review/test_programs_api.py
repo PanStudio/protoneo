@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from apps.review.manifest import ReviewApp
-from apps.review.programs import builtin_program_ids
+from apps.review.programs import Program, builtin_program_ids
 from protoneo.api.factory import create_app
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.runtime.context import build_context
@@ -80,6 +80,24 @@ async def test_builtins_are_read_only_and_clones_are_editable(
     assert (got["name"], got["min_model_families"]) == ("Lab venue", 3)
     again = await client.post(f"{PREFIX}/programs", json=got)
     assert again.status_code == 409
+
+
+async def test_program_reads_validate_each_program_once(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await client.post(f"{PREFIX}/programs/adaptive_venue/clone", json={"program_id": "mine"})
+    first = (await client.get(f"{PREFIX}/programs")).json()
+    validated: list[object] = []
+    real = Program.model_validate
+
+    def counted(data: object, **kw: Any) -> Program:
+        validated.append(data)
+        return real(data, **kw)
+
+    monkeypatch.setattr(Program, "model_validate", counted)
+    assert (await client.get(f"{PREFIX}/programs")).json() == first
+    assert (await client.get(f"{PREFIX}/programs/mine")).json() == first[-1]
+    assert validated == []
 
 
 async def test_custom_program_is_validated_like_a_builtin(client: httpx.AsyncClient) -> None:

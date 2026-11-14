@@ -3,6 +3,7 @@
 // pure, so a reload rebuilds the same page from the same record.
 import type { LedgerCitation, LedgerEntry, LedgerSnapshot } from '../../../kernel/run/adapters'
 import type { ObjectEntry } from '../../../kernel/source/adapters'
+import { captionBody } from '../../../kernel/source/printed'
 import type { MarkShape, SourceLayer, SpanMark } from '../../../kernel/source/layers'
 import type { PaperAnalysis } from '../api'
 import { checkLabel, type ComplianceResult } from '../intake/submissions'
@@ -250,8 +251,9 @@ function complianceMarks(input: MarkInputs): SpanMark[] {
 function objectMarks(input: MarkInputs): SpanMark[] {
   return input.objects.flatMap((o): SpanMark[] => {
     const spanId = o.span_id ?? o.caption_span_id
+    const caption = captionBody(o)
     if (!spanId) return []
-    return [{ id: `objects:${spanId}`, spanId, layer: 'objects', shape: 'object', color: 'var(--pn-text-muted)', label: o.caption ? `${o.label}: ${clip(o.caption)}` : o.label }]
+    return [{ id: `objects:${spanId}`, spanId, layer: 'objects', shape: 'object', color: 'var(--pn-text-muted)', label: caption ? `${o.label}: ${clip(caption)}` : o.label }]
   })
 }
 

@@ -9,14 +9,18 @@ from typing import Any
 import httpx
 import pytest
 
+from apps.review.jobs import JobStore
 from apps.review.manifest import ReviewApp
 from apps.review.programs import builtin_program_ids, load_program
+from apps.review.queue import details as queue_details
+from apps.review.queue.packets import Packet, PacketStore
 from apps.review.worksheet import section_reviser
 from apps.review.worksheet.service import Worksheets
 from protoneo.api.factory import create_app
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.llm.types import LLMRequest
 from protoneo.runtime.context import KernelContext, build_context
+from protoneo.sdk import NotFound, RunSpec, now_iso
 from protoneo.sources.parsers import IngestOptions, parse
 
 FIXTURE = Path(__file__).parents[2] / "fixtures" / "sources" / "synthetic_systems_paper.md"
@@ -77,16 +81,18 @@ async def _context(home: Path, respond: Responder, review: ReviewApp) -> KernelC
     )  # fmt: skip
 
 
-async def _finished_job(ctx: KernelContext, client: httpx.AsyncClient) -> str:
+async def _finished_job(
+    ctx: KernelContext, client: httpx.AsyncClient, program_id: str = "syn_venue"
+) -> str:
     assert "self_check" in builtin_program_ids()
     program = load_program("self_check").model_dump(mode="json") | {
-        "program_id": "syn_venue", "name": "Synthetic venue", "kind": "venue", "source": "custom",
+        "program_id": program_id, "name": "Synthetic venue", "kind": "venue", "source": "custom",
         "reports": ["author_report", "reviewer_report"], "review_form": _review_form(),
     }  # fmt: skip
     made = await client.post(f"{PREFIX}/programs", json=program)
     assert made.status_code == 201, made.text
     source = await ctx.sources.ingest_file(FIXTURE, IngestOptions())
-    body = {"source_ids": [source.source_id], "program_id": "syn_venue", "role": "reviewer"}
+    body = {"source_ids": [source.source_id], "program_id": program_id, "role": "reviewer"}
     job = (await client.post(f"{PREFIX}/jobs", json=body)).json()
     review_worker = ctx.app_state["review"]
     for _ in range(10):
@@ -117,7 +123,17 @@ async def test_form_is_the_reviewers_until_export(
                 job_id = await _finished_job(ctx, client)
                 url = f"{PREFIX}/jobs/{job_id}/worksheet"
 
-                sheet = (await client.get(url)).json()
+                records: list[str] = []
+                read_record = ctx.runs.record
+
+                async def counted(run_id: str) -> Any:
+                    records.append(run_id)
+                    return await read_record(run_id)
+
+                with monkeypatch.context() as m:
+                    m.setattr(ctx.runs, "record", counted)
+                    sheet = (await client.get(url)).json()
+                assert len(records) == 1  # one record read serves the whole worksheet
                 fields = {f["field_id"]: f for f in sheet["fields"]}
                 # Scores are blank with the panel's median beside them, text is a draft.
                 merit = fields["overall_merit"]
@@ -310,6 +326,12 @@ async def test_queue_details_match_the_reads_they_stand_in_for(
                 headers={"Authorization": "Bearer t"},
             ) as client:  # fmt: skip
                 job_id = await _finished_job(ctx, client)
+                # Reviewed against a packet: its key lives in app_review_packets, not the sheet.
+                submission_id = (await JobStore(ctx).get(job_id)).submission_id
+                packet = Packet(submission_id, "syn_venue", "pap7", None, FORM.read_text(),
+                                now_iso())  # fmt: skip
+                async with ctx.store.tx() as tx:
+                    await PacketStore(ctx).insert(tx, packet)
                 url = f"{PREFIX}/jobs/{job_id}/worksheet"
                 await client.put(f"{url}/fields/expertise", json={"value": "2. Expert"})
                 await client.put(
@@ -318,7 +340,11 @@ async def test_queue_details_match_the_reads_they_stand_in_for(
                 )
                 sheet = (await client.get(url)).json()
                 assert sheet["rulings"], "the parity check needs a ruling to compare"
-                run_id = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()["run_id"]
+                assert sheet["packet_key"] == "pap7"
+                job = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()
+                # The job page names the program and offers its form from the job alone.
+                assert (job["program_name"], job["has_form"]) == ("Synthetic venue", True)
+                run_id = job["run_id"]
                 run = (await client.get(f"/api/v1/runs/{run_id}")).json()
                 state = (await client.get(f"/api/v1/runs/{run_id}/state")).json()
 
@@ -349,5 +375,43 @@ async def test_queue_details_match_the_reads_they_stand_in_for(
                     "expertise", "overall_merit"
                 }
                 assert (await client.get(f"{PREFIX}/queue/details")).status_code == 422
+    finally:
+        await ctx.close()
+
+
+@pytest.mark.asyncio
+async def test_queue_details_keep_the_jobs_whose_program_reads(
+    lineup_home: Path, monkeypatch: pytest.MonkeyPatch, review_responder: Responder
+) -> None:
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    review = ReviewApp()
+    ctx = await _context(lineup_home, review_responder, review)
+    app = create_app(ctx, [], token="t", legacy=False, cors_origins=[])
+    read = queue_details.program_for_run
+
+    async def broken_other(ctx: KernelContext, spec: RunSpec) -> Any:
+        program = await read(ctx, spec)
+        if program.program_id == "syn_other":
+            raise NotFound("no program 'syn_other'")
+        return program
+
+    try:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://127.0.0.1",
+                headers={"Authorization": "Bearer t"},
+            ) as client:  # fmt: skip
+                good = await _finished_job(ctx, client)
+                bad = await _finished_job(ctx, client, "syn_other")
+                monkeypatch.setattr(queue_details, "program_for_run", broken_other)
+                got = await client.get(
+                    f"{PREFIX}/queue/details", params=[("job_id", good), ("job_id", bad)]
+                )
+                assert got.status_code == 200, got.text
+                body = got.json()
+                assert body["errors"] == {bad: "no program 'syn_other'"}
+                assert list(body["details"]) == [good]
+                assert body["details"][good]["worksheet"]["fields"]
     finally:
         await ctx.close()

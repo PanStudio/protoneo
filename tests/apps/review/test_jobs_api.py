@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 import pytest
 
+import apps.review.api.jobs as jobs_api
 from apps.review.jobs import LaunchRequest, launch
 from apps.review.manifest import ReviewApp
 from apps.review.programs import builtin_program_ids
@@ -72,10 +73,24 @@ async def test_launch_gate_run_and_report(
                 assert await _finish(ctx, job["run_id"]) == "completed"
                 await review.worker(ctx).idle()
                 got = (await client.get(f"{PREFIX}/jobs/{job['job_id']}")).json()
-                listed = (await client.get(f"{PREFIX}/jobs")).json()
+                built: list[str] = []
+                template_for = jobs_api.template_for
+
+                def counted(template_id: str, *args: Any) -> Any:
+                    built.append(template_id)
+                    return template_for(template_id, *args)
+
+                with monkeypatch.context() as patched:
+                    patched.setattr(jobs_api, "template_for", counted)
+                    listed = (await client.get(f"{PREFIX}/jobs")).json()
+                overview = (await client.get(f"{PREFIX}/queue/overview")).json()
     finally:
         await ctx.close()
 
+    # A list builds each of a program's report templates once.
+    assert built and len(built) == len(set(built))
+    # Papers reads its rows and the jobs in one request.
+    assert overview["jobs"] == listed
     assert got["status"] == "completed", got
     assert got["report"]["status"] == "completed"
     # Decisions are copied from the report in the program's criterion order.

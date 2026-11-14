@@ -15,6 +15,7 @@ from typing import Any
 from apps.review.export.offline_forms import (
     fill_offline_form,
     form_inputs,
+    inputs_of,
     plan_answers,
     submission_key,
 )
@@ -324,8 +325,8 @@ class Worksheets:
         program = await program_for_run(self._ctx, record.spec)
         if program.review_form is None:
             raise Conflict(f"program {program.program_id!r} has no review form")
-        inputs = await form_inputs(self._ctx, job.run_id)
         report = await self._ctx.reports.latest(job.run_id, REVIEWER_REPORT)
+        inputs = inputs_of(self._ctx, record, program, report)
         by_section = {} if report is None else {s.section_id: s for s in report.sections}
         decisions = record.decisions
         criteria = {c.criterion_id: c for c in record.spec.criteria}

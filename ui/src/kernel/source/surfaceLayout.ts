@@ -46,6 +46,8 @@ function readFold(): boolean | null {
  * Which panes a surface shows. Wide, the contents stand beside the page or fold
  * to a thumb index at its edge, as the reader last chose; medium keeps the index
  * and opens the contents over the page; a phone shows one pane at a time.
+ * Alone, a wider surface shows the page by itself; a phone already shows one
+ * pane at a time, so alone it keeps its three and only gains the whole window.
  */
 export function useSurfacePanes(root: Ref<HTMLElement | null>, alone: () => boolean) {
   const { width, layout } = useSurfaceLayout(root)
@@ -53,10 +55,11 @@ export function useSurfacePanes(root: Ref<HTMLElement | null>, alone: () => bool
   const folded = computed(() => chosen.value ?? width.value < ROOMY)
   const navOpen = ref(false)
   const tab = ref('document')
+  const phone = computed(() => layout.value === 'tabs')
   const rail = computed(() => !alone() && ((layout.value === 'wide' && folded.value) || layout.value === 'medium'))
-  const showNav = computed(() => !alone() && (layout.value === 'tabs' ? tab.value === 'navigator' : layout.value === 'wide' ? !folded.value : navOpen.value))
-  const showDoc = computed(() => alone() || layout.value !== 'tabs' || tab.value === 'document')
-  const showInspector = computed(() => !alone() && (layout.value !== 'tabs' || tab.value === 'inspector'))
+  const showNav = computed(() => (phone.value ? tab.value === 'navigator' : !alone() && (layout.value === 'wide' ? !folded.value : navOpen.value)))
+  const showDoc = computed(() => !phone.value || tab.value === 'document')
+  const showInspector = computed(() => (phone.value ? tab.value === 'inspector' : !alone()))
 
   function toggleNav(): void {
     if (layout.value === 'tabs') tab.value = tab.value === 'navigator' ? 'document' : 'navigator'

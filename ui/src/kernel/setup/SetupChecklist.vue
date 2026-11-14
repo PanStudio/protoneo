@@ -30,12 +30,12 @@ const steps = computed(() =>
   }),
 )
 
-const visible = computed(() => system.status === 'ready' && setupNeedsChecklist(steps.value))
+const visible = computed(() => (system.status === 'ready' || system.summaryStatus === 'ready') && setupNeedsChecklist(steps.value))
 const readyCount = computed(() => steps.value.filter((s) => s.state === 'done').length)
 const nextId = computed(() => steps.value.find((s) => s.state !== 'done')?.id ?? null)
 
 onMounted(() => {
-  if (system.status === 'idle') void system.load()
+  void system.loadSummary()
   if (sources.status === 'idle') void sources.load()
   if (runs.status === 'idle') void runs.load({})
 })

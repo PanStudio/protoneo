@@ -3,7 +3,7 @@
 // opened from a run, may also cite that run's record. Questions can hang on the
 // passage in hand, which the reader then reads first. You steer in ink at the
 // foot; each answer comes back in pencil, signed and checked.
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
 import { useSystemStore } from '../stores/system'
 import PButton from '../ui/PButton.vue'
@@ -13,9 +13,13 @@ import PProvenance from '../ui/PProvenance.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import PSteer from '../ui/PSteer.vue'
 import { localityOf } from './answer'
+import AskStarts from './AskStarts.vue'
+import { sectionsFor, spentOn } from './clock'
 import ExchangeView from './ExchangeView.vue'
+import { ASK_LEADS, probes, unasked, unreadLeads, type AskLead } from './leads'
 import ReaderStopped from './ReaderStopped.vue'
 import type { ReaderStore } from './reader'
+import { RELIED_ON } from './relied'
 import type { Anchor, Passage } from './types'
 
 const MAX = 4000
@@ -43,11 +47,17 @@ const exchanges = computed(() => props.store.current?.exchanges ?? [])
 const over = computed(() => Math.max(0, question.value.trim().length - MAX))
 const model = computed(() => props.store.info?.model ?? null)
 const where = (m: string | null | undefined) => localityOf(m ?? model.value, system.lineup?.roles ?? [])
-const suggestions = computed(() => [
-  `What does the ${noun()} claim, in brief?`,
-  'What data and methods support the main result?',
-  `What limitations does the ${noun()} state?`,
-])
+// Questions to start with: the desk's own from the review, the sections it leans on
+// that the reader has not read, then what any paper is asked. None asked twice.
+const deskLeads = inject(ASK_LEADS, null)
+const relied = inject(RELIED_ON, null)
+const asked = computed(() => new Set(exchanges.value.map((e) => e.question)))
+const review = computed(() => {
+  const id = props.store.sourceId
+  return unasked([...(deskLeads?.value ?? []), ...unreadLeads(sectionsFor(id), spentOn(id), relied?.value)], asked.value)
+})
+const any = computed(() => unasked(probes(noun()), asked.value))
+const askLead = (lead: AskLead) => void ask(lead.question, lead.about)
 
 watch(() => props.passage, () => (detached.value = false))
 watch(() => props.store.current?.conversation_id, () => (current.value = null))
@@ -153,15 +163,13 @@ defineExpose({ focus, step })
           <PProvenance who="Reader" :model="model" :where="where(null)" />
         </div>
         <ReaderStopped :where="where(null)" />
-        <p class="pn-label">Start with</p>
-        <button v-for="s in suggestions" :key="s" type="button" class="start" @click="ask(s)">
-          <span>{{ s }}</span><PIcon name="right" :size="14" />
-        </button>
+        <AskStarts :review="review" :any="any" :noun="noun()" @ask="askLead" />
       </div>
 
       <p v-if="store.askError" class="err" role="alert">{{ store.askError }}</p>
 
       <div class="compose">
+        <AskStarts v-if="(exchanges.length || store.live) && (review.length || any.length)" compact :review="review" :any="any" :noun="noun()" @ask="askLead" />
         <PSteer
           ref="steer"
           v-model="question"
@@ -248,10 +256,6 @@ defineExpose({ focus, step })
   padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-4);
 }
 
-.starts .pn-label {
-  padding-inline: var(--pn-space-1);
-}
-
 .who {
   display: flex;
   flex-direction: column;
@@ -269,39 +273,6 @@ defineExpose({ focus, step })
   font-weight: 500;
   line-height: 1.4;
   text-wrap: pretty;
-}
-
-.start {
-  display: flex;
-  align-items: center;
-  gap: var(--pn-space-2);
-  min-height: var(--pn-control-height-lg);
-  padding: var(--pn-space-2) var(--pn-space-3);
-  border: 1px solid var(--pn-border);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-surface);
-  color: var(--pn-text);
-  font: 400 var(--pn-text-sm) / 1.35 var(--pn-font);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--pn-dur-1) var(--pn-ease), box-shadow var(--pn-dur-1) var(--pn-ease);
-}
-
-.start span {
-  flex: 1;
-}
-
-.start :deep(.pn-icon) {
-  color: var(--pn-text-faint);
-}
-
-.start:hover {
-  border-color: var(--pn-border-control);
-  box-shadow: var(--pn-shadow-control);
-}
-
-.start:hover :deep(.pn-icon) {
-  color: var(--pn-text);
 }
 
 .err {

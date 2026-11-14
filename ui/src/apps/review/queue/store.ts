@@ -48,8 +48,8 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     if (papersInFlight) return papersInFlight
     const at = Date.now()
     const read = (async () => {
-      const [next, records] = await Promise.all([overview(), jobs()])
-      const value = mergePapers(next.programs.flatMap((p) => p.items), records)
+      const next = await overview()
+      const value = mergePapers(next.programs.flatMap((p) => p.items), jobsOf(next))
       cachedPapers = { at, value }
       return value
     })()
@@ -86,8 +86,13 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     })
   }
 
+  /** The newest jobs, from the overview's shared read. */
   async function jobs(): Promise<Job[]> {
-    return items(await api.get(`${R}/jobs`), toJob)
+    return jobsOf(await overview())
+  }
+
+  function jobsOf(read: QueueOverview): Job[] {
+    return items(read.jobs, toJob)
   }
 
   /**
@@ -113,5 +118,5 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     return { details, errors: body.errors }
   }
 
-  return { overview, papers, scan, upload, start, retry, jobs, detailsMany }
+  return { overview, papers, scan, upload, start, retry, jobs, jobsOf, detailsMany }
 })

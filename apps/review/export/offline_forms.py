@@ -18,10 +18,10 @@ from typing import Any, Literal
 
 from apps.review.linklings import Fill, LinklingsError, annotate, fill, resolve_option
 from apps.review.orchestrate import program_for_run
-from apps.review.programs import FormField, ReviewForm
+from apps.review.programs import FormField, Program, ReviewForm
 from apps.review.reports.author_report import WRITER_ROLE
 from apps.review.reports.reviewer_report import REVIEWER_REPORT
-from protoneo.sdk import KernelContext, ValidationFailed, strip_markers
+from protoneo.sdk import KernelContext, Report, RunRecord, ValidationFailed, strip_markers
 
 __all__ = [
     "FieldPlan",
@@ -33,6 +33,7 @@ __all__ = [
     "form_answers",
     "form_inputs",
     "human_answers_for",
+    "inputs_of",
     "plan_answers",
     "submission_key",
 ]
@@ -144,9 +145,16 @@ async def form_inputs(ctx: KernelContext, run_id: str) -> FormInputs:
     """The decisions, reviewer report sections and models of ``run_id`` for its form."""
     record = await ctx.runs.record(run_id)
     program = await program_for_run(ctx, record.spec)
+    report = await ctx.reports.latest(run_id, REVIEWER_REPORT)
+    return inputs_of(ctx, record, program, report)
+
+
+def inputs_of(
+    ctx: KernelContext, record: RunRecord, program: Program, report: Report | None
+) -> FormInputs:
+    """``form_inputs`` from the run's record, program and reviewer report already read."""
     if program.review_form is None:
         raise ValidationFailed(f"program {program.program_id!r} has no review form to fill")
-    report = await ctx.reports.latest(run_id, REVIEWER_REPORT)
     sections = {} if report is None else {
         s.section_id: plain_text(s.body_md)
         for s in report.sections if s.status in ("done", "edited")
