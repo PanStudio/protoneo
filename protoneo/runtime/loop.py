@@ -56,6 +56,7 @@ from protoneo.runtime.commit import (
     set_turn_status,
 )
 from protoneo.runtime.events import EventService
+from protoneo.runtime.memo import RunMemo, adjudicators
 from protoneo.runtime.tokens import TokenHub
 from protoneo.store import RunRow, Store
 from protoneo.tools.registry import ToolRegistry
@@ -67,6 +68,7 @@ __all__ = [
     "SpansFor",
     "TurnRunner",
     "load_run_state",
+    "state_of_run",
     "require_run",
 ]
 
@@ -101,14 +103,27 @@ async def require_run(store: Store, run_id: str) -> RunRow:
     return run
 
 
-async def load_run_state(store: Store, run_id: str) -> RunState:
-    """Rebuild the scheduling state of a run from its rows."""
-    run = await require_run(store, run_id)
-    spec = RunSpec.model_validate(run.spec)
-    judges = [p.participant_id for p in spec.participants if "adjudicate" in p.capabilities]
-    ledger = reduce(
-        (event_from_row(r) for r in await store.ledger.read(run_id)), adjudicators=judges
-    )
+async def load_run_state(store: Store, run_id: str, memo: RunMemo | None = None) -> RunState:
+    """Rebuild the scheduling state of a run from its rows.
+
+    With ``memo`` the spec and the reduced ledger come from it; the result is equal.
+    """
+    return await state_of_run(store, await require_run(store, run_id), memo)
+
+
+async def state_of_run(store: Store, run: RunRow, memo: RunMemo | None = None) -> RunState:
+    """``load_run_state`` for a run row already in hand."""
+    run_id = run.run_id
+    if memo is not None:
+        spec, ledger = memo.spec(run), await memo.ledger(run)
+    else:
+        spec = RunSpec.model_validate(run.spec)
+        ledger = reduce(
+            (event_from_row(r) for r in await store.ledger.read(run_id)),
+            adjudicators=adjudicators(spec),
+        )
+    step_rows = await store.steps.list_for_run(run_id)
+    turn_rows = await store.turns.list_for_run(run_id)
     steps = [
         StepSummary(
             step_index=s.step_index,
@@ -117,7 +132,7 @@ async def load_run_state(store: Store, run_id: str) -> RunState:
             status=s.status,
             turn_ids=[p["turn_id"] for p in s.plan],
         )
-        for s in await store.steps.list_for_run(run_id)
+        for s in step_rows
     ]
     turns = {
         t.turn_id: TurnSummary(
@@ -129,7 +144,7 @@ async def load_run_state(store: Store, run_id: str) -> RunState:
             step_index=t.step_index or 0,
             status=t.status,  # type: ignore[arg-type]
         )
-        for t in await store.turns.list_for_run(run_id)
+        for t in turn_rows
     }
     return RunState(
         run_id=run_id,

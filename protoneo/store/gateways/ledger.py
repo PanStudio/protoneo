@@ -6,7 +6,7 @@ that abort any UPDATE or DELETE, so raw SQL cannot rewrite history either.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -76,6 +76,23 @@ class LedgerGateway:
         out: dict[str, list[LedgerRow]] = {rid: [] for rid in unique}
         for r in rows:
             out.setdefault(str(r["run_id"]), []).append(from_db(LedgerRow, r))
+        return out
+
+    async def read_after_many(self, after: Mapping[str, int]) -> dict[str, list[LedgerRow]]:
+        """Per run in ``after``, the rows with ``seq`` above its mark, in sequence order."""
+        if not after:
+            return {}
+        pairs = ", ".join("(?, ?)" for _ in after)
+        params = [v for rid, seq in after.items() for v in (rid, seq)]
+        rows = await self._db.fetchall(
+            f"WITH marks(run_id, after) AS (VALUES {pairs}) "
+            "SELECT l.* FROM marks m JOIN ledger l ON l.run_id = m.run_id AND l.seq > m.after "
+            "ORDER BY l.run_id, l.seq",
+            params,
+        )
+        out: dict[str, list[LedgerRow]] = {rid: [] for rid in after}
+        for r in rows:
+            out[str(r["run_id"])].append(from_db(LedgerRow, r))
         return out
 
     async def max_seq(self, run_id: str) -> int:

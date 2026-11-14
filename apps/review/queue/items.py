@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import Counter
-from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel
@@ -35,15 +34,12 @@ from apps.review.queue.stages import (
 )
 from apps.review.report_worker import ReportWorker
 from protoneo.sdk import (
-    Citation,
     Criterion,
     KernelContext,
-    LedgerEvent,
     LedgerState,
     NotFound,
     RunSpec,
     TurnKind,
-    reduce_ledger,
 )
 
 __all__ = [
@@ -214,9 +210,7 @@ async def _job_facts(
         fields["gate_open"] = any(t.status == "awaiting_human" for t in gates)
         fields["gate_answered"] = any(t.status == "accepted" for t in gates)
         if run.status == "completed":
-            status, error = await _report_status(
-                ctx, worker, job.run_id, RunSpec.model_validate(run.spec)
-            )
+            status, error = await _report_status(ctx, worker, job.run_id, ctx.runs.spec(run))
             fields |= {"report_status": status, "report_error": error}
     return PaperFacts(**{**base.__dict__, **fields})
 
@@ -289,17 +283,6 @@ def _counts(items: list[QueueItem]) -> dict[str, int]:
     return {**counts, "total": len(items), "needs_you": sum(i.needs_you for i in items)}
 
 
-def _ledger_event_fast(row: Any) -> LedgerEvent:
-    cites = [Citation.model_construct(**c) for c in row.citations]
-    return LedgerEvent.model_construct(
-        local_id=row.event_id, kind=row.kind, targets=row.targets, addressed_to=row.addressed_to,
-        criterion_id=row.criterion_id, text=row.text, value=row.value, confidence=row.confidence,
-        citations=cites, tags=row.tags, ext=row.ext, run_id=row.run_id, seq=row.seq,
-        event_id=row.event_id, turn_id=row.turn_id, speaker=row.speaker,
-        verification=row.verification, created_at=datetime.fromisoformat(row.created_at),
-    )
-
-
 async def _batch_report_status(
     ctx: KernelContext, worker: ReportWorker, run_id: str, program: Program, spec: RunSpec,
     rep_rows: dict[tuple[str, str], Any],
@@ -333,7 +316,7 @@ async def _load_program_batch(
     src_ids = list(dict.fromkeys(json.loads(r["source_ids"])[0] for r in sub_rows))
     run_ids = list(dict.fromkeys(j.run_id for j in jobs.values()))
     smarks = ", ".join("?" for _ in src_ids) if src_ids else "''"
-    srcs, ana_rows, runs, gates, rep_rows, ledgers = await asyncio.gather(
+    srcs, ana_rows, runs, gates, rep_rows = await asyncio.gather(
         ctx.store.sources.get_many(src_ids),
         ctx.store.app(APP).fetchall(
             f"SELECT source_id, status, json_extract(body, '$.error') AS error "
@@ -345,8 +328,8 @@ async def _load_program_batch(
             run_ids, participant_id=CHAIR_ID, kind=TurnKind.MODERATE.value
         ),
         ctx.store.reports.latest_for_runs(run_ids),
-        ctx.store.ledger.read_many(run_ids, compact=True),
     )
+    ledgers = await ctx.runs.ledgers(list(runs.values()))
     ana = {str(r["source_id"]): (str(r["status"]), r["error"]) for r in ana_rows}
     return {
         "subs": subs, "srcs": srcs, "ana": ana, "runs": runs,
@@ -360,11 +343,10 @@ async def _enrich_job_item(
     job: ReviewJob,
     ws: Any,
     batch: dict[str, Any],
-    caches: tuple[dict[str, RunSpec], dict[str, Program]],
+    prog_cache: dict[str, Program],
     fields: dict[str, Any],
     default_updated: str,
 ) -> tuple[list[PanelDecision], list[YourScore], str | None, str]:
-    spec_cache, prog_cache = caches
     fields |= {"job_id": job.job_id, "worksheet_status": ws["status"] if ws is not None else None}
     run = batch["runs"].get(job.run_id)
     decisions: list[PanelDecision] = []
@@ -378,9 +360,7 @@ async def _enrich_job_item(
             "run_status": run.status, "run_error": run.error, "stop_reason": run.stop_reason,
             "gate_open": "awaiting_human" in g_stats, "gate_answered": "accepted" in g_stats,
         }
-        if run.spec_hash not in spec_cache:
-            spec_cache[run.spec_hash] = RunSpec.model_validate(run.spec)
-        spec = spec_cache[run.spec_hash]
+        spec = ctx.runs.spec(run)
         pkey = json.dumps(spec.meta.get("program") or spec.meta.get("program_id"), sort_keys=True)
         if pkey not in prog_cache:
             prog_cache[pkey] = await program_for_run(ctx, spec)
@@ -391,11 +371,7 @@ async def _enrich_job_item(
             )
             fields |= {"report_status": r_stat, "report_error": r_err}
         if run.status != "created":
-            judges = [
-                pt.participant_id for pt in spec.participants if "adjudicate" in pt.capabilities
-            ]
-            evs = (_ledger_event_fast(r) for r in batch["ledgers"].get(job.run_id, []))
-            decisions = _panel_decisions(spec, reduce_ledger(evs, adjudicators=judges))
+            decisions = _panel_decisions(spec, batch["ledgers"][job.run_id])
         scores = _your_scores(ws, prog)
     if ws is not None:
         updated = ws["updated_at"]
@@ -410,7 +386,7 @@ async def _program_items(
         return []
     jobs, sheets = await asyncio.gather(latest_jobs(ctx, program_id), _worksheets(ctx))
     batch = await _load_program_batch(ctx, packets, jobs)
-    caches: tuple[dict[str, RunSpec], dict[str, Program]] = ({}, {})
+    prog_cache: dict[str, Program] = {}
     items: list[QueueItem] = []
     for p in packets:
         sub_row = batch["subs"].get(p.submission_id)
@@ -438,7 +414,7 @@ async def _program_items(
         updated = p.created_at
         if job is not None:
             decisions, scores, started, updated = await _enrich_job_item(
-                ctx, worker, job, ws, batch, caches, fields, p.created_at
+                ctx, worker, job, ws, batch, prog_cache, fields, p.created_at
             )
         facts = PaperFacts(**fields)
         stage = stage_of(facts)
