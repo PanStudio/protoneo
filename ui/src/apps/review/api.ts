@@ -1,6 +1,7 @@
 // Shapes of the review app API (/api/v1/apps/review) and the one place that
 // maps server bodies onto them.
 import type { components } from '../../kernel/api/schema'
+import { isPanelist } from '../../kernel/run/display'
 
 /** The analysis of one source: stages, nodes and edges. Its stages drive the intake view. */
 export type PaperAnalysis = components['schemas']['PaperAnalysis']
@@ -18,12 +19,6 @@ export const ROLES: { id: JobRole; label: string; hint: string }[] = [
   { id: 'organizer', label: 'Organizer', hint: 'Screen submissions for a program you run.' },
   { id: 'instructor', label: 'Instructor', hint: 'Assess coursework.' },
 ]
-
-/** A panelist reads and scores the paper; the synthesizer, the report writer and the judge
- * do not. The review page counts its panelists the same way. */
-export function isPanelist(capabilities: readonly string[]): boolean {
-  return capabilities.includes('assess') || capabilities.includes('respond')
-}
 
 export interface ProgramSummary {
   programId: string

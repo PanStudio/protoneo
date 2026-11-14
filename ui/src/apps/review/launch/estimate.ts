@@ -1,7 +1,8 @@
 // What a launch tends to take, read from the review runs that finished on this
 // server rather than from a model, and where its seats run.
 import { subscriptionFor, type Subscription } from '../../../kernel/settings/adapters'
-import { isPanelist, type Casting, type Seat } from '../api'
+import { seatWords } from '../../../kernel/run/display'
+import type { Casting, Seat } from '../api'
 
 export interface LaunchEstimate {
   /** Median wall time of one panel, in seconds. */
@@ -75,10 +76,7 @@ export function castSignIn(casting: Casting | null, subs: readonly Subscription[
 /** Who sits, as the review page will count them: "4 panelists, a synthesizer and a
  * report writer", and where: "5 local, 1 cloud". */
 export function castLine(casting: Casting): { who: string; where: string } {
-  const seats = castSeats(casting)
-  const n = seats.filter((s) => isPanelist(s.capabilities)).length
-  const others = seats.filter((s) => !isPanelist(s.capabilities)).map((s) => s.displayRole.toLowerCase())
-  const who = list([...(n ? [`${n} ${n === 1 ? 'panelist' : 'panelists'}`] : []), ...others.map((r) => `${/^[aeiou]/.test(r) ? 'an' : 'a'} ${r}`)])
+  const who = seatWords(castSeats(casting).map((s) => ({ role: s.displayRole, capabilities: s.capabilities })))
   const { local, cloud } = seatPlaces(casting)
   return { who, where: `${local.length} local, ${cloud.length} cloud` }
 }
