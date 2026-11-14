@@ -59,6 +59,20 @@ export const apps: AppRegistry = [
         }
       })
     },
+    // After the panel, the report writer works outside the run; the same shared read says so.
+    working: async () => {
+      const [{ useQueueStore }, { paperAction }] = await Promise.all([import('./review/queue/store'), import('./review/queue/papers')])
+      const papers = await useQueueStore().papers()
+      return papers
+        .filter((p) => p.stage === 'drafting')
+        .map((item) => ({
+          id: `report:${item.submission_id}`,
+          title: `Writing the report on ${item.title}`,
+          to: paperAction(item).href ?? `/review/submissions/${item.submission_id}`,
+          // No row says when the writing began; a time from the launch would overstate it.
+          since: null,
+        }))
+    },
     commands: async () => {
       const [{ useQueueStore }, { useReviewStore }, { jobWords }, { mergePapers }] = await Promise.all([
         import('./review/queue/store'),

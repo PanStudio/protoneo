@@ -108,6 +108,42 @@ describe('useWaitingStore', () => {
     expect([waiting.count, waiting.unread]).toEqual([1, true])
   })
 
+  it('reads what the apps do outside a run, and keeps it when a read fails', async () => {
+    let fail = false
+    const registry: AppRegistry = [
+      {
+        name: 'review',
+        navLabel: 'Review',
+        icon: 'document',
+        routes: [{ path: '/review', component: Empty }],
+        waiting: async () => [],
+        working: async () => {
+          if (fail) throw new Error('down')
+          return [{ id: 'report:s1', title: 'Writing the report on A source', to: '/review/jobs/j1' }]
+        },
+      },
+    ]
+    const get = vi.fn(async (path: string) => {
+      if (path === '/api/v1/apps') {
+        return { items: [{ name: 'review', display_name: 'review', version: '1', description: '', ui: { route_prefix: '/review', nav_label: 'Review', icon: 'app' } }] }
+      }
+      return { waiting: { items: [], next_cursor: null }, running: { items: [], next_cursor: null } }
+    })
+    const app = createApp(Empty)
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: registry })
+    app.use(createPinia())
+    const waiting = app.runWithContext(() => useWaitingStore())
+
+    await waiting.load(true)
+    expect(waiting.working.map((w) => [w.from, w.title, w.to])).toEqual([['Review', 'Writing the report on A source', '/review/jobs/j1']])
+    // Work is not a question for you: it never adds to what waits on you.
+    expect(waiting.count).toBe(0)
+    fail = true
+    await waiting.load(true)
+    expect(waiting.working.map((w) => w.id)).toEqual(['report:s1'])
+    expect(waiting.unread).toBe(false)
+  })
+
   it('reads the runs while the app lists are still out', async () => {
     let answer: (items: []) => void = () => {}
     const registry: AppRegistry = [
