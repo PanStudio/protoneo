@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The scores your signature gives, each on its own scale: the panel's median a
+// The scores your signature gives, each on its own scale: the panel's answer a
 // pencil ring, yours an ink dot, the two words beside it when they differ.
 import { computed } from 'vue'
 import type { Worksheet } from './api'
@@ -59,7 +59,7 @@ h4 {
   font-weight: 600;
 }
 
-/* Each score on its own scale: the panel's median a pencil ring, yours an ink dot. */
+/* Each score on its own scale: the panel's answer a pencil ring, yours an ink dot. */
 .track {
   position: relative;
   display: grid;

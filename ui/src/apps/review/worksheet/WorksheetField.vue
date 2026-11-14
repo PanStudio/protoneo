@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One question of the venue form (spec 09): the question in the margin, then
-// the answer. A rating is a scale you set yourself, with the panel's median as
+// the answer. A rating is a scale you set yourself, with the panel's answer as
 // a pencil tick; a text answer starts as the panel's draft and is yours in ink
 // once you accept or edit it. The margin says at a glance whose it is.
 import { computed, nextTick, ref } from 'vue'
@@ -11,7 +11,7 @@ import type { Answer, WorksheetField } from './api'
 import CruxCard from './CruxCard.vue'
 import FieldHints from './FieldHints.vue'
 import TextAnswer from './TextAnswer.vue'
-import { committeeOnly as forCommittee, questionHint, questionTitle, scaleOptions } from './words'
+import { committeeOnly as forCommittee, questionHint, questionTitle, scaleOptions, tallyOf } from './words'
 
 // `current`: the answer in hand, where the judging keys act; `open` lays its evidence out.
 const props = defineProps<{ field: WorksheetField; activeSpan: string | null; current?: boolean; open?: boolean }>()
@@ -30,8 +30,7 @@ const valueOf = (option: Answer | null) => scale.value.find((o) => o.option === 
 const chosen = computed(() => valueOf(props.field.value))
 const suggested = computed(() => valueOf(props.field.panelValue))
 const reading = computed(() => scale.value.find((o) => o.value === chosen.value) ?? null)
-// A numbered scale is settled by the median; a yes or no by the majority (the run's decision rule).
-const tally = computed(() => (scale.value.length && scale.value.every((o) => typeof o.value === 'number') ? 'median' : 'majority'))
+const tally = computed(() => tallyOf(props.field))
 const usedMedian = computed(() => props.field.value !== null && props.field.value === props.field.panelValue)
 const wordy = computed(() => scale.value.some((o) => o.label.length > 28))
 // Five or more options leave no room for their words on a phone.
@@ -83,7 +82,7 @@ const stand = computed(() => {
     </header>
     <p v-if="hint" class="hint">{{ hint }}</p>
 
-    <!-- A rating: blank until you set it, the panel's median a pencil tick. -->
+    <!-- A rating: blank until you set it, the panel's answer a pencil tick. -->
     <div v-if="field.kind === 'choice'" :class="['rate', { wordy, crowded }]">
       <PVerdict :model-value="chosen" :options="scale" label="Your answer" :suggested="suggested" :suggested-by="`The panel's ${tally}`" @update:model-value="choose" />
       <p v-if="reading" class="reading"><b>{{ reading.value }}</b> {{ reading.label }}</p>

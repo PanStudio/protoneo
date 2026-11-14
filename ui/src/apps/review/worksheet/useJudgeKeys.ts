@@ -35,7 +35,7 @@ export function useJudgeKeys(sheet: Readonly<Ref<Worksheet | null>>, hands: Judg
   const keys: [string, string, () => void][] = [
     ['j', 'Next answer', () => step(1)],
     ['k', 'Previous answer', () => step(-1)],
-    ['a', "Accept the draft, or take the panel's median", inHand((id) => hands.act(id, 'accept'))],
+    ['a', "Accept the draft, or take the panel's rating", inHand((id) => hands.act(id, 'accept'))],
     ['e', 'Edit the answer in hand', inHand(hands.edit)],
     ['x', 'Set the draft aside', inHand((id) => hands.act(id, 'aside'))],
     ['u', 'Undo an accept, a set-aside or your rating', inHand((id) => hands.act(id, 'undo'))],

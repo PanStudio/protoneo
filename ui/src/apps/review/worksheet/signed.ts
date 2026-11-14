@@ -3,7 +3,7 @@
 // keep. The counts read the sheet the way the backend's approval does.
 import { formatWhen } from '../../../kernel/ui/status'
 import type { Answer, Side, VerifyItem, Worksheet, WorksheetField } from './api'
-import { committeeOnly, questionTitle, scaleOptions, type ScaleOption } from './words'
+import { committeeOnly, questionTitle, scaleOptions, tallyOf, type ScaleOption } from './words'
 
 export interface Coverage {
   /** Drafts you took as the panel wrote them. */
@@ -35,10 +35,11 @@ export interface Score {
   /** The form's options, bottom to top. */
   scale: ScaleOption[]
   yours: number | null
+  /** The panel's answer: its median, or its majority on a yes or no. */
   median: number | null
 }
 
-/** Every rating on the form: where yours sits on its scale and where the panel's median does. */
+/** Every rating on the form: where yours sits on its scale and where the panel's answer does. */
 export function finalScores(sheet: Worksheet): Score[] {
   return sheet.fields
     .filter((f) => f.kind === 'choice')
@@ -75,7 +76,7 @@ function answerText(f: WorksheetField): string {
     const o = scaleOptions(f.options).find((x) => x.option === f.value)
     const med = scaleOptions(f.options).find((x) => x.option === f.panelValue)
     const said = o ? `**${o.value}. ${o.label}**` : `**${String(f.value)}**`
-    return med && med !== o ? `${said} (the panel's median: ${med.value}. ${med.label})` : said
+    return med && med !== o ? `${said} (the panel's ${tallyOf(f)}: ${med.value}. ${med.label})` : said
   }
   return String(f.value).trim()
 }
