@@ -59,6 +59,13 @@ describe('readObject', () => {
     expect(r.summary).toBe('The text quotes 5 numbers from it, each one in the table.')
   })
 
+  it('does not flag a count of the setup, and still finds one a cell holds', () => {
+    const t = '| Gate | Runs | Mean (ms) |\n|---|---|---|\n| MCP layer | 256 | 1.0 |\n| Fast tier | 128 | 0.3 |'
+    const m = 'Table VIII reports overheads from canned campaigns (100-256 runs) on 32 nodes; the layer adds 1.4 ms.'
+    const r = readObject(object({ number: 'VIII', label: 'Table VIII', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(nums(r).map((n) => [n.value, n.check])).toEqual([['256', 'in'], ['1.4', 'absent']])
+  })
+
   it('reads a figure against its description and flags nothing', () => {
     const fig = span('f', '[Figure description] A bar chart of throughput for 1 to 32 concurrent campaigns; p95 latency stays under 4 ms.')
     const m = span('m', 'The generator sustains at least 32 concurrent campaigns, and tool-call success is 100% across the replay (Fig. 9).')
