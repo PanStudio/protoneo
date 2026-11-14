@@ -42,10 +42,10 @@ export function usePdfGround(parts: GroundParts) {
       await parts.reveal(spanId)
       return false
     }
-    parts.show(new Map([[words.page, words.boxes]]))
+    parts.show(new Map(words.map((w) => [w.page, w.boxes])))
     await nextTick()
     grounded.value = true
-    await parts.revealBox(words.page, around(words.boxes))
+    await parts.revealBox(words[0]!.page, around(words[0]!.boxes))
     return true
   }
 

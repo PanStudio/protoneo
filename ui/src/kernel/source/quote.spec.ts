@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findKey, findPieces, placeQuote, quoteIn, quoteKey, quotePieces, type TextRun, type ToView } from './quote'
+import { findKey, findPieces, placeAcross, placeQuote, quoteIn, quoteKey, quotePieces, splitAcross, type TextRun, type ToView } from './quote'
 
 // A page 800 points tall with a plain flip, as pdf.js gives for an unrotated page.
 const toView: ToView = (x, y) => [x, 800 - y]
@@ -89,6 +89,19 @@ describe('placeQuote', () => {
     expect(placeQuote(runs, '| Transformer (big) | 28.4 | 99.9 | 2 . 3 · 10 19 | 2 . 3 · 10 19 |', toView)).toBeNull()
   })
 
+  it('reads a paragraph on past the figure set into it', () => {
+    const runs = [
+      line('the campaign state checkpoints to the durable store after', 0),
+      line('0 2 4 6 8 10 Campaign survival count (of 10)', 2, 300),
+      line('Fig. 7. Campaign survival under injected facility events.', 20, 300),
+      line('every step, and a monitor polls that job set.', 1),
+    ]
+    const boxes = placeQuote(runs, 'the campaign state checkpoints to the durable store after every step', toView)!
+    expect(boxes.map((b) => b.left)).toEqual([50, 50])
+    expect(boxes[1]!.width).toBeCloseTo('every step'.length * 5)
+    expect(placeQuote(runs, 'the campaign state checkpoints to the durable store after every hour', toView)).toBeNull()
+  })
+
   it('says so when the words are not on the page', () => {
     expect(placeQuote([line('Nothing to see here at all.', 0)], 'a claim the paper never made', toView)).toBeNull()
   })
@@ -104,6 +117,31 @@ describe('placeQuote', () => {
     const runs = [line('elsewhere on the page', 0)]
     const within = { left: 0, top: 600, width: 100, height: 20 }
     expect(placeQuote(runs, 'elsewhere on', toView, within)).not.toBeNull()
+  })
+})
+
+describe('placeAcross', () => {
+  // The foot of one page, then the next page's running head and its first lines.
+  const foot = [line('the procedure is repeated ten times. Failed jobs are', 50), line('usually small, i.e., they', 51)]
+  const top = [line('IEEE TRANSACTIONS ON PARALLEL SYSTEMS', 0), line('request a single node and use a small', 2), line('shape, which suggests they prepare a run.', 3)]
+
+  it('paints a quote that runs off the foot of a page on both pages', () => {
+    const quote = 'Failed jobs are usually small, i.e., they request a single node and use a small shape'
+    const [first, second] = placeAcross(foot, top, quote, toView, toView)!
+    expect(first).toHaveLength(2)
+    // "Failed" starts after "the procedure is repeated ten times. " on the foot's first line.
+    expect(first[0]!.left).toBeCloseTo(50 + 37 * 5)
+    expect(second).toHaveLength(2)
+    expect(second[0]!.left).toBeCloseTo(50)
+    expect(second[1]!.width).toBeCloseTo('shape'.length * 5)
+  })
+
+  it('splits between the pieces of a quote that leaves words out, and places nothing the second page lacks', () => {
+    const key = (runs: TextRun[]) => quoteKey(runs.map((r) => r.str).join(' '))
+    const pieces = quotePieces('Failed jobs are usually small ... use a small shape')
+    expect(splitAcross(key(foot), key(top), pieces)).toEqual([['failedjobsareusuallysmall'], ['useasmallshape']])
+    expect(placeAcross(foot, top, 'Failed jobs are usually small, i.e., they request two nodes', toView, toView)).toBeNull()
+    expect(placeAcross(foot, top, 'a quote that is on neither page at all', toView, toView)).toBeNull()
   })
 })
 
