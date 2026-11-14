@@ -52,9 +52,9 @@ function read(item: VerifyItem, el: EventTarget | null): void {
 </script>
 
 <template>
-  <section class="verify" aria-labelledby="ws-verify">
+  <section id="ws-verify" class="verify" aria-labelledby="ws-verify-h" tabindex="-1">
     <header>
-      <h3 id="ws-verify">Verify yourself</h3>
+      <h3 id="ws-verify-h">Verify yourself</h3>
       <p v-if="items?.length" class="tally" aria-live="polite"><b>{{ done }}</b> of {{ items.length }} checked</p>
     </header>
     <p v-if="error" class="trouble">
@@ -94,6 +94,13 @@ function read(item: VerifyItem, el: EventTarget | null): void {
   gap: var(--pn-space-3);
   padding: var(--pn-space-5) 0 var(--pn-space-4);
   border-top: 1px solid var(--pn-border);
+  scroll-margin-top: 11.75rem;
+}
+
+@media (max-width: 600px) {
+  .verify {
+    scroll-margin-top: var(--pn-space-2);
+  }
 }
 
 header {

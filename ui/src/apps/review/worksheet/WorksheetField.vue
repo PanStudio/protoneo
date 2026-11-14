@@ -11,7 +11,7 @@ import type { Answer, WorksheetField } from './api'
 import CruxCard from './CruxCard.vue'
 import FieldHints from './FieldHints.vue'
 import TextAnswer from './TextAnswer.vue'
-import { questionHint, questionTitle, scaleOptions } from './words'
+import { committeeOnly as forCommittee, questionHint, questionTitle, scaleOptions } from './words'
 
 // `current`: the answer in hand, where the judging keys act; `open` lays its evidence out.
 const props = defineProps<{ field: WorksheetField; activeSpan: string | null; current?: boolean; open?: boolean }>()
@@ -20,7 +20,7 @@ const emit = defineEmits<{
   revise: [fieldId: string, note: string]
 }>()
 
-const committeeOnly = computed(() => /\b(committee|confidential|chairs?|pc only)\b/i.test(props.field.question))
+const committeeOnly = computed(() => forCommittee(props.field.question))
 const title = computed(() => questionTitle(props.field.question))
 const hint = computed(() => questionHint(props.field.question, props.field.instructions))
 const inputId = computed(() => `ws-${props.field.fieldId}`)

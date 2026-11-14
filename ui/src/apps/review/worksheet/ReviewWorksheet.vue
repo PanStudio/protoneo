@@ -2,7 +2,7 @@
 // The reviewer's document: the venue form on the left, the paper beside it. Any
 // citation opens its span in that pane. On a phone the paper sits behind a
 // toggle and a citation opens it. The tally on top counts what is yours, one
-// mark per required answer; the form ends on its last checkpoint, the export.
+// mark per required answer; the form ends on its signature, which exports it.
 // The keys judge it answer by answer, laying out the evidence of the one in hand.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -11,10 +11,8 @@ import type { LedgerCitation } from '../../../kernel/run/adapters'
 import { roster } from '../../../kernel/run/display'
 import SourceViewer from '../../../kernel/source/SourceViewer.vue'
 import type { RunStore } from '../../../kernel/stores/run'
-import PButton from '../../../kernel/ui/PButton.vue'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
-import PGate from '../../../kernel/ui/PGate.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import PSplit from '../../../kernel/ui/PSplit.vue'
 import { useToastsStore } from '../../../kernel/stores/toasts'
@@ -25,6 +23,7 @@ import { reviewChecks, type Hint } from './checks'
 import DisputedPoints from './DisputedPoints.vue'
 import VerifyList from './VerifyList.vue'
 import FormFilePrompt from './FormFilePrompt.vue'
+import SignOff from './SignOff.vue'
 import { judgeBody, judgeSaid, type JudgeAct } from './judging'
 import { useJudgeKeys } from './useJudgeKeys'
 import { useWorksheet } from './useWorksheet'
@@ -47,14 +46,6 @@ const sourceId = computed(() => props.job.sourceIds[0] ?? '')
 const who = computed(() => roster(props.run.participants))
 const byId = computed(() => new Map(props.run.ledger.map((e) => [e.eventId, e])))
 const sheet = ws.sheet
-const gate = computed(() => {
-  const s = sheet.value
-  if (!s) return null
-  if (s.status === 'exported') return { state: 'approved' as const, say: 'You exported this form. Export it again after any change.' }
-  const n = s.missing.length
-  if (n) return { state: 'upcoming' as const, say: `${n} required ${n === 1 ? 'answer still needs' : 'answers still need'} you before the form can go out.` }
-  return { state: 'waiting' as const, say: "Every required answer is yours. Exporting writes them into the venue's file." }
-})
 const reportDone = computed(() => props.job.reports.some((r) => r.roleReport && ['completed', 'partial', 'edited'].includes(r.status)))
 
 function openCitation(c: LedgerCitation, from?: HTMLElement | null): void {
@@ -91,7 +82,8 @@ const jump = (fieldId: string) => goTo(fieldEl(fieldId))
 // The review of the review: recomputed as you write, with the judge's grounded findings.
 const judged = computed(() => props.job.reports.find((r) => r.roleReport)?.judged ?? [])
 const checks = computed(() => (sheet.value ? reviewChecks(sheet.value, judged.value) : new Map<string, Hint[]>()))
-provideReview({
+const noted = computed(() => [...checks.value].filter(([, h]) => h.length).map(([fieldId, h]) => ({ fieldId, count: h.length })))
+const review = provideReview({
   sheet,
   rule: ws.rule,
   goTo: (id) => goTo(document.getElementById(id)),
@@ -172,7 +164,7 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
           <PSkeleton v-if="!sheet && !ws.error.value" :lines="10" />
           <PEmpty v-else-if="!sheet" title="Could not load the form" tone="bad" icon="alert">{{ ws.error.value }}</PEmpty>
           <template v-else>
-            <WorksheetBar :sheet="sheet" :saving="ws.saving.value" :paper-open="paperOpen" @paper="paperOpen = !paperOpen" @export="download" @jump="jump" />
+            <WorksheetBar :sheet="sheet" :saving="ws.saving.value" :paper-open="paperOpen" @paper="paperOpen = !paperOpen" @export="download" @sign="review.goTo('ws-sign')" @jump="jump" />
             <p class="pn-sr-only" role="status">{{ said }}</p>
             <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
             <FormFilePrompt v-if="!sheet.packetKey" :blocks="ws.blocks.value" @file="(text, submission) => ws.setForm(text, submission)" />
@@ -192,12 +184,16 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
             </ol>
             <DisputedPoints />
             <VerifyList :items="ws.verifyItems.value" :error="ws.verifyError.value" :checked="sheet.checked" :check="ws.check" @retry="ws.loadVerify" />
-            <PGate v-if="gate" class="last" :state="gate.state" title="Export the form" step="The last step">
-              {{ gate.say }}
-              <template #actions>
-                <PButton icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="ws.saving.value" @click="download">Export</PButton>
-              </template>
-            </PGate>
+            <SignOff
+              :sheet="sheet"
+              :title="job.title"
+              :items="ws.verifyItems.value"
+              :noted="noted"
+              :saving="ws.saving.value"
+              :approve="ws.approve"
+              :export-form="ws.exportForm"
+              :failed="() => ws.error.value"
+            />
           </template>
         </div>
       </template>
@@ -242,10 +238,6 @@ onBeforeUnmount(() => clearTimeout(verifyTimer))
   margin: var(--pn-space-4) 0 0;
   padding: 0;
   counter-reset: field;
-}
-
-.last {
-  margin-top: var(--pn-space-2);
 }
 
 .back {

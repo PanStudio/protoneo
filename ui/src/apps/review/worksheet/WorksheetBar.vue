@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The review's tally, kept in view (spec 09): how much of the form is in your
 // ink, one mark per required answer, the answers still to take, and the keys
-// that judge it answer by answer.
+// that judge it answer by answer. Its one action leads to the signature;
+// once the review is signed and unchanged, it exports the form again.
 import { computed } from 'vue'
 import { useShortcutsStore } from '../../../kernel/shell/shortcuts'
 import PButton from '../../../kernel/ui/PButton.vue'
@@ -9,11 +10,12 @@ import PStatus from '../../../kernel/ui/PStatus.vue'
 import type { Worksheet } from './api'
 
 const props = defineProps<{ sheet: Worksheet; saving: boolean; paperOpen: boolean }>()
-const emit = defineEmits<{ paper: []; export: []; jump: [fieldId: string] }>()
+const emit = defineEmits<{ paper: []; export: []; sign: []; jump: [fieldId: string] }>()
 const shortcuts = useShortcutsStore()
 
 const STATUS: Record<string, [string, string]> = { draft: ['draft', 'Draft'], ready: ['completed', 'Ready to export'], exported: ['completed', 'Exported'] }
-const status = computed(() => STATUS[props.sheet.status] ?? STATUS.draft!)
+const signed = computed(() => props.sheet.approval?.current === true)
+const status = computed(() => (signed.value && props.sheet.status !== 'exported' ? ['completed', 'Signed'] : (STATUS[props.sheet.status] ?? STATUS.draft!)))
 const name = (id: string) => (props.sheet.fields.find((f) => f.fieldId === id)?.question ?? id).replace(/\s*\(required\)\s*$/i, '')
 const missingNames = computed(() => props.sheet.missing.map((id) => ({ id, name: name(id) })))
 const required = computed(() => props.sheet.fields.filter((f) => f.required))
@@ -35,7 +37,8 @@ const marks = computed(() =>
       <kbd>j</kbd><kbd>k</kbd><span>to judge answer by answer</span>
     </button>
     <PButton class="paper-toggle" size="sm" icon="document" @click="emit('paper')">{{ paperOpen ? 'Hide paper' : 'Show paper' }}</PButton>
-    <PButton variant="primary" icon="export" :disabled="sheet.missing.length > 0 || !sheet.packetKey" :loading="saving" @click="emit('export')">Export the form</PButton>
+    <PButton v-if="signed && sheet.packetKey" variant="primary" icon="export" :loading="saving" @click="emit('export')">Export the form</PButton>
+    <PButton v-else :variant="signed ? 'secondary' : 'primary'" icon="check" :disabled="sheet.missing.length > 0" @click="emit('sign')">{{ signed ? 'Your signature' : 'Sign the review' }}</PButton>
     <p v-if="missingNames.length" class="missing" role="status">
       <span class="pn-label">Not yet yours</span>
       <a v-for="m in missingNames" :key="m.id" :href="`#ws-${m.id}-q`" class="jump" @click.prevent="emit('jump', m.id)">{{ m.name }}</a>

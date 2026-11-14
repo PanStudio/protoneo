@@ -6,6 +6,9 @@ export function questionTitle(question: string): string {
   return question.replace(/\s*\((?:required|optional)\)\s*$/i, '').trim() || question
 }
 
+/** A question only the committee reads: the authors never see its answer. */
+export const committeeOnly = (question: string) => /\b(committee|confidential|chairs?|pc only)\b/i.test(question)
+
 /** The instructions without the question said again at their start. */
 export function questionHint(question: string, instructions: string | null | undefined): string {
   const text = (instructions ?? '').trim()

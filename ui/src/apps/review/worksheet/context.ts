@@ -22,8 +22,9 @@ export interface ReviewContext {
 
 const key: InjectionKey<ReviewContext> = Symbol('review-context')
 
-export function provideReview(ctx: ReviewContext): void {
+export function provideReview(ctx: ReviewContext): ReviewContext {
   provide(key, ctx)
+  return ctx
 }
 
 export function useReview(): ReviewContext | null {
