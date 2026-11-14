@@ -146,22 +146,44 @@ export const spoken = (q: string) => q.replace(/^([\d.]+)([a-zµ])/i, '$1 $2')
 const sentences = (text: string) => text.split(/(?<=[.!?])\s+(?=[A-Z(])/).map((x) => x.trim())
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-/** Each object under every span that shows it, captions it or points to it. */
-function objectIndex(objects: readonly ObjectEntry[]): Map<string, Shown[]> {
+/** Each object under every span that shows it, captions it or points to it; and, apart, under every span that names it. */
+function objectIndex(objects: readonly ObjectEntry[]): [Map<string, Shown[]>, Map<string, Shown[]>] {
   const at = new Map<string, Shown[]>()
+  const named = new Map<string, Shown[]>()
   for (const o of objects) {
     const spanId = o.span_id ?? o.caption_span_id
     if (!spanId || o.kind === 'equation') continue
     const shown = { label: o.label, kind: o.kind, spanId, page: o.page ?? null }
     for (const id of new Set([spanId, ...o.caption_span_ids, ...o.mentions])) at.set(id, [...(at.get(id) ?? []), shown])
+    for (const id of o.mentions) named.set(id, [...(named.get(id) ?? []), shown])
   }
-  return at
+  return [at, named]
+}
+
+/**
+ * The objects a passage takes as its subject ("Fig. 4 compares…", "In Figure 2, …", "The top panel of Fig. 8…"),
+ * whose result the next passage often reads off; "as shown in Table VI" only points, and is left out.
+ */
+function introduced(text: string, named: readonly Shown[]): Shown[] {
+  const opens = sentences(text)
+  return named.filter((s) => {
+    const n = /\S+$/.exec(s.label)?.[0]
+    const kind = s.kind === 'table' ? 'tables?|tab\\.' : 'fig(?:ure)?s?\\.?'
+    const lead = new RegExp(`^(?:in |the \\w+ (?:panel|half|row|column|part)s? of )?(?:${kind})\\s*${n}(?![\\w.])`, 'i')
+    return !!n && /^\w+$/.test(n) && !/ on page \d+$/.test(s.label) && opens.some((x) => lead.test(x))
+  })
 }
 
 export function composeClaims(input: ClaimInputs): ClaimsMap {
   const nodes = new Map((input.analysis?.nodes ?? []).map((n) => [n.node_id, n]))
   const edges = input.analysis?.edges ?? []
-  const objects = objectIndex(input.objects)
+  const [objects, named] = objectIndex(input.objects)
+  const at = new Map((input.spans ?? []).map((s, i) => [s.spanId, i]))
+  /** The passage just before one, in its section where the outline is known. */
+  const before = (spanId: string) => {
+    const prev = input.spans?.[(at.get(spanId) ?? 0) - 1]
+    return prev && (!input.sectionOf || input.sectionOf(prev.spanId) === input.sectionOf(spanId)) ? prev : null
+  }
   const into = (id: string, type: string) => edges.filter((e) => e.target === id && e.type === type).map((e) => e.source)
   const outOf = (id: string, type: string) => edges.filter((e) => e.source === id && e.type === type).map((e) => e.target)
   const position = (spanId: string | null) => (spanId ? (input.order.get(spanId) ?? Infinity) : Infinity)
@@ -175,6 +197,11 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
     const spanId = cite?.span_id ?? null
     const shown = new Map<string, Shown>()
     for (const c of n.citations) for (const s of objects.get(c.span_id) ?? []) shown.set(s.label, s)
+    // A result with no object of its own reads off the one the passage before it introduces.
+    if (!shown.size && spanId) {
+      const prev = before(spanId)
+      for (const s of prev ? introduced(prev.text, named.get(prev.spanId) ?? []) : []) shown.set(s.label, s)
+    }
     return {
       nodeId: n.node_id,
       type: n.type,

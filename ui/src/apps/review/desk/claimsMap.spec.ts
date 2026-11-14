@@ -169,6 +169,22 @@ describe('composeClaims', () => {
     expect(composeClaims(inputs(nodes, [], { spans: [spans[0]!, spans[3]!] })).claims[0]!.echo).toBeNull()
   })
 
+  it('shows a result in the figure the passage before it introduces, not one it only points to or another section has', () => {
+    const passage = (n: number, text: string): Span => ({ spanId: span(n), seq: n, kind: 'paragraph', text, locator: { page: 3 } as Span['locator'] })
+    const spans = [
+      passage(1, 'We vary the policy. Fig. 4 compares the three policies.'), passage(2, 'Spread cuts latency 3×.'),
+      passage(3, 'As shown in Table VI, the skill ports.'), passage(4, 'All 172 actions were traced.'),
+      passage(5, 'The top panel of Fig. 8 reports tail latency.'), passage(6, 'Latency holds from 1 to 8 nodes.'),
+    ]
+    const nodes = [node('k', 'claim', 0), node('r4', 'result', 2), node('r6', 'result', 4), node('r8', 'result', 6)]
+    const objects = [figure('Fig. 4', 10, [1]), { ...figure('Table VI', 11, [3]), kind: 'table' as const }, figure('Fig. 8', 12, [5])]
+    const edges: [string, string, string][] = [['r4', 'supports', 'k'], ['r6', 'supports', 'k'], ['r8', 'supports', 'k']]
+    const shown = (extra: Partial<ClaimInputs>) =>
+      Object.fromEntries(composeClaims(inputs(nodes, edges, { spans, objects, ...extra })).claims[0]!.backing.map((b) => [b.nodeId, b.shown.map((s) => s.label)]))
+    expect(shown({})).toEqual({ r4: ['Fig. 4'], r6: [], r8: ['Fig. 8'] })
+    expect(shown({ sectionOf: (id) => (id === span(5) ? 'II' : 'III') })).toMatchObject({ r8: [] })
+  })
+
   it('brings in what the panel said of the claim or its results, and the cruxes there, leaving withdrawn words out', () => {
     const nodes = [node('k', 'claim', 1), node('r', 'result', 2)]
     const cruxes = [{ id: 'x', text: 'Is it real?', criterionId: null, events: ['e9'], spanIds: [span(2)] }, { id: 'y', text: 'Elsewhere', criterionId: null, events: [], spanIds: [span(9)] }] as DeskCrux[]
