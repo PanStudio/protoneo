@@ -63,4 +63,13 @@ describe('the review of the review', () => {
     expect(kinds(sheet([m]), [score])).toEqual(['merit:judge'])
     expect(kinds(sheet([{ ...m, value: MERIT[3]! }]), [score])).toEqual([])
   })
+
+  it('lists the answers with notes in form order, whoever pencilled them', () => {
+    const long = 'The approach is promising but the argument is not convincing and the claims go beyond what the design can deliver in practice for real users of these large systems at scale.'
+    const strong = field({ fieldId: 'strong', question: 'Strengths', value: long })
+    const draft = 'Weaknesses here. Fig. 10 shows 1900 s.'
+    const weak = field({ fieldId: 'weak', question: 'Weaknesses', value: draft, panelValue: draft, origin: 'panel' })
+    const note: JudgeNote = { section: 'Weaknesses', excerpt: 'Fig. 10 shows 1900 s.', type: 'factual_error', severity: 'major', span: 's:134', quote: 'q', explanation: 'It shows 600 s.' }
+    expect([...reviewChecks(sheet([strong, weak]), [note]).keys()]).toEqual(['strong', 'weak'])
+  })
 })
