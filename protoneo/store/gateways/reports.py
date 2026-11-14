@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -20,6 +21,8 @@ from protoneo.store.gateways.rows import (
 )
 
 __all__ = ["CacheGateway", "EnsembleGateway", "ReportGateway"]
+
+_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 class ReportGateway:
@@ -102,23 +105,40 @@ class ReportGateway:
         return [from_db(ReportRow, r) for r in rows]
 
     async def latest_for_runs(
-        self, run_ids: Sequence[str], *, include_body: bool = False
+        self,
+        run_ids: Sequence[str],
+        *,
+        include_body: bool = False,
+        structured_keys: Sequence[str] | None = None,
     ) -> dict[tuple[str, str], ReportRow]:
-        """Latest revision per ``(run_id, template_id)`` across ``run_ids``."""
+        """Latest revision per ``(run_id, template_id)`` across ``run_ids``.
+
+        ``structured_keys`` keeps only those top-level keys of ``structured`` (a key a
+        report lacks reads as ``None``), so a list need not decode every report whole.
+        """
         unique = list(dict.fromkeys(run_ids))
         if not unique:
             return {}
         marks = ", ".join("?" for _ in unique)
         body_col = "r.body" if include_body else "'' AS body"
+        picked: list[str] = []
+        structured_col = "r.structured"
+        if structured_keys is not None:
+            for key in structured_keys:
+                if not _KEY.match(key):
+                    raise ValueError(f"not a structured key: {key!r}")
+                picked += [key, f"$.{key}"]
+            pairs = ", ".join("?, json_extract(r.structured, ?)" for _ in structured_keys)
+            structured_col = f"json_object({pairs}) AS structured"
         cols = (
             f"r.report_id, r.run_id, r.template_id, r.revision, r.status, {body_col}, "
-            "r.structured, r.protected_fields, r.edited_by, r.created_at"
+            f"{structured_col}, r.protected_fields, r.edited_by, r.created_at"
         )
         rows = await self._db.fetchall(
             f"SELECT {cols} FROM reports r JOIN (SELECT run_id, template_id, MAX(revision) AS top "
             f"FROM reports WHERE run_id IN ({marks}) GROUP BY run_id, template_id) m "
             "ON r.run_id = m.run_id AND r.template_id = m.template_id AND r.revision = m.top",
-            unique,
+            [*picked, *unique],
         )
         return {(str(r["run_id"]), str(r["template_id"])): from_db(ReportRow, r) for r in rows}
 

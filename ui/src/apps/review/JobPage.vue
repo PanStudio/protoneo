@@ -100,10 +100,10 @@ const activeReport = computed({
   get: () => (typeof route.query.report === 'string' ? route.query.report : job.value?.reportTemplate ?? null),
   set: (id: string | null) => void router.replace({ query: { ...route.query, tab: docTab.value, report: id ?? undefined } }),
 })
-const program = computed(() => review.programs.find((p) => p.programId === job.value?.programId) ?? null)
 // The reviewer completes the form on the Review tab; other roles keep the one-off fill.
-const canExport = computed(() => !reviewer.value && !!program.value?.hasForm && job.value?.runStatus === 'completed')
-const programName = computed(() => program.value?.name ?? job.value?.programId ?? '')
+// The job names its run's program and whether it has a form, which is the one export fills.
+const canExport = computed(() => !reviewer.value && !!job.value?.hasForm && job.value?.runStatus === 'completed')
+const programName = computed(() => job.value?.programName || job.value?.programId || '')
 
 function forgetRun(): void {
   run.value?.detach()
@@ -146,7 +146,6 @@ if (tab.value === 'paper') {
   void import('./desk/ReviewDesk.vue')
   void import('pdfjs-dist')
 }
-if (!review.programs.length) void review.loadPrograms()
 onBeforeUnmount(() => run.value?.detach())
 </script>
 

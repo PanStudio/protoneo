@@ -34,9 +34,9 @@ from protoneo.ledger.types import LedgerEvent
 from protoneo.protocols.state import TurnSummary
 from protoneo.runtime.context import KernelContext
 from protoneo.runtime.loop import require_run
-from protoneo.store import TurnRow
+from protoneo.store import RunRow, TurnRow
 
-__all__ = ["GENERIC_APP", "check_run_spec", "runs_router"]
+__all__ = ["GENERIC_APP", "check_run_spec", "run_detail", "runs_router", "turns_of"]
 
 GENERIC_APP = "generic"
 _SCAN_LIMIT = 100_000
@@ -76,7 +76,12 @@ async def _turn(ctx: KernelContext, run_id: str, turn_id: str) -> TurnRow:
     return row
 
 
-async def _detail(ctx: KernelContext, run_id: str) -> RunDetail:
+async def turns_of(ctx: KernelContext, run_id: str) -> Page[TurnOut]:
+    await require_run(ctx.store, run_id)
+    return Page(items=[TurnOut.of(t) for t in await ctx.store.turns.list_for_run(run_id)])
+
+
+async def run_detail(ctx: KernelContext, run_id: str) -> RunDetail:
     record = await ctx.runs.record(run_id)
     steps = await ctx.store.steps.list_for_run(run_id)
     summary = RunSummary(
@@ -88,21 +93,21 @@ async def _detail(ctx: KernelContext, run_id: str) -> RunDetail:
     return RunDetail(**base, spec=record.spec, summary=summary)
 
 
-def _page(rows: list[RunOut], cursor: str | None, limit: int) -> Page[RunOut]:
-    start = 0
-    if cursor is not None:
-        ids = [r.run_id for r in rows]
-        if cursor not in ids:
-            raise ValidationFailed(f"unknown cursor {cursor!r}")
-        start = ids.index(cursor) + 1
-    items = rows[start : start + limit]
+def _page(rows: list[RunRow], cursor: str, limit: int) -> Page[RunOut]:
+    ids = [r.run_id for r in rows]
+    if cursor not in ids:
+        raise ValidationFailed(f"unknown cursor {cursor!r}")
+    start = ids.index(cursor) + 1
+    items = [RunOut.of(r) for r in rows[start : start + limit]]
     more = start + limit < len(rows)
     return Page(items=items, next_cursor=items[-1].run_id if more and items else None)
 
 
-async def _first(ctx: KernelContext, status: str, limit: int) -> Page[RunOut]:
-    """The newest ``limit`` runs in ``status``: the first page ``GET /runs`` gives."""
-    rows = await ctx.store.runs.list(status=status, limit=limit + 1)
+async def _first(
+    ctx: KernelContext, limit: int, *, app: str | None = None, status: str | None = None
+) -> Page[RunOut]:
+    """The newest ``limit`` runs: the first page ``GET /runs`` gives."""
+    rows = await ctx.store.runs.list(app=app, status=status, limit=limit + 1)
     items = [RunOut.of(r) for r in rows[:limit]]
     return Page(items=items, next_cursor=items[-1].run_id if len(rows) > limit else None)
 
@@ -124,20 +129,22 @@ def runs_router(ctx: KernelContext) -> APIRouter:
         cursor: str | None = None,
     ) -> Page[RunOut]:
         """Runs newest first. ``next_cursor`` continues the listing."""
+        if cursor is None:
+            return await _first(ctx, limit, app=app, status=status)
         rows = await ctx.store.runs.list(app=app, status=status, limit=_SCAN_LIMIT)
-        return _page([RunOut.of(r) for r in rows], cursor, limit)
+        return _page(rows, cursor, limit)
 
     @router.get("/runs/live")
     async def live_runs(limit: Annotated[int, Query(ge=1, le=500)] = 20) -> LiveRuns:
         """Runs awaiting a human and runs running, each the first page of its status."""
         return LiveRuns(
-            waiting=await _first(ctx, "awaiting_human", limit),
-            running=await _first(ctx, "running", limit),
+            waiting=await _first(ctx, limit, status="awaiting_human"),
+            running=await _first(ctx, limit, status="running"),
         )
 
     @router.get("/runs/{id}")
     async def get_run(run_id: RunId) -> RunDetail:
-        return await _detail(ctx, run_id)
+        return await run_detail(ctx, run_id)
 
     async def _after(run_id: str) -> Accepted:
         return Accepted(run_id=run_id, status=(await require_run(ctx.store, run_id)).status)
@@ -164,8 +171,7 @@ def runs_router(ctx: KernelContext) -> APIRouter:
 
     @router.get("/runs/{id}/turns")
     async def list_turns(run_id: RunId) -> Page[TurnOut]:
-        await require_run(ctx.store, run_id)
-        return Page(items=[TurnOut.of(t) for t in await ctx.store.turns.list_for_run(run_id)])
+        return await turns_of(ctx, run_id)
 
     @router.get("/runs/{id}/turns/{turn_id}")
     async def get_turn(run_id: RunId, turn_id: str) -> TurnDetail:

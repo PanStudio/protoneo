@@ -12,6 +12,9 @@ export interface WaitingEntry extends AppWaitingItem {
   from: string
 }
 
+/** Where an item waits, in words: the app, then the place inside it. */
+export const placeOf = (i: WaitingEntry): string => [i.from, i.where].filter(Boolean).join(' · ')
+
 export const useWaitingStore = defineStore('waiting', () => {
   const apps = useAppsStore()
   const runs = useRunsStore()

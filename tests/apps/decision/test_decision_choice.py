@@ -59,6 +59,11 @@ async def test_a_choice_is_stored_listed_and_taken_back(tmp_path: Path) -> None:
                     )
                     assert missing.status_code == 404
 
+                overview = (await client.get(f"{PREFIX}/overview")).json()
+                runs = await client.get("/api/v1/runs", params={"app": "decision", "limit": 50})
+                assert overview == {"runs": runs.json()["items"], "choices": listed}
+                assert {r["run_id"] for r in overview["runs"]} == {"run_done", "run_live"}
+
                 back = await client.put(f"{PREFIX}/runs/run_done/choice", json={"option_id": None})
                 assert back.json() == {"run_id": "run_done", "option_id": None, "chosen_at": None}
                 assert (await client.get(f"{PREFIX}/choices")).json() == []

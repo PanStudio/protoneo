@@ -36,6 +36,7 @@ from protoneo.core.events import (
 from protoneo.core.spec import RunSpec, Span, Usage
 from protoneo.core.turns import TurnKind, TurnRequest
 from protoneo.ledger.reducer import reduce
+from protoneo.ledger.state import LedgerState
 from protoneo.participants.executor import TurnContext
 from protoneo.participants.human import human_task
 from protoneo.participants.outcome import TurnOutcome
@@ -68,6 +69,7 @@ __all__ = [
     "SpansFor",
     "TurnRunner",
     "load_run_state",
+    "spec_and_ledger",
     "state_of_run",
     "require_run",
 ]
@@ -111,17 +113,24 @@ async def load_run_state(store: Store, run_id: str, memo: RunMemo | None = None)
     return await state_of_run(store, await require_run(store, run_id), memo)
 
 
+async def spec_and_ledger(
+    store: Store, run: RunRow, memo: RunMemo | None = None
+) -> tuple[RunSpec, LedgerState]:
+    """A run's parsed spec and reduced ledger, from ``memo`` when given."""
+    if memo is not None:
+        return memo.spec(run), await memo.ledger(run)
+    spec = RunSpec.model_validate(run.spec)
+    ledger = reduce(
+        (event_from_row(r) for r in await store.ledger.read(run.run_id)),
+        adjudicators=adjudicators(spec),
+    )
+    return spec, ledger
+
+
 async def state_of_run(store: Store, run: RunRow, memo: RunMemo | None = None) -> RunState:
     """``load_run_state`` for a run row already in hand."""
     run_id = run.run_id
-    if memo is not None:
-        spec, ledger = memo.spec(run), await memo.ledger(run)
-    else:
-        spec = RunSpec.model_validate(run.spec)
-        ledger = reduce(
-            (event_from_row(r) for r in await store.ledger.read(run_id)),
-            adjudicators=adjudicators(spec),
-        )
+    spec, ledger = await spec_and_ledger(store, run, memo)
     step_rows = await store.steps.list_for_run(run_id)
     turn_rows = await store.turns.list_for_run(run_id)
     steps = [

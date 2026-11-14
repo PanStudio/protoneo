@@ -11,15 +11,20 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import gc
 import importlib
 import ipaddress
 import os
+import socket
 import sys
 from collections.abc import Sequence
 from importlib.metadata import entry_points
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from protoneo.core.errors import ProtoNeoError
+
+if TYPE_CHECKING:
+    import uvicorn
 
 __all__ = ["add_serve_arguments", "discover_manifests", "is_loopback", "serve"]
 
@@ -133,6 +138,30 @@ def serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _freeze_heap() -> None:
+    """Exempt everything alive once the server has started from the cycle collector.
+
+    The kernel, the apps and what they load at startup are some 460,000
+    objects that live as long as the server. Unfrozen, every full collection
+    walks them all: a 300-600 ms stall every twenty or so requests. Frozen, a
+    full collection walks only what came after.
+    """
+    gc.collect()
+    gc.freeze()
+
+
+def _server(config: uvicorn.Config) -> uvicorn.Server:
+    import uvicorn
+
+    class Server(uvicorn.Server):
+        async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+            await super().startup(sockets=sockets)
+            if self.started:
+                _freeze_heap()
+
+    return Server(config)
+
+
 async def _serve(args: argparse.Namespace) -> None:
     import uvicorn
 
@@ -156,6 +185,6 @@ async def _serve(args: argparse.Namespace) -> None:
         shown = f"[{shown}]" if ":" in shown else shown
         print(f"ProtoNeo: http://{shown}:{args.port}/?token={token}", flush=True)
         config = uvicorn.Config(app, host=args.host, port=args.port, lifespan="on")
-        await uvicorn.Server(config).serve()
+        await _server(config).serve()
     finally:
         await ctx.close()

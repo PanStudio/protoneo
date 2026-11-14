@@ -1,9 +1,12 @@
 <script setup lang="ts">
 // Two panes side by side backed by reka-ui Splitter; stacks below 960 px.
 // Each pane scrolls on its own: Splitter pins `overflow: hidden` inline on a
-// panel, so the scroll lives on an inner sheet. The root is `pn-panes`, not
-// `pn-split`, which is the page grid in layout.css. On paper the left pane
-// prints alone and whole: the right is the reference you read beside it.
+// panel, so the scroll lives on an inner sheet. The root is `pn-panes`; it also
+// carries `pn-split`, the class the desk's PaperSplit styles its sides against
+// (a side that owns its scroll fills the sheet). The page grid in layout.css
+// shares that name, so `pn-panes` holds its own display and gap over it. On
+// paper the left pane prints alone and whole: the right is the reference you
+// read beside it.
 import { useMediaQuery } from '@vueuse/core'
 import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui'
 import { computed } from 'vue'
@@ -30,7 +33,7 @@ const autoSaveId = computed(() => (props.storageKey ? `protoneo.split.${props.st
     <div class="pane left"><slot name="left" /></div>
     <div class="pane right"><slot name="right" /></div>
   </div>
-  <SplitterGroup v-else direction="horizontal" :auto-save-id="autoSaveId" class="pn-panes">
+  <SplitterGroup v-else direction="horizontal" :auto-save-id="autoSaveId" class="pn-panes pn-split">
     <SplitterPanel :default-size="100 - rightDefaultPct" :min-size="100 - rightMaxPct" class="pane left">
       <div class="scroll"><slot name="left" /></div>
     </SplitterPanel>
@@ -45,6 +48,7 @@ const autoSaveId = computed(() => (props.storageKey ? `protoneo.split.${props.st
 .pn-panes {
   display: flex;
   align-items: stretch;
+  gap: 0;
   min-height: 0;
   height: 100%;
   width: 100%;

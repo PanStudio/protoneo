@@ -3,7 +3,8 @@ import type { components } from '../../../kernel/api/schema'
 
 export type QueueView = components['schemas']['QueueView']
 export type QueueItem = components['schemas']['QueueItem']
-export type QueueOverview = components['schemas']['QueueOverview']
+/** The rows of every program with packets, the rows needing you, and the newest jobs. */
+export type QueueOverview = components['schemas']['PapersOverview']
 export type PanelDecision = components['schemas']['PanelDecision']
 export type ScanReport = components['schemas']['ScanReport']
 export type Stage = QueueItem['stage']

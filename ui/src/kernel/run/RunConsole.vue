@@ -42,8 +42,10 @@ const props = withDefaults(
     gatesElsewhere?: boolean
     /** The console is the page: lead with its decision bar (one per page, so off when embedded). */
     decision?: boolean
+    /** The page already flags the stop, so the console says why without a second alarm. */
+    stopNoted?: boolean
   }>(),
-  { live: true, controls: true, interventions: false, ledger: false, gatesElsewhere: false, decision: false },
+  { live: true, controls: true, interventions: false, ledger: false, gatesElsewhere: false, decision: false, stopNoted: false },
 )
 const emit = defineEmits<{
   status: [status: string]
@@ -161,7 +163,7 @@ function selectEvent(eventId: string): void {
       </template>
     </div>
     <template v-else>
-      <RunHead :s="s" :live="live" :controls="controls" :phase-now="phaseNow" :decision="decision" :waiting="waiting" @action="act" @go="go" />
+      <RunHead :s="s" :live="live" :controls="controls" :phase-now="phaseNow" :decision="decision" :waiting="waiting" :quiet-stop="stopNoted" @action="act" @go="go" />
 
       <div :class="['grid', { 'no-move': !hasMove }]">
         <StepRail class="rail" :steps="s.steps" :roster="people" :ledger="s.ledger" :selected="detail.turnId" :ahead="ahead" :stopped="s.isTerminal" @open="openTurn" />

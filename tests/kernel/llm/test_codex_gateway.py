@@ -10,7 +10,9 @@ import httpx
 import pytest
 
 from protoneo.core.errors import LoginRequired
+from protoneo.llm import gateway_codex
 from protoneo.llm.auth_store import AuthStore
+from protoneo.llm.catalogs import load_codex_cli_models
 from protoneo.llm.codex_oauth import CodexAuth
 from protoneo.llm.gateway_codex import INVALID_OUTPUT, CodexGateway
 from protoneo.llm.gateway_litellm import ServedModelMismatch
@@ -159,3 +161,25 @@ async def test_no_login_raises_login_required(tmp_path: Path, codex: Any) -> Non
     req = LLMRequest(model="codex/gpt-5.4", messages=[ChatMessage(role="user", content="x")])
     with pytest.raises(LoginRequired):
         await gateway.generate(req)
+
+
+def test_catalog_is_parsed_again_only_once_the_cache_file_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = tmp_path / "models_cache.json"
+    reads: list[Path] = []
+
+    def load() -> list[dict[str, Any]]:
+        reads.append(cache)
+        return load_codex_cli_models(cache)
+
+    monkeypatch.setattr(gateway_codex, "CODEX_MODELS_CACHE", cache)
+    monkeypatch.setattr(gateway_codex, "load_codex_cli_models", load)
+    cache.write_text(json.dumps({"models": [{"slug": "gpt-a", "context_window": 1000}]}))
+    gateway = CodexGateway(CodexAuth(AuthStore(tmp_path)))
+    for _ in range(3):
+        assert gateway.capabilities("codex/gpt-a").max_context == 1000
+    assert len(reads) == 1
+    cache.write_text(json.dumps({"models": [{"slug": "gpt-a", "context_window": 64000}]}))
+    assert gateway.capabilities("codex/gpt-a").max_context == 64000
+    assert len(reads) == 2

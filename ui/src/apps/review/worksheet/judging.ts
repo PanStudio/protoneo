@@ -2,6 +2,7 @@
 // each judging key does to it. The keys act as the answer's own buttons would,
 // and only where that button is on offer; anything else is a no-op.
 import type { Answer, WorksheetField } from './api'
+import { tallyOf } from './words'
 
 /** A text answer: no draft to start from, the draft untouched, taken as is, your edit, or set aside. */
 export type AnswerMode = 'own' | 'draft' | 'accepted' | 'edited' | 'aside'
@@ -36,7 +37,7 @@ export function judgeBody(f: WorksheetField, act: JudgeAct): FieldBody | null {
 
 /** What a judging key did, said once for a screen reader. */
 export function judgeSaid(f: WorksheetField, act: JudgeAct, name: string): string {
-  if (f.kind === 'choice') return act === 'accept' ? `${name}: the panel's median is your rating.` : `${name}: your rating is cleared.`
+  if (f.kind === 'choice') return act === 'accept' ? `${name}: the panel's ${tallyOf(f)} is your rating.` : `${name}: your rating is cleared.`
   if (act === 'accept') return `${name}: the draft is yours.`
   if (act === 'aside') return `${name}: the draft is set aside.`
   return answerMode(f) === 'accepted' ? `${name}: the draft is the panel's again.` : `${name}: the draft is back.`

@@ -1,6 +1,9 @@
 // Display helpers shared by the run console components.
+import type { components } from '../api/schema'
 import { statusLabel as kernelStatusLabel } from '../ui/status'
 import type { Participant } from './adapters'
+
+type TurnKind = components['schemas']['TurnKind']
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'accent' | 'live' | 'muted'
 
@@ -226,6 +229,15 @@ export function formatMs(ms: number | null): string {
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
 }
 
+/** How long a run took on the clock, start to finish, in seconds; null until it
+ * finishes. Not `usage.wall_seconds`: that sums the turns' times, and seats that
+ * work side by side make it longer than the run. */
+export function elapsedSeconds(run: { startedAt: string | null; createdAt: string | null; finishedAt: string | null } | null | undefined): number | null {
+  const from = Date.parse(run?.startedAt ?? run?.createdAt ?? '')
+  const to = Date.parse(run?.finishedAt ?? '')
+  return Number.isFinite(from) && Number.isFinite(to) && to > from ? (to - from) / 1000 : null
+}
+
 export function tokenCount(usage: Record<string, unknown>): number | null {
   const total = usage.total_tokens
   if (typeof total === 'number') return total
@@ -266,20 +278,41 @@ export function humanTurnTitle(kind: string, label: string | null | undefined, w
   return label || HUMAN_TURN_TITLES[kind] || `Answer as ${who}`
 }
 
-const TURN_TITLES: Record<string, string> = {
+const TURN_TITLES: Record<TurnKind, string> = {
   assess: 'Assessment',
   respond: 'Response',
+  cross_examine: 'Cross-examination',
   synthesize: 'Synthesis',
+  adjudicate: 'Ruling',
   vote: 'Vote',
   moderate: 'Moderation',
   write: 'Write-up',
   interview: 'Answer to a question',
+  clerk: 'Filed answer',
 }
 
 /** A turn's kind as a noun phrase: "Response, round 2". */
 export function turnTitle(kind: string, round = 0): string {
-  const name = TURN_TITLES[kind] ?? (kind ? kind.charAt(0).toUpperCase() + kind.slice(1).replace(/_/g, ' ') : 'Turn')
+  const name = TURN_TITLES[kind as TurnKind] ?? (kind ? kind.charAt(0).toUpperCase() + kind.slice(1).replace(/_/g, ' ') : 'Turn')
   return round > 1 ? `${name}, round ${round}` : name
+}
+
+const TURN_VERBS: Record<TurnKind, string> = {
+  assess: 'assesses',
+  respond: 'responds',
+  cross_examine: 'cross-examines',
+  synthesize: 'synthesizes',
+  adjudicate: 'adjudicates',
+  vote: 'votes',
+  moderate: 'moderates',
+  write: 'writes',
+  interview: 'answers a question',
+  clerk: 'files an answer',
+}
+
+/** What a seat does on a turn, after its name: "Judge adjudicates". */
+export function turnVerb(kind: string): string {
+  return TURN_VERBS[kind as TurnKind] ?? kind.replace(/_/g, ' ')
 }
 
 /** "14:02", for times within one run. */

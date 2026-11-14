@@ -60,6 +60,13 @@ export function seatNodes(text: string, speaker: string | null | undefined, reco
 type Viewers = Record<string, Record<string, string>>
 const loaded = new Map<string, Promise<Viewers>>()
 
+/** Labels a wider read of the run is bringing, so its seats need not ask on their own. */
+export function shareLabels(runId: string, viewers: Promise<Viewers>): void {
+  if (loaded.has(runId)) return
+  loaded.set(runId, viewers)
+  viewers.catch(() => loaded.delete(runId))
+}
+
 /**
  * Each seat's labels for the others in a run, fetched once per run. Until they
  * arrive, or on a server without them, nothing resolves and letters stay.

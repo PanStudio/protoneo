@@ -5,7 +5,7 @@
 // with the drive bar.
 import { computed } from 'vue'
 import { useConnectionStore } from '../stores/connection'
-import { useWaitingStore, type WaitingEntry } from '../stores/waiting'
+import { placeOf, useWaitingStore } from '../stores/waiting'
 import PButton from '../ui/PButton.vue'
 import PDecision from '../ui/PDecision.vue'
 import PIcon from '../ui/PIcon.vue'
@@ -30,7 +30,6 @@ const SHOWN = 8
 const first = computed(() => waiting.items[0] ?? null)
 const rest = computed(() => waiting.items.slice(1, SHOWN))
 const more = computed(() => Math.max(waiting.count - SHOWN, 0))
-const place = (i: WaitingEntry) => [i.from, i.where].filter(Boolean).join(' · ')
 const pad = (n: number) => String(n).padStart(2, '0')
 </script>
 
@@ -40,7 +39,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
     <div v-if="pending" class="now-wait"><PSkeleton :lines="4" /></div>
     <PDecision v-else-if="first" class="now pn-rise" eyebrow="Start here" :step="waiting.count > 1 ? `1 of ${waiting.count}` : null" :title="first.action">
       <span :class="['what', { 'pn-source-title': first.sourceTitle }]">{{ first.title }}</span>
-      <span class="where">{{ place(first) }}<template v-if="first.since"> · waiting since {{ formatWhen(first.since).toLowerCase() }}</template></span>
+      <span class="where">{{ placeOf(first) }}<template v-if="first.since"> · waiting since {{ formatWhen(first.since).toLowerCase() }}</template></span>
       <template #primary>
         <PButton variant="primary" icon-right="right" :to="first.to">Open</PButton>
       </template>
@@ -85,7 +84,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
         <span class="n" aria-hidden="true">{{ pad(n + 2) }}</span>
         <span class="body">
           <RouterLink :to="i.to" :class="['t', 'pn-cover', { 'pn-source-title': i.sourceTitle }]">{{ i.title }}</RouterLink>
-          <span class="w">{{ place(i) }}</span>
+          <span class="w">{{ placeOf(i) }}</span>
         </span>
         <span class="a">{{ i.action }}<PIcon name="right" :size="14" /></span>
       </li>

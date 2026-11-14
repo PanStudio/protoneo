@@ -25,6 +25,7 @@ import {
 } from '../run/adapters'
 import { noStreamRoute, streamInterview, type InterviewBody } from '../run/interviewStream'
 import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, resetTokens, settled, timeline, type Frame } from '../run/feed'
+import { shareLabels } from '../record/seats'
 import { stanceTrajectories } from '../run/stances'
 import { useKernelServices } from '../services'
 import type { LoadStatus } from './apps'
@@ -167,8 +168,13 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
       replaying.value = true
     }
     loadTask = (async () => {
+      // The run, its turns, ledger, state and seat labels in one read.
+      const read = api.get('/api/v1/runs/{id}/console', { path: { id: runId } })
+      shareLabels(runId, read.then((body) => body.labels.viewers))
+      let body: Awaited<typeof read>
       try {
-        await loadRun()
+        body = await read
+        run.value = toRunInfo(body.run)
       } catch (cause) {
         release()
         error.value = asApiError(cause)
@@ -176,11 +182,15 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
         return
       }
       if (held) {
-        if (TERMINAL_RUN_STATUSES.has(run.value!.status)) settle()
+        if (TERMINAL_RUN_STATUSES.has(run.value.status)) settle()
         else release()
       }
       status.value = 'ready'
-      await Promise.all([refreshTurns(), refreshLedger()])
+      mergeTurnRows(feed, toPage(body.turns, toTurnRow).items)
+      ledger.value = toPage(body.ledger, toLedgerEntry).items.sort((a, b) => a.seq - b.seq)
+      snapshot.value = toSnapshot(body.state)
+      snapshotError.value = null
+      ledgerKnown.value = true
     })().finally(() => {
       loadTask = null
     })

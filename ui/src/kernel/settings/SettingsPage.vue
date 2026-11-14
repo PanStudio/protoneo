@@ -136,7 +136,8 @@ onMounted(() => {
         </ol>
       </nav>
 
-      <div class="body" :aria-labelledby="`set-${section}-h`" role="region">
+      <!-- Each panel is its own labelled section; the error and loading states carry the heading. -->
+      <div class="body">
         <AppearancePanel v-if="section === 'appearance'" />
         <template v-else-if="settings.status === 'error' || system.status === 'error'">
           <SettingsHead :section="section" />

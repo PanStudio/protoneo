@@ -26,7 +26,8 @@ from apps.review.casting import cast_from_lineup, participant_id_for
 from apps.review.chair import GateId, chair_participant, with_gates
 from apps.review.intake.submissions import compute_compliance
 from apps.review.judge import judge_enabled, judge_report
-from apps.review.programs import Program, validate_program
+from apps.review.programs import Program
+from apps.review.programs.cache import program_cache
 from apps.review.programs.store import ProgramStore
 from apps.review.reports import TEMPLATES, reports_for_role, template_for
 from apps.review.summary import ReviewSummary, summarize
@@ -45,6 +46,7 @@ from protoneo.sdk import (
 __all__ = [
     "APP",
     "ReviewResult",
+    "RunPrograms",
     "build_spec",
     "finish_run",
     "output_dir",
@@ -157,8 +159,31 @@ async def program_for_run(ctx: KernelContext, spec: RunSpec) -> Program:
     """The program a run was launched with: its snapshot, else the stored program."""
     snapshot = spec.meta.get("program")
     if isinstance(snapshot, dict):
-        return validate_program(snapshot, origin=f"program snapshot of {spec.title!r}")
-    return await ProgramStore(ctx).get(str(spec.meta.get("program_id", "adaptive_venue")))
+        return program_cache(ctx).snapshot(snapshot, origin=f"program snapshot of {spec.title!r}")
+    return await ProgramStore(ctx).get(_stored_program_id(spec))
+
+
+class RunPrograms:
+    """``program_for_run`` across the runs of one read. Snapshots resolve through the
+    context's ProgramCache, one instance per distinct program, so a caller may key
+    per-program work on identity. A run without a snapshot reads its stored program
+    once per program id."""
+
+    def __init__(self, ctx: KernelContext) -> None:
+        self._ctx = ctx
+        self._stored: dict[str, Program] = {}
+
+    async def of(self, spec: RunSpec) -> Program:
+        if isinstance(spec.meta.get("program"), dict):
+            return await program_for_run(self._ctx, spec)
+        program_id = _stored_program_id(spec)
+        if program_id not in self._stored:
+            self._stored[program_id] = await program_for_run(self._ctx, spec)
+        return self._stored[program_id]
+
+
+def _stored_program_id(spec: RunSpec) -> str:
+    return str(spec.meta.get("program_id", "adaptive_venue"))
 
 
 async def review_file(

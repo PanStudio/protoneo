@@ -14,6 +14,7 @@ from typing import Any
 from apps.review.export.offline_forms import (
     fill_offline_form,
     form_inputs,
+    inputs_of,
     plan_answers,
     submission_key,
 )
@@ -97,6 +98,16 @@ def _match_block(blocks: list[FormBlockView], meta: dict[str, Any], title: str) 
     if len(by_title) == 1:
         return by_title[0]
     return blocks[0].submission if len(blocks) == 1 else None
+
+
+def _require_answers(fields: list[FormField], states: dict[str, FieldState]) -> None:
+    """Refuse to sign while a required answer is not the reviewer's."""
+    missing = missing_fields(fields, states)
+    if missing:
+        raise ValidationFailed(
+            f"{len(missing)} required answer(s) are not yours yet",
+            errors=[f"fields.{m}: not confirmed by the reviewer" for m in missing],
+        )
 
 
 class Worksheets:
@@ -236,15 +247,12 @@ class Worksheets:
         job = await self._jobs.get(job_id)
         panel = await self._panel(job)
         sheet = await self._sheet(job)
-        missing = missing_fields(panel.form.fields, sheet.states)
-        if missing:
-            raise ValidationFailed(
-                f"{len(missing)} required answer(s) are not yours yet",
-                errors=[f"fields.{m}: not confirmed by the reviewer" for m in missing],
-            )
+        _require_answers(panel.form.fields, sheet.states)
         items = await self._verify(job, panel, sheet)
         async with self._ctx.store.tx() as tx:
             current = await self._store.load(job_id, tx)
+            # An answer cleared while the list was checked is not signed as current.
+            _require_answers(panel.form.fields, current.states)
             current.approval = Approval(
                 at=now_iso(), digest=digest(current.states, current.rulings),
                 counts=counts(panel.form.fields, current.states, panel.drafts, current.rulings,
@@ -315,8 +323,8 @@ class Worksheets:
         program = await program_for_run(self._ctx, record.spec)
         if program.review_form is None:
             raise Conflict(f"program {program.program_id!r} has no review form")
-        inputs = await form_inputs(self._ctx, job.run_id)
         report = await self._ctx.reports.latest(job.run_id, REVIEWER_REPORT)
+        inputs = inputs_of(self._ctx, record, program, report)
         by_section = {} if report is None else {s.section_id: s for s in report.sections}
         decisions = record.decisions
         criteria = {c.criterion_id: c for c in record.spec.criteria}

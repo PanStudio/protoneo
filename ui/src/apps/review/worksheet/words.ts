@@ -1,5 +1,6 @@
 // A venue's form repeats itself: the question carries "(required)" beside the
 // form's own flag, and the instructions open by saying the question again.
+import type { WorksheetField } from './api'
 
 /** The question without a trailing "(required)" or "(optional)"; the card says which beside it. */
 export function questionTitle(question: string): string {
@@ -47,4 +48,15 @@ export function scaleOptions(options: readonly string[]): ScaleOption[] {
   // Two options must never share a value, or the scale cannot tell them apart.
   const unique = new Set(parsed.map((o) => o.value)).size === parsed.length
   return unique ? parsed : options.map((option, i) => ({ value: i + 1, label: option.trim(), option }))
+}
+
+/**
+ * How the panel reached its answer on a rating, as the run's decision rule does: the
+ * median on an ordered scale (the backend sends its spread then), else the majority.
+ * Without a spread, a scale the form numbers throughout is still taken as ordered.
+ */
+export function tallyOf(f: Pick<WorksheetField, 'panelSpread' | 'options'>): 'median' | 'majority' {
+  if (f.panelSpread !== null) return 'median'
+  const scale = scaleOptions(f.options)
+  return scale.length && scale.every((o) => typeof o.value === 'number') ? 'median' : 'majority'
 }

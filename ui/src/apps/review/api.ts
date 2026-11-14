@@ -51,6 +51,9 @@ export interface Casting {
   panelFamilies: string[]
   minModelFamilies: number
   warnings: string[]
+  /** The seats that work once the panel is done and read the submission too: the report
+   * writer and, for a reviewer's report, the judge. */
+  after: Seat[]
 }
 
 export interface ReportRef {
@@ -122,6 +125,9 @@ export interface Job {
   ensembleId: string | null
   /** The reviewer is through: the form exported, or signed with no form to export. */
   reviewDone: boolean
+  /** The run's program, as it was launched: its name and whether it has a venue form. */
+  programName: string
+  hasForm: boolean
 }
 
 type Json = Record<string, unknown>
@@ -161,25 +167,28 @@ export function toProgram(raw: unknown): ProgramSummary {
   }
 }
 
+function toSeat(raw: unknown): Seat {
+  const s = obj(raw)
+  return {
+    roleId: str(s.role_id),
+    displayRole: str(s.display_role, str(s.role_id)),
+    capabilities: list(s.capabilities).map(String),
+    modelKey: str(s.model_key),
+    route: str(s.route),
+    family: str(s.family),
+    node: str(s.node),
+    thinking: s.thinking === true,
+    locality: str(s.locality),
+  }
+}
+
 export function toCasting(body: unknown): Casting {
   const o = obj(body)
   return {
     programId: str(o.program_id),
     lineup: str(o.lineup),
-    seats: list(o.seats).map((raw) => {
-      const s = obj(raw)
-      return {
-        roleId: str(s.role_id),
-        displayRole: str(s.display_role, str(s.role_id)),
-        capabilities: list(s.capabilities).map(String),
-        modelKey: str(s.model_key),
-        route: str(s.route),
-        family: str(s.family),
-        node: str(s.node),
-        thinking: s.thinking === true,
-        locality: str(s.locality),
-      }
-    }),
+    seats: list(o.seats).map(toSeat),
+    after: list(o.after).map(toSeat),
     panelFamilies: list(o.panel_families).map(String),
     minModelFamilies: typeof o.min_model_families === 'number' ? o.min_model_families : 1,
     warnings: list(o.warnings).map(String),
@@ -209,6 +218,8 @@ export function toJob(raw: unknown): Job {
     reportTemplate: strOrNull(o.report_template),
     ensembleId: strOrNull(o.ensemble_id),
     reviewDone: o.review_done === true,
+    programName: str(o.program_name),
+    hasForm: o.has_form === true,
     reports: list(o.reports).map(toReportState),
     decisions: list(o.decisions).map((raw) => {
       const d = obj(raw)

@@ -1,15 +1,17 @@
 <script setup lang="ts">
-// The panel a program will run on, grouped by where each seat runs: its role,
-// model, node and thinking, plus the diversity check.
+// The panel a program will run on, and whoever writes and audits its report,
+// grouped by where each seat runs: its role, model, node and thinking, plus the
+// diversity check.
 import { computed } from 'vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import type { Casting, Seat } from '../api'
-import { seatPlaces } from './estimate'
+import { castSeats, seatPlaces } from './estimate'
 
 const props = defineProps<{ casting: Casting | null; error: string | null; loading: boolean; aiNote?: string | null; signing?: Seat[] }>()
 
 const places = computed(() => seatPlaces(props.casting))
-const order = computed(() => new Map(props.casting?.seats.map((s, i) => [s.roleId, i]) ?? []))
+const order = computed(() => new Map(castSeats(props.casting).map((s, i) => [s.roleId, i])))
+const after = computed(() => new Set(props.casting?.after ?? []))
 const groups = computed(() => [
   { id: 'local', name: 'On your own nodes', seats: places.value.local, note: places.value.nodes.length ? `Served from ${places.value.nodes.join(', ')}.` : null },
   { id: 'cloud', name: 'In the cloud', seats: places.value.cloud, note: 'Each sends the text it reads to its provider.' },
@@ -18,6 +20,11 @@ const families = computed(() => props.casting?.panelFamilies ?? [])
 
 function who(seat: Seat): string {
   return `var(--pn-series-${((order.value.get(seat.roleId) ?? 0) % 6) + 1})`
+}
+/** What a seat does once the panel is done; panel seats need no note. */
+function job(seat: Seat): string | null {
+  if (!after.value.has(seat)) return null
+  return seat.capabilities.includes('audit') ? 'audits your review' : 'writes the report'
 }
 function model(seat: Seat): string {
   return seat.route.split('/').slice(1).join('/') || seat.route
@@ -38,7 +45,7 @@ function model(seat: Seat): string {
           <li v-for="s in g.seats" :key="s.roleId" class="seat">
             <span class="role pn-who" :style="{ '--who': who(s) }">{{ s.displayRole }}</span>
             <span class="model pn-mono">{{ model(s) }}</span>
-            <span class="node pn-faint">{{ g.id === 'local' ? s.node : s.family || s.node }}{{ s.thinking ? ' · thinking' : '' }}<b v-if="signing?.includes(s)" class="sign-in"> · waits on your sign-in</b></span>
+            <span class="node pn-faint">{{ g.id === 'local' ? s.node : s.family || s.node }}{{ s.thinking ? ' · thinking' : '' }}<template v-if="job(s)"> · {{ job(s) }}</template><b v-if="signing?.includes(s)" class="sign-in"> · waits on your sign-in</b></span>
           </li>
         </ul>
       </section>

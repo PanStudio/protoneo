@@ -46,6 +46,30 @@ def test_lists_what_the_panel_could_not_check() -> None:
     assert by_kind["proof"].title == "The proof of Theorem 2"
 
 
+def test_an_artifact_split_by_a_line_break_reads_whole_and_once() -> None:
+    def artifacts(*texts: str) -> list[str]:
+        spans = [_span(f"s:{n}", t) for n, t in enumerate(texts)]
+        items = verify_items(citations={}, answers={}, events={}, spans=spans)
+        return [i.detail for i in items]
+
+    # The intro's copy of the abstract's URL, split across two lines: one item, whole.
+    assert artifacts(
+        "Tanager is available at https://github.com/uber/ tanager .",
+        "Tanager is available at https://github.com/uber/tanager .",
+    ) == ["https://github.com/uber/tanager"]
+    # A slash the sentence goes on past is where the URL ends.
+    assert artifacts("Mirrored at https://gitlab.com/acme/ under the same license.") == [
+        "https://gitlab.com/acme/"
+    ]
+    # Cut short where the tail can't be told from prose, it yields to the whole URL;
+    # a sibling path is another artifact.
+    assert artifacts(
+        "See https://github.com/uber/ tanager for the code.",
+        "It lives at https://github.com/uber/tanager.",
+        "Docs at https://github.com/uber/tanager-docs.",
+    ) == ["https://github.com/uber/tanager", "https://github.com/uber/tanager-docs"]
+
+
 def test_a_claim_about_other_work_is_one_list_item_not_the_next() -> None:
     answers = {"strengths": "- It fills a gap prior work leaves open.\n- Building on it is easy."}
     items = verify_items(citations={}, answers=answers, events={}, spans=[])
