@@ -10643,6 +10643,14 @@
             "title": "Checked",
             "type": "array"
           },
+          "cruxes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cruxes",
+            "type": "array"
+          },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/apps__review__worksheet__model__FieldView"
@@ -10871,6 +10879,17 @@
             "title": "Confirmed",
             "type": "boolean"
           },
+          "criterion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Id"
+          },
           "field_id": {
             "title": "Field Id",
             "type": "string"
@@ -10969,6 +10988,21 @@
             "default": false,
             "title": "Revising",
             "type": "boolean"
+          },
+          "seats": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Seats",
+            "type": "object"
           },
           "suggestion": {
             "anyOf": [

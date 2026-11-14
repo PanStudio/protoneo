@@ -354,7 +354,7 @@ class Worksheets:
         return WorksheetView(
             status=status_of(missing, sheet.exported_at), packet_key=sheet.packet_key,
             fields=fields, missing=missing, rulings=sheet.rulings, checked=sorted(sheet.checked),
-            approval=approval,
+            approval=approval, cruxes=sorted(panel.cruxes),
         )  # fmt: skip
 
     def _field_view(
@@ -375,4 +375,5 @@ class Worksheets:
             panel_label=position.label, citations=panel.citations.get(f.field_id, []),
             suggestion=state.suggestion, revising=self._reviser.revising(job.job_id, f.field_id),
             revise_error=self._reviser.error(job.job_id, f.field_id),
+            criterion_id=f.ref if f.source == "criterion" else None, seats=position.seats,
         )  # fmt: skip

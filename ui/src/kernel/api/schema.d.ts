@@ -6227,6 +6227,11 @@ export interface components {
              * @default []
              */
             checked: string[];
+            /**
+             * Cruxes
+             * @default []
+             */
+            cruxes: string[];
             /** Fields */
             fields: components["schemas"]["apps__review__worksheet__model__FieldView"][];
             /** Missing */
@@ -6301,6 +6306,8 @@ export interface components {
             citations: components["schemas"]["CitationView"][];
             /** Confirmed */
             confirmed: boolean;
+            /** Criterion Id */
+            criterion_id?: string | null;
             /** Field Id */
             field_id: string;
             /** Instructions */
@@ -6331,6 +6338,13 @@ export interface components {
              * @default false
              */
             revising: boolean;
+            /**
+             * Seats
+             * @default {}
+             */
+            seats: {
+                [key: string]: string | boolean;
+            };
             suggestion: components["schemas"]["Suggestion"] | null;
             /** Value */
             value: string | boolean | null;

@@ -72,6 +72,10 @@ class FieldView(BaseModel):
     suggestion: Suggestion | None
     revising: bool = False
     revise_error: str | None = None
+    criterion_id: str | None = None
+    """The rubric criterion a rating field asks for."""
+    seats: dict[str, Answer] = {}
+    """On a rating field, each seat's stance as one of the form's options."""
 
 
 class Ruling(BaseModel):
@@ -127,6 +131,8 @@ class WorksheetView(BaseModel):
     checked: list[str] = []
     """The verify-yourself items the reviewer marked as checked."""
     approval: ApprovalView | None = None
+    cruxes: list[str] = []
+    """What the panel left open, by crux id; a ruling settles one."""
 
 
 class Panel(BaseModel):
@@ -135,6 +141,8 @@ class Panel(BaseModel):
     value: Answer | None = None
     spread: float | None = None
     label: str | None = None
+    seats: dict[str, Answer] = {}
+    """Each seat's current stance as the form's option, by participant id."""
 
 
 def answered(field: FormField, state: FieldState) -> bool:
@@ -214,14 +222,16 @@ def panel_position(
     do not place an ordered median. The spread is in scale units."""
     if field.kind != "choice" or field.source != "criterion":
         return Panel()
-    picks = sorted(i for i in (_option_index(field, v) for v in stances.values()) if i is not None)
+    at = {pid: i for pid, v in stances.items() if (i := _option_index(field, v)) is not None}
+    seats: dict[str, Answer] = {pid: field.options[i] for pid, i in sorted(at.items())}
+    picks = sorted(at.values())
     if ordered and picks:
         median = picks[(len(picks) - 1) // 2]
         option = field.options[median]
-        return Panel(value=option, spread=_spread(field, picks), label=_short(option))
+        return Panel(value=option, spread=_spread(field, picks), label=_short(option), seats=seats)
     if decided is None:
-        return Panel()
-    return Panel(value=decided, label=_short(str(decided)))
+        return Panel(seats=seats)
+    return Panel(value=decided, label=_short(str(decided)), seats=seats)
 
 
 def _option_index(field: FormField, value: Any) -> int | None:

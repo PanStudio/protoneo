@@ -196,7 +196,12 @@ async def test_rulings_checks_and_approval(
                 url = f"{PREFIX}/jobs/{job_id}/worksheet"
                 sheet = (await client.get(url)).json()
                 assert sheet["rulings"] == {} and sheet["checked"] == []
-                assert sheet["approval"] is None
+                assert sheet["approval"] is None and "criterion:readiness" in sheet["cruxes"]
+                # Each seat's stance reads as an option of the form, so the camps can be drawn.
+                rated = next(f for f in sheet["fields"] if f["field_id"] == "overall_merit")
+                assert rated["criterion_id"] == "readiness"
+                assert rated["seats"]["p_skeptic"] == MERIT[2]
+                assert set(rated["seats"].values()) == {MERIT[1], MERIT[2]}
 
                 # A crux the panel did not leave open, or a side it cannot take, is refused.
                 none = await client.put(f"{url}/rulings/criterion:nowhere", json={"side": "higher"})
