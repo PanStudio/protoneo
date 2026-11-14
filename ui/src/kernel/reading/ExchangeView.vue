@@ -15,6 +15,7 @@ import AnswerFailed from './AnswerFailed.vue'
 import { answerCost, answerPassage, answerText, answerWhen, numberCites, type SpanInfo } from './answer'
 import type { LiveExchange } from './exchange'
 import ReadingText from './ReadingText.vue'
+import YourQuestion from './YourQuestion.vue'
 import type { Anchor, Citation, Passage, ReaderExchange, ReaderPhase } from './types'
 
 const props = defineProps<{
@@ -110,11 +111,7 @@ async function copy(): Promise<void> {
 
 <template>
   <article class="exchange" :data-exchange="exchange?.exchange_id">
-    <div class="asked">
-      <p class="by"><span class="pn-sign pn-sign--ink" aria-hidden="true" />You asked <span class="meta">{{ asked }}</span></p>
-      <q v-if="anchor.quote" class="about">{{ anchor.quote }}</q>
-      <ReadingText class="question" :text="question" />
-    </div>
+    <YourQuestion :question="question" :where="asked" :quote="anchor.quote ?? null" />
 
     <PExchange v-if="live && !live.finished" class="live" kind="Answer" state="streaming" who="Reader" :model="model" :where="where" :phase="phase" :lines="0">
       <p v-for="(r, i) in live.restarts" :key="i" class="restart">Started over: {{ r }}</p>
@@ -198,52 +195,6 @@ async function copy(): Promise<void> {
   gap: var(--pn-space-2);
   padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-4);
   border-radius: var(--pn-radius-md);
-}
-
-/* Your question: ink, on your raised ground. */
-.asked {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pn-space-1);
-  align-self: flex-end;
-  max-width: min(100%, 52ch);
-  padding: var(--pn-space-2) var(--pn-space-3) var(--pn-space-3);
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-ink-ground);
-  box-shadow: inset 0 0 0 1px var(--pn-ink-line);
-}
-
-.by {
-  display: flex;
-  align-items: center;
-  gap: var(--pn-space-2);
-  margin: 0;
-  color: var(--pn-ink);
-  font-size: var(--pn-text-xs);
-  font-weight: 600;
-}
-
-.meta {
-  color: var(--pn-text-muted);
-  font-weight: 400;
-}
-
-.about {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  color: var(--pn-text-muted);
-  font: italic 400 var(--pn-text-sm) / 1.45 var(--pn-font-source);
-}
-
-.question {
-  color: var(--pn-text);
-  font-size: var(--pn-text-md);
-  font-weight: 550;
-  line-height: 1.4;
-  letter-spacing: -0.006em;
 }
 
 .restart {
