@@ -109,8 +109,18 @@ const autoSaveId = computed(() => (props.storageKey ? `protoneo.split.${props.st
 }
 
 .handle:hover,
-.handle:focus-visible,
 .handle[data-state='drag'] {
   background: var(--pn-border-strong);
+}
+
+/* From the keyboard the rule and its grip turn ink, the house focus. */
+.handle:focus-visible {
+  outline: none;
+  background: var(--pn-ink);
+}
+
+.handle:focus-visible::before {
+  background: var(--pn-ink);
+  box-shadow: 0 0 0 2px var(--pn-bg);
 }
 </style>
