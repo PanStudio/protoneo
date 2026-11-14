@@ -1,7 +1,7 @@
 // Why a participant is speaking now, read from the ledger: the open items
 // addressed to them (challenges, questions, corrections) that their turn is
 // expected to answer. Pure, so the console can show it without guessing.
-import type { LedgerEntry } from './adapters'
+import { OFF_ROUTE, type LedgerEntry } from './adapters'
 import type { TimelineStep } from './feed'
 
 export interface SpeakingNow {
@@ -15,7 +15,8 @@ export interface SpeakingNow {
 
 const ASKING = new Set(['challenge', 'question', 'correction'])
 
-export function phaseName(step: TimelineStep): string {
+export function phaseName(step: Pick<TimelineStep, 'stepIndex' | 'protocolPath' | 'turns'>): string {
+  if (step.stepIndex === OFF_ROUTE) return step.turns.length && step.turns.every((t) => t.kind === 'write') ? 'report' : 'wrap-up'
   const last = step.protocolPath.split('/').pop() ?? ''
   if (last === 'human_gate' || last.endsWith(':human_gate')) return "chair's gate"
   return (last.includes(':') ? last.slice(last.indexOf(':') + 1) : last).replace(/_/g, ' ')
@@ -78,8 +79,7 @@ export function phaseRanges(
   maxSeq: number,
 ): { label: string; from: number; to: number }[] {
   // Each band starts at its step's first event and runs to the next step's
-  // first event; late turns filed under an early step (report writing) do
-  // not stretch its band.
+  // first event.
   const starts = steps
     .map((step) => {
       const seqs = step.turns.flatMap((t) => (eventsByTurn[t.turnId] ?? []).map((e) => e.seq))

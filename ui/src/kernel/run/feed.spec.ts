@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { toTurnRow } from './adapters'
+import { OFF_ROUTE, toTurnRow } from './adapters'
 import { applyFrame, createFeed, mergeTurnRows, normalizeFrame, settled, timeline, type FeedEvent, type TimelineStep } from './feed'
-import { phaseNowOf, phasesAhead } from './speaking'
+import { phaseName, phaseNowOf, phasesAhead } from './speaking'
 
 describe('normalizeFrame', () => {
   it('reads the server envelope, flat events and token frames', () => {
@@ -46,6 +46,32 @@ describe('timeline', () => {
     ])
     // A REST row read before the turn finished must not roll back the event status.
     expect(feed.turns.ta).toMatchObject({ status: 'accepted', modelServed: 'm', latencyMs: 900 })
+  })
+
+  it('files the report writer, who writes after the run, last and not under step 1', () => {
+    const feed = createFeed()
+    applyFrame(feed, ev(1, 'step_started', { step_index: 0, protocol_path: 'sequence/0:independent', turn_ids: ['ta'] }))
+    applyFrame(feed, ev(2, 'step_completed', { step_index: 0, status: 'completed' }))
+    applyFrame(feed, ev(3, 'step_started', { step_index: 1, protocol_path: 'sequence/1:synthesize', turn_ids: ['ts'] }))
+    applyFrame(feed, ev(4, 'step_completed', { step_index: 1, status: 'completed' }))
+    applyFrame(feed, ev(5, 'turn_started', { turn_id: 'tw', participant_id: 'p_report_writer', kind: 'write', step_index: null }))
+
+    let steps = timeline(feed)
+    expect(steps.map((s) => [s.stepIndex, s.status, s.turns.map((t) => t.turnId)])).toEqual([
+      [0, 'completed', ['ta']],
+      [1, 'completed', ['ts']],
+      [OFF_ROUTE, 'running', ['tw']],
+    ])
+    expect(phaseName(steps[2]!)).toBe('report')
+
+    // Read back from the turns endpoint, a null step stays off the route too.
+    const rest = createFeed()
+    mergeTurnRows(rest, [toTurnRow({ turn_id: 'tw', step_index: null, kind: 'write', status: 'accepted' }), toTurnRow({ turn_id: 'ta', step_index: 0, kind: 'assess', status: 'accepted' })])
+    steps = timeline(rest)
+    expect(steps.map((s) => [s.stepIndex, s.status, s.turns.map((t) => t.turnId)])).toEqual([
+      [0, 'unknown', ['ta']],
+      [OFF_ROUTE, 'completed', ['tw']],
+    ])
   })
 })
 
