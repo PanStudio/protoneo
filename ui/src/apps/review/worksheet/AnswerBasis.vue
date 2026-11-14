@@ -5,7 +5,7 @@
 import { computed } from 'vue'
 import { useRecord } from '../../../kernel/record/context'
 import type { WorksheetField } from './api'
-import { useReview } from './context'
+import { claimAnchor, useReview } from './context'
 import { answerBasis } from './judging'
 
 const props = defineProps<{ field: WorksheetField }>()
@@ -19,12 +19,16 @@ const said = computed(() => {
 </script>
 
 <template>
-  <span v-if="basis.seats.length" class="basis" :title="said">
+  <span v-if="basis.seats.length || basis.disputed.length" class="basis" :title="said">
     <span class="pn-sr-only">{{ said }}</span>
-    <span class="from" aria-hidden="true">from</span>
+    <span v-if="basis.seats.length" class="from" aria-hidden="true">from</span>
     <span v-for="s in basis.seats" :key="s" class="seat" aria-hidden="true">
       <i :style="{ background: record?.roster.color(s) }" />{{ record?.roster.short(s) ?? s }}
     </span>
+    <!-- A cited point the panel still disputes: your ruling on it is further down. -->
+    <a v-if="basis.disputed.length" :href="`#${claimAnchor(basis.disputed[0]!)}`" class="disputed" @click.prevent="review?.goTo(claimAnchor(basis.disputed[0]!))">
+      {{ basis.disputed.length === 1 ? 'Stands on a disputed point' : `Stands on ${basis.disputed.length} disputed points` }}
+    </a>
   </span>
 </template>
 
@@ -50,6 +54,12 @@ const said = computed(() => {
   align-items: center;
   gap: 5px;
   white-space: nowrap;
+}
+
+.disputed {
+  color: var(--pn-signal);
+  font-weight: 500;
+  text-underline-offset: 3px;
 }
 
 .seat i {

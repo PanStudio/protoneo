@@ -21,6 +21,7 @@ import { useToastsStore } from '../../../kernel/stores/toasts'
 import type { Job } from '../api'
 import type { Answer, Worksheet } from './api'
 import { provideReview } from './context'
+import DisputedPoints from './DisputedPoints.vue'
 import FormFilePrompt from './FormFilePrompt.vue'
 import { judgeBody, judgeSaid, type JudgeAct } from './judging'
 import { useJudgeKeys } from './useJudgeKeys'
@@ -85,7 +86,16 @@ function goTo(el: Element | null | undefined): void {
 }
 const fieldEl = (fieldId: string) => container.value?.querySelector(`[data-field="${fieldId}"]`)
 const jump = (fieldId: string) => goTo(fieldEl(fieldId))
-provideReview({ sheet, rule: ws.rule, goTo: (id) => goTo(document.getElementById(id)) })
+provideReview({
+  sheet,
+  rule: ws.rule,
+  goTo: (id) => goTo(document.getElementById(id)),
+  stance: (seat, criterionId) => byId.value.get(props.run.snapshot?.stances[seat]?.[criterionId]?.eventId ?? '') ?? null,
+  criterion: (id) => props.run.criteria.find((c) => c.criterionId === id) ?? null,
+  get snapshot() {
+    return props.run.snapshot
+  },
+})
 
 // The judging keys act on the answer in hand, said once in the live line.
 const said = ref('')
@@ -163,6 +173,7 @@ void ws.load()
                 @revise="(id, note) => ws.revise(id, note)"
               />
             </ol>
+            <DisputedPoints />
             <PGate v-if="gate" class="last" :state="gate.state" title="Export the form" step="The last step">
               {{ gate.say }}
               <template #actions>

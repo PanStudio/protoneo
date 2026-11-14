@@ -8,6 +8,7 @@ import PBadge from '../../../kernel/ui/PBadge.vue'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PVerdict, { type VerdictValue } from '../../../kernel/ui/PVerdict.vue'
 import type { Answer, WorksheetField } from './api'
+import CruxCard from './CruxCard.vue'
 import TextAnswer from './TextAnswer.vue'
 import { questionHint, questionTitle, scaleOptions } from './words'
 
@@ -95,6 +96,7 @@ const stand = computed(() => {
           <li v-for="o in scale" :key="String(o.value)" :class="{ on: o.value === chosen }"><b>{{ o.value }}</b> {{ o.label }}</li>
         </ol>
       </details>
+      <CruxCard v-if="field.criterionId" :crux-id="`criterion:${field.criterionId}`" :title="field.question" :field="field" />
     </div>
 
     <!-- A confirmation: only you can check it. -->

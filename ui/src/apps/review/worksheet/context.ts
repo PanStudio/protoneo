@@ -1,6 +1,7 @@
 // What the review's parts share without threading props through every field:
 // the open cruxes and your rulings, a way to rule, and a way to go to a place.
 import { inject, provide, type InjectionKey, type Ref } from 'vue'
+import type { Criterion, LedgerEntry, LedgerSnapshot } from '../../../kernel/run/adapters'
 import type { Answer, Side, Worksheet } from './api'
 
 export interface ReviewContext {
@@ -8,6 +9,10 @@ export interface ReviewContext {
   rule(cruxId: string, body: { side: Side | null; note?: string; value?: Answer | null }): Promise<boolean>
   /** Scroll to an element of the review by its id and hand it focus. */
   goTo(id: string): void
+  /** Where a seat last stood on a criterion: the entry with its reasons. */
+  stance(seat: string, criterionId: string): LedgerEntry | null
+  criterion(criterionId: string): Criterion | null
+  readonly snapshot: LedgerSnapshot | null
 }
 
 const key: InjectionKey<ReviewContext> = Symbol('review-context')
