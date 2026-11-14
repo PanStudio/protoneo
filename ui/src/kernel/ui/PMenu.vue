@@ -1,13 +1,41 @@
 <script setup lang="ts">
 // Dropdown menu backed by reka-ui, preserving PMenu's exact props and slot API.
+// Every link or button put in the slot becomes a menu item, so the list is a
+// real menu: arrow keys walk it, Enter picks, and a reader hears its items. A
+// checkbox or radio item keeps the menu open, as each toggle is one of several.
 import {
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuPortal,
   DropdownMenuRoot,
   DropdownMenuTrigger,
 } from 'reka-ui'
-import { ref } from 'vue'
+import { Fragment, h, ref, useSlots, type VNode } from 'vue'
 import PButton from './PButton.vue'
+
+const slots = useSlots()
+const STAYS_OPEN = new Set(['menuitemcheckbox', 'menuitemradio'])
+
+function flat(nodes: VNode[]): VNode[] {
+  return nodes.flatMap((n) => (n.type === Fragment && Array.isArray(n.children) ? flat(n.children as VNode[]) : [n]))
+}
+
+function item(n: VNode): VNode {
+  if (n.type !== 'a' && n.type !== 'button') return n
+  const props = n.props ?? {}
+  return h(
+    DropdownMenuItem,
+    {
+      key: n.key ?? undefined,
+      asChild: true,
+      disabled: props.disabled != null && props.disabled !== false,
+      onSelect: (e: Event) => STAYS_OPEN.has(props.role) && e.preventDefault(),
+    },
+    () => n,
+  )
+}
+
+const Items = () => flat(slots.default?.() ?? []).map(item)
 
 withDefaults(
   defineProps<{
@@ -40,7 +68,7 @@ const open = ref(false)
         :collision-padding="12"
         @click="open = false"
       >
-        <slot />
+        <Items />
       </DropdownMenuContent>
     </DropdownMenuPortal>
   </DropdownMenuRoot>
