@@ -6,7 +6,7 @@ import { ApiError } from '../api/problem'
 import { kernelServicesKey } from '../services'
 import type { AppRegistry } from '../shell/registry'
 import { useAppsStore } from './apps'
-import { useWaitingStore } from './waiting'
+import { placeOf, useWaitingStore } from './waiting'
 
 const Empty = defineComponent({ render: () => null })
 
@@ -106,5 +106,11 @@ describe('useWaitingStore', () => {
     fail = true
     await waiting.load(true)
     expect([waiting.count, waiting.unread]).toEqual([1, true])
+  })
+
+  it('names the place an item waits, so a count that mixes apps reads plainly', () => {
+    const base = { id: 'w', title: 'paper.md', action: 'Ask again', to: '/write/w' }
+    expect(placeOf({ ...base, from: 'Write' })).toBe('Write')
+    expect(placeOf({ ...base, from: 'Runs', where: 'decision' })).toBe('Runs · decision')
   })
 })

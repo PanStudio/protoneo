@@ -11,7 +11,7 @@ import { useConnectionStore } from '../stores/connection'
 import { useRunsStore } from '../stores/runs'
 import { useSystemStore } from '../stores/system'
 import { useThemeStore } from '../stores/theme'
-import { useWaitingStore } from '../stores/waiting'
+import { placeOf, useWaitingStore } from '../stores/waiting'
 import PIcon from '../ui/PIcon.vue'
 import PPopover from '../ui/PPopover.vue'
 import PWorking from '../ui/PWorking.vue'
@@ -161,6 +161,7 @@ onBeforeUnmount(() => {
           <ol v-if="count" class="list all-of" :aria-label="`${count} waiting on you`">
             <li v-for="i in waiting.items" :key="i.id">
               <RouterLink :to="i.to" class="row item">
+                <span class="w">{{ placeOf(i) }}</span>
                 <span :class="['t', { 'pn-source-title': i.sourceTitle }]">{{ i.title }}</span>
                 <span class="a">{{ i.action }}<PIcon name="right" :size="13" /></span>
               </RouterLink>
