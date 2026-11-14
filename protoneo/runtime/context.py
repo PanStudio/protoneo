@@ -26,6 +26,7 @@ from pydantic import BaseModel
 from protoneo.core.errors import ProtoNeoError, ValidationFailed
 from protoneo.core.spec import LLMCacheMode, Span
 from protoneo.ensemble.runner import EnsembleRunner
+from protoneo.llm.active import ActiveLineup, Declares
 from protoneo.llm.auth_store import AuthStore
 from protoneo.llm.cache import CachedGateway, parse_cache_mode
 from protoneo.llm.codex_login import LoginFlows
@@ -76,7 +77,8 @@ class KernelContext:
     sources: SourceService
     runs: RunService
     llm: LLMGateway
-    lineup: Lineup | None
+    lineups: ActiveLineup
+    """The active lineup; ``lineup`` reads it. Settings can switch it while serving."""
     tools: ToolRegistry
     protocols: ProtocolRegistry
     events: EventService
@@ -103,6 +105,10 @@ class KernelContext:
     apps: dict[str, AppManifest] = field(default_factory=dict)
     app_state: dict[str, Any] = field(default_factory=dict)
     """Services an app builds for this context, keyed by app name (rule 3: no module globals)."""
+
+    @property
+    def lineup(self) -> Lineup | None:
+        return self.lineups.current
 
     async def close(self) -> None:
         """Stop reader answers (stored as interrupted), run tasks (their runs stay
@@ -171,6 +177,7 @@ async def build_context(
     mode = parse_cache_mode(llm_cache or os.environ.get("PROTONEO_LLM_CACHE") or default_llm_cache)
     gateway = llm
     node_gate: NodeGate | None = None
+    declares: tuple[Declares, ...] = ()
     if gateway is None:
         if mode == "replay_strict":
             default: LLMGateway = UnavailableGateway("replay_strict makes no model calls", declared)
@@ -179,6 +186,7 @@ async def build_context(
         composite = CompositeGateway(default, {CODEX_PREFIX: codex, CLAUDE_PREFIX: claude_sdk})
         # Inside the cache, so a cached answer never waits for a node (D-43).
         node_gate = NodeGate(composite, loaded.node_slots() if loaded is not None else {})
+        declares = (default, claude_sdk) if isinstance(default, Declares) else (claude_sdk,)
         gateway = node_gate
     path = db_path or default_db_path({**os.environ, "PROTONEO_HOME": str(home)})
     store = await Store.open(path)
@@ -188,7 +196,7 @@ async def build_context(
         registered = {GenericPolicy.name: GenericPolicy(), **(policies or {})}
         ctx = _wire(
             home, store, gateway, loaded, registered, parse_fn,
-            _Extras(health, auth, codex, claude_sdk, http_transport, mode, node_gate),
+            _Extras(health, auth, codex, claude_sdk, http_transport, mode, node_gate, declares),
         )  # fmt: skip
         if node_gate is not None:
             node_gate.on_wait = gate_reporter(ctx.events)
@@ -284,6 +292,7 @@ class _Extras:
     transport: httpx.AsyncBaseTransport | None
     llm_cache: LLMCacheMode
     node_gate: NodeGate | None
+    declares: tuple[Declares, ...] = ()
 
 
 def _wire(
@@ -306,21 +315,22 @@ def _wire(
             raise ValidationFailed(f"the transcript {title!r} did not ingest: {row.error}")
         return await sources.spans(row.source_id)
 
+    lineups = ActiveLineup(lineup, gateways=extras.declares, node_gate=extras.node_gate)
     events, tokens = EventService(store), TokenHub()
     protocols, tools = default_registry(), default_tool_registry()
     runs = RunService(
         store, llm=llm, policies=policies, protocols=protocols, tools=tools, events=events,
-        tokens=tokens, spans_for=spans_for, lineup=lineup, ingest_text=ingest_transcript,
+        tokens=tokens, spans_for=spans_for, lineup=lineups, ingest_text=ingest_transcript,
     )  # fmt: skip
     return KernelContext(
-        home=home, store=store, sources=sources, runs=runs, llm=llm, lineup=lineup,
+        home=home, store=store, sources=sources, runs=runs, llm=llm, lineups=lineups,
         tools=tools, protocols=protocols, events=events, tokens=tokens,
         reports=ReportBuilder(store, llm, tools), policies=policies,
-        ensembles=EnsembleRunner(store, runs, lineup),
+        ensembles=EnsembleRunner(store, runs, lineups),
         interviews=InterviewProbe(store, llm, tools, policies, spans_for, events=events),
         gateway_health=extras.health, subscriptions=extras.auth,
         logins=LoginFlows(extras.auth), codex=extras.codex, claude_sdk=extras.claude_sdk,
         http_transport=extras.transport, node_gate=extras.node_gate,
         llm_cache=extras.llm_cache, notes=NoteBook(store, sources),
-        reader=Reader(store, sources, llm, lineup),
+        reader=Reader(store, sources, llm, lineups),
     )  # fmt: skip

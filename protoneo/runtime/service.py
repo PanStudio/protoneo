@@ -30,6 +30,7 @@ from protoneo.core.ids import new_id
 from protoneo.core.spec import ProtocolSpec, RunSpec, Span
 from protoneo.ledger.state import LedgerState
 from protoneo.ledger.types import LedgerEvent
+from protoneo.llm.active import ActiveLineup, as_active
 from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.lineup import Lineup
 from protoneo.participants.executor import TurnExecutor
@@ -98,7 +99,7 @@ class RunService:
         tokens: TokenHub,
         spans_for: SpansFor,
         executor_factory: Callable[[LLMGateway], TurnRunner] = TurnExecutor,
-        lineup: Lineup | None = None,
+        lineup: Lineup | ActiveLineup | None = None,
         ingest_text: IngestText | None = None,
     ) -> None:
         self.store = store
@@ -108,7 +109,7 @@ class RunService:
         self.tools = tools
         self.events = events
         self.tokens = tokens
-        self.lineup = lineup
+        self._lineups = as_active(lineup)
         self.memo = RunMemo(store)
         self._deps = LoopDeps(
             store=store, events=events, tokens=tokens, protocols=protocols, policies=policies,
@@ -118,6 +119,11 @@ class RunService:
         self.executor = InProcessExecutor(store, self._run, on_crash=self._crashed)
         self._timers: dict[str, asyncio.Task[None]] = {}
         self._humans = HumanTurns(self._deps, llm, ingest_text or _no_ingest, self._continue)
+
+    @property
+    def lineup(self) -> Lineup | None:
+        """The active lineup, read when a run is created."""
+        return self._lineups.current
 
     async def _run(self, run_id: str) -> None:
         loop = RunLoop(self._deps, run_id)

@@ -159,3 +159,23 @@ def test_order_conflicts_flags_interleaving_on_single_resident_node(lineup: Line
     assert "'alpha'" in warning and FAST in warning
     mixed = lineup.order_conflicts([("all", {FAST, DEEP, SIDE})])
     assert any("phase 'all' uses 2 models on node 'alpha'" in w for w in mixed)
+
+
+def test_switching_the_active_lineup_adds_and_never_drops_routes(tmp_path: Path) -> None:
+    from protoneo.llm.active import ActiveLineup
+    from protoneo.llm.node_gate import NodeGate
+
+    first = Lineup.load("fake", home=_write(tmp_path, _data()))
+    data = _data()
+    data["name"] = "other"
+    data["models"]["side"]["route"] = "beta/new-model"
+    second = Lineup.load("other", home=_write(tmp_path, data, "other"))
+    gateway = LiteLLMGateway("http://gw/v1", model_info=first.model_infos())
+    gate = NodeGate(gateway, first.node_slots())
+    active = ActiveLineup(first, gateways=[gateway], node_gate=gate)
+    active.use(second)
+    assert active.current is second
+    # A run still calling the first lineup's side route keeps its declared window.
+    assert gateway.capabilities(SIDE).max_context == 50000
+    assert gateway.capabilities("beta/new-model").max_context == 50000
+    assert gate.loads("beta") == [] and set(gate._slots) >= {SIDE, "beta/new-model"}

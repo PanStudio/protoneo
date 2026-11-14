@@ -248,6 +248,10 @@ class ClaudeSdkGateway:
         self._status: Expiring[AuthStatus] = Expiring(_STATUS_TTL_S, self._read_status)
         self._catalog: Expiring[list[dict[str, Any]]] = Expiring(_CATALOG_TTL_S, self._read_catalog)
 
+    def declare(self, model_info: Mapping[str, ModelInfo]) -> None:
+        """Add the declared context windows of another lineup's routes."""
+        self._declared.update(model_info)
+
     async def status(self, *, fresh: bool = False) -> AuthStatus:
         """The machine's login; ``fresh`` re-reads it instead of using the last answer."""
         return await self._status.get(fresh=fresh)

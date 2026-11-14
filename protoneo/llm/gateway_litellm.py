@@ -215,6 +215,7 @@ class LiteLLMGateway:
         self._api_key = api_key or "none"
         self._explicit: dict[str, ModelInfo] = dict(model_info or {})
         self._models: dict[str, ModelInfo] = dict(self._explicit)
+        self._discovered: dict[str, ModelInfo] = {}
         self.served: frozenset[str] = frozenset()
         """Routes the endpoint listed at the last ``discover``, without caller-supplied ones."""
         self._families = dict(family_overrides or {})
@@ -241,12 +242,24 @@ class LiteLLMGateway:
             self.api_base, self._api_key, family_overrides=self._families
         )
         self.served = frozenset(found)
-        for model_id, discovered in found.items():
-            explicit = self._explicit.get(model_id)
-            self._models[model_id] = (
-                gateway_discovery.overlay(discovered, explicit) if explicit else discovered
-            )
+        self._discovered = dict(found)
+        for model_id in found:
+            self._settle(model_id)
         return dict(self._models)
+
+    def declare(self, model_info: Mapping[str, ModelInfo]) -> None:
+        """Add or replace caller-supplied infos, as when another lineup becomes active.
+        Infos already declared stay, so a run still calling an older route keeps them."""
+        self._explicit.update(model_info)
+        for model_id in model_info:
+            self._settle(model_id)
+
+    def _settle(self, model_id: str) -> None:
+        discovered, explicit = self._discovered.get(model_id), self._explicit.get(model_id)
+        if discovered is not None and explicit is not None:
+            self._models[model_id] = gateway_discovery.overlay(discovered, explicit)
+        else:
+            self._models[model_id] = explicit or discovered  # type: ignore[assignment]
 
     def capabilities(self, model: str) -> ModelInfo:
         known = self._models.get(model)

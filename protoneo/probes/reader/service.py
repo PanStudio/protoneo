@@ -47,6 +47,7 @@ from protoneo.core.reading import (
     ReaderStatus,
 )
 from protoneo.core.spec import Span
+from protoneo.llm.active import ActiveLineup, as_active
 from protoneo.llm.errors import sanitize_error_message
 from protoneo.llm.gateway import LLMGateway
 from protoneo.llm.lineup import Lineup, ModelBinding
@@ -112,7 +113,7 @@ class Reader:
         store: Store,
         sources: SourceService,
         llm: LLMGateway,
-        lineup: Lineup | None,
+        lineup: Lineup | ActiveLineup | None,
         *,
         timeout_s: float = ANSWER_TIMEOUT_S,
         rule_files: Sequence[Path] = RULE_FILES,
@@ -120,7 +121,7 @@ class Reader:
         self._store = store
         self._sources = sources
         self._llm = llm
-        self._lineup = lineup
+        self._lineups = as_active(lineup)
         self._timeout = timeout_s
         self._rule_files = tuple(rule_files)
         self._busy: set[str] = set()
@@ -130,10 +131,11 @@ class Reader:
 
     def binding(self) -> ModelBinding:
         """The model the ``reader`` role runs on; 503 when the lineup binds none."""
-        if self._lineup is None:
+        lineup = self._lineups.current
+        if lineup is None:
             raise GatewayUnavailable("no lineup is loaded, so there is no reader model")
         try:
-            return self._lineup.resolve(READER_ROLE)
+            return lineup.resolve(READER_ROLE)
         except NotFound as exc:
             raise GatewayUnavailable(str(exc)) from exc
 

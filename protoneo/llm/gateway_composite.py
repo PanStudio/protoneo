@@ -48,6 +48,9 @@ class UnavailableGateway:
         self.reason = reason
         self._models = dict(models or {})
 
+    def declare(self, model_info: Mapping[str, ModelInfo]) -> None:
+        self._models.update(model_info)
+
     def capabilities(self, model: str) -> ModelInfo:
         known = self._models.get(model)
         if known is not None:

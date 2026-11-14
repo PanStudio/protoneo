@@ -16,6 +16,7 @@ from protoneo.core.ids import new_id
 from protoneo.core.spec import Criterion, RunSpec
 from protoneo.ensemble.spec import CriterionAggregate, EnsembleResult, EnsembleSpec, variants
 from protoneo.ensemble.stats import Metric, agreement, iqr, krippendorff_alpha, lower_median
+from protoneo.llm.active import ActiveLineup, as_active
 from protoneo.llm.lineup import Lineup
 from protoneo.runtime.service import RunService
 from protoneo.store import EnsembleRow, Store
@@ -27,8 +28,10 @@ LOW_AGREEMENT = 0.5
 
 
 class EnsembleRunner:
-    def __init__(self, store: Store, runs: RunService, lineup: Lineup | None) -> None:
-        self._store, self._runs, self._lineup = store, runs, lineup
+    def __init__(
+        self, store: Store, runs: RunService, lineup: Lineup | ActiveLineup | None
+    ) -> None:
+        self._store, self._runs, self._lineups = store, runs, as_active(lineup)
 
     async def create(self, spec: EnsembleSpec, *, app: str) -> EnsembleResult:
         """Store the ensemble and its k runs in status ``created``."""
@@ -99,11 +102,12 @@ class EnsembleRunner:
 
     def _settle(self, spec: RunSpec) -> RunSpec:
         """Give each participant whose model changed the request settings of its new model."""
-        if self._lineup is None:
+        lineup = self._lineups.current
+        if lineup is None:
             return spec
         people = []
         for p in spec.participants:
-            found = self._lineup.binding_for_route(p.model) if p.model else None
+            found = lineup.binding_for_route(p.model) if p.model else None
             if found is not None:
                 route, inference = found
                 p = p.model_copy(update={"model": route, "inference": inference})
