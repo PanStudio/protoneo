@@ -35,6 +35,8 @@ export interface StepView {
 export interface TurnView extends TurnRow {
   /** Seq of the turn_started event, used for ordering. */
   startedSeq: number | null
+  /** "gpu to load <model>" while the node gate holds the turn's call (D-43). */
+  waitingFor?: string | null
 }
 
 export interface ReportProgress {
@@ -188,6 +190,12 @@ function applyTurnEvent(state: FeedState, event: FeedEvent): void {
       turn.startedSeq ??= event.seq
       turn.attempts = Math.max(turn.attempts, 1)
       break
+    case 'turn_waiting':
+      // Only a live turn waits; a late event never reopens a finished one.
+      if (turn.status === 'running' || turn.status === 'pending') {
+        turn.waitingFor = event.data.waiting ? `${text(event.data.node)} to load ${text(event.data.model)}` : null
+      }
+      break
     case 'turn_retry':
       turn.status = 'running'
       turn.attempts = count(event.data.attempt, turn.attempts + 1)
@@ -213,6 +221,7 @@ function applyTurnEvent(state: FeedState, event: FeedEvent): void {
       turn.attempts = count(event.data.attempts, turn.attempts)
       turn.error = text(event.data.error) || null
       turn.violations = violations(event.data.violations)
+      turn.waitingFor = null
       delete state.tokens[turn.turnId]
     }
   }

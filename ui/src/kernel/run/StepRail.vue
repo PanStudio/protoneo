@@ -105,7 +105,8 @@ function stepFacts(step: TimelineStep): string {
                   <span class="who">{{ roster.short(t.participantId) }}</span>
                   <span class="kind">{{ turnVerb(t.kind) }}<template v-if="count > 1"> ×{{ count }}</template></span>
                 </span>
-                <span v-if="t.status === 'running'" class="sig live">speaking</span>
+                <span v-if="t.status === 'running' && t.waitingFor" class="sig" :title="`Waiting for ${t.waitingFor}`">waiting</span>
+                <span v-else-if="t.status === 'running'" class="sig live">speaking</span>
                 <span v-else-if="t.status === 'failed' || t.status === 'rejected'" class="sig fail">{{
                   t.violations.length ? `${t.violations.length} ${t.violations.length === 1 ? 'violation' : 'violations'}` : 'stopped'
                 }}</span>

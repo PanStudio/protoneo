@@ -37,6 +37,7 @@ from protoneo.llm.gateway_codex import CODEX_PREFIX, CodexGateway
 from protoneo.llm.gateway_composite import CompositeGateway, UnavailableGateway
 from protoneo.llm.gateway_litellm import LiteLLMGateway
 from protoneo.llm.lineup import Lineup
+from protoneo.llm.node_gate import NodeGate
 from protoneo.llm.vision import image_describer
 from protoneo.policy.base import Policy
 from protoneo.policy.generic import GenericPolicy
@@ -44,7 +45,7 @@ from protoneo.probes.interview import InterviewProbe
 from protoneo.probes.reader import Reader
 from protoneo.probes.report import ReportBuilder
 from protoneo.protocols.registry import ProtocolRegistry, default_registry
-from protoneo.runtime.events import EventService
+from protoneo.runtime.events import EventService, gate_reporter
 from protoneo.runtime.manifest import AppManifest, migrate_app, register_app
 from protoneo.runtime.service import RunService
 from protoneo.runtime.tokens import TokenHub
@@ -88,6 +89,8 @@ class KernelContext:
     logins: LoginFlows
     codex: CodexGateway
     claude_sdk: ClaudeSdkGateway
+    node_gate: NodeGate | None
+    """The per-node model gate inside ``llm`` (D-43); None when a gateway was injected."""
     http_transport: httpx.AsyncBaseTransport | None
     notes: NoteBook
     reader: Reader
@@ -167,14 +170,16 @@ async def build_context(
     claude_sdk = ClaudeSdkGateway(declared=declared)
     mode = parse_cache_mode(llm_cache or os.environ.get("PROTONEO_LLM_CACHE") or default_llm_cache)
     gateway = llm
+    node_gate: NodeGate | None = None
     if gateway is None:
         if mode == "replay_strict":
             default: LLMGateway = UnavailableGateway("replay_strict makes no model calls", declared)
         else:
             health, default = await _default_gateway(loaded, health, degraded_ok)
-        gateway = CompositeGateway(
-            default, {CODEX_PREFIX: codex, CLAUDE_PREFIX: claude_sdk}
-        )
+        composite = CompositeGateway(default, {CODEX_PREFIX: codex, CLAUDE_PREFIX: claude_sdk})
+        # Inside the cache, so a cached answer never waits for a node (D-43).
+        node_gate = NodeGate(composite, loaded.node_slots() if loaded is not None else {})
+        gateway = node_gate
     path = db_path or default_db_path({**os.environ, "PROTONEO_HOME": str(home)})
     store = await Store.open(path)
     try:
@@ -183,8 +188,10 @@ async def build_context(
         registered = {GenericPolicy.name: GenericPolicy(), **(policies or {})}
         ctx = _wire(
             home, store, gateway, loaded, registered, parse_fn,
-            _Extras(health, auth, codex, claude_sdk, http_transport, mode),
+            _Extras(health, auth, codex, claude_sdk, http_transport, mode, node_gate),
         )  # fmt: skip
+        if node_gate is not None:
+            node_gate.on_wait = gate_reporter(ctx.events)
         for manifest in sorted(manifests, key=lambda item: item.name):
             await migrate_app(ctx, manifest)
         for manifest in manifests:
@@ -276,6 +283,7 @@ class _Extras:
     claude_sdk: ClaudeSdkGateway
     transport: httpx.AsyncBaseTransport | None
     llm_cache: LLMCacheMode
+    node_gate: NodeGate | None
 
 
 def _wire(
@@ -312,7 +320,7 @@ def _wire(
         interviews=InterviewProbe(store, llm, tools, policies, spans_for, events=events),
         gateway_health=extras.health, subscriptions=extras.auth,
         logins=LoginFlows(extras.auth), codex=extras.codex, claude_sdk=extras.claude_sdk,
-        http_transport=extras.transport,
+        http_transport=extras.transport, node_gate=extras.node_gate,
         llm_cache=extras.llm_cache, notes=NoteBook(store, sources),
         reader=Reader(store, sources, llm, lineup),
     )  # fmt: skip

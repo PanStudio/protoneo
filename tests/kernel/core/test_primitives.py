@@ -121,4 +121,4 @@ def test_durable_event_names_match_constants() -> None:
         v for k, v in vars(events).items() if k.isupper() and isinstance(v, str)
     }
     assert constants == events.DURABLE_EVENT_TYPES
-    assert len(events.DURABLE_EVENT_TYPES) == 21
+    assert len(events.DURABLE_EVENT_TYPES) == 22

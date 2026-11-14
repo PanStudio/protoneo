@@ -15,10 +15,11 @@ from collections.abc import AsyncIterator, Callable, Iterable
 from contextlib import asynccontextmanager
 from typing import Any
 
-from protoneo.core.events import RUN_CANCELLED, RUN_COMPLETED, RUN_FAILED
+from protoneo.core.events import RUN_CANCELLED, RUN_COMPLETED, RUN_FAILED, TURN_WAITING
+from protoneo.llm.node_gate import GateWait
 from protoneo.store import EventRow, Store, Tx
 
-__all__ = ["TERMINAL_EVENTS", "EventListener", "EventService", "EventTx"]
+__all__ = ["TERMINAL_EVENTS", "EventListener", "EventService", "EventTx", "gate_reporter"]
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +41,31 @@ class EventTx:
         row = await self._service.emit(self.tx, run_id, type, data)
         self.emitted.append(row)
         return row
+
+
+def gate_reporter(events: EventService) -> Callable[[GateWait], None]:
+    """The node gate's callback: a ``turn_waiting`` event when a run's model call starts
+    and stops waiting for its node (D-43). Calls without a run, such as the reader's,
+    are not reported."""
+    pending: set[asyncio.Task[None]] = set()
+
+    async def emit(wait: GateWait) -> None:
+        data = {
+            "turn_id": wait.tags["turn_id"], "node": wait.node,
+            "model": wait.route.split("/", 1)[-1], "route": wait.route,
+            "waiting": wait.waited_s is None, "waited_s": wait.waited_s,
+        }  # fmt: skip
+        async with events.tx() as etx:
+            await etx.emit(wait.tags["run_id"], TURN_WAITING, data)
+
+    def report(wait: GateWait) -> None:
+        if "run_id" not in wait.tags or "turn_id" not in wait.tags:
+            return
+        task = asyncio.get_running_loop().create_task(emit(wait))
+        pending.add(task)
+        task.add_done_callback(pending.discard)
+
+    return report
 
 
 class EventService:

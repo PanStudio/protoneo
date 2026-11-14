@@ -11,6 +11,7 @@ export const DURABLE_EVENT_TYPES = [
   'step_started',
   'turn_started',
   'turn_retry',
+  'turn_waiting',
   'turn_accepted',
   'turn_failed',
   'ledger_appended',

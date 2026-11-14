@@ -96,6 +96,7 @@ watch(
     </div>
     <template v-else-if="prose" />
     <pre v-else-if="stream" ref="streamEl" class="stream" aria-busy="true">{{ stream }}</pre>
+    <p v-else-if="live && turn.waitingFor" class="pn-muted">Waiting for {{ turn.waitingFor }}.</p>
     <template v-else-if="live" />
     <div v-else-if="events.length" class="events">
       <EventItem v-for="event in events" :key="event.eventId" :event="event" :roster="roster" @citation="emit('citation', $event)" />

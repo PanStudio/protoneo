@@ -26,6 +26,18 @@ describe('normalizeFrame', () => {
 describe('timeline', () => {
   const ev = (seq: number, type: string, data: Record<string, unknown>): FeedEvent => ({ seq, type, data, createdAt: null })
 
+  it('shows a turn held by the node gate until it is admitted, and never reopens a finished turn', () => {
+    const feed = createFeed()
+    applyFrame(feed, ev(1, 'turn_started', { turn_id: 'tg', participant_id: 'p_a', kind: 'assess', step_index: 0 }))
+    applyFrame(feed, ev(2, 'turn_waiting', { turn_id: 'tg', node: 'gpu', model: 'gemma-4', waiting: true }))
+    expect(feed.turns.tg!.waitingFor).toBe('gpu to load gemma-4')
+    applyFrame(feed, ev(3, 'turn_waiting', { turn_id: 'tg', node: 'gpu', model: 'gemma-4', waiting: false }))
+    expect(feed.turns.tg!.waitingFor).toBeNull()
+    applyFrame(feed, ev(4, 'turn_accepted', { turn_id: 'tg', status: 'accepted' }))
+    applyFrame(feed, ev(5, 'turn_waiting', { turn_id: 'tg', node: 'gpu', model: 'gemma-4', waiting: true }))
+    expect(feed.turns.tg!.waitingFor).toBeNull()
+  })
+
   it('orders steps and keeps scheduled turn order, with REST fields merged in', () => {
     const feed = createFeed()
     applyFrame(feed, ev(1, 'step_started', { step_index: 0, protocol_path: 'sequence/0:independent', turn_ids: ['tb', 'ta'] }))

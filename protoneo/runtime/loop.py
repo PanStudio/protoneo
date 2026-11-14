@@ -37,6 +37,7 @@ from protoneo.core.spec import RunSpec, Span, Usage
 from protoneo.core.turns import TurnKind, TurnRequest
 from protoneo.ledger.reducer import reduce
 from protoneo.ledger.state import LedgerState
+from protoneo.llm.node_gate import PLAN_POSITION
 from protoneo.participants.executor import TurnContext
 from protoneo.participants.human import human_task
 from protoneo.participants.outcome import TurnOutcome
@@ -313,6 +314,8 @@ class RunLoop:
         done = [asyncio.Event() for _ in requests]
 
         async def one(index: int, req: TurnRequest) -> None:
+            # The node gate admits a step's waiting requests earliest planned first (D-43).
+            PLAN_POSITION.set((step_index, index))
             admitted = False
             try:
                 async with sem:

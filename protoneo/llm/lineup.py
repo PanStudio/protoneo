@@ -27,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.spec import InferenceParams
+from protoneo.llm.node_gate import NodeSlot
 from protoneo.llm.types import ModelCapability, ModelInfo, ModelTier
 from protoneo.store.paths import protoneo_home
 
@@ -311,6 +312,15 @@ class Lineup(BaseModel):
         if node not in self.nodes:
             raise NotFound(f"lineup {self.name!r} has no node {node!r}")
         return self.nodes[node].resident_models
+
+    def node_slots(self) -> dict[str, NodeSlot]:
+        """Per gateway route, its node and that node's resident model count (D-43).
+        Subscription routes are left out: their providers schedule them."""
+        return {
+            m.route: NodeSlot(m.node, self.node_residency(m.node))
+            for m in self.models.values()
+            if not _subscription(m.route)
+        }
 
     def _node_of(self) -> dict[str, str]:
         return {model.route: model.node for model in self.models.values()}

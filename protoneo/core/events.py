@@ -31,6 +31,7 @@ __all__ = [
     "TURN_FAILED",
     "TURN_RETRY",
     "TURN_STARTED",
+    "TURN_WAITING",
     "EventType",
 ]
 
@@ -40,6 +41,7 @@ EventType = Literal[
     "step_started",
     "turn_started",
     "turn_retry",
+    "turn_waiting",
     "turn_accepted",
     "turn_failed",
     "ledger_appended",
@@ -63,6 +65,8 @@ RUN_STARTED: Final = "run_started"
 STEP_STARTED: Final = "step_started"
 TURN_STARTED: Final = "turn_started"
 TURN_RETRY: Final = "turn_retry"
+TURN_WAITING: Final = "turn_waiting"
+"""A turn's model call is held by the node gate (D-43) until its node can load the model."""
 TURN_ACCEPTED: Final = "turn_accepted"
 TURN_FAILED: Final = "turn_failed"
 LEDGER_APPENDED: Final = "ledger_appended"

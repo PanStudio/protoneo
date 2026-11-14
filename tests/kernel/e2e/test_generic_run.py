@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
+import random
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from protoneo.api.v1.runner import run_spec
 from protoneo.cli import run_parser
 from protoneo.llm.cache import export_cassette
+from protoneo.llm.node_gate import NodeGate, NodeSlot
 from protoneo.llm.testing import Rule, ScriptedLLM
 from protoneo.llm.types import LLMRequest
 from protoneo.sources.parsers import parse
@@ -161,4 +165,53 @@ async def test_capture_exports_a_cassette_that_replays_strictly(
     assert await run_spec(replay_args, llm=offline_llm(), out=out, parse_fn=parse) == 0, (
         out.getvalue()
     )
+    assert (await _turn_outputs(replay_home))[1] == captured
+
+
+class _Jitter:
+    """ScriptedLLM with a random delay per call, so completion order differs from plan order."""
+
+    def __init__(self, inner: ScriptedLLM, seed: int) -> None:
+        self.inner, self.rng = inner, random.Random(seed)
+
+    def capabilities(self, model: str) -> Any:
+        return self.inner.capabilities(model)
+
+    async def generate(self, req: LLMRequest, *, on_token: Any = None) -> Any:
+        await asyncio.sleep(self.rng.uniform(0, 0.02))
+        return await self.inner.generate(req, on_token=on_token)
+
+
+async def test_gated_run_swaps_once_and_replays_exactly(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # D-43: two models on one single-resident node. The gate reorders calls, never results.
+    raw = yaml.safe_load(SPEC.read_text())
+    raw["source_files"] = [str((SPEC.parent / f).resolve()) for f in raw["source_files"]]
+    routes = {"p_methods": "node/a", "p_evidence": "node/b", "p_clarity": "node/a",
+              "p_synth": "node/b"}  # fmt: skip
+    for p in raw["participants"]:
+        p.pop("lineup_role")
+        p["model"] = routes[p["participant_id"]]
+    spec = tmp_path / "gated.yaml"
+    spec.write_text(yaml.safe_dump(raw))
+    monkeypatch.setenv("PROTONEO_LLM_CACHE", "capture")
+    slots = {r: NodeSlot("node", 1) for r in routes.values()}
+    gate = NodeGate(_Jitter(ScriptedLLM(default=respond), seed=3), slots)
+    out = io.StringIO()
+    assert await run_spec(run_parser().parse_args([str(spec)]), llm=gate, out=out,
+                          parse_fn=parse) == 0, out.getvalue()  # fmt: skip
+    assert gate.loads("node") == ["node/a", "node/b"] and gate.swaps("node") == 1
+    run_id, captured = await _turn_outputs(home)
+    store = await Store.open(home / "data" / "protoneo.db")
+    try:
+        cassette = tmp_path / "cassette.jsonl"
+        await export_cassette(store, cassette, run_id=run_id)
+    finally:
+        await store.close()
+
+    replay_home = tmp_path / "replay"
+    monkeypatch.setenv("PROTONEO_HOME", str(replay_home))
+    args = run_parser().parse_args([str(spec), "--replay", str(cassette)])
+    assert await run_spec(args, llm=offline_llm(), out=io.StringIO(), parse_fn=parse) == 0
     assert (await _turn_outputs(replay_home))[1] == captured
