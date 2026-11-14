@@ -171,13 +171,13 @@ For each finding copy review_excerpt exactly from the review (at most 200 charac
 empty only for missed_issue). When the paper settles the finding, give the span marker \
 (such as s:12) and copy source_quote exactly from that span (at most 200 characters); \
 otherwise leave both empty.
-A span the paper's note marks as a description of a figure or a decoded equation is a \
-machine's approximate reading, not the paper. Settle a finding of any type with the paper's \
-text, a caption or a table, never with a description alone, and never give a description \
-as its source_quote. Where a description disagrees with the text, a caption or a table, the \
-description is the likelier error: never report the disagreement, or a label or value seen \
-only in a description, as the paper's. A review that rests a point on a description alone \
-may be an overclaim.
+Each figure appears as its caption and a marker: the machine description of the picture \
+is withheld, because such descriptions misread bars, values and labels. You cannot see the \
+figures, so never state what one shows beyond its caption and the text, and never raise a \
+finding from a figure. A span the paper's note marks as a decoded equation is a machine's \
+reading too. Settle a finding of any type with the paper's text, a caption or a table. A \
+review that states a figure value neither the text nor the caption gives may be an \
+overclaim: unsupported and minor, never a factual_error.
 
 === PAPER ===
 {source}
@@ -282,6 +282,25 @@ def _schema(merit: Criterion | None) -> dict[str, Any]:
     return obj(props)
 
 
+# The kernel's marker for a vision model's reading of a figure (protoneo/sources/segment.py).
+_DESCRIBED = "[Figure description]"
+_WITHHELD = (
+    "[Figure: its machine description is withheld; the caption and the text say what it shows]"
+)
+
+
+def _paper(spans: list[Span]) -> list[Span]:
+    """The paper as the judge reads it, with each figure's machine description withheld.
+
+    The descriptions misread the picture often enough to mislead the judge: on a Kestrel paper one
+    put TCMalloc above Kestrel in a figure where Kestrel leads at every size, and the judge
+    raised that as a major finding in three runs."""
+    return [
+        s.model_copy(update={"text": _WITHHELD}) if s.text.startswith(_DESCRIBED) else s
+        for s in spans
+    ]
+
+
 def _prompt(
     record: RunRecord, report: Report, spans: list[Span], venue: str,
     form: ReviewForm | None = None,
@@ -296,7 +315,7 @@ def _prompt(
         verdict = _VERDICT.format(title=merit.title, levels=levels)
     task = _TASK.format(
         form=form_text(form) if form is not None else "", verdict=verdict,
-        max_findings=MAX_FINDINGS, source=render_source(spans),
+        max_findings=MAX_FINDINGS, source=render_source(_paper(spans)),
         review=review_text(report, record.spec.criteria),
     )  # fmt: skip
     return [
@@ -378,6 +397,7 @@ async def judge_report(
     self_judged, same_family = _overlap(ctx.lineup, binding, record)
     run_id = record.run.run_id
     turn_id = "t_" + hashlib.sha256(f"judge:{report.report_id}".encode()).hexdigest()[:16]
+    spans = _paper(spans)
     messages = _prompt(record, report, spans, venue, form)
     merit = _merit(record)
     request = LLMRequest(

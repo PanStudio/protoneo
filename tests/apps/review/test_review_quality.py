@@ -153,6 +153,11 @@ def test_both_writers_keep_number_scope_and_never_settle_a_dispute() -> None:
         assert '"but", "however" or "except"' in persona
         assert "Never name the record, the ledger or its checks" in persona
         assert "never say the authors answered or ignored one" in persona
+        assert "A ratio or speedup has two sides" in persona
+        assert "the source sentence decides" in persona
+    seat = ReviewPolicy().system_rules(SPEC.participants[0], SPEC)
+    assert "A ratio or speedup has two sides" in seat
+    assert "is not the system's gain over that competitor" in seat
     assert "never settle an open dispute" in reviewer.WRITER_PERSONA
     assert "Panelist B" in author.WRITER_PERSONA
 
@@ -196,19 +201,31 @@ def test_each_seat_is_told_its_points_come_from_its_own_remit() -> None:
     assert len({t.replace(f"panel's {r}.", "") for r, t in tasks.items()}) == 1
 
 
-def test_judge_and_seats_trust_the_text_over_a_figure_description_that_disagrees() -> None:
+def test_the_judge_never_sees_a_figure_description_and_seats_trust_the_text_over_one() -> None:
+    from apps.review.judge import _findings, _paper
+    from protoneo.sources.segment import FIGURE_DESCRIBED
+
+    texts = [
+        ("paragraph", "Kestrel beats TCMalloc by 2x."),
+        ("figure", f"{FIGURE_DESCRIBED} The bars show TCMalloc above Kestrel at every size."),
+        ("caption", "Figure 4: RAM operations throughput."),
+    ]
     spans = [
-        Span(source_id="s", span_id="s:1", seq=1, kind="paragraph", text="It scales to 1.8M."),
-        Span(source_id="s", span_id="s:2", seq=2, kind="figure",
-             text="[Figure description] The curve reaches about 1.7 million tasks."),
-    ]  # fmt: skip
+        Span(source_id="s", span_id=f"s:{i}", seq=i, kind=kind, text=text)
+        for i, (kind, text) in enumerate(texts, 1)
+    ]
     record = cast(Any, SimpleNamespace(spec=SimpleNamespace(criteria=[])))
-    [_, task] = _prompt(record, _report({}, "It scales to 1.8M tasks."), spans, "OSDI")
-    paper = task.content.split("=== PAPER ===", 1)[1]
-    rules = task.content.split("=== PAPER ===", 1)[0]
-    assert "[Figure description]" in paper and "a vision model's description" in paper
-    assert "Settle a finding of any type" in rules and "never with a description alone" in rules
-    assert "the description is the likelier error" in rules
+    [_, task] = _prompt(record, _report({}, "Kestrel beats TCMalloc by 2x."), spans, "HPDC")
+    rules, paper = task.content.split("=== PAPER ===", 1)
+    assert "TCMalloc above Kestrel" not in paper and "description is withheld" in paper
+    assert "Figure 4: RAM operations throughput." in paper
+    assert "never raise a finding from a figure" in rules
+    [finding] = _findings(
+        [{"type": "missed_issue", "severity": "major", "explanation": "TCMalloc leads.",
+          "span": "s:2", "source_quote": "The bars show TCMalloc above Kestrel"}],
+        "Kestrel beats TCMalloc by 2x.", _paper(spans),
+    )  # fmt: skip
+    assert finding.quote_status != "verified" and not finding.grounded
     seat = ReviewPolicy().system_rules(SPEC.participants[0], SPEC)
     assert "the description is the likelier error" in seat
     assert "never fault the paper for them" in seat
