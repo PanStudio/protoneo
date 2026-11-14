@@ -15,6 +15,7 @@ import { compareDecisions, decisionsCsv } from './cohort/comparison'
 import CompareGrid from './CompareGrid.vue'
 import { useReviewStore } from './store'
 import { useProgramsStore } from './programs/store'
+import { jobStage } from './queue/papers'
 import { saveFile } from './worksheet/saveFile'
 
 const review = useReviewStore()
@@ -40,7 +41,19 @@ const rows = computed(() => {
   if (key) list.sort((a, b) => compareDecisions(valueOf(a.jobId, key), valueOf(b.jobId, key)))
   return list
 })
-const pending = computed(() => review.jobs.filter((j) => j.programId === programId.value && !j.decisions.length).length)
+const undecided = computed(() => review.jobs.filter((j) => j.programId === programId.value && !j.decisions.length))
+const pending = computed(() => undecided.value.length)
+// A stopped review is not with the panel, so it is counted apart.
+const undecidedSay = computed(() => {
+  const stopped = undecided.value.filter((j) => jobStage(j) === 'failed').length
+  const going = pending.value - stopped
+  const reviews = (n: number) => `${n} ${n === 1 ? 'review' : 'reviews'} under this program`
+  const with_ = `${going === 1 ? 'is' : 'are'} still with the panel or waiting on you`
+  const halted = `stopped before ${stopped === 1 ? 'its' : 'their'} panel wrote decisions`
+  if (!stopped) return `${reviews(going)} ${with_}. Each gets a row here once its panel writes decisions.`
+  if (!going) return `${reviews(stopped)} ${halted}. Start ${stopped === 1 ? 'it' : 'one'} again from its paper to give it a row here.`
+  return `${reviews(going)} ${with_}, and ${stopped} ${halted}. Each gets a row here once its panel writes them.`
+})
 
 function csv(): void {
   saveFile(`${programId.value}-decisions.csv`, new Blob([decisionsCsv(rows.value, criteria.value)], { type: 'text/csv;charset=utf-8' }))
@@ -51,7 +64,7 @@ async function load(): Promise<void> {
   try {
     await Promise.all([review.loadJobs(), programs.list()])
     if (review.error) error.value = review.error.detail ?? review.error.message
-    if (!programId.value) programId.value = review.jobs.find((j) => j.decisions.length)?.programId ?? programs.all[0]?.program_id ?? ''
+    if (!programId.value) programId.value = (review.jobs.find((j) => j.decisions.length) ?? review.jobs[0])?.programId ?? programs.all[0]?.program_id ?? ''
   } catch (cause) {
     error.value = cause instanceof ApiError ? cause.detail ?? cause.message : String(cause)
   } finally {
@@ -94,8 +107,7 @@ onMounted(load)
         <template #actions><PButton variant="primary" icon="plus" :to="{ name: 'review-new', query: { program: programId } }">Add papers</PButton></template>
       </PEmpty>
       <PEmpty v-else-if="!rows.length" title="No decisions yet" icon="document">
-        {{ pending }} {{ pending === 1 ? 'review under this program is' : 'reviews under this program are' }} still with the panel or waiting on you. Each gets a row
-        here once its panel writes decisions.
+        {{ undecidedSay }}
         <template #actions><PButton :to="{ name: 'review-queue', query: { program: programId } }">Open papers</PButton></template>
       </PEmpty>
       <section v-else class="sheet" aria-labelledby="compare-h">

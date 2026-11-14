@@ -20,7 +20,7 @@ export interface PaperDetails {
   worksheet: Worksheet | null
 }
 
-function jobStage(job: Job): Stage {
+export function jobStage(job: Job): Stage {
   if (['failed', 'cancelled'].includes(job.runStatus) || job.reportError || job.report?.status === 'failed') return 'failed'
   if (job.runStatus === 'awaiting_human') return 'agenda'
   if (['created', 'queued'].includes(job.runStatus)) return 'queued'
