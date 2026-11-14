@@ -8,6 +8,7 @@ import { kernelServicesKey } from '../../kernel/services'
 import AdrReport from './AdrReport.vue'
 import { checkOptions, draftFromRun } from './api'
 import { decisionsWaiting } from './lanes'
+import { useDecisionStore } from './store'
 
 describe('checkOptions', () => {
   it('blocks a launch the server would refuse', () => {
@@ -87,5 +88,28 @@ describe('AdrReport', () => {
     radio('B').click()
     await settle()
     expect(put).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('useDecisionStore', () => {
+  it('reads the runs and your choices in one request that callers at once share', async () => {
+    const get = vi.fn(async (path: string) => {
+      if (path !== '/api/v1/apps/decision/overview') throw new Error(`unexpected read ${path}`)
+      return {
+        runs: [{ run_id: 'r1', app: 'decision', title: 'ADR r1', status: 'completed', created_at: '2026-01-01T00:00:00Z' }],
+        choices: [{ run_id: 'r1', option_id: 'B', chosen_at: '2026-01-02T00:00:00Z' }],
+      }
+    })
+    const app = createApp({ render: () => null })
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: [] })
+    app.use(createPinia())
+    const store = app.runWithContext(() => useDecisionStore())
+
+    await Promise.all([store.refresh(), store.refresh()])
+
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(store.runs.map((r) => r.title)).toEqual(['ADR r1'])
+    expect(store.choiceOf('r1')?.option).toBe('B')
+    expect(store.runsStatus).toBe('ready')
   })
 })

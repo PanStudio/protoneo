@@ -16,8 +16,9 @@ import { byUrgency, decisionAsk, decisionChosen, decisionLane, type DecisionLane
 import { useDecisionStore } from './store'
 
 const store = useDecisionStore()
+// The runs and choices are all this panel shows; the shell's waiting lane reads them too.
 onMounted(() => {
-  if (store.status === 'idle') void store.load()
+  if (store.status === 'idle' && store.runsStatus === 'idle') void store.refresh().catch(() => undefined)
 })
 
 const HOLDERS: { id: DecisionLane; label: string; tone: HolderTone }[] = [
@@ -51,7 +52,7 @@ const count = computed(() => store.runs.length)
     <PEmpty v-if="store.error && !store.runs.length" title="The decisions did not load" tone="bad" :retry="() => store.load()" retry-label="Load them again">
       {{ store.error.message }}
     </PEmpty>
-    <PSkeleton v-else-if="store.status !== 'ready' && !store.runs.length" :lines="3" />
+    <PSkeleton v-else-if="store.status !== 'ready' && store.runsStatus !== 'ready' && !store.runs.length" :lines="3" />
     <PEmpty v-else-if="!store.runs.length" title="No decisions yet." icon="scale">
       Put a decision record to a panel: it argues the options and proposes one. The choice stays yours.
     </PEmpty>

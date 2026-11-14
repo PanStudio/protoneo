@@ -2642,6 +2642,128 @@
         "title": "DecisionBrief",
         "type": "object"
       },
+      "DecisionRun": {
+        "description": "A decision run as ``GET /api/v1/runs`` lists it.",
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "ensemble_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ensemble Id"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "parent_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Run Id"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "spec_hash": {
+            "title": "Spec Hash",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "title": "Usage",
+            "type": "object"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "workspace_id",
+          "app",
+          "title",
+          "spec_hash",
+          "status",
+          "stop_reason",
+          "error",
+          "parent_run_id",
+          "ensemble_id",
+          "usage",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "DecisionRun",
+        "type": "object"
+      },
       "DefinitionAid": {
         "additionalProperties": false,
         "properties": {
@@ -5567,6 +5689,31 @@
           "option_id"
         ],
         "title": "Option",
+        "type": "object"
+      },
+      "Overview": {
+        "description": "This app's newest runs and every option you chose, in one read.",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs",
+          "choices"
+        ],
+        "title": "Overview",
         "type": "object"
       },
       "Page_AppInfo_": {
@@ -11679,6 +11826,52 @@
           }
         },
         "summary": "Choices",
+        "tags": [
+          "Decision"
+        ]
+      }
+    },
+    "/api/v1/apps/decision/overview": {
+      "get": {
+        "description": "The newest ``limit`` decision runs (``GET /runs?app=decision``'s first page)\nand ``/choices``: what the shell's waiting lane and Home's panel show.",
+        "operationId": "overview_api_v1_apps_decision_overview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Overview",
         "tags": [
           "Decision"
         ]

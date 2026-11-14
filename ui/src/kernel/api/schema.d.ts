@@ -61,6 +61,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/decision/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The newest ``limit`` decision runs (``GET /runs?app=decision``'s first page)
+         *     and ``/choices``: what the shell's waiting lane and Home's panel show.
+         */
+        get: operations["overview_api_v1_apps_decision_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/decision/programs": {
         parameters: {
             query?: never;
@@ -3219,6 +3240,42 @@ export interface components {
             /** Value */
             value: boolean | number | string | null;
         };
+        /**
+         * DecisionRun
+         * @description A decision run as ``GET /api/v1/runs`` lists it.
+         */
+        DecisionRun: {
+            /** App */
+            app: string;
+            /** Created At */
+            created_at: string;
+            /** Ensemble Id */
+            ensemble_id: string | null;
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Parent Run Id */
+            parent_run_id: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Spec Hash */
+            spec_hash: string;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string;
+            /** Stop Reason */
+            stop_reason: string | null;
+            /** Title */
+            title: string;
+            /** Usage */
+            usage: {
+                [key: string]: unknown;
+            };
+            /** Workspace Id */
+            workspace_id: string;
+        };
         /** DefinitionAid */
         DefinitionAid: {
             citation: components["schemas"]["AidCitation"];
@@ -4411,6 +4468,16 @@ export interface components {
             label: string;
             /** Option Id */
             option_id: string;
+        };
+        /**
+         * Overview
+         * @description This app's newest runs and every option you chose, in one read.
+         */
+        Overview: {
+            /** Choices */
+            choices: components["schemas"]["Choice"][];
+            /** Runs */
+            runs: components["schemas"]["DecisionRun"][];
         };
         /** Page[AppInfo] */
         Page_AppInfo_: {
@@ -6771,6 +6838,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Choice"][];
+                };
+            };
+        };
+    };
+    overview_api_v1_apps_decision_overview_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
