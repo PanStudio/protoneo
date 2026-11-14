@@ -4166,6 +4166,22 @@
             "title": "Job Id",
             "type": "string"
           },
+          "lineup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lineup"
+          },
+          "lineup_pinned": {
+            "default": true,
+            "title": "Lineup Pinned",
+            "type": "boolean"
+          },
           "program_id": {
             "title": "Program Id",
             "type": "string"

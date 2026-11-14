@@ -3981,6 +3981,13 @@ export interface components {
             has_form: boolean;
             /** Job Id */
             job_id: string;
+            /** Lineup */
+            lineup?: string | null;
+            /**
+             * Lineup Pinned
+             * @default true
+             */
+            lineup_pinned: boolean;
             /** Program Id */
             program_id: string;
             /**

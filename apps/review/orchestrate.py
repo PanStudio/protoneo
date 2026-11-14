@@ -26,6 +26,7 @@ from apps.review.casting import cast_from_lineup, participant_id_for
 from apps.review.chair import GateId, chair_participant, with_gates
 from apps.review.intake.submissions import compute_compliance
 from apps.review.judge import judge_enabled, judge_report
+from apps.review.pinned import SNAPSHOT_KEY, run_lineup, snapshot
 from apps.review.programs import Program
 from apps.review.programs.cache import program_cache
 from apps.review.programs.store import ProgramStore
@@ -110,6 +111,7 @@ async def build_spec(
     full_meta = {
         "role": "author", **(meta or {}), "program_id": program.program_id,
         "program": program.model_dump(mode="json"), "chair": chair,
+        SNAPSHOT_KEY: snapshot(ctx.lineup),
     }  # fmt: skip
     full_meta["provenance_notes"] = provenance_notes(program, full_meta)
     participants = cast_from_lineup(program, ctx.lineup)
@@ -233,10 +235,10 @@ async def finish_run(
         for template_id in templates:
             if template_id in TEMPLATES:
                 reports[template_id] = await write_report(ctx, record, out, program, template_id)
-        if JUDGED in reports and judge_enabled(ctx.lineup):
+        if JUDGED in reports and judge_enabled(run_lineup(ctx, record.spec)):
             await _judge(ctx, record, out, program)
         record = await ctx.runs.record(run_id)
-    summary = summarize(record, ctx.lineup)
+    summary = summarize(record, run_lineup(ctx, record.spec))
     (out / "summary.json").write_text(_dump(summary.model_dump(mode="json")), encoding="utf-8")
     return ReviewResult(
         run_id=run_id, status=record.run.status, out_dir=out, metrics_path=metrics_path,
@@ -248,9 +250,10 @@ async def write_report(
     ctx: KernelContext, record: RunRecord, out: Path, program: Program, template_id: str
 ) -> tuple[Path, str]:
     """Build a new revision of one report and write its Markdown as ``<template_id>.md``."""
-    if ctx.lineup is None:
+    lineup = run_lineup(ctx, record.spec)
+    if lineup is None:
         raise ValidationFailed(f"the {template_id} needs a lineup for its writer")
-    template = template_for(template_id, program, ctx.lineup)
+    template = template_for(template_id, program, lineup)
     spans = [s for sid in record.spec.sources for s in await ctx.sources.spans(sid)]
 
     def publish(row: EventRow) -> None:

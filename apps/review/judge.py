@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ValidationError
 
+from apps.review.pinned import run_lineup
 from apps.review.policy.contracts import capped
 from apps.review.reports.author_report import WRITER_ROLE
 from apps.review.reports.reviewer_report import strengths_only
@@ -391,10 +392,11 @@ async def judge_report(
     """Audit ``report`` with the lineup's judge and record the turn, against the questions
     of the venue's ``form`` when it has one. A judge that fails is recorded as a failed
     judgment; it never fails the report."""
-    if ctx.lineup is None:
+    lineup = run_lineup(ctx, record.spec)
+    if lineup is None:
         raise ValidationFailed("the judge needs a lineup")
-    binding = ctx.lineup.resolve(JUDGE_ROLE)
-    self_judged, same_family = _overlap(ctx.lineup, binding, record)
+    binding = lineup.resolve(JUDGE_ROLE)
+    self_judged, same_family = _overlap(lineup, binding, record)
     run_id = record.run.run_id
     turn_id = "t_" + hashlib.sha256(f"judge:{report.report_id}".encode()).hexdigest()[:16]
     spans = _paper(spans)

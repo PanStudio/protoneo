@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable
 
 from apps.review.export.offline_forms import plain_text
 from apps.review.orchestrate import program_for_run
+from apps.review.pinned import run_lineup
 from apps.review.reports import template_for
 from apps.review.reports.reviewer_report import REVIEWER_REPORT
 from apps.review.worksheet.model import CitationView, Suggestion
@@ -99,11 +100,12 @@ class SectionReviser:
         self, run_id: str, section_id: str, note: str, current: str, requested_at: str
     ) -> Suggestion:
         ctx = self._ctx
-        if ctx.lineup is None:
-            raise Conflict("a send-back needs a lineup for the report writer")
         record = await ctx.runs.record(run_id)
+        lineup = run_lineup(ctx, record.spec)
+        if lineup is None:
+            raise Conflict("a send-back needs a lineup for the report writer")
         program = await program_for_run(ctx, record.spec)
-        template = _one_section(template_for(REVIEWER_REPORT, program, ctx.lineup), section_id,
+        template = _one_section(template_for(REVIEWER_REPORT, program, lineup), section_id,
                                 note, current)  # fmt: skip
         spans = [s for sid in record.spec.sources for s in await ctx.sources.spans(sid)]
 

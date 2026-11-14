@@ -79,12 +79,12 @@ async def test_the_judge_audits_the_reviewer_report_and_checks_its_findings(
         latest = await ctx.reports.latest(first.run_id, "reviewer_report")
         program = await program_for_run(ctx, record.spec)
         state = _report_state(
-            ctx, program, "reviewer_report", latest, role_report=False, building=False,
+            ctx, program, record.spec, "reviewer_report", latest, role_report=False, building=False,
             judgment=judged,
         )  # fmt: skip
         stale = judged.model_copy(update={"report_id": "rep_older"})
         old = _report_state(
-            ctx, program, "reviewer_report", latest, role_report=False, building=False,
+            ctx, program, record.spec, "reviewer_report", latest, role_report=False, building=False,
             judgment=stale,
         )  # fmt: skip
     finally:

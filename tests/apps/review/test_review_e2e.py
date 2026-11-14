@@ -14,12 +14,15 @@ from typing import Any
 
 import pytest
 
-from apps.review.orchestrate import review_file
+from apps.review.orchestrate import output_dir, program_for_run, review_file, write_report
+from apps.review.pinned import SNAPSHOT_KEY, pinned, run_lineup
 from apps.review.policy import ReviewPolicy
+from protoneo.llm.lineup import Lineup
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.llm.types import LLMRequest
 from protoneo.runtime.context import open_kernel
 from protoneo.sources.parsers import parse
+from tests.apps.review.conftest import LINEUP_YAML
 
 FIXTURE = Path(__file__).parents[2] / "fixtures" / "sources" / "synthetic_systems_paper.md"
 
@@ -71,3 +74,37 @@ async def test_review_pipeline_end_to_end(
     assert summary.unresolved_cruxes == ["The panel disagrees on overall_merit."]
     assert summary.model_loads["dyn"] == ["dyn/fast-model", "dyn/big-model"]
     assert llm.count(kind="write") == 1  # one turn writes every section
+
+
+@pytest.mark.asyncio
+async def test_a_job_keeps_the_lineup_it_launched_with(
+    lineup_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    review_responder: Callable[[LLMRequest], dict[str, Any]],
+) -> None:
+    # D-43: Settings switches the active lineup; a job's writer still comes from its own.
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    other = LINEUP_YAML.replace("name: synthetic", "name: other").replace(
+        "report_writer: big", "report_writer: mid"
+    )
+    (lineup_home / "lineups" / "other.yaml").write_text(other, encoding="utf-8")
+    llm = ScriptedLLM(default=review_responder)
+    ctx = await open_kernel(
+        policies={"review": ReviewPolicy()}, lineup="synthetic", home=lineup_home,
+        db_path=lineup_home / "data" / "protoneo.db", llm=llm, parse_fn=parse,
+    )  # fmt: skip
+    try:
+        result = await review_file(ctx, FIXTURE, program_id="adaptive_venue", seed=3)
+        ctx.lineups.use(Lineup.load("other", home=lineup_home))
+        record = await ctx.runs.record(result.run_id)
+        program = await program_for_run(ctx, record.spec)
+        await write_report(ctx, record, output_dir(ctx, result.run_id), program, "author_report")
+        writes = [r.model for r in llm.calls if r.tags.get("kind") == "write"]
+        assert writes == ["dyn/big-model", "dyn/big-model"]
+        assert pinned(record.spec) and run_lineup(ctx, record.spec).name == "synthetic"  # type: ignore[union-attr]
+        # A run from before snapshots resolves from the active lineup, and says so.
+        meta = {k: v for k, v in record.spec.meta.items() if k != SNAPSHOT_KEY}
+        old = record.spec.model_copy(update={"meta": meta})
+        assert not pinned(old) and run_lineup(ctx, old) is ctx.lineup
+    finally:
+        await ctx.close()

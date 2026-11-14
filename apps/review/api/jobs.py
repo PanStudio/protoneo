@@ -34,11 +34,12 @@ from apps.review.jobs import (
 )
 from apps.review.judge import Judgment, judgments
 from apps.review.orchestrate import RunPrograms, program_for_run, role_reports
+from apps.review.pinned import pinned, run_lineup
 from apps.review.programs import JobRole, Program, ReviewJob
 from apps.review.report_worker import ReportWorker
 from apps.review.reports import TEMPLATES, template_for
 from apps.review.worksheet.store import WorksheetStore
-from protoneo.sdk import Conflict, KernelContext, NotFound, Report, ReportSection, RunSpec
+from protoneo.sdk import Conflict, KernelContext, Lineup, NotFound, Report, ReportSection, RunSpec
 
 __all__ = [
     "BuildRequest",
@@ -128,6 +129,11 @@ class JobView(BaseModel):
     program_name: str = ""
     has_form: bool = False
     """The run's program has a venue review form, so the job's answers can fill it."""
+    lineup: str | None = None
+    """The lineup the job's writer, judge and report templates resolve from."""
+    lineup_pinned: bool = True
+    """False for a job launched before jobs kept their lineup: it resolves from the
+    active lineup, which may not be the one its panel ran on."""
 
 
 def _decisions(structured: dict[str, Any], order: list[str]) -> list[DecisionBrief]:
@@ -163,29 +169,32 @@ class _Titles:
 
     def __init__(self, ctx: KernelContext) -> None:
         self._ctx = ctx
-        self._seen: dict[tuple[int, str], tuple[Program, list[tuple[str, str]]]] = {}
+        self._seen: dict[tuple[int, str, int], tuple[Program, Lineup, list[tuple[str, str]]]] = {}
 
-    def planned(self, program: Program, template_id: str) -> list[tuple[str, str]]:
-        if self._ctx.lineup is None:
+    def planned(self, program: Program, template_id: str, spec: RunSpec) -> list[tuple[str, str]]:
+        """Under the lineup the run launched with (``apps.review.pinned``)."""
+        lineup = run_lineup(self._ctx, spec)
+        if lineup is None:
             return []
-        seen = self._seen.get((id(program), template_id))
-        if seen is None or seen[0] is not program:
-            sections = template_for(template_id, program, self._ctx.lineup).sections
-            seen = (program, [(s.section_id, s.title) for s in sections])
-            self._seen[(id(program), template_id)] = seen
-        return seen[1]
+        key = (id(program), template_id, id(lineup))
+        seen = self._seen.get(key)
+        if seen is None or seen[0] is not program or seen[1] is not lineup:
+            sections = template_for(template_id, program, lineup).sections
+            seen = (program, lineup, [(s.section_id, s.title) for s in sections])
+            self._seen[key] = seen
+        return seen[2]
 
 
 def _report_state(
-    ctx: KernelContext, program: Program, template_id: str, latest: Report | None,
+    ctx: KernelContext, program: Program, spec: RunSpec, template_id: str, latest: Report | None,
     *, role_report: bool, building: bool, judgment: Judgment | None = None,
     titled: _Titles | None = None,
 ) -> ReportState:  # fmt: skip
     """``latest`` as a ReportState. Sections a build has not reached are pending, and the
     next one is ``writing`` while a build runs. A build that has not committed its first
     section yet shows every section pending, not the previous revision's."""
-    if ctx.lineup is not None:
-        titles = (titled or _Titles(ctx)).planned(program, template_id)
+    if run_lineup(ctx, spec) is not None:
+        titles = (titled or _Titles(ctx)).planned(program, template_id, spec)
     else:
         titles = [(s.section_id, s.title) for s in (latest.sections if latest else [])]
     current = latest is not None and (not building or latest.status == "building")
@@ -235,6 +244,7 @@ def _build_job_view(
         _report_state(
             ctx,
             program,
+            spec,
             t,
             latest.get(t),
             role_report=t == role_template,
@@ -263,10 +273,16 @@ def _build_job_view(
         ensemble_id=run.ensemble_id, report_template=role_template, report=_ref(mine),
         report_error=error, reports=states, review_done=review_done,
         program_name=program.name, has_form=program.review_form is not None,
+        lineup=_lineup_name(ctx, spec), lineup_pinned=pinned(spec),
         decisions=[] if shown is None else _decisions(
             shown.structured, [str(c.get("criterion_id")) for c in run.spec.get("criteria", [])]
         ),
     )  # fmt: skip
+
+
+def _lineup_name(ctx: KernelContext, spec: RunSpec) -> str | None:
+    lineup = run_lineup(ctx, spec)
+    return lineup.name if lineup is not None else None
 
 
 async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> JobView:
@@ -302,6 +318,7 @@ def _report_from_completed_row(row: Any, titles: list[tuple[str, str]]) -> Repor
 def _resolve_latest_reports(
     run_id: str,
     program: Program,
+    spec: RunSpec,
     reps_by_key: dict[tuple[str, str], Report],
     rep_rows: dict[tuple[str, str], Any],
     titled: _Titles,
@@ -312,7 +329,7 @@ def _resolve_latest_reports(
         if (run_id, t) in reps_by_key:
             latest[t] = reps_by_key[(run_id, t)]
         elif (row := rep_rows.get((run_id, t))) is not None:
-            latest[t] = _report_from_completed_row(row, titled.planned(program, t))
+            latest[t] = _report_from_completed_row(row, titled.planned(program, t, spec))
         else:
             latest[t] = None
     return latest
@@ -357,7 +374,7 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
             raise NotFound(f"run {job.run_id} of job {job.job_id} not found")
         spec = ctx.runs.spec(run)
         program = await programs.of(spec)
-        latest = _resolve_latest_reports(job.run_id, program, reps_by_key, rep_rows, titled)
+        latest = _resolve_latest_reports(job.run_id, program, spec, reps_by_key, rep_rows, titled)
         expected = bool(role_reports(program, spec)) if run.status == "completed" else False
         out.append(_build_job_view(
             ctx, worker, job, title, source_ids, run, spec, program, latest, expected,

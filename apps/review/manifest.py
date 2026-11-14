@@ -22,6 +22,7 @@ from apps.review.analysis.worker import STATE_KEY as ANALYSIS_KEY
 from apps.review.api import review_router
 from apps.review.batch_runner import BatchRunner
 from apps.review.export import export_markdown, export_pdf
+from apps.review.pinned import run_lineup
 from apps.review.policy import ReviewPolicy
 from apps.review.programs import validate_program
 from apps.review.queue.scheduler import STATE_KEY as QUEUE_KEY
@@ -66,10 +67,11 @@ class _AuthorReportExport:
 def report_templates(ctx: KernelContext, spec: RunSpec) -> list[ReportTemplate]:
     """Every report the program the run was launched with lists."""
     snapshot = spec.meta.get("program")
-    if ctx.lineup is None or not isinstance(snapshot, dict):
+    lineup = run_lineup(ctx, spec)
+    if lineup is None or not isinstance(snapshot, dict):
         return []
     program = validate_program(snapshot, origin=f"program snapshot of {spec.title!r}")
-    return [template_for(t, program, ctx.lineup) for t in program.reports if t in TEMPLATES]
+    return [template_for(t, program, lineup) for t in program.reports if t in TEMPLATES]
 
 
 def _markdown(ctx: KernelContext) -> Exporter:

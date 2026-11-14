@@ -25,6 +25,7 @@ from apps.review.batch_runner import sync_items
 from apps.review.intake.submissions import SubmissionStore
 from apps.review.jobs import JobStore
 from apps.review.orchestrate import program_for_run
+from apps.review.pinned import run_lineup
 from apps.review.programs.store import ProgramStore
 from apps.review.summary import ReviewSummary, summarize
 from protoneo.sdk import Criterion, KernelContext, ValidationFailed
@@ -82,7 +83,7 @@ async def build_cohort(ctx: KernelContext, batch_id: str, *, rank_by: str | None
         if item.run_id is not None and item.status == "completed":
             record = await ctx.runs.record(item.run_id)
             criteria = list((await program_for_run(ctx, record.spec)).criteria)
-            row = _row(row, summarize(record, ctx.lineup), record.spec.criteria)
+            row = _row(row, summarize(record, run_lineup(ctx, record.spec)), record.spec.criteria)
         rows.append(row)
     ordered = [c for c in criteria if c.scale.ordered]
     key = rank_by or (ordered[0].criterion_id if ordered else None)
