@@ -22,8 +22,7 @@ function setup(stored: boolean) {
   const api = {
     get: vi.fn(async (path: string) => {
       if (path === '/api/v1/reader') return { role: 'reader', available: true }
-      if (path.endsWith('/conversations')) return { items: stored ? [conversation] : [], next_cursor: null }
-      return { ...conversation, exchanges: [exchange] }
+      return stored ? { ...conversation, exchanges: [exchange] } : null
     }),
     post: vi.fn(async () => conversation),
     streamPost,
@@ -56,12 +55,12 @@ describe('useBriefProblem', () => {
   })
 
   it('is read as the paper surface mounts, with the room\'s reads, not once the brief\'s code is in', () => {
-    const get = vi.fn(async (path: string) => (path === '/api/v1/reader' ? { role: 'reader', available: true } : { items: [], next_cursor: null }))
+    const get = vi.fn(async (path: string) => (path === '/api/v1/reader' ? { role: 'reader', available: true } : null))
     const app = createApp(PaperSurface, { sourceId: 'src', layers: [], marks: [], inputs: { ledger: [], cruxes: [] }, analysis: null, analysisError: null, who: null })
     app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: [] })
     app.use(createPinia()).mount(document.createElement('div'))
 
-    expect(get.mock.calls.map(([path]) => path)).toEqual(['/api/v1/sources/{id}/conversations', '/api/v1/reader'])
+    expect(get.mock.calls.map(([path]) => path)).toEqual(['/api/v1/sources/{id}/conversations/latest', '/api/v1/reader'])
     app.unmount()
   })
 })

@@ -181,6 +181,17 @@ def reading_router(ctx: KernelContext) -> APIRouter:
         """422 when ``run_id`` names no run, or a run that did not read this source."""
         return await ctx.reader.create(source_id, body.run_id, body.title)
 
+    @router.get("/sources/{id}/conversations/latest")
+    async def latest_conversation(
+        source_id: SourceId,
+        title: str = Query(min_length=1),
+        run_id: str | None = None,
+    ) -> ConversationDetail | None:
+        """The most recently active conversation on the source with exactly this title,
+        bound to ``run_id`` (to no run when it is not given), with its exchanges; null
+        when there is none. A conversation kept on a topic is found again in one read."""
+        return await ctx.reader.latest(source_id, title, run_id)
+
     @router.get("/conversations/{conversation_id}")
     async def get_conversation(conversation_id: ConversationId) -> ConversationDetail:
         return await ctx.reader.detail(conversation_id)
