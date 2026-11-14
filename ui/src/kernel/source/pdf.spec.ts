@@ -63,3 +63,41 @@ describe('warmPdf', () => {
     expect(pdf.tasks.map((t) => t.args.url ?? 'bytes')).toEqual(['bytes', URL_A])
   })
 })
+
+describe('expectPdf', () => {
+  it('boots a worker before any row comes back, and the warmed paper adopts it', async () => {
+    const { expectPdf, warmPdf, openPdf } = await import('./pdf')
+    expectPdf()
+    await vi.waitFor(() => expect(pdf.workers).toHaveLength(1))
+    expectPdf()
+    warmPdf(URL_A)
+    await openPdf(URL_A)
+
+    expect(pdf.workers).toHaveLength(1)
+    expect(pdf.tasks[0]!.args.worker).toBe(pdf.workers[0])
+    await pdf.tasks[0]!.destroy()
+    expect(pdf.workers[0]!.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('hands the spare to a pane opening a paper nobody warmed', async () => {
+    const { expectPdf, openPdf } = await import('./pdf')
+    expectPdf()
+    await vi.waitFor(() => expect(pdf.workers).toHaveLength(1))
+    await openPdf(URL_A)
+
+    expect(pdf.tasks[0]!.args).toMatchObject({ url: URL_A, worker: pdf.workers[0] })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('lets a spare no paper takes go', async () => {
+    vi.useFakeTimers()
+    const { expectPdf, openPdf, KEEP_MS } = await import('./pdf')
+    expectPdf()
+    await vi.advanceTimersByTimeAsync(KEEP_MS)
+
+    expect(pdf.workers[0]!.destroy).toHaveBeenCalledOnce()
+    await openPdf(URL_A)
+    expect(pdf.workers).toHaveLength(2)
+    expect(pdf.tasks[0]!.args.worker).toBe(pdf.workers[1])
+  })
+})

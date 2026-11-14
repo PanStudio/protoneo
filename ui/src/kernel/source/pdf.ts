@@ -6,6 +6,9 @@
 // The source store warms a PDF as soon as its row says it is one, while the
 // spans are still on their way: the file's bytes and a worker start together,
 // and the pane that opens the paper next adopts the document they made.
+// A page that expects a paper before any row has come back (a job opening on
+// its paper) loads pdf.js and boots a spare worker even earlier, so the bytes
+// find a worker ready instead of waiting ~50 ms for one to compile.
 import type { PDFDocumentProxy, PDFWorker } from 'pdfjs-dist'
 
 export type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
@@ -18,6 +21,7 @@ export const KEEP_MS = 30_000
 
 let lib: Promise<PdfJs> | null = null
 let warm: { url: string; task: Promise<Task>; timer: ReturnType<typeof setTimeout> } | null = null
+let spare: { worker: PDFWorker; timer: ReturnType<typeof setTimeout> } | null = null
 
 function pdfjs(): Promise<PdfJs> {
   lib ??= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(
@@ -34,16 +38,39 @@ function pdfjs(): Promise<PdfJs> {
   return lib
 }
 
-function byUrl(pdf: PdfJs, url: string): Task {
-  return pdf.getDocument({ url, withCredentials: true, enableHWA: true })
-}
-
-/** The worker was made for these bytes, so destroying the document takes it along. */
-function byData(pdf: PdfJs, worker: PDFWorker, data: ArrayBuffer): Task {
-  const task = pdf.getDocument({ data, worker, enableHWA: true })
+/** The worker was made for this document, so destroying the document takes it along. */
+function own(pdf: PdfJs, worker: PDFWorker, source: { data: ArrayBuffer } | { url: string; withCredentials: true }): Task {
+  const task = pdf.getDocument({ ...source, worker, enableHWA: true })
   const destroy = task.destroy.bind(task)
   task.destroy = () => destroy().finally(() => worker.destroy())
   return task
+}
+
+function dropSpare(): void {
+  if (!spare) return
+  clearTimeout(spare.timer)
+  spare.worker.destroy()
+  spare = null
+}
+
+function worker(pdf: PdfJs): PDFWorker {
+  if (!spare) return new pdf.PDFWorker()
+  const { worker: ready, timer } = spare
+  clearTimeout(timer)
+  spare = null
+  return ready
+}
+
+/** A paper is probably next: have pdf.js and a booted worker waiting for its bytes. */
+export function expectPdf(): void {
+  if (spare || warm || typeof Worker === 'undefined') return
+  pdfjs().then(
+    (pdf) => {
+      if (spare || warm) return
+      spare = { worker: new pdf.PDFWorker(), timer: setTimeout(dropSpare, KEEP_MS) }
+    },
+    () => undefined,
+  )
 }
 
 async function early(url: string): Promise<Task> {
@@ -52,11 +79,9 @@ async function early(url: string): Promise<Task> {
     () => null,
   )
   const pdf = await pdfjs()
-  const worker = new pdf.PDFWorker()
+  const ready = worker(pdf)
   const data = await bytes
-  if (data) return byData(pdf, worker, data)
-  worker.destroy()
-  return byUrl(pdf, url)
+  return own(pdf, ready, data ? { data } : { url, withCredentials: true })
 }
 
 function letGo(): void {
@@ -82,5 +107,6 @@ export async function openPdf(url: string): Promise<PDFDocumentProxy> {
     warm = null
     return (await task).promise
   }
-  return byUrl(await pdfjs(), url).promise
+  const pdf = await pdfjs()
+  return own(pdf, worker(pdf), { url, withCredentials: true }).promise
 }

@@ -9,6 +9,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
 import { stopReasonText } from '../../kernel/run/display'
 import { useKernelServices } from '../../kernel/services'
+import { expectPdf } from '../../kernel/source/pdf'
 import { useAppsStore } from '../../kernel/stores/apps'
 import { useRunStore, type RunStore } from '../../kernel/stores/run'
 import { useSourceStore } from '../../kernel/stores/source'
@@ -144,7 +145,7 @@ watch(reportEvents, (n, before) => n > before && heard())
 
 if (tab.value === 'paper') {
   void import('./desk/ReviewDesk.vue')
-  void import('pdfjs-dist')
+  expectPdf()
 }
 onBeforeUnmount(() => run.value?.detach())
 </script>

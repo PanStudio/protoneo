@@ -52,6 +52,11 @@ function sourceStoreSetup(sourceId: string) {
     }
   }
 
+  /** A caller that knows the source is a PDF before its row comes back starts the bytes now; once loading, the row does. */
+  function warmFile(): void {
+    if (status.value === 'idle') warmPdf(fileUrl.value)
+  }
+
   async function load(): Promise<void> {
     if (status.value === 'loading' || status.value === 'ready') return
     status.value = 'loading'
@@ -94,7 +99,7 @@ function sourceStoreSetup(sourceId: string) {
 
   return {
     sourceId, source, spans, markdown, files, status, error, mode, origin, fileUrl, bboxCoverage,
-    structure, structureStatus, load, loadStructure, figureUrl,
+    structure, structureStatus, load, loadStructure, warmFile, figureUrl,
   }
 }
 

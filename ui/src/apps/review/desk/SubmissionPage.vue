@@ -2,7 +2,7 @@
 // A paper before it has a review: what intake found, on the page, and the way on
 // to setting up the review. Intake is machine work; the one move that is yours,
 // setting up the review, is the decision bar above the paper.
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PDecision from '../../../kernel/ui/PDecision.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
@@ -20,6 +20,8 @@ const props = defineProps<{ submissionId: string }>()
 
 const { submission, error, missing } = useSubmission(() => props.submissionId)
 const sourceId = computed(() => submission.value?.sources[0]?.source_id ?? null)
+// The submission names its paper's type, so a PDF starts on its way before the source row does.
+watch(sourceId, (id) => id && submission.value?.sources[0]?.mime === 'application/pdf' && useSourceStore(id).warmFile())
 const { analysis, error: analysisError } = usePaperAnalysis(sourceId)
 const compliance = computed(() => submission.value?.compliance ?? null)
 const objects = computed(() => (sourceId.value ? useSourceStore(sourceId.value).structure.objects : []))
