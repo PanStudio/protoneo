@@ -136,6 +136,28 @@ def test_window_tolerates_small_differences_but_not_rewording() -> None:
     assert verify_quote("the daemon never drains any buffer", span) == "unverified"
 
 
+@pytest.mark.parametrize(
+    ("said", "written"),
+    [
+        ("faster", "slower"),
+        ("higher", "lower"),
+        ("outperforms", "underperforms"),
+        ("increases", "decreases"),
+        ("better", "worse"),
+        ("before", "after"),
+        ("always", "rarely"),
+        ("most", "few"),
+    ],
+)
+def test_a_word_that_turns_the_claim_around_is_not_a_small_difference(
+    said: str, written: str
+) -> None:
+    text = "across the nine tested configurations the cache makes {} the reads under contention"
+    span = _span(0, text.format(written))
+    assert verify_quote(text.format(said), span) == "unverified"
+    assert verify_quote(text.format(written), span) == "verified"
+
+
 def test_quotes_match_extracted_number_and_subscript_spacing() -> None:
     span = _span(
         0,

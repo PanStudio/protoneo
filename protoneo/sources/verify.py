@@ -3,11 +3,13 @@
 A quote is verified when its normalized text occurs in the cited span on word
 boundaries, or when at least 85% of the quote's tokens align IN ORDER with a
 bounded window of span tokens (a longest common subsequence). On the aligned
-stretch of the span, critical tokens must agree exactly: every number and every
-negation (not, no, never, without, cannot, nor, neither, none, and n't forms)
-in the quote must occur there, and a negation there that the quote lacks fails
-the quote. A quote that drops a "not", changes a number or reorders clauses
-therefore does not verify. Alignment also runs over the span joined with its
+stretch of the span, critical tokens must agree exactly: every number with its
+minus sign, every negation (not, no, never, without, cannot, nor, neither, none,
+and n't forms) and every word that sets a claim's direction or scope (faster,
+higher, increases, outperforms, before, most, always...) in the quote must occur
+there, and a negation there that the quote lacks fails the quote. A quote that
+drops a "not", changes a number, turns "faster" into "slower" or reorders
+clauses therefore does not verify. Alignment also runs over the span joined with its
 neighbor, for quotes that cross a span boundary; running text's neighbor is
 the next running text, past a figure, table or caption set between. Quotes shorter than four
 tokens, such as numbers and table cells, need an exact normalized match.
@@ -16,11 +18,12 @@ Normalization absorbs what parsed documents and model quotes disagree on:
 ligatures and non-breaking spaces (NFKC), soft hyphens, Markdown emphasis
 markers, curly quotes, dash variants, hyphenated line breaks and case. An
 ellipsis in a quote marks a gap: every fragment must verify against the same
-text. A quote that fails is tried once more with PDF extraction's layout undone
-on both sides: a spaced number separator closes up ("10 . 75" reads 10.75), a
-subscript underscore reads as a space ("T_comp" reads "T comp"), and a range of
-two decimals closes up, as a parse that lost its dash prints it ("2.4-4.7" reads
-2.44.7, which no single number can be).
+text. A quote that fails is tried again with PDF extraction's layout undone
+on both sides: a spaced number separator or minus sign closes up ("10 . 75"
+reads 10.75), and a subscript underscore reads as a space ("T_comp" reads
+"T comp"). The quote alone may also close up a range of two decimals, as a parse
+that lost its dash prints it ("2.4-4.7" reads 2.44.7); a span that kept its dash
+holds the quote to the same two numbers.
 """
 
 from __future__ import annotations
@@ -63,6 +66,22 @@ WINDOW_OVERLAP = 0.85
 MAX_ALIGNED_WINDOWS = 32
 NEGATIONS: frozenset[str] = frozenset(
     {"not", "no", "never", "without", "cannot", "nor", "neither", "none"}
+)
+# Words that set which way a claim goes, or how much of a set it covers. A quote that
+# swaps one for another ("faster" for "slower") is not a small difference.
+_DIRECTIONS: frozenset[str] = frozenset(
+    """
+    more less fewer greater smaller larger higher lower bigger longer shorter faster slower
+    better worse most least fewest greatest smallest largest highest lowest biggest longest
+    shortest fastest slowest best worst increase increases increased increasing decrease
+    decreases decreased decreasing rise rises rose risen rising fall falls fell fallen falling
+    grow grows grew grown growing shrink shrinks shrank shrunk shrinking drop drops dropped
+    dropping improve improves improved improving degrade degrades degraded degrading worsen
+    worsens worsened worsening outperform outperforms outperformed outperforming underperform
+    underperforms underperformed underperforming exceed exceeds exceeded exceeding gain gains
+    loss losses speedup speedups slowdown slowdowns above below before after all many few
+    some always often usually sometimes rarely seldom
+    """.split()
 )
 SUBSTANTIVE_KINDS: frozenset[str] = frozenset(
     {"claim", "evidence", "challenge", "correction", "answer"}
@@ -144,7 +163,7 @@ def _alignment_tokens(normalized: str) -> list[str]:
 
 
 def _is_critical(token: str) -> bool:
-    return token in NEGATIONS or any(ch.isdigit() for ch in token)
+    return token in NEGATIONS or token in _DIRECTIONS or any(ch.isdigit() for ch in token)
 
 
 def _lcs_pairs(quote: list[str], window: list[str]) -> list[tuple[int, int]]:
