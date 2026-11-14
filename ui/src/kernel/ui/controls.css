@@ -208,9 +208,14 @@
     border-color: var(--pn-text-muted);
   }
 
-  .pn-choice:focus-within {
+  /* The card takes the ring, once, and only from the keyboard. */
+  .pn-choice:has(input:focus-visible) {
     outline: var(--pn-focus-ring);
     outline-offset: var(--pn-focus-ring-offset);
+  }
+
+  .pn-choice input:focus-visible {
+    outline: none;
   }
 
   .pn-choice.is-selected {
