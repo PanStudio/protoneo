@@ -137,7 +137,7 @@ async def test_form_is_the_reviewers_until_export(
                 early = await client.get(f"{url}/document")
                 assert early.status_code == 200, early.text
                 assert early.headers["content-type"].startswith("text/markdown")
-                assert "_your_review.md" in early.headers["content-disposition"]
+                assert "-your-review.md" in early.headers["content-disposition"]
                 assert strengths["value"] not in early.text
                 assert "3 required answers need you" in early.text
 

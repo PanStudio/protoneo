@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from apps.review.export.offline_forms import (
@@ -281,7 +282,8 @@ class Worksheets:
         job = await self._jobs.get(job_id)
         view = self._render(job, await self._panel(job), await self._sheet(job))
         title = (await self._jobs.submission(job.submission_id)).title or "Untitled paper"
-        text = review_markdown(title, view.fields, when=now_iso()[:10])
+        # The server runs on the reviewer's machine: its day is theirs, as the signed review's.
+        text = review_markdown(title, view.fields, when=date.today().isoformat())
         return document_stem(title, job_id), text
 
     async def revise(self, job_id: str, field_id: str, note: str) -> WorksheetView:

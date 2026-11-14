@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from apps.review.programs import FormField
+from apps.review.worksheet.document import document_stem
 from apps.review.worksheet.model import CitationView, FieldState, Ruling
 from apps.review.worksheet.signoff import counts, digest, verify_items
 
@@ -99,3 +100,14 @@ def test_counts_say_how_each_answer_became_yours() -> None:
     assert out == {"accepted": 1, "edited": 1, "written": 1, "rated": 1, "ruled": 1,
                    "checked": 0, "unchecked": 0}  # fmt: skip
     assert digest(states, rulings) != digest(states, {})
+
+
+def test_the_review_files_share_the_signed_review_name() -> None:
+    # The signed review (named in the browser) and these files read as one set.
+    title = "Tanager: fast and easy distributed deep learning in TensorFlow"
+    assert document_stem(title, "job_1") == (
+        "tanager-fast-and-easy-distributed-deep-learning-in-your-review"
+    )
+    assert document_stem("A short title", "job_1") == "a-short-title-your-review"
+    assert document_stem("???", "job_1") == "job_1-your-review"
+
