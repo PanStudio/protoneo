@@ -14,7 +14,7 @@ from protoneo.sources.aids.excerpts import citation, excerpts, sentences
 from protoneo.sources.structure import build_structure
 from protoneo.sources.structure_refs import in_references, reference_markers
 
-VERSION = "extractive-3"
+VERSION = "extractive-4"
 
 
 def _sections(spans: Sequence[Span], structure: SourceStructure) -> list[SectionAid]:

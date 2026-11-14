@@ -30,6 +30,7 @@ _QUOTED = re.compile(
 _FORMULA = re.compile(rf"^(?:\[Equation\]\s*)?(?P<term>{_SYMBOL})\s*=\s*(?P<meaning>.+)")
 _ACRONYM = re.compile(r"\((?P<short>[A-Z][A-Z0-9-]{1,11})\)")
 _WORDS = re.compile(r"\S+")
+_PARTS = re.compile(r"[^\W_]+")
 _KINDS = frozenset({"paragraph", "list"})
 
 
@@ -59,6 +60,17 @@ def _expansion(text: str, short: str) -> int | None:
     return pos
 
 
+def _initials(text: str, short: str) -> int | None:
+    """Where the last words begin whose initials spell the abbreviation, if any do."""
+    letters = [c.casefold() for c in short if c.isalnum()]
+    parts = list(_PARTS.finditer(text))[-len(letters) :]
+    if len(parts) < len(letters):
+        return None
+    if any(p.group()[0].casefold() != c for p, c in zip(parts, letters, strict=True)):
+        return None
+    return parts[0].start()
+
+
 def _abbreviations(span: Span) -> list[DefinitionAid]:
     found = []
     for match in _ACRONYM.finditer(span.text):
@@ -69,11 +81,14 @@ def _abbreviations(span: Span) -> list[DefinitionAid]:
             continue
         low = words[max(0, len(words) - min(len(short) + 5, 2 * len(short)))].start()
         candidate = before[low:]
-        offset = _expansion(candidate, short)
+        # "last level caches (LLC)": word initials first, else letters right to left.
+        offset = _initials(candidate, short)
+        if offset is None:
+            offset = _expansion(candidate, short)
         if offset is None:
             continue
         start = low + offset
-        # "last-level caches (LLC)": a hyphenated word is one word, so take all of it.
+        # A hyphenated word is one word, so take all of it.
         while start > 1 and before[start - 1] in "-\u2010" and before[start - 2].isalnum():
             start -= 1
             while start > 0 and before[start - 1].isalnum():

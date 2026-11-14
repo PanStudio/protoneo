@@ -40,7 +40,8 @@ def test_definitions_are_exact_and_undefined_symbols_are_not_filled() -> None:
         span(7, "[Figure description] Let q be the capacity.", "figure"),
         span(8, "The timeout is bounded, where I is the cadence, with a 100 ms floor."),
         span(9, "In this scope, where z is not a defined variable."),
-        span(10, "The DPA has no last-level caches (LLC), unlike non-volatile memory (NVM)."),
+        span(10, "The host's last level caches (LLC), non-volatile memory (NVM)."),
+        span(11, "It keeps last-level buffers (LLB)."),
     ]
     aids = build_aids("src", "hash", inputs)
     assert [n.term for n in aids.notation].count("x") == 2
@@ -48,7 +49,8 @@ def test_definitions_are_exact_and_undefined_symbols_are_not_filled() -> None:
     assert "q" not in {n.term for n in aids.notation}
     assert aids.glossary[0].meaning == "delaying arrivals, not discarding them."
     assert aids.glossary[1].meaning == "remote direct memory access"
-    assert [g.meaning for g in aids.glossary[2:]] == ["last-level caches", "non-volatile memory"]
+    expanded = [g.meaning for g in aids.glossary[2:]]
+    assert expanded == ["last level caches", "non-volatile memory", "last-level buffers"]
     assert next(n for n in aids.notation if n.term == "W").citation.origin == "machine_description"
     cadence = next(n for n in aids.notation if n.term == "I")
     assert cadence.meaning == "the cadence"
