@@ -16,7 +16,7 @@ from apps.review.reports.reviewer_report import (
     _sections,
 )
 from protoneo.core.scale import Scale
-from protoneo.core.spec import Citation
+from protoneo.core.spec import Citation, Span
 from protoneo.ledger.reducer import reduce
 from protoneo.ledger.types import LedgerEvent
 from protoneo.probes.report_bindings import render_selectors
@@ -173,3 +173,17 @@ def test_every_seat_sees_the_same_roster_of_assessing_seats_and_their_remits() -
     assert "- Synthesizer" not in roster and "own remit" in roster
     alone = SPEC.model_copy(update={"participants": seats[:1]})
     assert "# This panel" not in policy.system_rules(seats[0], alone)
+
+
+def test_the_judge_never_settles_a_finding_with_a_machine_figure_description() -> None:
+    spans = [
+        Span(source_id="s", span_id="s:1", seq=1, kind="paragraph", text="It scales to 1.8M."),
+        Span(source_id="s", span_id="s:2", seq=2, kind="figure",
+             text="[Figure description] The curve reaches about 1.7 million tasks."),
+    ]  # fmt: skip
+    record = cast(Any, SimpleNamespace(spec=SimpleNamespace(criteria=[])))
+    [_, task] = _prompt(record, _report({}, "It scales to 1.8M tasks."), spans, "OSDI")
+    paper = task.content.split("=== PAPER ===", 1)[1]
+    rules = task.content.split("=== PAPER ===", 1)[0]
+    assert "[Figure description]" in paper and "a vision model's description" in paper
+    assert "never with a description alone" in rules
