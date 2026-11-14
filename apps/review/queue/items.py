@@ -329,7 +329,7 @@ async def _load_program_batch(
         ctx.store.turns.statuses_for_runs(
             run_ids, participant_id=CHAIR_ID, kind=TurnKind.MODERATE.value
         ),
-        ctx.store.reports.latest_for_runs(run_ids),
+        ctx.store.reports.latest_for_runs(run_ids, structured_keys=[]),
     )
     ledgers = await ctx.runs.ledgers(list(runs.values()))
     ana = {str(r["source_id"]): (str(r["status"]), r["error"]) for r in ana_rows}

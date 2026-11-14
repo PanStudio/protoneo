@@ -315,7 +315,7 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
             sub_ids,
         ),
         ctx.store.runs.get_many(run_ids),
-        ctx.store.reports.latest_for_runs(run_ids),
+        ctx.store.reports.latest_for_runs(run_ids, structured_keys=["decisions"]),
         WorksheetStore(ctx).finished([j.job_id for j in jobs]),
     )
     subs = {
