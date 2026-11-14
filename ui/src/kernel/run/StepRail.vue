@@ -327,10 +327,37 @@ function stepFacts(step: TimelineStep): string {
 }
 
 /* A side rail too narrow for "Experimental assesses" stacks every turn the way a
-   step stacks its name over its state, so one wrapped row doesn't leave the rest ragged. */
+   step stacks its name over its state, so one wrapped row doesn't leave the rest
+   ragged: the name takes the whole line, the kind and its state share the next. */
 @container rail (max-width: 300px) {
+  .turn {
+    display: grid;
+    grid-template-columns: 7px minmax(0, 1fr) auto;
+    grid-template-areas: 'dot who who' '. kind sig';
+    gap: 0 7px;
+    padding-block: 4px;
+  }
+
   .said {
-    flex-direction: column;
+    display: contents;
+  }
+
+  .dot {
+    grid-area: dot;
+  }
+
+  .who {
+    grid-area: who;
+    line-height: 1.3;
+  }
+
+  .kind {
+    grid-area: kind;
+    line-height: 1.3;
+  }
+
+  .sig {
+    grid-area: sig;
   }
 }
 
