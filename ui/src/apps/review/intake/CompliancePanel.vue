@@ -12,7 +12,7 @@ import { provideSourceNoun } from '../../../kernel/record/verify'
 import POwn from '../../../kernel/ui/POwn.vue'
 import PProvenance from '../../../kernel/ui/PProvenance.vue'
 import PBadge, { type BadgeTone } from '../../../kernel/ui/PBadge.vue'
-import { checkLabel, type ComplianceResult } from './submissions'
+import { checkLabel, countedPages, type ComplianceResult } from './submissions'
 
 const props = defineProps<{ result: ComplianceResult; sources: { source_id: string; title: string }[] }>()
 const router = useRouter()
@@ -43,7 +43,7 @@ const sum = computed(() => {
   return parts.join(' · ')
 })
 const weigh = computed(() => props.result.checks.filter((c) => c.status === 'fail' || c.status === 'warn').length)
-const read = computed(() => `rules v${props.result.version} · ${props.result.pages === null ? 'no page count' : `${props.result.pages} pages`} · ${props.result.words.toLocaleString()} words read`)
+const read = computed(() => `rules v${props.result.version} · ${countedPages(props.result)} · ${props.result.words.toLocaleString()} words read`)
 </script>
 
 <template>

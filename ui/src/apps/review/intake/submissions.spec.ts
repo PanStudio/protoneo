@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AiTextReport } from '../../../kernel/reading/types'
-import { aiSeatNote, intakeCounts, intakeState, type SubmissionView } from './submissions'
+import { aiSeatNote, countedPages, intakeCounts, intakeState, type SubmissionView } from './submissions'
 import { intakeRail, readingProgress } from './progress'
 
 const view = (statuses: string[], compliance: boolean): SubmissionView => ({
@@ -40,6 +40,19 @@ describe('intakeState', () => {
     expect(intakeRail(view(['ready'], true), null, null)[1]!.state).toBe('done')
     expect(readingProgress({ status: 'ready', progress: { stage: 'figures', done: 5, total: 5 } }, view(['ready'], false))).toMatchObject({ label: 'Checking the paper', done: null })
     expect(intakeCounts({ objects: [], references: [] }, { status: 'none', stages: [], nodes: [] })).not.toContain('claims')
+  })
+
+  it('names a bare reference apart from one to check, and says which pages were counted', () => {
+    const ref = (flags: string[]) => ({ flags }) as never
+    const refs = [ref(['no_identifier']), ref(['no_identifier']), ref(['no_identifier', 'never_cited']), ref([])]
+    const line = intakeCounts({ objects: [], references: refs }, { status: 'none', stages: [], nodes: [] })
+    expect(line).toContain('4 references (1 to check, 3 without a DOI or link)')
+    expect(line).not.toContain('flagged')
+    expect(intakeCounts({ objects: [], references: [ref([])] }, { status: 'none', stages: [], nodes: [] })).toMatch(/1 reference$/)
+    const limit = (detail: string) => [{ check: 'page_limit', status: 'pass', detail }] as never
+    expect(countedPages({ pages: 20, checks: [] })).toBe('20 pages without references')
+    expect(countedPages({ pages: 24, checks: limit('24 pages including references, from page locators; limit 30') })).toBe('24 pages with references')
+    expect(countedPages({ pages: null, checks: [] })).toBe('no page count')
   })
 
   it('frames cloud seats by what the authors disclosed, never blocking', () => {

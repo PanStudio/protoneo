@@ -1,4 +1,4 @@
-"""Table gateways. Reads are async and run on pooled readers; writes take a ``Tx``."""
+"""Table gateways. Reads are async and run on the reader thread; writes take a ``Tx``."""
 
 from protoneo.store.gateways.apps import AppTables, check_app_statement
 from protoneo.store.gateways.jobs import JobGateway

@@ -108,6 +108,35 @@ describe('useWaitingStore', () => {
     expect([waiting.count, waiting.unread]).toEqual([1, true])
   })
 
+  it('reads the runs while the app lists are still out', async () => {
+    let answer: (items: []) => void = () => {}
+    const registry: AppRegistry = [
+      {
+        name: 'review',
+        navLabel: 'Review',
+        icon: 'document',
+        routes: [{ path: '/review', component: Empty }],
+        waiting: () => new Promise((resolve) => (answer = resolve)),
+      },
+    ]
+    const get = vi.fn(async (path: string) => {
+      if (path === '/api/v1/apps') {
+        return { items: [{ name: 'review', display_name: 'review', version: '1', description: '', ui: { route_prefix: '/review', nav_label: 'Review', icon: 'app' } }] }
+      }
+      return { waiting: { items: [], next_cursor: null }, running: { items: [], next_cursor: null } }
+    })
+    const app = createApp(Empty)
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: registry })
+    app.use(createPinia())
+    const waiting = app.runWithContext(() => useWaitingStore())
+
+    const loading = waiting.load(true)
+    await vi.waitFor(() => expect(get.mock.calls.map(([path]) => path)).toContain('/api/v1/runs/live'))
+    answer([])
+    await loading
+    expect(waiting.status).toBe('ready')
+  })
+
   it('names the place an item waits, so a count that mixes apps reads plainly', () => {
     const base = { id: 'w', title: 'paper.md', action: 'Ask again', to: '/write/w' }
     expect(placeOf({ ...base, from: 'Write' })).toBe('Write')

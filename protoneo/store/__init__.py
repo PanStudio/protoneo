@@ -1,7 +1,7 @@
 """SQLite (WAL) connection management, migrations and table gateways (§5).
 
 This is the only package that writes SQL. ``Store.open`` returns a store whose
-gateway attributes read through pooled reader connections and write through a
+gateway attributes read on the reader thread and write through a
 ``Tx`` from ``Store.tx()``, so one transaction can commit a turn row, its
 artifacts and its ledger rows together (I-4).
 """

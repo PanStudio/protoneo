@@ -167,6 +167,7 @@ class _Turn:
         self.attempts = 0
         self.output: dict[str, Any] | None = None
         self.violations: list[str] = []
+        self.earlier: list[str] = []
         self.error: str | None = None
         self.events: list[PendingEvent] = []
         self.first_messages: list[ChatMessage] = []
@@ -194,6 +195,7 @@ class _Turn:
                 transient_retried = True
                 continue
             self.error = None
+            self.earlier = [*self.earlier, *self.violations]
             self.violations, self.events = self._check(result.content)
             self.transcript.record_attempt(attempt, self.violations, None)
             if not self.violations:
@@ -234,7 +236,7 @@ class _Turn:
     def _request(self, prompt: RenderedPrompt, attempt: int) -> LLMRequest:
         messages = self.first_messages
         if self.violations:
-            retry = render_retry(prompt.user, self.violations, self.contract)
+            retry = render_retry(prompt.user, self.violations, self.contract, self.earlier)
             messages = [messages[0], ChatMessage(role="user", content=retry)]
         tags = {
             "run_id": self.ctx.run_id, "turn_id": self.req.turn_id,

@@ -32,7 +32,7 @@ export const apps: AppRegistry = [
     home: () => import('./review/ReviewHomePanel.vue'),
     runPage: reviewRunPage,
     waiting: async () => {
-      const [{ useQueueStore }, { paperAction }, { useReviewStore }] = await Promise.all([
+      const [{ useQueueStore }, { paperAction, paperWhy }, { useReviewStore }] = await Promise.all([
         import('./review/queue/store'), import('./review/queue/papers'), import('./review/store'),
       ])
       const queue = useQueueStore()
@@ -51,6 +51,7 @@ export const apps: AppRegistry = [
           id: item.submission_id,
           title: item.title,
           action: next.label,
+          say: paperWhy(item),
           to: next.href ?? `/review/submissions/${item.submission_id}`,
           sourceTitle: true,
           where: [names.get(item.program_id) ?? item.program_id, item.track].filter(Boolean).join(' · '),
@@ -59,14 +60,20 @@ export const apps: AppRegistry = [
       })
     },
     commands: async () => {
-      const [{ useQueueStore }, { useReviewStore }] = await Promise.all([
+      const [{ useQueueStore }, { useReviewStore }, { jobWords }, { mergePapers }] = await Promise.all([
         import('./review/queue/store'),
         import('./review/store'),
+        import('./review/format'),
+        import('./review/queue/papers'),
       ])
       const review = useReviewStore()
       const queue = useQueueStore()
       if (!review.programs.length) await review.loadPrograms().catch(() => undefined)
-      const jobs = await queue.jobs().catch(() => [])
+      const all = await queue.jobs().catch(() => [])
+      // One entry per paper, its latest job, as the Papers ledger keeps it.
+      const byId = new Map(all.map((j) => [j.jobId, j]))
+      const jobs = mergePapers([], all).flatMap((r) => byId.get(r.job_id ?? '') ?? [])
+      const names = new Map(review.programs.map((p) => [p.programId, p.name]))
       return [
         { id: 'rev:add', label: 'Add papers', group: 'Actions', detail: 'Review', icon: 'plus', to: '/review/new' },
         { id: 'rev:import', label: 'Import review form', group: 'Actions', detail: 'Review', icon: 'upload', to: '/review/programs/import' },
@@ -84,7 +91,7 @@ export const apps: AppRegistry = [
         ...jobs.slice(0, 30).map((j) => ({
           id: `rev:job:${j.jobId}`,
           label: j.title || j.jobId,
-          detail: `${j.programId} · ${j.status}`,
+          detail: `${names.get(j.programId) ?? j.programId} · ${jobWords(j).label}`,
           group: 'Papers',
           icon: 'document',
           keywords: [j.jobId, j.submissionId, j.programId, j.runId],

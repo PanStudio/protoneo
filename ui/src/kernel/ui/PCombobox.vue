@@ -51,15 +51,17 @@ onMounted(async () => {
   controlsId.value = wrapEl.value?.querySelector('[role="listbox"]')?.id || undefined
 })
 
+// Each word of the query is found on its own, in any order: "settings models"
+// finds "Settings · Models and seats".
 const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q) return props.items
+  const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return props.items
   return props.items.filter((item) => {
     const hay = [item.label, item.group, item.detail, ...(item.keywords ?? [])]
       .filter(Boolean)
       .join(' ')
       .toLowerCase()
-    return hay.includes(q)
+    return words.every((w) => hay.includes(w))
   })
 })
 

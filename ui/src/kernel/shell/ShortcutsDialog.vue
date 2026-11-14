@@ -22,7 +22,7 @@ const everywhere: Row[] = [
   { id: 'send', label: 'Send what you wrote: a note, a question, a steer', keys: [`${mod}+Enter`], join: null },
   { id: 'stop', label: 'Stop an answer while it is written', keys: ['Esc'], join: null },
   { id: 'close', label: 'Close a dialog, a menu or the palette', keys: ['Esc'], join: null },
-  { id: 'legs', label: 'Move between the legs of a route', keys: ['←', '→'], join: 'or' },
+  { id: 'legs', label: 'Move between the steps at the top of a review or decision', keys: ['←', '→'], join: 'or' },
   { id: 'list', label: 'Move through the palette and menus', keys: ['↑', '↓'], join: 'or' },
   { id: 'pick', label: 'Take the highlighted entry', keys: ['Enter'], join: null },
 ]

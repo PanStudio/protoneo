@@ -18,12 +18,11 @@ import LedgerTable from './LedgerTable.vue'
 import RunHead from './RunHead.vue'
 import StanceChart from './StanceChart.vue'
 import Timeline from './Timeline.vue'
-import EventCard from '../record/EventCard.vue'
 import { provideRecord } from '../record/context'
 import PEmpty from '../ui/PEmpty.vue'
-import POwn from '../ui/POwn.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
-import { phaseName, phaseRanges, phasesAhead, speakingNow } from './speaking'
+import { phaseNowOf, phaseRanges, phasesAhead, speakingNow } from './speaking'
+import SpeakingNow from './SpeakingNow.vue'
 import StepRail from './StepRail.vue'
 import TurnDetailPanel from './TurnDetailPanel.vue'
 
@@ -77,12 +76,7 @@ const maxLedgerSeq = computed(() => s.value.ledger[s.value.ledger.length - 1]?.s
 const highlight = ref<string | null>(null)
 const now = computed(() => speakingNow(s.value.steps, s.value.ledger))
 const phases = computed(() => phaseRanges(s.value.steps, eventsByTurn.value, maxLedgerSeq.value))
-const phaseNow = computed(() => {
-  const step = [...s.value.steps].reverse().find((x) => x.status === 'running') ?? null
-  if (!step) return null
-  const i = s.value.steps.indexOf(step)
-  return { index: i + 1, total: s.value.steps.length, name: phases.value[i]?.label || phaseName(step) }
-})
+const phaseNow = computed(() => phaseNowOf(s.value.steps, ahead.value.length))
 provideRecord({
   event: (id) => eventsById.value[id] ?? null,
   get roster() {
@@ -182,15 +176,7 @@ function selectEvent(eventId: string): void {
             :step="stepOf(turn.turnId)"
             :send="(payload) => s.respond(turn.turnId, payload)"
           />
-          <POwn v-if="speaking" by="panel" :label="people.label(speaking.participantId)" :meta="`${speaking.kind} · ${speaking.phase}`" class="now" aria-label="Speaking now">
-            <p v-if="!speaking.addressed.length" class="pn-muted why">No open challenge is addressed to this seat; this is its scheduled turn.</p>
-            <template v-else>
-              <p class="pn-muted why">
-                Answering <span class="pn-num">{{ speaking.addressed.length }}</span> open {{ speaking.addressed.length === 1 ? 'item' : 'items' }}:
-              </p>
-              <EventCard v-for="e in speaking.addressed.slice(0, 2)" :key="e.eventId" :entry="e" compact class="asked" />
-            </template>
-          </POwn>
+          <SpeakingNow v-if="speaking" :speaking="speaking" :who="people.label(speaking.participantId)" />
           <InterventionBox
             v-if="steering"
             class="steer"
@@ -313,22 +299,6 @@ function selectEvent(eventId: string): void {
   top: calc(var(--pn-above, 0px) + 12px);
   max-height: calc(100vh - var(--pn-above, 0px) - 24px);
   overflow: auto;
-}
-
-.now {
-  padding: var(--pn-space-3) var(--pn-space-4) var(--pn-space-3) calc(var(--pn-rule-own) + var(--pn-space-3));
-  border-radius: var(--pn-radius-md);
-  background: var(--pn-pencil-ground);
-}
-
-.why {
-  font-size: var(--pn-text-sm);
-}
-
-.asked {
-  margin-top: var(--pn-space-2);
-  padding-left: var(--pn-space-3);
-  border-left: 2px solid var(--pn-border);
 }
 
 /* Paper: one column, nothing live, nothing scrolled out of sight. */

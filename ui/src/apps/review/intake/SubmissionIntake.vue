@@ -124,7 +124,8 @@ onBeforeUnmount(() => generation++)
     <RouterLink v-if="view && state?.kind !== 'failed'" class="open-paper" :to="{ name: 'review-submission', params: { submissionId: view.submission.submission_id } }">Open the paper</RouterLink>
 
     <template v-if="view && state">
-      <div v-if="state.kind === 'parsing'" class="progress">
+      <!-- The rail above tells one file's reading; the list is for several. -->
+      <div v-if="state.kind === 'parsing' && state.total > 1" class="progress">
         <PProgress label="Files ready" :done="state.done" :total="state.total" />
         <ul class="srcs">
           <li v-for="s in view.sources" :key="s.source_id"><PStatus :status="s.status" /> <span>{{ s.title || s.source_id }}</span></li>

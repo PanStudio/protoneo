@@ -26,6 +26,21 @@ export function phaseWords(name: string): string {
   return name === 'human_gate' || name.endsWith(':human_gate') ? "chair's gate" : name.replace(/_/g, ' ')
 }
 
+// Phases named by what they do read as the work itself after "at work on the".
+const WORK: Record<string, string> = { independent: 'independent assessments', synthesize: 'synthesis', decide: 'decision' }
+
+/**
+ * The running step and where it sits on the whole route: the steps taken so far
+ * plus the protocol's phases still ahead, so the first of four phases is not
+ * "step 1 of 1".
+ */
+export function phaseNowOf(steps: readonly TimelineStep[], ahead: number): { index: number; total: number; name: string } | null {
+  const step = [...steps].reverse().find((x) => x.status === 'running')
+  if (!step) return null
+  const name = phaseName(step)
+  return { index: steps.indexOf(step) + 1, total: steps.length + ahead, name: WORK[name] ?? name }
+}
+
 /**
  * The protocol's top-level phases the run has not reached yet, for drawing
  * the rest of the route. Steps carry "sequence/2:moderated_debate" paths; a

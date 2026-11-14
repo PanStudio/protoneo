@@ -133,6 +133,19 @@ export function whenSaid(iso: string, now: Date = new Date()): string {
   return said === iso ? said : `on ${said}`
 }
 
+/**
+ * Where the signature stands, as `[status, label]`: the last step is yours (ink)
+ * until it covers the answers as they are. With no venue form the signature is
+ * the export, so it reads "Signed" rather than "Exported".
+ */
+export function signatureStatus(sheet: Pick<Worksheet, 'status' | 'packetKey' | 'missing' | 'approval'>): [string, string] {
+  const approval = sheet.approval
+  if (sheet.status === 'exported' && sheet.packetKey && (!approval || approval.current)) return ['completed', 'Exported']
+  if (approval?.current) return ['completed', 'Signed']
+  if (sheet.missing.length) return ['draft', 'Draft']
+  return ['awaiting_human', approval ? 'Changed since you signed' : 'Ready to sign']
+}
+
 /** A file name from the paper's title: lower case, hyphens, at most 60 characters and whole words. */
 export function fileStem(title: string): string {
   const stem = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')

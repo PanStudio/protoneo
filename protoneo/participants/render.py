@@ -162,13 +162,24 @@ def default_render(
     return RenderedPrompt(system=render_system(participant, policy, spec), user=user)
 
 
-def render_retry(user: str, violations: Sequence[str], contract: OutputContract) -> str:
+def render_retry(
+    user: str,
+    violations: Sequence[str],
+    contract: OutputContract,
+    earlier: Sequence[str] = (),
+) -> str:
     """The original user message plus the violations and the restated contract.
 
     The rejected output is never included, so the model cannot copy it forward
-    as if it were evidence (§8.2).
+    as if it were evidence (§8.2). ``earlier`` holds what attempts before the last
+    were rejected for: each retry starts fresh, and without them a model fixes the
+    one problem it is shown and breaks the one it fixed the time before.
     """
     listed = "\n".join(f"- {v}" for v in violations)
+    kept = [v for v in dict.fromkeys(earlier) if v not in violations]
+    if kept:
+        before = "\n".join(f"- {v}" for v in kept)
+        listed += f"\n\nEarlier attempts were also rejected for these. Keep them fixed:\n{before}"
     body = (
         f"Your previous answer was not accepted. Fix every problem below.\n{listed}\n\n"
         f"The output contract again:\n{contract.instructions.strip()}\n\n{_ONLY_JSON}"

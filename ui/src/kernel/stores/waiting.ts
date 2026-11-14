@@ -30,7 +30,7 @@ export const useWaitingStore = defineStore('waiting', () => {
     ...listed.value,
     ...runs.waiting
       .filter((r) => !owned.value.has(r.app))
-      .map((r) => ({ id: r.runId, title: r.title || r.runId, action: 'Answer the run', to: `/runs/${r.runId}`, from: 'Runs', where: r.app, since: r.createdAt })),
+      .map((r) => ({ id: r.runId, title: r.title || r.runId, action: 'Answer the run', say: 'The run waits on your answer', to: `/runs/${r.runId}`, from: 'Runs', where: r.app, since: r.createdAt })),
   ])
   const count = computed(() => items.value.length)
   let inflight: Promise<void> | null = null
@@ -46,16 +46,19 @@ export const useWaitingStore = defineStore('waiting', () => {
       // would report an empty list as "nothing waits on you".
       if (apps.status === 'idle' || apps.status === 'loading') await apps.load()
       let missed = apps.status === 'error'
-      const lists = await Promise.all(
-        owners.value.map(async (a) => {
-          const got = await a.waiting!().catch(() => {
-            missed = true
-            return null
-          })
-          return (got ?? listed.value.filter((i) => i.from === a.label)).map((i) => ({ ...i, from: a.label }))
-        }),
-      )
-      const read = await runs.loadLive()
+      // The runs read does not depend on the app lists, so it goes out with them.
+      const [lists, read] = await Promise.all([
+        Promise.all(
+          owners.value.map(async (a) => {
+            const got = await a.waiting!().catch(() => {
+              missed = true
+              return null
+            })
+            return (got ?? listed.value.filter((i) => i.from === a.label)).map((i) => ({ ...i, from: a.label }))
+          }),
+        ),
+        runs.loadLive(),
+      ])
       listed.value = lists.flat()
       unread.value = missed || !read
       status.value = 'ready'

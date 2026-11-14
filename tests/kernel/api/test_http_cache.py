@@ -72,3 +72,29 @@ def test_sse_stream_is_never_buffered_or_compressed() -> None:
     assert "content-encoding" not in res.headers
     assert "etag" not in res.headers
     assert res.text == "data: one\n\ndata: two\n\n"
+
+
+def test_hashed_asset_is_answered_again_from_memory() -> None:
+    calls: list[str] = []
+    app = FastAPI()
+
+    @app.get("/assets/index-a1b2c3d4.js")
+    async def hashed_asset() -> PlainTextResponse:
+        calls.append("asset")
+        return PlainTextResponse("console.log('ok');\n" * 60, media_type="application/javascript")
+
+    app.add_middleware(HttpCacheMiddleware)
+    client = TestClient(app)
+    path = "/assets/index-a1b2c3d4.js"
+    gz, plain = {"Accept-Encoding": "gzip"}, {"Accept-Encoding": "identity"}
+    first = client.get(path, headers=gz)
+    again = client.get(path, headers=gz)
+    raw = [client.get(path, headers=plain) for _ in range(2)]
+    unchanged = client.get(path, headers={**gz, "If-None-Match": first.headers["etag"]})
+
+    # One read per encoding; the repeats and the 304 come from memory.
+    assert calls == ["asset", "asset"]
+    assert again.headers["content-encoding"] == "gzip" and again.text == first.text
+    assert again.headers["etag"] == first.headers["etag"]
+    assert all("content-encoding" not in r.headers and r.text == first.text for r in raw)
+    assert unchanged.status_code == 304 and unchanged.content == b""

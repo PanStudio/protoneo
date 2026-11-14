@@ -34,12 +34,16 @@ function fromJob(job: Job): PaperRow {
   const href = `/review/jobs/${job.jobId}`
   // An author reads the report; the workspace calls that tab Report, not Your review.
   const reads = stage === 'your_review' && job.role !== 'reviewer'
+  // A stopped panel has nothing more to read than its record; Add papers reopens the
+  // checked submission so the panel can be started again.
+  const again = ['failed', 'cancelled'].includes(job.runStatus) && !!job.submissionId
   return {
     submission_id: job.submissionId || job.sourceIds[0] || job.jobId,
     program_id: job.programId, packet_key: '', title: job.title, track: null,
     stage, needs_you: stage === 'agenda' || (stage === 'your_review' && !reads) || job.runStatus === 'paused',
     next_action: reads ? { kind: 'open_review', label: 'Read the report', href: `${href}?tab=report` }
       : stage === 'exported' ? { kind: 'open_review', label: 'Open your review', href: `${href}?tab=review` }
+      : again ? { kind: 'start', label: 'Start again', href: startAgain(job) }
       : { kind: 'open_paper', label: 'Open paper', href },
     job_id: job.jobId, decisions: job.decisions.map((d) => ({
       criterion_id: d.criterionId, title: d.title, value: d.value, label: d.label,
@@ -48,6 +52,11 @@ function fromJob(job: Job): PaperRow {
     your_scores: [], started_at: job.createdAt, updated_at: job.createdAt ?? '',
     error: job.runError || job.reportError, packet: false, runId: job.runId, runStatus: job.runStatus, author: job.role !== 'reviewer',
   }
+}
+
+/** Add papers with a stopped job's program and checked submission chosen again. */
+export function startAgain(job: Pick<Job, 'programId' | 'submissionId'>): string {
+  return `/review/new?${new URLSearchParams({ program: job.programId, submission: job.submissionId })}`
 }
 
 /** Packet queues omit ordinary intake jobs. Join by the paper, not by the run. */
@@ -120,6 +129,14 @@ export function paperAction(item: QueueItem, details?: PaperDetails): QueueItem[
   return item.next_action
 }
 
+/** Why a paper waits on you, in a few words: Home sets it under the action. */
+export function paperWhy(item: PaperRow): string | null {
+  if (item.runStatus === 'paused') return 'You paused the panel'
+  if (item.stage === 'agenda') return 'The panel has read it and waits for your agenda'
+  if (item.stage === 'your_review') return 'The panel has written its report'
+  return null
+}
+
 export function scoreSummary(item: QueueItem, details?: PaperDetails) {
   const decision = item.decisions[0]
   const criterion = details?.run.criteria.find((c) => c.criterionId === decision?.criterion_id)
@@ -182,18 +199,18 @@ export function paperGroup(item: PaperRow): PaperGroup {
   return 'panel'
 }
 
-/** One line on where a paper stands, for a ledger row's glance: the panel's
- *  headline reading (or the stage, before there is one), a split worth seeing,
+/** One line on a paper for a ledger row's glance: what the Stage column does
+ *  not already say. The panel's headline reading with a split worth seeing,
  *  and when the paper last moved. */
 export function paperGlance(item: PaperRow, now: Date = new Date()): string {
   const d = headline(item)
-  let lead: string
-  if (item.stage === 'failed') lead = stoppedWords(item)
-  else if (d && d.value !== null && d.value !== undefined) {
+  const when = formatWhen(item.updated_at, now).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())
+  if (d && d.value !== null && d.value !== undefined) {
     // A venue's scale label runs on after a colon ("2. Weak reject: I have concerns..."); its name is enough here.
     const reading = quietCaps(d.label?.split(':')[0]?.trim() ?? '') || (typeof d.value === 'number' && d.scale_max !== null ? `${d.value} of ${d.scale_max}` : String(d.value))
-    lead = `Panel ${d.decided ? 'settled on' : 'leans'} ${reading} for ${d.title}${contested(d) ? `, seats ${spreadText(d)} apart` : ''}`
-  } else lead = stageSummary(item).split(' · ').pop()!
-  const when = formatWhen(item.updated_at, now).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())
-  return when ? `${lead} · moved ${when}` : lead
+    const lead = `Panel ${d.decided ? 'settled on' : 'leans'} ${reading} for ${d.title}${contested(d) ? `, seats ${spreadText(d)} apart` : ''}`
+    return when ? `${lead} · moved ${when}` : lead
+  }
+  if (when) return `Moved ${when}`
+  return item.stage === 'failed' ? 'The panel left no reading' : 'No reading from the panel yet'
 }

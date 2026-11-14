@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Worksheet, WorksheetField } from './api'
-import { coverage, fileStem, finalScores, orderedRulings, signedReview, whenSaid } from './signed'
+import { coverage, fileStem, finalScores, orderedRulings, signatureStatus, signedReview, whenSaid } from './signed'
 
 const field = (over: Partial<WorksheetField>): WorksheetField => ({
   fieldId: 'f', question: 'Q', instructions: '', kind: 'text', required: true, options: [], value: null,
@@ -65,5 +65,13 @@ describe('sign-off', () => {
     expect(fileStem('Kestrel: A Tier-Aware Burst Buffer for Parallel I/O')).toBe('kestrel-a-tier-aware-burst-buffer-for-parallel-i-o')
     expect(fileStem('Kestrel: A Tier-Aware Distributed Burst Buffer for Parallel Scientific I/O')).toBe('kestrel-a-tier-aware-distributed-burst-buffer-for-parallel')
     expect(fileStem('???')).toBe('review')
+  })
+
+  it('reads signed, not exported, when the signature was the export', () => {
+    const signedAt = { at: '2026-11-13T23:21:00Z', counts: {}, current: true }
+    expect(signatureStatus({ ...sheet, status: 'exported', approval: signedAt })).toEqual(['completed', 'Signed'])
+    expect(signatureStatus({ ...sheet, status: 'exported', packetKey: 'p7', approval: signedAt })).toEqual(['completed', 'Exported'])
+    expect(signatureStatus({ ...sheet, status: 'ready', approval: { ...signedAt, current: false } })).toEqual(['awaiting_human', 'Changed since you signed'])
+    expect(signatureStatus({ ...sheet, missing: ['summary'] })).toEqual(['draft', 'Draft'])
   })
 })

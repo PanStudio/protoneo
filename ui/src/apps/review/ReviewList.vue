@@ -5,25 +5,25 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '../../kernel/api/problem'
-import { fullLabel, shortLabel } from '../../kernel/record/label'
 import PButton from '../../kernel/ui/PButton.vue'
 import PDecision from '../../kernel/ui/PDecision.vue'
 import PEmpty from '../../kernel/ui/PEmpty.vue'
 import PIcon from '../../kernel/ui/PIcon.vue'
 import PPage from '../../kernel/ui/PPage.vue'
-import PScoreCell from '../../kernel/ui/PScoreCell.vue'
 import PSkeleton from '../../kernel/ui/PSkeleton.vue'
-import PStatus from '../../kernel/ui/PStatus.vue'
-import PWorking from '../../kernel/ui/PWorking.vue'
 import { useQueryRef } from '../../kernel/ui/queryRef'
-import { formatWhen } from '../../kernel/ui/status'
 import { ROLES, type Job } from './api'
-import { JOB_STATE_LABELS, jobStatus, jobWords, roleLabel, stateWord } from './format'
+import { JOB_STATE_LABELS, jobStatus, stateWord } from './format'
 import { useReviewStore } from './store'
 import { useProgramsStore } from './programs/store'
+import { useQueueStore } from './queue/store'
+import ReviewRow from './ReviewRow.vue'
+import type { Worksheet } from './worksheet/api'
 
 const review = useReviewStore()
 const programs = useProgramsStore()
+const queue = useQueueStore()
+const sheets = ref<Record<string, Worksheet | null>>({})
 const error = ref<string | null>(null)
 const loading = ref(true)
 const router = useRouter()
@@ -37,12 +37,11 @@ const GROUPS = [
   { id: 'yours', title: 'Waiting on you', lede: 'The panel stopped for your answer, or the run is paused. Open one to go on.', labels: ['Waiting on you', 'Paused'] },
   { id: 'panel', title: 'With the panel', lede: 'The machines are deliberating or writing the report. Nothing is needed from you yet.', labels: ['Queued', 'Deliberating', 'Writing report'] },
   { id: 'stopped', title: 'Stopped', lede: 'The run or its report did not finish. Open one to see why.', labels: ['Run failed', 'Report failed', 'Report incomplete', 'Cancelled'] },
-  { id: 'done', title: 'Panel finished', lede: 'The panel has written its report. Your review starts from its draft.', labels: ['Report ready', 'Completed'] },
+  { id: 'done', title: 'Panel finished', lede: 'The panel has written its report. Your review starts from its draft; one you signed says so.', labels: ['Report ready', 'Completed'] },
 ]
 const programName = (id: string) => programs.all.find((p) => p.program_id === id)?.name ?? id
 const scale = (pid: string, cid: string) => programs.all.find((p) => p.program_id === pid)?.criteria.find((c) => c.criterion_id === cid)?.scale
 const to = (j: Job) => ({ name: 'review-job', params: { jobId: j.jobId } })
-const started = (iso: string) => formatWhen(iso).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())
 const groupOf = (j: Job) => GROUPS.find((g) => g.labels.includes(jobStatus(j).label))?.id ?? 'panel'
 
 const rows = computed(() =>
@@ -65,10 +64,22 @@ async function load(): Promise<void> {
   try {
     await Promise.all([review.loadJobs(), programs.list()])
     if (review.error) error.value = review.error.detail ?? review.error.message
+    else void readSheets()
   } catch (cause) {
     error.value = cause instanceof ApiError ? cause.detail ?? cause.message : String(cause)
   } finally {
     loading.value = false
+  }
+}
+// Where your review stands on each finished panel, in one read; a row without it still says the panel's state.
+async function readSheets(): Promise<void> {
+  const ids = review.jobs.filter((j) => groupOf(j) === 'done').map((j) => j.jobId)
+  if (!ids.length) return
+  try {
+    const { details } = await queue.detailsMany(ids)
+    sheets.value = Object.fromEntries(Object.entries(details).map(([id, d]) => [id, d.worksheet]))
+  } catch {
+    // The ledger stands without it.
   }
 }
 function clearFilters(): void { void router.replace({ query: {} }) }
@@ -145,30 +156,15 @@ onMounted(load)
           <span>State</span>
         </div>
         <ul class="rows" role="list">
-          <li v-for="j in g.items" :key="j.jobId" :class="['row', 'pn-open-row', { yours: g.id === 'yours' }]">
-            <div class="what">
-              <RouterLink class="title pn-source-title pn-cover" :to="to(j)">{{ j.title }}</RouterLink>
-              <p class="meta">
-                <span>{{ programName(j.programId) }}</span>
-                <span>{{ roleLabel(j.role) }}</span>
-                <span v-if="j.createdAt">Started {{ started(j.createdAt) }}</span>
-              </p>
-            </div>
-            <div class="panel" role="group" :aria-label="`Panel decisions on ${j.title}`">
-              <template v-if="j.decisions.length">
-                <span class="cells">
-                  <PScoreCell v-for="d in j.decisions" :key="d.criterionId" :value="d.value" :min="scale(j.programId, d.criterionId)?.min ?? undefined" :max="scale(j.programId, d.criterionId)?.max ?? undefined" size="sm" :title="d.title" />
-                </span>
-                <span v-if="j.decisions[0]?.label" class="lbl" :title="fullLabel(j.decisions[0].label)">{{ shortLabel(j.decisions[0].label) }}</span>
-              </template>
-              <span v-else class="none">{{ g.id === 'stopped' ? 'No decisions' : 'No decisions yet' }}</span>
-            </div>
-            <div class="state">
-              <PWorking v-if="g.id === 'panel'" inline :label="jobStatus(j).label" :state="jobStatus(j).label === 'Queued' ? 'queued' : 'working'" />
-              <PStatus v-else wrap :status="jobWords(j).status" :label="jobWords(j).label" />
-            </div>
-            <PIcon name="right" :size="16" class="pn-chev" />
-          </li>
+          <ReviewRow
+            v-for="j in g.items"
+            :key="j.jobId"
+            :job="j"
+            :group="g.id"
+            :program="programName(j.programId)"
+            :scale="(cid) => scale(j.programId, cid)"
+            :sheet="sheets[j.jobId]"
+          />
         </ul>
       </section>
       </template>
@@ -279,78 +275,8 @@ onMounted(load)
   padding-left: var(--pn-space-3);
 }
 
-.what {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.title {
-  color: var(--pn-text);
-  font-size: var(--pn-row-title);
-  line-height: 1.3;
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
-}
-
-.title:hover {
-  text-decoration: none;
-  color: var(--pn-accent);
-}
-
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px var(--pn-space-3);
-  margin: 0;
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-faint);
-}
-
-.meta > span + span::before {
-  content: '·';
-  margin-right: var(--pn-space-3);
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding-top: 2px;
-}
-
-.cells {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-
-.lbl {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--pn-text-sm);
-  color: var(--pn-pencil-text);
-}
-
-.none {
-  font-size: var(--pn-text-sm);
-  color: var(--pn-text-faint);
-}
-
 cite {
   font-style: normal;
-}
-
-.state {
-  padding-top: 4px;
-  font-size: var(--pn-text-sm);
-}
-
-.pn-chev {
-  align-self: center;
 }
 
 @container reviews (max-width: 760px) {
@@ -363,37 +289,9 @@ cite {
     gap: var(--pn-space-3) var(--pn-space-4);
   }
 
-  .what {
-    grid-column: 1 / -1;
-  }
-
-  .panel {
-    grid-column: 1;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px var(--pn-space-3);
-    padding-top: 0;
-  }
-
-  .state {
-    grid-column: 2;
-    justify-self: end;
-    align-self: center;
-    padding-top: 0;
-  }
-
-  .pn-chev {
-    display: none;
-  }
-
   .filters .pn-input {
     flex: 1 1 140px;
     min-width: 0;
-  }
-
-  .lbl {
-    white-space: normal;
   }
 }
 </style>
