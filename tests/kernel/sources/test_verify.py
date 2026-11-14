@@ -179,6 +179,35 @@ def test_a_range_with_its_dash_still_matches_a_source_that_spaces_its_separators
     )
 
 
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("latency changed by -12.5% under load", "latency changed by 12.5% under load"),
+        ("latency changed by 12.5% under load", "latency changed by −12.5% under load"),
+        ("12.5%", "latency changed by −12.5% under load"),
+        ("the gap was −0.3 points on average", "the gap was 0.3 points on average (n = 9)"),
+    ],
+)
+def test_a_minus_sign_is_part_of_the_number(quote: str, text: str) -> None:
+    assert verify_quote(quote, _span(0, text)) == "unverified"
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("latency changed by −12.5% under load", "latency changed by -12.5% under load"),
+        ("the cost stayed within -0.3 % to +6.0 %", "the cost stayed within -0 . 3 % to +6 . 0 %"),
+        ("the ratio drops to 62-64% here", "the ratio drops to 62 -64% here"),
+        ("reduces latency by 2.7-3.1 ×", "reduces latency by 2 . 7 -3 . 1 ×"),
+        ("4.7 ms", "merges took 2.4-4.7 ms"),
+        ("stream at 93 GBs -1 , while", "all stream at 93 GBs -1 , while pinned memory"),
+        ("the gap was −0.3 points on average", "the gap was − 0.3 points on average"),
+    ],
+)
+def test_ranges_exponents_and_spaced_minus_signs_still_verify(quote: str, text: str) -> None:
+    assert verify_quote(quote, _span(0, text)) == "verified"
+
+
 def test_running_text_reads_on_past_a_figure_set_into_it() -> None:
     texts = [
         ("paragraph", "Agents debate in three roles, a proposer advancing a position, a reviewer"),

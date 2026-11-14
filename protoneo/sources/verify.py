@@ -79,6 +79,10 @@ _EMPHASIS_RE = re.compile(r"\*+|_+|`+|\\(?=[^\w\s])")
 _JOIN_RE = re.compile(r"(?<=[^\W\d_])-\s*(?=[^\W_])|(?<=[^\W_])-\s*(?=[^\W\d_])")
 _SPACE_RE = re.compile(r"\s+")
 _TOKEN_RE = re.compile(r"[^\W_]+(?:[.,][^\W_]+)*")
+# A minus sign: a dash on a digit's front, after a space, an opening bracket or a
+# relation, but not after a number, where the dash is a range the parse spaced ("62 -64%").
+_SIGN = r"(?<![^\s(\[{=:;,/<>~≈])(?<![\d%×)\]]\s)-(?=\d)"
+_SIGNED_TOKEN_RE = re.compile(rf"(?:{_SIGN})?[^\W_]+(?:[.,][^\W_]+)*")
 _ELLIPSIS_RE = re.compile(r"\s*[\[(]?\s*\.{3,}\s*[\])]?\s*")
 _EDGE = " \"'"
 # Quoting habits add these at the two outer ends of a quote ("in shuffled
@@ -94,6 +98,8 @@ _NT_RE = re.compile(r"n't\b")
 # never puts a space before a separator, so only that pattern closes up.
 _SPACED_SEPARATOR_RE = re.compile(r"(?<=\d)\s+([.,])\s*(?=\d)")
 _SPACED_UNIT_RE = re.compile(r"(?<=\d)\s+(?=[%×])")
+# U+2212 is only ever a minus, so a space after it is the PDF's, as in "− 0.3".
+_SPACED_MINUS_RE = re.compile(r"\u2212\s+(?=\d)")
 _SUBSCRIPT_RE = re.compile(r"(?<=[^\W_])_(?=[^\W_])")
 _DECIMAL_RANGE_RE = re.compile(r"(?<=\d\.\d)(\d*)\s*[-\u2010-\u2015\u2212]\s*(?=\d+\.\d)")
 # What a page sets into the running text, which reads on past it.
@@ -118,21 +124,23 @@ def _exact(fragment: str, text: str) -> bool:
     """Substring match that cannot start or end inside a word or number.
 
     As in ``tokens``, 41.2 and 41,000 are single numbers, so "41" does not match
-    inside either.
+    inside either, and a minus sign is the number's own, so "12.5" does not match
+    "-12.5".
     """
     pattern = re.escape(fragment)
     if fragment[:1].isalnum():
-        pattern = r"(?<![^\W_])(?<![^\W_][.,])" + pattern
+        pattern = rf"(?<![^\W_])(?<![^\W_][.,])(?<!{_SIGN})" + pattern
     if fragment[-1:].isalnum():
         pattern = pattern + r"(?![^\W_]|[.,][^\W_])"
     return re.search(pattern, text) is not None
 
 
 def _alignment_tokens(normalized: str) -> list[str]:
-    """Tokens for ordered alignment, with contracted negations spelled out as ``not``."""
+    """Tokens for ordered alignment: contracted negations spelled out as ``not``, and a
+    number's minus sign kept on it."""
     for pattern, spelled in _CONTRACTIONS:
         normalized = pattern.sub(spelled, normalized)
-    return tokens(_NT_RE.sub(" not", normalized))
+    return _SIGNED_TOKEN_RE.findall(_NT_RE.sub(" not", normalized))
 
 
 def _is_critical(token: str) -> bool:
@@ -227,9 +235,10 @@ def _fragments(quote: str) -> list[str]:
 
 
 def _layout_form(text: str, *, ranges: bool = False) -> str:
-    """``text`` with spaced number separators closed up and subscript underscores as
-    spaces. With ``ranges``, a decimal range's dash goes too ("2.4-4.7" -> "2.44.7")."""
-    text = _SPACED_SEPARATOR_RE.sub(r"\1", text)
+    """``text`` with spaced number separators and minus signs closed up and subscript
+    underscores as spaces. With ``ranges``, a decimal range's dash goes too ("2.4-4.7" ->
+    "2.44.7")."""
+    text = _SPACED_SEPARATOR_RE.sub(r"\1", _SPACED_MINUS_RE.sub("\u2212", text))
     if ranges:
         text = _DECIMAL_RANGE_RE.sub(r"\1", text)
     return _SUBSCRIPT_RE.sub(" ", _SPACED_UNIT_RE.sub("", text))
