@@ -74,6 +74,8 @@ describe('readObject', () => {
     expect(nums(r).map((n) => [n.value, n.check])).toEqual([['32', 'described'], ['100', 'unread']])
     expect(r.absent).toEqual([])
     expect(r.summary).toBe('The text reads 2 numbers off it; its description shows 1 of them.')
+    const one = readObject(object({ kind: 'figure', number: '8', label: 'Fig. 8', span_id: 'f', status: 'described', mentions: ['m'] }), spans(fig, span('m', 'Enabling all gates shifts wall time by about 2% (Fig. 8).')))
+    expect(one.summary).toBe('The text reads 1 number off it; its description does not show it.')
   })
 
   it('says plainly when nothing points to it', () => {

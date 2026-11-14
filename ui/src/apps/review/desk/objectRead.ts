@@ -263,6 +263,15 @@ function summary(object: ObjectEntry, r: Omit<ObjectRead, 'summary'>): string {
     return out.join(' ')
   }
   if (!r.read) return `${pointed}, without reading a number off it.`
-  const shows = !r.description ? '' : `; its description shows ${r.described === r.read ? (r.read === 1 ? 'it' : 'all of them') : r.described ? `${r.described} of them` : 'none of them'}`
+  const one = r.read === 1
+  const shows = !r.description
+    ? ''
+    : r.described === r.read
+      ? `; its description shows ${one ? 'it' : 'all of them'}`
+      : r.described
+        ? `; its description shows ${r.described} of them`
+        : one
+          ? '; its description does not show it'
+          : '; its description shows none of them'
   return `The text reads ${plural(r.read, 'number')} off it${shows}.`
 }
