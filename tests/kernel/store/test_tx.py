@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
+
 import pytest
 
 from protoneo.core.clock import now_iso
@@ -54,3 +57,11 @@ async def test_commit_is_visible_to_readers(store: Store, run_id: str) -> None:
     assert await store.artifacts.get(big) == large
     turn = await store.turns.get(run_id, "t1")
     assert turn is not None and turn.status == "accepted"
+
+
+async def test_concurrent_reads_share_one_reader_thread(store: Store) -> None:
+    # Many reader threads convoy on the GIL, so concurrent reads queue on one thread.
+    names = await asyncio.gather(
+        *(store.db.read(lambda _: threading.current_thread().name) for _ in range(8))
+    )
+    assert set(names) == {"store-reader_0"}

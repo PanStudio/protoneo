@@ -67,7 +67,7 @@ def check_app_statement(app_name: str, sql: str) -> None:
 
 
 class AppTables:
-    """Namespaced SQL for one app. Writes take a ``Tx``; reads use pooled readers."""
+    """Namespaced SQL for one app. Writes take a ``Tx``; reads run on the reader thread."""
 
     def __init__(self, db: Database, app_name: str) -> None:
         self._db = db

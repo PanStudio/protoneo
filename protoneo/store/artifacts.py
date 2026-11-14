@@ -9,6 +9,7 @@ its name is its hash, and the next ``put`` of the same bytes reuses it.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
 from pathlib import Path
@@ -62,7 +63,7 @@ class ArtifactStore:
             raise NotFound(f"artifact {artifact_id} not found")
         if raw["inline"] is not None:
             return bytes(raw["inline"])
-        return await self._db.read(lambda _: _read_file(self.root / raw["path"]))
+        return await asyncio.to_thread(_read_file, self.root / raw["path"])
 
     async def get_text(self, artifact_id: str) -> str:
         return (await self.get(artifact_id)).decode("utf-8")
