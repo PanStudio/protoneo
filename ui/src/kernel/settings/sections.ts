@@ -29,7 +29,7 @@ export const SECTIONS: readonly SettingsSection[] = [
     id: 'models',
     label: 'Models',
     title: 'Models',
-    lede: 'Which model fills each seat, where it runs and whether it is ready. The lineup file decides; this page shows what it decided.',
+    lede: 'Which model fills each seat, where it runs and whether it is ready. Change any seat here; the lineup file keeps the choice.',
   },
   {
     id: 'endpoints',

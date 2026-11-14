@@ -131,6 +131,10 @@ export interface Job {
   /** The run's program, as it was launched: its name and whether it has a venue form. */
   programName: string
   hasForm: boolean
+  /** The lineup the job's writer, judge and report sections come from. */
+  lineup: string | null
+  /** False for a job started before jobs kept their lineup: it follows the lineup in use now. */
+  lineupPinned: boolean
 }
 
 type Json = Record<string, unknown>
@@ -224,6 +228,8 @@ export function toJob(raw: unknown): Job {
     reviewDone: o.review_done === true,
     programName: str(o.program_name),
     hasForm: o.has_form === true,
+    lineup: strOrNull(o.lineup),
+    lineupPinned: o.lineup_pinned !== false,
     reports: list(o.reports).map(toReportState),
     decisions: list(o.decisions).map((raw) => {
       const d = obj(raw)

@@ -10,6 +10,8 @@ import { useKernelServices } from '../services'
 import type { LoadStatus } from './apps'
 
 export type LineupSummary = components['schemas']['LineupSummary']
+export type LineupChoices = components['schemas']['LineupChoices']
+export type LineupSave = components['schemas']['LineupSave']
 export type LoginStart = components['schemas']['LoginStart']
 export type LoginStatus = components['schemas']['LoginStatus']
 export type VlmTestResult = components['schemas']['VlmTestResult']
@@ -37,6 +39,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const status = ref<LoadStatus>('idle')
   const error = shallowRef<ApiError | null>(null)
   const saving = ref(false)
+  /** The lineup Settings saved last, so its swap warnings outlive the editor. */
+  const lastSaved = shallowRef<LineupSummary | null>(null)
 
   async function load(): Promise<void> {
     status.value = 'loading'
@@ -94,6 +98,24 @@ export const useSettingsStore = defineStore('settings', () => {
     return api.get('/api/v1/providers/{name}/login-status', { path: { name: provider }, query: { flow_id: flowId } })
   }
 
+  function lineupChoices(): Promise<LineupChoices> {
+    return api.get('/api/v1/lineups/choices')
+  }
+
+  /** Save a lineup file (and make it active when ``body.activate``); then list them again. */
+  async function saveLineup(name: string, body: LineupSave): Promise<LineupSummary> {
+    const saved = await api.put('/api/v1/lineups/{name}', { path: { name }, body })
+    lastSaved.value = saved
+    await load()
+    return saved
+  }
+
+  async function activateLineup(name: string): Promise<LineupSummary> {
+    const active = await api.post('/api/v1/lineups/{name}/activate', { path: { name } })
+    await load()
+    return active
+  }
+
   async function logout(provider: string): Promise<void> {
     await api.post('/api/v1/providers/{name}/logout', { path: { name: provider } })
   }
@@ -113,5 +135,9 @@ export const useSettingsStore = defineStore('settings', () => {
     completeLogin,
     loginStatus,
     logout,
+    lastSaved,
+    lineupChoices,
+    saveLineup,
+    activateLineup,
   }
 })

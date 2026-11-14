@@ -181,6 +181,9 @@ onBeforeUnmount(() => run.value?.detach())
     <template v-else>
       <ChairBar :run="run" />
       <p v-if="failure" class="banner bad" role="alert">{{ failure }}</p>
+      <p v-if="!job.lineupPinned" class="banner">
+        This review started before reviews kept their lineup, so its writer and judge come from the lineup in use now<template v-if="job.lineup">, <span class="pn-mono">{{ job.lineup }}</span></template>, which may not be the one its panel ran on.
+      </p>
       <JobTabs
         :tab="tab"
         :job="job"

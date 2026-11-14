@@ -6,8 +6,10 @@
 import { computed } from 'vue'
 import type { LineupSummary } from '../stores/settings'
 import CopyCommand from './CopyCommand.vue'
+import PButton from '../ui/PButton.vue'
 
-const props = defineProps<{ lineups: readonly LineupSummary[] }>()
+const props = defineProps<{ lineups: readonly LineupSummary[]; switching?: string | null }>()
+const emit = defineEmits<{ use: [name: string] }>()
 
 const ready = computed(() => props.lineups.filter((l) => l.valid && !l.active))
 const broken = computed(() => props.lineups.filter((l) => !l.valid))
@@ -46,8 +48,7 @@ roles:
   <div class="howto">
     <template v-if="ready.length">
       <p class="lede">
-        {{ ready.length === 1 ? 'A lineup file is' : `${ready.length} lineup files are` }} in your data folder. The server reads one when it starts:
-        restart it with the one you want, then check again.
+        {{ ready.length === 1 ? 'A lineup file is' : `${ready.length} lineup files are` }} in your data folder. Use the one you want; new reviews start on it at once.
       </p>
       <ul class="files">
         <li v-for="l in ready" :key="l.name" class="file">
@@ -55,7 +56,7 @@ roles:
             <b class="pn-mono">{{ l.name }}</b>
             <span class="pn-muted">{{ l.roles.length }} {{ l.roles.length === 1 ? 'seat' : 'seats' }}, {{ places(l) }}</span>
           </p>
-          <CopyCommand :command="`protoneo serve --lineup ${l.name}`" :label="`the command for ${l.name}`" />
+          <PButton size="sm" :loading="switching === l.name" :disabled="!!switching" @click="emit('use', l.name)">Use {{ l.name }}</PButton>
         </li>
       </ul>
     </template>
@@ -77,11 +78,7 @@ roles:
           </p>
         </details>
       </li>
-      <li>
-        <b>Restart the server with it.</b>
-        <CopyCommand command="protoneo serve --lineup my-lineup" />
-      </li>
-      <li><b>Come back and check again.</b> The seats show up here.</li>
+      <li><b>Come back and check again.</b> The file shows up here; use it, and its seats show up. After that you can change any seat here.</li>
     </ol>
 
     <ul v-if="broken.length" class="broken" aria-label="Lineup files that cannot be used">

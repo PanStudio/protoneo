@@ -2,15 +2,17 @@
 // Settings › Models: the lineup in use, made concrete. First from the
 // machines' side (each node, where it runs, whether it is ready, the models on
 // it and the seats each model fills), then from the seats' side.
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { ApiError } from '../api/problem'
 import { useSettingsStore } from '../stores/settings'
 import { useSystemStore } from '../stores/system'
 import PButton from '../ui/PButton.vue'
 import PIcon from '../ui/PIcon.vue'
 import PStatus from '../ui/PStatus.vue'
-import { groupLineupRoles, lineupChanges, lineupNodes, roleLabel, seatDiversityNotice, subscriptionFor, WHERE_LABEL, type LineupNode } from './adapters'
-import CopyCommand from './CopyCommand.vue'
+import { groupLineupRoles, lineupNodes, roleLabel, seatDiversityNotice, subscriptionFor, WHERE_LABEL, type LineupNode } from './adapters'
+import LineupEditor from './LineupEditor.vue'
 import LineupHowTo from './LineupHowTo.vue'
+import LineupOthers from './LineupOthers.vue'
 import LineupSeats from './LineupSeats.vue'
 import SettingsGroup from './SettingsGroup.vue'
 import SettingsHead from './SettingsHead.vue'
@@ -21,10 +23,26 @@ const active = computed(() => system.lineup)
 const nodes = computed(() => lineupNodes(active.value))
 const seats = computed(() => (active.value ? (groupLineupRoles(active.value.roles).find((g) => g.id === 'seats')?.roles ?? []) : []))
 const diversity = computed(() => seatDiversityNotice(seats.value))
-const others = computed(() =>
-  settings.lineups.filter((l) => !l.active).map((l) => ({ ...l, changes: active.value && l.valid ? lineupChanges(active.value.roles, l.roles) : [] })),
-)
 const gateway = computed(() => system.health?.gateway.state ?? 'unknown')
+const editing = ref(false)
+const warnings = computed(() => settings.lineups.find((l) => l.active)?.warnings ?? [])
+const switching = ref<string | null>(null)
+const switchError = ref<string | null>(null)
+
+async function use(name: string): Promise<void> {
+  switching.value = name
+  switchError.value = null
+  try {
+    await settings.activateLineup(name)
+    await system.load()
+  } catch (cause) {
+    if (!(cause instanceof ApiError)) throw cause
+    const errors = Array.isArray(cause.problem.errors) ? `: ${cause.problem.errors.join('; ')}` : ''
+    switchError.value = `${cause.detail ?? cause.message}${errors}`
+  } finally {
+    switching.value = null
+  }
+}
 
 // Cloud seats run on their subscription, not through the gateway, so only the others stop when it fails.
 function readiness(n: LineupNode): { status: string; label: string } {
@@ -69,7 +87,8 @@ function seatNames(roles: readonly { role: string }[]): string {
     </SettingsHead>
 
     <SettingsGroup v-if="!active" title="No lineup is in use yet" lede="A lineup file names the model in each seat and where it runs. Until one is in use, no seat has a model.">
-      <LineupHowTo :lineups="settings.lineups" />
+      <LineupHowTo :lineups="settings.lineups" :switching="switching" @use="use" />
+      <p v-if="switchError" class="err" role="alert">{{ switchError }}</p>
     </SettingsGroup>
     <template v-else>
       <SettingsGroup title="Where your models run" :count="nodes.length" lede="Each node, where it is, whether it is ready, and the seats each of its models fills.">
@@ -100,49 +119,31 @@ function seatNames(roles: readonly { role: string }[]): string {
         </p>
       </SettingsGroup>
 
-      <SettingsGroup title="Seats" :count="active.roles.length" lede="Every seat in the lineup, the model in it and where that model runs.">
-        <LineupSeats :roles="active.roles" />
+      <SettingsGroup
+        title="Seats"
+        :count="active.roles.length"
+        :lede="editing ? 'Pick the model for each seat. Any model the gateway serves, or a subscription model.' : 'Every seat in the lineup, the model in it and where that model runs.'"
+      >
+        <template v-if="!editing" #actions>
+          <PButton icon="edit" @click="editing = true">Change seats</PButton>
+        </template>
+        <LineupEditor v-if="editing" :lineup="active" @done="editing = false" />
+        <LineupSeats v-else :roles="active.roles" />
+        <div v-if="!editing && settings.lastSaved" class="saved" role="status">
+          <span>
+            Saved <span class="pn-mono">{{ settings.lastSaved.name }}</span><template v-if="settings.lastSaved.name === active.name">, in use for new reviews</template>.
+            <template v-if="settings.lastSaved.warnings?.length && settings.lastSaved.name !== active.name"> Its order makes a node swap more than it must: {{ settings.lastSaved.warnings.join(' ') }}</template>
+          </span>
+          <PButton size="sm" variant="ghost" @click="settings.lastSaved = null">Dismiss</PButton>
+        </div>
+        <div v-if="!editing && warnings.length" class="pn-pencil note">
+          <span class="pn-sign pn-sign--pencil" aria-hidden="true" />
+          <span>This order makes a node swap more than it must: {{ warnings.join(' ') }}</span>
+        </div>
       </SettingsGroup>
     </template>
 
-    <SettingsGroup
-      v-if="active && others.length"
-      title="Other lineup files"
-      :count="others.length"
-      lede="In your data folder, not in use. The server reads one lineup when it starts; to switch, restart it with another."
-    >
-      <ul class="pn-rows">
-        <li v-for="l in others" :key="l.name" class="other">
-          <b class="pn-mono">{{ l.name }}</b>
-          <template v-if="l.valid">
-            <span class="pn-muted">
-              <span class="pn-num">{{ l.roles.length }}</span> seats ·
-              <template v-if="l.changes.length">switching changes <span class="pn-num">{{ l.changes.length }}</span></template>
-              <template v-else>the same models as {{ active.name }}</template>
-            </span>
-            <CopyCommand class="cmd" :command="`protoneo serve --lineup ${l.name}`" :label="`the command for ${l.name}`" />
-            <details v-if="l.changes.length" class="diff">
-              <summary>Seat by seat, {{ active.name }} to {{ l.name }}</summary>
-              <ul class="changes">
-                <li v-for="c in l.changes" :key="c.role" class="change">
-                  <span class="seat">{{ roleLabel(c.role) }}</span>
-                  <template v-if="c.thinking">
-                    <span class="same">same model</span>
-                    <span class="to"><span class="pn-mono">{{ c.to }}</span>, {{ l.roles.find((x) => x.role === c.role)?.thinking ? 'now thinks first' : 'stops thinking first' }}</span>
-                  </template>
-                  <template v-else>
-                    <span :class="['pn-mono', 'from', { none: !c.from }]">{{ c.from ?? 'no seat' }}</span>
-                    <PIcon class="arrow" name="right" :size="12" />
-                    <span :class="['pn-mono', 'to', { none: !c.to }]">{{ c.to ?? 'no seat' }}</span>
-                  </template>
-                </li>
-              </ul>
-            </details>
-          </template>
-          <span v-else class="err">Cannot be used: {{ l.error ?? 'the file does not parse' }}</span>
-        </li>
-      </ul>
-    </SettingsGroup>
+    <LineupOthers v-if="active" :active="active" :switching="switching" :error="switchError" @use="use" />
   </section>
 </template>
 
@@ -237,110 +238,17 @@ function seatNames(roles: readonly { role: string }[]): string {
   font-size: var(--pn-text-sm);
 }
 
-.other {
+.saved {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-2) var(--pn-space-4);
+  color: var(--pn-text-muted);
+  font-size: var(--pn-text-sm);
 }
 
 .err {
   color: var(--pn-danger);
-}
-
-.diff {
-  flex-basis: 100%;
-}
-
-.diff summary {
-  width: fit-content;
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
-  cursor: pointer;
-}
-
-.diff summary:hover {
-  color: var(--pn-text);
-}
-
-.changes {
-  display: grid;
-  grid-template-columns: max-content max-content max-content 1fr;
-  gap: var(--pn-space-1) var(--pn-space-3);
-  margin: var(--pn-space-3) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--pn-text-sm);
-}
-
-.change {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: baseline;
-}
-
-.seat {
-  padding-right: var(--pn-space-2);
-}
-
-.same {
-  grid-column: 2 / 4;
-  color: var(--pn-text-faint);
-  font-style: italic;
-}
-
-.to {
-  grid-column: 4;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.seat {
-  color: var(--pn-text);
-  font-weight: 550;
-}
-
-@container shell-main (max-width: 640px) {
-  .changes {
-    grid-template-columns: max-content 1fr;
-  }
-
-  .from,
-  .same {
-    grid-column: 2;
-  }
-
-  .arrow {
-    display: none;
-  }
-
-  .to {
-    grid-column: 2;
-  }
-}
-
-.from {
-  color: var(--pn-text-faint);
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--pn-text-faint) 60%, transparent);
-}
-
-.to {
-  color: var(--pn-text);
-}
-
-.none {
-  font-family: inherit;
-  font-style: italic;
-  text-decoration: none;
-}
-
-.arrow {
-  align-self: center;
-  color: var(--pn-text-faint);
-}
-
-.cmd {
-  flex: 0 1 auto;
-  margin-left: auto;
 }
 
 @container shell-main (max-width: 640px) {
