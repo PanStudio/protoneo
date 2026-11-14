@@ -248,8 +248,9 @@ class ClaudeSdkGateway:
         self._status: Expiring[AuthStatus] = Expiring(_STATUS_TTL_S, self._read_status)
         self._catalog: Expiring[list[dict[str, Any]]] = Expiring(_CATALOG_TTL_S, self._read_catalog)
 
-    async def status(self) -> AuthStatus:
-        return await self._status.get()
+    async def status(self, *, fresh: bool = False) -> AuthStatus:
+        """The machine's login; ``fresh`` re-reads it instead of using the last answer."""
+        return await self._status.get(fresh=fresh)
 
     async def models(self) -> list[dict[str, Any]]:
         return await self._catalog.get()

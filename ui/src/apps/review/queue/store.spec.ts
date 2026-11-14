@@ -43,3 +43,25 @@ describe('useQueueStore.detailsMany', () => {
     expect(get).toHaveBeenCalledTimes(3)
   })
 })
+
+describe('useQueueStore.papers', () => {
+  it('reads the rows, the jobs and the waiting list in one request', async () => {
+    const program = { program_id: 'p1', name: 'Venue 26', kind: 'conference', status: 'active', packets_dir: '' }
+    const next_action = { kind: 'open_review', label: 'Open your review', href: '/review/jobs/j1' }
+    const item = { program_id: 'p1', submission_id: 's1', job_id: 'j1', title: 'A paper', track: '', stage: 'your_review', next_action, needs_you: true, updated_at: '2026-01-02T00:00:00Z' }
+    const job = { job_id: 'j1', program_id: 'p1', submission_id: 's1', source_ids: ['src1'], run_id: 'r1', run_status: 'completed', created_at: '2026-01-01T00:00:00Z' }
+    const get = vi.fn(async () => ({ programs: [{ program, counts: {}, items: [item] }], needs_you: [item], jobs: [job] }))
+    const app = createApp(Empty)
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: [] })
+    app.use(createPinia())
+    const { apps } = await import('../../apps')
+    const waiting = apps.find((a) => a.name === 'review')!.waiting!
+
+    const [rows, jobs, listed] = await app.runWithContext(() => Promise.all([useQueueStore().papers(), useQueueStore().jobs(), waiting()]))
+
+    expect(get.mock.calls).toEqual([['/api/v1/apps/review/queue/overview']])
+    expect(jobs.map((j) => j.jobId)).toEqual(['j1'])
+    expect(rows.map((r) => [r.job_id, r.runId])).toEqual([['j1', 'r1']])
+    expect(listed.map((w) => w.where)).toEqual(['Venue 26'])
+  })
+})

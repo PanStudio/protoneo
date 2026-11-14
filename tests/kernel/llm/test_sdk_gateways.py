@@ -1,7 +1,9 @@
-"""The Claude and Copilot SDK adapters: one turn with no tools, served-model passthrough."""
+"""The Claude and Copilot SDK adapters: one turn with no tools, served-model passthrough.
+Their cached login and catalog never keep a page waiting on a CLI once answered."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from types import SimpleNamespace
 from typing import Any
@@ -13,6 +15,7 @@ from protoneo.core.errors import GatewayUnavailable, LoginRequired, ValidationFa
 from protoneo.llm.gateway_claude_sdk import ClaudeSdkGateway
 from protoneo.llm.gateway_copilot_sdk import CopilotSdkGateway
 from protoneo.llm.gateway_litellm import ServedModelMismatch
+from protoneo.llm.sdk_common import Expiring
 from protoneo.llm.types import ChatMessage, LLMRequest, ModelTier, ToolDef
 
 MESSAGES = [ChatMessage(role="system", content="S"), ChatMessage(role="user", content="U")]
@@ -223,3 +226,28 @@ async def test_copilot_missing_login_names_the_command() -> None:
         await CopilotSdkGateway(client_factory=lambda: client).generate(
             LLMRequest(model="copilot/gpt-6-luna", messages=MESSAGES)
         )
+
+
+async def test_an_old_answer_is_served_at_once_while_a_shared_reload_runs() -> None:
+    loads: list[int] = []
+    gate = asyncio.Event()
+
+    async def load() -> str:
+        loads.append(len(loads))
+        if len(loads) > 1:
+            await gate.wait()
+        return f"v{len(loads)}"
+
+    cache = Expiring(0.0, load)
+    assert await asyncio.wait_for(asyncio.gather(cache.get(), cache.get()), 1) == ["v1", "v1"]
+    assert loads == [0]
+    # Past its age the answer still comes back at once; one reload runs behind it.
+    assert await asyncio.wait_for(cache.get(), 1) == "v1"
+    await asyncio.sleep(0)
+    assert await asyncio.wait_for(cache.get(), 1) == "v1"
+    assert loads == [0, 1]
+    gate.set()
+    async with asyncio.timeout(1):
+        while cache.peek() != "v2":
+            await asyncio.sleep(0)
+    assert await cache.get(fresh=True) == "v3"

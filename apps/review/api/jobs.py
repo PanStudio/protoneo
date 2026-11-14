@@ -33,7 +33,7 @@ from apps.review.jobs import (
     reports_expected,
 )
 from apps.review.judge import Judgment, judgments
-from apps.review.orchestrate import program_for_run, role_reports
+from apps.review.orchestrate import RunPrograms, program_for_run, role_reports
 from apps.review.programs import JobRole, Program, ReviewJob
 from apps.review.report_worker import ReportWorker
 from apps.review.reports import TEMPLATES, template_for
@@ -125,6 +125,9 @@ class JobView(BaseModel):
     review_done: bool = False
     """The reviewer is through: the venue's form exported or, with no form to export, the
     review signed as it stands. Lists can then leave the paper out of what waits on you."""
+    program_name: str = ""
+    has_form: bool = False
+    """The run's program has a venue review form, so the job's answers can fill it."""
 
 
 def _decisions(structured: dict[str, Any], order: list[str]) -> list[DecisionBrief]:
@@ -154,16 +157,35 @@ def _ref(report: Report | None) -> ReportRef | None:
     )  # fmt: skip
 
 
+class _Titles:
+    """Each template's planned section titles under the lineup, built once per program
+    in a read. Programs from RunPrograms are shared instances, so they key by identity."""
+
+    def __init__(self, ctx: KernelContext) -> None:
+        self._ctx = ctx
+        self._seen: dict[tuple[int, str], tuple[Program, list[tuple[str, str]]]] = {}
+
+    def planned(self, program: Program, template_id: str) -> list[tuple[str, str]]:
+        if self._ctx.lineup is None:
+            return []
+        seen = self._seen.get((id(program), template_id))
+        if seen is None or seen[0] is not program:
+            sections = template_for(template_id, program, self._ctx.lineup).sections
+            seen = (program, [(s.section_id, s.title) for s in sections])
+            self._seen[(id(program), template_id)] = seen
+        return seen[1]
+
+
 def _report_state(
     ctx: KernelContext, program: Program, template_id: str, latest: Report | None,
     *, role_report: bool, building: bool, judgment: Judgment | None = None,
+    titled: _Titles | None = None,
 ) -> ReportState:  # fmt: skip
     """``latest`` as a ReportState. Sections a build has not reached are pending, and the
     next one is ``writing`` while a build runs. A build that has not committed its first
     section yet shows every section pending, not the previous revision's."""
     if ctx.lineup is not None:
-        planned = template_for(template_id, program, ctx.lineup).sections
-        titles = [(s.section_id, s.title) for s in planned]
+        titles = (titled or _Titles(ctx)).planned(program, template_id)
     else:
         titles = [(s.section_id, s.title) for s in (latest.sections if latest else [])]
     current = latest is not None and (not building or latest.status == "building")
@@ -201,12 +223,14 @@ def _build_job_view(
     expected_reports: bool,
     judged: dict[str, Judgment] | None = None,
     review_done: bool = False,
+    titled: _Titles | None = None,
 ) -> JobView:
     role_template = next(iter(role_reports(program, spec)), None)
     listed = [t for t in program.reports if t in TEMPLATES]
     building = worker.building_templates(job.run_id)
     role_only = [role_template] if role_template else []
     in_build = set() if building is None else set(building or role_only)
+    titled = titled or _Titles(ctx)
     states = [
         _report_state(
             ctx,
@@ -215,6 +239,7 @@ def _build_job_view(
             latest.get(t),
             role_report=t == role_template,
             building=t in in_build,
+            titled=titled,
             judgment=(judged or {}).get(t),
         )
         for t in listed
@@ -237,6 +262,7 @@ def _build_job_view(
         status=status, run_status=run.status, stop_reason=run.stop_reason, run_error=run.error,
         ensemble_id=run.ensemble_id, report_template=role_template, report=_ref(mine),
         report_error=error, reports=states, review_done=review_done,
+        program_name=program.name, has_form=program.review_form is not None,
         decisions=[] if shown is None else _decisions(
             shown.structured, [str(c.get("criterion_id")) for c in run.spec.get("criteria", [])]
         ),
@@ -274,13 +300,11 @@ def _report_from_completed_row(row: Any, titles: list[tuple[str, str]]) -> Repor
 
 
 def _resolve_latest_reports(
-    ctx: KernelContext,
     run_id: str,
-    pkey: str,
     program: Program,
     reps_by_key: dict[tuple[str, str], Report],
     rep_rows: dict[tuple[str, str], Any],
-    titles_cache: dict[tuple[str, str], list[tuple[str, str]]],
+    titled: _Titles,
 ) -> dict[str, Report | None]:
     listed = [t for t in program.reports if t in TEMPLATES]
     latest: dict[str, Report | None] = {}
@@ -288,10 +312,7 @@ def _resolve_latest_reports(
         if (run_id, t) in reps_by_key:
             latest[t] = reps_by_key[(run_id, t)]
         elif (row := rep_rows.get((run_id, t))) is not None:
-            if (pkey, t) not in titles_cache:
-                sects = template_for(t, program, ctx.lineup).sections if ctx.lineup else []
-                titles_cache[(pkey, t)] = [(s.section_id, s.title) for s in sects]
-            latest[t] = _report_from_completed_row(row, titles_cache[(pkey, t)])
+            latest[t] = _report_from_completed_row(row, titled.planned(program, t))
         else:
             latest[t] = None
     return latest
@@ -311,7 +332,7 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
             sub_ids,
         ),
         ctx.store.runs.get_many(run_ids),
-        ctx.store.reports.latest_for_runs(run_ids),
+        ctx.store.reports.latest_for_runs(run_ids, structured_keys=["decisions"]),
         WorksheetStore(ctx).finished([j.job_id for j in jobs]),
     )
     subs = {
@@ -323,8 +344,7 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
     non_completed = [r for r in rep_rows.values() if r.status != "completed"]
     loaded_reps = await asyncio.gather(*(ctx.reports.get(r.report_id) for r in non_completed))
     reps_by_key = {(r.run_id, r.template_id): r for r in loaded_reps}
-    prog_cache: dict[str, Program] = {}
-    titles_cache: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    programs, titled = RunPrograms(ctx), _Titles(ctx)
     out: list[JobView] = []
     for job in jobs:
         if job.submission_id not in subs:
@@ -336,17 +356,12 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
         if run is None:
             raise NotFound(f"run {job.run_id} of job {job.job_id} not found")
         spec = ctx.runs.spec(run)
-        pkey = json.dumps(spec.meta.get("program") or spec.meta.get("program_id"), sort_keys=True)
-        if pkey not in prog_cache:
-            prog_cache[pkey] = await program_for_run(ctx, spec)
-        program = prog_cache[pkey]
-        latest = _resolve_latest_reports(
-            ctx, job.run_id, pkey, program, reps_by_key, rep_rows, titles_cache
-        )
+        program = await programs.of(spec)
+        latest = _resolve_latest_reports(job.run_id, program, reps_by_key, rep_rows, titled)
         expected = bool(role_reports(program, spec)) if run.status == "completed" else False
         out.append(_build_job_view(
             ctx, worker, job, title, source_ids, run, spec, program, latest, expected,
-            review_done=job.job_id in done,
+            review_done=job.job_id in done, titled=titled,
         ))  # fmt: skip
     return out
 

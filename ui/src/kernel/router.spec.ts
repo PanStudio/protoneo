@@ -47,9 +47,13 @@ describe('kernel router', () => {
     setActivePinia(pinia)
     const fetcher = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
+      const health = { status: 'degraded', version: '0.3.0', gateway: { state: 'unreachable', detail: 'no gateway' } }
       if (url.endsWith('/api/v1/health')) {
+        return new Response(JSON.stringify(health), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (url.endsWith('/api/v1/readiness')) {
         return new Response(
-          JSON.stringify({ status: 'degraded', version: '0.3.0', gateway: { state: 'unreachable', detail: 'no gateway' } }),
+          JSON.stringify({ health, lineups: { items: [] }, providers: { endpoints: [], subscriptions: [] } }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         )
       }

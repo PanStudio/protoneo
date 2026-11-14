@@ -3,11 +3,20 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 import yaml
 
-from apps.review.programs import Program, builtin_program_ids, load_program, parse_program
+from apps.review.programs import (
+    Program,
+    builtin_program_ids,
+    cache,
+    load_program,
+    loader,
+    parse_program,
+)
+from apps.review.programs.cache import ProgramCache
 from apps.review.programs.loader import BUILTINS_DIR
 from protoneo.core.errors import NotFound, ValidationFailed
 from protoneo.core.spec import RunSpec
@@ -88,3 +97,28 @@ def test_missing_persona_file_fails() -> None:
 def test_unknown_program_is_not_found() -> None:
     with pytest.raises(NotFound, match="adaptive_venue"):
         load_program("no_such_program")
+
+
+def test_cache_parses_a_builtin_again_only_once_it_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "self_check.yaml"
+    path.write_text((BUILTINS_DIR / "self_check.yaml").read_text())
+    monkeypatch.setattr(loader, "BUILTINS_DIR", tmp_path)
+    monkeypatch.setattr(cache, "BUILTINS_DIR", tmp_path)
+    programs = ProgramCache()
+    first = programs.builtin("self_check")
+    assert programs.builtin("self_check") is first
+    path.write_text(yaml.safe_dump({**yaml.safe_load(path.read_text()), "name": "Renamed"}))
+    assert programs.builtin("self_check").name == "Renamed"
+
+
+def test_cache_validates_a_snapshot_once_per_value() -> None:
+    data = load_program("self_check").model_dump(mode="json")
+    programs = ProgramCache()
+    first = programs.snapshot(data, origin="snapshot")
+    data["name"] = "Edited"
+    edited = programs.snapshot(data, origin="snapshot")
+    assert edited.name == "Edited" and edited is not first
+    data["name"] = first.name
+    assert programs.snapshot(data, origin="snapshot") is first

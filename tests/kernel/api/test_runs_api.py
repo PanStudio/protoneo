@@ -125,6 +125,13 @@ async def test_generic_run_over_http_with_no_app(bare: httpx.AsyncClient, kit: A
         assert set(labels.values()) == seats - {viewer}
         assert all(label.startswith("Panelist ") for label in labels)
     assert (await bare.get(f"/api/v1/runs/{run_id}/labels")).json()["viewers"] == viewers
+    # The console is those five reads in one.
+    console = (await bare.get(f"/api/v1/runs/{run_id}/console")).json()
+    assert console["run"] == run and console["turns"]["items"] == turns
+    assert console["ledger"] == (await bare.get(f"/api/v1/runs/{run_id}/ledger")).json()
+    assert console["state"] == (await bare.get(f"/api/v1/runs/{run_id}/state")).json()
+    assert console["labels"]["viewers"] == viewers
+    assert (await bare.get("/api/v1/runs/run_gone/console")).status_code == 404
     metrics = (await bare.get(f"/api/v1/runs/{run_id}/metrics")).json()
     assert metrics["usage"]["total"]["turns"] == 4
 
