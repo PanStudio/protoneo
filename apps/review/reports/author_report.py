@@ -35,7 +35,12 @@ EVIDENCE_RULES = (
     "and footnotes the source gives for it and keep their limits with the number: a "
     "baseline older than, or configured unlike, the system it is compared with, a remote "
     "call against an in-process one, a structure the authors chose for the baseline, or a "
-    "figure that rests on an assumed price."
+    "figure that rests on an assumed price. Read each quoted sentence to its end: when the "
+    'source goes on with "but", "however" or "except", a claim must hold against the whole '
+    "sentence, and a limit the authors name in prior work is their case for the work, not "
+    "evidence against it. Never name the record, the ledger or its checks in the prose: say "
+    "what the source states or leaves out. The chair's questions went to the panel, so never "
+    "say the authors answered or ignored one."
 )
 
 WRITER_PERSONA = (

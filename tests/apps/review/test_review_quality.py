@@ -149,6 +149,9 @@ def test_both_writers_keep_number_scope_and_never_settle_a_dispute() -> None:
     for persona in (author.WRITER_PERSONA, reviewer.WRITER_PERSONA):
         assert persona.endswith(author.EVIDENCE_RULES)
         assert "not found in its quotes" in persona
+        assert '"but", "however" or "except"' in persona
+        assert "Never name the record, the ledger or its checks" in persona
+        assert "never say the authors answered or ignored one" in persona
     assert "never settle an open dispute" in reviewer.WRITER_PERSONA
     assert "Panelist B" in author.WRITER_PERSONA
 
