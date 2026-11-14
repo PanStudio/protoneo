@@ -3,9 +3,10 @@
 // The paper's own tools first, then the work of the app's machines, then your
 // notes, each group under its material's sign. The open group spreads its
 // views; the others fold to their name and what waits in them, and open again
-// on the view last used there. A view with a key shows it.
+// on the view last used there. A view with a key shows it. Where the row cannot
+// hold every word, a folded group keeps only its sign and what waits in it.
 import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import PButton from '../ui/PButton.vue'
 
 export interface RoomTab {
@@ -40,6 +41,7 @@ function pick(id: string): void {
   emit('open')
 }
 const list = ref<{ $el?: HTMLElement } | null>(null)
+const head = ref<HTMLElement | null>(null)
 
 const last = reactive(new Map<string, string>())
 const openId = computed(() => props.groups.find((g) => g.tabs.some((t) => t.id === model.value))?.id ?? props.groups[0]?.id)
@@ -61,10 +63,29 @@ watch(model, async () => {
   const el = list.value?.$el?.querySelector<HTMLElement>('[aria-selected="true"]')
   if (el && document.activeElement !== el) el.focus()
 })
+
+// Measured, not guessed from a width: the row is tight only while its words overflow it.
+// Set on the element itself, so the fold lands in the same frame as the measure.
+function fit(): void {
+  const row = list.value?.$el
+  if (!head.value || !row) return
+  delete head.value.dataset.tight
+  if (row.scrollWidth > row.clientWidth + 1) head.value.dataset.tight = ''
+}
+let watcher: ResizeObserver | null = null
+onMounted(() => {
+  fit()
+  void document.fonts?.ready.then(fit)
+  if (typeof ResizeObserver === 'undefined' || !list.value?.$el) return
+  watcher = new ResizeObserver(fit)
+  watcher.observe(list.value.$el)
+})
+onBeforeUnmount(() => watcher?.disconnect())
+watch(view, fit, { flush: 'post' })
 </script>
 
 <template>
-  <div class="room-head">
+  <div ref="head" class="room-head">
     <TabsRoot v-model="model" activation-mode="manual" as-child>
       <TabsList ref="list" class="views" aria-label="Reading views">
         <div v-for="g in view" :key="g.id" role="none" :class="['group', { open: g.open }]" :data-group="g.id">
@@ -299,15 +320,22 @@ watch(model, async () => {
   }
 }
 
-/* Narrower still, a group you are not in keeps its sign and what waits in it; its name is still read out. */
-@container room-head (max-width: 399px) {
-  .group:not(:has(.tab.on)) .tab:has(.count) .word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
+/* A tight row: the words close up, and a group you are not in keeps its sign and
+   what waits in it; its name is still read out. */
+.room-head[data-tight] .group {
+  gap: 4px;
+}
+
+.room-head[data-tight] .group + .group {
+  padding-left: var(--pn-space-1);
+}
+
+.room-head[data-tight] .group:not(:has(.tab.on)) .tab:has(.count) .word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 </style>
