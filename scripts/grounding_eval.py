@@ -10,7 +10,8 @@ definitions and stored Ask answers, then runs the page's own TypeScript over
 them (``grounding_eval.mjs``) with pdf.js reading the PDF as the browser does:
 
 * brief and claims map: lines and claims whose quote the paper holds and the
-  page paints on the PDF (located), against those it cannot;
+  page paints on the PDF (located), against those it cannot, and brief lines
+  giving a figure the paper states nowhere (unstated);
 * table reader: numbers the text cites with a table that a cell holds or two
   cells work out (agree), that no cell holds (disagree), or that sit with a
   table the reader cannot parse (can't read);
@@ -201,6 +202,7 @@ COLUMNS = (
     ("Paper", 22),
     ("Claims located", 15),
     ("Brief placed", 13),
+    ("Unstated", 8),
     ("Tables ok/dis/cant", 18),
     ("Ref numbers", 12),
     ("Markers ok/unres/wrong (told)", 29),
@@ -218,6 +220,7 @@ def _row(r: dict[str, Any]) -> list[str]:
         _name(r["title"]),
         f"{c['located']}/{c['total']} {_pct(c['located'], c['total'])}",
         f"{b['placed']}/{b['shown']} (−{b['dropped']})",
+        f"{b.get('unstated', 0)}",
         f"{t['agree'] + t['worked']}/{t['disagree']}/{t['cantRead']}",
         f"{f.get('labelled', 0) - f.get('misnumbered', 0)}/{f.get('labelled', 0)}",
         f"{f['resolved']}/{f['unresolved']}/{f['wrong']} ({f.get('shown', 0)})",

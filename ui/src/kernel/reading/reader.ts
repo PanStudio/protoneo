@@ -7,6 +7,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
 import { useKernelServices } from '../services'
+import { useOnReconnect } from '../stores/connection'
 import { applyEvent, parseEvent, startLive, type LiveExchange } from './exchange'
 import { ANCHOR_LIMITS, anchorProblem, problemText } from './notes'
 import type { Conversation, ConversationDetail, LoadStatus, Passage, ReaderExchange, ReaderInfo } from './types'
@@ -142,6 +143,7 @@ export function readerStoreSetup(sourceId: string, runId: string | null, topic: 
     controller?.abort()
   }
 
+  useOnReconnect(() => status.value === 'error' && load())
   return { sourceId, runId, info, conversations, current, status, error, live, askError, load, open, startOver, ask, stop }
 }
 

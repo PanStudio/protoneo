@@ -36,6 +36,7 @@ const where = (page: number | null | undefined) => (page == null ? '' : `p. ${pa
 <template>
   <div class="estimate">
     <PSkeleton v-if="store.status === 'loading' || store.status === 'idle'" :lines="6" />
+    <PEmpty v-else-if="store.status === 'error'" title="Could not read the estimate" tone="bad" :retry="() => store.load()">{{ store.error }}</PEmpty>
     <PEmpty v-else-if="!report" title="No estimate" icon="mark">{{ store.error ?? `The estimate is computed once the ${noun()} is parsed.` }}</PEmpty>
     <template v-else>
       <PExchange

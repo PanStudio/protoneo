@@ -452,7 +452,7 @@ UNSUPPORTED_NUMBERS_KEY = "unsupported_numbers"
 
 _NUMBER = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 _NUMBER_RE = re.compile(_NUMBER)
-_CLAIM_NUMBER_RE = re.compile(rf"(?<![\w.,])(?:{_NUMBER})")
+_CLAIM_NUMBER_RE = re.compile(rf"(?<![\w.,^])(?<!\^[-\u2212])(?:{_NUMBER})")
 _UNIT_RE = re.compile(
     r"\s?(?:%|×|x(?![^\W\d_])|(?:[kmgtp]i?b|[kmg]bps|[kmg]hz|[mµun]?s|min|ms)(?![^\W\d_]))",
     re.IGNORECASE,
@@ -466,6 +466,23 @@ _REFERENCE_BEFORE_RE = re.compile(
     re.IGNORECASE,
 )
 _REFERENCE_AFTER_RE = re.compile(r"\s*\]")
+# NFKC would read "16³" as 163, so a superscript is set off as an exponent first.
+_SUPERSCRIPT_RE = re.compile("[\u2070\u00b9\u00b2\u00b3\u2074-\u207b]+")
+# A thousands group set off by a space where the page printed a thin one ("53 253 ns").
+# Only a lone pair joins, so a list that lost its commas ("1 5 10 25 50") does not.
+_SPACED_THOUSANDS_RE = re.compile(
+    r"(?<![\d.,])(?<![\d.,]\s)(?<![\d.,]\s\s)(\d{1,3})[ \u00a0\u2009\u202f]{1,2}"
+    r"(\d{3}(?:\.\d+)?)(?![\d.,]?\d)(?!\s{1,2}\d)"
+)
+# A decimal range whose dash the extraction dropped ("8.710.6" for 8.7-10.6); it
+# can only be read apart against a range the text states, never on its own.
+_MERGED_RANGE_RE = re.compile(r"(?<![\d.])\d+\.\d+\.\d+(?![\d.])")
+_TEXT_RANGE_RE = re.compile(r"(?<![\d.])(\d+\.\d+)\s*[-\u2010-\u2015\u2212]\s*(\d+\.\d+)(?![\d.])")
+
+
+def _number_text(text: str) -> str:
+    text = _SUPERSCRIPT_RE.sub(lambda m: "^" + unicodedata.normalize("NFKC", m.group()), text)
+    return unicodedata.normalize("NFKC", text)
 
 
 def _canonical_number(raw: str) -> str | None:
@@ -507,8 +524,9 @@ def _evidence_values(texts: Iterable[str]) -> set[str]:
     """The values in ``texts``, read as written and with spaced separators closed up."""
     values: set[str] = set()
     for text in texts:
-        text = unicodedata.normalize("NFKC", text)
-        for form in (text, _SPACED_SEPARATOR_RE.sub(r"\1", text)):
+        text = _number_text(text)
+        closed = _SPACED_SEPARATOR_RE.sub(r"\1", text)
+        for form in (text, closed, _SPACED_THOUSANDS_RE.sub(r"\1\2", closed)):
             for raw in _NUMBER_RE.findall(form):
                 value = _canonical_number(raw)
                 if value is not None:
@@ -522,12 +540,20 @@ def unsupported_numbers(text: str, evidence: Iterable[str]) -> list[str]:
     Values compare after dropping thousands separators and trailing zeros, so
     "1,024" equals "1024" and "3.0" equals "3". A percentage is also supported
     by its fraction, so "37%" is supported by "0.37". Evidence extracted as
-    "67 , 878" or "95 . 6" supports 67,878 and 95.6. Units are not compared,
-    which keeps the check conservative.
+    "67 , 878", "95 . 6" or "53 253" supports 67,878, 95.6 and 53,253, and
+    "8.710.6", a range whose dash was lost, supports the range 8.7-10.6 the
+    text states. A superscript is an exponent, so "16³" is not 163. Units are
+    not compared, which keeps the check conservative.
     """
+    evidence = list(evidence)
     have = _evidence_values(evidence)
+    text = _number_text(text)
+    merged = {m for e in evidence for m in _MERGED_RANGE_RE.findall(_number_text(e))}
+    for low, high in _TEXT_RANGE_RE.findall(text):
+        if low + high in merged:
+            have.update(v for v in (_canonical_number(low), _canonical_number(high)) if v)
     missing: list[str] = []
-    for surface, value in _quantities(unicodedata.normalize("NFKC", text)):
+    for surface, value in _quantities(text):
         if value in have:
             continue
         if surface.endswith("%") and format((Decimal(value) / 100).normalize(), "f") in have:

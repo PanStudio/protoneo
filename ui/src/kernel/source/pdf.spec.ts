@@ -8,7 +8,10 @@ const pdf = vi.hoisted(() => ({
 vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: {},
   PDFWorker: class {
-    destroy = vi.fn()
+    // Like pdf.js, a worker let go rejects its own readiness.
+    reject: (e: Error) => void = () => undefined
+    promise = new Promise<void>((_, reject) => (this.reject = reject))
+    destroy = vi.fn(() => this.reject(new Error('Worker was destroyed')))
     constructor() {
       pdf.workers.push(this)
     }
@@ -61,5 +64,41 @@ describe('warmPdf', () => {
     expect(pdf.workers[0]!.destroy).toHaveBeenCalledOnce()
     await openPdf(URL_A)
     expect(pdf.tasks.map((t) => t.args.url ?? 'bytes')).toEqual(['bytes', URL_A])
+  })
+
+  it('lets the worker go quietly when the file does not come, and asks for it by address', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })))
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    try {
+      const { warmPdf, openPdf } = await import('./pdf')
+      warmPdf(URL_A)
+      await openPdf(URL_A)
+      await new Promise((r) => setTimeout(r, 20))
+      expect(pdf.workers[0]!.destroy).toHaveBeenCalledOnce()
+      expect(pdf.tasks.map((t) => t.args.url)).toEqual([URL_A])
+      expect(unhandled).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', unhandled)
+    }
+  })
+})
+
+describe('pdfFailure', () => {
+  it('says why in plain words, never with the file address', async () => {
+    const { pdfFailure } = await import('./pdf')
+    const failed = (name: string, extra: object = {}) => Object.assign(new Error(`Unexpected server response while retrieving PDF "${URL_A}".`), { name, ...extra })
+    const said = [
+      failed('ResponseException', { status: 500 }),
+      failed('ResponseException', { status: 404, missing: true }),
+      failed('InvalidPDFException'),
+      new TypeError('Failed to fetch'),
+    ].map(pdfFailure)
+    expect(said).toEqual([
+      'The server answered 500 when asked for the file.',
+      'The server has no file for it.',
+      'The file is damaged or is not a PDF.',
+      'The connection dropped before the file arrived.',
+    ])
   })
 })

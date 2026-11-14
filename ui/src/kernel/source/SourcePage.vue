@@ -142,7 +142,6 @@ function toggle(id: string): void {
   text-decoration: underline;
 }
 
-
 /* A phone keeps its height for the document. */
 @media (max-width: 700px) {
   .source-page :deep(.head) {
@@ -150,13 +149,14 @@ function toggle(id: string): void {
     gap: var(--pn-space-1);
   }
 
+  /* The whole title, never cut: a phone sets most in two or three short lines. */
   .name {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
     font-size: var(--pn-text-md);
+    line-height: 1.25;
+  }
+
+  .name.waiting {
+    min-height: 3lh;
   }
 }
 </style>

@@ -81,6 +81,13 @@ describe('composeClaims', () => {
     expect(by.leaning).toMatchObject({ support: 'thin', why: 'Only another claim stands behind it, no result.' })
     expect(by.false).toMatchObject({ support: 'open', why: 'The paper does not hold its own quote.' })
 
+    // A design or an artifact the paper describes in its own words is thin with no result, not unsupported.
+    const designs = composeClaims(inputs([node('harness', 'contribution', 6), node('lost', 'contribution', 7, 'x', false)], [])).contributions
+    expect(designs.map((c) => [c.nodeId, c.support, c.why])).toEqual([
+      ['harness', 'thin', 'The paper describes it, but no result was linked to it.'],
+      ['lost', 'open', 'The paper does not hold its own quote.'],
+    ])
+
     // Results behind the claim it leans on count, and say whose they are.
     const through = composeClaims(inputs(nodes, [['base', 'supports', 'leaning'], ['r', 'supports', 'base']])).claims.find((c) => c.nodeId === 'leaning')!
     expect(through.backing).toMatchObject([{ nodeId: 'r', via: 'claim base' }])
@@ -126,6 +133,17 @@ describe('composeClaims', () => {
     expect(k).toMatchObject({ missing: ['98%'], support: 'thin', why: '98% is in no quote behind it.' })
   })
 
+  it('takes a number rounded from one behind it, or a factor the paper spells out, as held, but not across units', () => {
+    const nodes = [
+      node('k', 'claim', 1, 'escalated after 7.27 and 10.45 s, a 55.1% reduction'),
+      node('r', 'result', 2, 'falls 20.02% under mixed load, lasting 4.7 ms; reduced by a factor of four to eleven on three nodes'),
+    ]
+    const input = inputs(nodes, [['r', 'supports', 'k']])
+    input.aid = aid(nodes, { k: ['7.3', '10.5 s', '55%', '20%', '11×', '5 s', '3×', '10.3 s'] })
+    const [k] = composeClaims(input).claims
+    expect(k).toMatchObject({ missing: ['5 s', '3×', '10.3 s'], why: '5 s, 3× and 10.3 s are in no quote behind it.' })
+  })
+
   it('finds a result the analysis left unlinked by the quantity and subject it shares with the claim', () => {
     const nodes = [
       node('k', 'claim', 1, 'scheduling lowers kernel latency by up to 3 × .'), node('same', 'result', 2, 'achieves 3 × lower latency'),
@@ -152,10 +170,28 @@ describe('composeClaims', () => {
     ]
     const [k] = composeClaims(inputs(nodes, [], { spans })).claims
     expect(k!.echo).toMatchObject({ spanId: span(3), page: 3, quantity: '600ns', quote: 'The Memory Aperture methods achieve a latency of 600 ns for small payloads.' })
-    expect(k).toMatchObject({ support: 'open', why: 'No result was found behind it. Its 600 ns recurs on p. 3.' })
+    // Said again in the results, the number is something behind the claim: thin, not unsupported.
+    expect(k).toMatchObject({ support: 'thin', why: 'No result was found behind it. Its 600 ns recurs on p. 3.' })
 
     // A number stated again on another subject is not an echo.
-    expect(composeClaims(inputs(nodes, [], { spans: [spans[0]!, spans[3]!] })).claims[0]!.echo).toBeNull()
+    const alone = composeClaims(inputs(nodes, [], { spans: [spans[0]!, spans[3]!] })).claims[0]!
+    expect(alone).toMatchObject({ echo: null, support: 'open' })
+  })
+
+  it('shows a result in the figure the passage before it introduces, not one it only points to or another section has', () => {
+    const passage = (n: number, text: string): Span => ({ spanId: span(n), seq: n, kind: 'paragraph', text, locator: { page: 3 } as Span['locator'] })
+    const spans = [
+      passage(1, 'We vary the policy. Fig. 4 compares the three policies.'), passage(2, 'Spread cuts latency 3×.'),
+      passage(3, 'As shown in Table VI, the skill ports.'), passage(4, 'All 172 actions were traced.'),
+      passage(5, 'The top panel of Fig. 8 reports tail latency.'), passage(6, 'Latency holds from 1 to 8 nodes.'),
+    ]
+    const nodes = [node('k', 'claim', 0), node('r4', 'result', 2), node('r6', 'result', 4), node('r8', 'result', 6)]
+    const objects = [figure('Fig. 4', 10, [1]), { ...figure('Table VI', 11, [3]), kind: 'table' as const }, figure('Fig. 8', 12, [5])]
+    const edges: [string, string, string][] = [['r4', 'supports', 'k'], ['r6', 'supports', 'k'], ['r8', 'supports', 'k']]
+    const shown = (extra: Partial<ClaimInputs>) =>
+      Object.fromEntries(composeClaims(inputs(nodes, edges, { spans, objects, ...extra })).claims[0]!.backing.map((b) => [b.nodeId, b.shown.map((s) => s.label)]))
+    expect(shown({})).toEqual({ r4: ['Fig. 4'], r6: [], r8: ['Fig. 8'] })
+    expect(shown({ sectionOf: (id) => (id === span(5) ? 'II' : 'III') })).toMatchObject({ r8: [] })
   })
 
   it('brings in what the panel said of the claim or its results, and the cruxes there, leaving withdrawn words out', () => {

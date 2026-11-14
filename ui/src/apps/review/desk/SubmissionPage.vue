@@ -18,7 +18,7 @@ import { useDeskLayers } from './useLayers'
 
 const props = defineProps<{ submissionId: string }>()
 
-const { submission, error, missing } = useSubmission(() => props.submissionId)
+const { submission, error, missing, retry } = useSubmission(() => props.submissionId)
 const sourceId = computed(() => submission.value?.sources[0]?.source_id ?? null)
 const { analysis, error: analysisError } = usePaperAnalysis(sourceId)
 const compliance = computed(() => submission.value?.compliance ?? null)
@@ -50,7 +50,10 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
 </script>
 
 <template>
-  <PPage class="submission-page" :crumbs="[{ label: 'Reviews', to: '/review' }]" :title="submission?.submission.title ?? 'Paper'" source-title flush wide compact>
+  <PPage class="submission-page" :crumbs="[{ label: 'Reviews', to: '/review' }]" flush wide compact>
+    <template #title>
+      <h1 :class="['paper-title', 'pn-source-title', { waiting: !submission && !error && !missing }]">{{ submission?.submission.title ?? (error || missing ? 'Paper' : '') }}</h1>
+    </template>
     <!-- The meta line holds its row from the first paint so the page does not drop when it arrives. -->
     <template #meta>
       <template v-if="submission">
@@ -60,7 +63,7 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
       <span v-else aria-hidden="true">&nbsp;</span>
     </template>
     <GoneState v-if="missing && !submission" what="paper" />
-    <PEmpty v-else-if="error && !submission" title="Could not load this paper" tone="bad" icon="alert" class="pad">{{ error }}</PEmpty>
+    <PEmpty v-else-if="error && !submission" title="Could not load this paper" tone="bad" icon="alert" class="pad" :retry="retry">{{ error }}</PEmpty>
     <PSkeleton v-else-if="!submission" :lines="8" class="pad" />
     <PEmpty v-else-if="!sourceId" title="This submission has no files" icon="document" class="pad" />
     <template v-else>
@@ -88,6 +91,33 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
   height: calc(100dvh - var(--pn-drive-h));
 }
 
+/* The whole title, wrapped, never cut; its lines are held from the first paint
+   so the page does not drop when the submission arrives. */
+.submission-page :deep(> .head .titles) {
+  --line-h: calc(var(--pn-text-lg) * 1.08 * 1.22);
+  --meta-h: 20px;
+  --title-lines: 2;
+
+  justify-content: flex-start;
+  min-height: calc(var(--title-lines) * var(--line-h) + 1px + var(--meta-h));
+}
+
+.submission-page :deep(> .head .meta) {
+  line-height: var(--meta-h);
+}
+
+.paper-title {
+  max-width: 62ch;
+  color: var(--pn-text);
+  font-size: calc(var(--pn-text-lg) * 1.08);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.paper-title.waiting {
+  min-height: calc(var(--title-lines) * var(--line-h));
+}
+
 .submission-page :deep(.body) {
   display: flex;
   flex-direction: column;
@@ -109,8 +139,14 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
     gap: var(--pn-space-1);
   }
 
-  .submission-page :deep(.title) {
+  .submission-page :deep(> .head .titles) {
+    --line-h: calc(var(--pn-text-md) * 1.25);
+    --title-lines: 3;
+  }
+
+  .paper-title {
     font-size: var(--pn-text-md);
+    line-height: 1.25;
   }
 
   /* The button says the decision; one line keeps the paper in view. */

@@ -118,7 +118,7 @@ defineExpose({ focus, step })
   <section class="ask" :aria-label="`Ask the ${noun()}`">
     <PSkeleton v-if="store.status === 'loading' || store.status === 'idle'" class="state" :lines="3" />
     <PEmpty v-else-if="store.status === 'unavailable'" class="state" title="Asking is not available yet">This server does not answer questions yet.</PEmpty>
-    <PEmpty v-else-if="store.status === 'error'" class="state" title="Could not reach the reader" tone="bad">{{ store.error }}</PEmpty>
+    <PEmpty v-else-if="store.status === 'error'" class="state" title="Could not reach the reader" tone="bad" :retry="() => store.load()">{{ store.error }}</PEmpty>
     <PEmpty v-else-if="!store.info?.available" class="state" title="No reader is set up" icon="chat">
       Asking needs a model in the reader seat of the lineup.
       <span v-if="store.info?.detail" class="detail pn-faint">{{ store.info.detail }}</span>
@@ -345,6 +345,13 @@ defineExpose({ focus, step })
   padding-right: var(--pn-space-2);
   background: none;
   color: var(--pn-text-faint);
+}
+
+/* A touch screen has no keys to name. */
+@media (pointer: coarse) {
+  .ask :deep(.hint) {
+    display: none;
+  }
 }
 
 .over {

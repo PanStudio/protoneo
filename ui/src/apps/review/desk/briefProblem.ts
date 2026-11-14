@@ -34,7 +34,7 @@ export function useBriefProblem(sourceId: () => string, shown: () => boolean, pa
     paragraphs.value.flatMap((p, i) => {
       const cite = p.citations.find((c) => c.status === 'verified' && c.span_id)
       if (!cite?.span_id) return []
-      return [{ nodeId: `problem:${i}`, head: p.text.trim(), detail: null, spanId: cite.span_id, quote: cite.quote, page: pageOf(cite.span_id), versus: null }]
+      return [{ nodeId: `problem:${i}`, head: p.text.trim(), detail: null, spanId: cite.span_id, quote: cite.quote, page: pageOf(cite.span_id), versus: null, unstated: [] }]
     }),
   )
   const left = computed(() => paragraphs.value.length - lines.value.length)

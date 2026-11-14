@@ -37,7 +37,7 @@ const PHASE: Record<string, string> = { reading: 'Reading the paper', thinking: 
 const root = ref<HTMLElement | null>(null)
 const order = computed(() => new Map(props.spans.map((s, i) => [s.spanId, i])))
 const pageOf = (spanId: string) => props.spans.find((s) => s.spanId === spanId)?.locator.page ?? null
-const brief = computed(() => composeBrief(props.analysis, order.value))
+const brief = computed(() => composeBrief(props.analysis, order.value, props.spans))
 const problem = useBriefProblem(() => props.sourceId, () => props.shown, pageOf)
 const reader = computed(() => problem.store.value)
 
@@ -88,10 +88,7 @@ function open(line: BriefLine): void {
   emit('span', line.spanId, line.quote)
 }
 
-function toggle(id: BriefPart): void {
-  if (opened.has(id)) opened.delete(id)
-  else opened.add(id)
-}
+const toggle = (id: BriefPart) => void (opened.has(id) ? opened.delete(id) : opened.add(id))
 
 /** The next line in the brief, opened on the page; false at either end. */
 function step(dir: 1 | -1): boolean {
@@ -157,8 +154,9 @@ defineExpose({ step })
             <li v-for="l in s.lines" :key="l.nodeId">
               <button type="button" class="line" :data-line="l.nodeId" :aria-current="current === l.nodeId ? 'true' : undefined" :title="`“${l.quote}”`" @click="open(l)">
                 <span class="text">
-                  <span class="head"><template v-for="(r, i) in numberRuns(readable(l.head))" :key="i"><b v-if="r.number" class="n">{{ r.text }}</b><template v-else>{{ r.text }}</template></template><span v-if="l.versus" class="vs"> vs {{ l.versus }}</span></span>
+                  <span class="head"><template v-for="(r, i) in numberRuns(readable(l.head))" :key="i"><b v-if="r.number" :class="['n', { absent: l.unstated.some((u) => r.text.includes(u)) }]">{{ r.text }}</b><template v-else>{{ r.text }}</template></template><span v-if="l.versus" class="vs"> vs {{ l.versus }}</span></span>
                   <span v-if="l.detail" class="detail">{{ readable(l.detail) }}</span>
+                  <span v-if="l.unstated.length" class="unstated">The paper does not state <b>{{ l.unstated.join(', ') }}</b>.</span>
                 </span>
                 <span v-if="l.page !== null" class="page">p. {{ l.page }}</span>
               </button>
@@ -311,6 +309,10 @@ button.own:hover { text-decoration-color: currentColor; }
 .detail {
   color: var(--pn-text-muted);
 }
+
+.n.absent { text-decoration: underline dotted var(--pn-warn) 2px; text-underline-offset: 3px; }
+.unstated { color: var(--pn-text-muted); font-size: var(--pn-text-xs); }
+.unstated b { color: var(--pn-text); font-weight: 600; text-decoration: underline dotted var(--pn-warn) 2px; text-underline-offset: 3px; }
 
 .page {
   padding-top: 2px;

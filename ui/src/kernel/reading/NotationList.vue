@@ -54,6 +54,7 @@ const failed = computed(() => props.aids.status === 'error' || props.aids.status
 <template>
   <NavGroup id="notation" label="Notation" :count="aids.status === 'ready' ? notation.length : null">
     <p v-if="aids.status === 'loading' || aids.status === 'idle'" class="pn-nav-none">Finding notation.</p>
+    <p v-else-if="aids.status === 'error'" class="pn-nav-none">Could not read the notation: {{ aids.error }} <button type="button" class="place again" @click="aids.load()">Try again</button></p>
     <p v-else-if="failed" class="pn-nav-none">{{ aids.error }}</p>
     <p v-else-if="!notation.length" class="pn-nav-none">No symbol definitions found.</p>
     <div v-for="e in notation" :key="e.key" class="entry">
@@ -150,6 +151,10 @@ const failed = computed(() => props.aids.status === 'error' || props.aids.status
 
 .place:hover {
   text-decoration: underline;
+}
+
+.again {
+  font-family: inherit;
 }
 
 .limits {

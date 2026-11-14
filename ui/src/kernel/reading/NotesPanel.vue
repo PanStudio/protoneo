@@ -155,12 +155,9 @@ function excerpt(quote: string): string {
 
     <PSkeleton v-if="store.status === 'loading' || store.status === 'idle'" class="state" :lines="3" />
     <PEmpty v-else-if="store.status === 'unavailable'" class="state" title="Notes are not available yet">This server does not store notes yet.</PEmpty>
-    <PEmpty v-else-if="store.status === 'error'" class="state" title="Could not load your notes" tone="bad">
-      {{ store.error }}
-      <template #actions><PButton @click="store.load()">Try again</PButton></template>
-    </PEmpty>
+    <PEmpty v-else-if="store.status === 'error'" class="state" title="Could not load your notes" tone="bad" :retry="() => store.load()">{{ store.error }}</PEmpty>
     <PEmpty v-else-if="!notes.length && !composing" class="state" title="No notes yet" icon="note">
-      Select a passage and press <kbd>N</kbd>, or note on the whole {{ noun() }}. Each note stays in the margin of the page it was written on.
+      Select a passage and choose Note<span class="keyed"> or press <kbd>N</kbd></span>, or note on the whole {{ noun() }}. Each note stays in the margin of the page it was written on.
       <template #actions><PButton size="sm" icon="plus" @click="composing = true">Write a note</PButton></template>
     </PEmpty>
     <!-- A long list moves to a virtualized list once the kernel has one. -->
@@ -342,6 +339,13 @@ function excerpt(quote: string): string {
 
 .state {
   margin: var(--pn-space-3) var(--pn-space-4);
+}
+
+/* A touch screen has no keys to name. */
+@media (pointer: coarse) {
+  .keyed {
+    display: none;
+  }
 }
 
 .err {

@@ -156,14 +156,18 @@ async function evaluate(m, paper) {
   const flags = []
   const flag = (kind, detail) => flags.push({ kind, ...detail })
 
-  // The brief: lines shown, each grounded on the page, and items dropped for a quote the paper does not hold.
-  const brief = m.brief.composeBrief(paper.analysis, order)
+  // The brief: lines shown, each grounded on the page, items dropped for a quote the paper does not hold,
+  // and lines giving a figure the paper never states.
+  const brief = m.brief.composeBrief(paper.analysis, order, spans)
   const lines = brief ? brief.sections.flatMap((s) => [...s.lead, ...s.more]) : []
-  const briefOut = { shown: lines.length, dropped: brief?.dropped ?? 0, placed: 0 }
+  const briefOut = { shown: lines.length, dropped: brief?.dropped ?? 0, placed: 0, unstated: 0 }
   for (const l of lines) {
     const g = await ground(l.spanId, l.quote)
     if (g.at === 'placed') briefOut.placed += 1
     else flag('brief-unplaced', { head: l.head, spanId: l.spanId, page: l.page, quote: clip(l.quote), inSpan: g.inSpan, span: clip(byId.get(l.spanId)?.text) })
+    if (!l.unstated.length) continue
+    briefOut.unstated += 1
+    flag('brief-unstated', { head: l.head, detail: l.detail, figures: l.unstated, page: l.page, quote: clip(l.quote) })
   }
 
   // The claims map: a claim is located when the paper holds its quote and the page paints it.

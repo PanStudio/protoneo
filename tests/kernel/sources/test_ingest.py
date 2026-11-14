@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from protoneo.sources.parsers import IngestOptions, ParseRequest
-from protoneo.sources.segment import SPAN_SEPARATOR, segment_markdown
+from protoneo.sources.segment import SPAN_SEPARATOR, segment_docling, segment_markdown
 from protoneo.sources.service import SourceService
 from protoneo.store import Store
 
@@ -125,3 +126,51 @@ def test_markdown_block_kinds() -> None:
     assert segments[3].text == "- first item\n  wrapped"
     assert segments[5].text == "```python\nx = 1\n\ny = 2\n```"
     assert segments[4].locator.section_path == ["Top", "Part"]
+
+
+class _Box(SimpleNamespace):
+    def to_top_left_origin(self, page_height: float) -> _Box:
+        return self
+
+
+def _docling_page(*items: tuple[str, str, tuple[float, float, float, float]]) -> Any:
+    """A one-page Docling document whose body reads ``items`` in this order."""
+
+    def item(label: str, text: str, box: tuple[float, float, float, float]) -> Any:
+        bbox = _Box(l=box[0], t=box[1], r=box[2], b=box[3])
+        return SimpleNamespace(label=label, text=text, prov=[SimpleNamespace(page_no=5, bbox=bbox)])
+
+    size = SimpleNamespace(width=612.0, height=792.0)
+    body = [item(*i) for i in items]
+    return SimpleNamespace(
+        pages={5: SimpleNamespace(size=size)}, iterate_items=lambda: ((i, 0) for i in body)
+    )
+
+
+def test_a_heading_read_after_its_own_column_goes_back_above_it() -> None:
+    # PaperT p. 5: Docling read the centred "V. RESULTS" after the left column's
+    # A., B. and C. under it, so they fell under IV. The right column stays put.
+    doc = _docling_page(
+        ("section_header", "IV. EVALUATION METHODOLOGY", (365.3, 471.4, 510.3, 480.0)),
+        ("text", "intervals as descriptive.", (49.0, 148.5, 144.1, 157.0)),
+        ("section_header", "A. Bounded acquisition", (49.0, 184.0, 145.7, 192.6)),
+        ("text", "Across 2,000 cycles of the July build", (48.6, 199.8, 301.8, 292.0)),
+        ("section_header", "B. Cadence determines visibility", (49.0, 303.1, 230.6, 311.7)),
+        ("text", "At 500 ms, the detector caught all 30", (49.0, 318.9, 301.4, 435.0)),
+        ("section_header", "V. RESULTS", (148.3, 168.3, 200.7, 176.9)),
+        ("text", "Why adapt. Combining the two results", (312.0, 100.0, 564.8, 228.5)),
+    )
+    segments = segment_docling(doc)
+    assert [s.text.lstrip("# ")[:12] for s in segments] == [
+        "IV. EVALUATI", "intervals as", "V. RESULTS", "A. Bounded a", "Across 2,000",
+        "B. Cadence d", "At 500 ms, t", "Why adapt. C",
+    ]  # fmt: skip
+    assert segments[4].locator.section_path[-2:] == ["V. RESULTS", "A. Bounded acquisition"]
+
+
+def test_a_ninth_lettered_subsection_is_no_roman_section() -> None:
+    full = (48.0, 0.0, 564.0, 9.0)
+    titles = ["Design", "A. First", "H. Eighth", "I. Ninth"]
+    doc = _docling_page(*[("section_header", t, full) for t in titles])
+    depths = [s.text.split(" ", 1)[0] for s in segment_docling(doc)]
+    assert depths == ["#", "##", "##", "##"]

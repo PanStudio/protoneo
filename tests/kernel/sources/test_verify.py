@@ -448,3 +448,28 @@ def test_unsupported_numbers_reads_spaced_separators() -> None:
     lists = ["sizes of 10, 100, and 500 nodes"]
     assert unsupported_numbers("at 100 nodes", lists) == []
     assert unsupported_numbers("at 10,100 nodes", lists) == ["10,100"]
+
+
+def test_unsupported_numbers_reads_thin_spaced_thousands() -> None:
+    evidence = ["is worse still at 53 253 ns ( 44 × ) against 28  558 msg / sec"]
+    assert unsupported_numbers("costs 53,253 ns (44×) and 28,558 msg/sec", evidence) == []
+    assert unsupported_numbers("costs 53,254 ns", evidence) == ["53,254 ns"]
+    assert unsupported_numbers("at 10,250 threads", ["levels (1 5 10 250 500 threads)"]) == [
+        "10,250"
+    ]
+
+
+def test_unsupported_numbers_reads_superscripts_as_exponents() -> None:
+    claim = "cuts time by 15.8% for blocks of 4³, 8³ and 16³ and errs by 10⁻³ s"
+    assert unsupported_numbers(claim, ["by 15.8% for blocks of 4 3 , 8 3 and 16 3"]) == []
+    assert unsupported_numbers("a 163 ms stall", ["blocks of 16³"]) == ["163 ms"]
+
+
+def test_unsupported_numbers_reads_a_merged_range_only_as_stated() -> None:
+    evidence = ["decreases from 887-928 µ s with OpenMPI to 8.710.6 µ s with DPA"]
+    assert unsupported_numbers("from 887–928 µs to 8.7–10.6 µs", evidence) == []
+    assert unsupported_numbers("to 8.7 ms", evidence) == ["8.7 ms"]
+    assert unsupported_numbers("from 2.44–4.7 ms", ["ranged from 2.4-44.7 ms"]) == [
+        "2.44",
+        "4.7 ms",
+    ]

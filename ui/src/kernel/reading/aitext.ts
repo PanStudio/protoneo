@@ -6,6 +6,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
 import { useKernelServices } from '../services'
+import { useOnReconnect } from '../stores/connection'
 import type { SpanMark } from '../source/layers'
 import { problemText } from './notes'
 import type { AiTextPassage, AiTextReport, LoadStatus } from './types'
@@ -61,6 +62,7 @@ export function aiTextStoreSetup(sourceId: string) {
     return (pending ??= fetch())
   }
 
+  useOnReconnect(() => status.value === 'error' && load())
   return { sourceId, report, status, error, load }
 }
 
