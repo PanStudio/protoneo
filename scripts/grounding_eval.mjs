@@ -72,17 +72,24 @@ function definedBefore(text, at, short) {
   return null
 }
 
-/** Numbers a sentence states, as values: decimals, ten and above, percentages and ratios; no years or markers. */
-function stated(text) {
+/**
+ * Numbers a sentence states, as values: decimals, ten and above, percentages and ratios; no
+ * years or markers. `every` keeps small bare numbers too, for the evidence side. The parse
+ * spaces a number's separators ("28 , 558", "16 . 1"); they are closed first.
+ */
+function stated(text, every = false) {
   const out = new Set()
-  const plain = text.replace(/\[[^\]]*\]/g, ' ')
+  const plain = text
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/(\d) , (?=\d{3}\b)/g, '$1,')
+    .replace(/(\d) \. (?=\d)/g, '$1.')
   for (const m of plain.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
     const before = plain.slice(0, m.index)
     const after = plain.slice(m.index + m[0].length)
     if (/[A-Za-z_.,]$/.test(before) || /(?:fig(?:ure)?s?|tables?|sec(?:tion)?s?|eq|§|p)\.?\s*\(?$/i.test(before)) continue
     const v = plainValue(m[0])
     if (/^(?:19|20)\d\d$/.test(v)) continue
-    if (m[0].includes('.') || Number(v) >= 10 || /^\s?[%×x]/.test(after)) out.add(v)
+    if (every || m[0].includes('.') || Number(v) >= 10 || /^\s?[%×x]/.test(after)) out.add(v)
   }
   return out
 }
@@ -329,7 +336,7 @@ async function evaluate(m, paper) {
         else flag('ask-unplaced', { question: clip(x.question, 120), spanId: c.span_id, quote: clip(c.quote), inSpan: g.inSpan })
       }
       const evidence = cited.join(' ')
-      const backed = stated(evidence)
+      const backed = stated(evidence, true)
       for (const v of stated(p.text)) {
         if (backed.has(v)) askOut.numbersBacked += 1
         else {
