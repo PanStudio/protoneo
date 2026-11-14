@@ -178,7 +178,10 @@ const detail = computed(() => (props.claim.detail && props.claim.detail !== prop
 
 .why,
 .said,
-.via {
+.via,
+.quiet,
+.stance {
+  margin: 0;
   color: var(--pn-text-muted);
   font-size: var(--pn-text-xs);
   line-height: 1.4;
@@ -344,13 +347,6 @@ button.chip:hover {
   background: var(--pn-warn);
 }
 
-.quiet {
-  margin: 0;
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-xs);
-  line-height: 1.45;
-}
-
 .stmt {
   padding: var(--pn-space-1) 0;
 }
@@ -366,10 +362,6 @@ button.chip:hover {
   gap: 6px;
   margin: 0;
   font-size: var(--pn-text-xs);
-}
-
-.stance {
-  color: var(--pn-text-muted);
 }
 
 .at {
