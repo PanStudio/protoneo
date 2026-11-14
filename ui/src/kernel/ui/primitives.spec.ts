@@ -202,4 +202,40 @@ describe('modernized kernel UI primitives', () => {
     app.unmount()
     host.remove()
   })
+
+  it('takes the top match as the query narrows PCombobox, and none when nothing is left', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const query = ref('')
+    const picked = vi.fn()
+    const app = createApp({
+      render: () =>
+        h(PCombobox, {
+          inline: true,
+          query: query.value,
+          'onUpdate:query': (v: string) => (query.value = v),
+          onSelect: picked,
+          items: [
+            { id: 'h', label: 'Home' },
+            { id: 's', label: 'Settings' },
+          ],
+        }),
+    })
+    app.mount(host)
+    const input = host.querySelector('input')!
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) await nextTick()
+    }
+    const inHand = () => document.getElementById(input.getAttribute('aria-activedescendant') ?? '')?.textContent
+    query.value = 'set'
+    await settle()
+    expect(inHand()).toContain('Settings')
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(picked).toHaveBeenCalledWith(expect.objectContaining({ id: 's' }))
+    query.value = 'zzz'
+    await settle()
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false)
+    app.unmount()
+    host.remove()
+  })
 })
