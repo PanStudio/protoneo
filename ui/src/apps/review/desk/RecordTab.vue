@@ -117,7 +117,8 @@ const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.model
       </ol>
     </section>
 
-    <div class="explore">
+    <!-- It waits for the record too: until then it would say the ledger is empty, and, stacked under the trail, be pushed down as the trail lands. -->
+    <div v-if="run.landed" class="explore">
       <RecordReplay :replay="replay" :band="asOf?.band?.label ?? null" :who="speaker" />
       <RecordExplorer :run="run" :focus="picked" :as-of="asOf?.seq ?? null" @citation="emit('citation', $event)" />
     </div>
