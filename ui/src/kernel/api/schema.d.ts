@@ -644,6 +644,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/review/queue/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Details
+         * @description What each job's Papers row shows, for many jobs in one read.
+         */
+        get: operations["details_api_v1_apps_review_queue_details_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/queue/overview": {
         parameters: {
             query?: never;
@@ -4378,6 +4398,79 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** PaperDetail */
+        PaperDetail: {
+            run: components["schemas"]["PaperRun"];
+            state: components["schemas"]["PaperState"];
+            worksheet: components["schemas"]["SheetStanding"] | null;
+        };
+        /** PaperDetails */
+        PaperDetails: {
+            /** Details */
+            details: {
+                [key: string]: components["schemas"]["PaperDetail"];
+            };
+            /** Errors */
+            errors: {
+                [key: string]: string;
+            };
+        };
+        /** PaperRun */
+        PaperRun: {
+            /** Error */
+            error: string | null;
+            /** Run Id */
+            run_id: string;
+            spec: components["schemas"]["PaperSpec"];
+            /** Status */
+            status: string;
+            /** Stop Reason */
+            stop_reason: string | null;
+        };
+        /** PaperSeat */
+        PaperSeat: {
+            /** Capabilities */
+            capabilities: string[];
+            /** Kind */
+            kind: string;
+            /** Model */
+            model: string | null;
+            /** Participant Id */
+            participant_id: string;
+            /** Role */
+            role: string;
+        };
+        /** PaperSpec */
+        PaperSpec: {
+            /** Criteria */
+            criteria: components["schemas"]["Criterion"][];
+            /** Participants */
+            participants: components["schemas"]["PaperSeat"][];
+        };
+        /** PaperStance */
+        PaperStance: {
+            /** Confidence */
+            confidence: number | null;
+            /** Event Id */
+            event_id: string;
+            /** Seq */
+            seq: number;
+            /** Value */
+            value: number | string | boolean | null;
+        };
+        /** PaperState */
+        PaperState: {
+            /** As Of Seq */
+            as_of_seq: number;
+            /** Cruxes */
+            cruxes: components["schemas"]["Crux"][];
+            /** Stances */
+            stances: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["PaperStance"];
+                };
+            };
+        };
         /**
          * ParticipantSpec
          * @description An AI or human panel member. ``model`` is required for AI participants.
@@ -5574,6 +5667,27 @@ export interface components {
         SetVerdict: {
             /** Verdict */
             verdict: ("kept" | "set_aside") | null;
+        };
+        /** SheetField */
+        SheetField: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Field Id */
+            field_id: string;
+            /** Required */
+            required: boolean;
+        };
+        /** SheetStanding */
+        SheetStanding: {
+            /** Fields */
+            fields: components["schemas"]["SheetField"][];
+            /** Missing */
+            missing: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "ready" | "exported";
         };
         /** SkippedPacket */
         SkippedPacket: {
@@ -7563,6 +7677,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubmissionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    details_api_v1_apps_review_queue_details_get: {
+        parameters: {
+            query: {
+                job_id: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperDetails"];
                 };
             };
             /** @description Validation Error */

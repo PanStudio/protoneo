@@ -1,6 +1,5 @@
 // The program queue's server calls. Types come from the generated API schema.
 import { defineStore } from 'pinia'
-import { ApiError } from '../../../kernel/api/problem'
 import { toRunInfo, toSnapshot } from '../../../kernel/run/adapters'
 import { useKernelServices } from '../../../kernel/services'
 import { items, toJob, type Job } from '../api'
@@ -96,27 +95,28 @@ export const useQueueStore = defineStore('app-review-queue', () => {
     return items(await api.get(`${R}/jobs`), toJob)
   }
 
-  // A program without a review form has no worksheet; the backend answers 409.
-  async function details(jobId: string, runId: string, version?: string, withForm = true): Promise<PaperDetails> {
-    const cacheKey = version ? `${jobId}:${version}` : ''
-    if (cacheKey && detailCache.has(cacheKey)) return detailCache.get(cacheKey)!
-    const worksheet = async () => {
-      try {
-        return toWorksheet(await api.get(`${R}/jobs/{job_id}/worksheet`, { path: { job_id: jobId } }))
-      } catch (cause) {
-        if (cause instanceof ApiError && cause.status === 409) return null
-        throw cause
-      }
+  /**
+   * The Papers row details of many jobs in one read: the run, its stances and the
+   * worksheet's standing (null without a review form). ``versions`` names the version
+   * each job was seen at; one already read at that version answers from the cache.
+   */
+  async function detailsMany(jobIds: string[], versions: Record<string, string | undefined> = {}): Promise<{ details: Record<string, PaperDetails>; errors: Record<string, string> }> {
+    const details: Record<string, PaperDetails> = {}
+    const missing: string[] = []
+    for (const jobId of jobIds) {
+      const hit = versions[jobId] ? detailCache.get(`${jobId}:${versions[jobId]}`) : undefined
+      if (hit) details[jobId] = hit
+      else missing.push(jobId)
     }
-    const [run, state, form] = await Promise.all([
-      api.get('/api/v1/runs/{id}', { path: { id: runId } }),
-      api.get('/api/v1/runs/{id}/state', { path: { id: runId } }),
-      withForm ? worksheet() : null,
-    ])
-    const value = { run: toRunInfo(run), state: toSnapshot(state), worksheet: form }
-    if (cacheKey) detailCache.set(cacheKey, value)
-    return value
+    if (!missing.length) return { details, errors: {} }
+    const body = await api.get(`${R}/queue/details`, { query: { job_id: missing } })
+    for (const [jobId, raw] of Object.entries(body.details)) {
+      const value = { run: toRunInfo(raw.run), state: toSnapshot(raw.state), worksheet: raw.worksheet ? toWorksheet(raw.worksheet) : null }
+      details[jobId] = value
+      if (versions[jobId]) detailCache.set(`${jobId}:${versions[jobId]}`, value)
+    }
+    return { details, errors: body.errors }
   }
 
-  return { view, overview, papers, scan, upload, start, retry, jobs, details }
+  return { view, overview, papers, scan, upload, start, retry, jobs, detailsMany }
 })
