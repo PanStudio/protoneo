@@ -18,7 +18,7 @@ const program = computed(() => props.programs.find((p) => p.programId === progra
     <div v-if="program && !choosing" class="chosen">
       <span class="col">
         <b>{{ program.name }} <PBadge v-if="program.status === 'draft'" tone="warn" mono>Draft</PBadge></b>
-        <span class="pn-faint">{{ kindLabel(program.kind) }} · {{ program.criteria }} criteria · {{ program.panel }} seats</span>
+        <span class="pn-faint">{{ kindLabel(program.kind) }} · {{ program.criteria }} criteria · {{ program.panelists }} {{ program.panelists === 1 ? 'panelist' : 'panelists' }}</span>
       </span>
       <PButton size="sm" variant="ghost" @click="choosing = true">Change program</PButton>
     </div>
@@ -27,7 +27,7 @@ const program = computed(() => props.programs.find((p) => p.programId === progra
         <input v-model="programId" type="radio" :value="p.programId" name="program" @change="choosing = false" />
         <span class="col">
           <b>{{ p.name }} <PBadge v-if="p.status === 'draft'" tone="warn" mono>Draft</PBadge></b>
-          <span class="pn-faint">{{ kindLabel(p.kind) }} · {{ p.criteria }} criteria · {{ p.panel }} seats</span>
+          <span class="pn-faint">{{ kindLabel(p.kind) }} · {{ p.criteria }} criteria · {{ p.panelists }} {{ p.panelists === 1 ? 'panelist' : 'panelists' }}</span>
         </span>
       </label>
     </div>

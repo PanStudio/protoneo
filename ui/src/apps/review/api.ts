@@ -19,12 +19,18 @@ export const ROLES: { id: JobRole; label: string; hint: string }[] = [
   { id: 'instructor', label: 'Instructor', hint: 'Assess coursework.' },
 ]
 
+/** A panelist reads and scores the paper; the synthesizer, the report writer and the judge
+ * do not. The review page counts its panelists the same way. */
+export function isPanelist(capabilities: readonly string[]): boolean {
+  return capabilities.includes('assess') || capabilities.includes('respond')
+}
+
 export interface ProgramSummary {
   programId: string
   name: string
   kind: string
   criteria: number
-  panel: number
+  panelists: number
   source: string
   /** The program carries a venue review form the offline export fills. */
   hasForm: boolean
@@ -160,7 +166,7 @@ export function toProgram(raw: unknown): ProgramSummary {
     name: str(o.name, str(o.program_id)),
     kind: str(o.kind),
     criteria: list(o.criteria).length,
-    panel: list(o.panel).length,
+    panelists: list(o.panel).filter((r) => isPanelist(list(obj(r).capabilities).map(String))).length,
     source: str(o.source),
     hasForm: !!o.review_form && typeof o.review_form === 'object',
     status: str(o.status, 'confirmed'),

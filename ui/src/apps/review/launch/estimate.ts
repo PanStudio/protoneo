@@ -1,7 +1,7 @@
 // What a launch tends to take, read from the review runs that finished on this
 // server rather than from a model, and where its seats run.
 import { subscriptionFor, type Subscription } from '../../../kernel/settings/adapters'
-import type { Casting, Seat } from '../api'
+import { isPanelist, type Casting, type Seat } from '../api'
 
 export interface LaunchEstimate {
   /** Median wall time of one panel, in seconds. */
@@ -70,6 +70,17 @@ export function castSignIn(casting: Casting | null, subs: readonly Subscription[
     seats,
     line: `The ${list(seats.map((s) => s.displayRole))} ${one ? 'seat runs' : 'seats run'} on ${first.name}, and this server is not signed in to it. Sign in, then start: without it ${one ? 'that seat fails' : 'they fail'} and the panel stops short.`,
   }
+}
+
+/** Who sits, as the review page will count them: "4 panelists, a synthesizer and a
+ * report writer", and where: "5 local, 1 cloud". */
+export function castLine(casting: Casting): { who: string; where: string } {
+  const seats = castSeats(casting)
+  const n = seats.filter((s) => isPanelist(s.capabilities)).length
+  const others = seats.filter((s) => !isPanelist(s.capabilities)).map((s) => s.displayRole.toLowerCase())
+  const who = list([...(n ? [`${n} ${n === 1 ? 'panelist' : 'panelists'}`] : []), ...others.map((r) => `${/^[aeiou]/.test(r) ? 'an' : 'a'} ${r}`)])
+  const { local, cloud } = seatPlaces(casting)
+  return { who, where: `${local.length} local, ${cloud.length} cloud` }
 }
 
 /** "4 seats run on your nodes (gpu and edge), 2 in the cloud." */

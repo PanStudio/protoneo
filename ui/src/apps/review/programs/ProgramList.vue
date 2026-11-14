@@ -10,6 +10,7 @@ import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PIcon from '../../../kernel/ui/PIcon.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
+import { isPanelist } from '../api'
 import { kindLabel } from '../format'
 import CloneDialog from './CloneDialog.vue'
 import { useProgramsStore, type Program } from './store'
@@ -53,6 +54,9 @@ function phases(p: Program): string[] {
   const names = list.map((x) => x.name.replace(/_/g, ' ')).map((n) => n.charAt(0).toUpperCase() + n.slice(1))
   return names.length ? names : [p.protocol.name]
 }
+
+// Panelists as a review counts them; the synthesizer reads but does not score.
+const panelists = (p: Program) => p.panel.filter((r) => isPanelist(r.capabilities)).length
 
 function to(p: Program) {
   return { name: 'review-program', params: { programId: p.program_id } }
@@ -114,7 +118,7 @@ onMounted(load)
               <li v-for="(ph, i) in phases(p)" :key="ph"><span class="pn-num n">{{ i + 1 }}</span>{{ ph }}</li>
             </ol>
             <p class="size pn-num">
-              <span><b>{{ p.panel.length }}</b> seats</span>
+              <span><b>{{ panelists(p) }}</b> {{ panelists(p) === 1 ? 'panelist' : 'panelists' }}</span>
               <span><b>{{ p.criteria.length }}</b> criteria</span>
             </p>
             <div class="acts">
