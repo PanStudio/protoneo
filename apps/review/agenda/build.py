@@ -1,7 +1,7 @@
 """What the panel prepares for the chair at the gate: a pure function of the record.
 
 An agenda item is something the chair may want argued: a criterion the panel split on, a
-seat's case for rejection, a critical weakness, or a claim whose quote failed the check.
+seat's case for rejection, a critical weakness, or a claim its quotes do not hold.
 Items carry the events behind them and the seats they would go to. Nothing here calls a
 model, so the agenda is instant and identical on every read.
 """
@@ -14,7 +14,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from apps.review.policy.policy import REJECT_CASE
-from protoneo.sdk import Criterion, LedgerState
+from protoneo.sdk import Criterion, LedgerEvent, LedgerState
 
 __all__ = ["AgendaItem", "AgendaKind", "build_agenda"]
 
@@ -91,15 +91,33 @@ def _unverified(ledger: LedgerState) -> list[AgendaItem]:
             continue
         if not ev.citations or not ledger.is_valid(ev.event_id):
             continue
+        title, detail = _why_untrusted(ev)
         out.append(AgendaItem(
-            item_id=f"unverified:{ev.event_id}", kind="unverified",
-            title=f"Quote failed the check: {_clip(ev.text, 90)}",
-            detail="This claim's quote does not match the paper, so the synthesis excludes it "
-                   "unless another panelist supports it with a verified quote.",
+            item_id=f"unverified:{ev.event_id}", kind="unverified", title=title, detail=detail,
             event_ids=[ev.event_id], speakers=[ev.speaker], ask=[ev.speaker],
             span_id=ev.citations[0].span_id, quote=ev.citations[0].quote,
         ))  # fmt: skip
     return out
+
+
+_UNTRUSTED = (
+    "so the synthesis excludes it unless another panelist supports it with a verified quote."
+)
+
+
+def _why_untrusted(ev: LedgerEvent) -> tuple[str, str]:
+    """Title and detail naming what failed: a quote, or a number every quote matched without."""
+    numbers = ev.ext.get("unsupported_numbers") or []
+    if numbers and all(c.status == "verified" for c in ev.citations):
+        stated = ", ".join(str(n) for n in numbers)
+        return (
+            f"Number not in the quote: {_clip(ev.text, 90)}",
+            f"The claim states {stated}, which its quoted words do not contain, {_UNTRUSTED}",
+        )
+    return (
+        f"Quote failed the check: {_clip(ev.text, 90)}",
+        f"This claim's quote does not match the paper, {_UNTRUSTED}",
+    )
 
 
 def _critical(ledger: LedgerState, panel: Sequence[str]) -> list[AgendaItem]:
