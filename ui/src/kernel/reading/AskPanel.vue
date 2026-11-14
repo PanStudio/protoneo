@@ -347,6 +347,13 @@ defineExpose({ focus, step })
   color: var(--pn-text-faint);
 }
 
+/* A touch screen has no keys to name. */
+@media (pointer: coarse) {
+  .ask :deep(.hint) {
+    display: none;
+  }
+}
+
 .over {
   flex-basis: 100%;
   color: var(--pn-danger);
