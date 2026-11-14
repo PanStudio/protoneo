@@ -23,12 +23,16 @@ from apps.review.orchestrate import program_for_run
 from apps.review.programs import FormField, ReviewForm, ReviewJob
 from apps.review.reports.reviewer_report import REVIEWER_REPORT
 from apps.review.worksheet.model import (
+    Approval,
+    ApprovalView,
     CitationView,
     FieldState,
     FieldUpdate,
     FieldView,
     FormBlockView,
     Panel,
+    Ruling,
+    RulingUpdate,
     StoredWorksheet,
     Suggestion,
     WorksheetView,
@@ -38,6 +42,7 @@ from apps.review.worksheet.model import (
     status_of,
 )
 from apps.review.worksheet.revise import SectionReviser
+from apps.review.worksheet.signoff import VerifyItem, counts, digest, verify_items
 from apps.review.worksheet.store import WorksheetStore
 from protoneo.sdk import Conflict, KernelContext, NotFound, RunRecord, ValidationFailed, now_iso
 
@@ -48,6 +53,12 @@ class _PanelWork:
     drafts: dict[str, str]
     positions: dict[str, Panel]
     citations: dict[str, list[CitationView]]
+    events: dict[str, Any]
+    cruxes: set[str]
+    """Open crux ids: ``criterion:<criterion_id>`` or ``claim:<event_id>``."""
+
+
+_SIDES = {"criterion": {"higher", "lower", "neither"}, "claim": {"holds", "falls", "neither"}}
 
 
 def _citations(record: RunRecord, section: Any) -> list[CitationView]:
@@ -59,7 +70,8 @@ def _citations(record: RunRecord, section: Any) -> list[CitationView]:
             out.append(CitationView(span_id=c.span_id, quote=c.quote, verification=c.status))
         elif c.event_id in events:
             out += [
-                CitationView(span_id=e.span_id, quote=e.quote, verification=e.status)
+                CitationView(span_id=e.span_id, quote=e.quote, verification=e.status,
+                             event_id=c.event_id)
                 for e in events[c.event_id].citations if e.span_id
             ]  # fmt: skip
     return out
@@ -169,6 +181,93 @@ class Worksheets:
         safe = re.sub(r"[^A-Za-z0-9._-]", "_", filled.submission)[:80]
         return f"{safe}_offline_review.txt", filled.text
 
+    async def rule(self, job_id: str, crux_id: str, body: RulingUpdate) -> WorksheetView:
+        """Record the reviewer's call on an open crux. A ruling on a split score may carry
+        the rating it sets, which lands on that criterion's field in the same write."""
+        job = await self._jobs.get(job_id)
+        panel = await self._panel(job)
+        if body.side is not None and crux_id not in panel.cruxes:
+            raise NotFound(f"no open crux {crux_id!r} on this review")
+        kind, _, ref = crux_id.partition(":")
+        if body.side is not None and body.side not in _SIDES[kind]:
+            raise ValidationFailed(f"a {kind} crux takes one of {sorted(_SIDES[kind])}")
+        rated = [f for f in panel.form.fields if f.source == "criterion" and f.ref == ref]
+        target = rated[0] if kind == "criterion" and rated else None
+        if body.value is not None and (target is None or body.side is None):
+            raise ValidationFailed("only a ruling on a rated criterion sets a rating")
+        async with self._ctx.store.tx() as tx:
+            sheet = await self._store.load(job_id, tx)
+            if body.side is None:
+                sheet.rulings.pop(crux_id, None)
+            else:
+                note = body.note.strip()
+                sheet.rulings[crux_id] = Ruling(side=body.side, note=note, at=now_iso())
+            if target is not None and body.value is not None:
+                sheet.states[target.field_id] = apply_update(
+                    target, sheet.states.get(target.field_id, FieldState()), None,
+                    FieldUpdate(value=body.value), sent={"value"},
+                )  # fmt: skip
+                sheet.status = status_of(missing_fields(panel.form.fields, sheet.states),
+                                         sheet.exported_at)  # fmt: skip
+            await self._store.save(tx, job_id, sheet)
+        return self._render(job, panel, await self._sheet(job))
+
+    async def check(self, job_id: str, item_id: str, done: bool) -> WorksheetView:
+        """Mark one verify-yourself item as checked by the reviewer, or not."""
+        job = await self._jobs.get(job_id)
+        panel = await self._panel(job)
+        async with self._ctx.store.tx() as tx:
+            sheet = await self._store.load(job_id, tx)
+            if done:
+                sheet.checked[item_id] = sheet.checked.get(item_id) or now_iso()
+            else:
+                sheet.checked.pop(item_id, None)
+            await self._store.save(tx, job_id, sheet)
+        return self._render(job, panel, await self._sheet(job))
+
+    async def verify(self, job_id: str) -> list[VerifyItem]:
+        job = await self._jobs.get(job_id)
+        return await self._verify(job, await self._panel(job), await self._sheet(job))
+
+    async def approve(self, job_id: str) -> WorksheetView:
+        """Sign the review as it stands. Refuses while a required answer is not the
+        reviewer's; open hints and unchecked items are the reviewer's call, not blocks."""
+        job = await self._jobs.get(job_id)
+        panel = await self._panel(job)
+        sheet = await self._sheet(job)
+        missing = missing_fields(panel.form.fields, sheet.states)
+        if missing:
+            raise ValidationFailed(
+                f"{len(missing)} required answer(s) are not yours yet",
+                errors=[f"fields.{m}: not confirmed by the reviewer" for m in missing],
+            )
+        items = await self._verify(job, panel, sheet)
+        async with self._ctx.store.tx() as tx:
+            current = await self._store.load(job_id, tx)
+            current.approval = Approval(
+                at=now_iso(), digest=digest(current.states, current.rulings),
+                counts=counts(panel.form.fields, current.states, panel.drafts, current.rulings,
+                              items, current.checked),
+            )  # fmt: skip
+            await self._store.save(tx, job_id, current)
+        return self._render(job, panel, await self._sheet(job))
+
+    async def _verify(
+        self, job: ReviewJob, panel: _PanelWork, sheet: StoredWorksheet
+    ) -> list[VerifyItem]:
+        source_ids = (await self._jobs.submission(job.submission_id)).source_ids
+        spans = await self._ctx.sources.spans(source_ids[0]) if source_ids else []
+        answers: dict[str, str] = {}
+        for f in panel.form.fields:
+            if f.kind != "text":
+                continue
+            own = sheet.states.get(f.field_id, FieldState()).value
+            text = own if isinstance(own, str) else panel.drafts.get(f.field_id)
+            if text and text.strip():
+                answers[f.field_id] = text
+        return verify_items(citations=panel.citations, answers=answers, events=panel.events,
+                            spans=spans)  # fmt: skip
+
     async def revise(self, job_id: str, field_id: str, note: str) -> WorksheetView:
         job = await self._jobs.get(job_id)
         panel = await self._panel(job)
@@ -230,8 +329,13 @@ class Worksheets:
                     f, decided=decided, stances=event.ext.get("distribution", {}),
                     ordered=criteria[f.ref].scale.ordered,
                 )  # fmt: skip
+        cruxes = {
+            f"criterion:{c.criterion_id}" if c.kind == "criterion" else f"claim:{c.event_id}"
+            for c in record.ledger.cruxes(record.spec.criteria)
+        }
         return _PanelWork(
-            form=inputs.form, drafts=drafts, positions=positions, citations=citations
+            form=inputs.form, drafts=drafts, positions=positions, citations=citations,
+            events={e.event_id: e for e in record.ledger.events}, cruxes=cruxes,
         )  # fmt: skip
 
     def _field(self, form: ReviewForm, field_id: str) -> FormField:
@@ -243,9 +347,14 @@ class Worksheets:
     def _render(self, job: ReviewJob, panel: _PanelWork, sheet: StoredWorksheet) -> WorksheetView:
         fields = [self._field_view(job, f, panel, sheet) for f in panel.form.fields]
         missing = missing_fields(panel.form.fields, sheet.states)
+        approval = None if sheet.approval is None else ApprovalView(
+            at=sheet.approval.at, counts=sheet.approval.counts,
+            current=sheet.approval.digest == digest(sheet.states, sheet.rulings),
+        )  # fmt: skip
         return WorksheetView(
             status=status_of(missing, sheet.exported_at), packet_key=sheet.packet_key,
-            fields=fields, missing=missing,
+            fields=fields, missing=missing, rulings=sheet.rulings, checked=sorted(sheet.checked),
+            approval=approval,
         )  # fmt: skip
 
     def _field_view(

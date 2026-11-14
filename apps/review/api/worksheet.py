@@ -5,20 +5,28 @@
     POST /jobs/{id}/worksheet/fields/{field}/revise  {note}: one section back to the writer (202)
     POST /jobs/{id}/worksheet/form                 {form_text, submission?}: the offline file
     POST /jobs/{id}/worksheet/export               the filled .txt; 422 naming missing fields
+    PUT  /jobs/{id}/worksheet/rulings/{crux}       {side, note?, value?}: the reviewer's call
+    GET  /jobs/{id}/worksheet/verify               what the reviewer must check themselves
+    PUT  /jobs/{id}/worksheet/checks/{item}        {done}: one of those, checked or not
+    POST /jobs/{id}/worksheet/approve              signs the review as it stands
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Path, Response
 from pydantic import BaseModel, Field
 
 from apps.review.jobs import JobStore
 from apps.review.report_worker import ReportWorker
 from apps.review.worksheet import Worksheets, section_reviser
-from apps.review.worksheet.model import FieldUpdate, WorksheetView
+from apps.review.worksheet.model import CheckUpdate, FieldUpdate, RulingUpdate, WorksheetView
+from apps.review.worksheet.signoff import VerifyItem
 from protoneo.sdk import Conflict, KernelContext
 
 __all__ = ["FormFileBody", "ReviseBody", "worksheet_router"]
+
+_CRUX = r"^(criterion|claim):[A-Za-z0-9_.\-]{1,120}$"
+_ITEM = r"^(quote|numbers|external|artifact|proof):[A-Za-z0-9_:.\-]{1,200}$"
 
 
 class ReviseBody(BaseModel):
@@ -60,5 +68,25 @@ def worksheet_router(ctx: KernelContext, worker: ReportWorker) -> APIRouter:
             content=text, media_type="text/plain; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )  # fmt: skip
+
+    @router.put("/jobs/{job_id}/worksheet/rulings/{crux_id}")
+    async def rule(
+        job_id: str, body: RulingUpdate, crux_id: str = Path(pattern=_CRUX)
+    ) -> WorksheetView:
+        return await sheets.rule(job_id, crux_id, body)
+
+    @router.get("/jobs/{job_id}/worksheet/verify")
+    async def verify(job_id: str) -> list[VerifyItem]:
+        return await sheets.verify(job_id)
+
+    @router.put("/jobs/{job_id}/worksheet/checks/{item_id}")
+    async def check(
+        job_id: str, body: CheckUpdate, item_id: str = Path(pattern=_ITEM)
+    ) -> WorksheetView:
+        return await sheets.check(job_id, item_id, body.done)
+
+    @router.post("/jobs/{job_id}/worksheet/approve")
+    async def approve(job_id: str) -> WorksheetView:
+        return await sheets.approve(job_id)
 
     return router

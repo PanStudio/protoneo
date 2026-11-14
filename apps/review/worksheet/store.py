@@ -1,7 +1,8 @@
 """``app_review_worksheets``: one row per job, holding the human's part of its form.
 
-The ``fields`` column keeps the field states and, for a job without a packet, the offline
-file the reviewer gave once.
+The ``fields`` column keeps the field states, the reviewer's crux rulings, the
+verify-yourself items they checked, their approval and, for a job without a packet, the
+offline file the reviewer gave once.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ import json
 from typing import Any
 
 from apps.review.orchestrate import APP
-from apps.review.worksheet.model import FieldState, StoredWorksheet
+from apps.review.worksheet.model import Approval, FieldState, Ruling, StoredWorksheet
 from protoneo.sdk import KernelContext, now_iso
 
 
@@ -30,12 +31,18 @@ class WorksheetStore:
             status=row["status"], exported_at=row["exported_at"],
             states={k: FieldState.model_validate(v) for k, v in data["states"].items()},
             form_text=data.get("form_text"), packet_key=data.get("packet_key"),
+            rulings={k: Ruling.model_validate(v) for k, v in data.get("rulings", {}).items()},
+            checked=dict(data.get("checked", {})),
+            approval=Approval.model_validate(data["approval"]) if data.get("approval") else None,
         )  # fmt: skip
 
     async def save(self, tx: Any, job_id: str, sheet: StoredWorksheet) -> None:
         fields = json.dumps(
             {"states": {k: v.model_dump(mode="json") for k, v in sheet.states.items()},
-             "form_text": sheet.form_text, "packet_key": sheet.packet_key},
+             "form_text": sheet.form_text, "packet_key": sheet.packet_key,
+             "rulings": {k: v.model_dump(mode="json") for k, v in sheet.rulings.items()},
+             "checked": sheet.checked,
+             "approval": sheet.approval.model_dump(mode="json") if sheet.approval else None},
             sort_keys=True,
         )  # fmt: skip
         await self._tables.execute(

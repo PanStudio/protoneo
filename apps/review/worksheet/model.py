@@ -19,12 +19,17 @@ from protoneo.sdk import ValidationFailed
 Answer = str | bool
 Origin = Literal["panel", "you"]
 Status = Literal["draft", "ready", "exported"]
+Side = Literal["higher", "lower", "holds", "falls", "neither"]
+"""A ruling on a crux: a split score sides with its higher or lower camp, a disputed claim
+holds or falls, and ``neither`` records that the reviewer read both and took neither."""
 
 
 class CitationView(BaseModel):
     span_id: str
     quote: str
     verification: str
+    event_id: str | None = None
+    """The panel's ledger event the section cited, when it cited one rather than a span."""
 
 
 class Suggestion(BaseModel):
@@ -69,6 +74,41 @@ class FieldView(BaseModel):
     revise_error: str | None = None
 
 
+class Ruling(BaseModel):
+    """The reviewer's call on one crux the panel left open. It is the human's, like a value."""
+
+    side: Side
+    note: str = ""
+    at: str
+
+
+class RulingUpdate(BaseModel):
+    side: Side | None = None
+    """None withdraws the ruling."""
+    note: str = Field(default="", max_length=4_000)
+    value: Answer | None = None
+    """For a split score: the rating the ruling sets on the field that asks for that
+    criterion, in the same write."""
+
+
+class CheckUpdate(BaseModel):
+    done: bool
+
+
+class Approval(BaseModel):
+    at: str
+    digest: str
+    """What was approved: the answers and rulings as they stood, hashed."""
+    counts: dict[str, int] = {}
+
+
+class ApprovalView(BaseModel):
+    at: str
+    current: bool
+    """False once an answer or ruling changed after the approval."""
+    counts: dict[str, int] = {}
+
+
 class FormBlockView(BaseModel):
     submission: str
     title: str | None
@@ -82,6 +122,11 @@ class WorksheetView(BaseModel):
     missing: list[str]
     blocks: list[FormBlockView] = []
     """Set when an uploaded file has several blocks and none could be matched to this job."""
+    rulings: dict[str, Ruling] = {}
+    """By crux id: ``criterion:<criterion_id>`` or ``claim:<event_id>``."""
+    checked: list[str] = []
+    """The verify-yourself items the reviewer marked as checked."""
+    approval: ApprovalView | None = None
 
 
 class Panel(BaseModel):
@@ -211,3 +256,7 @@ class StoredWorksheet(BaseModel):
     form_text: str | None = None
     packet_key: str | None = None
     exported_at: str | None = None
+    rulings: dict[str, Ruling] = Field(default_factory=dict)
+    checked: dict[str, str] = Field(default_factory=dict)
+    """Verify-yourself item ids the reviewer checked, with when."""
+    approval: Approval | None = None

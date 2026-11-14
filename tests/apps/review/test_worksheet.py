@@ -36,6 +36,21 @@ def _with_revision(respond: Responder) -> Responder:
     return answer
 
 
+def _with_holdout(respond: Responder) -> Responder:
+    """The skeptic stays at the top of readiness, so the split survives to the end."""
+
+    def answer(req: LLMRequest) -> dict[str, Any] | str:
+        out = respond(req)
+        if req.tags.get("kind") == "assess" and req.tags.get("participant_id") == "p_skeptic":
+            assert isinstance(out, dict)
+            for score in out["scores"]:
+                if score["criterion_id"] == "readiness":
+                    score["value"] = 3
+        return out
+
+    return answer
+
+
 def _review_form() -> dict[str, Any]:
     return {
         "format": "linklings",
@@ -158,5 +173,67 @@ async def test_form_is_the_reviewers_until_export(
                 # No provenance, and the unconfirmed optional draft stays out of the file.
                 assert "ProtoNeo" not in done.text and "The panel was split" not in done.text
                 assert (await client.get(url)).json()["status"] == "exported"
+    finally:
+        await ctx.close()
+
+
+@pytest.mark.asyncio
+async def test_rulings_checks_and_approval(
+    lineup_home: Path, monkeypatch: pytest.MonkeyPatch, review_responder: Responder
+) -> None:
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    review = ReviewApp()
+    ctx = await _context(lineup_home, _with_holdout(review_responder), review)
+    app = create_app(ctx, [], token="t", legacy=False, cors_origins=[])
+    try:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://127.0.0.1",
+                headers={"Authorization": "Bearer t"},
+            ) as client:  # fmt: skip
+                job_id = await _finished_job(ctx, client)
+                url = f"{PREFIX}/jobs/{job_id}/worksheet"
+                sheet = (await client.get(url)).json()
+                assert sheet["rulings"] == {} and sheet["checked"] == []
+                assert sheet["approval"] is None
+
+                # A crux the panel did not leave open, or a side it cannot take, is refused.
+                none = await client.put(f"{url}/rulings/criterion:nowhere", json={"side": "higher"})
+                assert none.status_code == 404
+                crux = f"{url}/rulings/criterion:readiness"
+                wrong = await client.put(crux, json={"side": "holds"})
+                assert wrong.status_code == 422
+
+                # Siding with a camp of the split score sets the rating in the same write.
+                ruled = (await client.put(
+                    f"{url}/rulings/criterion:readiness",
+                    json={"side": "higher", "note": "The workload holds.", "value": MERIT[2]},
+                )).json()  # fmt: skip
+                assert ruled["rulings"]["criterion:readiness"]["side"] == "higher"
+                merit = next(f for f in ruled["fields"] if f["field_id"] == "overall_merit")
+                assert merit["value"] == MERIT[2] and merit["origin"] == "you"
+
+                items = (await client.get(f"{url}/verify")).json()
+                assert isinstance(items, list)
+                checked = await client.put(f"{url}/checks/proof:s1", json={"done": True})
+                assert checked.json()["checked"] == ["proof:s1"]
+                bad = await client.put(f"{url}/checks/anything", json={"done": True})
+                assert bad.status_code == 422
+
+                early = await client.post(f"{url}/approve")
+                assert early.status_code == 422
+                await client.put(f"{url}/fields/strengths", json={"confirmed": True})
+                await client.put(f"{url}/fields/expertise", json={"value": "2. Expert"})
+                signed = (await client.post(f"{url}/approve")).json()
+                assert signed["approval"]["current"] is True
+                counts = signed["approval"]["counts"]
+                assert counts["accepted"] == 1 and counts["rated"] == 2 and counts["ruled"] == 1
+
+                # Any change after signing shows; withdrawing the ruling is one.
+                gone = (await client.put(
+                    f"{url}/rulings/criterion:readiness", json={"side": None}
+                )).json()  # fmt: skip
+                assert gone["rulings"] == {} and gone["approval"]["current"] is False
     finally:
         await ctx.close()
