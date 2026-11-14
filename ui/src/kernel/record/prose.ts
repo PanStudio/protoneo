@@ -114,3 +114,9 @@ export function parseProse(md: string, { breaks = false, refs = true }: ProseOpt
   flush()
   return blocks
 }
+
+/** The prose as one run, paragraphs and list items joined by a space: a reason quoted in a clamped card. */
+export function inlineProse(md: string): Inline[] {
+  const runs = parseProse(md).flatMap((b) => (b.type === 'p' || b.type === 'h' ? [b.inline] : b.items))
+  return runs.flatMap((run, i) => (i ? [{ t: 'text' as const, text: ' ' }, ...run] : run))
+}
