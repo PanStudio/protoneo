@@ -53,6 +53,8 @@ async function early(url: string): Promise<Task> {
   )
   const pdf = await pdfjs()
   const worker = new pdf.PDFWorker()
+  // A worker let go before it starts rejects its own readiness, which no one else awaits.
+  worker.promise.catch(() => undefined)
   const data = await bytes
   if (data) return byData(pdf, worker, data)
   worker.destroy()
@@ -83,4 +85,15 @@ export async function openPdf(url: string): Promise<PDFDocumentProxy> {
     return (await task).promise
   }
   return byUrl(await pdfjs(), url).promise
+}
+
+/** Why a PDF did not open, in plain words, never with the file's address. */
+export function pdfFailure(cause: unknown): string {
+  const e = (cause ?? {}) as { name?: string; status?: number; missing?: boolean; message?: string }
+  if (e.name === 'PasswordException') return 'The file is locked with a password.'
+  if (e.name === 'InvalidPDFException' || e.name === 'FormatError') return 'The file is damaged or is not a PDF.'
+  if (e.missing || e.status === 404) return 'The server has no file for it.'
+  if (e.status) return `The server answered ${e.status} when asked for the file.`
+  if (e.name === 'TypeError' || e.name === 'ResponseException') return 'The connection dropped before the file arrived.'
+  return 'The viewer stopped while opening the file.'
 }

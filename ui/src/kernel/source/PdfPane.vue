@@ -12,7 +12,7 @@ import { pageRects, spanBoxes, type Mark, type SpanBox } from './highlight'
 import type { PassageSelection, SpanMark } from './layers'
 import { headingAt, headingTrack, spansInView } from './navigator'
 import { pageAt, pageTops, pageWindow, type PageSize } from './pageLayout'
-import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
+import { openPdf, pdfFailure, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
 import PdfPage from './PdfPage.vue'
 import GutterMarks from './GutterMarks.vue'
 import { smooth, usePdfScroll, useZoomPlace } from './pdfScroll'
@@ -21,6 +21,7 @@ import { gutterFit, placeMarks } from './placement'
 import { usePdfGround } from './pdfGround'
 import { usePdfSelection } from './pdfSelection'
 import WaitingSheet from './WaitingSheet.vue'
+import PEmpty from '../ui/PEmpty.vue'
 
 export interface PdfPosition {
   page: number
@@ -165,7 +166,7 @@ async function open(url: string): Promise<void> {
     follow()
     if (props.focusSpanId) void reveal(props.focusSpanId, 'center', 'auto')
   } catch (cause) {
-    failure.value = cause instanceof Error ? cause.message : String(cause)
+    failure.value = pdfFailure(cause)
   }
   wake()
 }
@@ -261,7 +262,9 @@ onBeforeUnmount(() => {
     @scroll.passive="onScroll"
     @wheel="onWheel"
   >
-    <p v-if="failure" class="note err" role="alert">Could not render the PDF: {{ failure }}</p>
+    <PEmpty v-if="failure" class="failed" title="The PDF did not open" tone="bad" :retry="() => open(fileUrl)">
+      {{ failure }} Everything else here still works.
+    </PEmpty>
     <WaitingSheet v-else-if="!sizes.length" label="Rendering the pages" :compact="compact" in-pane />
     <div ref="stage" class="stage" :style="{ paddingBlock: `${pad}px`, gap: `${MARGIN_GAP}px` }" @pointerdown="(e) => ((grounded = false), onPointerDown(e))">
       <div class="sheets" :style="{ gap: `${GAP}px` }">
@@ -340,14 +343,9 @@ onBeforeUnmount(() => {
   align-self: stretch;
 }
 
-.note {
-  padding: var(--pn-space-4);
-  color: var(--pn-text-muted);
-  font-size: var(--pn-text-sm);
-}
-
-.err {
-  color: var(--pn-danger);
+.failed {
+  margin: var(--pn-space-5) auto;
+  max-width: 60ch;
 }
 
 /* Once captured, the passage is painted by the page, so the browser's own

@@ -234,7 +234,7 @@ defineExpose({
         </SurfaceBar>
         <div class="doc-body">
           <WaitingSheet v-if="store.status === 'loading' || store.status === 'idle'" :compact="layout === 'tabs'" />
-          <PEmpty v-else-if="store.status === 'error'" class="note" title="Could not load the source" tone="bad" icon="alert">{{ store.error?.message }}</PEmpty>
+          <PEmpty v-else-if="store.status === 'error'" class="note" title="Could not load the source" tone="bad" icon="alert" :retry="() => open(sourceId)">{{ store.error?.message }}</PEmpty>
           <PEmpty v-else-if="store.source && store.source.status !== 'ready'" class="note" :title="`This source is ${store.source.status}`" icon="document">
             {{ store.source.error ?? 'It opens here once parsing finishes.' }}
           </PEmpty>

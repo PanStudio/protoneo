@@ -10,12 +10,13 @@ import AnchorRail from './AnchorRail.vue'
 import { marks, pageRects, spanBoxes } from './highlight'
 import LatexSource from './LatexSource.vue'
 import MarkdownSource from './MarkdownSource.vue'
-import { openPdf, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
+import { openPdf, pdfFailure, type PDFDocumentProxy, type PDFPageProxy } from './pdf'
 import PdfPage from './PdfPage.vue'
 import { smooth } from './pdfScroll'
 import { revealInPane } from './reveal'
 import { useTextLayerSelection } from './textSelection'
 import WaitingSheet from './WaitingSheet.vue'
+import PEmpty from '../ui/PEmpty.vue'
 
 const props = withDefaults(
   defineProps<{ sourceId: string; anchors?: readonly Anchor[]; focusSpanId?: string | null; rail?: boolean }>(),
@@ -68,7 +69,7 @@ async function loadPdf(): Promise<void> {
       observer.observe(root.value)
     }
   } catch (cause) {
-    pdfError.value = cause instanceof Error ? cause.message : String(cause)
+    pdfError.value = pdfFailure(cause)
   }
 }
 
@@ -131,13 +132,13 @@ onBeforeUnmount(() => {
     </header>
     <div ref="root" class="doc">
       <WaitingSheet v-if="store.status === 'loading' || store.status === 'idle'" flow />
-      <p v-else-if="store.status === 'error'" class="error">Could not load the source: {{ store.error?.message }}</p>
+      <PEmpty v-else-if="store.status === 'error'" class="failed" title="Could not load the source" tone="bad" :retry="() => open(sourceId)">{{ store.error?.message }}</PEmpty>
       <p v-else-if="store.source && store.source.status !== 'ready'" class="muted">
         This source is {{ store.source.status }}.<template v-if="store.source.error"> {{ store.source.error }}</template>
       </p>
       <template v-else-if="store.status === 'ready'">
         <template v-if="store.mode === 'pdf'">
-          <p v-if="pdfError" class="error">Could not render the PDF: {{ pdfError }}</p>
+          <PEmpty v-if="pdfError" class="failed" title="The PDF did not open" tone="bad" :retry="loadPdf">{{ pdfError }}</PEmpty>
           <WaitingSheet v-else-if="pages.length === 0" label="Rendering the pages" flow />
           <div class="pages">
             <PdfPage
@@ -219,9 +220,8 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.error {
-  margin: 0;
-  color: var(--pn-danger);
+.failed {
+  max-width: 60ch;
 }
 
 .zoom {
