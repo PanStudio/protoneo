@@ -18,7 +18,7 @@ import { useDeskLayers } from './useLayers'
 
 const props = defineProps<{ submissionId: string }>()
 
-const { submission, error, missing } = useSubmission(() => props.submissionId)
+const { submission, error, missing, retry } = useSubmission(() => props.submissionId)
 const sourceId = computed(() => submission.value?.sources[0]?.source_id ?? null)
 const { analysis, error: analysisError } = usePaperAnalysis(sourceId)
 const compliance = computed(() => submission.value?.compliance ?? null)
@@ -60,7 +60,7 @@ const setup = computed(() => ({ path: '/review/new', query: { program: submissio
       <span v-else aria-hidden="true">&nbsp;</span>
     </template>
     <GoneState v-if="missing && !submission" what="paper" />
-    <PEmpty v-else-if="error && !submission" title="Could not load this paper" tone="bad" icon="alert" class="pad">{{ error }}</PEmpty>
+    <PEmpty v-else-if="error && !submission" title="Could not load this paper" tone="bad" icon="alert" class="pad" :retry="retry">{{ error }}</PEmpty>
     <PSkeleton v-else-if="!submission" :lines="8" class="pad" />
     <PEmpty v-else-if="!sourceId" title="This submission has no files" icon="document" class="pad" />
     <template v-else>
