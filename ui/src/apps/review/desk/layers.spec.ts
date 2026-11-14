@@ -137,6 +137,21 @@ describe('open cruxes', () => {
     expect(found.map((c) => [c.id, c.text])).toEqual([['criterion:merit', 'Merit is split.'], ['synthesis:0', 'A side issue.']])
   })
 
+  it('carries the latest question a panelist put among its events, passing over a withdrawn one', () => {
+    const ledger = [
+      event('e1', 'claim', [cite(1)]),
+      event('e2', 'question', [cite(1)], { text: 'Which score is right?' }),
+      event('e3', 'question', [], { text: 'Do both scores share a test set?' }),
+      event('e4', 'question', [], { text: 'Withdrawn?', valid: false }),
+      event('e5', 'stance', [], { targets: ['e1'] }),
+    ]
+    const note = event('e6', 'note', [], { tags: ['synthesis'], ext: { synthesis: { cruxes: [
+      { text: 'x', events: ['e1', 'e4', 'e3', 'e2'], status: 'unresolved' },
+      { text: 'y', events: ['e5'], status: 'unresolved' },
+    ] } } })
+    expect(openCruxes([...ledger, note], null, SOURCE).map((c) => c.asked)).toEqual(['Do both scores share a test set?', null])
+  })
+
   it('finds a stance its passage through what it targets, one hop only', () => {
     const ledger = [event('e1', 'claim', [cite(1)]), event('e2', 'stance', [], { targets: ['e1'] }), event('e3', 'stance', [], { targets: ['e2'] })]
     const note = event('e4', 'note', [], { tags: ['synthesis'], ext: { synthesis: { cruxes: [{ text: 'x', events: ['e2'], status: 'unresolved' }, { text: 'y', events: ['e3'], status: 'unresolved' }] } } })
