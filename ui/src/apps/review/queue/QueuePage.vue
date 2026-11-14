@@ -109,12 +109,10 @@ async function refresh(forceOverview = false): Promise<void> {
   const selected = programId.value
   try {
     const [next, records] = await Promise.all([queue.overview(forceOverview), queue.jobs()])
-    const ids = next.programs.map((p) => p.program.program_id).filter((id) => !selected || id === selected)
-    const views = await Promise.all(ids.map((id) => queue.view(id)))
     if (selected !== programId.value) return
     overview.value = next
     jobs.value = records
-    packets.value = views.flatMap((v) => v.items)
+    packets.value = next.programs.filter((p) => !selected || p.program.program_id === selected).flatMap((p) => p.items)
     error.value = null
   } catch (cause) {
     error.value = message(cause)

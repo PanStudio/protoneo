@@ -1,5 +1,8 @@
 """Run routes: create, control, list, read, and turns (architecture §12.1, §16).
 
+``GET /runs/live`` answers the shell's two standing questions, what waits on
+the human and what is running, in one read.
+
 ``POST /runs`` takes a ``RunSpec``. Its ``app`` must be a registered app, or
 the kernel ``generic`` pseudo-app with the ``generic`` policy, so the kernel
 runs with no app installed. Every source the spec names must be ready.
@@ -16,6 +19,7 @@ from fastapi import APIRouter, Query
 from protoneo.api.v1.schemas import (
     Accepted,
     InterventionRequest,
+    LiveRuns,
     Page,
     RunDetail,
     RunId,
@@ -96,6 +100,13 @@ def _page(rows: list[RunOut], cursor: str | None, limit: int) -> Page[RunOut]:
     return Page(items=items, next_cursor=items[-1].run_id if more and items else None)
 
 
+async def _first(ctx: KernelContext, status: str, limit: int) -> Page[RunOut]:
+    """The newest ``limit`` runs in ``status``: the first page ``GET /runs`` gives."""
+    rows = await ctx.store.runs.list(status=status, limit=limit + 1)
+    items = [RunOut.of(r) for r in rows[:limit]]
+    return Page(items=items, next_cursor=items[-1].run_id if len(rows) > limit else None)
+
+
 def runs_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["runs"])
 
@@ -115,6 +126,14 @@ def runs_router(ctx: KernelContext) -> APIRouter:
         """Runs newest first. ``next_cursor`` continues the listing."""
         rows = await ctx.store.runs.list(app=app, status=status, limit=_SCAN_LIMIT)
         return _page([RunOut.of(r) for r in rows], cursor, limit)
+
+    @router.get("/runs/live")
+    async def live_runs(limit: Annotated[int, Query(ge=1, le=500)] = 20) -> LiveRuns:
+        """Runs awaiting a human and runs running, each the first page of its status."""
+        return LiveRuns(
+            waiting=await _first(ctx, "awaiting_human", limit),
+            running=await _first(ctx, "running", limit),
+        )
 
     @router.get("/runs/{id}")
     async def get_run(run_id: RunId) -> RunDetail:

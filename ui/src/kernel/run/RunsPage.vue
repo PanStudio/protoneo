@@ -70,8 +70,7 @@ function remember(): void {
 async function apply(): Promise<void> {
   const app = appQ.value || undefined
   const status = statusQ.value || undefined
-  void runs.loadWaiting()
-  void runs.loadActive()
+  void runs.loadLive()
   // A filtered list cannot count the other states; read the whole list once first.
   if (status && !keptCounts(appQ.value)) {
     await runs.load({ app })

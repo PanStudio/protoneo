@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -17,7 +18,21 @@ def _row(text: str) -> LedgerRow:
 
 def test_gateway_has_no_mutators() -> None:
     public = {name for name in dir(LedgerGateway) if not name.startswith("_")}
-    assert public == {"append", "read", "read_many", "max_seq", "max_seq_in_tx"}
+    assert public == {"append", "read", "read_many", "read_after_many", "max_seq", "max_seq_in_tx"}
+
+
+async def test_read_after_many_reads_past_each_runs_mark(store: Store, run_id: str) -> None:
+    other = replace(await store.runs.get(run_id), run_id="run_b")  # type: ignore[type-var]
+    async with store.tx() as tx:
+        await store.runs.insert(tx, other)
+        await store.ledger.append(tx, run_id, [_row("a"), _row("b"), _row("c")])
+        await store.ledger.append(tx, "run_b", [_row("x")])
+    got = await store.ledger.read_after_many({run_id: 1, "run_b": 0, "run_none": 0})
+    assert {k: [r.text for r in v] for k, v in got.items()} == {
+        run_id: ["b", "c"],
+        "run_b": ["x"],
+        "run_none": [],
+    }
 
 
 async def test_append_assigns_contiguous_seq(store: Store, run_id: str) -> None:

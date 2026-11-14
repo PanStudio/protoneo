@@ -4961,6 +4961,23 @@
         "title": "LineupSummary",
         "type": "object"
       },
+      "LiveRuns": {
+        "description": "The runs awaiting a human and the runs at work, newest first, one page each.\nEach ``next_cursor`` continues ``GET /runs`` filtered by that status.",
+        "properties": {
+          "running": {
+            "$ref": "#/components/schemas/Page_RunOut_"
+          },
+          "waiting": {
+            "$ref": "#/components/schemas/Page_RunOut_"
+          }
+        },
+        "required": [
+          "waiting",
+          "running"
+        ],
+        "title": "LiveRuns",
+        "type": "object"
+      },
       "Locator": {
         "additionalProperties": false,
         "description": "Where a span sits in its source.\n\nPDF spans use ``page`` and ``bbox``. Markdown and text spans use character\nranges. LaTeX spans use ``file`` with a line range. ``section_path`` is the\nheading trail for every format.",
@@ -6091,6 +6108,253 @@
         "title": "PaperAnalysis",
         "type": "object"
       },
+      "PaperDetail": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/PaperRun"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PaperState"
+          },
+          "worksheet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SheetStanding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "run",
+          "state",
+          "worksheet"
+        ],
+        "title": "PaperDetail",
+        "type": "object"
+      },
+      "PaperDetails": {
+        "properties": {
+          "details": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PaperDetail"
+            },
+            "title": "Details",
+            "type": "object"
+          },
+          "errors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "object"
+          }
+        },
+        "required": [
+          "details",
+          "errors"
+        ],
+        "title": "PaperDetails",
+        "type": "object"
+      },
+      "PaperRun": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/PaperSpec"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "stop_reason",
+          "error",
+          "spec"
+        ],
+        "title": "PaperRun",
+        "type": "object"
+      },
+      "PaperSeat": {
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "participant_id": {
+            "title": "Participant Id",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "participant_id",
+          "role",
+          "kind",
+          "model",
+          "capabilities"
+        ],
+        "title": "PaperSeat",
+        "type": "object"
+      },
+      "PaperSpec": {
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/PaperSeat"
+            },
+            "title": "Participants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "criteria",
+          "participants"
+        ],
+        "title": "PaperSpec",
+        "type": "object"
+      },
+      "PaperStance": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "event_id",
+          "seq",
+          "value",
+          "confidence"
+        ],
+        "title": "PaperStance",
+        "type": "object"
+      },
+      "PaperState": {
+        "properties": {
+          "as_of_seq": {
+            "title": "As Of Seq",
+            "type": "integer"
+          },
+          "cruxes": {
+            "items": {
+              "$ref": "#/components/schemas/Crux"
+            },
+            "title": "Cruxes",
+            "type": "array"
+          },
+          "stances": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/PaperStance"
+              },
+              "type": "object"
+            },
+            "title": "Stances",
+            "type": "object"
+          }
+        },
+        "required": [
+          "as_of_seq",
+          "stances",
+          "cruxes"
+        ],
+        "title": "PaperState",
+        "type": "object"
+      },
       "ParticipantSpec": {
         "additionalProperties": false,
         "description": "An AI or human panel member. ``model`` is required for AI participants.",
@@ -6648,6 +6912,14 @@
             },
             "title": "Counts",
             "type": "object"
+          },
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "title": "Items",
+            "type": "array"
           },
           "program": {
             "$ref": "#/components/schemas/ProgramRef"
@@ -9120,6 +9392,63 @@
           "verdict"
         ],
         "title": "SetVerdict",
+        "type": "object"
+      },
+      "SheetField": {
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "field_id": {
+            "title": "Field Id",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "field_id",
+          "required",
+          "confirmed"
+        ],
+        "title": "SheetField",
+        "type": "object"
+      },
+      "SheetStanding": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/SheetField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "ready",
+              "exported"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "missing",
+          "fields"
+        ],
+        "title": "SheetStanding",
         "type": "object"
       },
       "SkippedPacket": {
@@ -13221,6 +13550,55 @@
         ]
       }
     },
+    "/api/v1/apps/review/queue/details": {
+      "get": {
+        "description": "What each job's Papers row shows, for many jobs in one read.",
+        "operationId": "details_api_v1_apps_review_queue_details_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "title": "Job Id",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Details",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
     "/api/v1/apps/review/queue/overview": {
       "get": {
         "operationId": "overview_api_v1_apps_review_queue_overview_get",
@@ -15081,6 +15459,52 @@
           }
         },
         "summary": "Create Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/live": {
+      "get": {
+        "description": "Runs awaiting a human and runs running, each the first page of its status.",
+        "operationId": "live_runs_api_v1_runs_live_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveRuns"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live Runs",
         "tags": [
           "runs"
         ]

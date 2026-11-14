@@ -267,3 +267,54 @@ async def test_rulings_checks_and_approval(
                 assert job["review_done"] is False
     finally:
         await ctx.close()
+
+
+@pytest.mark.asyncio
+async def test_queue_details_match_the_reads_they_stand_in_for(
+    lineup_home: Path, monkeypatch: pytest.MonkeyPatch, review_responder: Responder
+) -> None:
+    monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
+    review = ReviewApp()
+    ctx = await _context(lineup_home, review_responder, review)
+    app = create_app(ctx, [], token="t", legacy=False, cors_origins=[])
+    try:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://127.0.0.1",
+                headers={"Authorization": "Bearer t"},
+            ) as client:  # fmt: skip
+                job_id = await _finished_job(ctx, client)
+                url = f"{PREFIX}/jobs/{job_id}/worksheet"
+                await client.put(f"{url}/fields/expertise", json={"value": "2. Expert"})
+                sheet = (await client.get(url)).json()
+                run_id = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()["run_id"]
+                run = (await client.get(f"/api/v1/runs/{run_id}")).json()
+                state = (await client.get(f"/api/v1/runs/{run_id}/state")).json()
+
+                got = await client.get(
+                    f"{PREFIX}/queue/details", params=[("job_id", job_id), ("job_id", "job_gone")]
+                )
+                assert got.status_code == 200, got.text
+                body = got.json()
+                assert body["errors"] == {"job_gone": "no review job 'job_gone'"}
+                detail = body["details"][job_id]
+                assert detail["run"]["status"] == run["status"]
+                assert detail["run"]["spec"]["criteria"] == run["spec"]["criteria"]
+                seats = [p["participant_id"] for p in run["spec"]["participants"]]
+                assert [p["participant_id"] for p in detail["run"]["spec"]["participants"]] == seats
+                assert detail["state"]["stances"] == state["stances"]
+                assert detail["state"]["cruxes"] == state["cruxes"]
+                standing = detail["worksheet"]
+                assert standing["status"] == sheet["status"]
+                assert standing["missing"] == sheet["missing"]
+                assert standing["fields"] == [
+                    {k: f[k] for k in ("field_id", "required", "confirmed")}
+                    for f in sheet["fields"]
+                ]
+                assert {f["field_id"] for f in standing["fields"] if f["confirmed"]} == {
+                    "expertise"
+                }
+                assert (await client.get(f"{PREFIX}/queue/details")).status_code == 422
+    finally:
+        await ctx.close()

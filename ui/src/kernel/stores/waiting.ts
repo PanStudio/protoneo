@@ -52,9 +52,9 @@ export const useWaitingStore = defineStore('waiting', () => {
           return (got ?? listed.value.filter((i) => i.from === a.label)).map((i) => ({ ...i, from: a.label }))
         }),
       )
-      const read = await Promise.all([runs.loadWaiting(), runs.loadActive()])
+      const read = await runs.loadLive()
       listed.value = lists.flat()
-      unread.value = missed || read.includes(false)
+      unread.value = missed || !read
       status.value = 'ready'
     })().finally(() => {
       inflight = null

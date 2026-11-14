@@ -219,7 +219,9 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
     if (frame.type === 'turn_accepted' || frame.type === 'turn_failed') {
       const tid = typeof frame.data.turn_id === 'string' ? frame.data.turn_id : ''
       const existing = tid ? feed.turns[tid] : undefined
-      if (!loadTask && (!existing || existing.modelServed === null)) {
+      // A turn the REST read already gave as finished is whole, models and all;
+      // a human turn's model stays null for good.
+      if (!loadTask && (!existing || (existing.modelServed === null && !existing.finishedAt))) {
         void refreshTurns()
       }
     }

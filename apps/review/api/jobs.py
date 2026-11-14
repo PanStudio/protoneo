@@ -248,7 +248,7 @@ async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> 
     run = await ctx.store.runs.get(job.run_id)
     if run is None:
         raise NotFound(f"run {job.run_id} of job {job.job_id} not found")
-    spec = RunSpec.model_validate(run.spec)
+    spec = ctx.runs.spec(run)
     program = await program_for_run(ctx, spec)
     listed = [t for t in program.reports if t in TEMPLATES]
     latest = {t: await ctx.reports.latest(job.run_id, t) for t in listed}
@@ -323,7 +323,6 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
     non_completed = [r for r in rep_rows.values() if r.status != "completed"]
     loaded_reps = await asyncio.gather(*(ctx.reports.get(r.report_id) for r in non_completed))
     reps_by_key = {(r.run_id, r.template_id): r for r in loaded_reps}
-    spec_cache: dict[str, RunSpec] = {}
     prog_cache: dict[str, Program] = {}
     titles_cache: dict[tuple[str, str], list[tuple[str, str]]] = {}
     out: list[JobView] = []
@@ -336,9 +335,7 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
         run = runs_by_id.get(job.run_id)
         if run is None:
             raise NotFound(f"run {job.run_id} of job {job.job_id} not found")
-        if run.spec_hash not in spec_cache:
-            spec_cache[run.spec_hash] = RunSpec.model_validate(run.spec)
-        spec = spec_cache[run.spec_hash]
+        spec = ctx.runs.spec(run)
         pkey = json.dumps(spec.meta.get("program") or spec.meta.get("program_id"), sort_keys=True)
         if pkey not in prog_cache:
             prog_cache[pkey] = await program_for_run(ctx, spec)
@@ -383,7 +380,7 @@ def jobs_router(ctx: KernelContext, worker: ReportWorker) -> APIRouter:
         if run is None or run.status != "completed":
             state = "missing" if run is None else run.status
             raise Conflict(f"run {job.run_id} is {state}; only a completed run has a report")
-        program = await program_for_run(ctx, RunSpec.model_validate(run.spec))
+        program = await program_for_run(ctx, ctx.runs.spec(run))
         wanted = body.template_id if body is not None else None
         if not program.reports:
             raise Conflict(f"program {job.program_id!r} lists no report")

@@ -387,7 +387,7 @@ export function toSnapshot(body: unknown): LedgerSnapshot {
   }
   const openItems: Record<string, string[]> = {}
   for (const [participantId, ids] of Object.entries(obj(o.open_items))) openItems[participantId] = strings(ids)
-  return { seq: num(o.seq, num(o.as_of)), stances, cruxes: list(o.cruxes).map(toCrux), openItems }
+  return { seq: num(o.as_of_seq, num(o.seq, num(o.as_of))), stances, cruxes: list(o.cruxes).map(toCrux), openItems }
 }
 
 export function formatValue(value: unknown): string {

@@ -12,7 +12,7 @@ import pytest
 
 from apps.review.manifest import ReviewApp
 from apps.review.programs import FormField, ReviewForm, load_program
-from apps.review.queue.items import _your_scores
+from apps.review.queue.items import _your_scores, queue_overview, queue_view
 from apps.review.queue.packets import PacketStore, packets_root
 from apps.review.queue.scheduler import STATE_KEY, QueueScheduler
 from apps.review.queue.stages import PaperFacts, needs_you, next_action, stage_of
@@ -197,8 +197,6 @@ async def _all_at_gate(ctx: KernelContext, n: int) -> bool:
 async def _ready(ctx: KernelContext, n: int) -> None:
     async def check() -> bool:
         worker = ctx.app_state["review"]
-        from apps.review.queue.items import queue_view
-
         view = await queue_view(ctx, worker, PROGRAM)
         return len(view.items) == n and all(i.stage == "ready" for i in view.items)
 
@@ -219,8 +217,16 @@ async def test_scan_is_idempotent_and_reports_unreadable_packets(
         first = await _scheduler(ctx).scan(PROGRAM)
         second = await _scheduler(ctx).scan(PROGRAM)
         packets = await PacketStore(ctx).for_program(PROGRAM)
+        worker = ctx.app_state["review"]
+        view = await queue_view(ctx, worker, PROGRAM)
+        overview = await queue_overview(ctx, worker)
     finally:
         await ctx.close()
+    # The overview carries each program's rows, so Papers needs no view per program.
+    # Stages move under the live worker between the two reads; the rows do not.
+    rows = [[(i.submission_id, i.packet_key) for i in p.items] for p in overview.programs]
+    assert rows == [[(i.submission_id, i.packet_key) for i in view.items]]
+    assert len(view.items) == 2
     assert first.added == ["pap2", "pap10"]
     assert [s.packet_key for s in first.skipped] == ["nope"]
     assert second.added == [] and second.existing == ["pap2", "pap10"]
