@@ -15,7 +15,8 @@ const sheet: Worksheet = {
     field({ fieldId: 'weak', question: 'Weaknesses', value: 'Mine.', origin: 'you', confirmed: true, panelValue: 'Draft.' }),
     field({ fieldId: 'own', question: 'Comments to the committee', value: 'Private.', origin: 'you', confirmed: true }),
     field({ fieldId: 'later', question: 'Strengths', value: 'Unread draft.', origin: 'panel', confirmed: false, panelValue: 'Unread draft.' }),
-    field({ fieldId: 'merit', question: 'Overall merit', kind: 'choice', options: MERIT, value: MERIT[2]!, origin: 'you', confirmed: true, panelValue: MERIT[1]! }),
+    field({ fieldId: 'merit', question: 'Overall merit', kind: 'choice', options: MERIT, value: MERIT[2]!, origin: 'you', confirmed: true, panelValue: MERIT[1]!, criterionId: 'overall_merit' }),
+    field({ fieldId: 'expertise', question: 'Reviewer Expertise (required)', kind: 'choice', options: ['1. Outsider', '2. Expert'], value: '2. Expert', origin: 'you', confirmed: true }),
   ],
 }
 
@@ -32,7 +33,10 @@ describe('sign-off', () => {
   })
 
   it('counts only what you made yours, as the approval does', () => {
-    expect(coverage(sheet)).toEqual({ accepted: 1, edited: 1, written: 1, rated: 1 })
+    expect(coverage(sheet)).toEqual({ accepted: 1, edited: 1, written: 1, rated: 2 })
+  })
+
+  it('scores only what the panel rates; your expertise is not a score of the paper', () => {
     expect(finalScores(sheet).map((s) => [s.name, s.yours, s.median])).toEqual([['Overall merit', 2, 1]])
   })
 

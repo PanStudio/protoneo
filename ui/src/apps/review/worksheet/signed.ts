@@ -39,10 +39,12 @@ export interface Score {
   median: number | null
 }
 
-/** Every rating on the form: where yours sits on its scale and where the panel's answer does. */
+/** Every rating of the paper: where yours sits on its scale and where the panel's
+ * answer does. A choice the panel does not rate, such as your expertise, is about
+ * you, not the paper, so it is not a score. */
 export function finalScores(sheet: Worksheet): Score[] {
   return sheet.fields
-    .filter((f) => f.kind === 'choice')
+    .filter((f) => f.kind === 'choice' && f.criterionId !== null)
     .map((f) => {
       const scale = scaleOptions(f.options)
       const at = (v: Answer | null) => (v === null ? null : scale.findIndex((o) => o.option === v))
