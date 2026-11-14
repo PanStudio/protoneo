@@ -57,7 +57,7 @@ function downloadSigned(): void {
   const at = approval.value?.at ?? new Date().toISOString()
   const md = signedReview({
     title: props.title,
-    signedAt: new Date(at).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' }),
+    signedAt: new Date(at).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short', hour12: false }),
     sheet: props.sheet,
     rulings: rulings.value,
     items: props.items ?? [],
