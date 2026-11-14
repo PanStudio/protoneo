@@ -252,7 +252,7 @@ onMounted(() => forceStates())
 
 .rows {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
   column-gap: var(--pn-space-6);
 }
 
@@ -264,6 +264,7 @@ onMounted(() => forceStates())
   display: flex;
   align-items: center;
   gap: var(--pn-space-3);
+  min-width: 0;
   padding-block: var(--pn-row-y, 12px);
 }
 
