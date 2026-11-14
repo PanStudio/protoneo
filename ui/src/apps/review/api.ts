@@ -31,6 +31,8 @@ export interface ProgramSummary {
   hasForm: boolean
   /** draft programs cannot launch until someone confirms them. */
   status: string
+  /** An imported program's form, kept as a source: never a paper to review. */
+  formSourceId: string | null
 }
 
 export interface Seat {
@@ -165,6 +167,7 @@ export function toProgram(raw: unknown): ProgramSummary {
     source: str(o.source),
     hasForm: !!o.review_form && typeof o.review_form === 'object',
     status: str(o.status, 'confirmed'),
+    formSourceId: strOrNull(obj(o.origin).form_source_id),
   }
 }
 
