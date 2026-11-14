@@ -59,34 +59,24 @@ export const useRunsStore = defineStore('runs', () => {
   }
 
   // Runs waiting for a human, read on their own so a filtered list or a long
-  // history never hides them.
+  // history never hides them, and runs at work right now, for the drive bar:
+  // what the machines are doing. One read answers both.
   const waiting = shallowRef<RunInfo[]>([])
   const waitingMore = ref(false)
+  const active = shallowRef<RunInfo[]>([])
 
-  // A failed read keeps the last list and says so: an empty one would read as
+  // A failed read keeps the last lists and says so: an empty one would read as
   // nothing waiting.
   /** Whether each list has been read once; until then its count is unknown. */
   const read = reactive({ waiting: false, active: false })
-  async function loadWaiting(): Promise<boolean> {
+  async function loadLive(): Promise<boolean> {
     try {
-      const query = { limit: 20, status: 'awaiting_human' }
-      const page = toPage(await api.get('/api/v1/runs', { query: query as { limit: number } }), toRunInfo)
-      waiting.value = page.items
-      waitingMore.value = page.nextCursor !== null
+      const body = await api.get('/api/v1/runs/live', { query: { limit: 20 } })
+      const asked = toPage(body.waiting, toRunInfo)
+      waiting.value = asked.items
+      waitingMore.value = asked.nextCursor !== null
+      active.value = toPage(body.running, toRunInfo).items
       read.waiting = true
-      return true
-    } catch (cause) {
-      if (!(cause instanceof ApiError)) throw cause
-      return false
-    }
-  }
-
-  // Runs at work right now, for the drive bar: what the machines are doing.
-  const active = shallowRef<RunInfo[]>([])
-  async function loadActive(): Promise<boolean> {
-    try {
-      const page = toPage(await api.get('/api/v1/runs', { query: { limit: 20, status: 'running' } as { limit: number } }), toRunInfo)
-      active.value = page.items
       read.active = true
       return true
     } catch (cause) {
@@ -109,5 +99,5 @@ export const useRunsStore = defineStore('runs', () => {
     return nextCursor.value ? fetchPage(nextCursor.value) : Promise.resolve()
   }
 
-  return { items, nextCursor, status, error, filters, waiting, waitingMore, read, active, held, hold, release, load, loadMore, loadWaiting, loadActive }
+  return { items, nextCursor, status, error, filters, waiting, waitingMore, read, active, held, hold, release, load, loadMore, loadLive }
 })

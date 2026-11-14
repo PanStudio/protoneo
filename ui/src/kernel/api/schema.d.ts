@@ -1350,6 +1350,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Runs
+         * @description Runs awaiting a human and runs running, each the first page of its status.
+         */
+        get: operations["live_runs_api_v1_runs_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{id}": {
         parameters: {
             query?: never;
@@ -4019,6 +4039,15 @@ export interface components {
             roles: components["schemas"]["LineupRole"][];
             /** Valid */
             valid: boolean;
+        };
+        /**
+         * LiveRuns
+         * @description The runs awaiting a human and the runs at work, newest first, one page each.
+         *     Each ``next_cursor`` continues ``GET /runs`` filtered by that status.
+         */
+        LiveRuns: {
+            running: components["schemas"]["Page_RunOut_"];
+            waiting: components["schemas"]["Page_RunOut_"];
         };
         /**
          * Locator
@@ -9001,6 +9030,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    live_runs_api_v1_runs_live_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRuns"];
                 };
             };
             /** @description Validation Error */
