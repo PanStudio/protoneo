@@ -117,6 +117,23 @@ export const unspaced = (text: string) => text.replace(/(\d) ?\. ?(?=\d)/g, '$1.
 /** "1,024" and "1024.0" are one value. */
 export const value = (n: string) => n.replace(/,/g, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
 const values = (text: string) => new Set((unspaced(text).match(NUMBER) ?? []).map(value))
+const WORDS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+const W = WORDS.join('|')
+const FACTOR = new RegExp(`\\bfactor of (${W})(?:\\s*(?:to|-|–|or|and)\\s*(${W}))?\\b|\\b(${W})[- ](?:fold|times)\\b`, 'gi')
+/** "A factor of four to eleven" and "three-fold" give 4, 11 and 3 as ratios; a number word elsewhere is not one. */
+const factors = (text: string) =>
+  new Set([...text.matchAll(FACTOR)].flatMap((m) => m.slice(1).flatMap((w) => (w ? [String(WORDS.indexOf(w.toLowerCase()) + 2)] : []))))
+const MEASURE = /(\d[\d,]*(?:\.\d+)?)\s?([%×]|[a-zµμ]+)?/gi
+const places = (v: string) => v.split('.')[1]?.length ?? 0
+/** "55%" for 55.1% and "7.3" for 7.27: a number given to fewer places than one in the evidence, in the same unit, rounds from it. */
+function rounds(figure: string, evidence: string): boolean {
+  const [[, n, u = ''] = []] = unspaced(figure).matchAll(MEASURE)
+  if (!n) return false
+  const v = value(n)
+  return [...unspaced(evidence).matchAll(MEASURE)].some(
+    ([, e, eu = '']) => places(value(e!)) > places(v) && Math.abs(+value(e!) - +v) <= 10 ** -places(v) / 2 + 1e-9 && (!u || !eu || u.toLowerCase() === eu.toLowerCase()),
+  )
+}
 /** Numbers with their unit, the only ones distinctive enough to match a claim to a result by. */
 const quantities = (text: string) =>
   new Set([...unspaced(text).matchAll(QUANTITY)].map(([, n, u]) => `${value(n!)}${UNIT[u!.toLowerCase()] ?? u!.toLowerCase()}`))
@@ -237,7 +254,13 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
       .sort((a, b) => position(a.spanId) - position(b.spanId))
     const echo = rows.length ? null : echoOf(own, about, new Set(c.citations.flatMap((x) => (x.span_id ? [x.span_id] : []))), node?.page ?? null)
     const proof = new Set(rows.filter((r) => r.held && r.quote).flatMap((r) => [...values(r.quote!)]))
-    const missing = c.unsupported_numbers.filter((n) => ![...values(n)].every((v) => proof.has(v)))
+    // Its own quotes count too where a number rounds from one: the server compares exact values only.
+    const evidence = [...c.citations.map((x) => x.quote), ...rows.flatMap((r) => (r.held && r.quote ? [r.quote] : []))].join('\n')
+    const ratios = factors(evidence)
+    const missing = c.unsupported_numbers.filter((n) => {
+      const vs = [...values(n)]
+      return !vs.every((v) => proof.has(v)) && !rounds(n, evidence) && !(/×\s*$/.test(n) && vs.every((v) => ratios.has(v)))
+    })
 
     const spans = new Set([...c.citations.flatMap((x) => (x.span_id ? [x.span_id] : [])), ...rows.flatMap((r) => (r.spanId ? [r.spanId] : []))])
     const said: Said[] = []
@@ -333,7 +356,7 @@ function grade(held: boolean, results: number, figures: string[], claims: number
   if (!results && figures.length) return ['thin', `It points to ${named(figures.slice(0, 3))}, but no result was linked.`]
   if (!results && claims) return ['thin', claims === 1 ? 'Only another claim stands behind it, no result.' : `Only ${claims} other claims stand behind it, no result.`]
   if (!results) return ['open', 'No result was found behind it.']
-  if (missing.length) return ['thin', `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} in no quote behind it.`]
+  if (missing.length) return ['thin', `${listed(missing)} ${missing.length === 1 ? 'is' : 'are'} in no quote behind it.`]
   if (results >= 2 || figures.length) return ['held', `${plural(results, 'result')}${shown}.`]
   return ['thin', 'One result, in no figure or table.']
 }

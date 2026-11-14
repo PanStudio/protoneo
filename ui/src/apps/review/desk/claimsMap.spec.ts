@@ -126,6 +126,17 @@ describe('composeClaims', () => {
     expect(k).toMatchObject({ missing: ['98%'], support: 'thin', why: '98% is in no quote behind it.' })
   })
 
+  it('takes a number rounded from one behind it, or a factor the paper spells out, as held, but not across units', () => {
+    const nodes = [
+      node('k', 'claim', 1, 'escalated after 7.27 and 10.45 s, a 55.1% reduction'),
+      node('r', 'result', 2, 'falls 20.02% under mixed load, lasting 4.7 ms; reduced by a factor of four to eleven on three nodes'),
+    ]
+    const input = inputs(nodes, [['r', 'supports', 'k']])
+    input.aid = aid(nodes, { k: ['7.3', '10.5 s', '55%', '20%', '11×', '5 s', '3×', '10.3 s'] })
+    const [k] = composeClaims(input).claims
+    expect(k).toMatchObject({ missing: ['5 s', '3×', '10.3 s'], why: '5 s, 3× and 10.3 s are in no quote behind it.' })
+  })
+
   it('finds a result the analysis left unlinked by the quantity and subject it shares with the claim', () => {
     const nodes = [
       node('k', 'claim', 1, 'scheduling lowers kernel latency by up to 3 × .'), node('same', 'result', 2, 'achieves 3 × lower latency'),
