@@ -3,7 +3,7 @@
 // a view supplies layers and marks and listens for what the reader picks. The panes scroll
 // inside the parent's height and the layout follows its width. The page has the stage: the
 // contents fold to a thumb index, and a wrapper may fill a margin or hide the side panes.
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
 import { useSourceStore, type SourceStore } from '../stores/source'
 import PEmpty from '../ui/PEmpty.vue'
 import PTabs from '../ui/PTabs.vue'
@@ -11,13 +11,13 @@ import type { ObjectEntry, ReferenceEntry } from './adapters'
 import type { PassageSelection, SourceLayer, SpanMark } from './layers'
 import PdfPane, { type PdfPosition } from './PdfPane.vue'
 import { usePdfZoom, type ZoomKey } from './pdfZoom'
-import SourceInspector from './SourceInspector.vue'
 import SourceNavigator from './SourceNavigator.vue'
 import SourceRail from './SourceRail.vue'
 import { useSurfaceLayout, useSurfacePanes } from './surfaceLayout'
 import SurfaceBar from './SurfaceBar.vue'
 import TextPane from './TextPane.vue'
 import WaitingSheet from './WaitingSheet.vue'
+const SourceInspector = defineAsyncComponent(() => import('./SourceInspector.vue')) // the default, when no inspector slot is given
 
 const props = withDefaults(
   defineProps<{

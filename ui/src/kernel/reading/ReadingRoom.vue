@@ -7,7 +7,6 @@ import { useSourceNoun } from '../record/verify'
 import type { ObjectEntry, ReferenceEntry } from '../source/adapters'
 import type { PassageSelection, SourceLayer, SpanMark } from '../source/layers'
 import type { PdfPosition } from '../source/PdfPane.vue'
-import SourceInspector from '../source/SourceInspector.vue'
 import SourceSurface from '../source/SourceSurface.vue'
 import { useSurfaceLayout } from '../source/surfaceLayout'
 import PButton from '../ui/PButton.vue'
@@ -16,10 +15,8 @@ import { useAidsStore } from './aids'
 import { provideHeadingReads } from './clock'
 import { AI_TEXT_LAYER, aiTextMarks, useAiTextStore } from './aitext'
 import { leaveField, useRoomKeys } from './keys'
-import NotationList from './NotationList.vue'
 import { useNotesStore } from './notes'
 import NotesMargin from './NotesMargin.vue'
-import PassageHints from './PassageHints.vue'
 import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
 import RoomTabs, { type RoomTab } from './RoomTabs.vue'
@@ -75,6 +72,10 @@ const GroundNote = defineAsyncComponent(() => import('./GroundNote.vue'))
 // Mounted hidden with the room, so they are in hand by the time anyone asks or notes.
 const AskPanel = defineAsyncComponent(() => import('./AskPanel.vue'))
 const NotesPanel = defineAsyncComponent(() => import('./NotesPanel.vue'))
+// Only where the page brings no passage view of its own; the review desk does.
+const SourceInspector = defineAsyncComponent(() => import('../source/SourceInspector.vue'))
+const NotationList = defineAsyncComponent(() => import('./NotationList.vue')) // last in the contents
+const PassageHints = defineAsyncComponent(() => import('./PassageHints.vue'))
 
 const noun = useSourceNoun()
 const store = computed(() => useSourceStore(props.sourceId))
