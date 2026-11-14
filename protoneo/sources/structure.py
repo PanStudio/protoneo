@@ -134,14 +134,74 @@ def _page_gap(a: Span, b: Span) -> int:
     return abs(a.locator.page - b.locator.page)
 
 
+Box = tuple[float, float, float, float]
+
+
+def _box(*spans: Span | None) -> Box | None:
+    boxes = [s.locator.bbox for s in spans if s is not None and s.locator.bbox is not None]
+    if not boxes:
+        return None
+    xs = [x for b in boxes for x in (b[0], b[2])]
+    ys = [y for b in boxes for y in (b[1], b[3])]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _placement(caption: _Caption, obj: Span) -> tuple[int, float] | None:
+    """Which side of an object a caption sits on (1 below, -1 above, 0 overlapping) and
+    the gap between them; None when either has no box or they share no width."""
+    a, b = _box(caption.span, caption.title_span), _box(obj)
+    if a is None or b is None or min(a[2], b[2]) <= max(a[0], b[0]):
+        return None
+    if a[1] >= b[3]:
+        return 1, a[1] - b[3]
+    if a[3] <= b[1]:
+        return -1, b[1] - a[3]
+    return 0, 0.0
+
+
+def _usual_side(captions: Sequence[_Caption], objects: Sequence[Span]) -> int:
+    """The side a document puts this kind's captions on, by each caption's nearest object."""
+    votes = 0
+    for c in captions:
+        near: dict[int, float] = {}
+        for o in objects:
+            placed = _placement(c, o) if not _page_gap(c.span, o) else None
+            if placed is not None and placed[0]:
+                near[placed[0]] = min(near.get(placed[0], placed[1]), placed[1])
+        if near:
+            votes += min(near, key=lambda side: near[side])
+    return (votes > 0) - (votes < 0)
+
+
+def _apart(caption: _Caption, obj: Span, side: int) -> tuple[int, int, int]:
+    """How far a caption sits from an object on the page: those sharing width first, then
+    those on the document's usual side, then by the gap. Without boxes, reading order decides."""
+    placed = _placement(caption, obj)
+    if placed is None:
+        boxed = _box(caption.span) is not None and _box(obj) is not None
+        return int(boxed), 0, 0
+    # In steps of two points, so the panels of one figure tie and reading order decides.
+    return 0, int(side * placed[0] < 0), int(placed[1] // 2)
+
+
 def _pair(captions: Sequence[_Caption], objects: Sequence[Span]) -> dict[str, _Caption]:
-    """Object span id to its caption: closest pairs first, same page before any other."""
+    """Object span id to its caption: nearest on the page first, then in reading order.
+
+    A caption sits just above or below its object, so the page decides, not reading
+    order: there, a caption above its table can be nearer the table before it. A caption
+    between two objects goes to the one on the side the document puts its captions. Pairs a
+    page apart are left for a caption and an object with nothing on their own pages.
+    """
+    side = _usual_side(captions, objects)
+    alone_c = {i for i, c in enumerate(captions) if all(_page_gap(c.span, o) for o in objects)}
+    alone_o = {j for j, o in enumerate(objects) if all(_page_gap(c.span, o) for c in captions)}
     candidates = sorted(
         (
-            (_page_gap(c.span, o), abs(c.span.seq - o.seq), c.span.seq, o.seq, i, j)
+            (gap, *_apart(c, o, side), abs(c.span.seq - o.seq), c.span.seq, o.seq, i, j)
             for i, c in enumerate(captions)
             for j, o in enumerate(objects)
-            if _page_gap(c.span, o) <= _MAX_PAGE_GAP
+            if (gap := _page_gap(c.span, o)) == 0
+            or (gap <= _MAX_PAGE_GAP and i in alone_c and j in alone_o)
         ),
     )
     paired: dict[str, _Caption] = {}
