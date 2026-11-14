@@ -143,3 +143,39 @@ def test_registry_rejects_unknown_protocols_and_params() -> None:
         registry.build(ProtocolSpec(name="independent", params={"quorum": 0}))
     with pytest.raises(NotFound):
         registry.build(ProtocolSpec(name="sequence", params={"phases": [{"name": "nope"}]}))
+
+
+def _ai(pid: str, *caps: str) -> dict[str, Any]:
+    return _person(pid, *caps) | {"kind": "ai", "model": "m/x"}
+
+
+def test_independent_retries_a_failed_model_seat_once() -> None:
+    proto, params, state = _run({"name": "independent"}, _ai("m", "assess"))
+    first = proto.next(state, params)
+    assert isinstance(first, Step)
+    state = _execute(state, first)
+    failed = make_turn_id("r1", 0, "m", "assess")
+    turns = {**state.turns, failed: state.turns[failed].model_copy(update={"status": "failed"})}
+    state = state.model_copy(update={"turns": turns})
+
+    retry = proto.next(state, params)
+    assert isinstance(retry, Step)
+    # Only the failed model seat goes again, still blind; the humans keep their turns.
+    assert [(r.participant_id, r.visibility) for r in retry.requests] == [("m", "blind")]
+    assert retry.requests[0].turn_id == make_turn_id("r1", 1, "m", "assess")
+    assert proto.next(_execute(state, retry), params) == Stop(reason="completed")
+    assert proto.next(_execute(state, retry, "failed"), params) == Stop(
+        reason="quorum_failed", detail="2 of 3 turns accepted, 3 needed"
+    )
+
+
+def test_independent_retries_are_bounded_and_skip_humans() -> None:
+    spec = {"name": "independent", "params": {"retries": 0}}
+    proto, params, state = _run(spec, _ai("m", "assess"))
+    first = proto.next(state, params)
+    assert isinstance(first, Step)
+    assert proto.next(_execute(state, first, "failed"), params).reason == "quorum_failed"  # type: ignore[union-attr]
+    proto, params, state = _run({"name": "independent"})
+    first = proto.next(state, params)
+    assert isinstance(first, Step)
+    assert proto.next(_execute(state, first, "failed"), params).reason == "quorum_failed"  # type: ignore[union-attr]

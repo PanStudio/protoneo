@@ -6,6 +6,11 @@ const base: StageInput = { runStatus: 'running', stopReason: null, turns: [], re
 const state = (input: StageInput) => Object.fromEntries(jobStages(input).map((s) => [s.id, s.state]))
 
 describe('jobStages', () => {
+  it('judges a retried seat by its latest turn', () => {
+    const turns = [{ ...turn('independent', 'failed', 'a'), stepIndex: 0 }, { ...turn('independent', 'accepted', 'b'), stepIndex: 0 }, { ...turn('independent', 'accepted', 'a'), stepIndex: 1 }]
+    expect(state({ ...base, turns }).panel).toBe('done')
+    expect(state({ ...base, turns: turns.slice(0, 2) }).panel).toBe('failed')
+  })
   it('counts seats while the panel reads', () => {
     const stages = jobStages({ ...base, turns: [turn('independent', 'accepted', 'a'), turn('independent', 'running', 'b')] })
     expect(stages.find((s) => s.id === 'panel')).toMatchObject({ state: 'running', detail: '1 of 2 seats' })

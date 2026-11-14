@@ -6,6 +6,7 @@ export interface StageTurn {
   phase: string
   status: string
   participantId: string
+  stepIndex?: number
 }
 
 export interface SheetState {
@@ -51,6 +52,16 @@ function groupState(turns: readonly StageTurn[]): StageState {
   return turns.every((t) => DONE.has(t.status)) ? 'done' : 'running'
 }
 
+// A seat whose turn failed gets one fresh turn in a later step; its latest turn is its state.
+function latestPerSeat(turns: readonly StageTurn[]): StageTurn[] {
+  const latest = new Map<string, StageTurn>()
+  for (const t of turns) {
+    const seen = latest.get(t.participantId)
+    if (!seen || (t.stepIndex ?? 0) >= (seen.stepIndex ?? 0)) latest.set(t.participantId, t)
+  }
+  return [...latest.values()]
+}
+
 function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`
 }
@@ -64,7 +75,7 @@ function machineStages(input: StageInput): Record<Group, Stage> {
   const lastSeen = Math.max(-1, ...order.map((g, i) => (by.get(g)!.length ? i : -1)))
   const out = {} as Record<Group, Stage>
   order.forEach((g, i) => {
-    const turns = by.get(g)!
+    const turns = g === 'panel' ? latestPerSeat(by.get(g)!) : by.get(g)!
     let state: StageState = turns.length ? groupState(turns) : i < lastSeen || (terminal && input.runStatus === 'completed') ? 'skipped' : 'queued'
     if (state === 'running' && terminal && input.runStatus !== 'completed') state = 'failed'
     let detail: string | null = null

@@ -11,7 +11,7 @@ import pytest
 from protoneo.api.v1.runner import run_spec
 from protoneo.cli import run_parser
 from protoneo.llm.cache import export_cassette
-from protoneo.llm.testing import ScriptedLLM
+from protoneo.llm.testing import Rule, ScriptedLLM
 from protoneo.llm.types import LLMRequest
 from protoneo.sources.parsers import parse
 from protoneo.store import Store
@@ -91,6 +91,27 @@ async def test_generic_debate_spec_runs_to_completion(home: Path) -> None:
     assert kinds.count("claim") == 3 and kinds.count("stance") == 3
     assert kinds[-1] == "decision" and ledger[-1].value == 3
     assert {e.verification for e in ledger if e.kind == "claim"} == {"verified"}
+
+
+async def test_a_failed_seat_turn_is_retried_and_the_run_completes(home: Path) -> None:
+    # job_ab68ebdf: one seat spent every attempt and the 5-seat run died on quorum.
+    cut = Rule(tags={"participant_id": "p_methods"}, content='{"events": [', times=3,
+               finish_reason="length")  # fmt: skip
+    llm = ScriptedLLM([cut], default=respond)
+    out = io.StringIO()
+    args = run_parser().parse_args([str(SPEC), "--model", "scripted/dev"])
+    assert await run_spec(args, llm=llm, out=out, parse_fn=parse) == 0, out.getvalue()
+
+    store = await Store.open(home / "data" / "protoneo.db")
+    try:
+        [run] = await store.runs.list()
+        turns = await store.turns.list_for_run(run.run_id)
+    finally:
+        await store.close()
+    assert run.status == "completed"
+    methods = [(t.step_index, t.status) for t in turns if t.participant_id == "p_methods"]
+    assert methods == [(0, "failed"), (1, "accepted")]
+    assert llm.count(participant_id="p_evidence") == 1
 
 
 async def test_lineup_roles_need_a_lineup_or_a_model(home: Path) -> None:
