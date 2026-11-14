@@ -107,9 +107,11 @@
     outline: none;
   }
 
+  /* Drawn inside the ground: the reveal's clip-path would cut a ring
+     drawn outside it down to the left rule alone. */
   .pn-open-row:has(.pn-cover:focus-visible)::before {
     outline: var(--pn-focus-ring);
-    outline-offset: 0;
+    outline-offset: calc(-1 * var(--pn-focus-ring-width));
   }
 
   .pn-open-row :is(button, .pn-btn, a:not(.pn-cover), input, select, [role='button']) {
