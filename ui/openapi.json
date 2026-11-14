@@ -6355,6 +6355,38 @@
         "title": "PaperState",
         "type": "object"
       },
+      "PapersOverview": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobView"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "needs_you": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "title": "Needs You",
+            "type": "array"
+          },
+          "programs": {
+            "items": {
+              "$ref": "#/components/schemas/QueueProgram"
+            },
+            "title": "Programs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "programs",
+          "needs_you",
+          "jobs"
+        ],
+        "title": "PapersOverview",
+        "type": "object"
+      },
       "ParticipantSpec": {
         "additionalProperties": false,
         "description": "An AI or human panel member. ``model`` is required for AI participants.",
@@ -6878,30 +6910,6 @@
           "error"
         ],
         "title": "QueueItem",
-        "type": "object"
-      },
-      "QueueOverview": {
-        "properties": {
-          "needs_you": {
-            "items": {
-              "$ref": "#/components/schemas/QueueItem"
-            },
-            "title": "Needs You",
-            "type": "array"
-          },
-          "programs": {
-            "items": {
-              "$ref": "#/components/schemas/QueueProgram"
-            },
-            "title": "Programs",
-            "type": "array"
-          }
-        },
-        "required": [
-          "programs",
-          "needs_you"
-        ],
-        "title": "QueueOverview",
         "type": "object"
       },
       "QueueProgram": {
@@ -13638,13 +13646,14 @@
     },
     "/api/v1/apps/review/queue/overview": {
       "get": {
+        "description": "Everything Papers, its badge and the waiting list read, in one request.",
         "operationId": "overview_api_v1_apps_review_queue_overview_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueueOverview"
+                  "$ref": "#/components/schemas/PapersOverview"
                 }
               }
             },

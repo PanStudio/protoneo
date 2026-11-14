@@ -108,7 +108,8 @@ async function refresh(forceOverview = false): Promise<void> {
   inFlight = true
   const selected = programId.value
   try {
-    const [next, records] = await Promise.all([queue.overview(forceOverview), queue.jobs()])
+    const next = await queue.overview(forceOverview)
+    const records = queue.jobsOf(next)
     if (selected !== programId.value) return
     overview.value = next
     jobs.value = records

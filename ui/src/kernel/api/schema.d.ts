@@ -739,7 +739,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Overview */
+        /**
+         * Overview
+         * @description Everything Papers, its badge and the waiting list read, in one request.
+         */
         get: operations["overview_api_v1_apps_review_queue_overview_get"];
         put?: never;
         post?: never;
@@ -4599,6 +4602,15 @@ export interface components {
                 };
             };
         };
+        /** PapersOverview */
+        PapersOverview: {
+            /** Jobs */
+            jobs: components["schemas"]["JobView"][];
+            /** Needs You */
+            needs_you: components["schemas"]["QueueItem"][];
+            /** Programs */
+            programs: components["schemas"]["QueueProgram"][];
+        };
         /**
          * ParticipantSpec
          * @description An AI or human panel member. ``model`` is required for AI participants.
@@ -4796,13 +4808,6 @@ export interface components {
             updated_at: string;
             /** Your Scores */
             your_scores: components["schemas"]["YourScore"][];
-        };
-        /** QueueOverview */
-        QueueOverview: {
-            /** Needs You */
-            needs_you: components["schemas"]["QueueItem"][];
-            /** Programs */
-            programs: components["schemas"]["QueueProgram"][];
         };
         /** QueueProgram */
         QueueProgram: {
@@ -8098,7 +8103,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QueueOverview"];
+                    "application/json": components["schemas"]["PapersOverview"];
                 };
             };
         };

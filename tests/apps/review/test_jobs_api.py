@@ -73,9 +73,12 @@ async def test_launch_gate_run_and_report(
                 await review.worker(ctx).idle()
                 got = (await client.get(f"{PREFIX}/jobs/{job['job_id']}")).json()
                 listed = (await client.get(f"{PREFIX}/jobs")).json()
+                overview = (await client.get(f"{PREFIX}/queue/overview")).json()
     finally:
         await ctx.close()
 
+    # Papers reads its rows and the jobs in one request.
+    assert overview["jobs"] == listed
     assert got["status"] == "completed", got
     assert got["report"]["status"] == "completed"
     # Decisions are copied from the report in the program's criterion order.

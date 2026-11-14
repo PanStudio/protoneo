@@ -5,7 +5,7 @@
     GET  /programs/{id}/queue           one row per paper with its stage and next action
     POST /programs/{id}/queue/start     queue panels for ready papers; they run one at a time
     POST /programs/{id}/queue/retry     redo what failed for one paper
-    GET  /queue/overview                programs with packets, their rows, the rows needing you
+    GET  /queue/overview                programs with packets, their rows, those needing you; jobs
     GET  /queue/details?job_id=...      run, stances and worksheet standing of many jobs
 """
 
@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 from starlette.datastructures import UploadFile
 
+from apps.review.api.jobs import JobView, list_job_views
 from apps.review.api.uploads import relative_parts, save_upload, upload_limit
 from apps.review.programs.store import ProgramStore
 from apps.review.queue.details import MAX_DETAIL_JOBS, PaperDetails, paper_details
@@ -30,6 +31,12 @@ from protoneo.sdk import KernelContext
 __all__ = ["queue_router"]
 
 _MAX_UPLOAD_FILES = 3000
+_OVERVIEW_JOBS = 100
+
+
+class PapersOverview(QueueOverview):
+    jobs: list[JobView]
+    """The newest jobs, as ``GET /jobs`` lists them; Papers merges them with the rows."""
 
 
 class StartBody(BaseModel):
@@ -103,8 +110,11 @@ def queue_router(
         return await queue_view(ctx, worker, program_id)
 
     @router.get("/queue/overview")
-    async def overview() -> QueueOverview:
-        return await queue_overview(ctx, worker)
+    async def overview() -> PapersOverview:
+        """Everything Papers, its badge and the waiting list read, in one request."""
+        rows = await queue_overview(ctx, worker)
+        jobs = await list_job_views(ctx, worker, _OVERVIEW_JOBS)
+        return PapersOverview(programs=rows.programs, needs_you=rows.needs_you, jobs=jobs)
 
     @router.get("/queue/details")
     async def details(

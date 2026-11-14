@@ -35,11 +35,17 @@ export const apps: AppRegistry = [
       const [{ useQueueStore }, { paperAction }, { useReviewStore }] = await Promise.all([
         import('./review/queue/store'), import('./review/queue/papers'), import('./review/store'),
       ])
-      const review = useReviewStore()
-      // Rows carry the program's id; the drive bar says its name.
-      if (!review.programs.length) await review.loadPrograms()
-      const names = new Map(review.programs.map((p) => [p.programId, p.name]))
-      return (await useQueueStore().papers()).filter((p) => p.needs_you).map((item) => {
+      const queue = useQueueStore()
+      const [read, papers] = await Promise.all([queue.overview(), queue.papers()])
+      const waiting = papers.filter((p) => p.needs_you)
+      // Rows carry the program's id; the drive bar says its name, as the overview lists it.
+      const names = new Map(read.programs.map((p) => [p.program.program_id, p.program.name]))
+      if (waiting.some((p) => !names.has(p.program_id))) {
+        const review = useReviewStore()
+        if (!review.programs.length) await review.loadPrograms()
+        for (const p of review.programs) names.set(p.programId, p.name)
+      }
+      return waiting.map((item) => {
         const next = paperAction(item)
         return {
           id: item.submission_id,
