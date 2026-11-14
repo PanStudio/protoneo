@@ -1,14 +1,17 @@
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import type { ApiClient } from '../api/client'
 import { ApiError } from '../api/problem'
 import { kernelServicesKey } from '../services'
-import type { AppRegistry } from '../shell/registry'
+import DriveBar from '../shell/DriveBar.vue'
+import type { AppRegistry, AppWaitingRead } from '../shell/registry'
 import { useAppsStore } from './apps'
 import { placeOf, useWaitingStore } from './waiting'
 
 const Empty = defineComponent({ render: () => null })
+const ui = (name: string) => ({ name, display_name: name, version: '1', description: '', ui: { route_prefix: `/${name}`, nav_label: name, icon: 'app' } })
 
 describe('useWaitingStore', () => {
   it('lists app items, then runs awaiting a human that no listing app owns', async () => {
@@ -18,7 +21,7 @@ describe('useWaitingStore', () => {
         navLabel: 'Review',
         icon: 'document',
         routes: [{ path: '/review', component: Empty }],
-        waiting: async () => [{ id: 's1', title: 'A source', action: 'Pick the agenda', to: '/review/jobs/j1?tab=agenda' }],
+        waiting: async () => async () => [{ id: 's1', title: 'A source', action: 'Pick the agenda', to: '/review/jobs/j1?tab=agenda' }],
       },
       { name: 'decision', navLabel: 'Decide', icon: 'scale', routes: [{ path: '/decision', component: Empty }] },
     ]
@@ -54,7 +57,7 @@ describe('useWaitingStore', () => {
         navLabel: 'Review',
         icon: 'document',
         routes: [{ path: '/review', component: Empty }],
-        waiting: async () => [{ id: 's1', title: 'A source', action: 'Open your review', to: '/review/jobs/j1' }],
+        waiting: async () => async () => [{ id: 's1', title: 'A source', action: 'Open your review', to: '/review/jobs/j1' }],
       },
     ]
     const get = vi.fn(async (path: string) => {
@@ -83,7 +86,7 @@ describe('useWaitingStore', () => {
         navLabel: 'Review',
         icon: 'document',
         routes: [{ path: '/review', component: Empty }],
-        waiting: async () => {
+        waiting: async () => async () => {
           if (fail) throw new Error('down')
           return [{ id: 's1', title: 'A source', action: 'Open your review', to: '/review/jobs/j1' }]
         },
@@ -152,7 +155,7 @@ describe('useWaitingStore', () => {
         navLabel: 'Review',
         icon: 'document',
         routes: [{ path: '/review', component: Empty }],
-        waiting: () => new Promise((resolve) => (answer = resolve)),
+        waiting: async () => () => new Promise((resolve) => (answer = resolve)),
       },
     ]
     const get = vi.fn(async (path: string) => {
@@ -171,6 +174,89 @@ describe('useWaitingStore', () => {
     answer([])
     await loading
     expect(waiting.status).toBe('ready')
+  })
+
+  it('asks every list and the runs in one beat, once every app\'s code is in, and loads the code once', async () => {
+    const asked: string[] = []
+    const get = vi.fn(async (path: string) => {
+      asked.push(path)
+      if (path === '/api/v1/apps') return { items: [ui('review'), ui('write')] }
+      return { waiting: { items: [], next_cursor: null }, running: { items: [], next_cursor: null } }
+    })
+    const loaded: Array<() => void> = []
+    const code = (name: string) =>
+      vi.fn(() => new Promise<AppWaitingRead>((resolve) => loaded.push(() => resolve(async () => {
+        await get(`/api/v1/apps/${name}/waiting`)
+        return []
+      }))))
+    const [review, write] = [code('review'), code('write')]
+    const registry: AppRegistry = [
+      { name: 'review', navLabel: 'Review', icon: 'document', routes: [{ path: '/review', component: Empty }], waiting: review },
+      { name: 'write', navLabel: 'Write', icon: 'edit', routes: [{ path: '/write', component: Empty }], waiting: write },
+    ]
+    const app = createApp(Empty)
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: registry })
+    app.use(createPinia())
+    const waiting = app.runWithContext(() => useWaitingStore())
+    const beat = async () => {
+      for (let i = 0; i < 20; i++) await Promise.resolve()
+    }
+
+    const first = waiting.load(true)
+    // The code loads beside the manifests, before they answer.
+    expect(loaded).toHaveLength(2)
+    loaded[0]!()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(asked).toEqual(['/api/v1/apps'])
+    loaded[1]!()
+    await beat()
+    expect(asked.slice(1).sort()).toEqual(['/api/v1/apps/review/waiting', '/api/v1/apps/write/waiting', '/api/v1/runs/live'])
+    await first
+
+    asked.length = 0
+    const again = waiting.load(true)
+    await beat()
+    expect(asked.sort()).toEqual(['/api/v1/apps/review/waiting', '/api/v1/apps/write/waiting', '/api/v1/runs/live'])
+    await again
+    expect([review.mock.calls.length, write.mock.calls.length]).toEqual([1, 1])
+  })
+
+  it('reads nothing more when the manifests say you are signed out', async () => {
+    const get = vi.fn(async (_path: string) => {
+      throw new ApiError({ type: 'urn:protoneo:auth:unauthorized', title: 'Sign in', status: 401 })
+    })
+    const registry: AppRegistry = [
+      { name: 'review', navLabel: 'Review', icon: 'document', routes: [{ path: '/review', component: Empty }], waiting: async () => async () => [] },
+    ]
+    const app = createApp(Empty)
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: registry })
+    app.use(createPinia())
+    const waiting = app.runWithContext(() => useWaitingStore())
+
+    await waiting.load(true)
+
+    expect(get.mock.calls.map(([path]) => path)).toEqual(['/api/v1/apps'])
+    expect([waiting.status, waiting.unread]).toEqual(['ready', true])
+  })
+
+  it('the drive bar, mounted once the boot read is in, does not read again', async () => {
+    const get = vi.fn(async (path: string) => {
+      if (path === '/api/v1/apps') return { items: [] }
+      return { waiting: { items: [], next_cursor: null }, running: { items: [], next_cursor: null } }
+    })
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Empty }] })
+    const app = createApp(DriveBar)
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: [] })
+    app.use(createPinia()).use(router)
+    await router.push('/')
+    await app.runWithContext(() => useWaitingStore().load())
+    const asked = get.mock.calls.length
+
+    app.mount(document.createElement('div'))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(get.mock.calls.length).toBe(asked)
+    app.unmount()
   })
 
   it('names the place an item waits, so a count that mixes apps reads plainly', () => {

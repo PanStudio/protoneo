@@ -44,6 +44,8 @@ async def test_every_v1_route_accepts_bearer_and_cookie(
 ) -> None:
     token = app.state.token
     for path in [*_v1_get_paths(app), "/api/v1/openapi.json"]:
+        if path == "/api/v1/batch":
+            path += "?path=/api/v1/health"  # a batch needs at least one part
         expected = 404 if path.endswith("/missing") else 200  # the probe's NotFound route
         client.cookies.clear()
         bearer = await client.get(path, headers={"Authorization": f"Bearer {token}"})

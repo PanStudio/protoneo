@@ -146,4 +146,40 @@ describe('Write store', () => {
     await write.loadSession('ws_x')
     expect(write.missing).toBe(false)
   })
+
+  it('shares one summaries read between the drive bar and the list, until a write', async () => {
+    const get = vi.fn(async () => [])
+    const post = vi.fn(async () => ({ turn_id: 't1' }))
+    const app = createApp(defineComponent({ render: () => null }))
+    app.provide(kernelServicesKey, { api: { get, post } as unknown as ApiClient, apps: [] })
+    app.use(createPinia())
+    const write = app.runWithContext(() => useWriteStore())
+
+    await write.summaries()
+    await write.loadSessions()
+    expect(get).toHaveBeenCalledTimes(1)
+
+    await write.launchTask('s1', 'Tighten the abstract')
+    await write.loadSessions()
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops the shared summaries read once it hears a turn has finished', async () => {
+    const reads: string[] = []
+    const get = vi.fn(async (path: string) => {
+      reads.push(path)
+      if (path.endsWith('/sessions/summary')) return []
+      if (path.endsWith('/turns/{turn_id}')) return { turn_id: 't1', status: 'completed' }
+      return path.endsWith('/events') ? [] : {}
+    })
+    const app = createApp(defineComponent({ render: () => null }))
+    app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: [] })
+    app.use(createPinia())
+    const write = app.runWithContext(() => useWriteStore())
+
+    await write.loadSessions()
+    await write.follow('t1')
+    await write.loadSessions()
+    expect(reads.filter((p) => p.endsWith('/sessions/summary'))).toHaveLength(2)
+  })
 })

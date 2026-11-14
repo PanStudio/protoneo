@@ -15,6 +15,7 @@ export function mountKernel(selector: string, apps: AppRegistry): void {
   const router = createKernelRouter(apps)
   const api = createApiClient({
     auth: createTokenBootstrap(window),
+    batch: true,
     onUnauthorized: () => void routeToUnauthorized(router),
     // A write anywhere (start, approve, skip) moves what the drive bar shows.
     onMutated: () => app.runWithContext(() => useWaitingStore().nudge()),
@@ -28,5 +29,8 @@ export function mountKernel(selector: string, apps: AppRegistry): void {
   // The served apps are the root of the nav, Home and the drive bar; their
   // read starts now, beside the first route's code, not after it.
   void app.runWithContext(() => useAppsStore().load())
+  // Every page shows what waits on you; its reads start once the apps are
+  // known, while the first route's code still loads.
+  void app.runWithContext(() => useWaitingStore().load())
   app.mount(selector)
 }

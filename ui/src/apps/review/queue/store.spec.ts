@@ -55,7 +55,7 @@ describe('useQueueStore.papers', () => {
     app.provide(kernelServicesKey, { api: { get } as unknown as ApiClient, apps: [] })
     app.use(createPinia())
     const { apps } = await import('../../apps')
-    const waiting = apps.find((a) => a.name === 'review')!.waiting!
+    const waiting = await apps.find((a) => a.name === 'review')!.waiting!()
 
     const [rows, jobs, listed] = await app.runWithContext(() => Promise.all([useQueueStore().papers(), useQueueStore().jobs(), waiting()]))
 

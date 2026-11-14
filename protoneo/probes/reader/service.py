@@ -164,6 +164,16 @@ class Reader:
         exchanges = await self._exchanges(conversation_id)
         return ConversationDetail(**conversation.model_dump(), exchanges=exchanges)
 
+    async def latest(
+        self, source_id: str, title: str, run_id: str | None
+    ) -> ConversationDetail | None:
+        await self._sources.get(source_id)
+        row = await self._store.reading.latest_conversation(source_id, title, run_id)
+        if row is None:
+            return None
+        exchanges = await self._exchanges(row.conversation_id)
+        return ConversationDetail(**_conversation(row).model_dump(), exchanges=exchanges)
+
     async def delete(self, conversation_id: str) -> None:
         await self._conversation(conversation_id)
         if conversation_id in self._busy:

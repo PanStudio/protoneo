@@ -41,8 +41,13 @@ export interface AppWaitingItem {
   since?: string | null
 }
 
-/** Items an app has waiting on the human. Runs the app owns are not listed again. */
-export type AppWaiting = () => Promise<AppWaitingItem[]>
+/** Reads the items an app has waiting on the human. Runs the app owns are not listed again. */
+export type AppWaitingRead = () => Promise<AppWaitingItem[]>
+
+/** Loads the code an app's waiting list needs, asking the server nothing, and
+ * hands back its read. The shell keeps the read, so every app's list and the
+ * runs are asked in one beat. */
+export type AppWaiting = () => Promise<AppWaitingRead>
 
 /** Machine work an app does that is not a run, such as writing a report once the
  * panel has finished. The drive bar and Home count it with the runs at work. */

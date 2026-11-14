@@ -15054,6 +15054,49 @@
         ]
       }
     },
+    "/api/v1/batch": {
+      "get": {
+        "description": "Several GET reads at once; each reply streams back as soon as it is ready.",
+        "operationId": "batch_api_v1_batch_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 32,
+              "title": "Path",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-protoneo-batch": {}
+            },
+            "description": "One framed reply per part"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Batch",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/v1/conversations/{conversation_id}": {
       "delete": {
         "description": "409 while the conversation is answering a question.",
@@ -17611,6 +17654,85 @@
           }
         },
         "summary": "Create Conversation",
+        "tags": [
+          "reading"
+        ]
+      }
+    },
+    "/api/v1/sources/{id}/conversations/latest": {
+      "get": {
+        "description": "The most recently active conversation on the source with exactly this title,\nbound to ``run_id`` (to no run when it is not given), with its exchanges; null\nwhen there is none. A conversation kept on a topic is found again in one read.",
+        "operationId": "latest_conversation_api_v1_sources__id__conversations_latest_get",
+        "parameters": [
+          {
+            "description": "Source id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Source id",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "title",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Title",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConversationDetail"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Latest Conversation Api V1 Sources  Id  Conversations Latest Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Latest Conversation",
         "tags": [
           "reading"
         ]
