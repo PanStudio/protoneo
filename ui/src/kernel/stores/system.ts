@@ -76,8 +76,8 @@ export const useSystemStore = defineStore('system', () => {
               route: r.route,
               // As the server counts them: every cloud subscription is one node.
               node: CLOUD.test(r.route) ? 'cloud' : r.route.split('/')[0] || 'unknown',
-              family: '',
-              contextWindow: null,
+              family: r.family ?? '',
+              contextWindow: r.context_window ?? null,
               thinking: r.thinking === true,
               locality: CLOUD.test(r.route) ? 'cloud' : 'lan',
             })),

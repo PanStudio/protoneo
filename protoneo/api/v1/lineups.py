@@ -1,8 +1,8 @@
 """``GET /api/v1/lineups``: the lineup files in ``$PROTONEO_HOME/lineups``, read-only (D-24).
 
 Each entry names the file, whether it is the lineup this server runs, and
-its roles with the route each resolves to. A file that fails validation is
-listed with its error instead of being hidden.
+its roles with the route, family and context window each resolves to. A file
+that fails validation is listed with its error instead of being hidden.
 """
 
 from __future__ import annotations
@@ -23,6 +23,8 @@ class LineupRole(BaseModel):
     model_key: str
     route: str
     thinking: bool
+    family: str = ""
+    context_window: int | None = None
 
 
 class LineupSummary(BaseModel):
@@ -46,7 +48,8 @@ def _summary(ctx: KernelContext, name: str) -> LineupSummary:
         binding = lineup.resolve(role)
         roles.append(LineupRole(
             role=role, model_key=binding.model_key, route=binding.route,
-            thinking=binding.thinking,
+            thinking=binding.thinking, family=binding.family,
+            context_window=binding.context_window,
         ))  # fmt: skip
     return LineupSummary(name=name, active=active, valid=True, roles=roles)
 

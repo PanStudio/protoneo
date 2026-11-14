@@ -4137,6 +4137,13 @@ export interface components {
         };
         /** LineupRole */
         LineupRole: {
+            /** Context Window */
+            context_window?: number | null;
+            /**
+             * Family
+             * @default
+             */
+            family: string;
             /** Model Key */
             model_key: string;
             /** Role */

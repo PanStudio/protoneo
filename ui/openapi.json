@@ -4893,6 +4893,22 @@
       },
       "LineupRole": {
         "properties": {
+          "context_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Window"
+          },
+          "family": {
+            "default": "",
+            "title": "Family",
+            "type": "string"
+          },
           "model_key": {
             "title": "Model Key",
             "type": "string"

@@ -126,8 +126,8 @@ async def test_lineups_lists_files_with_roles_and_errors(
     broken, lab = items
     assert broken["name"] == "broken" and not broken["valid"] and broken["error"]
     assert lab["valid"] and not lab["active"]
-    assert {r["role"]: r["route"] for r in lab["roles"]} == {
-        "panel.technical": "lab/m", "synthesizer": "codex/gpt-5.4"
+    assert {r["role"]: (r["route"], r["context_window"]) for r in lab["roles"]} == {
+        "panel.technical": ("lab/m", 8192), "synthesizer": ("codex/gpt-5.4", 272000)
     }
 
 
