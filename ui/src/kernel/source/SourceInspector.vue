@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import PBadge from '../ui/PBadge.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import type { ObjectEntry, ReferenceEntry, Span } from './adapters'
+import { captionOf } from './printed'
 import type { PassageSelection } from './layers'
 import { describedAs, descriptionText, OBJECT_STATUS, pipeTable, REFERENCE_FLAG, spanLabel } from './navigator'
 
@@ -21,6 +22,7 @@ const byId = computed(() => new Map(props.spans.map((s) => [s.spanId, s])))
 const known = (ids: readonly string[]): Span[] => ids.map((id) => byId.value.get(id)).filter((s): s is Span => !!s)
 
 const objectSpan = computed(() => (props.object?.span_id ? (byId.value.get(props.object.span_id) ?? null) : null))
+const caption = computed(() => (props.object ? captionOf(props.object) : null))
 const table = computed(() => (props.object?.kind === 'table' && objectSpan.value ? pipeTable(objectSpan.value.text) : null))
 const description = computed(() => (props.object?.kind === 'table' ? '' : descriptionText(objectSpan.value)))
 const machineWritten = computed(() => props.object?.status === 'described' || props.object?.status === 'decoded')
@@ -41,7 +43,7 @@ const passageText = computed(() =>
         <span v-if="object.page" class="pn-faint where">p. {{ object.page }}</span>
       </header>
       <img v-if="object.has_crop && object.span_id && !table" class="crop" :src="figureUrl(object.span_id)" :alt="object.caption || object.label" />
-      <p v-if="object.caption" class="caption">{{ object.caption }}</p>
+      <p v-if="caption" :class="['caption', { caps: caption.caps }]">{{ caption.text }}</p>
       <div v-if="table" class="pn-scroll-x">
         <table class="pn-table">
           <thead>
@@ -138,6 +140,11 @@ h2 {
 .caption {
   font-size: var(--pn-text-sm);
   color: var(--pn-text-muted);
+}
+
+.caps {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.02em;
 }
 
 .quote {

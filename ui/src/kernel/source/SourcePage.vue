@@ -10,6 +10,7 @@ import { useSourceStore } from '../stores/source'
 import PPage from '../ui/PPage.vue'
 import PStatus from '../ui/PStatus.vue'
 import PWorking from '../ui/PWorking.vue'
+import { captioned } from './printed'
 import { rememberedLayers, saveLayers, type SourceLayer, type SpanMark } from './layers'
 import { factsOf } from './sourcesList'
 
@@ -29,7 +30,7 @@ const marks = computed<SpanMark[]>(() =>
   store.value.structure.objects.flatMap((o) => {
     const spanId = o.span_id ?? o.caption_span_id
     if (!spanId) return []
-    return [{ id: `object:${spanId}`, spanId, layer: 'objects', shape: 'object' as const, color: 'var(--pn-accent)', tint: 'accent' as const, label: o.caption ? `${o.label}: ${o.caption}` : o.label }]
+    return [{ id: `object:${spanId}`, spanId, layer: 'objects', shape: 'object' as const, color: 'var(--pn-accent)', tint: 'accent' as const, label: captioned(o) }]
   }),
 )
 const facts = computed(() => (store.value.source ? factsOf(store.value.source) : []))

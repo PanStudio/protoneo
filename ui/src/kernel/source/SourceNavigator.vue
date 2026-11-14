@@ -7,6 +7,7 @@ import { computed, inject, provide, ref, watch } from 'vue'
 import PBadge from '../ui/PBadge.vue'
 import PIcon from '../ui/PIcon.vue'
 import type { HeadingEntry, ObjectEntry, ReferenceEntry, SourceStructure } from './adapters'
+import { captionOf, printed } from './printed'
 import NavGroup from './NavGroup.vue'
 import { headingReadKey, navGroupsKey, OBJECT_STATUS, REFERENCE_FLAG } from './navigator'
 import { revealInPane } from './reveal'
@@ -81,6 +82,8 @@ const objectGroups = computed(() => [
   { id: 'tables', label: 'Tables', items: tables.value, empty: 'No tables found.' },
   { id: 'equations', label: 'Equations', items: equations.value, empty: 'No equations found.' },
 ])
+const captions = computed(() => new Map(props.structure.objects.map((o) => [o, captionOf(o)])))
+const titles = computed(() => new Map(props.structure.outline.map((h) => [h.span_id, printed(h.title)])))
 </script>
 
 <template>
@@ -104,7 +107,7 @@ const objectGroups = computed(() => [
         :style="{ paddingLeft: `calc(var(--pn-space-2) + ${Math.max(0, h.depth - top)} * var(--pn-space-3))` }"
         @click="emit('heading', h)"
       >
-        {{ h.title }}<template v-if="reads.has(h.span_id)"><span :class="['seen', reads.get(h.span_id)]" aria-hidden="true" /><span class="pn-sr-only">, {{ reads.get(h.span_id) }}</span></template>
+        <span :class="{ caps: titles.get(h.span_id)?.caps }">{{ titles.get(h.span_id)?.text ?? h.title }}</span><template v-if="reads.has(h.span_id)"><span :class="['seen', reads.get(h.span_id)]" aria-hidden="true" /><span class="pn-sr-only">, {{ reads.get(h.span_id) }}</span></template>
       </button>
     </NavGroup>
 
@@ -121,7 +124,7 @@ const objectGroups = computed(() => [
         <img v-if="o.has_crop && o.span_id" class="thumb" :src="figureUrl(o.span_id)" alt="" loading="lazy" />
         <span class="what">
           <strong>{{ o.label }}</strong>
-          <span v-if="o.caption" class="sub">{{ o.caption }}</span>
+          <span v-if="captions.get(o)" :class="['sub', { caps: captions.get(o)!.caps }]">{{ captions.get(o)!.text }}</span>
           <PBadge v-if="o.status !== 'parsed'" :tone="OBJECT_STATUS[o.status].tone">{{ OBJECT_STATUS[o.status].word }}</PBadge>
         </span>
       </button>
@@ -248,6 +251,11 @@ const objectGroups = computed(() => [
   color: var(--pn-text-muted);
   font-size: var(--pn-text-xs);
   overflow-wrap: anywhere;
+}
+
+.caps {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.02em;
 }
 
 .ref {

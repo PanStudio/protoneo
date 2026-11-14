@@ -106,9 +106,12 @@ function tokens(text: string): Token[] {
   return out
 }
 
+/** A cell as it prints: "( BLOCKED )" and "n =38 )", spaced so by the PDF's text, close up again. */
+const closed = (cell: string) => cell.replace(/([([]) +/g, '$1').replace(/ +([)\]])/g, '$1').replace(/(\w) ?= ?(?=\w)/g, '$1 = ')
+
 /** A pipe table read into a head (one name per column) and rows of cells. */
 export function readTable(text: string): ReadTable | null {
-  const cells = pipeTable(unspaced(text))
+  const cells = pipeTable(unspaced(text))?.map((r) => r.map(closed))
   if (!cells || cells.length < 2) return null
   const width = Math.max(...cells.map((r) => r.length))
   const pad = (r: string[]) => [...r, ...Array<string>(width - r.length).fill('')]

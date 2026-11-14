@@ -6,6 +6,7 @@
 import { computed, inject } from 'vue'
 import type { HeadingEntry } from './adapters'
 import { headingReadKey, sectionRead } from './navigator'
+import { printed } from './printed'
 
 const props = defineProps<{ outline: readonly HeadingEntry[]; currentSpanId: string | null }>()
 const emit = defineEmits<{ open: []; heading: [entry: HeadingEntry] }>()
@@ -45,7 +46,7 @@ const here = computed(() => {
       <li v-for="h in tops" :key="h.span_id">
         <button type="button" :class="['tick', reads.get(h.span_id), { on: h.span_id === here }]" :aria-current="h.span_id === here ? 'location' : undefined" @click="emit('heading', h)">
           <span class="line" aria-hidden="true" />
-          <span class="name">{{ h.title }}<span v-if="word(h.span_id)" class="state"> · {{ word(h.span_id) }}</span></span>
+          <span :class="['name', { caps: printed(h.title).caps }]">{{ printed(h.title).text }}<span v-if="word(h.span_id)" class="state"> · {{ word(h.span_id) }}</span></span>
         </button>
       </li>
     </ol>
@@ -166,6 +167,11 @@ const here = computed(() => {
 
 .state {
   color: var(--pn-text-muted);
+}
+
+.caps {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.02em;
 }
 
 .tick:focus-visible {

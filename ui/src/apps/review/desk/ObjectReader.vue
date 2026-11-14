@@ -108,7 +108,7 @@ const bears = computed(() => {
                 ><template v-if="typeof p === 'string'"
                   ><template v-for="(q, j) in powerParts(p)" :key="j"><template v-if="j % 2">·10<sup>{{ q }}</sup></template><template v-else>{{ q }}</template></template></template
                 ><span v-else :class="['num', p.check, { lit: lit.has(p.value) }]" :title="TITLE[p.check](p)" @mouseenter="light([p.value])"
-                  >{{ p.text }}<sup v-if="p.mark" class="mark">{{ p.mark }}</sup></span
+                  >{{ p.text }}<sup v-if="p.mark" class="mark" aria-hidden="true">{{ p.mark }}</sup></span
                 ></template
               ></span
             >

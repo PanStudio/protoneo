@@ -4,6 +4,7 @@
 // unless the reader sends one into the run the room was opened from.
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import { useSourceNoun } from '../record/verify'
+import { printed } from '../source/printed'
 import { revealInPane } from '../source/reveal'
 import { useSourceStore } from '../stores/source'
 import PButton from '../ui/PButton.vue'
@@ -163,7 +164,7 @@ function excerpt(quote: string): string {
     <!-- A long list moves to a virtualized list once the kernel has one. -->
     <div v-if="notes.length" class="list">
       <section v-for="g in groups" :key="g.title ?? ''" class="group" :aria-label="g.title ?? undefined">
-        <h3 v-if="g.title" :class="['section', { heading: g.spanId }]"><span class="title">{{ g.title }}</span><span class="n pn-num">{{ g.notes.length }}</span></h3>
+        <h3 v-if="g.title" :class="['section', { heading: g.spanId }]"><span :class="['title', { caps: g.spanId && printed(g.title).caps }]">{{ g.spanId ? printed(g.title).text : g.title }}</span><span class="n pn-num">{{ g.notes.length }}</span></h3>
         <NoteCard
           v-for="n in g.notes"
           :key="n.note_id"
@@ -316,6 +317,11 @@ function excerpt(quote: string): string {
 .section.heading .title {
   color: var(--pn-text);
   font: 400 var(--pn-text-sm) / 1.3 var(--pn-font-source);
+}
+
+.section .caps {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.02em;
 }
 
 .section .n {

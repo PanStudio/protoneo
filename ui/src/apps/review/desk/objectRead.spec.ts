@@ -31,6 +31,11 @@ describe('readTable', () => {
     expect(t.rows).toHaveLength(2)
     expect(readTable('| Clause | Class |\n|---|---|\n| P3 Facility | enforced |\n| P4 Gates | advisory |')!.numeric).toBe(false)
   })
+
+  it('closes up the spaces the PDF puts inside brackets and around an equals sign', () => {
+    const t = readTable('| Referee confidence (mean / max, n =38 ) | 0.46 / 0.72 |\n|---|---|\n| Turn failures ( BLOCKED ) | 6 [ 2 ] |')!
+    expect(t.rows.map((r) => r.join(' · '))).toEqual(['Referee confidence (mean / max, n = 38) · 0.46 / 0.72', 'Turn failures (BLOCKED) · 6 [2]'])
+  })
 })
 
 describe('readObject', () => {
