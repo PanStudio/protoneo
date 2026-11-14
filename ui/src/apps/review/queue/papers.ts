@@ -34,12 +34,16 @@ function fromJob(job: Job): PaperRow {
   const href = `/review/jobs/${job.jobId}`
   // An author reads the report; the workspace calls that tab Report, not Your review.
   const reads = stage === 'your_review' && job.role !== 'reviewer'
+  // A stopped panel has nothing more to read than its record; Add papers reopens the
+  // checked submission so the panel can be started again.
+  const again = ['failed', 'cancelled'].includes(job.runStatus) && !!job.submissionId
   return {
     submission_id: job.submissionId || job.sourceIds[0] || job.jobId,
     program_id: job.programId, packet_key: '', title: job.title, track: null,
     stage, needs_you: stage === 'agenda' || (stage === 'your_review' && !reads) || job.runStatus === 'paused',
     next_action: reads ? { kind: 'open_review', label: 'Read the report', href: `${href}?tab=report` }
       : stage === 'exported' ? { kind: 'open_review', label: 'Open your review', href: `${href}?tab=review` }
+      : again ? { kind: 'start', label: 'Start again', href: startAgain(job) }
       : { kind: 'open_paper', label: 'Open paper', href },
     job_id: job.jobId, decisions: job.decisions.map((d) => ({
       criterion_id: d.criterionId, title: d.title, value: d.value, label: d.label,
@@ -48,6 +52,11 @@ function fromJob(job: Job): PaperRow {
     your_scores: [], started_at: job.createdAt, updated_at: job.createdAt ?? '',
     error: job.runError || job.reportError, packet: false, runId: job.runId, runStatus: job.runStatus, author: job.role !== 'reviewer',
   }
+}
+
+/** Add papers with a stopped job's program and checked submission chosen again. */
+export function startAgain(job: Pick<Job, 'programId' | 'submissionId'>): string {
+  return `/review/new?${new URLSearchParams({ program: job.programId, submission: job.submissionId })}`
 }
 
 /** Packet queues omit ordinary intake jobs. Join by the paper, not by the run. */

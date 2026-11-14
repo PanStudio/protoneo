@@ -162,6 +162,17 @@ describe('Papers records', () => {
     expect(paperGlance({ ...base, stage: 'panel', decisions: [], updated_at: '' }, now)).toBe('No reading from the panel yet')
   })
 
+  it('offers a stopped panel a fresh start from its checked submission, not a dead record', () => {
+    const [row] = mergePapers([], [job('j', 'sub_1', '2026-01-01', 'failed')])
+    expect(row!.next_action).toEqual({ kind: 'start', label: 'Start again', href: '/review/new?program=p&submission=sub_1' })
+    expect(paperAction(row!)).toEqual(row!.next_action)
+    expect(mergePapers([], [job('c', 'sub_2', '2026-01-01', 'cancelled')])[0]!.next_action.label).toBe('Start again')
+    // A library review has no submission to reopen, and a failed report is not a stopped panel.
+    expect(mergePapers([], [job('l', '', '2026-01-01', 'failed')])[0]!.next_action.label).toBe('Open paper')
+    const report = toJob({ job_id: 'r', submission_id: 'sub_3', program_id: 'p', run_id: 'run_r', title: 'r', created_at: '', run_status: 'completed', report_error: 'boom' })
+    expect(mergePapers([], [report])[0]!.next_action.label).toBe('Open paper')
+  })
+
   it('does not present a max-minus-min spread as a plus-or-minus interval', () => {
     expect(spreadText({ criterion_id: 'a', title: 'A', value: 3, label: null, spread: 2, decided: false, scale_min: 1, scale_max: 5 })).toBe('2 points')
   })
