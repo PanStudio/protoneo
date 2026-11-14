@@ -63,6 +63,30 @@ def test_definitions_are_exact_and_undefined_symbols_are_not_filled() -> None:
         assert not unsupported_numbers(aid.meaning, [cite.quote])
 
 
+def test_abbreviations_in_mixed_case_plural_hyphenated_and_heading_forms() -> None:
+    inputs = [
+        span(0, "We investigate whether Large Language Models (LLMs) can help."),
+        span(1, "An environment for modeling-and-simulation (ModSim) campaigns."),
+        span(2, "Efforts such as the American Science Cloud (AmSC) [5], exist."),
+        span(3, "Each core has 16 hardware execution units (EUs) to process."),
+        span(4, "It keeps a compact product-quantized (PQ) copy in memory."),
+        span(5, "## C. Neural-Architecture Search (NAS)", "heading"),
+        span(6, "Table I reports the bandwidth (BW) to memory."),
+        span(7, "WE SHOW THE MEAN (MEAN) AND ITS RANGE.", "caption"),
+        span(8, "The study (Fig) and the trend (Ab) are not abbreviations."),
+    ]
+    found = {g.term: g.meaning for g in build_aids("src", "hash", inputs).glossary}
+    assert found == {
+        "LLMs": "Large Language Models",
+        "ModSim": "modeling-and-simulation",
+        "AmSC": "American Science Cloud",
+        "EUs": "execution units",
+        "PQ": "product-quantized",
+        "NAS": "Neural-Architecture Search",
+        "BW": "bandwidth",
+    }
+
+
 def test_structure_keeps_split_provenance_and_marks_inferred_reference_numbers() -> None:
     refs = ["References"]
     inputs = [

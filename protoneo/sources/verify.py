@@ -8,7 +8,8 @@ negation (not, no, never, without, cannot, nor, neither, none, and n't forms)
 in the quote must occur there, and a negation there that the quote lacks fails
 the quote. A quote that drops a "not", changes a number or reorders clauses
 therefore does not verify. Alignment also runs over the span joined with its
-neighbor, for quotes that cross a span boundary. Quotes shorter than four
+neighbor, for quotes that cross a span boundary; running text's neighbor is
+the next running text, past a figure, table or caption set between. Quotes shorter than four
 tokens, such as numbers and table cells, need an exact normalized match.
 
 Normalization absorbs what parsed documents and model quotes disagree on:
@@ -16,8 +17,10 @@ ligatures and non-breaking spaces (NFKC), soft hyphens, Markdown emphasis
 markers, curly quotes, dash variants, hyphenated line breaks and case. An
 ellipsis in a quote marks a gap: every fragment must verify against the same
 text. A quote that fails is tried once more with PDF extraction's layout undone
-on both sides: a spaced number separator closes up ("10 . 75" reads 10.75) and a
-subscript underscore reads as a space ("T_comp" reads "T comp").
+on both sides: a spaced number separator closes up ("10 . 75" reads 10.75), a
+subscript underscore reads as a space ("T_comp" reads "T comp"), and a range of
+two decimals closes up, as a parse that lost its dash prints it ("2.4-4.7" reads
+2.44.7, which no single number can be).
 """
 
 from __future__ import annotations
@@ -92,6 +95,10 @@ _NT_RE = re.compile(r"n't\b")
 _SPACED_SEPARATOR_RE = re.compile(r"(?<=\d)\s+([.,])\s*(?=\d)")
 _SPACED_UNIT_RE = re.compile(r"(?<=\d)\s+(?=[%×])")
 _SUBSCRIPT_RE = re.compile(r"(?<=[^\W_])_(?=[^\W_])")
+_DECIMAL_RANGE_RE = re.compile(r"(?<=\d\.\d)(\d*)\s*[-\u2010-\u2015\u2212]\s*(?=\d+\.\d)")
+# What a page sets into the running text, which reads on past it.
+_FLOATS = frozenset({"figure", "table", "caption"})
+_FLOATS_PASSED = 4
 
 
 def normalize(text: str) -> str:
@@ -220,8 +227,9 @@ def _fragments(quote: str) -> list[str]:
 
 
 def _layout_form(text: str) -> str:
-    """``text`` with spaced number separators closed up and subscript underscores as spaces."""
-    text = _SPACED_SEPARATOR_RE.sub(r"\1", text)
+    """``text`` with spaced number separators and decimal ranges closed up, and subscript
+    underscores as spaces."""
+    text = _DECIMAL_RANGE_RE.sub(r"\1", _SPACED_SEPARATOR_RE.sub(r"\1", text))
     return _SUBSCRIPT_RE.sub(" ", _SPACED_UNIT_RE.sub("", text))
 
 
@@ -280,11 +288,22 @@ class SpanLookup:
         return self._by_id[span_id] if span_id is not None else None
 
     def neighbors(self, span: Span) -> tuple[Span | None, Span | None]:
+        """The spans either side; for running text, the running text past any floats."""
         k, i = self._position[span.span_id]
         group = self._groups[k]
-        prev = group[i - 1] if i > 0 else None
-        nxt = group[i + 1] if i + 1 < len(group) else None
-        return prev, nxt
+
+        def beside(step: int) -> Span | None:
+            j = i + step
+            while (
+                span.kind not in _FLOATS
+                and 0 <= j < len(group)
+                and group[j].kind in _FLOATS
+                and abs(j - i) <= _FLOATS_PASSED
+            ):
+                j += step
+            return group[j] if 0 <= j < len(group) else None
+
+        return beside(-1), beside(1)
 
 
 def _check(

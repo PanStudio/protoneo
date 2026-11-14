@@ -6,6 +6,7 @@
 // and machine help is never a fault: it tells the reader what the text shares.
 import { computed } from 'vue'
 import { useSourceNoun } from '../record/verify'
+import { readable } from '../source/printed'
 import PButton from '../ui/PButton.vue'
 import PEmpty from '../ui/PEmpty.vue'
 import PExchange from '../ui/PExchange.vue'
@@ -62,7 +63,7 @@ const where = (page: number | null | undefined) => (page == null ? '' : `p. ${pa
         <section v-if="statements.length" class="stated">
           <h3 class="pn-eyebrow">What the {{ noun() }} states</h3>
           <button v-for="(s, i) in statements" :key="i" type="button" class="quote" @click="emit('span', s.span_id)">
-            <q>{{ s.quote }}</q>
+            <q>{{ readable(s.quote) }}</q>
             <span class="at">{{ where(s.page) }}<template v-if="s.scopes.length"> · {{ s.denies ? 'denies' : 'covers' }} {{ s.scopes.join(', ') }}</template><template v-if="s.vendors.length"> · {{ s.vendors.join(', ') }}</template></span>
           </button>
         </section>

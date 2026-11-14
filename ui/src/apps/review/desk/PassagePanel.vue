@@ -10,7 +10,7 @@ import SeatText from '../../../kernel/record/SeatText.vue'
 import VerifyMark from '../../../kernel/record/VerifyMark.vue'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
 import type { Roster } from '../../../kernel/run/display'
-import type { ObjectEntry, ReferenceEntry, Span } from '../../../kernel/source/adapters'
+import type { HeadingEntry, ObjectEntry, ReferenceEntry, Span } from '../../../kernel/source/adapters'
 import type { PassageSelection } from '../../../kernel/source/layers'
 import SourceInspector from '../../../kernel/source/SourceInspector.vue'
 import PBadge from '../../../kernel/ui/PBadge.vue'
@@ -41,6 +41,8 @@ const props = defineProps<{
   composing: boolean
   /** The paper's title, which the parser files top-level passages under; it is not a section. */
   title?: string | null
+  /** The outline, which names the section a passage sits in. */
+  outline?: readonly HeadingEntry[]
   /** The model behind each seat, for signing what a machine wrote. */
   models?: ReadonlyMap<string, string | null>
 }>()
@@ -73,10 +75,12 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
       :object="object"
       :reference="reference"
       :spans="spans"
+      :outline="outline"
+      :title="title"
       :figure-url="figureUrl"
       @span-link="emit('span', $event)"
     />
-    <PassageHead v-else-if="passage && !composing" :passage="passage" :spans="spans" :title="title" />
+    <PassageHead v-else-if="passage && !composing" :passage="passage" :spans="spans" :title="title" :outline="outline" />
 
     <div v-if="actions && passage && !composing" class="actions">
       <p class="you"><span class="pn-sign pn-sign--ink" aria-hidden="true" />You, as chair, on this passage</p>

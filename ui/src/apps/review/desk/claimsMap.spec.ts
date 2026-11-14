@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
 import type { ObjectEntry, Span } from '../../../kernel/source/adapters'
-import { composeClaims, type ClaimInputs, type ClaimsAid } from './claimsMap'
+import { composeClaims, named, type ClaimInputs, type ClaimsAid } from './claimsMap'
 import type { AnalysisNode, DeskCrux, PaperAnalysis } from './layers'
 
 const SOURCE = 'src_a'
@@ -109,6 +109,15 @@ describe('composeClaims', () => {
     expect(map.contributions[0]!.limits.map((l) => l.nodeId)).toEqual(['l3'])
   })
 
+  it('names the section a claim and its results sit in by the outline, over the analysis', () => {
+    const nodes = [{ ...node('c', 'claim', 1), section: 'environment.' }, { ...node('r', 'result', 2), section: 'Output:' }]
+    const sectionOf = (id: string) => (id === span(1) ? 'I. INTRODUCTION' : null)
+    const [claim] = composeClaims(inputs(nodes, [['r', 'supports', 'c']], { sectionOf })).claims
+    expect(claim!.section).toBe('I. INTRODUCTION')
+    expect(claim!.backing[0]!.section).toBeNull()
+    expect(composeClaims(inputs(nodes, [['r', 'supports', 'c']])).claims[0]!.section).toBe('environment.')
+  })
+
   it('counts a number as held when a quote behind the claim has it, in any spelling', () => {
     const nodes = [node('k', 'claim', 1), node('r', 'result', 2, 'reduced post time from 8 . 70 to 1,024 μ s')]
     const input = inputs(nodes, [['r', 'supports', 'k']])
@@ -156,5 +165,15 @@ describe('composeClaims', () => {
     const [k] = composeClaims(inputs(nodes, [['r', 'supports', 'k']], { ledger, cruxes })).claims
     expect(k!.said.map((s) => [s.event.eventId, s.stance])).toEqual([['e1', 'strength'], ['e2', 'weakness']])
     expect(k!.cruxes.map((c) => c.id)).toEqual(['x'])
+  })
+})
+
+describe('named', () => {
+  it('names labels of one kind together, as a reader would', () => {
+    expect(named(['Fig. 4', 'Fig. 6'])).toBe('Figs. 4 and 6')
+    expect(named(['Table VII', 'Fig. 3'])).toBe('Table VII and Fig. 3')
+    expect(named(['Fig. 4', 'Table II', 'Fig. 6'])).toBe('Figs. 4 and 6, Table II')
+    expect(named(['Table I', 'Table II', 'Table III'])).toBe('Tables I, II and III')
+    expect(named(['Fig. 2'])).toBe('Fig. 2')
   })
 })

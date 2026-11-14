@@ -7,7 +7,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { useSourceNoun } from '../record/verify'
 import { useSourceStore } from '../stores/source'
 import { excerpt, findIn } from './find'
-import { describedAs } from './navigator'
+import { describedAs, sectionPaths } from './navigator'
 
 const props = defineProps<{ sourceId: string; activeSpanId: string | null }>()
 const emit = defineEmits<{ open: [spanId: string, quote: string] }>()
@@ -100,11 +100,17 @@ const said = computed(() => {
   if (!n) return 'No passage holds these words.'
   return shown.value >= 0 ? `Passage ${shown.value + 1} of ${n}.` : `${n} passage${n === 1 ? '' : 's'}.`
 })
+/** The headings each passage sits under, by the outline once it is in; the parse's own path until then. */
+const paths = computed(() => {
+  const { outline } = store.value.structure
+  return outline.length ? sectionPaths(outline, store.value.spans, store.value.source?.title ?? null) : null
+})
 /** Where a find is, and whether its words are the page's or a machine's description of a figure. */
 const where = (i: number) => {
   const s = found.value![i]!.span
   const what = describedAs(s)
-  return [s.locator.page !== null ? `p. ${s.locator.page}` : null, what ? `${what}, as described` : s.locator.sectionPath.at(-1)].filter(Boolean).join(' · ')
+  const section = (paths.value?.get(s.spanId) ?? s.locator.sectionPath).at(-1)
+  return [s.locator.page !== null ? `p. ${s.locator.page}` : null, what ? `${what}, as described` : section].filter(Boolean).join(' · ')
 }
 
 function onDoc(event: MouseEvent): void {

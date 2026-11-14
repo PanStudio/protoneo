@@ -1,10 +1,17 @@
-"""HTTP caching, conditional ETag evaluation, and streaming-safe gzip compression."""
+"""HTTP caching, conditional ETag evaluation, and streaming-safe gzip compression.
+
+A hashed UI asset never changes under its name, so the middleware keeps each
+asset's finished reply and answers it again from memory. A page load asks for
+dozens of them, and each one otherwise walks every API route, reads its file
+through several worker-thread hops, and is hashed and compressed again.
+"""
 
 from __future__ import annotations
 
 import gzip
 import hashlib
 import re
+from dataclasses import dataclass
 
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -29,6 +36,7 @@ _COMPRESSIBLE = (
 )
 _MIN_GZIP_BYTES = 512
 _MAX_BUFFER_BYTES = 24 * 1024 * 1024
+_ASSET_REPLIES = 512
 
 
 def _header_get(raw: list[tuple[bytes, bytes]], name: bytes) -> str:
@@ -85,11 +93,22 @@ def _accepts_gzip(headers: Headers) -> bool:
     return False
 
 
+@dataclass(frozen=True)
+class _Reply:
+    """A finished 200 reply, and the headers of a 304 for the same ETag."""
+
+    start: Message
+    body: bytes
+    etag: str
+    not_modified: list[tuple[bytes, bytes]]
+
+
 class HttpCacheMiddleware:
     """Adds immutable asset headers, strong ETags with 304 replies, and gzip compression."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
+        self._assets: dict[tuple[str, bool], _Reply] = {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope.get("method") not in ("GET", "HEAD"):
@@ -98,7 +117,22 @@ class HttpCacheMiddleware:
         req_headers = Headers(scope=scope)
         path: str = scope.get("path", "")
         method: str = scope["method"]
+        if _keepable(path, req_headers, method):
+            kept = self._assets.get((path, _accepts_gzip(req_headers)))
+            if kept is not None:
+                await _send_reply(send, kept, req_headers, method)
+                return
         await self._handle_get(scope, receive, send, req_headers, path, method)
+
+    def _keep(self, path: str, req_headers: Headers, method: str, reply: _Reply) -> None:
+        # A reply that went out as a 304 was never compressed, so it is not kept.
+        if not _keepable(path, req_headers, method) or _etag_matches(
+            req_headers.get("if-none-match", ""), reply.etag
+        ):
+            return
+        if len(self._assets) >= _ASSET_REPLIES:
+            self._assets.clear()
+        self._assets[(path, _accepts_gzip(req_headers))] = reply
 
     async def _handle_get(
         self, scope: Scope, receive: Receive, send: Send,
@@ -139,15 +173,21 @@ class HttpCacheMiddleware:
                 buffered += len(chunk)
                 if more:
                     return
-                await _finalize(send, start_msg, b"".join(chunks), req_headers, path, method)
+                reply = _finish(start_msg, b"".join(chunks), req_headers, path, method)
+                await _send_reply(send, reply, req_headers, method)
+                self._keep(path, req_headers, method, reply)
 
         await self.app(scope, receive, wrapped_send)
 
 
-async def _finalize(
-    send: Send, start_msg: Message, body: bytes,
-    req_headers: Headers, path: str, method: str,
-) -> None:
+def _keepable(path: str, req_headers: Headers, method: str) -> bool:
+    return method == "GET" and "range" not in req_headers and bool(_HASHED_ASSET_RE.match(path))
+
+
+def _finish(
+    start_msg: Message, body: bytes, req_headers: Headers, path: str, method: str
+) -> _Reply:
+    """The reply for a buffered 200: cache headers, an ETag, and gzip when it helps."""
     hdrs: list[tuple[bytes, bytes]] = list(start_msg["headers"])
     if _HASHED_ASSET_RE.match(path):
         hdrs = _header_set(hdrs, b"cache-control", "public, max-age=31536000, immutable")
@@ -169,15 +209,14 @@ async def _finalize(
     can_gzip = _is_compressible(ctype) and not already_encoded
     if can_gzip:
         hdrs = _add_vary(hdrs, "Accept-Encoding")
-
+    not_modified = [
+        (k, v)
+        for k, v in hdrs
+        if k.lower() not in (b"content-length", b"content-type", b"content-encoding")
+    ]
     if _etag_matches(req_headers.get("if-none-match", ""), etag):
-        not_mod = [
-            (k, v) for k, v in hdrs
-            if k.lower() not in (b"content-length", b"content-type", b"content-encoding")
-        ]
-        await send({"type": "http.response.start", "status": 304, "headers": not_mod})
-        await send({"type": "http.response.body", "body": b"", "more_body": False})
-        return
+        # A 304 sends no body, so this reply is not compressed or kept.
+        return _Reply({**start_msg, "headers": hdrs}, body, etag, not_modified)
 
     out_body = body
     if method == "GET" and can_gzip and len(body) >= _MIN_GZIP_BYTES and _accepts_gzip(req_headers):
@@ -186,9 +225,19 @@ async def _finalize(
             out_body = compressed
             hdrs = _header_set(hdrs, b"content-encoding", "gzip")
     hdrs = _header_set(hdrs, b"content-length", str(len(out_body)))
-    await send({**start_msg, "headers": hdrs})
-    await send({
-        "type": "http.response.body",
-        "body": b"" if method == "HEAD" else out_body,
-        "more_body": False,
-    })
+    return _Reply({**start_msg, "headers": hdrs}, out_body, etag, not_modified)
+
+
+async def _send_reply(send: Send, reply: _Reply, req_headers: Headers, method: str) -> None:
+    if _etag_matches(req_headers.get("if-none-match", ""), reply.etag):
+        await send({"type": "http.response.start", "status": 304, "headers": reply.not_modified})
+        await send({"type": "http.response.body", "body": b"", "more_body": False})
+        return
+    await send(reply.start)
+    await send(
+        {
+            "type": "http.response.body",
+            "body": b"" if method == "HEAD" else reply.body,
+            "more_body": False,
+        }
+    )
