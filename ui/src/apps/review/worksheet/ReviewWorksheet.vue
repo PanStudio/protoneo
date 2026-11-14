@@ -4,7 +4,7 @@
 // toggle and a citation opens it. The tally on top counts what is yours, one
 // mark per required answer; the form ends on its last checkpoint, the export.
 // The keys judge it answer by answer, laying out the evidence of the one in hand.
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { provideRecord } from '../../../kernel/record/context'
 import type { LedgerCitation } from '../../../kernel/run/adapters'
@@ -23,6 +23,7 @@ import type { Answer, Worksheet } from './api'
 import { provideReview } from './context'
 import { reviewChecks, type Hint } from './checks'
 import DisputedPoints from './DisputedPoints.vue'
+import VerifyList from './VerifyList.vue'
 import FormFilePrompt from './FormFilePrompt.vue'
 import { judgeBody, judgeSaid, type JudgeAct } from './judging'
 import { useJudgeKeys } from './useJudgeKeys'
@@ -151,6 +152,16 @@ watch(sheet, (s) => s && emit('sheet', s))
 const reportEvents = computed(() => props.run.feed.events.filter((e) => e.type === 'report_section_done' || e.type === 'report_completed').length)
 watch(reportEvents, () => void ws.load())
 void ws.load()
+
+// What you must verify follows the answers: a claim about other work is in your words.
+const answers = computed(() => sheet.value?.fields.map((f) => `${f.fieldId}=${String(f.value)}`).join('\u0001') ?? null)
+let verifyTimer: ReturnType<typeof setTimeout> | undefined
+watch(answers, (now, was) => {
+  if (now === null) return
+  clearTimeout(verifyTimer)
+  verifyTimer = setTimeout(() => void ws.loadVerify(), was == null ? 0 : 800)
+}, { immediate: true })
+onBeforeUnmount(() => clearTimeout(verifyTimer))
 </script>
 
 <template>
@@ -180,6 +191,7 @@ void ws.load()
               />
             </ol>
             <DisputedPoints />
+            <VerifyList :items="ws.verifyItems.value" :error="ws.verifyError.value" :checked="sheet.checked" :check="ws.check" @retry="ws.loadVerify" />
             <PGate v-if="gate" class="last" :state="gate.state" title="Export the form" step="The last step">
               {{ gate.say }}
               <template #actions>

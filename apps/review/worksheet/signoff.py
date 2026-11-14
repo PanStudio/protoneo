@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel
@@ -44,6 +44,7 @@ _OTHER_WORK = re.compile(
     re.I,
 )
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z(\"'])")
+_LIST_MARK = re.compile(r"^\s*(?:[-*•]|\d+[.)]|\(?[a-z]\))\s+")
 _BACK_MATTER = re.compile(r"^(references|bibliography|acknowledg)", re.I)
 
 
@@ -115,13 +116,21 @@ def _numbers(
     return out
 
 
+def _sentences(text: str) -> Iterator[str]:
+    """An answer's sentences; a list item or a line ends one, and its marker is not part of it."""
+    for line in text.splitlines():
+        for sentence in _SENTENCE.split(_LIST_MARK.sub("", line)):
+            if sentence.strip():
+                yield sentence.strip()
+
+
 def _external(answers: Mapping[str, str]) -> list[VerifyItem]:
     out: list[VerifyItem] = []
     for field_id, text in answers.items():
-        for sentence in _SENTENCE.split(text):
+        for sentence in _sentences(text):
             if _OTHER_WORK.search(sentence):
                 out.append(VerifyItem(
-                    item_id=f"external:{field_id}:{_short_hash(sentence.strip())}",
+                    item_id=f"external:{field_id}:{_short_hash(sentence)}",
                     kind="external", title="A claim about other work",
                     detail=_clip(sentence), field_ids=[field_id],
                 ))  # fmt: skip

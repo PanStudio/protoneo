@@ -46,6 +46,12 @@ def test_lists_what_the_panel_could_not_check() -> None:
     assert by_kind["proof"].title == "The proof of Theorem 2"
 
 
+def test_a_claim_about_other_work_is_one_list_item_not_the_next() -> None:
+    answers = {"strengths": "- It fills a gap prior work leaves open.\n- Building on it is easy."}
+    items = verify_items(citations={}, answers=answers, events={}, spans=[])
+    assert [i.detail for i in items] == ["It fills a gap prior work leaves open."]
+
+
 def test_an_empty_review_has_nothing_to_verify() -> None:
     assert verify_items(citations={}, answers={}, events={}, spans=[]) == []
 
