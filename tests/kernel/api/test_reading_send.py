@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 
+from protoneo.core.canonical import canonical_json, sha256_hex
 from protoneo.core.clock import now_iso
 from protoneo.llm.testing import ScriptedLLM
 from protoneo.runtime.context import KernelContext
@@ -30,8 +31,8 @@ async def _run(
     spec = kit.generic_spec(sid)
     if human:
         spec["participants"].append(HUMAN)
-    row = RunRow(run_id=run_id, app="generic", spec=spec, spec_hash="h", status=status,
-                 created_at=now_iso())  # fmt: skip
+    row = RunRow(run_id=run_id, app="generic", spec=spec, status=status, created_at=now_iso(),
+                 spec_hash=sha256_hex(canonical_json(spec)))  # fmt: skip
     async with ctx.store.tx() as tx:
         await ctx.store.runs.insert(tx, row)
 
