@@ -136,7 +136,7 @@ provideRecord({
 </script>
 
 <template>
-  <PPage :crumbs="[{ label: 'Decisions', to: '/decision' }]" :title="s.run?.title || runId" :wide="tab === 'panel'">
+  <PPage :crumbs="[{ label: 'Decisions', to: '/decision' }]" :title="s.run?.title || runId" :wide="tab === 'panel'" :hold="!s.run && s.status !== 'error'">
     <template #meta>
       <span v-for="(label, id) in labels" :key="id" class="opt"><b>{{ id }}</b>{{ label }}</span>
       <span class="pn-mono pn-faint id" title="Run id">{{ runId }}</span>

@@ -223,6 +223,20 @@ describe('run event store', () => {
     expect(store.feed.decisions).toEqual(['e9'])
   })
 
+  it('holds a finished run finished while the stream replays its history', async () => {
+    const { store, last, get } = setup()
+    const plain = get.getMockImplementation()!
+    get.mockImplementation(async (path: string) => (path === '/api/v1/runs/{id}' ? { run_id: 'r1', status: 'failed', spec: {} } : plain(path)))
+    await store.load()
+    store.connect()
+    last().open()
+    last().send(durable(1, 'run_started'))
+    expect(store.runStatus).toBe('failed')
+    expect(store.isTerminal).toBe(true)
+    last().send(durable(2, 'run_failed', { error: 'phase_quorum_unmet' }))
+    expect(store.runStatus).toBe('failed')
+  })
+
   it('keeps applying events that arrive after the run completes', () => {
     const { store, sockets, last } = setup()
     store.connect()

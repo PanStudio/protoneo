@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PPage :title="session?.active_file ?? 'Writing session'" :crumbs="[{ label: 'Sessions', to: '/write' }]">
+  <PPage :title="session?.active_file ?? 'Writing session'" :crumbs="[{ label: 'Sessions', to: '/write' }]" :hold="!session && !write.error">
     <template v-if="session" #meta>
       <span class="path" :title="session.workspace_path">{{ session.workspace_path }}</span>
       <span v-if="fromReview" class="origin">From <RouterLink :to="{ name: 'run', params: { runId: fromReview } }">the review it came from</RouterLink></span>

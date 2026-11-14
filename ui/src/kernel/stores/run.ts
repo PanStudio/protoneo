@@ -85,7 +85,13 @@ function runStoreSetup(runId: string, options: RunStoreOptions) {
   const actionError = shallowRef<ApiError | null>(null)
   let socket: RunEventsConnection | null = null
 
-  const runStatus = computed(() => feed.status ?? run.value?.status ?? null)
+  // Finished is final. While the stream replays a finished run's history the
+  // feed passes through "running"; the stored end holds until the feed ends too.
+  const runStatus = computed(() => {
+    const stored = run.value?.status ?? null
+    if (stored && TERMINAL_RUN_STATUSES.has(stored) && !TERMINAL_RUN_STATUSES.has(feed.status ?? '')) return stored
+    return feed.status ?? stored
+  })
   const isTerminal = computed(() => runStatus.value !== null && TERMINAL_RUN_STATUSES.has(runStatus.value))
   const criteria = computed(() => run.value?.criteria ?? [])
   const participants = computed(() => run.value?.participants ?? [])
