@@ -7,10 +7,10 @@
 // quote not on the cited span's page is looked for on the pages either side,
 // where the span before or after it, which the quote may run into, sits.
 import type { PDFPageProxy } from './pdf'
-import { fold, quotePieces } from './quoteKey'
+import { fold, printedRow, quotePieces } from './quoteKey'
 import { mergeLines, type PageBox } from './selection'
 
-export { quoteIn, quoteKey, quotePieces } from './quoteKey'
+export { printedRow, quoteIn, quoteKey, quotePieces } from './quoteKey'
 
 export interface TextRun {
   str: string
@@ -103,7 +103,8 @@ function place(runs: readonly TextRun[], quote: string, toView: ToView): PageBox
     text += `${run.str} `
   }
   const folded = fold(text)
-  const hits = findPieces(folded.key, quotePieces(quote))
+  const row = printedRow(quote)
+  const hits = findPieces(folded.key, quotePieces(quote)) ?? (row ? findPieces(folded.key, quotePieces(row)) : null)
   if (!hits) return null
   const boxes: PageBox[] = []
   for (const [a, b] of hits) {

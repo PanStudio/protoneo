@@ -45,3 +45,21 @@ export function quoteIn(text: string, quote: string): boolean {
   }
   return pieces.length > 0
 }
+
+/**
+ * A table row quoted from the parse, with each merged cell the parse repeats
+ * across the columns it spans printed once, as on the page; null when the
+ * quote is not such a row.
+ */
+export function printedRow(quote: string): string | null {
+  let merged = false
+  const lines = quote.split('\n').map((line) => {
+    const t = line.trim()
+    if (!t.startsWith('|')) return t
+    const cells = t.replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
+    const once = cells.filter((c, i) => i === 0 || !quoteKey(c) || quoteKey(c) !== quoteKey(cells[i - 1]!))
+    merged ||= once.length < cells.length
+    return once.join(' ')
+  })
+  return merged ? lines.join('\n') : null
+}

@@ -205,6 +205,23 @@ const SPREAD = /(\d[\d,]*(?:\.\d+)?)\s*±\s*(\d[\d,]*(?:\.\d+)?)/g
 /** The closest difference, or for a ratio the closest quotient, of a quoted cell and another in
  *  its row or column. A percentage may be one number of the sentence over another, the change
  *  between them, or a cell's spread over its mean. */
+// What may join numbers said as one set: units, a slash, "vs.", "to", "from", "and".
+const JOIN =
+  /^[\s()[\]/,×%–—-]*(?:(?:vs|versus|and|or|to|from|ms|µs|us|ns|s|sec|min|h|[kmgt]i?b(?:\/s)?|[kmg]hz|x|times)\b\.?[\s()[\]/,×%–—-]*)*$/i
+
+/** The numbers of a sentence in the sets they are said in, each number to its set. */
+function together(text: string, nums: readonly Token[]): Map<Token, Token[]> {
+  const sets = new Map<Token, Token[]>()
+  let set: Token[] = []
+  nums.forEach((t, i) => {
+    const prev = nums[i - 1]
+    if (prev && !JOIN.test(text.slice(prev.start + prev.text.length, t.start))) set = []
+    set.push(t)
+    sets.set(t, set)
+  })
+  return sets
+}
+
 function workedOut(n: Token, found: Num[], table: ReadTable, said: Token[], known: readonly string[]): string | null {
   // Rounded as the text gives it: "2.0" is a tenth, so 2.04 is it and 2.1 is not.
   const places = n.text.split('.')[1]?.length ?? 0
@@ -290,6 +307,7 @@ export function readObject(object: ObjectEntry, spans: ReadonlyMap<string, Span>
     for (const sentence of citing(s.text, object)) {
       const found: Num[] = []
       const nums = tokens(powers(sentence)).filter((t) => t.telling)
+      const sets = together(powers(sentence), nums)
       const others = shared(sentence, object)
       const checked = new Map<Token, Num>()
       for (const t of nums) {
@@ -305,7 +323,11 @@ export function readObject(object: ObjectEntry, spans: ReadonlyMap<string, Span>
         if (checked.has(t) || t.count) continue
         if (cells) {
           const from = workedOut(t, found, table!, nums, [...found, ...[...checked.values()].filter((c) => c.check === 'worked')].map((c) => c.value))
-          if (!from && (t.loose || t.percent || others)) continue
+          // A set of two or more numbers no cell holds, said beside numbers the table does
+          // hold, gives another measure ("I/O latency (7.5/1.7 ms vs. 1.9/0.8 ms)"), not a misquote.
+          const set = sets.get(t)!
+          const aside = found.length > 0 && set.length > 1 && !set.some((u) => checked.get(u)?.check === 'in')
+          if (!from && (t.loose || t.percent || others || aside)) continue
           const num: Num = { text: t.text, value: t.value, check: from ? 'worked' : 'absent', cells: [], from, mark: null }
           ;(from ? worked : absent).push(num)
           checked.set(t, num)

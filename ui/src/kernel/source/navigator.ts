@@ -94,8 +94,13 @@ export function spanLabel(span: Span): string {
 
 /** A pipe table's cells, or null when the text is not a pipe table. */
 export function pipeTable(text: string): string[][] | null {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
-  if (lines.length < 2 || !lines.every((l) => l.startsWith('|'))) return null
+  // The parse may fold the caption, or a note under the table, into its text: only the
+  // one run of pipe lines is the table.
+  const all = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  const from = all.findIndex((l) => l.startsWith('|'))
+  const to = from < 0 ? -1 : all.findIndex((l, i) => i > from && !l.startsWith('|'))
+  const lines = from < 0 ? [] : all.slice(from, to < 0 ? undefined : to)
+  if (lines.length < 2 || all.slice(from + lines.length).some((l) => l.startsWith('|'))) return null
   return lines
     .filter((l) => !/^\|[\s:|-]+\|?$/.test(l))
     .map((l) => l.replace(/^\||\|$/g, '').split('|').map((c) => c.trim()))

@@ -81,6 +81,14 @@ describe('placeQuote', () => {
     expect(placeQuote(runs, 'widening" gap - from 2.9 ×', toView)).not.toBeNull()
   })
 
+  it('paints a quoted table row whose merged cell the parse repeated, as the page prints it once', () => {
+    const runs = [line('Transformer (big)', 0), line('28.4', 0, 160), line('41.8', 0, 200), line('2.3 · 10', 0, 260), line('19', 0, 300)]
+    const boxes = placeQuote(runs, '| Transformer (big) | 28.4 | 41.8 | 2 . 3 · 10 19 | 2 . 3 · 10 19 |', toView)!
+    expect(boxes).not.toBeNull()
+    expect(boxes[0]!.left).toBeCloseTo(50)
+    expect(placeQuote(runs, '| Transformer (big) | 28.4 | 99.9 | 2 . 3 · 10 19 | 2 . 3 · 10 19 |', toView)).toBeNull()
+  })
+
   it('says so when the words are not on the page', () => {
     expect(placeQuote([line('Nothing to see here at all.', 0)], 'a claim the paper never made', toView)).toBeNull()
   })

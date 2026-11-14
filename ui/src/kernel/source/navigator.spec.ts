@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h } from 'vue'
 import type { HeadingEntry } from './adapters'
-import { headingReadKey, sectionRead, type HeadingRead } from './navigator'
+import { headingReadKey, pipeTable, sectionRead, type HeadingRead } from './navigator'
 import SourceRail from './SourceRail.vue'
 
 afterEach(() => document.body.replaceChildren())
@@ -13,6 +13,15 @@ describe('sectionRead', () => {
     expect(sectionRead(['unread', 'skimmed'])).toBe('skimmed')
     expect(sectionRead(['unread', null])).toBe('unread')
     expect(sectionRead([null])).toBeNull()
+  })
+})
+
+describe('pipeTable', () => {
+  it('reads the table out of a span that also holds its caption, and nothing out of prose', () => {
+    const text = 'TABLE IV: Scheduler trade-off. Latencies in ms.\n\n| Wkld. | Sched. | Mean/Peak |\n|---|---|---|\n| NAND-E | none | 6.5/10.1 |'
+    expect(pipeTable(text)).toEqual([['Wkld.', 'Sched.', 'Mean/Peak'], ['NAND-E', 'none', '6.5/10.1']])
+    expect(pipeTable('A paragraph | with a pipe.\nAnd another line.')).toBeNull()
+    expect(pipeTable('| a |\n| 1 |\nA note between.\n| b |\n| 2 |')).toBeNull()
   })
 })
 

@@ -142,6 +142,19 @@ describe('readObject', () => {
     expect(r.absent).toEqual([])
   })
 
+  it('leaves a set of numbers no cell holds, said beside ones the table holds, as another measure', () => {
+    const t = '| Wkld. | Sched. | Mean/Peak |\n|---|---|---|\n| Opt.-E | none | 5.4/6.7 |\n| Opt.-E | BFQ | 6.4/12.5 |\n| NAND-E | none | 6.5/10.1 |'
+    const m =
+      'Search latency rises to 12.5 ms/6.4 ms from 6.7 ms/5.4 ms with none, due to higher I/O latency (7.5 ms/1.7 ms vs. 1.9 ms/0.8 ms; Table IV).'
+    const r = readObject(object({ number: 'IV', label: 'Table IV', mentions: ['m'] }), spans(span('t', t), span('m', m)))
+    expect(r.quoted.map((n) => n.value)).toEqual(['12.5', '6.4', '6.7', '5.4'])
+    expect(r.absent).toEqual([])
+    // One number off among numbers the table holds is still flagged.
+    const typo = 'Search latency rises to 12.6 ms/6.4 ms (Table IV).'
+    const r2 = readObject(object({ number: 'IV', label: 'Table IV', mentions: ['m'] }), spans(span('t', t), span('m', typo)))
+    expect(r2.absent.map((n) => n.value)).toEqual(['12.6'])
+  })
+
   it('says plainly when nothing points to it', () => {
     expect(readObject(object({ kind: 'figure', label: 'Fig. 3' }), spans()).summary).toBe('No passage of the text points to it.')
   })
