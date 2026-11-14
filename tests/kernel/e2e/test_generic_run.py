@@ -22,7 +22,7 @@ from protoneo.store import Store
 from tests.conftest import offline_llm
 
 SPEC = Path(__file__).parents[3] / "examples" / "specs" / "generic_debate.yaml"
-VALUES = {"p_methods": 2, "p_evidence": 3, "p_clarity": 3}
+VALUES = {"p_methods": 2, "p_evidence": 3, "p_clarity": 3, "p_extra1": 2, "p_extra2": 3}
 QUOTE = "improves checkpoint write throughput by 3.1x over direct writes"
 
 
@@ -215,3 +215,30 @@ async def test_gated_run_swaps_once_and_replays_exactly(
     args = run_parser().parse_args([str(spec), "--replay", str(cassette)])
     assert await run_spec(args, llm=offline_llm(), out=io.StringIO(), parse_fn=parse) == 0
     assert (await _turn_outputs(replay_home))[1] == captured
+
+
+@pytest.mark.parametrize("seed", range(6))
+async def test_more_seats_than_slots_load_each_model_once(
+    home: Path, tmp_path: Path, seed: int
+) -> None:
+    # D-43: five seats over two models with four slots. Slots go out grouped by model,
+    # so the node loads each model once even though one seat waits for a slot.
+    raw = yaml.safe_load(SPEC.read_text())
+    raw["source_files"] = [str((SPEC.parent / f).resolve()) for f in raw["source_files"]]
+    seat = next(p for p in raw["participants"] if p["participant_id"] == "p_methods")
+    raw["participants"][3:3] = [
+        {**seat, "participant_id": pid} for pid in ("p_extra1", "p_extra2")
+    ]
+    routes = ["node/a", "node/b", "node/a", "node/b", "node/a", "node/b"]
+    for p, route in zip(raw["participants"], routes, strict=True):
+        p.pop("lineup_role")
+        p["model"] = route
+    raw["budget"] = {"max_concurrency": 4}
+    spec = tmp_path / "five.yaml"
+    spec.write_text(yaml.safe_dump(raw))
+    gate = NodeGate(_Jitter(ScriptedLLM(default=respond), seed=seed),
+                    {r: NodeSlot("node", 1) for r in set(routes)})  # fmt: skip
+    out = io.StringIO()
+    assert await run_spec(run_parser().parse_args([str(spec)]), llm=gate, out=out,
+                          parse_fn=parse) == 0, out.getvalue()  # fmt: skip
+    assert gate.loads("node") == ["node/a", "node/b"] and gate.swaps("node") == 1

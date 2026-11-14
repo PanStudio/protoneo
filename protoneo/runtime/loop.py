@@ -309,13 +309,19 @@ class RunLoop:
         later prompt, depend on model latency; a run could not replay exactly
         from its seed plus a cassette (rule 14). A finished turn therefore waits
         for the turns planned before it, outside the concurrency limit.
+
+        Turns take their concurrency slot grouped by model (D-43), so a node that
+        holds one model loads each model once per step even when the step has
+        more turns than slots. ``asyncio.Semaphore`` admits waiters in the order
+        they queued, and tasks start in creation order, so creating the tasks in
+        admission order is the whole mechanism. The node gate ranks its waiters
+        by the same position.
         """
         sem = asyncio.Semaphore(self.spec.budget.max_concurrency)
         done = [asyncio.Event() for _ in requests]
 
-        async def one(index: int, req: TurnRequest) -> None:
-            # The node gate admits a step's waiting requests earliest planned first (D-43).
-            PLAN_POSITION.set((step_index, index))
+        async def one(rank: int, index: int, req: TurnRequest) -> None:
+            PLAN_POSITION.set((step_index, rank))
             admitted = False
             try:
                 async with sem:
@@ -335,11 +341,20 @@ class RunLoop:
 
         try:
             async with asyncio.TaskGroup() as group:
-                for index, req in enumerate(requests):
-                    group.create_task(one(index, req))
+                for rank, index in enumerate(self._admission_order(requests)):
+                    group.create_task(one(rank, index, requests[index]))
         except ExceptionGroup as group_error:
             # Surface the first failure (a commit fault, say) rather than the wrapper.
             raise group_error.exceptions[0] from group_error
+
+    def _admission_order(self, requests: Sequence[TurnRequest]) -> list[int]:
+        """Plan indexes grouped by the model each turn runs on, the groups in order of
+        their first planned turn, plan order within a group. A pure function of the plan."""
+        first: dict[str | None, int] = {}
+        model = [self.spec.participant(r.participant_id).model for r in requests]
+        for index, m in enumerate(model):
+            first.setdefault(m, index)
+        return sorted(range(len(requests)), key=lambda i: (first[model[i]], i))
 
     async def _turn(
         self, state: RunState, step_index: int, req: TurnRequest, gate: BudgetGate
