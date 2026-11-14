@@ -5,6 +5,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
 import { useKernelServices } from '../services'
+import { useOnReconnect } from '../stores/connection'
 import { problemText } from './notes'
 import type { AidsPage, DefinitionAid, LoadStatus } from './types'
 
@@ -52,6 +53,7 @@ export function aidsStoreSetup(sourceId: string) {
     }
   }
 
+  useOnReconnect(() => status.value === 'error' && load())
   return { sourceId, notation, glossary, limitations, status, error, load, define: (term: string) => definitionsOf(term, notation.value, glossary.value) }
 }
 

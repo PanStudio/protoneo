@@ -4,6 +4,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
 import { useKernelServices } from '../services'
+import { useOnReconnect } from '../stores/connection'
 import type { NoteSendBody, SentEvent } from './send'
 import type { LoadStatus, Note, Passage } from './types'
 
@@ -99,6 +100,7 @@ export function notesStoreSetup(sourceId: string) {
     return api.post('/api/v1/sources/{id}/notes/{note_id}/send', { path: { id: sourceId, note_id: noteId }, body })
   }
 
+  useOnReconnect(() => status.value === 'error' && load())
   return { sourceId, notes, bySpan, status, error, load, add, update, remove, send }
 }
 

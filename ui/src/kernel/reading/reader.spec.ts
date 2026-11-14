@@ -1,14 +1,18 @@
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent } from 'vue'
+import { createApp, defineComponent, nextTick } from 'vue'
 import type { ApiClient, StreamMessage } from '../api/client'
 import { ApiError } from '../api/problem'
 import { kernelServicesKey } from '../services'
+import { useConnectionStore } from '../stores/connection'
 import { useNotesStore } from './notes'
 import { useReaderStore } from './reader'
 import type { ReaderExchange } from './types'
 
 const Empty = defineComponent({ render: () => null })
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await nextTick()
+}
 
 const exchange = (over: Partial<ReaderExchange> = {}): ReaderExchange => ({
   exchange_id: 'x1',
@@ -129,5 +133,29 @@ describe('notes store', () => {
     store.notes = [{ note_id: 'n1', source_id: 'src', anchor: { span_ids: ['s1'] }, body: 'old', created_at: '', updated_at: '' }]
     await expect(store.update('n1', 'new')).rejects.toBeInstanceOf(ApiError)
     expect(store.notes[0]?.body).toBe('old')
+  })
+
+  it('reads again by itself when the server returns after a failed read, and only then', async () => {
+    let down = true
+    const { app, api } = setup([], () => {
+      if (down) throw new ApiError({ type: 'about:blank', title: 'Bad Gateway', status: 502 })
+      return { items: [], next_cursor: null }
+    })
+    const store = app.runWithContext(() => useNotesStore('src'))
+    const connection = app.runWithContext(() => useConnectionStore())
+    await store.load()
+    expect(store.status).toBe('error')
+
+    down = false
+    connection.unreachable()
+    connection.reached()
+    await settle()
+    expect(store.status).toBe('ready')
+    const reads = (api.get as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => String(path).includes('/notes')).length
+
+    connection.unreachable()
+    connection.reached()
+    await settle()
+    expect((api.get as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => String(path).includes('/notes'))).toHaveLength(reads)
   })
 })
