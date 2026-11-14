@@ -35,29 +35,45 @@ export const apps: AppRegistry = [
       const [{ useQueueStore }, { paperAction, paperWhy }, { useReviewStore }] = await Promise.all([
         import('./review/queue/store'), import('./review/queue/papers'), import('./review/store'),
       ])
-      const queue = useQueueStore()
-      const [read, papers] = await Promise.all([queue.overview(), queue.papers()])
-      const waiting = papers.filter((p) => p.needs_you)
-      // Rows carry the program's id; the drive bar says its name, as the overview lists it.
-      const names = new Map(read.programs.map((p) => [p.program.program_id, p.program.name]))
-      if (waiting.some((p) => !names.has(p.program_id))) {
-        const review = useReviewStore()
-        if (!review.programs.length) await review.loadPrograms()
-        for (const p of review.programs) names.set(p.programId, p.name)
-      }
-      return waiting.map((item) => {
-        const next = paperAction(item)
-        return {
-          id: item.submission_id,
-          title: item.title,
-          action: next.label,
-          say: paperWhy(item),
-          to: next.href ?? `/review/submissions/${item.submission_id}`,
-          sourceTitle: true,
-          where: [names.get(item.program_id) ?? item.program_id, item.track].filter(Boolean).join(' · '),
-          since: item.updated_at,
+      return async () => {
+        const queue = useQueueStore()
+        const [read, papers] = await Promise.all([queue.overview(), queue.papers()])
+        const waiting = papers.filter((p) => p.needs_you)
+        // Rows carry the program's id; the drive bar says its name, as the overview lists it.
+        const names = new Map(read.programs.map((p) => [p.program.program_id, p.program.name]))
+        if (waiting.some((p) => !names.has(p.program_id))) {
+          const review = useReviewStore()
+          if (!review.programs.length) await review.loadPrograms()
+          for (const p of review.programs) names.set(p.programId, p.name)
         }
-      })
+        return waiting.map((item) => {
+          const next = paperAction(item)
+          return {
+            id: item.submission_id,
+            title: item.title,
+            action: next.label,
+            say: paperWhy(item),
+            to: next.href ?? `/review/submissions/${item.submission_id}`,
+            sourceTitle: true,
+            where: [names.get(item.program_id) ?? item.program_id, item.track].filter(Boolean).join(' · '),
+            since: item.updated_at,
+          }
+        })
+      }
+    },
+    // After the panel, the report writer works outside the run; the same shared read says so.
+    working: async () => {
+      const [{ useQueueStore }, { paperAction }] = await Promise.all([import('./review/queue/store'), import('./review/queue/papers')])
+      const papers = await useQueueStore().papers()
+      return papers
+        .filter((p) => p.stage === 'drafting')
+        .map((item) => ({
+          id: `report:${item.submission_id}`,
+          title: `Writing the report on ${item.title}`,
+          to: paperAction(item).href ?? `/review/submissions/${item.submission_id}`,
+          // No row says when the writing began; a time from the launch would overstate it.
+          since: null,
+        }))
     },
     commands: async () => {
       const [{ useQueueStore }, { useReviewStore }, { jobWords }, { mergePapers }] = await Promise.all([
@@ -148,7 +164,7 @@ export const apps: AppRegistry = [
     home: () => import('./write/WriteHomePanel.vue'),
     waiting: async () => {
       const [{ useWriteStore }, { sessionsWaiting }] = await Promise.all([import('./write/store'), import('./write/progress')])
-      return sessionsWaiting(await useWriteStore().summaries())
+      return async () => sessionsWaiting(await useWriteStore().summaries())
     },
     commands: () => [
       { id: 'write:new', label: 'Start a Write session', group: 'Actions', detail: 'Write', icon: 'edit', to: '/write/new' },
@@ -174,9 +190,11 @@ export const apps: AppRegistry = [
     home: () => import('./decision/DecisionHomePanel.vue'),
     waiting: async () => {
       const [{ useDecisionStore }, { decisionsWaiting }] = await Promise.all([import('./decision/store'), import('./decision/lanes')])
-      const decisions = useDecisionStore()
-      await decisions.refresh()
-      return decisionsWaiting(decisions.runs, decisions.choiceOf)
+      return async () => {
+        const decisions = useDecisionStore()
+        await decisions.refresh()
+        return decisionsWaiting(decisions.runs, decisions.choiceOf)
+      }
     },
     runPage: ({ id }) => ({ to: `/decision/runs/${encodeURIComponent(id)}`, label: 'Open the decision' }),
     commands: () => [

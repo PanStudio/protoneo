@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
+import { ApiError } from '../../kernel/api/problem'
 import type { components } from '../../kernel/api/schema'
 import { useKernelServices } from '../../kernel/services'
 
@@ -18,6 +19,8 @@ export type DiffView = components['schemas']['DiffView']
 export type ReviewJob = components['schemas']['JobView']
 
 const TERMINAL = new Set(['completed', 'failed', 'cancelled'])
+/** How long one summaries read answers every asker; the drive bar's nudge waits past it. */
+const SHARED_MS = 1500
 
 function failure(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
@@ -48,7 +51,13 @@ export const useWriteStore = defineStore('app-write', () => {
   const busy = ref(false)
   const following = ref(false)
   const error = ref<string | null>(null)
+  /** The server has no session at the address loaded last. */
+  const missing = ref(false)
   let streamAbort: AbortController | null = null
+  // The drive bar, Home and the list ask for the summaries within a beat of each
+  // other; they share one read for a moment. A write here, or news of a turn's
+  // state, drops it.
+  let shared: { at: number; read: Promise<WriteSessionSummary[]> } | null = null
 
   async function run<T>(task: () => Promise<T>): Promise<T> {
     busy.value = true
@@ -59,20 +68,27 @@ export const useWriteStore = defineStore('app-write', () => {
       error.value = failure(cause)
       throw cause
     } finally {
+      shared = null
       busy.value = false
     }
   }
 
   /** The session summaries alone, for counts kept elsewhere: the list, its loading and its error stay untouched. */
   function summaries(): Promise<WriteSessionSummary[]> {
-    return api.get('/api/v1/apps/write/sessions/summary')
+    if (shared && Date.now() - shared.at < SHARED_MS) return shared.read
+    const mine = { at: Date.now(), read: api.get('/api/v1/apps/write/sessions/summary') }
+    shared = mine
+    mine.read.catch(() => {
+      if (shared === mine) shared = null
+    })
+    return mine.read
   }
 
   async function loadSessions(): Promise<void> {
     loading.value = true
     error.value = null
     try {
-      sessions.value = await api.get('/api/v1/apps/write/sessions/summary')
+      sessions.value = await summaries()
     } catch (cause) {
       error.value = failure(cause)
     } finally {
@@ -106,6 +122,7 @@ export const useWriteStore = defineStore('app-write', () => {
   async function loadSession(sessionId: string): Promise<void> {
     loading.value = true
     error.value = null
+    missing.value = false
     try {
       const [loaded, history, checks] = await Promise.all([
         api.get('/api/v1/apps/write/sessions/{session_id}', { path: { session_id: sessionId } }),
@@ -117,6 +134,7 @@ export const useWriteStore = defineStore('app-write', () => {
       verifications.value = checks
     } catch (cause) {
       error.value = failure(cause)
+      missing.value = cause instanceof ApiError && cause.status === 404
     } finally {
       loading.value = false
     }
@@ -180,6 +198,7 @@ export const useWriteStore = defineStore('app-write', () => {
 
   async function loadTurn(turnId: string): Promise<WriteTurn> {
     const loaded = await api.get('/api/v1/apps/write/turns/{turn_id}', { path: { turn_id: turnId } })
+    shared = null
     turn.value = loaded
     turns.value = [loaded, ...turns.value.filter((item) => item.turn_id !== turnId)]
     return loaded
@@ -237,6 +256,7 @@ export const useWriteStore = defineStore('app-write', () => {
             cursor = item.event_id
             events.value = [...events.value, item].slice(-500)
             if (item.body.type === 'write_status' && typeof item.body.status === 'string') {
+              shared = null
               turn.value = turn.value ? { ...turn.value, status: item.body.status as WriteTurn['status'] } : null
             }
           }
@@ -267,6 +287,7 @@ export const useWriteStore = defineStore('app-write', () => {
     } catch (cause) {
       verdictError.value = { ...verdictError.value, [turnId]: failure(cause) }
     } finally {
+      shared = null
       deciding.value = null
     }
   }
@@ -296,7 +317,7 @@ export const useWriteStore = defineStore('app-write', () => {
 
   return {
     sessions, session, turns, turn, events, diff, weaknesses, preview, browseResult,
-    verifications, reviewJobs, deciding, verdictError, loading, busy, following, error,
+    verifications, reviewJobs, deciding, verdictError, loading, busy, following, error, missing,
     summaries, loadSessions, browse, createSession, loadSession, loadWeaknesses, previewHandoff,
     clearPreview, launchHandoff, launchTask, loadTurn, loadDiff, turnEvents, loadEvents, follow,
     stopFollowing, setVerdict, cancel, verify, loadReviewJobs,

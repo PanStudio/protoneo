@@ -477,6 +477,33 @@ async def test_run_bound_conversation_cites_record_events(
     assert "RECORD" in first and shown in first and shown not in system
 
 
+async def test_a_titled_conversation_is_found_again_in_one_read(
+    api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM, kit: Any
+) -> None:
+    sid = await _source(ctx)
+    url = f"/api/v1/sources/{sid}/conversations/latest"
+    assert (await api.get(url, params={"title": "§ topic"})).json() is None
+    asked = await _conversation(api, sid, title="§ topic")
+    await _conversation(api, sid, title="§ topic")
+    await _conversation(api, sid, title="§ elsewhere")
+    await _bind_run(ctx, kit, sid, "completed")
+    bound = await _conversation(api, sid, title="§ topic", run_id="run_r")
+    latency = await _span(ctx, sid, "Latency")
+    _reader(llm, _answer(("It fell.", latency, "Latency fell by 38 percent with batching")))
+    await _ask(api, asked, question="Q?")
+
+    found = await api.get(url, params={"title": "§ topic"})
+    assert found.status_code == 200
+    assert found.json()["conversation_id"] == asked
+    assert [e["question"] for e in found.json()["exchanges"]] == ["Q?"]
+    on_run = (await api.get(url, params={"title": "§ topic", "run_id": "run_r"})).json()
+    assert on_run["conversation_id"] == bound and on_run["exchanges"] == []
+    assert (await api.get(url, params={"title": "§ top"})).json() is None
+    assert (await api.get(url)).status_code == 422
+    gone = await api.get("/api/v1/sources/src_nope/conversations/latest", params={"title": "x"})
+    assert gone.status_code == 404
+
+
 async def test_record_is_read_only_and_reloaded_for_each_question_of_a_live_run(
     api: httpx.AsyncClient, ctx: KernelContext, llm: ScriptedLLM, kit: Any
 ) -> None:

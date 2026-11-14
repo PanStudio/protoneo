@@ -26,6 +26,10 @@ from protoneo.core.errors import ProtoNeoError
 if TYPE_CHECKING:
     import uvicorn
 
+    from protoneo.llm.gateway_claude_sdk import ClaudeSdkGateway
+    from protoneo.llm.gateway_copilot_sdk import CopilotSdkGateway
+    from protoneo.runtime.context import KernelContext
+
 __all__ = ["add_serve_arguments", "discover_manifests", "is_loopback", "serve"]
 
 APPS_GROUP = "protoneo.apps"
@@ -162,6 +166,21 @@ def _server(config: uvicorn.Config) -> uvicorn.Server:
     return Server(config)
 
 
+async def _ask_logins(ctx: KernelContext) -> None:
+    """Ask the Claude and Copilot CLIs for their logins, and each one logged in for
+    its models, as the server starts.
+
+    The Copilot CLI takes most of a second to answer each. Asked here, the first
+    page finds the answers waiting instead of waiting for them.
+    """
+
+    async def ask(cli: ClaudeSdkGateway | CopilotSdkGateway) -> None:
+        if (await cli.status()).logged_in:
+            await cli.models()
+
+    await asyncio.gather(ask(ctx.claude_sdk), ask(ctx.copilot_sdk), return_exceptions=True)
+
+
 async def _serve(args: argparse.Namespace) -> None:
     import uvicorn
 
@@ -178,6 +197,7 @@ async def _serve(args: argparse.Namespace) -> None:
         home, None, manifests=v2, lineup=args.lineup, degraded_ok=True,
         default_llm_cache="capture",
     )  # fmt: skip
+    asking = asyncio.create_task(_ask_logins(ctx))
     try:
         token = load_or_create_token(home)
         app = create_app(ctx, manifests, token=token)
@@ -187,4 +207,5 @@ async def _serve(args: argparse.Namespace) -> None:
         config = uvicorn.Config(app, host=args.host, port=args.port, lifespan="on")
         await _server(config).serve()
     finally:
+        asking.cancel()
         await ctx.close()

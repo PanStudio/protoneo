@@ -16,7 +16,7 @@ export const TOPIC_MARK = '§ '
 
 export function readerStoreSetup(sourceId: string, runId: string | null, topic: string | null = null) {
   const title = topic === null ? null : `${TOPIC_MARK}${topic}`
-  const mine = (c: Conversation) => (title === null ? !c.title.startsWith(TOPIC_MARK) : c.title === title)
+  const mine = (c: Conversation) => !c.title.startsWith(TOPIC_MARK)
   const { api } = useKernelServices()
   const info = shallowRef<ReaderInfo | null>(null)
   const conversations = shallowRef<Conversation[]>([])
@@ -32,11 +32,25 @@ export function readerStoreSetup(sourceId: string, runId: string | null, topic: 
     status.value = 'loading'
     error.value = null
     try {
+      // Neither read waits on the reader's info; the info's error still speaks first.
+      // A topic's conversation is found again by its title, exchanges and all, in one read;
+      // the reader's own are listed, and the latest is opened.
+      const found = title === null ? null : api.get('/api/v1/sources/{id}/conversations/latest', { path: { id: sourceId }, query: { title, run_id: runId ?? undefined } })
+      const listed = title !== null ? null : api.get('/api/v1/sources/{id}/conversations', { path: { id: sourceId }, query: { limit: 100 } })
+      found?.catch(() => undefined)
+      listed?.catch(() => undefined)
       info.value = await api.get('/api/v1/reader')
-      const page = await api.get('/api/v1/sources/{id}/conversations', { path: { id: sourceId }, query: { limit: 100 } })
-      conversations.value = page.items.filter(mine).sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-      const latest = conversations.value.find((c) => (c.run_id ?? null) === runId)
-      if (latest) await open(latest.conversation_id)
+      if (found) {
+        const detail = await found
+        conversations.value = detail ? [detail] : []
+        if (detail) show(detail)
+      }
+      if (listed) {
+        const page = await listed
+        conversations.value = page.items.filter(mine).sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+        const latest = conversations.value.find((c) => (c.run_id ?? null) === runId)
+        if (latest) await open(latest.conversation_id)
+      }
       status.value = 'ready'
     } catch (cause) {
       if (!(cause instanceof ApiError)) throw cause
@@ -46,7 +60,10 @@ export function readerStoreSetup(sourceId: string, runId: string | null, topic: 
   }
 
   async function open(conversationId: string): Promise<void> {
-    const detail = await api.get('/api/v1/conversations/{conversation_id}', { path: { conversation_id: conversationId } })
+    show(await api.get('/api/v1/conversations/{conversation_id}', { path: { conversation_id: conversationId } }))
+  }
+
+  function show(detail: ConversationDetail): void {
     current.value = { ...detail, exchanges: [...detail.exchanges].sort((a, b) => a.seq - b.seq) }
   }
 

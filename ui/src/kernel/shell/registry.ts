@@ -41,8 +41,26 @@ export interface AppWaitingItem {
   since?: string | null
 }
 
-/** Items an app has waiting on the human. Runs the app owns are not listed again. */
-export type AppWaiting = () => Promise<AppWaitingItem[]>
+/** Reads the items an app has waiting on the human. Runs the app owns are not listed again. */
+export type AppWaitingRead = () => Promise<AppWaitingItem[]>
+
+/** Loads the code an app's waiting list needs, asking the server nothing, and
+ * hands back its read. The shell keeps the read, so every app's list and the
+ * runs are asked in one beat. */
+export type AppWaiting = () => Promise<AppWaitingRead>
+
+/** Machine work an app does that is not a run, such as writing a report once the
+ * panel has finished. The drive bar and Home count it with the runs at work. */
+export interface AppWorkingItem {
+  id: string
+  /** What the machines are doing, in words: "Writing the report on …". */
+  title: string
+  to: string
+  /** ISO time the work started, when known. */
+  since?: string | null
+}
+
+export type AppWorking = () => Promise<AppWorkingItem[]>
 
 /** Lazily loaded panel an app contributes to the kernel home page. */
 export type AppHomePanel = () => Promise<Component | { default: Component }>
@@ -81,6 +99,8 @@ export interface AppUiEntry {
   commands?: CommandProvider
   /** What this app has waiting on the human, for the drive bar. */
   waiting?: AppWaiting
+  /** What this app's machines are doing that is not a run, read with what waits. */
+  working?: AppWorking
   /** The app's own page for one of its runs, linked from the run's page. */
   runPage?: AppRunPageHook
 }
@@ -101,6 +121,7 @@ export interface NavApp {
   home: AppHomePanel | null
   sourceNoun: string | null
   waiting: AppWaiting | null
+  working: AppWorking | null
   runPage: AppRunPageHook | null
 }
 
@@ -135,6 +156,7 @@ export function mergeApps(manifests: readonly AppManifest[], registry: AppRegist
       home: served && entry?.home ? entry.home : null,
       sourceNoun: entry?.sourceNoun ?? null,
       waiting: served && entry?.waiting ? entry.waiting : null,
+      working: served && entry?.working ? entry.working : null,
       runPage: served && entry?.runPage ? entry.runPage : null,
     }
   })
@@ -151,6 +173,7 @@ export function mergeApps(manifests: readonly AppManifest[], registry: AppRegist
       home: null,
       sourceNoun: entry.sourceNoun ?? null,
       waiting: null,
+      working: null,
       runPage: null,
     })
   }

@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../../kernel/api/problem'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
+import PGone from '../../../kernel/ui/PGone.vue'
 import PPage from '../../../kernel/ui/PPage.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import { formatWhen } from '../../../kernel/ui/status'
@@ -26,6 +27,8 @@ const batch = shallowRef<Batch | null>(null)
 const cohort = shallowRef<Cohort | null>(null)
 const criteria = shallowRef<CriterionInfo[]>([])
 const error = ref<string | null>(null)
+/** The server has no batch at this address: nothing to reload. */
+const missing = ref(false)
 const cohortError = ref<string | null>(null)
 const resuming = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -59,7 +62,10 @@ async function poll(mine = generation): Promise<void> {
     batch.value = next
     error.value = null
   } catch (cause) {
-    if (mine === generation) error.value = message(cause)
+    if (mine === generation) {
+      error.value = message(cause)
+      missing.value = (cause as ApiError).status === 404
+    }
   }
   if (mine === generation && batch.value?.running) timer = setTimeout(() => void poll(mine), 3000)
 }
@@ -100,6 +106,7 @@ watch(() => props.batchId, () => {
   cohort.value = null
   criteria.value = []
   error.value = null
+  missing.value = false
   cohortError.value = null
   resuming.value = false
   void poll()
@@ -131,7 +138,8 @@ onBeforeUnmount(() => { generation++; cohortVersion++; if (timer) clearTimeout(t
     <template v-if="cohort && doneCount && !resumable" #primary><PButton variant="primary" icon="export" :href="store.csvUrl(batchId, cohort.rankBy)">Export CSV</PButton></template>
 
     <p v-if="error && batch" class="err" role="alert">{{ error }}</p>
-    <PEmpty v-if="error && !batch" title="Could not load this batch" tone="bad" icon="alert" :retry="() => poll()" retry-label="Reload batch">{{ error }}</PEmpty>
+    <PGone v-if="missing && !batch" what="batch" :back="{ label: 'All batches', to: { name: 'review-batches' } }" untouched="Your other batches and papers are untouched." class="flat" />
+    <PEmpty v-else-if="error && !batch" title="Could not load this batch" tone="bad" icon="alert" :retry="() => poll()" retry-label="Reload batch">{{ error }}</PEmpty>
     <PSkeleton v-else-if="!batch" :lines="8" />
     <div v-else class="body">
       <BatchProgress v-if="batch.running || batch.items.some((i) => i.status !== 'completed')" :batch="batch" :resuming="resuming" @resume="resume" />

@@ -125,6 +125,16 @@ class ReadingGateway:
         )
         return [from_db(ConversationRow, r) for r in rows]
 
+    async def latest_conversation(
+        self, source_id: str, title: str, run_id: str | None
+    ) -> ConversationRow | None:
+        raw = await self._db.fetchone(
+            _CONVERSATION_SELECT + "WHERE c.source_id = ? AND c.title = ? AND c.run_id IS ? "
+            "ORDER BY c.updated_at DESC, c.conversation_id DESC LIMIT 1",
+            (source_id, title, run_id),
+        )
+        return None if raw is None else from_db(ConversationRow, raw)
+
     async def delete_conversation(self, tx: Tx, conversation_id: str) -> bool:
         count = await tx.execute(
             "DELETE FROM conversations WHERE conversation_id = ?", (conversation_id,)

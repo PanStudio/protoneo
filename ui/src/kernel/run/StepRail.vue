@@ -3,7 +3,7 @@
 // are pencil circles, steps that wait on a person are ink diamonds, the step
 // waiting on you breathes. Under each step, one line per turn (series dots
 // only, never series-colored text). Clicking a turn opens its detail.
-import type { LedgerEntry } from './adapters'
+import { OFF_ROUTE, type LedgerEntry } from './adapters'
 import { turnVerb, type Roster } from './display'
 import type { TimelineStep } from './feed'
 import QuoteMeter from './QuoteMeter.vue'
@@ -87,7 +87,7 @@ function stepFacts(step: TimelineStep): string {
         <span :class="['pip', { 'pn-waiting-ring': stepState(step) === 'waiting' }]" aria-hidden="true" />
         <div class="say">
           <p class="name">
-            <span class="n pn-num">{{ step.stepIndex + 1 }}</span>{{ ' ' }}{{ stepTitle(step) }}
+            <template v-if="step.stepIndex !== OFF_ROUTE"><span class="n pn-num">{{ step.stepIndex + 1 }}</span>{{ ' ' }}</template>{{ stepTitle(step) }}
           </p>
           <p class="state">
             {{ STATE_WORDS[stepState(step)] }}<template v-if="stepFacts(step)"> · {{ stepFacts(step) }}</template>

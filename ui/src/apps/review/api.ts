@@ -1,6 +1,7 @@
 // Shapes of the review app API (/api/v1/apps/review) and the one place that
 // maps server bodies onto them.
 import type { components } from '../../kernel/api/schema'
+import { isPanelist } from '../../kernel/run/display'
 
 /** The analysis of one source: stages, nodes and edges. Its stages drive the intake view. */
 export type PaperAnalysis = components['schemas']['PaperAnalysis']
@@ -24,12 +25,14 @@ export interface ProgramSummary {
   name: string
   kind: string
   criteria: number
-  panel: number
+  panelists: number
   source: string
   /** The program carries a venue review form the offline export fills. */
   hasForm: boolean
   /** draft programs cannot launch until someone confirms them. */
   status: string
+  /** An imported program's form, kept as a source: never a paper to review. */
+  formSourceId: string | null
 }
 
 export interface Seat {
@@ -160,10 +163,11 @@ export function toProgram(raw: unknown): ProgramSummary {
     name: str(o.name, str(o.program_id)),
     kind: str(o.kind),
     criteria: list(o.criteria).length,
-    panel: list(o.panel).length,
+    panelists: list(o.panel).filter((r) => isPanelist(list(obj(r).capabilities).map(String))).length,
     source: str(o.source),
     hasForm: !!o.review_form && typeof o.review_form === 'object',
     status: str(o.status, 'confirmed'),
+    formSourceId: strOrNull(obj(o.origin).form_source_id),
   }
 }
 

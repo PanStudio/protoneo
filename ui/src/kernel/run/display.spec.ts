@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { elapsedSeconds, eventText, groupViolations, modelWhere, runWords, streamProse, turnFailure, turnTitle, turnVerb } from './display'
+import { elapsedSeconds, eventText, groupViolations, modelWhere, runWords, seatWords, streamProse, turnFailure, turnTitle, turnVerb } from './display'
 
 describe('runWords', () => {
   it('keeps a raw exception out of the headline', () => {
@@ -114,5 +114,31 @@ describe('elapsedSeconds', () => {
   it('says nothing until the run finishes', () => {
     expect(elapsedSeconds({ createdAt: '2026-01-01T00:00:00Z', startedAt: '2026-01-01T00:00:05Z', finishedAt: null })).toBeNull()
     expect(elapsedSeconds(null)).toBeNull()
+  })
+})
+
+describe('seatWords', () => {
+  const seat = (role: string, capabilities: string[], kind = 'ai') => ({ role, kind, capabilities })
+
+  it('counts a review run the way its job page does, without the human chair', () => {
+    const review = [
+      ...['Technical', 'Novelty', 'Clarity', 'Skeptic'].map((r) => seat(r, ['respond', 'assess'])),
+      seat('Synthesizer', ['synthesize']),
+      seat('Chair', ['moderate'], 'human'),
+    ]
+    expect(seatWords(review)).toBe('4 panelists and a synthesizer')
+  })
+
+  it('names decision seats as the decision page does', () => {
+    const decision = [
+      ...['Technical', 'Cost', 'Operations'].map((r) => seat(`${r} assessor`, ['assess'])),
+      ...['A', 'B', 'C'].map((o) => seat(`Advocate for option ${o}`, ['respond'])),
+      seat('Judge', ['adjudicate']),
+    ]
+    expect(seatWords(decision)).toBe('3 assessors, 3 advocates and a judge')
+  })
+
+  it('says nothing for a run with only a human in it', () => {
+    expect(seatWords([seat('You', ['moderate'], 'human')])).toBe('')
   })
 })

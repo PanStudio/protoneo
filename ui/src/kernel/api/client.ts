@@ -1,6 +1,7 @@
 // Typed fetch wrapper over the generated OpenAPI paths. Stores call the API
 // through one ApiClient instance built in main.ts; components never call fetch.
 import type { BearerSource } from './auth'
+import { batchable, createBatcher } from './batch'
 import { ApiError, isUnreachable, networkError, parseProblem } from './problem'
 import type {
   HttpMethod,
@@ -25,6 +26,8 @@ export interface ClientOptions {
   onUnreachable?: () => void
   /** Called when the server answers anything, error or not. */
   onReached?: () => void
+  /** Send the GET reads asked for in the same moment as one request (see batch.ts). */
+  batch?: boolean
 }
 
 export type UploadForm = FormData | Record<string, string | Blob>
@@ -121,6 +124,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
   const baseUrl = (options.baseUrl ?? '').replace(/\/$/, '')
   const doFetch = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init))
   const inFlightGets = new Map<string, Promise<unknown>>()
+  const batcher = options.batch ? createBatcher((url) => send('GET', url, {}), baseUrl) : null
 
   async function request(method: string, template: string, opts: LooseOptions, body?: BodyInit): Promise<unknown> {
     const resolvedUrl = buildUrl(baseUrl, template, opts)
@@ -137,26 +141,11 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
   }
 
   async function perform(method: string, resolvedUrl: string, opts: LooseOptions, body?: BodyInit): Promise<unknown> {
-    const headers = new Headers({ Accept: 'application/json, application/problem+json' })
-    if (typeof body === 'string') headers.set('Content-Type', 'application/json')
-    const token = options.auth?.bearer()
-    if (token) headers.set('Authorization', `Bearer ${token}`)
-
-    let res: Response
-    try {
-      res = await doFetch(resolvedUrl, {
-        method,
-        headers,
-        body,
-        credentials: 'same-origin',
-        signal: opts.signal,
-      })
-    } catch (cause) {
-      if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
-      options.onUnreachable?.()
-      throw networkError(cause)
-    }
-
+    const path = resolvedUrl.slice(baseUrl.length)
+    const res =
+      batcher && method === 'GET' && !opts.signal && batchable(path)
+        ? await batcher.get(path)
+        : await send(method, resolvedUrl, opts, body)
     if (!res.ok) {
       const error = new ApiError(await parseProblem(res))
       if (isUnreachable(error)) options.onUnreachable?.()
@@ -168,6 +157,26 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     options.auth?.confirmed()
     if (method !== 'GET') options.onMutated?.()
     return readBody(res)
+  }
+
+  async function send(method: string, resolvedUrl: string, opts: LooseOptions, body?: BodyInit): Promise<Response> {
+    const headers = new Headers({ Accept: 'application/json, application/problem+json' })
+    if (typeof body === 'string') headers.set('Content-Type', 'application/json')
+    const token = options.auth?.bearer()
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+    try {
+      return await doFetch(resolvedUrl, {
+        method,
+        headers,
+        body,
+        credentials: 'same-origin',
+        signal: opts.signal,
+      })
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
+      options.onUnreachable?.()
+      throw networkError(cause)
+    }
   }
 
   function json(method: string) {

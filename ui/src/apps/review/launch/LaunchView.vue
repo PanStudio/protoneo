@@ -137,6 +137,7 @@ const notes = computed(() => {
   if (mode.value === 'upload' && ready.value && analysis.value?.status === 'failed') {
     out.push('The analysis of this submission failed. You can retry it or start without it; panelists then have no claims map or graph to query.')
   }
+  if (role.value === 'reviewer' && program.value && !program.value.hasForm) out.push(`${program.value.name} has no review form, so there is no form to fill or sign: the panel writes its report for you to read. For a venue's form, choose a program that has one.`)
   return out
 })
 

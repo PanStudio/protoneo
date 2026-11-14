@@ -247,7 +247,7 @@ function judgeHints(sheet: Worksheet, notes: readonly JudgeNote[]): Hint[] {
   return out
 }
 
-/** Every hint on the review as it stands, the major ones first, keyed by answer. */
+/** Every hint on the review as it stands, keyed by answer in the form's order, the major ones first. */
 export function reviewChecks(sheet: Worksheet, judged: readonly JudgeNote[] = []): Map<string, Hint[]> {
   const fromJudge = judgeHints(sheet, judged)
   const said = fromJudge.flatMap((h) => (h.excerpt ? [norm(h.excerpt)] : []))
@@ -259,7 +259,8 @@ export function reviewChecks(sheet: Worksheet, judged: readonly JudgeNote[] = []
   const out = new Map<string, Hint[]>()
   for (const h of all) out.set(h.fieldId, [...(out.get(h.fieldId) ?? []), h])
   for (const list of out.values()) list.sort((a, b) => Number(b.major) - Number(a.major))
-  return out
+  const at = new Map(sheet.fields.map((f, i) => [f.fieldId, i]))
+  return new Map([...out].sort(([a], [b]) => (at.get(a) ?? Infinity) - (at.get(b) ?? Infinity)))
 }
 
 /** How many hints are still pencilled on the review. */

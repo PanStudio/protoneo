@@ -63,8 +63,12 @@ export interface RunInfo {
   protocolPhases: string[]
 }
 
+/** The step index of a turn run outside the protocol's steps, such as the report writer's after the run. */
+export const OFF_ROUTE = -1
+
 export interface TurnRow {
   turnId: string
+  /** The protocol step it ran in, or OFF_ROUTE. */
   stepIndex: number
   participantId: string
   kind: string
@@ -274,7 +278,7 @@ export function toTurnRow(raw: unknown): TurnRow {
   const o = obj(raw)
   return {
     turnId: str(o.turn_id) || str(o.id),
-    stepIndex: num(o.step_index, num(o.step)),
+    stepIndex: num(o.step_index, num(o.step, OFF_ROUTE)),
     participantId: str(o.participant_id),
     kind: str(o.kind),
     phase: str(o.phase),

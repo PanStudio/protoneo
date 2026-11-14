@@ -66,6 +66,7 @@ const youLabel = computed(() => ({
 const atWork = computed(() => [
   ...runs.active.map((r) => ({ id: r.runId, title: r.title, since: r.startedAt, to: { name: 'run', params: { runId: r.runId } } })),
   ...runs.held.map((h) => ({ id: h.id, title: h.title, since: h.since, to: h.to })),
+  ...waiting.working.map((w) => ({ id: w.id, title: w.title, since: w.since ?? null, to: w.to })),
 ])
 const machWord = computed(() => (connection.lost ? 'Out of touch' : atWork.value.length ? `${atWork.value.length} at work` : 'Machines idle'))
 const machShort = computed(() => (connection.lost ? 'Off' : atWork.value.length ? String(atWork.value.length) : 'Idle'))
@@ -96,7 +97,8 @@ function onVisible(): void {
   poll()
 }
 onMounted(() => {
-  load(true)
+  // Boot has already asked; this joins that read, or finds it fresh.
+  load()
   poll()
   document.addEventListener('visibilitychange', onVisible)
 })

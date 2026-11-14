@@ -7,7 +7,7 @@
 // The functions mutate the state in place. The store wraps the state in
 // reactive(), so the same code drives the UI and runs in plain unit tests.
 import type { RunEvent } from '../api/events'
-import type { RunStatus, TurnRow } from './adapters'
+import { OFF_ROUTE, type RunStatus, type TurnRow } from './adapters'
 
 export interface FeedEvent {
   seq: number
@@ -149,7 +149,7 @@ function violations(value: unknown): string[] {
 function blankTurn(turnId: string): TurnView {
   return {
     turnId,
-    stepIndex: 0,
+    stepIndex: OFF_ROUTE,
     participantId: '',
     kind: '',
     phase: '',
@@ -353,8 +353,14 @@ export function settled(steps: TimelineStep[]): TimelineStep[] {
   return steps.map((step) => ({ ...step, status: stop(step.status), turns: step.turns.map((t) => ({ ...t, status: stop(t.status) })) }))
 }
 
+// No step event frames the turns outside the protocol, so their state is theirs.
+function afterStatus(turns: readonly TurnView[]): string {
+  return turns.some((t) => t.status === 'running' || t.status === 'pending' || t.status === 'awaiting_human') ? 'running' : 'completed'
+}
+
 /** Steps in order, each with its turns in scheduling order. Turns known only
- *  from REST rows are attached to their step index. */
+ *  from REST rows are attached to their step index; turns run outside the
+ *  protocol (the report writer's) come last, as one step of their own. */
 export function timeline(state: FeedState): TimelineStep[] {
   const byStep = new Map<number, TurnView[]>()
   for (const turn of Object.values(state.turns)) {
@@ -363,10 +369,12 @@ export function timeline(state: FeedState): TimelineStep[] {
     byStep.set(turn.stepIndex, turns)
   }
   const indices = new Set([...Object.keys(state.steps).map(Number), ...byStep.keys()])
+  const last = (i: number) => (i === OFF_ROUTE ? Infinity : i)
   return [...indices]
-    .sort((a, b) => a - b)
+    .sort((a, b) => last(a) - last(b))
     .map((stepIndex) => {
-      const step = state.steps[stepIndex] ?? { stepIndex, protocolPath: '', asOfSeq: null, turnIds: [], status: 'unknown' }
+      const offRoute = stepIndex === OFF_ROUTE && { stepIndex, protocolPath: '', asOfSeq: null, turnIds: [], status: afterStatus(byStep.get(stepIndex) ?? []) }
+      const step = offRoute || state.steps[stepIndex] || { stepIndex, protocolPath: '', asOfSeq: null, turnIds: [], status: 'unknown' }
       const order = new Map(step.turnIds.map((id, i) => [id, i]))
       const turns = (byStep.get(stepIndex) ?? []).sort(
         (a, b) => (order.get(a.turnId) ?? 1e9) - (order.get(b.turnId) ?? 1e9) || a.turnId.localeCompare(b.turnId),

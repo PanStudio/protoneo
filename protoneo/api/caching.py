@@ -16,7 +16,12 @@ from dataclasses import dataclass
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-__all__ = ["HttpCacheMiddleware"]
+__all__ = ["BATCH_MEDIA", "HttpCacheMiddleware", "accepts_gzip"]
+
+# A batch of reads streams each reply as it is ready, so like an event stream
+# it passes through unbuffered; it compresses itself (protoneo.api.v1.batch).
+BATCH_MEDIA = "application/x-protoneo-batch"
+_STREAMED = ("text/event-stream", BATCH_MEDIA)
 
 _HASHED_ASSET_RE = re.compile(r"^/assets/.+-[A-Za-z0-9_-]{6,}\.[A-Za-z0-9]+$")
 _IMMUTABLE_SOURCE_RE = re.compile(
@@ -82,7 +87,7 @@ def _is_compressible(content_type: str) -> bool:
     return media.startswith("text/") or media in _COMPRESSIBLE
 
 
-def _accepts_gzip(headers: Headers) -> bool:
+def accepts_gzip(headers: Headers) -> bool:
     enc = headers.get("accept-encoding", "")
     for part in enc.split(","):
         name, _, params = part.strip().partition(";")
@@ -118,7 +123,7 @@ class HttpCacheMiddleware:
         path: str = scope.get("path", "")
         method: str = scope["method"]
         if _keepable(path, req_headers, method):
-            kept = self._assets.get((path, _accepts_gzip(req_headers)))
+            kept = self._assets.get((path, accepts_gzip(req_headers)))
             if kept is not None:
                 await _send_reply(send, kept, req_headers, method)
                 return
@@ -132,7 +137,7 @@ class HttpCacheMiddleware:
             return
         if len(self._assets) >= _ASSET_REPLIES:
             self._assets.clear()
-        self._assets[(path, _accepts_gzip(req_headers))] = reply
+        self._assets[(path, accepts_gzip(req_headers))] = reply
 
     async def _handle_get(
         self, scope: Scope, receive: Receive, send: Send,
@@ -151,7 +156,7 @@ class HttpCacheMiddleware:
             if message["type"] == "http.response.start":
                 raw_hdrs = list(message.get("headers", []))
                 ctype = _header_get(raw_hdrs, b"content-type").lower()
-                if message["status"] != 200 or ctype.startswith("text/event-stream"):
+                if message["status"] != 200 or ctype.startswith(_STREAMED):
                     passthrough = True
                     await send(message)
                     return
@@ -219,7 +224,7 @@ def _finish(
         return _Reply({**start_msg, "headers": hdrs}, body, etag, not_modified)
 
     out_body = body
-    if method == "GET" and can_gzip and len(body) >= _MIN_GZIP_BYTES and _accepts_gzip(req_headers):
+    if method == "GET" and can_gzip and len(body) >= _MIN_GZIP_BYTES and accepts_gzip(req_headers):
         compressed = gzip.compress(body, compresslevel=1)
         if len(compressed) < len(body):
             out_body = compressed

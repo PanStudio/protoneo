@@ -41,7 +41,7 @@ function setup(frames: object[], get: (path: string) => unknown = () => ({ items
   const app = createApp(Empty)
   app.provide(kernelServicesKey, { api, apps: [] })
   app.use(createPinia())
-  return { app, calls }
+  return { app, calls, api }
 }
 
 describe('reader store', () => {
@@ -79,17 +79,41 @@ describe('reader store', () => {
     expect(store.current?.exchanges.map((e) => e.status)).toEqual(['interrupted'])
   })
 
-  it('keeps a topic conversation apart from the reader’s own, and finds it again by its title', async () => {
+  it('keeps a topic conversation apart from the reader’s own, and finds it again by its title in one read', async () => {
     const convo = (id: string, title: string, at: string) => ({ conversation_id: id, source_id: 'src', run_id: null, title, exchange_count: 1, created_at: at, updated_at: at })
     const items = [convo('mine', 'What is W?', '1'), convo('brief', '§ problem', '2')]
+    const kept = { ...convo('brief', '§ problem', '2'), exchanges: [exchange({ exchange_id: 'b2', seq: 1 }), exchange({ exchange_id: 'b1', seq: 0 })] }
     const get = (path: string) =>
-      path === '/api/v1/reader' ? { role: 'reader', available: true } : path.endsWith('/conversations') ? { items, next_cursor: null } : { ...convo(path, '', '0'), exchanges: [] }
-    const { app } = setup([], get)
+      path === '/api/v1/reader' ? { role: 'reader', available: true } : path.endsWith('/conversations') ? { items, next_cursor: null } : path.endsWith('/latest') ? kept : { ...convo(path, '', '0'), exchanges: [] }
+    const { app, api } = setup([], get)
     const yours = app.runWithContext(() => useReaderStore('src'))
     const topic = app.runWithContext(() => useReaderStore('src', null, 'problem'))
     await Promise.all([yours.load(), topic.load()])
     expect(yours.conversations.map((c) => c.conversation_id)).toEqual(['mine'])
     expect(topic.conversations.map((c) => c.conversation_id)).toEqual(['brief'])
+    expect(topic.current?.exchanges.map((e) => e.exchange_id)).toEqual(['b1', 'b2'])
+    const reads = vi.mocked(api.get).mock.calls.map(([path, opts]) => [path, (opts as { query?: object } | undefined)?.query])
+    expect(reads).toContainEqual(['/api/v1/sources/{id}/conversations/latest', { title: '§ problem', run_id: undefined }])
+    expect(reads.filter(([path]) => path === '/api/v1/conversations/{conversation_id}')).toHaveLength(1)
+  })
+
+  it('asks for the conversations without waiting on the reader, whose refusal still decides', async () => {
+    const asked: string[] = []
+    let refuse = (): void => undefined
+    const { app } = setup([], (path) => {
+      asked.push(path)
+      if (path !== '/api/v1/reader') return Promise.reject(new ApiError({ type: 'about:blank', title: 'Gone', status: 500 }))
+      return new Promise((_, reject) => {
+        refuse = () => reject(new ApiError({ type: 'about:blank', title: 'Not Implemented', status: 501 }))
+      })
+    })
+    const store = app.runWithContext(() => useReaderStore('src'))
+    const loading = store.load()
+    await Promise.resolve()
+    expect(asked).toEqual(['/api/v1/sources/{id}/conversations', '/api/v1/reader'])
+    refuse()
+    await loading
+    expect(store.status).toBe('unavailable')
   })
 })
 

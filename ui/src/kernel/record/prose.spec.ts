@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inline, parseProse } from './prose'
+import { inline, inlineProse, parseProse } from './prose'
 
 describe('parseProse', () => {
   it('turns event ids and ranges into references', () => {
@@ -93,5 +93,17 @@ describe('parseProse', () => {
 
   it('keeps a note\'s line breaks and its words, references and brackets as written', () => {
     expect(parseProse('see [e5]\nand s:12', { breaks: true, refs: false })).toEqual([{ type: 'p', inline: [{ t: 'text', text: 'see [e5]\nand s:12' }] }])
+  })
+
+  it('runs a panelist\'s reason into one line whose bracketed event ids are references', () => {
+    expect(inlineProse('The cases (e27, e36) rely on it.\n\n- One')).toEqual([
+      { t: 'text', text: 'The cases ' },
+      { t: 'ref', ids: ['e27'], label: 'e27' },
+      { t: 'text', text: ', ' },
+      { t: 'ref', ids: ['e36'], label: 'e36' },
+      { t: 'text', text: ' rely on it.' },
+      { t: 'text', text: ' ' },
+      { t: 'text', text: 'One' },
+    ])
   })
 })

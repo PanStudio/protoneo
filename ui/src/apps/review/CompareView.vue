@@ -115,7 +115,7 @@ onMounted(load)
         <header class="pn-section-head">
           <div>
             <h2 id="compare-h">{{ program?.name ?? programId }}</h2>
-            <span class="count pn-num">{{ rows.length }} {{ rows.length === 1 ? 'paper' : 'papers' }} · {{ criteria.length }} criteria</span>
+            <span class="count pn-num">{{ rows.length }} {{ rows.length === 1 ? 'paper' : 'papers' }} · {{ criteria.length }} {{ criteria.length === 1 ? 'criterion' : 'criteria' }}</span>
             <p v-if="pending">{{ pending }} more {{ pending === 1 ? 'review has' : 'reviews have' }} no decisions yet.</p>
           </div>
         </header>

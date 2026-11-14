@@ -14,7 +14,8 @@ import { answerMode, draftOf } from './judging'
 // `open` lays the evidence out: the answer is the one in hand.
 const props = defineProps<{ field: WorksheetField; activeSpan: string | null; inputId: string; open?: boolean }>()
 const emit = defineEmits<{
-  set: [fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }]
+  // `done` says whether the save landed.
+  set: [fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }, done?: (ok: boolean) => void]
   revise: [fieldId: string, note: string]
 }>()
 
@@ -34,7 +35,8 @@ const boxed = computed(() => mode.value === 'edited' || writing.value)
 const statuses = computed(() => (props.field.citations.length ? props.field.citations.map((c) => c.status) : null))
 const canSendBack = computed(() => !!props.field.origin && props.field.panelValue !== null)
 
-// What the last save sent, so Save after the box's own blur does not send it twice.
+// The words a save has in flight, so Save after the box's own blur does not
+// send them twice. Held only until the save settles: a failed one can be sent again.
 let sent: string | null = null
 
 // A poll must not rewrite text you are typing.
@@ -60,8 +62,10 @@ function save(): void {
   editing.value = false
   if (text.value === props.field.value) writing.value = false
   else if (text.value !== sent) {
-    sent = text.value
-    emit('set', props.field.fieldId, { value: text.value })
+    const words = (sent = text.value)
+    emit('set', props.field.fieldId, { value: words }, () => {
+      if (sent === words) sent = null
+    })
   }
 }
 

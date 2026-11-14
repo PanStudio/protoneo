@@ -9,7 +9,7 @@ import PDecision from '../../../kernel/ui/PDecision.vue'
 import { formatDuration, formatTokens } from '../../../kernel/ui/status'
 import type { Casting } from '../api'
 import ChoicePath from '../launch/ChoicePath.vue'
-import { launchEstimate, roughly, seatPlaces, whereLine } from '../launch/estimate'
+import { castLine, launchEstimate, roughly, seatPlaces, whereLine } from '../launch/estimate'
 
 const props = defineProps<{
   program: string
@@ -31,8 +31,9 @@ const runs = useRunsStore()
 const places = computed(() => seatPlaces(props.casting))
 const where = computed(() => whereLine(places.value))
 const seats = computed(() => {
-  const { local, cloud } = places.value
-  return props.casting ? `${local.length + cloud.length} seats a paper, ${local.length} local and ${cloud.length} cloud` : 'Not loaded yet'
+  if (!props.casting) return 'Not loaded yet'
+  const { who, where } = castLine(props.casting)
+  return `On each paper, ${who}; ${where}`
 })
 const costs = computed(() => {
   const e = launchEstimate(runs.items)

@@ -71,9 +71,9 @@ provideRecord({
   seat: useSeatResolver(() => props.run.runId),
 })
 
-function setField(fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }): void {
+function setField(fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }, done?: (ok: boolean) => void): void {
   origin.value = null
-  void ws.setField(fieldId, body)
+  void ws.setField(fieldId, body).then((ok) => done?.(ok))
 }
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches

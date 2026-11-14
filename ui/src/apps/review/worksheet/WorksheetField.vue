@@ -16,7 +16,7 @@ import { committeeOnly as forCommittee, questionHint, questionTitle, scaleOption
 // `current`: the answer in hand, where the judging keys act; `open` lays its evidence out.
 const props = defineProps<{ field: WorksheetField; activeSpan: string | null; current?: boolean; open?: boolean }>()
 const emit = defineEmits<{
-  set: [fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }]
+  set: [fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }, done?: (ok: boolean) => void]
   revise: [fieldId: string, note: string]
 }>()
 
@@ -107,7 +107,7 @@ const stand = computed(() => {
       <span>{{ field.value === true ? 'Confirmed by you' : 'Confirm' }}</span>
     </label>
 
-    <TextAnswer v-else ref="text" :field="field" :active-span="activeSpan" :input-id="inputId" :open="open" @set="(id, body) => emit('set', id, body)" @revise="(id, note) => emit('revise', id, note)" />
+    <TextAnswer v-else ref="text" :field="field" :active-span="activeSpan" :input-id="inputId" :open="open" @set="(id, body, done) => emit('set', id, body, done)" @revise="(id, note) => emit('revise', id, note)" />
     <FieldHints :field-id="field.fieldId" />
   </li>
 </template>

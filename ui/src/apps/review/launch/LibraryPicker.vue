@@ -7,13 +7,14 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import PEmpty from '../../../kernel/ui/PEmpty.vue'
 import PSkeleton from '../../../kernel/ui/PSkeleton.vue'
 import { formatWhen } from '../../../kernel/ui/status'
+import { useReviewStore } from '../store'
+import { reviewableSources } from './library'
 
 const ids = defineModel<string[]>({ required: true })
 const sources = useSourcesStore()
+const review = useReviewStore()
 const filter = ref('')
-const library = computed(() =>
-  sources.items.filter((s) => s.status === 'ready' && (!filter.value || s.title.toLowerCase().includes(filter.value.toLowerCase()))),
-)
+const library = computed(() => reviewableSources(sources.items, review.programs, filter.value))
 
 onMounted(() => void sources.load())
 </script>
@@ -27,11 +28,13 @@ onMounted(() => void sources.load())
     <PEmpty v-if="sources.error" title="Could not load uploaded sources" tone="bad" :retry="() => sources.load()" retry-label="Reload sources">{{ sources.error.message }}</PEmpty>
     <PSkeleton v-else-if="sources.status === 'loading'" :lines="3" />
     <PEmpty v-else-if="!library.length" :title="filter ? 'No sources match this title' : 'No uploaded sources yet'">Choose Upload new files above<template v-if="filter"> or clear the title filter</template>.<template v-if="filter" #actions><PButton @click="filter = ''">Clear filter</PButton></template></PEmpty>
-    <label v-for="s in library.slice(0, 12)" :key="s.sourceId" :class="['pn-choice', 'src', { 'is-selected': ids.includes(s.sourceId) }]">
-      <input v-model="ids" type="checkbox" :value="s.sourceId" />
-      <span class="src-t">{{ s.title }}</span>
-      <span class="pn-faint">{{ s.kind || s.mime }} · {{ formatWhen(s.createdAt) }}</span>
-    </label>
+    <div v-else class="lib-list" role="group" aria-label="Uploaded sources">
+      <label v-for="s in library" :key="s.sourceId" :class="['pn-choice', 'src', { 'is-selected': ids.includes(s.sourceId) }]">
+        <input v-model="ids" type="checkbox" :value="s.sourceId" />
+        <span class="src-t">{{ s.title }}</span>
+        <span class="pn-faint">{{ s.kind || s.mime }} · {{ formatWhen(s.createdAt) }}</span>
+      </label>
+    </div>
   </div>
 </template>
 
@@ -56,7 +59,17 @@ onMounted(() => void sources.load())
   margin-left: auto;
 }
 
+.lib-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 560px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .src {
+  flex-shrink: 0;
   align-items: center;
   padding: 12px 16px;
 }
