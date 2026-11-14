@@ -89,7 +89,7 @@ const served = (e: LedgerEntry) => (e.turnId ? (turns.value.get(e.turnId)?.model
           <p v-else-if="b.models.length" class="sig">
             <span v-if="signature(b).model" class="pn-mono" :title="signature(b).model!">{{ model(signature(b).model!) }}</span>
             <span v-if="signature(b).where" class="where" :title="PLACES[signature(b).where!].title"><PIcon :name="PLACES[signature(b).where!].icon" :size="12" />{{ PLACES[signature(b).where!].word }}</span>
-            <span>{{ signature(b).cost }}</span>
+            <span class="facts"><span v-for="c in signature(b).cost" :key="c">{{ c }}</span></span>
             <span v-if="b.models.length > 1" class="models pn-mono">
               <span v-for="m in b.models" :key="m.name" :title="m.name">{{ model(m.name) }} ×{{ m.turns }}</span>
             </span>
@@ -248,6 +248,19 @@ h3 {
   margin: 4px 0 var(--pn-space-2);
   font-size: var(--pn-text-xs);
   color: var(--pn-pencil-text);
+}
+
+.facts {
+  display: contents;
+}
+
+.facts > span {
+  white-space: nowrap;
+}
+
+.facts > span:not(:last-child)::after {
+  content: '·';
+  margin-left: var(--pn-space-2);
 }
 
 .where {

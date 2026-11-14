@@ -63,6 +63,20 @@ export interface ReportRef {
 export type ReportProgress = 'not_built' | 'building' | 'completed' | 'partial' | 'edited' | 'failed'
 export type SectionProgress = 'pending' | 'writing' | 'done' | 'edited' | 'failed'
 
+/** A finding of the lineup's judge on a report, checked against the review and the paper. */
+export interface JudgeNote {
+  /** The report section it is about, as the report titles it. */
+  section: string
+  /** The words of the review it is about; empty for an issue the review missed. */
+  excerpt: string
+  type: string
+  severity: 'major' | 'minor'
+  /** The prompt's span label the judge read (s:134), or empty. */
+  span: string
+  quote: string
+  explanation: string
+}
+
 /** One report the program offers, built or not, with its section progress. */
 export interface ReportState {
   templateId: string
@@ -75,6 +89,8 @@ export interface ReportState {
   createdAt: string | null
   error: string | null
   sections: { sectionId: string; title: string; status: SectionProgress }[]
+  /** The judge's grounded findings on this revision, when the lineup judges and the audit completed. */
+  judged?: JudgeNote[]
 }
 
 export interface DecisionBrief {
@@ -104,6 +120,8 @@ export interface Job {
   reports: ReportState[]
   /** Set on a k-panel job: the ensemble whose panels it compares. */
   ensembleId: string | null
+  /** The reviewer is through: the form exported, or signed with no form to export. */
+  reviewDone: boolean
 }
 
 type Json = Record<string, unknown>
@@ -190,6 +208,7 @@ export function toJob(raw: unknown): Job {
     reportError: strOrNull(o.report_error),
     reportTemplate: strOrNull(o.report_template),
     ensembleId: strOrNull(o.ensemble_id),
+    reviewDone: o.review_done === true,
     reports: list(o.reports).map(toReportState),
     decisions: list(o.decisions).map((raw) => {
       const d = obj(raw)
@@ -218,6 +237,27 @@ function toReportState(raw: unknown): ReportState {
       const x = obj(r)
       return { sectionId: str(x.section_id), title: str(x.title, str(x.section_id)), status: str(x.status, 'pending') as SectionProgress }
     }),
+    judged: toJudged(o.judge),
   }
+}
+
+// Only a finding the backend could ground (its excerpt is in the review and its
+// quote in its span) is worth the reviewer's time.
+function toJudged(raw: unknown): JudgeNote[] {
+  const j = obj(raw)
+  if (j.status !== 'completed') return []
+  return list(j.findings).flatMap((r) => {
+    const f = obj(r)
+    if (f.grounded !== true) return []
+    return [{
+      section: str(f.section),
+      excerpt: str(f.review_excerpt),
+      type: str(f.type, 'other'),
+      severity: f.severity === 'major' ? 'major' as const : 'minor' as const,
+      span: str(f.span),
+      quote: str(f.source_quote),
+      explanation: str(f.explanation),
+    }]
+  })
 }
 

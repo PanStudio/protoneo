@@ -25,7 +25,8 @@ export function jobStage(job: Job): Stage {
   if (job.runStatus === 'awaiting_human') return 'agenda'
   if (['created', 'queued'].includes(job.runStatus)) return 'queued'
   if (job.runStatus !== 'completed') return 'panel'
-  return job.status === 'reporting' || job.report?.status === 'building' ? 'drafting' : 'your_review'
+  if (job.status === 'reporting' || job.report?.status === 'building') return 'drafting'
+  return job.reviewDone ? 'exported' : 'your_review'
 }
 
 function fromJob(job: Job): PaperRow {
@@ -37,7 +38,9 @@ function fromJob(job: Job): PaperRow {
     submission_id: job.submissionId || job.sourceIds[0] || job.jobId,
     program_id: job.programId, packet_key: '', title: job.title, track: null,
     stage, needs_you: stage === 'agenda' || (stage === 'your_review' && !reads) || job.runStatus === 'paused',
-    next_action: reads ? { kind: 'open_review', label: 'Read the report', href: `${href}?tab=report` } : { kind: 'open_paper', label: 'Open paper', href },
+    next_action: reads ? { kind: 'open_review', label: 'Read the report', href: `${href}?tab=report` }
+      : stage === 'exported' ? { kind: 'open_review', label: 'Open your review', href: `${href}?tab=review` }
+      : { kind: 'open_paper', label: 'Open paper', href },
     job_id: job.jobId, decisions: job.decisions.map((d) => ({
       criterion_id: d.criterionId, title: d.title, value: d.value, label: d.label,
       spread: null, decided: true, scale_min: null, scale_max: null,
@@ -74,8 +77,19 @@ export function ownership(worksheet: Worksheet): { yours: number; total: number 
 
 export function withPaperDetails(item: PaperRow, details?: PaperDetails): PaperRow {
   if (!details) return item
-  if (details.worksheet?.status === 'exported') return { ...item, stage: 'exported', needs_you: false, runStatus: details.run.status }
+  const sheet = details.worksheet
+  // Without a venue form, signing writes the signed review: that is the export.
+  if (sheet?.status === 'exported' || (sheet?.approval?.current && !sheet.packetKey)) return { ...item, stage: 'exported', needs_you: false, runStatus: details.run.status }
   return { ...item, runStatus: details.run.status, needs_you: item.needs_you || details.run.status === 'paused' }
+}
+
+/** The panel's open cruxes, less the ones you have ruled on, counted as the review does. */
+export function cruxTally(details: PaperDetails): { open: number; ruled: number } {
+  const sheet = details.worksheet
+  if (!sheet) return { open: details.state.cruxes.length, ruled: 0 }
+  const ids = new Set([...sheet.cruxes, ...Object.keys(sheet.rulings)])
+  const ruled = [...ids].filter((id) => sheet.rulings[id]).length
+  return { open: ids.size - ruled, ruled }
 }
 
 export function paperAction(item: QueueItem, details?: PaperDetails): QueueItem['next_action'] {
@@ -85,10 +99,12 @@ export function paperAction(item: QueueItem, details?: PaperDetails): QueueItem[
     const remaining = details.worksheet.missing.length
     // Once the form is exported the workspace asks nothing more, so neither does the row.
     if (item.stage === 'exported') return { kind: 'open_review', label: 'Open your review', href: `${href}?tab=review` }
-    if (item.stage === 'your_review') return {
-      kind: remaining ? 'open_review' : 'download',
-      label: remaining ? `Confirm ${remaining} answer${remaining === 1 ? '' : 's'}` : 'Export the form',
-      href: `${href}?tab=review`,
+    if (item.stage === 'your_review') {
+      const review = `${href}?tab=review`
+      if (remaining) return { kind: 'open_review', label: `Confirm ${remaining} answer${remaining === 1 ? '' : 's'}`, href: review }
+      const approval = details.worksheet.approval
+      if (approval?.current) return { kind: 'download', label: 'Export the form', href: review }
+      return { kind: 'open_review', label: approval ? 'Sign again' : 'Sign the review', href: review }
     }
   }
   if (item.stage === 'your_review' && !item.next_action.href?.endsWith('?tab=report')) return { kind: 'open_review', label: 'Open your review', href: `${href}?tab=review` }

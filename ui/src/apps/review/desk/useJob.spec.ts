@@ -8,7 +8,7 @@ import { useJob, type JobReads } from './useJob'
 const job = (jobId: string, over: Partial<Job> = {}): Job =>
   ({ jobId, role: 'chair', runId: `run_${jobId}`, title: jobId, status: 'completed', runStatus: 'completed', reports: [], ...over }) as Job
 const gone = () => new ApiError({ type: 'about:blank', title: 'Not found', status: 404 })
-const sheet: Worksheet = { status: 'draft', packetKey: null, fields: [{ fieldId: 'f', required: true }] as Worksheet['fields'], missing: [], blocks: [] }
+const sheet: Worksheet = { status: 'draft', packetKey: null, fields: [{ fieldId: 'f', required: true }] as Worksheet['fields'], missing: [], blocks: [], rulings: {}, checked: [], approval: null, cruxes: [] }
 
 function open(jobs: Record<string, () => Promise<Job>>, worksheet: JobReads['worksheet'] = async () => sheet) {
   const id = ref(Object.keys(jobs)[0]!)
@@ -68,6 +68,24 @@ describe('useJob', () => {
     await vi.advanceTimersByTimeAsync(3000)
     expect(state.failure.value).toBeNull()
     expect(state.missing.value).toBe(false)
+    scope.stop()
+  })
+
+  it('re-reads on a report event only while the job still moves', async () => {
+    let calls = 0
+    let status: Job['status'] = 'completed'
+    const { state, scope } = open({ j: async () => (calls++, job('j', { status })) })
+    await settle()
+    expect(state.settled.value).toBe(true)
+    state.heard()
+    await settle()
+    expect(calls).toBe(1)
+
+    status = 'reporting'
+    await state.refresh()
+    state.heard()
+    await settle()
+    expect(calls).toBe(3)
     scope.stop()
   })
 })

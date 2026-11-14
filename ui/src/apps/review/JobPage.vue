@@ -45,7 +45,7 @@ const { api } = useKernelServices()
 const run = shallowRef<RunStore | null>(null)
 const starting = ref<string | null>(null)
 const exporting = ref(false)
-const { job, failure, missing, sheet, sheetRead, building, settled, refresh, showSheet } = useJob(
+const { job, failure, missing, sheet, sheetRead, building, settled, refresh, heard, showSheet } = useJob(
   () => props.jobId,
   {
     job: (id) => review.getJob(id),
@@ -140,7 +140,7 @@ async function build(templateId: string): Promise<void> {
 
 // A section or a whole report landed: refresh now instead of waiting for the poll.
 const reportEvents = computed(() => run.value?.feed.events.filter((e) => e.type === 'report_section_done' || e.type === 'report_completed').length ?? 0)
-watch(reportEvents, (n, before) => n > before && void refresh())
+watch(reportEvents, (n, before) => n > before && heard())
 
 if (tab.value === 'paper') {
   void import('./desk/ReviewDesk.vue')

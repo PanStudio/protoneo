@@ -168,7 +168,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
   gap: var(--pn-space-3);
   padding: var(--pn-row-y) var(--pn-space-2) var(--pn-row-y) 0;
   border-bottom: 1px solid var(--pn-border);
-  animation: pn-q-in var(--pn-dur-3) var(--pn-ease-out) both;
+  animation: pn-q-in var(--pn-dur-3) var(--pn-ease-out) backwards;
   animation-delay: calc(var(--i) * 40ms + 120ms);
 }
 

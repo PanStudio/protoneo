@@ -1,7 +1,8 @@
 """``app_review_worksheets``: one row per job, holding the human's part of its form.
 
-The ``fields`` column keeps the field states and, for a job without a packet, the offline
-file the reviewer gave once.
+The ``fields`` column keeps the field states, the reviewer's crux rulings, the
+verify-yourself items they checked, their approval and, for a job without a packet, the
+offline file the reviewer gave once.
 """
 
 from __future__ import annotations
@@ -11,7 +12,8 @@ from collections.abc import Sequence
 from typing import Any
 
 from apps.review.orchestrate import APP
-from apps.review.worksheet.model import FieldState, StoredWorksheet
+from apps.review.worksheet.model import Approval, FieldState, Ruling, StoredWorksheet
+from apps.review.worksheet.signoff import digest
 from protoneo.sdk import KernelContext, now_iso
 
 
@@ -42,7 +44,10 @@ class WorksheetStore:
     async def save(self, tx: Any, job_id: str, sheet: StoredWorksheet) -> None:
         fields = json.dumps(
             {"states": {k: v.model_dump(mode="json") for k, v in sheet.states.items()},
-             "form_text": sheet.form_text, "packet_key": sheet.packet_key},
+             "form_text": sheet.form_text, "packet_key": sheet.packet_key,
+             "rulings": {k: v.model_dump(mode="json") for k, v in sheet.rulings.items()},
+             "checked": sheet.checked,
+             "approval": sheet.approval.model_dump(mode="json") if sheet.approval else None},
             sort_keys=True,
         )  # fmt: skip
         await self._tables.execute(
@@ -51,6 +56,34 @@ class WorksheetStore:
             "(job_id, status, fields, exported_at, updated_at) VALUES (?,?,?,?,?)",
             (job_id, sheet.status, fields, sheet.exported_at, now_iso()),
         )
+
+    async def finished(self, job_ids: Sequence[str]) -> set[str]:
+        """The jobs whose reviewer is through: the venue's form exported or, with no form
+        to export, the review signed as it stands. One query for a whole list."""
+        if not job_ids:
+            return set()
+        marks = ", ".join("?" for _ in job_ids)
+        rows = await self._tables.fetchall(
+            "SELECT w.job_id, w.status, w.fields, p.packet_key AS packet "
+            "FROM app_review_worksheets w JOIN app_review_jobs j ON j.job_id = w.job_id "
+            "LEFT JOIN app_review_packets p ON p.submission_id = j.submission_id "
+            f"WHERE w.job_id IN ({marks})",
+            list(job_ids),
+        )
+        done: set[str] = set()
+        for row in rows:
+            if row["status"] == "exported":
+                done.add(row["job_id"])
+                continue
+            data: dict[str, Any] = json.loads(row["fields"])
+            approval = data.get("approval")
+            if not approval or row["packet"] or data.get("packet_key"):
+                continue
+            states = {k: FieldState.model_validate(v) for k, v in data["states"].items()}
+            rulings = {k: Ruling.model_validate(v) for k, v in data.get("rulings", {}).items()}
+            if approval.get("digest") == digest(states, rulings):
+                done.add(row["job_id"])
+        return done
 
     async def packet(self, submission_id: str) -> tuple[str, str] | None:
         """``(packet_key, form_text)`` of the submission's packet, when it has one."""
@@ -67,4 +100,7 @@ def _sheet(row: Any) -> StoredWorksheet:
         status=row["status"], exported_at=row["exported_at"],
         states={k: FieldState.model_validate(v) for k, v in data["states"].items()},
         form_text=data.get("form_text"), packet_key=data.get("packet_key"),
+        rulings={k: Ruling.model_validate(v) for k, v in data.get("rulings", {}).items()},
+        checked=dict(data.get("checked", {})),
+        approval=Approval.model_validate(data["approval"]) if data.get("approval") else None,
     )  # fmt: skip

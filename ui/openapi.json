@@ -1026,6 +1026,32 @@
         "title": "AppInfo",
         "type": "object"
       },
+      "ApprovalView": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Counts",
+            "type": "object"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "current"
+        ],
+        "title": "ApprovalView",
+        "type": "object"
+      },
       "AskRequest": {
         "additionalProperties": false,
         "description": "A question, optionally about the spans ``span_ids`` and the exact selection ``quote``.",
@@ -1524,6 +1550,19 @@
         "title": "CheckResult",
         "type": "object"
       },
+      "CheckUpdate": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "title": "CheckUpdate",
+        "type": "object"
+      },
       "Choice": {
         "description": "The option you chose for a decision run; ``option_id`` is null until you choose.",
         "properties": {
@@ -1659,6 +1698,17 @@
       },
       "CitationView": {
         "properties": {
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
           "quote": {
             "title": "Quote",
             "type": "string"
@@ -4019,6 +4069,11 @@
             },
             "title": "Reports",
             "type": "array"
+          },
+          "review_done": {
+            "default": false,
+            "title": "Review Done",
+            "type": "boolean"
           },
           "role": {
             "enum": [
@@ -8170,6 +8225,81 @@
         "title": "RoleTemplate",
         "type": "object"
       },
+      "Ruling": {
+        "description": "The reviewer's call on one crux the panel left open. It is the human's, like a value.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "higher",
+              "lower",
+              "holds",
+              "falls",
+              "neither"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "side",
+          "at"
+        ],
+        "title": "Ruling",
+        "type": "object"
+      },
+      "RulingUpdate": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Note",
+            "type": "string"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "higher",
+                  "lower",
+                  "holds",
+                  "falls",
+                  "neither"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "RulingUpdate",
+        "type": "object"
+      },
       "RunDetail": {
         "properties": {
           "app": {
@@ -9289,6 +9419,24 @@
       },
       "SheetStanding": {
         "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cruxes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cruxes",
+            "type": "array"
+          },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/SheetField"
@@ -9302,6 +9450,25 @@
             },
             "title": "Missing",
             "type": "array"
+          },
+          "packet_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packet Key"
+          },
+          "rulings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Ruling"
+            },
+            "default": {},
+            "title": "Rulings",
+            "type": "object"
           },
           "status": {
             "enum": [
@@ -10716,6 +10883,71 @@
         "title": "Verification",
         "type": "object"
       },
+      "VerifyItem": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "field_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Field Ids",
+            "type": "array"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "quote",
+              "numbers",
+              "external",
+              "artifact",
+              "proof"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "span_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Span Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "kind",
+          "title",
+          "detail"
+        ],
+        "title": "VerifyItem",
+        "type": "object"
+      },
       "VerifyRequest": {
         "properties": {
           "program_id": {
@@ -10878,12 +11110,38 @@
       },
       "WorksheetView": {
         "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "blocks": {
             "default": [],
             "items": {
               "$ref": "#/components/schemas/FormBlockView"
             },
             "title": "Blocks",
+            "type": "array"
+          },
+          "checked": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Checked",
+            "type": "array"
+          },
+          "cruxes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cruxes",
             "type": "array"
           },
           "fields": {
@@ -10910,6 +11168,14 @@
               }
             ],
             "title": "Packet Key"
+          },
+          "rulings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Ruling"
+            },
+            "default": {},
+            "title": "Rulings",
+            "type": "object"
           },
           "status": {
             "enum": [
@@ -11106,6 +11372,17 @@
             "title": "Confirmed",
             "type": "boolean"
           },
+          "criterion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Id"
+          },
           "field_id": {
             "title": "Field Id",
             "type": "string"
@@ -11204,6 +11481,21 @@
             "default": false,
             "title": "Revising",
             "type": "boolean"
+          },
+          "seats": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Seats",
+            "type": "object"
           },
           "suggestion": {
             "anyOf": [
@@ -12197,6 +12489,112 @@
         ]
       }
     },
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/approve": {
+      "post": {
+        "operationId": "approve_api_v1_apps_review_jobs__job_id__worksheet_approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorksheetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/checks/{item_id}": {
+      "put": {
+        "operationId": "check_api_v1_apps_review_jobs__job_id__worksheet_checks__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "pattern": "^(quote|numbers|external|artifact|proof):[A-Za-z0-9_:.\\-]{1,200}$",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorksheetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
     "/api/v1/apps/review/jobs/{job_id}/worksheet/document": {
       "get": {
         "description": "The reviewer's own answers, question by question. Panel drafts stay out.",
@@ -12460,6 +12858,116 @@
           }
         },
         "summary": "Set Form",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/rulings/{crux_id}": {
+      "put": {
+        "operationId": "rule_api_v1_apps_review_jobs__job_id__worksheet_rulings__crux_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "crux_id",
+            "required": true,
+            "schema": {
+              "pattern": "^(criterion|claim):[A-Za-z0-9_.\\-]{1,120}$",
+              "title": "Crux Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulingUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorksheetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rule",
+        "tags": [
+          "ProtoNeo Review",
+          "review"
+        ]
+      }
+    },
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/verify": {
+      "get": {
+        "operationId": "verify_api_v1_apps_review_jobs__job_id__worksheet_verify_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VerifyItem"
+                  },
+                  "title": "Response Verify Api V1 Apps Review Jobs  Job Id  Worksheet Verify Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify",
         "tags": [
           "ProtoNeo Review",
           "review"

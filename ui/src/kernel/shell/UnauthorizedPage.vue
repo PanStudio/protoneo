@@ -77,7 +77,7 @@ const retryPath = computed(() => {
   gap: var(--pn-space-2);
   --pn-mark-size: 32px;
   --pn-wordmark-size: 22px;
-  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) both;
+  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) backwards;
 }
 
 .sheet {
@@ -88,7 +88,7 @@ const retryPath = computed(() => {
   border-radius: var(--pn-radius-md);
   background: var(--pn-bg);
   box-shadow: var(--pn-shadow-sheet);
-  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) 60ms both;
+  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) 60ms backwards;
 }
 
 .steps {

@@ -1,0 +1,77 @@
+"""The verify-yourself list: only what the panel could not check, each tied to its place."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+from apps.review.programs import FormField
+from apps.review.worksheet.model import CitationView, FieldState, Ruling
+from apps.review.worksheet.signoff import counts, digest, verify_items
+
+
+def _span(span_id: str, text: str, *path: str) -> Any:
+    where = SimpleNamespace(section_path=list(path))
+    return SimpleNamespace(span_id=span_id, text=text, locator=where)
+
+
+def test_lists_what_the_panel_could_not_check() -> None:
+    cites = {
+        "strengths": [
+            CitationView(span_id="s:1", quote="we scale to 4096 nodes", verification="verified"),
+            CitationView(span_id="s:2", quote="latency falls 40%", verification="unverified",
+                         event_id="e7"),
+        ],
+        "weaknesses": [CitationView(span_id="s:2", quote="latency falls 40%",
+                                    verification="unverified", event_id="e7")],
+    }  # fmt: skip
+    events = {"e7": SimpleNamespace(text="Latency falls 40% at 64 nodes.",
+                                    ext={"unsupported_numbers": ["40%"]})}  # fmt: skip
+    spans = [
+        _span("s:3", "Our code is available at https://github.com/acme/kestrel."),
+        _span("s:4", "Theorem 2. The schedule is optimal."),
+        _span("s:5", "Theorem 2 holds under load."),
+        _span("s:9", "See https://github.com/other/tool.", "References"),
+    ]
+    answers = {"weaknesses": "The design is clear. Prior work already showed this result."}
+    items = verify_items(citations=cites, answers=answers, events=events, spans=spans)
+    by_kind = {i.kind: i for i in items}
+    assert [i.kind for i in items] == ["quote", "numbers", "external", "artifact", "proof"]
+    # A quote two answers rest on is one item naming both; a verified quote is not listed.
+    assert by_kind["quote"].field_ids == ["strengths", "weaknesses"]
+    assert by_kind["numbers"].detail.startswith("40%")
+    assert by_kind["external"].detail == "Prior work already showed this result."
+    # The paper's own artifact, not one its references point to; each theorem once.
+    assert by_kind["artifact"].detail == "https://github.com/acme/kestrel"
+    assert by_kind["proof"].title == "The proof of Theorem 2"
+
+
+def test_a_claim_about_other_work_is_one_list_item_not_the_next() -> None:
+    answers = {"strengths": "- It fills a gap prior work leaves open.\n- Building on it is easy."}
+    items = verify_items(citations={}, answers=answers, events={}, spans=[])
+    assert [i.detail for i in items] == ["It fills a gap prior work leaves open."]
+
+
+def test_an_empty_review_has_nothing_to_verify() -> None:
+    assert verify_items(citations={}, answers={}, events={}, spans=[]) == []
+
+
+def test_counts_say_how_each_answer_became_yours() -> None:
+    fields = [
+        *(FormField(field_id=x, question=x, kind="text", required=True, source="section", ref=x)
+          for x in "ab"),
+        FormField(field_id="c", question="C", kind="text", required=False, source="human"),
+        FormField(field_id="d", question="D", kind="choice", required=True, source="human",
+                  options=["1", "2"]),
+    ]  # fmt: skip
+    states = {
+        "a": FieldState(value="draft", origin="panel"),
+        "b": FieldState(value="mine", origin="you"),
+        "c": FieldState(value="own words", origin="you"),
+        "d": FieldState(value="2", origin="you"),
+    }
+    rulings = {"claim:e3": Ruling(side="falls", at="t")}
+    out = counts(fields, states, {"a": "draft", "b": "draft"}, rulings, [], {})
+    assert out == {"accepted": 1, "edited": 1, "written": 1, "rated": 1, "ruled": 1,
+                   "checked": 0, "unchecked": 0}  # fmt: skip
+    assert digest(states, rulings) != digest(states, {})

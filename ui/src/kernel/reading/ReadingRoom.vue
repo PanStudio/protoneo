@@ -13,7 +13,7 @@ import { useSurfaceLayout } from '../source/surfaceLayout'
 import { useSourceStore } from '../stores/source'
 import { useAidsStore } from './aids'
 import { AI_TEXT_LAYER, aiTextMarks, useAiTextStore } from './aitext'
-import { leaveField, useRoomKeys, type RoomAction } from './keys'
+import { leaveField, useRoomKeys } from './keys'
 import NotationList from './NotationList.vue'
 import { useNotesStore } from './notes'
 import NotesMargin from './NotesMargin.vue'
@@ -22,8 +22,9 @@ import { useReaderStore } from './reader'
 import { useReadingPlace } from './place'
 import RoomTabs, { type RoomTab } from './RoomTabs.vue'
 import RoomTools from './RoomTools.vue'
-import { noteMarks, NOTES_LAYER, notesLayerOn, readingPlace, roomGroups, saveNotesLayer, selectionRect, spanPlace, stepHeading, stepMarked, stepObject } from './room'
+import { noteMarks, NOTES_LAYER, notesLayerOn, roomGroups, saveNotesLayer, selectionRect, spanPlace } from './room'
 import { useSheet } from './sheet'
+import { useRoomSteps } from './steps'
 import { useGround } from './ground'
 import type { DefinitionAid } from './types'
 
@@ -42,8 +43,12 @@ const props = withDefaults(
     tabs?: readonly RoomTab[]
     /** Names the app's group of tabs: whose work they show. */
     tabsLabel?: string
+    /** The app's own views of the source, ahead of the room's in its group; filled like `tabs`. */
+    leadTabs?: readonly RoomTab[]
+    /** What j and k step through in an app's tab, by its id; false at either end. */
+    steps?: Readonly<Record<string, (direction: 1 | -1) => boolean>>
   }>(),
-  { focusSpanId: null, storageKey: undefined, runId: null, sendable: true, tabs: () => [], tabsLabel: 'Run' },
+  { focusSpanId: null, storageKey: undefined, runId: null, sendable: true, tabs: () => [], tabsLabel: 'Run', leadTabs: () => [], steps: () => ({}) },
 )
 const emit = defineEmits<{
   select: [selection: PassageSelection]
@@ -93,11 +98,11 @@ const menu = shallowRef<{ rect: DOMRect; quote: string | null; page: number | nu
 const notesOn = ref(notesLayerOn())
 // Off until asked for: the reader chooses when to see the page through this lens.
 const aiTextOn = ref(false)
-let lastObject = -1
 
 const { layout } = useSurfaceLayout(root)
 // A tablet folds the side pane to its row of views until the reader asks for one; a link to a passage or a view asks.
-const sheet = useSheet(layout, tab, () => tab.value !== 'passage' || !!props.focusSpanId)
+const sheet = useSheet(layout, tab, () => (tab.value !== 'passage' && !props.leadTabs.some((t) => t.id === tab.value)) || !!props.focusSpanId)
+const appTabs = computed(() => [...props.leadTabs, ...props.tabs])
 // The page keeps a comfortable size; the margin opens only when there is room beside it.
 const docWidth = computed(() => (layout.value === 'tabs' ? 0 : (surface.value?.docWidth ?? 0)))
 // Only a note whose passage has a box on a page can sit in the margin; the rest live in the Notes tab.
@@ -133,6 +138,7 @@ const groups = computed(() =>
     aiText: aiText.value.status !== 'unavailable',
     app: props.tabs,
     appLabel: props.tabsLabel,
+    lead: props.leadTabs,
   }),
 )
 const { unplaced, ground, dismiss, held } = useGround(() => store.value, () => surface.value)
@@ -233,30 +239,6 @@ function toggleLayer(id: string): void {
   saveNotesLayer(notesOn.value)
 }
 
-function step(action: RoomAction): boolean {
-  const dir = action.startsWith('next') ? 1 : -1
-  if (action.endsWith('section')) {
-    const heading = stepHeading(store.value.structure.outline, section.value, dir)
-    if (heading) surface.value?.goHeading(heading.span_id)
-    return !!heading
-  }
-  const objects = store.value.structure.objects
-  const at = stepObject(objects, position.value?.page ?? 1, lastObject, dir)
-  const entry = at === null ? undefined : objects[at]
-  if (entry) surface.value?.goObject(entry)
-  lastObject = entry ? at! : lastObject
-  return !!entry
-}
-
-/** j and k on the page: the next marked passage, in hand and painted, or the next section where nothing is marked. */
-function stepPassage(dir: 1 | -1): boolean {
-  const stops = [...marks.value, ...(margin.value ? noteMarks(notes.value.notes) : [])]
-  if (!stops.length) return step(dir > 0 ? 'next-section' : 'previous-section')
-  const next = stepMarked(stops, order.value, readingPlace(order.value, store.value.spans, passage.value?.spanIds[0], position.value?.page ?? null, dir), dir)
-  if (next) showSpan(next.spanId, next.quote ?? null)
-  return !!next
-}
-
 useRoomKeys(() => !!root.value?.getClientRects().length, (action) => {
   switch (action) {
     case 'search': surface.value?.showDocTab(); return void nextTick(() => tools.value?.focus())
@@ -268,8 +250,10 @@ useRoomKeys(() => !!root.value?.getClientRects().length, (action) => {
     case 'help': return void (help.value = true)
     case 'zoom-in': case 'zoom-out': case 'fit': return surface.value?.zoomKey(action) ?? false
     case 'next': case 'previous': {
+      const dir = action === 'next' ? 1 : -1
+      const own = props.steps[tab.value]
       const panel = tab.value === 'notes' ? notesPanel.value : tab.value === 'ask' ? askPanel.value : undefined
-      return panel ? panel.step(action === 'next' ? 1 : -1) : stepPassage(action === 'next' ? 1 : -1)
+      return own ? own(dir) : panel ? panel.step(dir) : stepPassage(dir)
     }
     case 'leave':
       if (menu.value) return void (menu.value = null)
@@ -281,6 +265,17 @@ useRoomKeys(() => !!root.value?.getClientRects().length, (action) => {
 
 const place = useReadingPlace(() => props.sourceId, () => !!props.focusSpanId, (page, offset) => void surface.value?.revealAt(page, offset))
 const position = place.position
+const { step, stepPassage } = useRoomSteps({
+  structure: () => store.value.structure,
+  spans: () => store.value.spans,
+  order: () => order.value,
+  surface: () => surface.value,
+  section,
+  position,
+  stops: () => [...marks.value, ...(margin.value ? noteMarks(notes.value.notes) : [])],
+  held: () => passage.value?.spanIds[0],
+  showSpan,
+})
 function onPosition(at: PdfPosition): void {
   const was = position.value
   if (menu.value && was && (was.page !== at.page || Math.abs(was.offset - at.offset) > 4)) menu.value = null
@@ -318,7 +313,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
       :margin="margin"
       :alone="alone"
       :peek="sheet.peek.value"
-      inspector-label="Notes and Ask"
+      :inspector-label="leadTabs[0] ? `${leadTabs[0].short ?? leadTabs[0].label}, notes, Ask` : 'Notes and Ask'"
       @select="onSelect"
       @mark-click="onMark"
       @object="(e) => { onSpanOf(e); emit('object', e) }"
@@ -355,7 +350,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
             :run-id="sendable ? runId : null" @span="(id, quote) => (quote ? void ground(id, quote) : surface?.reveal(id))" />
           <AiTextPanel v-if="tab === 'ai-text'" :store="aiText" :marked="aiTextOn" @span="showSpan" @note="noteOn(null)" @mark="aiTextOn = !aiTextOn" />
           <AskPanel v-show="tab === 'ask'" ref="askPanel" v-model:question="question" :store="reader" :passage="passage" :span-info="spanInfo" @span="showSpan" @event="emit('event', $event)" @note="noteOn" />
-          <div v-for="t in tabs" v-show="tab === t.id" :key="t.id" class="pane"><slot :name="t.id" :passage="passage" /></div>
+          <div v-for="t in appTabs" v-show="tab === t.id" :key="t.id" class="pane"><slot :name="t.id" :passage="passage" /></div>
         </div>
       </template>
     </SourceSurface>

@@ -80,6 +80,13 @@ export function useJob(jobId: () => string, reads: JobReads, hooks: JobHooks = {
     if (!settled.value && !missing.value) timer = setTimeout(() => void refresh(), building.value ? 8000 : 3000)
   }
 
+  /** A report event came in. Only a job still moving can learn from it: a settled
+   * job hears its run's history replayed when the page opens, and re-reading
+   * it then would only compete with the paper for the server. */
+  function heard(): void {
+    if (!settled.value) void refresh()
+  }
+
   function reset(): void {
     stop()
     job.value = null
@@ -109,6 +116,7 @@ export function useJob(jobId: () => string, reads: JobReads, hooks: JobHooks = {
     building,
     settled,
     refresh,
+    heard,
     showSheet: (next: Worksheet) => void (sheet.value = sheetState(next)),
   }
 }

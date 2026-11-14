@@ -3,7 +3,7 @@ import { toRunInfo, toSnapshot } from '../../../kernel/run/adapters'
 import { toJob } from '../api'
 import { toWorksheet } from '../worksheet/api'
 import { spreadText, type QueueItem } from './format'
-import { mergePapers, ownership, paperAction, paperGlance, paperStatus, scoreSummary, stageSummary, stoppedWords, withPaperDetails, type PaperDetails } from './papers'
+import { cruxTally, mergePapers, ownership, paperAction, paperGlance, paperStatus, scoreSummary, stageSummary, stoppedWords, withPaperDetails, type PaperDetails } from './papers'
 
 const job = (id: string, submission: string, created: string, status = 'completed') => toJob({
   job_id: id, submission_id: submission, program_id: 'p', run_id: `run_${id}`,
@@ -69,6 +69,9 @@ describe('Papers records', () => {
     const reviewer = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed' })])[0]!
     expect(paperStatus(reviewer)).toEqual({ status: 'awaiting_human', label: 'Your review' })
     expect(reviewer.needs_you).toBe(true)
+    // A review the reviewer is through with leaves what waits on you, before any details load.
+    const through = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed', review_done: true })])[0]!
+    expect(through).toMatchObject({ stage: 'exported', needs_you: false, next_action: { label: 'Open your review', href: '/review/jobs/r?tab=review' } })
   })
 
   it('says why a stopped paper stopped: the run, a cancel, or the report', () => {
@@ -89,7 +92,22 @@ describe('Papers records', () => {
     expect(exported).toMatchObject({ stage: 'exported', needs_you: false })
     expect(paperAction(exported, record)).toMatchObject({ label: 'Open your review', href: '/review/jobs/j?tab=review' })
     record.worksheet = toWorksheet({ missing: [] })
+    expect(paperAction(item, record).label).toBe('Sign the review')
+    record.worksheet = toWorksheet({ missing: [], packet_key: 'k', approval: { at: '2026-01-01T00:00:00Z', current: false, counts: {} } })
+    expect(paperAction(item, record).label).toBe('Sign again')
+    record.worksheet = toWorksheet({ missing: [], packet_key: 'k', approval: { at: '2026-01-01T00:00:00Z', current: true, counts: {} } })
+    expect(withPaperDetails(item, record).needs_you).toBe(item.needs_you)
     expect(paperAction(item, record).label).toBe('Export the form')
+    // Without a venue form the signature is the last step: the signed review is the file.
+    record.worksheet = toWorksheet({ missing: [], approval: { at: '2026-01-01T00:00:00Z', current: true, counts: {} } })
+    expect(withPaperDetails(item, record)).toMatchObject({ stage: 'exported', needs_you: false })
+  })
+
+  it('counts a crux you ruled on as yours, not as open', () => {
+    const record = details()
+    expect(cruxTally(record)).toEqual({ open: 0, ruled: 0 })
+    record.worksheet = toWorksheet({ cruxes: ['criterion:merit', 'claim:e1'], rulings: { 'criterion:merit': { side: 'higher', note: '', at: '' } } })
+    expect(cruxTally(record)).toEqual({ open: 1, ruled: 1 })
   })
 
   it('plots actual numeric panel stances, never a distribution inferred from a spread', () => {

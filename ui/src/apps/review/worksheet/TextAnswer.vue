@@ -7,9 +7,12 @@ import { computed, nextTick, ref, watch } from 'vue'
 import PCite from '../../../kernel/record/PCite.vue'
 import PButton from '../../../kernel/ui/PButton.vue'
 import PExchange, { type ExchangeState } from '../../../kernel/ui/PExchange.vue'
+import AnswerBasis from './AnswerBasis.vue'
 import type { Answer, FieldCitation, WorksheetField } from './api'
+import { answerMode, draftOf } from './judging'
 
-const props = defineProps<{ field: WorksheetField; activeSpan: string | null; inputId: string }>()
+// `open` lays the evidence out: the answer is the one in hand.
+const props = defineProps<{ field: WorksheetField; activeSpan: string | null; inputId: string; open?: boolean }>()
 const emit = defineEmits<{
   set: [fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }]
   revise: [fieldId: string, note: string]
@@ -24,15 +27,8 @@ const comparing = ref(false)
 const note = ref('')
 const box = ref<HTMLTextAreaElement | null>(null)
 
-const draft = computed(() => (typeof props.field.panelValue === 'string' && props.field.panelValue.trim() ? props.field.panelValue : null))
-// Where the answer stands: no draft to start from, the draft untouched, the
-// draft taken as is, your own edit, or the draft set aside with nothing yet.
-const mode = computed(() => {
-  const f = props.field
-  if (!draft.value) return 'own'
-  if (f.origin === 'panel') return f.confirmed ? 'accepted' : 'draft'
-  return typeof f.value === 'string' && f.value.trim() ? 'edited' : 'aside'
-})
+const draft = computed(() => draftOf(props.field))
+const mode = computed(() => answerMode(props.field))
 const state = computed<ExchangeState>(() => ({ draft: 'idle', accepted: 'accepted', edited: 'edited', aside: 'rejected', own: 'idle' } as const)[mode.value])
 const boxed = computed(() => mode.value === 'edited' || writing.value)
 const statuses = computed(() => (props.field.citations.length ? props.field.citations.map((c) => c.status) : null))
@@ -68,6 +64,14 @@ function sendBack(): void {
   sending.value = false
 }
 
+// The edit key: open the draft for editing, or go to the box you write in.
+async function take(): Promise<void> {
+  if ((mode.value === 'draft' || mode.value === 'accepted') && !writing.value) return edit()
+  await nextTick()
+  ;(box.value ?? document.getElementById(props.inputId))?.focus()
+}
+defineExpose({ edit: take })
+
 const set = (body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }) => emit('set', props.field.fieldId, body)
 const cite = (c: FieldCitation) => ({ spanId: c.spanId, eventId: null, quote: c.quote, status: c.status })
 </script>
@@ -95,8 +99,10 @@ const cite = (c: FieldCitation) => ({ spanId: c.spanId, eventId: null, quote: c.
       :state="state"
       :statuses="statuses"
       :lines="boxed ? 0 : mode === 'aside' ? 3 : 9"
+      :quotes-open="open"
       :class="['draft', { aside: mode === 'aside' }]"
     >
+      <template #aside><AnswerBasis :field="field" /></template>
       <textarea
         v-if="boxed"
         :id="inputId"

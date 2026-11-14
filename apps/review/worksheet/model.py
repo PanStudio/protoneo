@@ -19,12 +19,17 @@ from protoneo.sdk import ValidationFailed
 Answer = str | bool
 Origin = Literal["panel", "you"]
 Status = Literal["draft", "ready", "exported"]
+Side = Literal["higher", "lower", "holds", "falls", "neither"]
+"""A ruling on a crux: a split score sides with its higher or lower camp, a disputed claim
+holds or falls, and ``neither`` records that the reviewer read both and took neither."""
 
 
 class CitationView(BaseModel):
     span_id: str
     quote: str
     verification: str
+    event_id: str | None = None
+    """The panel's ledger event the section cited, when it cited one rather than a span."""
 
 
 class Suggestion(BaseModel):
@@ -67,6 +72,45 @@ class FieldView(BaseModel):
     suggestion: Suggestion | None
     revising: bool = False
     revise_error: str | None = None
+    criterion_id: str | None = None
+    """The rubric criterion a rating field asks for."""
+    seats: dict[str, Answer] = {}
+    """On a rating field, each seat's stance as one of the form's options."""
+
+
+class Ruling(BaseModel):
+    """The reviewer's call on one crux the panel left open. It is the human's, like a value."""
+
+    side: Side
+    note: str = ""
+    at: str
+
+
+class RulingUpdate(BaseModel):
+    side: Side | None = None
+    """None withdraws the ruling."""
+    note: str = Field(default="", max_length=4_000)
+    value: Answer | None = None
+    """For a split score: the rating the ruling sets on the field that asks for that
+    criterion, in the same write."""
+
+
+class CheckUpdate(BaseModel):
+    done: bool
+
+
+class Approval(BaseModel):
+    at: str
+    digest: str
+    """What was approved: the answers and rulings as they stood, hashed."""
+    counts: dict[str, int] = {}
+
+
+class ApprovalView(BaseModel):
+    at: str
+    current: bool
+    """False once an answer or ruling changed after the approval."""
+    counts: dict[str, int] = {}
 
 
 class FormBlockView(BaseModel):
@@ -82,6 +126,13 @@ class WorksheetView(BaseModel):
     missing: list[str]
     blocks: list[FormBlockView] = []
     """Set when an uploaded file has several blocks and none could be matched to this job."""
+    rulings: dict[str, Ruling] = {}
+    """By crux id: ``criterion:<criterion_id>`` or ``claim:<event_id>``."""
+    checked: list[str] = []
+    """The verify-yourself items the reviewer marked as checked."""
+    approval: ApprovalView | None = None
+    cruxes: list[str] = []
+    """What the panel left open, by crux id; a ruling settles one."""
 
 
 class Panel(BaseModel):
@@ -90,6 +141,8 @@ class Panel(BaseModel):
     value: Answer | None = None
     spread: float | None = None
     label: str | None = None
+    seats: dict[str, Answer] = {}
+    """Each seat's current stance as the form's option, by participant id."""
 
 
 def answered(field: FormField, state: FieldState) -> bool:
@@ -169,14 +222,16 @@ def panel_position(
     do not place an ordered median. The spread is in scale units."""
     if field.kind != "choice" or field.source != "criterion":
         return Panel()
-    picks = sorted(i for i in (_option_index(field, v) for v in stances.values()) if i is not None)
+    at = {pid: i for pid, v in stances.items() if (i := _option_index(field, v)) is not None}
+    seats: dict[str, Answer] = {pid: field.options[i] for pid, i in sorted(at.items())}
+    picks = sorted(at.values())
     if ordered and picks:
         median = picks[(len(picks) - 1) // 2]
         option = field.options[median]
-        return Panel(value=option, spread=_spread(field, picks), label=_short(option))
+        return Panel(value=option, spread=_spread(field, picks), label=_short(option), seats=seats)
     if decided is None:
-        return Panel()
-    return Panel(value=decided, label=_short(str(decided)))
+        return Panel(seats=seats)
+    return Panel(value=decided, label=_short(str(decided)), seats=seats)
 
 
 def _option_index(field: FormField, value: Any) -> int | None:
@@ -211,3 +266,7 @@ class StoredWorksheet(BaseModel):
     form_text: str | None = None
     packet_key: str | None = None
     exported_at: str | None = None
+    rulings: dict[str, Ruling] = Field(default_factory=dict)
+    checked: dict[str, str] = Field(default_factory=dict)
+    """Verify-yourself item ids the reviewer checked, with when."""
+    approval: Approval | None = None

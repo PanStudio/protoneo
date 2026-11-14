@@ -93,7 +93,7 @@ watch(open, async (isOpen) => {
   inset: 0;
   z-index: 80;
   background: var(--pn-veil);
-  animation: pn-dialog-veil var(--pn-dur-2) var(--pn-ease) both;
+  animation: pn-dialog-veil var(--pn-dur-2) var(--pn-ease) backwards;
 }
 
 .pn-dialog-wrap {
@@ -119,7 +119,7 @@ watch(open, async (isOpen) => {
   border: 0;
   border-radius: 10px;
   box-shadow: var(--pn-elevation-raised);
-  animation: pn-dialog-in var(--pn-dur-2) var(--pn-ease-out) both;
+  animation: pn-dialog-in var(--pn-dur-2) var(--pn-ease-out) backwards;
 }
 
 /* A sheet laid on the desk: it settles a few pixels, it does not zoom. */

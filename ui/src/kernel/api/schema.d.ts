@@ -344,6 +344,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve */
+        post: operations["approve_api_v1_apps_review_jobs__job_id__worksheet_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/checks/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Check */
+        put: operations["check_api_v1_apps_review_jobs__job_id__worksheet_checks__item_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/review/jobs/{job_id}/worksheet/document": {
         parameters: {
             query?: never;
@@ -426,6 +460,40 @@ export interface paths {
         put?: never;
         /** Set Form */
         post: operations["set_form_api_v1_apps_review_jobs__job_id__worksheet_form_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/rulings/{crux_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rule */
+        put: operations["rule_api_v1_apps_review_jobs__job_id__worksheet_rulings__crux_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review/jobs/{job_id}/worksheet/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verify */
+        get: operations["verify_api_v1_apps_review_jobs__job_id__worksheet_verify_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2525,6 +2593,20 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** ApprovalView */
+        ApprovalView: {
+            /** At */
+            at: string;
+            /**
+             * Counts
+             * @default {}
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /** Current */
+            current: boolean;
+        };
         /**
          * AskRequest
          * @description A question, optionally about the spans ``span_ids`` and the exact selection ``quote``.
@@ -2697,6 +2779,11 @@ export interface components {
              */
             status: "pass" | "warn" | "fail" | "not_applicable";
         };
+        /** CheckUpdate */
+        CheckUpdate: {
+            /** Done */
+            done: boolean;
+        };
         /**
          * Choice
          * @description The option you chose for a decision run; ``option_id`` is null until you choose.
@@ -2752,6 +2839,8 @@ export interface components {
         };
         /** CitationView */
         CitationView: {
+            /** Event Id */
+            event_id?: string | null;
             /** Quote */
             quote: string;
             /** Span Id */
@@ -3686,6 +3775,11 @@ export interface components {
              * @default []
              */
             reports: components["schemas"]["ReportState"][];
+            /**
+             * Review Done
+             * @default false
+             */
+            review_done: boolean;
             /**
              * Role
              * @enum {string}
@@ -5307,6 +5401,36 @@ export interface components {
              */
             tools: string[];
         };
+        /**
+         * Ruling
+         * @description The reviewer's call on one crux the panel left open. It is the human's, like a value.
+         */
+        Ruling: {
+            /** At */
+            at: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "higher" | "lower" | "holds" | "falls" | "neither";
+        };
+        /** RulingUpdate */
+        RulingUpdate: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Side */
+            side?: ("higher" | "lower" | "holds" | "falls" | "neither") | null;
+            /** Value */
+            value?: string | boolean | null;
+        };
         /** RunDetail */
         RunDetail: {
             /** App */
@@ -5718,10 +5842,25 @@ export interface components {
         };
         /** SheetStanding */
         SheetStanding: {
+            approval?: components["schemas"]["ApprovalView"] | null;
+            /**
+             * Cruxes
+             * @default []
+             */
+            cruxes: string[];
             /** Fields */
             fields: components["schemas"]["SheetField"][];
             /** Missing */
             missing: string[];
+            /** Packet Key */
+            packet_key?: string | null;
+            /**
+             * Rulings
+             * @default {}
+             */
+            rulings: {
+                [key: string]: components["schemas"]["Ruling"];
+            };
             /**
              * Status
              * @enum {string}
@@ -6296,6 +6435,29 @@ export interface components {
             /** Verification Id */
             verification_id: string;
         };
+        /** VerifyItem */
+        VerifyItem: {
+            /** Detail */
+            detail: string;
+            /** Event Id */
+            event_id?: string | null;
+            /**
+             * Field Ids
+             * @default []
+             */
+            field_ids: string[];
+            /** Item Id */
+            item_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "quote" | "numbers" | "external" | "artifact" | "proof";
+            /** Span Id */
+            span_id?: string | null;
+            /** Title */
+            title: string;
+        };
         /** VerifyRequest */
         VerifyRequest: {
             /**
@@ -6357,17 +6519,35 @@ export interface components {
         };
         /** WorksheetView */
         WorksheetView: {
+            approval?: components["schemas"]["ApprovalView"] | null;
             /**
              * Blocks
              * @default []
              */
             blocks: components["schemas"]["FormBlockView"][];
+            /**
+             * Checked
+             * @default []
+             */
+            checked: string[];
+            /**
+             * Cruxes
+             * @default []
+             */
+            cruxes: string[];
             /** Fields */
             fields: components["schemas"]["apps__review__worksheet__model__FieldView"][];
             /** Missing */
             missing: string[];
             /** Packet Key */
             packet_key: string | null;
+            /**
+             * Rulings
+             * @default {}
+             */
+            rulings: {
+                [key: string]: components["schemas"]["Ruling"];
+            };
             /**
              * Status
              * @enum {string}
@@ -6429,6 +6609,8 @@ export interface components {
             citations: components["schemas"]["CitationView"][];
             /** Confirmed */
             confirmed: boolean;
+            /** Criterion Id */
+            criterion_id?: string | null;
             /** Field Id */
             field_id: string;
             /** Instructions */
@@ -6459,6 +6641,13 @@ export interface components {
              * @default false
              */
             revising: boolean;
+            /**
+             * Seats
+             * @default {}
+             */
+            seats: {
+                [key: string]: string | boolean;
+            };
             suggestion: components["schemas"]["Suggestion"] | null;
             /** Value */
             value: string | boolean | null;
@@ -7117,6 +7306,73 @@ export interface operations {
             };
         };
     };
+    approve_api_v1_apps_review_jobs__job_id__worksheet_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksheetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_v1_apps_review_jobs__job_id__worksheet_checks__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksheetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     document_api_v1_apps_review_jobs__job_id__worksheet_document_get: {
         parameters: {
             query?: {
@@ -7273,6 +7529,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorksheetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rule_api_v1_apps_review_jobs__job_id__worksheet_rulings__crux_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                crux_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksheetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_api_v1_apps_review_jobs__job_id__worksheet_verify_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyItem"][];
                 };
             };
             /** @description Validation Error */
