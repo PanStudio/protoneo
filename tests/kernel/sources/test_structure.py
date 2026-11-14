@@ -132,6 +132,42 @@ def test_a_table_label_printed_as_a_heading_leaves_the_outline() -> None:
     assert [h.title for h in structure.outline] == ["Title of the work", "References"]
 
 
+def test_figure_words_table_titles_and_sentence_ends_leave_the_outline() -> None:
+    spans = _spans(
+        ("heading", "# I. INTRODUCTION", 1, ["I. INTRODUCTION"]),
+        ("heading", "# (a) On-node mode (e.g., a CLI)", 2, ["x"]),
+        ("figure", "[Figure description] Two diagrams.", 2, []),
+        ("caption", "Fig. 1. Operation modes. (a) on the node.", 2, []),
+        ("heading", "# environment.", 2, ["x"]),
+        ("heading", "## 3.2 Attention", 3, ["x"]),
+        ("heading", "# Scaled Dot-Product Attention", 4, ["x"]),
+        ("figure", "[Figure description] A flowchart.", 4, []),
+        ("figure", "[Figure description] A schematic.", 4, []),
+        ("caption", "Figure 2: (left) Scaled Dot-Product Attention. (right) Multi-Head.", 4, []),
+        ("heading", "### 3.2.1 Scaled Dot-Product Attention", 4, ["x"]),
+        ("caption", "TABLE V", 7, []),
+        ("heading", "# CREDENTIAL SCOPE AND REACHABLE SURFACE.", 7, ["x"]),
+        ("table", "| scope | yes |", 7, []),
+        ("heading", "# Credential scope and confinement", 7, ["x"]),
+        ("heading", "# Attention Visualizations Input-Input Layer5", 13, ["x"]),
+        ("figure", "[Figure description] Word alignments.", 13, []),
+        ("caption", "Figure 3: An example of the attention mechanism.", 13, []),
+        ("heading", "# compute node", 14, ["x"]),
+        ("figure", "[Figure description] An architecture.", 14, []),
+        ("heading", "# Algorithm 1 GREEDYSEARCH( s, x q , k, L )", 14, ["x"]),
+        ("heading", "# System Prompt:", 15, ["x"]),
+        ("paragraph", "You are an expert.", 15, []),
+    )  # fmt: skip
+    structure = build_structure("src", spans)
+    assert [h.title for h in structure.outline] == [
+        "I. INTRODUCTION", "3.2 Attention", "3.2.1 Scaled Dot-Product Attention",
+        "Credential scope and confinement", "Attention Visualizations Input-Input Layer5",
+    ]  # fmt: skip
+    table = _by_label(structure)["Table V"]
+    assert table.caption == "TABLE V. CREDENTIAL SCOPE AND REACHABLE SURFACE."
+    assert table.span_id == "src:00013"
+
+
 def test_references_number_resolve_and_flag() -> None:
     structure = build_structure("src", SPANS)
     refs = {r.number: r for r in structure.references}

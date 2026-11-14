@@ -91,6 +91,11 @@ def _title_after(index: int, spans: Sequence[Span]) -> Span | None:
     after = spans[index + 1]
     if after.locator.page != spans[index].locator.page:
         return None
+    if after.kind == "heading":
+        # IEEE sets a table's title in capitals on its own line, which parsers take for
+        # a heading; a numbered heading is the next section's.
+        title = heading_title(after.text)
+        return after if _is_shouting(title) and not _numbered(title) else None
     is_title = after.kind == "caption" or (after.kind == "paragraph" and _is_shouting(after.text))
     return after if is_title else None
 
@@ -110,7 +115,7 @@ def _caption_at(index: int, spans: Sequence[Span]) -> _Caption | None:
         if span.kind != "caption" and not (label_only or match.group(2)):
             continue
         title = _title_after(index, spans) if label_only else None
-        full = f"{text}. {title.text.strip()}" if title else text
+        full = f"{text}. {_span_text(title)}" if title else text
         return _Caption(kind, match.group(1), span, full, title)
     return None
 
@@ -307,7 +312,10 @@ def _objects(body: Sequence[Span], crops: Collection[str]) -> tuple[list[ObjectE
             found.append(builder.entry("equation", span, None, _equation_number(span.text)))
     found.sort(key=lambda item: item[0])
     return [entry for _, entry in found], {
-        c.span.span_id for c in captions if c.span.kind == "heading"
+        s.span_id
+        for c in captions
+        for s in (c.span, c.title_span)
+        if s is not None and s.kind == "heading"
     }
 
 
@@ -316,6 +324,57 @@ _LETTER_HEAD = re.compile(r"^[A-Z]\.\s")
 _PAREN_HEAD = re.compile(r"^\d+\)\s")
 _DOTTED_HEAD = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+\S")
 _ROMAN_VALUE = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
+_SUBFIGURE = re.compile(r"^\([a-z]\)\s")
+# A sentence's broken-off end ("environment."), a run-in label ("Output:") or a float
+# that is not a figure or a table ("Algorithm 1 ...") is not a section.
+_NOT_A_SECTION = re.compile(r"^[a-z].*[.,;]$|:$|^(?:Algorithm|Listing)\s+\d+\b")
+_LABEL_REACH = 4
+
+
+def _numbered(title: str) -> bool:
+    return any(p.match(title) for p in (_ROMAN_HEAD, _LETTER_HEAD, _PAREN_HEAD, _DOTTED_HEAD))
+
+
+def _fold(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def _labels_figure(index: int, spans: Sequence[Span], numbered: bool) -> bool:
+    """Whether the heading at ``index`` is words drawn in the figure beside it.
+
+    A sub-figure's ``(a) ...`` next to a figure is one, and so is a lower-case label
+    sitting on a figure (a box in a diagram). So, in a numbered document, is an
+    unnumbered heading of two words or more sitting on a figure whose caption below
+    repeats it (a panel title the parse lifted out of the drawing).
+    """
+    page = spans[index].locator.page
+    title = heading_title(spans[index].text)
+    before = spans[index - 1] if index > 0 else None
+    after = [s for s in spans[index + 1 : index + 1 + _LABEL_REACH] if s.locator.page == page]
+    on_figure = bool(after) and after[0].kind == "figure"
+    if _SUBFIGURE.match(title):
+        beside = before is not None and before.kind == "figure" and before.locator.page == page
+        return on_figure or beside
+    if on_figure and title[:1].islower():
+        return True
+    if not (on_figure and numbered) or _numbered(title) or len(title.split()) < 2:
+        return False
+    caption = next((s for s in after if s.kind == "caption"), None)
+    return caption is not None and _fold(title) in _fold(caption.text)
+
+
+def _not_headings(spans: Sequence[Span]) -> set[str]:
+    """Heading spans that are a figure's own words, a label, or a sentence's end."""
+    numbered = any(_numbered(heading_title(s.text)) for s in spans if s.kind == "heading")
+    return {
+        span.span_id
+        for index, span in enumerate(spans)
+        if span.kind == "heading"
+        and (
+            _NOT_A_SECTION.search(heading_title(span.text))
+            or _labels_figure(index, spans, numbered)
+        )
+    }
 
 
 def _roman(numeral: str) -> int:
@@ -368,7 +427,8 @@ def build_structure(
     ordered = sorted(spans, key=lambda s: s.seq)
     body = [s for s in ordered if not in_references(s)]
     objects, caption_headings = _objects(body, crops)
-    headings = [s for s in ordered if s.kind == "heading" and s.span_id not in caption_headings]
+    dropped = caption_headings | _not_headings(ordered)
+    headings = [s for s in ordered if s.kind == "heading" and s.span_id not in dropped]
     outline = [
         HeadingEntry(span_id=s.span_id, title=heading_title(s.text), depth=d, page=s.locator.page)
         for s, d in zip(headings, _depths(headings), strict=True)
