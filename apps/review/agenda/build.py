@@ -8,7 +8,8 @@ model, so the agenda is instant and identical on every read.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import re
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -40,6 +41,9 @@ class AgendaItem(BaseModel):
     quote: str = ""
     selected: bool = False
     """Picked by default: the items most likely to change the decision."""
+    qualifier: str = ""
+    """The clause one of the item's quotes stops before, such as "but neither fully
+    supports...": the authors' own limit on the words the case quotes."""
 
 
 def _contested(
@@ -63,8 +67,9 @@ def _contested(
 
 
 def _claims(
-    ledger: LedgerState, panel: Sequence[str], tag: str, kind: AgendaKind
-) -> list[AgendaItem]:
+    ledger: LedgerState, panel: Sequence[str], tag: str, kind: AgendaKind,
+    spans: Mapping[str, str],
+) -> list[AgendaItem]:  # fmt: skip
     out = []
     for ev in ledger.events:
         if ev.kind != "claim" or tag not in ev.tags or not ledger.is_valid(ev.event_id):
@@ -76,12 +81,60 @@ def _claims(
             title = f"Critical weakness: {_clip(ev.text, 90)}"
             ask = [ev.speaker]
         cite = ev.citations[0] if ev.citations else None
+        qualifier = _qualifier(ev, spans)
+        detail = ev.text
+        if qualifier:
+            detail += f'\n\nIts quote stops before the authors\' qualifier: "{qualifier}"'
         out.append(AgendaItem(
-            item_id=f"{kind}:{ev.event_id}", kind=kind, title=title, detail=ev.text,
+            item_id=f"{kind}:{ev.event_id}", kind=kind, title=title, detail=detail,
             event_ids=[ev.event_id], speakers=[ev.speaker], ask=ask,
             span_id=cite.span_id if cite else None, quote=cite.quote if cite else "",
+            qualifier=qualifier,
         ))  # fmt: skip
     return out
+
+
+_QUALIFIERS = frozenset({
+    "but", "however", "yet", "although", "though", "except", "unless", "whereas",
+    "nevertheless", "nonetheless",
+})  # fmt: skip
+_WORD = re.compile(r"\w+")
+_TAIL = 4
+_CLAUSE_WORDS = 30
+
+
+def _qualifier(ev: LedgerEvent, spans: Mapping[str, str]) -> str:
+    for cite in ev.citations:
+        cut = cut_qualifier(cite.quote, spans.get(cite.span_id or "", ""))
+        if cut:
+            return cut
+    return ""
+
+
+def cut_qualifier(quote: str, text: str) -> str:
+    """The authors' next clause when it opens with a qualifier such as "but" or "however"
+    right where ``quote`` stops in ``text``; empty when it does not.
+
+    A quote cut there keeps the authors' concession and drops their point, as in quoting
+    "Fold provides some support for dynamic task graphs" without "but neither fully
+    supports...", or prior work's strengths without the next sentence's "However, compared
+    to Auk...". The quote's last words locate it in the span.
+    """
+    tail = [w.lower() for w in _WORD.findall(quote)][-_TAIL:]
+    words = list(_WORD.finditer(text))
+    lowered = [m.group().lower() for m in words]
+    n = len(tail)
+    for i in range(len(lowered) - n + 1 if n else 0):
+        if lowered[i : i + n] != tail:
+            continue
+        at = i + n - 1 if tail[-1] in _QUALIFIERS else i + n
+        if at < len(words) and lowered[at] in _QUALIFIERS:
+            clause = text[words[at].start() :]
+            end = re.search(r"[.;](\s|$)", clause)
+            clause = " ".join(clause[: end.start() if end else None].split())
+            parts = clause.split()
+            return clause if len(parts) <= _CLAUSE_WORDS else " ".join(parts[:_CLAUSE_WORDS]) + "…"
+    return ""
 
 
 def _unverified(ledger: LedgerState) -> list[AgendaItem]:
@@ -131,8 +184,10 @@ def _failed_quotes(ev: LedgerEvent) -> str:
     return f"{failed} of this claim's {total} quotes do not match the paper"
 
 
-def _critical(ledger: LedgerState, panel: Sequence[str]) -> list[AgendaItem]:
-    found = _claims(ledger, panel, "weakness", "weakness")
+def _critical(
+    ledger: LedgerState, panel: Sequence[str], spans: Mapping[str, str]
+) -> list[AgendaItem]:
+    found = _claims(ledger, panel, "weakness", "weakness", spans)
     by_event = {i.event_ids[0]: i for i in found}
     keep = []
     for event_id, item in by_event.items():
@@ -149,14 +204,16 @@ def _clip(text: str, n: int) -> str:
 
 def build_agenda(
     ledger: LedgerState, criteria: Sequence[Criterion], panel: Sequence[str],
-    *, crux_threshold: float = 0.25,
+    *, crux_threshold: float = 0.25, spans: Mapping[str, str] | None = None,
 ) -> list[AgendaItem]:  # fmt: skip
     """The chair's agenda, most decision-relevant first. The case for rejection from the
-    seat that scored lowest is picked by default, since the panel most needs to answer it."""
-    rejections = _claims(ledger, panel, REJECT_CASE, "reject_case")
+    seat that scored lowest is picked by default, since the panel most needs to answer it.
+    ``spans`` maps span IDs to their text, so a quote cut before its qualifier shows."""
+    spans = spans or {}
+    rejections = _claims(ledger, panel, REJECT_CASE, "reject_case", spans)
     items = [
         *_contested(ledger, criteria, crux_threshold), *rejections,
-        *_critical(ledger, panel), *_unverified(ledger),
+        *_critical(ledger, panel, spans), *_unverified(ledger),
     ]  # fmt: skip
     items.sort(key=lambda i: _ORDER[i.kind])
     kept = items[:MAX_ITEMS]
@@ -174,10 +231,14 @@ def _lowest_case(
     Each seat scores only its own criteria (D-38), so seats compare by the mean of their
     current stances, each placed in [0, 1] by its criterion's scale. Ties go to the lower
     participant ID; a case from a seat with no ordered score is the fallback. A case whose
-    quote or numbers failed the check is passed over while a checked case exists, so the
-    debate the human gets by default argues something the paper says.
+    quote or numbers failed the check, or whose quote stops before the authors' qualifier, is
+    passed over while a checked case exists, so the debate the human gets by default argues
+    something the paper says.
     """
-    checked = [r for r in rejections if ledger.event(r.event_ids[0]).verification == "verified"]
+    checked = [
+        r for r in rejections
+        if ledger.event(r.event_ids[0]).verification == "verified" and not r.qualifier
+    ]  # fmt: skip
     rejections = checked or list(rejections)
     if not rejections:
         return None

@@ -10,8 +10,9 @@ from typing import Any, Literal
 import httpx
 import pytest
 
-from apps.review.agenda import build_agenda
-from apps.review.api.agenda import _scope_note
+from apps.review.agenda import AgendaItem, build_agenda
+from apps.review.agenda.build import cut_qualifier
+from apps.review.api.agenda import _question, _scope_note
 from apps.review.jobs import LaunchRequest, launch
 from apps.review.manifest import ReviewApp
 from protoneo.api.factory import create_app
@@ -140,6 +141,64 @@ def test_the_default_pick_skips_a_case_whose_numbers_failed_the_check() -> None:
         for e in events(lowest_checked=False)
     ]
     assert picked(every_case_failed) == ["p1"]
+
+
+RELATED = (
+    "TensorFlow Fold [33] provides some support for dynamic task graphs, as well as MXNet "
+    "through its internal C++ APIs, but neither fully supports the ability to modify the DAG "
+    "during execution. Orleans [14] and Akka [1] are two actor frameworks well suited to "
+    "developing highly available systems. However, compared to Auk, they provide less "
+    "support for recovery from data loss."
+)
+
+
+def test_a_quote_cut_before_the_authors_qualifier_returns_the_clause_it_drops() -> None:
+    fold = "TensorFlow Fold [33] provides some support for dynamic task graphs"
+    assert cut_qualifier(fold + ", as well as MXNet through its internal C++ APIs", RELATED) == (
+        "but neither fully supports the ability to modify the DAG during execution"
+    )
+    assert cut_qualifier(fold + ", as well as MXNet through its internal C++ APIs, but", RELATED)
+    actors = "two actor frameworks well suited to developing highly available systems."
+    assert cut_qualifier(actors, RELATED).startswith("However, compared to Auk")
+    assert cut_qualifier(fold, RELATED) == ""
+    assert cut_qualifier("neither fully supports the ability to modify the DAG", RELATED) == ""
+    assert cut_qualifier("", RELATED) == cut_qualifier(fold, "") == ""
+
+
+def test_the_default_pick_passes_over_a_case_whose_quote_drops_the_qualifier() -> None:
+    scale = Scale(kind="numeric", min=1, max=5, step=1)
+    criteria = [Criterion(criterion_id="c", title="Merit", description="", scale=scale)]
+    quotes = {
+        "p1": "provides some support for dynamic task graphs, as well as MXNet through its "
+        "internal C++ APIs",
+        "p2": "but neither fully supports the ability to modify the DAG during execution",
+    }
+    events = []
+    for n, (seat, score) in enumerate([("p1", 1), ("p2", 3)]):
+        c, s = 2 * n + 1, 2 * n + 2
+        events += [
+            LedgerEvent(
+                run_id="r", seq=c, event_id=f"e{c}", local_id=f"l{c}", kind="claim",
+                speaker=seat, text="Prior work already does this.", tags=["reject_case"],
+                citations=[Citation(span_id="s:9", quote=quotes[seat], status="verified")],
+                created_at=datetime(2026, 1, 1, tzinfo=UTC), verification="verified",
+            ),
+            LedgerEvent(
+                run_id="r", seq=s, event_id=f"e{s}", local_id=f"l{s}", kind="stance",
+                speaker=seat, text="", criterion_id="c", value=score,
+                created_at=datetime(2026, 1, 1, tzinfo=UTC), verification="not_applicable",
+            ),
+        ]  # fmt: skip
+
+    def cases(spans: dict[str, str] | None) -> list[AgendaItem]:
+        built = build_agenda(reduce(events), criteria, ["p1", "p2"], spans=spans)
+        return [i for i in built if i.kind == "reject_case"]
+
+    assert [i.speakers[0] for i in cases(None) if i.selected] == ["p1"]
+    cut, whole = cases({"s:9": RELATED})
+    assert (cut.selected, whole.selected, whole.qualifier) == (False, True, "")
+    assert cut.qualifier.startswith("but neither fully supports") and cut.qualifier in cut.detail
+    assert cut.qualifier in _question(cut, None).text
 
 
 def test_an_untrusted_claim_names_what_failed_a_quote_or_a_number() -> None:

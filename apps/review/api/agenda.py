@@ -69,7 +69,8 @@ async def _agenda(ctx: KernelContext, job_id: str) -> tuple[Any, AgendaView]:
     job = await JobStore(ctx).get(job_id)
     state = await ctx.runs.state(job.run_id)
     gate = await _open_gate(ctx, job.run_id)
-    items = build_agenda(state.ledger, state.spec.criteria, _panel(state.spec))
+    spans = {s.span_id: s.text for sid in state.spec.sources for s in await ctx.sources.spans(sid)}
+    items = build_agenda(state.ledger, state.spec.criteria, _panel(state.spec), spans=spans)
     view = AgendaView(
         gate_open=gate is not None, gate_turn_id=gate.turn_id if gate else None, items=items
     )
@@ -84,6 +85,11 @@ def _question(item: AgendaItem, note: str | None) -> _ChairItem:
         "unverified": "This quote does not match the paper. Correct it or retract the claim.",
     }[item.kind]
     text = f"{item.title}\n\n{note}" if note else f"{item.title}\n\n{base}"
+    if item.qualifier:
+        text += (
+            f'\n\nIts quote stops before the authors\' qualifier: "{item.qualifier}". '
+            "Weigh the case against the whole sentence."
+        )
     citations = (
         [Citation(span_id=item.span_id, quote=item.quote)] if item.span_id and item.quote else []
     )
