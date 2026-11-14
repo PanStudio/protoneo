@@ -185,7 +185,7 @@ const lede = computed(() => {
           </div>
         </ProgramSection>
 
-        <ProgramSection v-if="imported && isDraft" id="evidence" title="Evidence from the form" :count="`${quoted} criteria quoted`" lede="The model's reading of the form for each criterion, with the quotes it stands on. Open a quote to see it in the form.">
+        <ProgramSection v-if="imported && isDraft" id="evidence" title="Evidence from the form" :count="`${quoted} ${imported.criteria.length === 1 ? 'criterion' : 'criteria'} quoted`" lede="The model's reading of the form for each criterion, with the quotes it stands on. Open a quote to see it in the form.">
           <ImportEvidence :program="imported" />
         </ProgramSection>
 
@@ -199,7 +199,7 @@ const lede = computed(() => {
           </dl>
         </ProgramSection>
 
-        <ProgramSection v-if="imported && !isDraft" id="evidence" title="Evidence from the form" :count="`${quoted} criteria quoted`" lede="The readings you confirmed, folded to a line each. Open one to see its quotes.">
+        <ProgramSection v-if="imported && !isDraft" id="evidence" title="Evidence from the form" :count="`${quoted} ${imported.criteria.length === 1 ? 'criterion' : 'criteria'} quoted`" lede="The readings you confirmed, folded to a line each. Open one to see its quotes.">
           <ImportEvidence :program="imported" folded />
         </ProgramSection>
 

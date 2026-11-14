@@ -119,7 +119,7 @@ onMounted(load)
             </ol>
             <p class="size pn-num">
               <span><b>{{ panelists(p) }}</b> {{ panelists(p) === 1 ? 'panelist' : 'panelists' }}</span>
-              <span><b>{{ p.criteria.length }}</b> criteria</span>
+              <span><b>{{ p.criteria.length }}</b> {{ p.criteria.length === 1 ? 'criterion' : 'criteria' }}</span>
             </p>
             <div class="acts">
               <PButton v-if="p.status !== 'draft'" size="sm" variant="ghost" icon="plus" :to="{ name: 'review-new', query: { program: p.program_id } }" :aria-label="`Add papers to ${p.name}`">Add papers</PButton>
