@@ -86,6 +86,21 @@ describe('composeClaims', () => {
     expect(through.backing).toMatchObject([{ nodeId: 'r', via: 'claim base' }])
   })
 
+  it('backs a design linked forward by the results behind the claims it makes, and by its method of the same name', () => {
+    const nodes = [
+      node('mha', 'contribution', 0), node('subspaces', 'claim', 1), node('ablation', 'result', 2),
+      node('guard', 'contribution', 3), node('m', 'method', 4), node('conform', 'result', 5), node('lone', 'contribution', 6), node('says', 'claim', 7),
+    ]
+    nodes[4]!.label = 'Contribution: guard!'
+    const map = composeClaims(inputs(nodes, [['mha', 'supports', 'subspaces'], ['ablation', 'supports', 'subspaces'], ['m', 'produces', 'conform'], ['lone', 'supports', 'says']]))
+    const by = Object.fromEntries(map.contributions.map((c) => [c.nodeId, c]))
+    expect(by.mha!.backing).toMatchObject([{ nodeId: 'ablation', via: 'claim subspaces' }])
+    expect(by.guard!.backing).toMatchObject([{ nodeId: 'conform', via: null }])
+    expect(by.lone).toMatchObject({ support: 'thin', why: 'Only another claim stands behind it, no result.' })
+    // The claim a design makes is not backed by the design's own results in turn.
+    expect(map.claims.find((c) => c.nodeId === 'subspaces')!.backing.map((b) => b.nodeId)).toEqual(['ablation'])
+  })
+
   it('counts a number as held when a quote behind the claim has it, in any spelling', () => {
     const nodes = [node('k', 'claim', 1), node('r', 'result', 2, 'reduced post time from 8 . 70 to 1,024 μ s')]
     const input = inputs(nodes, [['r', 'supports', 'k']])

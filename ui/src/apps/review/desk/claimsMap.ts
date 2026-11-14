@@ -63,7 +63,7 @@ export interface MapClaim {
   backing: Backing[]
   /** Figures and tables its own passage points to. */
   shown: Shown[]
-  /** Other claims behind it, which are not results themselves. */
+  /** Other claims behind it, or that a design makes good, which are not results themselves. */
   claims: number
   limits: Backing[]
   /** Its numbers that no quote behind it holds. */
@@ -160,6 +160,10 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
     if (c.type !== 'claim' && c.type !== 'contribution') return null
     const cite = c.citations.find((x) => x.status === 'verified') ?? c.citations[0]
     const behind = into(c.node_id, 'supports').filter((id) => nodes.get(id)?.type !== 'result')
+    // Some extractions link a design forward, to the claims it makes good, and give it a method of its own name.
+    const design = c.type === 'contribution'
+    const ahead = design ? outOf(c.node_id, 'supports').filter((id) => nodes.get(id)?.type === 'claim') : []
+    const twins = design ? [...nodes.values()].filter((n) => n.type === 'method' && same(n.label, c.label)).map((n) => n.node_id) : []
     const seen = new Set<string>()
     const rows: Backing[] = []
     const add = (id: string, via: string | null, match: string | null = null) => {
@@ -168,8 +172,8 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
       const b = backing(id, via, match)
       if (b) rows.push(b)
     }
-    for (const id of results(c.node_id)) add(id, null)
-    for (const id of behind) for (const r of results(id)) add(r, nodes.get(id)?.label.trim() ?? null)
+    for (const id of [c.node_id, ...twins]) for (const r of results(id)) add(r, null)
+    for (const id of [...behind, ...ahead]) for (const r of results(id)) add(r, nodes.get(id)?.label.trim() ?? null)
     // A result the analysis left unlinked still counts when it has the claim's own quantity and subject.
     const own = quantities(`${c.label} ${c.citations.map((x) => x.quote).join(' ')}`)
     const about = words(c.label)
@@ -200,7 +204,7 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
     const found = rows.filter((r) => r.held)
     const pointed = new Map(c.citations.flatMap((x) => (x.span_id ? (objects.get(x.span_id) ?? []) : [])).map((o) => [o.label, o]))
     const figures = [...new Set([...found.flatMap((r) => r.shown.map((s) => s.label)), ...pointed.keys()])]
-    const [support, why] = grade(held, found.length, figures, behind.length, missing)
+    const [support, why] = grade(held, found.length, figures, behind.length + ahead.length, missing)
     return {
       nodeId: c.node_id,
       type: c.type,
@@ -213,7 +217,7 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
       held,
       backing: rows,
       shown: [...pointed.values()],
-      claims: behind.length,
+      claims: behind.length + ahead.length,
       limits,
       missing,
       said,
@@ -233,6 +237,8 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
     caveats: input.aid.limitations,
   }
 }
+
+const same = (a: string, b: string) => a.toLowerCase().replace(/\W+/g, ' ').trim() === b.toLowerCase().replace(/\W+/g, ' ').trim()
 
 function grade(held: boolean, results: number, figures: string[], claims: number, missing: string[]): [Support, string] {
   const shown = figures.length ? `, shown in ${figures.slice(0, 3).join(', ')}` : ''
