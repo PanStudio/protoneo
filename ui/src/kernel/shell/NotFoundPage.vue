@@ -125,7 +125,7 @@ const near = computed(() => nearestPlace(route.path, groups.value.flatMap((g) =>
 }
 
 .group {
-  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) both;
+  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) backwards;
   animation-delay: calc(var(--i) * 50ms);
 }
 

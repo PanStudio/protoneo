@@ -120,9 +120,11 @@
   }
 
   /* Entrance: a page's blocks rise in order once, on arrival, like type set
-     line by line. --pn-rise-from lets a later block wait for an earlier one. */
+     line by line. --pn-rise-from lets a later block wait for an earlier one.
+     Backwards fill only: a finished rise lets go of its transform, so a page
+     block never stays a stacking context or a containing block. */
   .pn-rise > * {
-    animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) both;
+    animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) backwards;
     animation-delay: var(--pn-rise-from, 0ms);
   }
 

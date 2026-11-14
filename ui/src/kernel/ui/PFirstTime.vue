@@ -49,7 +49,7 @@ defineProps<{ eyebrow: string; stops: readonly FirstStop[]; routeLabel: string }
   top: calc(var(--pn-above, 0px) + var(--pn-space-6));
   display: grid;
   gap: var(--pn-space-4);
-  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) both;
+  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) backwards;
 }
 
 .invite .pn-eyebrow {
@@ -114,7 +114,7 @@ defineProps<{ eyebrow: string; stops: readonly FirstStop[]; routeLabel: string }
   grid-template-columns: 28px minmax(0, 1fr);
   gap: var(--pn-space-4);
   align-items: start;
-  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) both;
+  animation: pn-rise var(--pn-dur-3) var(--pn-ease-out) backwards;
   animation-delay: calc(120ms + var(--i) * 70ms);
 }
 
