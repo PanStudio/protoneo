@@ -127,7 +127,7 @@ function showSpan(span: string): void {
             <PCite v-for="(c, i) in note.citations.slice(0, 3)" :key="i" :quote="c.quote" :status="c.status" :citation="c" :lines="2" />
           </template>
           <template v-if="record?.openEvent" #actions>
-            <PButton size="sm" variant="ghost" icon="history" @click="record.openEvent(note.eventId)">In the record</PButton>
+            <PButton size="sm" variant="ghost" icon="history" title="In the record" @click="record.openEvent(note.eventId)"><span class="say">In the record</span></PButton>
           </template>
         </PExchange>
         <p v-else class="pn-faint">The panel wrote no synthesis, so there is no conclusion to read. Each seat's assessment is beside this.</p>
@@ -172,7 +172,7 @@ function showSpan(span: string): void {
           <PCite v-for="q in s.cites" :key="q.eventId + q.citation.spanId" :quote="q.citation.quote" :status="q.citation.status" :citation="q.citation" :numbers="q.numbers" :lines="2" />
         </template>
         <template v-if="s.summary && record?.openEvent" #actions>
-          <PButton size="sm" variant="ghost" icon="history" @click="record.openEvent(s.summary.eventId)">In the record</PButton>
+          <PButton size="sm" variant="ghost" icon="history" title="In the record" @click="record.openEvent(s.summary.eventId)"><span class="say">In the record</span></PButton>
         </template>
       </PExchange>
     </section>
@@ -279,5 +279,22 @@ h2 {
 .seats :deep(.pn-prov .who + .model::before),
 .seats :deep(.pn-prov .where + .cost::before) {
   content: none;
+}
+
+/* A narrow card keeps the quote check and the way to the record on one line:
+   the record's button says its name to a screen reader and on hover only. */
+.board :deep(.pn-x .foot) {
+  container: exchange-foot / inline-size;
+}
+
+@container exchange-foot (max-width: 25rem) {
+  .say {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 </style>
