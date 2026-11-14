@@ -9419,6 +9419,24 @@
       },
       "SheetStanding": {
         "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cruxes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cruxes",
+            "type": "array"
+          },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/SheetField"
@@ -9432,6 +9450,25 @@
             },
             "title": "Missing",
             "type": "array"
+          },
+          "packet_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packet Key"
+          },
+          "rulings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Ruling"
+            },
+            "default": {},
+            "title": "Rulings",
+            "type": "object"
           },
           "status": {
             "enum": [

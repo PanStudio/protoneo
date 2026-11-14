@@ -5837,10 +5837,25 @@ export interface components {
         };
         /** SheetStanding */
         SheetStanding: {
+            approval?: components["schemas"]["ApprovalView"] | null;
+            /**
+             * Cruxes
+             * @default []
+             */
+            cruxes: string[];
             /** Fields */
             fields: components["schemas"]["SheetField"][];
             /** Missing */
             missing: string[];
+            /** Packet Key */
+            packet_key?: string | null;
+            /**
+             * Rulings
+             * @default {}
+             */
+            rulings: {
+                [key: string]: components["schemas"]["Ruling"];
+            };
             /**
              * Status
              * @enum {string}

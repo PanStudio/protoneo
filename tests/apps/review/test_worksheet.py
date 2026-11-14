@@ -275,7 +275,7 @@ async def test_queue_details_match_the_reads_they_stand_in_for(
 ) -> None:
     monkeypatch.setenv("PROTONEO_HOME", str(lineup_home))
     review = ReviewApp()
-    ctx = await _context(lineup_home, review_responder, review)
+    ctx = await _context(lineup_home, _with_holdout(review_responder), review)
     app = create_app(ctx, [], token="t", legacy=False, cors_origins=[])
     try:
         async with app.router.lifespan_context(app):
@@ -287,7 +287,12 @@ async def test_queue_details_match_the_reads_they_stand_in_for(
                 job_id = await _finished_job(ctx, client)
                 url = f"{PREFIX}/jobs/{job_id}/worksheet"
                 await client.put(f"{url}/fields/expertise", json={"value": "2. Expert"})
+                await client.put(
+                    f"{url}/rulings/criterion:readiness",
+                    json={"side": "higher", "note": "The workload holds.", "value": MERIT[2]},
+                )
                 sheet = (await client.get(url)).json()
+                assert sheet["rulings"], "the parity check needs a ruling to compare"
                 run_id = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()["run_id"]
                 run = (await client.get(f"/api/v1/runs/{run_id}")).json()
                 state = (await client.get(f"/api/v1/runs/{run_id}/state")).json()
@@ -312,8 +317,11 @@ async def test_queue_details_match_the_reads_they_stand_in_for(
                     {k: f[k] for k in ("field_id", "required", "confirmed")}
                     for f in sheet["fields"]
                 ]
+                for key in ("packet_key", "rulings", "approval", "cruxes"):
+                    assert standing[key] == sheet[key], key
+                # The ruling set the rating in the same write.
                 assert {f["field_id"] for f in standing["fields"] if f["confirmed"]} == {
-                    "expertise"
+                    "expertise", "overall_merit"
                 }
                 assert (await client.get(f"{PREFIX}/queue/details")).status_code == 422
     finally:

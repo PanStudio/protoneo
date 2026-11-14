@@ -15,8 +15,16 @@ from pydantic import BaseModel
 from apps.review.jobs import JobStore
 from apps.review.orchestrate import program_for_run
 from apps.review.programs import ReviewForm
-from apps.review.worksheet.model import FieldState, Status, StoredWorksheet, missing_fields
+from apps.review.worksheet.model import (
+    ApprovalView,
+    FieldState,
+    Ruling,
+    Status,
+    StoredWorksheet,
+    missing_fields,
+)
 from apps.review.worksheet.model import status_of as sheet_status
+from apps.review.worksheet.signoff import digest
 from apps.review.worksheet.store import WorksheetStore
 from protoneo.sdk import (
     Criterion,
@@ -78,6 +86,11 @@ class SheetStanding(BaseModel):
     status: Status
     missing: list[str]
     fields: list[SheetField]
+    packet_key: str | None = None
+    rulings: dict[str, Ruling] = {}
+    approval: ApprovalView | None = None
+    cruxes: list[str] = []
+    """The panel's crux ids, keyed as the worksheet keys them."""
 
 
 class PaperDetail(BaseModel):
@@ -120,7 +133,9 @@ def _state(spec: RunSpec, ledger: LedgerState) -> PaperState:
     return PaperState(as_of_seq=ledger.seq, stances=stances, cruxes=ledger.cruxes(spec.criteria))
 
 
-def _standing(form: ReviewForm, sheet: StoredWorksheet) -> SheetStanding:
+def _standing(
+    form: ReviewForm, sheet: StoredWorksheet, panel_cruxes: list[Crux]
+) -> SheetStanding:
     missing = missing_fields(form.fields, sheet.states)
     fields = [
         SheetField(
@@ -129,9 +144,18 @@ def _standing(form: ReviewForm, sheet: StoredWorksheet) -> SheetStanding:
         )
         for f in form.fields
     ]  # fmt: skip
-    return SheetStanding(
-        status=sheet_status(missing, sheet.exported_at), missing=missing, fields=fields
+    approval = None if sheet.approval is None else ApprovalView(
+        at=sheet.approval.at, counts=sheet.approval.counts,
+        current=sheet.approval.digest == digest(sheet.states, sheet.rulings),
+    )  # fmt: skip
+    cruxes = sorted(
+        f"criterion:{c.criterion_id}" if c.kind == "criterion" else f"claim:{c.event_id}"
+        for c in panel_cruxes
     )
+    return SheetStanding(
+        status=sheet_status(missing, sheet.exported_at), missing=missing, fields=fields,
+        packet_key=sheet.packet_key, rulings=sheet.rulings, approval=approval, cruxes=cruxes,
+    )  # fmt: skip
 
 
 async def _forms(ctx: KernelContext, specs: dict[str, RunSpec]) -> dict[str, ReviewForm | None]:
@@ -169,8 +193,10 @@ async def paper_details(ctx: KernelContext, job_ids: list[str]) -> PaperDetails:
             errors[jid] = f"run {job.run_id!r} of job {jid!r} not found"
             continue
         form, spec = forms[job.run_id], specs[job.run_id]
+        state = _state(spec, ledgers[job.run_id])
+        sheet = sheets.get(jid, StoredWorksheet())
         details[jid] = PaperDetail(
-            run=runs[job.run_id], state=_state(spec, ledgers[job.run_id]),
-            worksheet=None if form is None else _standing(form, sheets.get(jid, StoredWorksheet())),
+            run=runs[job.run_id], state=state,
+            worksheet=None if form is None else _standing(form, sheet, state.cruxes),
         )  # fmt: skip
     return PaperDetails(details=details, errors=errors)
