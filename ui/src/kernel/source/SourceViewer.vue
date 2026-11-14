@@ -15,6 +15,7 @@ import PdfPage from './PdfPage.vue'
 import { smooth } from './pdfScroll'
 import { revealInPane } from './reveal'
 import { useTextLayerSelection } from './textSelection'
+import WaitingSheet from './WaitingSheet.vue'
 
 const props = withDefaults(
   defineProps<{ sourceId: string; anchors?: readonly Anchor[]; focusSpanId?: string | null; rail?: boolean }>(),
@@ -47,6 +48,8 @@ const pages = shallowRef<PDFPageProxy[]>([])
 const pdfError = ref<string | null>(null)
 let doc: PDFDocumentProxy | null = null
 
+// The id stands in only when the source never came; a wait shows no title yet.
+const title = computed(() => store.value.source?.title ?? (store.value.status === 'error' ? props.sourceId : ''))
 const markMap = computed(() => marks(store.value.spans, props.anchors, focus.value))
 const heights = computed(() => new Map(pages.value.map((p) => [p.pageNumber, p.getViewport({ scale: 1 }).height])))
 const rects = computed(() => pageRects(store.value.spans, markMap.value, heights.value, store.value.origin))
@@ -117,7 +120,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="viewer" :class="{ 'with-rail': rail }">
     <header class="bar">
-      <strong class="title" :title="store.source?.title ?? sourceId">{{ store.source?.title ?? sourceId }}</strong>
+      <strong class="title" :title="title">{{ title }}</strong>
       <span v-if="store.mode === 'pdf' && pages.length" class="muted">{{ pages.length }} {{ pages.length === 1 ? 'page' : 'pages' }}</span>
       <span v-if="store.mode === 'pdf' && pages.length" class="zoom">
         <button type="button" class="z" aria-label="Zoom out" @click="zoom(-0.25)">−</button>
@@ -127,7 +130,7 @@ onBeforeUnmount(() => {
       </span>
     </header>
     <div ref="root" class="doc">
-      <p v-if="store.status === 'loading'" class="muted">Loading source.</p>
+      <WaitingSheet v-if="store.status === 'loading' || store.status === 'idle'" flow />
       <p v-else-if="store.status === 'error'" class="error">Could not load the source: {{ store.error?.message }}</p>
       <p v-else-if="store.source && store.source.status !== 'ready'" class="muted">
         This source is {{ store.source.status }}.<template v-if="store.source.error"> {{ store.source.error }}</template>
@@ -135,7 +138,7 @@ onBeforeUnmount(() => {
       <template v-else-if="store.status === 'ready'">
         <template v-if="store.mode === 'pdf'">
           <p v-if="pdfError" class="error">Could not render the PDF: {{ pdfError }}</p>
-          <p v-else-if="pages.length === 0" class="muted">Rendering pages.</p>
+          <WaitingSheet v-else-if="pages.length === 0" label="Rendering the pages" flow />
           <div class="pages">
             <PdfPage
               v-for="page in pages"
@@ -187,6 +190,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--pn-space-3);
   min-width: 0;
+  /* The zoom's 30px buttons come with the pages; the bar is already that tall. */
+  min-height: calc(30px + 2 * var(--pn-space-2) + 1px);
   padding-block: var(--pn-space-2);
   border-bottom: 1px solid var(--pn-border);
   background: var(--viewer-bg, var(--pn-bg));

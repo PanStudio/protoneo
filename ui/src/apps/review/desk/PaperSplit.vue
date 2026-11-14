@@ -31,6 +31,12 @@ defineProps<{ storageKey: string; initial: number }>()
   display: flow-root;
 }
 
+/* Stacked, the paper covers the page when called, so its pane holds nothing in
+   the flow and draws no rule under the work. */
+.paper-split.pn-split-stack :deep(> .right) {
+  border-top: 0;
+}
+
 .pn-split .side {
   height: 100%;
   overflow: auto;

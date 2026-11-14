@@ -88,9 +88,11 @@ function gateAt(stops: { gate: boolean; state: string }[]): { at: number; of: nu
   return at < 0 ? null : { at: at + 1, of: gates.length }
 }
 const next = computed(() => nextAction(stages.value, sheet.value))
-// The route says whose move it is, so it waits for the run and the review form;
-// read without them it would claim every step done before the form is.
-const routeKnown = computed(() => !!job.value && sheetRead.value && (!run.value || !['idle', 'loading'].includes(run.value.status)))
+// The route says whose move it is, so it waits for the run's turns and the review
+// form; read without them it would claim every step done before the form is, or
+// a finished panel skipped. A run with no turns at all is known once it has landed.
+const turnsIn = computed(() => !!run.value && run.value.status === 'ready' && Object.keys(run.value.feed.turns).length > 0)
+const routeKnown = computed(() => !!job.value && sheetRead.value && (!run.value || turnsIn.value || run.value.landed))
 const stopped = computed(() => (job.value && ['failed', 'cancelled'].includes(job.value.runStatus ?? '') ? (job.value.runError ?? (job.value.stopReason ? stopReasonText(job.value.stopReason) : 'It ended before the last step.')) : null))
 const legs = computed(() => routeLegs(stages.value, docTab.value, run.value?.ledger.length ?? 0))
 const move = computed(() => deskMove({ stages: stages.value, next: next.value, tab: tab.value, live: !settled.value, stopped: stopped.value }))
@@ -152,7 +154,7 @@ onBeforeUnmount(() => run.value?.detach())
   <PPage :class="['job', { 'on-paper': tab === 'paper' || tab === 'review' || tab === 'report' }]" :crumbs="[{ label: 'Reviews', to: '/review' }, { label: programName }]" wide flush compact>
     <template #title>
       <JobFacts :job="job" :run="run" :program="programName" />
-      <h1 :class="['paper-title', 'pn-source-title', { waiting: !job && !failure }]">{{ job?.title ?? 'Review' }}</h1>
+      <h1 :class="['paper-title', 'pn-source-title', { waiting: !job && !failure }]">{{ job?.title ?? (failure ? 'Review' : '') }}</h1>
     </template>
     <template v-if="job || !failure" #primary>
       <DeskMove :move="routeKnown ? move : null" @go="tab = $event" />
@@ -279,9 +281,10 @@ onBeforeUnmount(() => run.value?.detach())
   overflow-wrap: anywhere;
 }
 
-/* Until the review is read its title is held unseen. */
+/* Until the review is read its title is an empty place at the lines kept for it,
+   so the facts above it stay where the title will leave them. */
 .paper-title.waiting {
-  color: transparent;
+  min-height: calc(var(--title-lines, 1) * var(--line-h, 1lh));
 }
 
 /* The route's own line, held while the review is read. */
