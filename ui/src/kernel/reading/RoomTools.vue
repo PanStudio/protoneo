@@ -80,7 +80,7 @@ defineExpose({ focus: () => search.value?.focus() })
   }
 }
 
-/* A phone has the search, the place and Read as a book; the keys need a keyboard. */
+/* A phone has the search and the place; Read sits with its views, the keys need a keyboard. */
 @container surface (max-width: 639px) {
   .find {
     flex: 1 1 auto;
@@ -89,8 +89,7 @@ defineExpose({ focus: () => search.value?.focus() })
 
   .keyed,
   .hold,
-  .read .word,
-  .read kbd {
+  .read {
     display: none;
   }
 }

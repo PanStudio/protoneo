@@ -28,7 +28,7 @@ const props = withDefaults(
     storageKey?: string
     /** Width of the margin beside PDF pages, filled by the `margin` slot. */
     margin?: number
-    /** Only the document: the navigator and inspector step aside. */
+    /** The page alone: wider, the side panes step aside; a phone keeps its views, one at a time. */
     alone?: boolean
     /** The inspector's tab on a narrow screen, named for what it holds. */
     inspectorLabel?: string
@@ -194,7 +194,10 @@ defineExpose({
 
 <template>
   <div ref="root" class="surface" :class="[`is-${layout}`, { 'is-alone': alone, 'is-folded': rail, 'is-peek': peek }]">
-    <PTabs v-if="layout === 'tabs' && !alone" v-model="tab" class="switch" :tabs="tabs" label="Source views" />
+    <div v-if="layout === 'tabs'" class="switch">
+      <PTabs v-model="tab" class="views" :tabs="tabs" label="Source views" />
+      <slot name="switch" />
+    </div>
     <div class="panes">
       <aside v-if="rail" class="rail">
         <SourceRail :outline="store.structure.outline" :current-span-id="current" @open="toggleNav" @heading="goHeading($event.span_id)" />
@@ -330,13 +333,9 @@ defineExpose({
   background: var(--pn-bg);
 }
 
-.is-folded .panes {
-  grid-template-columns: 44px minmax(0, 1fr) var(--inspect-w);
-}
+.is-folded .panes { grid-template-columns: 44px minmax(0, 1fr) var(--inspect-w); }
 
-.inspect {
-  border-left: 1px solid var(--pn-border);
-}
+.inspect { border-left: 1px solid var(--pn-border); }
 
 .doc {
   container: doc / inline-size;
@@ -350,9 +349,7 @@ defineExpose({
 
 .note { margin: var(--pn-space-4); color: var(--pn-text-muted); }
 
-.is-medium .panes {
-  --inspect-w: clamp(360px, 36cqw, 440px);
-}
+.is-medium .panes { --inspect-w: clamp(360px, 36cqw, 440px); }
 
 .is-medium .nav,
 .is-stacked .nav {
@@ -370,20 +367,23 @@ defineExpose({
   grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
 }
 
-.is-stacked.is-peek .panes {
-  grid-template-rows: minmax(0, 1fr) auto;
-}
+.is-stacked.is-peek .panes { grid-template-rows: minmax(0, 1fr) auto; }
 
 .is-stacked .inspect {
   border-left: 0;
   border-top: 1px solid var(--pn-border);
 }
 
+/* A phone's views, and at the end whatever the wrapper adds to them. */
 .switch {
   flex: none;
-  padding-inline: var(--pn-space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--pn-space-2);
+  padding-inline: var(--pn-space-3) var(--pn-space-1);
   border-bottom: 1px solid var(--pn-border);
 }
+.views { flex: 1; min-width: 0; }
 
 .is-tabs .panes,
 .is-alone .panes {

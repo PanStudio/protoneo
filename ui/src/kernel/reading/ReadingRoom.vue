@@ -10,6 +10,7 @@ import type { PdfPosition } from '../source/PdfPane.vue'
 import SourceInspector from '../source/SourceInspector.vue'
 import SourceSurface from '../source/SourceSurface.vue'
 import { useSurfaceLayout } from '../source/surfaceLayout'
+import PButton from '../ui/PButton.vue'
 import { useSourceStore } from '../stores/source'
 import { useAidsStore } from './aids'
 import { AI_TEXT_LAYER, aiTextMarks, useAiTextStore } from './aitext'
@@ -145,7 +146,7 @@ const groups = computed(() =>
 const { unplaced, ground, dismiss, held } = useGround(() => store.value, () => surface.value)
 
 function show(id: string): void {
-  alone.value = false
+  if (layout.value !== 'tabs') alone.value = false
   sheet.show()
   tab.value = id
   surface.value?.showInspectorTab()
@@ -328,6 +329,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
           <slot name="toolbar" />
         </RoomTools>
       </template>
+      <template #switch><PButton class="whole" variant="ghost" icon="book" :aria-pressed="alone" aria-keyshortcuts="F" label="Read in the whole window" @click="alone = !alone" /></template>
       <template v-if="unplaced" #note><GroundNote :note="unplaced" @close="dismiss" /></template>
       <template #navigator-extra>
         <slot name="navigator-extra" />
@@ -375,7 +377,7 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   min-width: 0;
 }
 
-/* Read: the page alone over the whole window, the app and the shell behind it. */
+/* Read: the page alone over the whole window, the app and the shell behind it; on a phone, the room with its views. */
 .room.alone {
   position: fixed;
   inset: 0;
@@ -383,15 +385,13 @@ defineExpose({ showSpan, show, reveal: (spanId: string) => surface.value?.reveal
   background: var(--pn-bg);
 }
 
+.whole[aria-pressed='true'] { color: var(--pn-ink); box-shadow: inset 0 -2px 0 var(--pn-ink); }
+
 @media (prefers-reduced-motion: no-preference) {
   .room.alone { animation: pn-room-alone var(--pn-dur-2) var(--pn-ease); }
   @keyframes pn-room-alone { from { opacity: 0; } }
 }
 
-.surface {
-  flex: 1;
-  min-height: 0;
-}
-
+.surface { flex: 1; min-height: 0; }
 .pane { padding: var(--pn-space-4); min-width: 0; }
 </style>
