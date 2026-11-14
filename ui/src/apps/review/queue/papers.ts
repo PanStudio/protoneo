@@ -25,7 +25,8 @@ export function jobStage(job: Job): Stage {
   if (job.runStatus === 'awaiting_human') return 'agenda'
   if (['created', 'queued'].includes(job.runStatus)) return 'queued'
   if (job.runStatus !== 'completed') return 'panel'
-  return job.status === 'reporting' || job.report?.status === 'building' ? 'drafting' : 'your_review'
+  if (job.status === 'reporting' || job.report?.status === 'building') return 'drafting'
+  return job.reviewDone ? 'exported' : 'your_review'
 }
 
 function fromJob(job: Job): PaperRow {
@@ -37,7 +38,9 @@ function fromJob(job: Job): PaperRow {
     submission_id: job.submissionId || job.sourceIds[0] || job.jobId,
     program_id: job.programId, packet_key: '', title: job.title, track: null,
     stage, needs_you: stage === 'agenda' || (stage === 'your_review' && !reads) || job.runStatus === 'paused',
-    next_action: reads ? { kind: 'open_review', label: 'Read the report', href: `${href}?tab=report` } : { kind: 'open_paper', label: 'Open paper', href },
+    next_action: reads ? { kind: 'open_review', label: 'Read the report', href: `${href}?tab=report` }
+      : stage === 'exported' ? { kind: 'open_review', label: 'Open your review', href: `${href}?tab=review` }
+      : { kind: 'open_paper', label: 'Open paper', href },
     job_id: job.jobId, decisions: job.decisions.map((d) => ({
       criterion_id: d.criterionId, title: d.title, value: d.value, label: d.label,
       spread: null, decided: true, scale_min: null, scale_max: null,

@@ -3968,6 +3968,11 @@
             "title": "Reports",
             "type": "array"
           },
+          "review_done": {
+            "default": false,
+            "title": "Review Done",
+            "type": "boolean"
+          },
           "role": {
             "enum": [
               "author",
