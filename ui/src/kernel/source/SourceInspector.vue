@@ -4,10 +4,10 @@
 import { computed } from 'vue'
 import PBadge from '../ui/PBadge.vue'
 import PEmpty from '../ui/PEmpty.vue'
-import type { ObjectEntry, ReferenceEntry, Span } from './adapters'
-import { captionOf } from './printed'
+import type { HeadingEntry, ObjectEntry, ReferenceEntry, Span } from './adapters'
+import { captionOf, readable } from './printed'
 import type { PassageSelection } from './layers'
-import { describedAs, descriptionText, OBJECT_STATUS, pipeTable, REFERENCE_FLAG, spanLabel } from './navigator'
+import { describedAs, descriptionText, OBJECT_STATUS, pipeTable, REFERENCE_FLAG, sectionPaths, spanLabel } from './navigator'
 
 const props = defineProps<{
   selection: PassageSelection | null
@@ -15,11 +15,16 @@ const props = defineProps<{
   reference: ReferenceEntry | null
   spans: readonly Span[]
   figureUrl: (spanId: string) => string
+  /** The outline and title, which name the section a linked span sits in; without them, the parse's own path. */
+  outline?: readonly HeadingEntry[]
+  title?: string | null
 }>()
 const emit = defineEmits<{ 'span-link': [spanId: string] }>()
 
 const byId = computed(() => new Map(props.spans.map((s) => [s.spanId, s])))
 const known = (ids: readonly string[]): Span[] => ids.map((id) => byId.value.get(id)).filter((s): s is Span => !!s)
+const paths = computed(() => (props.outline?.length ? sectionPaths(props.outline, props.spans, props.title ?? null) : null))
+const label = (span: Span) => spanLabel(span, paths.value?.get(span.spanId) ?? null)
 
 const objectSpan = computed(() => (props.object?.span_id ? (byId.value.get(props.object.span_id) ?? null) : null))
 const caption = computed(() => (props.object ? captionOf(props.object) : null))
@@ -30,7 +35,7 @@ const passageSpans = computed(() => (props.selection ? known(props.selection.spa
 // A described figure in hand is a model's account of the image, never the source's words.
 const described = computed(() => !props.selection?.quote && !!describedAs(passageSpans.value[0] ?? null))
 const passageText = computed(() =>
-  described.value ? descriptionText(passageSpans.value[0]!) : (props.selection?.quote ?? passageSpans.value[0]?.text.replace(/^#+\s+/, '') ?? ''),
+  described.value ? descriptionText(passageSpans.value[0]!) : readable(props.selection?.quote ?? passageSpans.value[0]?.text.replace(/^#+\s+/, '') ?? ''),
 )
 </script>
 
@@ -62,7 +67,7 @@ const passageText = computed(() =>
       <section class="block">
         <h3 class="pn-label">Mentioned in</h3>
         <p v-if="!object.mentions.length" class="pn-faint hint">No span mentions it.</p>
-        <button v-for="s in known(object.mentions)" :key="s.spanId" type="button" class="link" @click="emit('span-link', s.spanId)">{{ spanLabel(s) }}</button>
+        <button v-for="s in known(object.mentions)" :key="s.spanId" type="button" class="link" @click="emit('span-link', s.spanId)">{{ label(s) }}</button>
       </section>
     </template>
 
@@ -79,7 +84,7 @@ const passageText = computed(() =>
       <section class="block">
         <h3 class="pn-label">Cited in</h3>
         <p v-if="!reference.cited_by.length" class="pn-faint hint">No span cites it.</p>
-        <button v-for="s in known(reference.cited_by)" :key="s.spanId" type="button" class="link" @click="emit('span-link', s.spanId)">{{ spanLabel(s) }}</button>
+        <button v-for="s in known(reference.cited_by)" :key="s.spanId" type="button" class="link" @click="emit('span-link', s.spanId)">{{ label(s) }}</button>
       </section>
     </template>
 
@@ -93,7 +98,7 @@ const passageText = computed(() =>
       <section class="block">
         <h3 class="pn-label">Spans</h3>
         <p v-if="!passageSpans.length" class="pn-faint hint">This text sits outside every parsed span.</p>
-        <button v-for="s in passageSpans" :key="s.spanId" type="button" class="link" @click="emit('span-link', s.spanId)">{{ spanLabel(s) }}</button>
+        <button v-for="s in passageSpans" :key="s.spanId" type="button" class="link" @click="emit('span-link', s.spanId)">{{ label(s) }}</button>
       </section>
     </template>
 

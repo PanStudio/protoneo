@@ -75,6 +75,8 @@ const shortModel = (id: string) => modelOf(id)?.split('/').pop() ?? null
       :object="object"
       :reference="reference"
       :spans="spans"
+      :outline="outline"
+      :title="title"
       :figure-url="figureUrl"
       @span-link="emit('span', $event)"
     />

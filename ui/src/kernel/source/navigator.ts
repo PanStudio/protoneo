@@ -3,6 +3,7 @@
 import type { InjectionKey, Ref } from 'vue'
 import type { HeadingEntry, ObjectEntry, ReferenceEntry, Span } from './adapters'
 import type { SpanBox } from './highlight'
+import { printed } from './printed'
 
 /** The navigator's open groups, shared with groups an embedder adds to it. */
 export const navGroupsKey: InjectionKey<{ open: Ref<Set<string>>; toggle: (id: string) => void }> = Symbol('nav-groups')
@@ -83,11 +84,11 @@ export function currentHeading(
   return headingAt(headingTrack(outline, boxes), outline[0]?.span_id ?? null, page, y)
 }
 
-/** A short name for a span: its number, then where it sits. */
-export function spanLabel(span: Span): string {
+/** A short name for a span: its number, then where it sits (by the outline's path, when given). */
+export function spanLabel(span: Span, path: readonly string[] | null = null): string {
   const parts = [`s:${String(span.seq).padStart(3, '0')}`]
   if (span.locator.page !== null) parts.push(`p. ${span.locator.page}`)
-  const section = span.locator.sectionPath[span.locator.sectionPath.length - 1]
+  const section = (path ?? span.locator.sectionPath).at(-1)
   if (section) parts.push(section)
   return parts.join(' · ')
 }
@@ -97,7 +98,8 @@ const plainTitle = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCas
 /**
  * The headings each span sits under, by the outline. A parse's own section path names
  * whatever it took for a heading (a figure's label, a sentence's end); the outline has
- * those out. The document's title, when given, is no section.
+ * those out. The document's title, when given, is no section. Titles set in capitals
+ * come out of them, as the outline shows them.
  */
 export function sectionPaths(outline: readonly HeadingEntry[], spans: readonly Span[], title: string | null = null): Map<string, string[]> {
   const heads = new Map(outline.map((h) => [h.span_id, h]))
@@ -110,7 +112,7 @@ export function sectionPaths(outline: readonly HeadingEntry[], spans: readonly S
       while (open.length && open[open.length - 1]!.depth >= head.depth) open.pop()
       open.push(head)
     }
-    out.set(span.spanId, open.map((h) => h.title).filter((t) => plainTitle(t) !== skip))
+    out.set(span.spanId, open.filter((h) => plainTitle(h.title) !== skip).map((h) => printed(h.title).text))
   }
   return out
 }

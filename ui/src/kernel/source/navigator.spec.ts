@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h } from 'vue'
 import type { HeadingEntry, Span } from './adapters'
-import { headingReadKey, pipeTable, sectionPaths, sectionRead, type HeadingRead } from './navigator'
+import { headingReadKey, pipeTable, sectionPaths, sectionRead, spanLabel, type HeadingRead } from './navigator'
 import SourceRail from './SourceRail.vue'
 
 afterEach(() => document.body.replaceChildren())
@@ -34,9 +34,12 @@ describe('sectionPaths', () => {
     const spans = [span(0, []), span(1, ['The Title']), span(2, []), span(3, []), span(4, ['(a) A panel label']), span(5, ['environment.']), span(6, [])]
     const paths = sectionPaths(outline, spans, 'The  title')
     expect(paths.get('s1')).toEqual([])
-    expect(paths.get('s4')).toEqual(['I. INTRODUCTION', 'A. Setup'])
-    expect(paths.get('s5')).toEqual(['I. INTRODUCTION', 'A. Setup'])
-    expect(paths.get('s6')).toEqual(['II. METHOD'])
+    expect(paths.get('s4')).toEqual(['I. Introduction', 'A. Setup'])
+    expect(paths.get('s5')).toEqual(['I. Introduction', 'A. Setup'])
+    expect(paths.get('s6')).toEqual(['II. Method'])
+    expect(spanLabel(spans[5]!, paths.get('s5'))).toBe('s:005 · p. 1 · A. Setup')
+    expect(spanLabel(spans[1]!, paths.get('s1'))).toBe('s:001 · p. 1')
+    expect(spanLabel(spans[5]!)).toBe('s:005 · p. 1 · environment.')
   })
 })
 
