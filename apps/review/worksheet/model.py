@@ -102,14 +102,14 @@ class CheckUpdate(BaseModel):
 class Approval(BaseModel):
     at: str
     digest: str
-    """What was approved: the answers and rulings as they stood, hashed."""
+    """What was approved: the answers, rulings and ticked checks as they stood, hashed."""
     counts: dict[str, int] = {}
 
 
 class ApprovalView(BaseModel):
     at: str
     current: bool
-    """False once an answer or ruling changed after the approval."""
+    """False once an answer, ruling or tick changed after the approval."""
     counts: dict[str, int] = {}
 
 

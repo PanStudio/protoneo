@@ -3,7 +3,7 @@
 // decisions in pencil, and where the job stands. A finished panel's row also
 // says where your review stands: signed, changed since, or how much is yours.
 import { computed } from 'vue'
-import { fullLabel, shortLabel } from '../../kernel/record/label'
+import { cellLabel, fullLabel } from '../../kernel/record/label'
 import PIcon from '../../kernel/ui/PIcon.vue'
 import PScoreCell from '../../kernel/ui/PScoreCell.vue'
 import PStatus from '../../kernel/ui/PStatus.vue'
@@ -45,7 +45,7 @@ const own = computed(() => (props.sheet && !signature.value ? ownership(props.sh
         <span class="cells">
           <PScoreCell v-for="d in job.decisions" :key="d.criterionId" :value="d.value" :min="scale(d.criterionId)?.min ?? undefined" :max="scale(d.criterionId)?.max ?? undefined" size="sm" :title="d.title" />
         </span>
-        <span v-if="job.decisions[0]?.label" class="lbl" :title="fullLabel(job.decisions[0].label)">{{ shortLabel(job.decisions[0].label) }}</span>
+        <span v-if="job.decisions[0]?.label" class="lbl" :title="fullLabel(job.decisions[0].label)">{{ cellLabel(job.decisions[0].label, job.decisions[0].value) }}</span>
       </template>
       <span v-else class="none">{{ group === 'stopped' ? 'No decisions' : 'No decisions yet' }}</span>
     </div>

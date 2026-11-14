@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from apps.review.export.offline_forms import (
@@ -45,7 +45,13 @@ from apps.review.worksheet.model import (
     status_of,
 )
 from apps.review.worksheet.revise import SectionReviser
-from apps.review.worksheet.signoff import VerifyItem, counts, digest, verify_items
+from apps.review.worksheet.signoff import (
+    VerifyItem,
+    counts,
+    digest,
+    signed_as_it_stands,
+    verify_items,
+)
 from apps.review.worksheet.store import WorksheetStore
 from protoneo.sdk import Conflict, KernelContext, NotFound, RunRecord, ValidationFailed, now_iso
 
@@ -78,6 +84,11 @@ def _citations(record: RunRecord, section: Any) -> list[CitationView]:
                 for e in events[c.event_id].citations if e.span_id
             ]  # fmt: skip
     return out
+
+
+def _local_minute(at: str) -> str:
+    """A stored UTC time on the reviewer's clock, to the minute, as the page says it."""
+    return datetime.fromisoformat(at).astimezone().strftime("%Y-%m-%d %H:%M")
 
 
 def _norm(text: str | None) -> str:
@@ -255,7 +266,7 @@ class Worksheets:
             # An answer cleared while the list was checked is not signed as current.
             _require_answers(panel.form.fields, current.states)
             current.approval = Approval(
-                at=now_iso(), digest=digest(current.states, current.rulings),
+                at=now_iso(), digest=digest(current.states, current.rulings, current.checked),
                 counts=counts(panel.form.fields, current.states, panel.drafts, current.rulings,
                               items, current.checked),
             )  # fmt: skip
@@ -284,7 +295,12 @@ class Worksheets:
         view = self._render(job, await self._panel(job), await self._sheet(job))
         title = (await self._jobs.submission(job.submission_id)).title or "Untitled paper"
         # The server runs on the reviewer's machine: its day is theirs, as the signed review's.
-        text = review_markdown(title, view.fields, when=date.today().isoformat())
+        signed = view.approval
+        text = review_markdown(
+            title, view.fields, when=date.today().isoformat(),
+            signed=_local_minute(signed.at) if signed else None,
+            current=bool(signed and signed.current),
+        )  # fmt: skip
         return document_stem(title, job_id), text
 
     async def revise(self, job_id: str, field_id: str, note: str) -> WorksheetView:
@@ -368,7 +384,7 @@ class Worksheets:
         missing = missing_fields(panel.form.fields, sheet.states)
         approval = None if sheet.approval is None else ApprovalView(
             at=sheet.approval.at, counts=sheet.approval.counts,
-            current=sheet.approval.digest == digest(sheet.states, sheet.rulings),
+            current=signed_as_it_stands(sheet.approval, sheet.states, sheet.rulings, sheet.checked),
         )  # fmt: skip
         # ``_sheet`` filled in the submission's packet, so no key means no venue form.
         through = approval is not None and approval.current and sheet.packet_key is None

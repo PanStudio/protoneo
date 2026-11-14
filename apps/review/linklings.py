@@ -326,6 +326,8 @@ def _items(lines: list[str]) -> tuple[list[tuple[str, list[str], list[str]]], li
             inner[-1] = inner[-1].rstrip()[:-2]
             parts = [p.strip() for p in inner if p.strip()]
             if parts:
+                if items:
+                    guidance += _introduces(items[-1][2], parts[0])
                 items.append((parts[0], parts[1:], []))
                 open_item = True
             blank_run = 0
@@ -338,6 +340,19 @@ def _items(lines: list[str]) -> tuple[list[tuple[str, list[str], list[str]]], li
             blank_run = 0
         i += 1
     return items, guidance
+
+
+def _introduces(options: list[str], title: str) -> list[str]:
+    """Removes and returns the comment lines that introduce the question ``title``: from the
+    first that opens with its name, as in "//Overall Merit. Keep the rating consistent". Under
+    a text question with a short answer gap they would otherwise read as its option."""
+    name = _REQUIRED.sub("", title).strip().lower()
+    for k, line in enumerate(options):
+        if name and line.strip().lower().startswith(name):
+            moved = options[k:]
+            del options[k:]
+            return moved
+    return []
 
 
 def _template_question(title: str, body: list[str], options: list[str]) -> FormQuestion:

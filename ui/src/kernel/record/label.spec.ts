@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { besideCell, fullLabel, labelBody, quietCaps, shortLabel } from './label'
+import { besideCell, cellLabel, fullLabel, labelBody, quietCaps, shortLabel } from './label'
 
 describe('scale label heads', () => {
   it('keeps the head before the first colon', () => {
@@ -25,5 +25,11 @@ describe('scale label heads', () => {
     expect(quietCaps('STRONG REJECT')).toBe('Strong reject')
     expect(quietCaps('Uses MPI well')).toBe('Uses MPI well')
     expect(quietCaps('3')).toBe('3')
+  })
+
+  it('reads a decision beside its cell as the words alone, quietly', () => {
+    expect(cellLabel('2. BORDERLINE: The paper could go either way.', 2)).toBe('Borderline')
+    expect(cellLabel('4. WEAK ACCEPT', 3)).toBe('4. Weak accept')
+    expect(cellLabel('Weak reject', 2)).toBe('Weak reject')
   })
 })

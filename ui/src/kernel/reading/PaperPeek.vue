@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useSourceStore } from '../stores/source'
 import type { ReferenceEntry } from '../source/adapters'
 import { useAidsStore } from './aids'
-import { aidsIn, referenceLines, termsOf, type Cited, type MarkerFound, type Peek, type TermFound } from './peek'
+import { aidsIn, misnamed, namedBefore, referenceLines, termsOf, type Cited, type MarkerFound, type Peek, type TermFound } from './peek'
 import PeekSlip from './PeekSlip.vue'
 
 const props = defineProps<{ host: HTMLElement | null; sourceId: string }>()
@@ -32,6 +32,19 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined
 function cite(n: number): Cited {
   const entry = byNumber.value.get(n) ?? null
   return { n, entry, line: entry ? (lines.value.get(entry) ?? null) : null, page: entry ? (pageOf.value.get(entry.span_id) ?? null) : null }
+}
+
+// A text layer sets a line in several pieces, so what precedes a marker may sit
+// in the pieces before its own.
+function textBefore(node: Text, start: number, region: Element): string {
+  let out = node.data.slice(0, start)
+  const walk = document.createTreeWalker(region, NodeFilter.SHOW_TEXT)
+  walk.currentNode = node
+  for (let prev = walk.previousNode(); prev && out.length < 80; prev = walk.previousNode()) {
+    const data = (prev as Text).data
+    out = data + (/\s$/.test(data) || /^\s/.test(out) ? '' : ' ') + out
+  }
+  return out
 }
 
 // Text-layer spans overlap at small scales, so the caret APIs often name the
@@ -72,7 +85,11 @@ function lookup(x: number, y: number, target: EventTarget | null, slop: number):
   const { node, hit, r } = best
   const at = { left: r.left, top: r.top, bottom: r.bottom, width: r.width, height: r.height }
   const key = `${node.parentElement?.textContent ?? ''}@${hit.start}`
-  if ('numbers' in hit) return { key, at, kind: 'marker', label: node.data.slice(hit.start, hit.end), cited: hit.numbers.map(cite) }
+  if ('numbers' in hit) {
+    const cited = hit.numbers.map(cite)
+    const wrong = misnamed(namedBefore(textBefore(node, hit.start, region)), cited.map((c) => c.entry), lines.value)
+    return { key, at, kind: 'marker', label: node.data.slice(hit.start, hit.end), cited, misnamed: wrong }
+  }
   return { key, at, kind: 'term', aid: hit.aid }
 }
 

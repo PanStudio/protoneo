@@ -20,6 +20,7 @@ import StanceChart from './StanceChart.vue'
 import Timeline from './Timeline.vue'
 import { provideRecord } from '../record/context'
 import PEmpty from '../ui/PEmpty.vue'
+import PGone from '../ui/PGone.vue'
 import PSkeleton from '../ui/PSkeleton.vue'
 import { phaseNowOf, phaseRanges, phasesAhead, speakingNow } from './speaking'
 import SpeakingNow from './SpeakingNow.vue'
@@ -145,7 +146,8 @@ function selectEvent(eventId: string): void {
 <template>
   <div class="console">
     <!-- A run that never loaded shows only why, not an empty console that looks live. -->
-    <PEmpty v-if="s.status === 'error' && !s.run" title="Could not load this run" tone="bad" :retry="() => s.load()">
+    <PGone v-if="s.status === 'error' && !s.run && s.error?.status === 404" what="run" :back="{ label: 'All runs', to: { name: 'runs' } }" untouched="Your other runs are untouched." class="flat" />
+    <PEmpty v-else-if="s.status === 'error' && !s.run" title="Could not load this run" tone="bad" :retry="() => s.load()">
       {{ s.error?.message }}
     </PEmpty>
     <!-- The run lands once, whole: nothing before its record (the page head is still settling),

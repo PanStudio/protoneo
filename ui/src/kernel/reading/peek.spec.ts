@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aidsIn, markerAt, markerNumbers, referenceLine, referenceLines, rejoinAccents, termAt, termsOf } from './peek'
+import { aidsIn, markerAt, markerNumbers, misnamed, namedBefore, referenceLine, referenceLines, rejoinAccents, termAt, termsOf } from './peek'
 import type { DefinitionAid } from './types'
 
 const aid = (term: string, meaning: string, start = 0): DefinitionAid =>
@@ -74,5 +74,37 @@ describe('a reference in one line', () => {
       { who: 'NVIDIA', title: 'Dpa subsystem', year: 2026 },
       { who: 'NVIDIA', title: 'Doca dpa', year: 2026 },
     ])
+  })
+})
+
+describe('a marker after a named author', () => {
+  const refs = [
+    { number: 11, text: "J. Suchal and P. Návrat, 'Full Text Search Engine as Scalable k-Nearest Neighbor Recommendation System,' 2010.", year: 2010 },
+    { number: 24, text: 'J. Wang, X. Yi, R. Guo, and H. Jin, “Milvus: A purpose-built vector data management system,” in SIGMOD, 2021.', year: 2021 },
+    { number: 40, text: 'M. Wang, X. Xu, Q. Yue, and Y. Wang, “A comprehensive survey and experimental comparison of graph-based ANNS,” VLDB, 2021.', year: 2021 },
+    { number: 41, text: 'I. Azizi, K. Echihabi, and T. Palpanas, “Graph-Based Vector Search: An Experimental Evaluation,” 2025.', year: 2025 },
+    { number: 47, text: '‘BFQ Budget Fair Queueing Document,’ https://www.kernel.org/doc/html/latest/block/bfq-iosched.html, 2025.', year: 2025 },
+    { number: 5, text: 'J. Axboe, “Kyber I/O scheduler,” 2017.', year: 2017 },
+  ]
+  const lines = referenceLines(refs)
+  const at = (n: number) => refs.find((r) => r.number === n) ?? null
+
+  it('reads the author a sentence names before its marker', () => {
+    expect(namedBefore('as shown by Azizi et al. ')).toBe('Azizi')
+    expect(namedBefore('following Li and Hoefler, ')).toBe('Li')
+    expect(namedBefore('the scheduler of ')).toBeNull()
+  })
+
+  it('says when the entry is not by the author named, and which entries are', () => {
+    expect(misnamed('Azizi', [at(11)], lines)).toEqual({ name: 'Azizi', leads: [at(41)] })
+    expect(misnamed('Wang', [at(47)], lines)).toEqual({ name: 'Wang', leads: [at(24), at(40)] })
+  })
+
+  it('keeps quiet when the entry carries the name, an entry is missing, or the name leads nothing', () => {
+    expect(misnamed('Azizi', [at(41)], lines)).toBeNull()
+    expect(misnamed('Wang', [at(40)], lines)).toBeNull()
+    expect(misnamed('Navrat', [at(11)], lines)).toBeNull()
+    expect(misnamed('Azizi', [null], lines)).toBeNull()
+    expect(misnamed('Kyber', [at(47)], lines)).toBeNull()
   })
 })

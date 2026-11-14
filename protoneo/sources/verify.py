@@ -3,11 +3,13 @@
 A quote is verified when its normalized text occurs in the cited span on word
 boundaries, or when at least 85% of the quote's tokens align IN ORDER with a
 bounded window of span tokens (a longest common subsequence). On the aligned
-stretch of the span, critical tokens must agree exactly: every number and every
-negation (not, no, never, without, cannot, nor, neither, none, and n't forms)
-in the quote must occur there, and a negation there that the quote lacks fails
-the quote. A quote that drops a "not", changes a number or reorders clauses
-therefore does not verify. Alignment also runs over the span joined with its
+stretch of the span, critical tokens must agree exactly: every number with its
+minus sign, every negation (not, no, never, without, cannot, nor, neither, none,
+and n't forms) and every word that sets a claim's direction or scope (faster,
+higher, increases, outperforms, before, most, always...) in the quote must occur
+there, and a negation there that the quote lacks fails the quote. A quote that
+drops a "not", changes a number, turns "faster" into "slower" or reorders
+clauses therefore does not verify. Alignment also runs over the span joined with its
 neighbor, for quotes that cross a span boundary; running text's neighbor is
 the next running text, past a figure, table or caption set between. Quotes shorter than four
 tokens, such as numbers and table cells, need an exact normalized match.
@@ -16,11 +18,17 @@ Normalization absorbs what parsed documents and model quotes disagree on:
 ligatures and non-breaking spaces (NFKC), soft hyphens, Markdown emphasis
 markers, curly quotes, dash variants, hyphenated line breaks and case. An
 ellipsis in a quote marks a gap: every fragment must verify against the same
-text. A quote that fails is tried once more with PDF extraction's layout undone
-on both sides: a spaced number separator closes up ("10 . 75" reads 10.75), a
-subscript underscore reads as a space ("T_comp" reads "T comp"), and a range of
-two decimals closes up, as a parse that lost its dash prints it ("2.4-4.7" reads
-2.44.7, which no single number can be).
+text, each after the one before it. A quote that fails is tried again with PDF
+extraction's layout undone on both sides: a spaced number separator or minus
+sign closes up ("10 . 75" reads 10.75), and a subscript underscore reads as a
+space ("T_comp" reads "T comp"). The quote alone may also close up a range of
+two decimals, as a parse that lost its dash prints it ("2.4-4.7" reads 2.44.7);
+a span that kept its dash holds the quote to the same two numbers.
+
+A citation whose quote does not verify at its span is looked for in the rest of
+that span's source: a quote of six tokens or more that verifies elsewhere moves
+there, to the nearest span that holds it, since the words are the document's
+even when the model named the wrong place for them.
 """
 
 from __future__ import annotations
@@ -38,6 +46,7 @@ from protoneo.sources.render import group_by_source, resolve_span_ref
 
 __all__ = [
     "MAX_ALIGNED_WINDOWS",
+    "MIN_RELOCATE_TOKENS",
     "MIN_WINDOW_TOKENS",
     "NEGATIONS",
     "SUBSTANTIVE_KINDS",
@@ -59,10 +68,27 @@ QuoteStatus = Literal["verified", "unverified"]
 Verification = Literal["verified", "partially_verified", "unverified", "uncited", "not_applicable"]
 
 MIN_WINDOW_TOKENS = 4
+MIN_RELOCATE_TOKENS = 6
 WINDOW_OVERLAP = 0.85
 MAX_ALIGNED_WINDOWS = 32
 NEGATIONS: frozenset[str] = frozenset(
     {"not", "no", "never", "without", "cannot", "nor", "neither", "none"}
+)
+# Words that set which way a claim goes, or how much of a set it covers. A quote that
+# swaps one for another ("faster" for "slower") is not a small difference.
+_DIRECTIONS: frozenset[str] = frozenset(
+    """
+    more less fewer greater smaller larger higher lower bigger longer shorter faster slower
+    better worse most least fewest greatest smallest largest highest lowest biggest longest
+    shortest fastest slowest best worst increase increases increased increasing decrease
+    decreases decreased decreasing rise rises rose risen rising fall falls fell fallen falling
+    grow grows grew grown growing shrink shrinks shrank shrunk shrinking drop drops dropped
+    dropping improve improves improved improving degrade degrades degraded degrading worsen
+    worsens worsened worsening outperform outperforms outperformed outperforming underperform
+    underperforms underperformed underperforming exceed exceeds exceeded exceeding gain gains
+    loss losses speedup speedups slowdown slowdowns above below before after all many few
+    some always often usually sometimes rarely seldom
+    """.split()
 )
 SUBSTANTIVE_KINDS: frozenset[str] = frozenset(
     {"claim", "evidence", "challenge", "correction", "answer"}
@@ -79,6 +105,10 @@ _EMPHASIS_RE = re.compile(r"\*+|_+|`+|\\(?=[^\w\s])")
 _JOIN_RE = re.compile(r"(?<=[^\W\d_])-\s*(?=[^\W_])|(?<=[^\W_])-\s*(?=[^\W\d_])")
 _SPACE_RE = re.compile(r"\s+")
 _TOKEN_RE = re.compile(r"[^\W_]+(?:[.,][^\W_]+)*")
+# A minus sign: a dash on a digit's front, after a space, an opening bracket or a
+# relation, but not after a number, where the dash is a range the parse spaced ("62 -64%").
+_SIGN = r"(?<![^\s(\[{=:;,/<>~≈])(?<![\d%×)\]]\s)-(?=\d)"
+_SIGNED_TOKEN_RE = re.compile(rf"(?:{_SIGN})?[^\W_]+(?:[.,][^\W_]+)*")
 _ELLIPSIS_RE = re.compile(r"\s*[\[(]?\s*\.{3,}\s*[\])]?\s*")
 _EDGE = " \"'"
 # Quoting habits add these at the two outer ends of a quote ("in shuffled
@@ -94,6 +124,8 @@ _NT_RE = re.compile(r"n't\b")
 # never puts a space before a separator, so only that pattern closes up.
 _SPACED_SEPARATOR_RE = re.compile(r"(?<=\d)\s+([.,])\s*(?=\d)")
 _SPACED_UNIT_RE = re.compile(r"(?<=\d)\s+(?=[%×])")
+# U+2212 is only ever a minus, so a space after it is the PDF's, as in "− 0.3".
+_SPACED_MINUS_RE = re.compile(r"\u2212\s+(?=\d)")
 _SUBSCRIPT_RE = re.compile(r"(?<=[^\W_])_(?=[^\W_])")
 _DECIMAL_RANGE_RE = re.compile(r"(?<=\d\.\d)(\d*)\s*[-\u2010-\u2015\u2212]\s*(?=\d+\.\d)")
 # What a page sets into the running text, which reads on past it.
@@ -114,29 +146,37 @@ def tokens(normalized: str) -> list[str]:
     return _TOKEN_RE.findall(normalized)
 
 
-def _exact(fragment: str, text: str) -> bool:
-    """Substring match that cannot start or end inside a word or number.
+def _exact_end(fragment: str, text: str, after: int) -> int | None:
+    """Where the first exact match of ``fragment`` at token ``after`` or later ends, as a
+    token index, or None. The match cannot start or end inside a word or number.
 
     As in ``tokens``, 41.2 and 41,000 are single numbers, so "41" does not match
-    inside either.
+    inside either, and a minus sign is the number's own, so "12.5" does not match
+    "-12.5".
     """
     pattern = re.escape(fragment)
     if fragment[:1].isalnum():
-        pattern = r"(?<![^\W_])(?<![^\W_][.,])" + pattern
+        pattern = rf"(?<![^\W_])(?<![^\W_][.,])(?<!{_SIGN})" + pattern
     if fragment[-1:].isalnum():
         pattern = pattern + r"(?![^\W_]|[.,][^\W_])"
-    return re.search(pattern, text) is not None
+    found, pos = re.compile(pattern), 0
+    while (m := found.search(text, pos)) is not None:
+        if len(_alignment_tokens(text[: m.start()])) >= after:
+            return len(_alignment_tokens(text[: m.end()]))
+        pos = m.start() + 1
+    return None
 
 
 def _alignment_tokens(normalized: str) -> list[str]:
-    """Tokens for ordered alignment, with contracted negations spelled out as ``not``."""
+    """Tokens for ordered alignment: contracted negations spelled out as ``not``, and a
+    number's minus sign kept on it."""
     for pattern, spelled in _CONTRACTIONS:
         normalized = pattern.sub(spelled, normalized)
-    return tokens(_NT_RE.sub(" not", normalized))
+    return _SIGNED_TOKEN_RE.findall(_NT_RE.sub(" not", normalized))
 
 
 def _is_critical(token: str) -> bool:
-    return token in NEGATIONS or any(ch.isdigit() for ch in token)
+    return token in NEGATIONS or token in _DIRECTIONS or any(ch.isdigit() for ch in token)
 
 
 def _lcs_pairs(quote: list[str], window: list[str]) -> list[tuple[int, int]]:
@@ -193,11 +233,12 @@ def _critical_tokens_agree(quote: list[str], region: list[str]) -> bool:
     return not any(have[t] > want[t] for t in have if t in NEGATIONS)
 
 
-def _ordered_match(quote: list[str], text: list[str]) -> bool:
-    """Whether enough quote tokens align in order with one bounded window of ``text``."""
+def _ordered_match(quote: list[str], text: list[str]) -> int | None:
+    """Where enough quote tokens align in order with one bounded window of ``text``: the
+    index just past the last aligned token of the earliest such window, or None."""
     need_hits = math.ceil(WINDOW_OVERLAP * len(quote))
     size = min(len(text), 2 * len(quote) - need_hits + 2)
-    for start in _candidate_starts(quote, text, size, need_hits):
+    for start in sorted(_candidate_starts(quote, text, size, need_hits)):
         window = text[start : start + size]
         pairs = _lcs_pairs(quote, window)
         if len(pairs) < need_hits:
@@ -207,17 +248,21 @@ def _ordered_match(quote: list[str], text: list[str]) -> bool:
         first = max(0, start + pairs[0][1] - pairs[0][0])
         last = start + pairs[-1][1] + len(quote) - pairs[-1][0]
         if _critical_tokens_agree(quote, text[first:last]):
-            return True
-    return False
+            return start + pairs[-1][1] + 1
+    return None
 
 
-def _fragment_matches(fragment: str, text: str, text_tokens: list[str]) -> bool:
+def _fragment_end(fragment: str, text: str, text_tokens: list[str], after: int) -> int | None:
+    """Where ``fragment`` matches ``text`` at token ``after`` or later: the token index
+    just past the match, or None."""
     quote_tokens = tokens(fragment)
-    if len(quote_tokens) < MIN_WINDOW_TOKENS:
-        return bool(quote_tokens) and _exact(fragment, text)
-    if _exact(fragment, text):
-        return True
-    return _ordered_match(_alignment_tokens(fragment), text_tokens)
+    if not quote_tokens:
+        return None
+    end = _exact_end(fragment, text, after)
+    if end is not None or len(quote_tokens) < MIN_WINDOW_TOKENS:
+        return end
+    found = _ordered_match(_alignment_tokens(fragment), text_tokens[after:])
+    return None if found is None else after + found
 
 
 def _fragments(quote: str) -> list[str]:
@@ -226,19 +271,27 @@ def _fragments(quote: str) -> list[str]:
     return [part for part in parts if part]
 
 
-def _layout_form(text: str) -> str:
-    """``text`` with spaced number separators and decimal ranges closed up, and subscript
-    underscores as spaces."""
-    text = _DECIMAL_RANGE_RE.sub(r"\1", _SPACED_SEPARATOR_RE.sub(r"\1", text))
+def _layout_form(text: str, *, ranges: bool = False) -> str:
+    """``text`` with spaced number separators and minus signs closed up and subscript
+    underscores as spaces. With ``ranges``, a decimal range's dash goes too ("2.4-4.7" ->
+    "2.44.7")."""
+    text = _SPACED_SEPARATOR_RE.sub(r"\1", _SPACED_MINUS_RE.sub("\u2212", text))
+    if ranges:
+        text = _DECIMAL_RANGE_RE.sub(r"\1", text)
     return _SUBSCRIPT_RE.sub(" ", _SPACED_UNIT_RE.sub("", text))
 
 
 def _matches(quote: str, candidates: list[str]) -> bool:
+    """Whether every fragment of ``quote`` matches one candidate, each after the last."""
     fragments = _fragments(quote)
-    for candidate in candidates:
+    for candidate in candidates if fragments else []:
         text = normalize(candidate)
         text_tokens = _alignment_tokens(text)
-        if fragments and all(_fragment_matches(f, text, text_tokens) for f in fragments):
+        at: int | None = 0
+        for fragment in fragments:
+            if (at := _fragment_end(fragment, text, text_tokens, at)) is None:
+                break
+        if at is not None:
             return True
     return False
 
@@ -250,9 +303,11 @@ def verify_quote(
 
     Candidates are the span, span + next and previous + span. Every
     ellipsis-separated fragment of the quote must match within one candidate. A
-    quote that fails as written is tried once more with both sides in layout
-    form, so "10.75" and "T_comp" match extracted text that reads "10 . 75" and
-    "T comp".
+    quote that fails as written is tried again with both sides in layout form,
+    so "10.75" and "T_comp" match extracted text that reads "10 . 75" and
+    "T comp". Only the quote may also lose a decimal range's dash, to match a
+    parse that dropped it ("2.44.7"); a source that kept its dash holds the
+    quote to the same two numbers, so "2.44-4.7" never matches "2.4-44.7".
     """
     prev, nxt = neighbors
     candidates = [span.text]
@@ -262,9 +317,10 @@ def verify_quote(
         candidates.append(prev.text + "\n" + span.text)
     if _matches(quote, candidates):
         return "verified"
-    laid_quote, laid = _layout_form(quote), [_layout_form(c) for c in candidates]
-    if (laid_quote, laid) != (quote, candidates) and _matches(laid_quote, laid):
-        return "verified"
+    laid = [_layout_form(c) for c in candidates]
+    for laid_quote in dict.fromkeys((_layout_form(quote), _layout_form(quote, ranges=True))):
+        if (laid_quote, laid) != (quote, candidates) and _matches(laid_quote, laid):
+            return "verified"
     return "unverified"
 
 
@@ -282,10 +338,48 @@ class SpanLookup:
         self._position = {
             s.span_id: (k, i) for k, group in enumerate(self._groups) for i, s in enumerate(group)
         }
+        self._word_sets: dict[str, frozenset[str]] = {}
 
     def resolve(self, ref: str) -> Span | None:
         span_id = resolve_span_ref(ref, self._by_seq, self._by_id)
         return self._by_id[span_id] if span_id is not None else None
+
+    def relocate(self, quote: str, cited: Span) -> Span | None:
+        """The span of ``cited``'s source that holds ``quote``, when ``cited`` does not.
+
+        A model can copy a passage word for word and name a span a page away from
+        it. The words are still the document's, so the citation can move to where
+        they are: a span that holds the quote alone or, failing any, one that holds
+        it joined with a neighbor; of several, the one nearest ``cited``. A quote of
+        fewer than ``MIN_RELOCATE_TOKENS`` tokens is too common to place this way.
+        """
+        said = tokens(normalize(quote))
+        if len(said) < MIN_RELOCATE_TOKENS:
+            return None
+        want = set(said)
+        k, at = self._position[cited.span_id]
+        # A span must hold half the quote's words to be read; one side of a quote
+        # that crosses into a neighbor always does.
+        near = [
+            s
+            for s in self._groups[k]
+            if s.span_id != cited.span_id and 2 * len(want & self._words(s)) >= len(want)
+        ]
+        for joined in (False, True):
+            hits = [
+                s
+                for s in near
+                if verify_quote(quote, s, self.neighbors(s) if joined else (None, None))
+                == "verified"
+            ]
+            if hits:
+                return min(hits, key=lambda s: abs(self._position[s.span_id][1] - at))
+        return None
+
+    def _words(self, span: Span) -> frozenset[str]:
+        if (words := self._word_sets.get(span.span_id)) is None:
+            words = self._word_sets[span.span_id] = frozenset(tokens(normalize(span.text)))
+        return words
 
     def neighbors(self, span: Span) -> tuple[Span | None, Span | None]:
         """The spans either side; for running text, the running text past any floats."""
@@ -322,6 +416,8 @@ def _check(
     if span is None:
         return citation.model_copy(update={"status": "missing_span"})
     status = verify_quote(citation.quote, span, lookup.neighbors(span))
+    if status == "unverified" and (holder := lookup.relocate(citation.quote, span)) is not None:
+        span, status = holder, "verified"
     return citation.model_copy(update={"span_id": span.span_id, "status": status})
 
 
@@ -333,7 +429,9 @@ def verify_citations(
     """Citations with ``status`` set and span references rewritten to full span IDs.
 
     A span reference that does not resolve is ``missing_span``. A span citation
-    with an empty quote is ``unverified``. Event citations verify by existence
+    with an empty quote is ``unverified``. A quote found in another span of the
+    cited source instead verifies there, and the citation names that span (see
+    ``SpanLookup.relocate``). Event citations verify by existence
     through ``event_exists`` (which also decides visibility) and stay
     ``not_checked`` without it.
     """

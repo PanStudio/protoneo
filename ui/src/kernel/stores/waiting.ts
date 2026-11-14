@@ -1,15 +1,22 @@
 // What waits on the human, in one list (spec 09, the drive bar and Home): each
 // served app's own waiting items, then the runs awaiting a human that no app
 // lists. The drive bar and Home read this one store, so their counts agree.
+// The same pass reads the machine work apps do outside a run, such as a report
+// being written, so "at work" covers it too.
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { useKernelServices } from '../services'
-import type { AppWaiting, AppWaitingItem, AppWaitingRead, NavApp } from '../shell/registry'
+import type { AppWaiting, AppWaitingItem, AppWaitingRead, AppWorkingItem, NavApp } from '../shell/registry'
 import { useAppsStore } from './apps'
 import { useRunsStore } from './runs'
 
 export interface WaitingEntry extends AppWaitingItem {
   /** The app's navigation label, or "Runs". */
+  from: string
+}
+
+export interface WorkingEntry extends AppWorkingItem {
+  /** The app's navigation label. */
   from: string
 }
 
@@ -21,6 +28,8 @@ export const useWaitingStore = defineStore('waiting', () => {
   const apps = useAppsStore()
   const runs = useRunsStore()
   const listed = shallowRef<WaitingEntry[]>([])
+  /** The apps' machine work that is not a run. */
+  const working = shallowRef<WorkingEntry[]>([])
   const status = ref<'idle' | 'loading' | 'ready'>('idle')
   /** The last read missed a list, so the count may be short: never say "nothing" then. */
   const unread = ref(false)
@@ -28,6 +37,7 @@ export const useWaitingStore = defineStore('waiting', () => {
 
   const owners = computed(() => apps.nav.filter((a) => a.waiting))
   const owned = computed(() => new Set(owners.value.map((a) => a.name)))
+  const workers = computed(() => apps.nav.filter((a) => a.working))
   const items = computed<WaitingEntry[]>(() => [
     ...listed.value,
     ...runs.waiting
@@ -81,9 +91,20 @@ export const useWaitingStore = defineStore('waiting', () => {
       }
       const owning = owners.value
       const code = await Promise.all(owning.map((a) => readerOf(a.name, a.waiting!).catch(() => null)))
-      // Every list and the runs are asked in one beat, so they travel as one request.
-      const [lists, read] = await Promise.all([Promise.all(owning.map((a, i) => listOf(a, code[i] ?? null))), runs.loadLive()])
+      // Every list, the runs and the apps' work are asked in one beat, so they travel as one request.
+      const [lists, read, work] = await Promise.all([
+        Promise.all(owning.map((a, i) => listOf(a, code[i] ?? null))),
+        runs.loadLive(),
+        // A missed read keeps what the app was last seen doing.
+        Promise.all(
+          workers.value.map(async (a) => {
+            const got = await a.working!().catch(() => null)
+            return (got ?? working.value.filter((w) => w.from === a.label)).map((w) => ({ ...w, from: a.label }))
+          }),
+        ),
+      ])
       listed.value = lists.flatMap((l) => l.items)
+      working.value = work.flat()
       unread.value = apps.status === 'error' || lists.some((l) => l.missed) || !read
       status.value = 'ready'
     })().finally(() => {
@@ -103,5 +124,5 @@ export const useWaitingStore = defineStore('waiting', () => {
     }, 1600)
   }
 
-  return { items, count, status, unread, load, nudge }
+  return { items, count, working, status, unread, load, nudge }
 })

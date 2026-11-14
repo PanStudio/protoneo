@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import type { ReferenceEntry } from '../source/adapters'
 import { useSourceStore } from '../stores/source'
 import { useAidsStore } from './aids'
-import { aidsIn, referenceLines, termsOf, type ReferenceLine } from './peek'
+import { aidsIn, misnamed, namedBefore, referenceLines, termsOf, type Misnamed, type ReferenceLine } from './peek'
 import type { DefinitionAid } from './types'
 
 const props = defineProps<{ text: string; sourceId: string }>()
@@ -20,18 +20,18 @@ const byNumber = computed(() => new Map(store.value.structure.references.filter(
 const found = computed(() => aidsIn(props.text, terms.value))
 
 const cites = computed(() => {
-  const seen = new Set<number>()
-  const out: { n: number; entry: ReferenceEntry | null; line: ReferenceLine | null }[] = []
+  const out = new Map<number, { n: number; entry: ReferenceEntry | null; line: ReferenceLine | null; wrong: Misnamed | null }>()
   for (const f of found.value) {
     if (!('numbers' in f)) continue
+    const wrong = misnamed(namedBefore(props.text.slice(0, f.start)), f.numbers.map((n) => byNumber.value.get(n) ?? null), lines.value)
     for (const n of f.numbers) {
-      if (seen.has(n)) continue
-      seen.add(n)
       const entry = byNumber.value.get(n) ?? null
-      out.push({ n, entry, line: entry ? (lines.value.get(entry) ?? null) : null })
+      const row = out.get(n) ?? { n, entry, line: entry ? (lines.value.get(entry) ?? null) : null, wrong: null }
+      row.wrong ??= wrong
+      out.set(n, row)
     }
   }
-  return out
+  return [...out.values()]
 })
 const defined = computed(() => {
   const seen = new Map<string, DefinitionAid>()
@@ -55,6 +55,10 @@ const credit = (line: ReferenceLine) => [line.who, line.year].filter(Boolean).jo
           <p v-else class="row out">
             <span class="tag">[{{ c.n }}]</span>
             <span class="title">Not in the reference list</span>
+          </p>
+          <p v-if="c.wrong" class="misnamed">
+            The text names {{ c.wrong.name }} here, but [{{ c.n }}] is not by {{ c.wrong.name }}. {{ c.wrong.name }} is first author of
+            <template v-for="(e, i) in c.wrong.leads" :key="e.number ?? i"><template v-if="i">{{ i === c.wrong.leads.length - 1 ? ' and ' : ', ' }}</template><button type="button" class="lead" @click="emit('reference', e)">[{{ e.number }}]</button></template>.
           </p>
         </li>
       </ul>
@@ -166,5 +170,27 @@ button.row:focus-visible {
   color: var(--pn-warn);
   font-family: var(--pn-font);
   font-style: normal;
+}
+
+.misnamed {
+  margin: 0;
+  padding: 0 var(--pn-space-2) 3px calc(3ch + var(--pn-space-4));
+  color: var(--pn-warn);
+  font: 400 var(--pn-text-xs) / 1.45 var(--pn-font);
+}
+
+.lead {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pn-accent);
+  font: 400 var(--pn-text-xs) var(--pn-font-mono);
+  cursor: pointer;
+}
+
+.lead:hover,
+.lead:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 </style>

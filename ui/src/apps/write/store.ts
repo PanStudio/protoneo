@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
+import { ApiError } from '../../kernel/api/problem'
 import type { components } from '../../kernel/api/schema'
 import { useKernelServices } from '../../kernel/services'
 
@@ -50,6 +51,8 @@ export const useWriteStore = defineStore('app-write', () => {
   const busy = ref(false)
   const following = ref(false)
   const error = ref<string | null>(null)
+  /** The server has no session at the address loaded last. */
+  const missing = ref(false)
   let streamAbort: AbortController | null = null
   // The drive bar, Home and the list ask for the summaries within a beat of each
   // other; they share one read for a moment. A write here, or news of a turn's
@@ -119,6 +122,7 @@ export const useWriteStore = defineStore('app-write', () => {
   async function loadSession(sessionId: string): Promise<void> {
     loading.value = true
     error.value = null
+    missing.value = false
     try {
       const [loaded, history, checks] = await Promise.all([
         api.get('/api/v1/apps/write/sessions/{session_id}', { path: { session_id: sessionId } }),
@@ -130,6 +134,7 @@ export const useWriteStore = defineStore('app-write', () => {
       verifications.value = checks
     } catch (cause) {
       error.value = failure(cause)
+      missing.value = cause instanceof ApiError && cause.status === 404
     } finally {
       loading.value = false
     }
@@ -312,7 +317,7 @@ export const useWriteStore = defineStore('app-write', () => {
 
   return {
     sessions, session, turns, turn, events, diff, weaknesses, preview, browseResult,
-    verifications, reviewJobs, deciding, verdictError, loading, busy, following, error,
+    verifications, reviewJobs, deciding, verdictError, loading, busy, following, error, missing,
     summaries, loadSessions, browse, createSession, loadSession, loadWeaknesses, previewHandoff,
     clearPreview, launchHandoff, launchTask, loadTurn, loadDiff, turnEvents, loadEvents, follow,
     stopFollowing, setVerdict, cancel, verify, loadReviewJobs,

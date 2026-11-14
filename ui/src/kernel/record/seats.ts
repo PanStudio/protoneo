@@ -45,16 +45,31 @@ export function seatParts(text: string, resolve: (label: string) => string | nul
   return out
 }
 
+// A seat's name is drawn as one box, and a line may break after a box even
+// before a comma, so the punctuation or "'s" that follows a name stays on its line.
+const TRAIL = /^(?:['’]s\b|[,.;:!?)\]”’])+/
+
 /** Text a speaker wrote, as nodes: its mentions drawn as the seats they name. */
 export function seatNodes(text: string, speaker: string | null | undefined, record: RecordContext | null): (VNode | string)[] {
   const seat = record?.seat
   if (!speaker || !seat || !record) return [text]
   const { roster } = record
-  return seatParts(text, (label) => seat(speaker, label)).map((p) =>
-    p.t === 'text'
-      ? p.text
-      : h('b', { class: 'pn-who', style: { '--who': roster.color(p.pid) }, title: `${roster.short(speaker)} wrote “${p.label}”` }, roster.short(p.pid)),
-  )
+  const parts = seatParts(text, (label) => seat(speaker, label))
+  const out: (VNode | string)[] = []
+  let skip = 0
+  parts.forEach((p, i) => {
+    if (p.t === 'text') {
+      if (p.text.length > skip) out.push(p.text.slice(skip))
+      skip = 0
+      return
+    }
+    const name = h('b', { class: 'pn-who', style: { '--who': roster.color(p.pid) }, title: `${roster.short(speaker)} wrote “${p.label}”` }, roster.short(p.pid))
+    const next = parts[i + 1]
+    const glued = next?.t === 'text' ? (TRAIL.exec(next.text)?.[0] ?? '') : ''
+    out.push(glued ? h('span', { style: { whiteSpace: 'nowrap' } }, [name, glued]) : name)
+    skip = glued.length
+  })
+  return out
 }
 
 type Viewers = Record<string, Record<string, string>>

@@ -18,7 +18,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from apps.review.programs import FormField
-from apps.review.worksheet.model import Answer, CitationView, FieldState, Ruling
+from apps.review.worksheet.model import Answer, Approval, CitationView, FieldState, Ruling
 
 __all__ = ["VerifyItem", "counts", "digest", "verify_items"]
 
@@ -216,13 +216,32 @@ def verify_items(
     return [item for kind, group in groups for item in group[: _PER_KIND[kind]]]
 
 
-def digest(states: Mapping[str, FieldState], rulings: Mapping[str, Ruling]) -> str:
-    """A hash of the answers and rulings as they stand."""
-    body = {
+def digest(
+    states: Mapping[str, FieldState],
+    rulings: Mapping[str, Ruling],
+    checked: Iterable[str] | None = None,
+) -> str:
+    """A hash of the answers, rulings and ticked checks as they stand. Without
+    ``checked``, the hash a signature carried before the ticks were covered."""
+    body: dict[str, Any] = {
         "answers": {k: s.value for k, s in sorted(states.items()) if s.value is not None},
         "rulings": {k: r.side for k, r in sorted(rulings.items())},
     }
+    if checked is not None:
+        body["checked"] = sorted(checked)
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def signed_as_it_stands(
+    approval: Approval,
+    states: Mapping[str, FieldState],
+    rulings: Mapping[str, Ruling],
+    checked: Iterable[str],
+) -> bool:
+    """Whether the review still reads as signed: no answer, ruling or tick changed
+    since. The signed review lists the ticks, so changing one asks for a new signature;
+    a signature made before ticks were covered is held to its answers and rulings."""
+    return approval.digest in (digest(states, rulings, checked), digest(states, rulings))
 
 
 def counts(

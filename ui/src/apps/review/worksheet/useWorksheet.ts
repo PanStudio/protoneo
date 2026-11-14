@@ -49,11 +49,13 @@ export function useWorksheet(jobId: string) {
     }
   }
 
-  async function setField(fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }): Promise<void> {
+  async function setField(fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }): Promise<boolean> {
     try {
       show(await api.put(`${base}/fields/{field_id}`, { path: { ...path, field_id: fieldId }, body: { ...body, discard_suggestion: body.discard_suggestion ?? false } }))
+      return true
     } catch (cause) {
       fail(cause)
+      return false
     }
   }
 

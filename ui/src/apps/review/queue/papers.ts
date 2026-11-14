@@ -10,8 +10,9 @@ export interface PaperRow extends QueueItem {
   packet: boolean
   runId: string | null
   runStatus: string | null
-  /** An author's row: the report is theirs to read, with no form to fill. */
-  author?: boolean
+  /** Nothing to fill and sign: an author's row, or a reviewer's on a program with no
+   *  review form. The report is theirs to read. */
+  reportOnly?: boolean
 }
 
 export interface PaperDetails {
@@ -33,7 +34,9 @@ function fromJob(job: Job): PaperRow {
   const stage = jobStage(job)
   const href = `/review/jobs/${job.jobId}`
   // An author reads the report; the workspace calls that tab Report, not Your review.
-  const reads = stage === 'your_review' && job.role !== 'reviewer'
+  // A reviewer whose program has no review form has nothing to fill or sign either.
+  const reportOnly = job.role !== 'reviewer' || !job.hasForm
+  const reads = stage === 'your_review' && reportOnly
   // A stopped panel has nothing more to read than its record; Add papers reopens the
   // checked submission so the panel can be started again.
   const again = ['failed', 'cancelled'].includes(job.runStatus) && !!job.submissionId
@@ -50,7 +53,7 @@ function fromJob(job: Job): PaperRow {
       spread: null, decided: true, scale_min: null, scale_max: null,
     })),
     your_scores: [], started_at: job.createdAt, updated_at: job.createdAt ?? '',
-    error: job.runError || job.reportError, packet: false, runId: job.runId, runStatus: job.runStatus, author: job.role !== 'reviewer',
+    error: job.runError || job.reportError, packet: false, runId: job.runId, runStatus: job.runStatus, reportOnly,
   }
 }
 
@@ -166,12 +169,12 @@ const STAGE_NUMBER: Record<Stage, number> = {
 export function paperStatus(item: PaperRow): { status: string; label: string } {
   if (item.runStatus === 'paused') return { status: 'paused', label: 'Paused' }
   // The job page says the same: an author's stage 8 is a finished report, not a task.
-  return item.author && item.stage === 'your_review' ? { status: 'completed', label: 'Report ready' } : stageStatus(item.stage)
+  return item.reportOnly && item.stage === 'your_review' ? { status: 'completed', label: 'Report ready' } : stageStatus(item.stage)
 }
 
-export function stageSummary(item: QueueItem & { runStatus?: string | null; packet?: boolean; author?: boolean }): string {
+export function stageSummary(item: QueueItem & { runStatus?: string | null; packet?: boolean; reportOnly?: boolean }): string {
   if (item.runStatus === 'paused') return 'Paused · Waiting on you'
-  if (item.author && item.stage === 'your_review') return 'Stage 8 of 9 · Report ready'
+  if (item.reportOnly && item.stage === 'your_review') return 'Stage 8 of 9 · Report ready'
   if (item.stage === 'panel' && item.packet === false) return 'Panel in progress'
   const n = STAGE_NUMBER[item.stage]
   const label = {
@@ -195,7 +198,7 @@ export function stoppedWords(item: PaperRow): string {
 export function paperGroup(item: PaperRow): PaperGroup {
   if (item.needs_you) return 'yours'
   if (item.stage === 'failed') return 'stopped'
-  if (item.stage === 'exported' || (item.author && item.stage === 'your_review')) return 'done'
+  if (item.stage === 'exported' || (item.reportOnly && item.stage === 'your_review')) return 'done'
   return 'panel'
 }
 

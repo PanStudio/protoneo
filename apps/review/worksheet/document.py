@@ -18,8 +18,11 @@ def _question(text: str) -> str:
     return re.sub(r"\s*\(required\)\s*$", "", text, flags=re.IGNORECASE).strip()
 
 
-def _answer(f: FieldView) -> str:
+def _answer(f: FieldView, signed: bool) -> str:
     if not f.confirmed:
+        # Signed, an optional question left open was the reviewer's choice, not a to-do.
+        if signed:
+            return "_Left unanswered._"
         if f.origin == "panel":
             return "_Not yours yet: the panel's draft is still on the worksheet._"
         return "_Not answered yet._"
@@ -29,16 +32,29 @@ def _answer(f: FieldView) -> str:
     return text or "_Left blank._"
 
 
-def review_markdown(title: str, fields: Sequence[FieldView], *, when: str) -> str:
-    """Markdown of the reviewer's answers to ``fields``, in form order."""
+def review_markdown(
+    title: str, fields: Sequence[FieldView], *, when: str,
+    signed: str | None = None, current: bool = False,
+) -> str:  # fmt: skip
+    """Markdown of the reviewer's answers to ``fields``, in form order.
+
+    ``signed`` is when the reviewer signed, if they have; ``current`` says the answers
+    are still the ones the signature covers. A file passed on says which it is."""
     open_ = [_question(f.question) for f in fields if f.required and not f.confirmed]
-    out = [f"# Your review: {title}", "", f"_Your answers as of {when}._", ""]
+    if signed and current:
+        said = f"_Signed {signed}: the answers your signature covers._"
+    elif signed:
+        said = (f"_Your answers as of {when}. You signed {signed}, then changed the review;"
+                " sign again to cover the changes._")  # fmt: skip
+    else:
+        said = f"_Your answers as of {when}._"
+    out = [f"# Your review: {title}", "", said, ""]
     if open_:
         n = len(open_)
         out += [f"> {n} required {'answer needs' if n == 1 else 'answers need'} you: "
                 + "; ".join(open_) + ".", ""]  # fmt: skip
     for f in fields:
-        out += [f"## {_question(f.question)}", "", _answer(f), ""]
+        out += [f"## {_question(f.question)}", "", _answer(f, bool(signed and current)), ""]
     return "\n".join(out).rstrip() + "\n"
 
 

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from apps.review.export.offline_forms import MissingFields, form_answers
-from apps.review.linklings import Fill, block_for, fill, parse
+from apps.review.linklings import Fill, block_for, fill, parse, parse_linklings
 from apps.review.programs import FormField, ReviewForm
 
 FORM = Path(__file__).parents[2] / "fixtures" / "forms" / "linklings_synthetic.txt"
@@ -72,3 +72,11 @@ def test_fill_takes_rating_from_ledger_and_keeps_other_blocks() -> None:
     assert text.splitlines()[first.start : first.stop] == out.splitlines()[first.start : first.stop]
     assert fill(out, "syn002", [Fill("Overall Merit", "choice", "3")]) == out
     assert len(after) == 2
+
+
+def test_a_guidance_line_under_a_text_question_introduces_the_next_question() -> None:
+    template = parse_linklings(FORM.read_text())
+    kinds = {q.title: (q.kind, q.options) for q in template.questions}
+    assert kinds["Comments for the Committee"] == ("text", [])
+    assert template.guidance == ["Overall Merit. Keep the rating consistent with the review."]
+    assert kinds["Send me a copy by email?"] == ("confirm", ["yes"])

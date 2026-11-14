@@ -2,7 +2,7 @@
 // The ranked cohort: one row per submission with its decisions, how far the
 // panel ended apart, open disputes, evidence quality and flags. Clicking a
 // criterion's header ranks by it.
-import { fullLabel, shortLabel } from '../../../kernel/record/label'
+import { cellLabel, fullLabel } from '../../../kernel/record/label'
 import { runWords } from '../../../kernel/run/display'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import POwn from '../../../kernel/ui/POwn.vue'
@@ -58,7 +58,7 @@ function link(row: CohortRow) {
             <template v-if="row.status === 'completed'">
               <td v-for="c in criteria" :key="c.criterionId" :data-label="c.title" class="score">
                 <POwn by="panel" label="Panel decision" inline><PScoreCell :value="row.decisions[c.criterionId]" :min="c.min" :max="c.max" size="sm" :title="fullLabel(row.labels[c.criterionId] ?? c.title)" /></POwn>
-                <span v-if="row.labels[c.criterionId]" class="lbl" :title="fullLabel(row.labels[c.criterionId]!)">{{ shortLabel(row.labels[c.criterionId]!) }}</span>
+                <span v-if="row.labels[c.criterionId]" class="lbl" :title="fullLabel(row.labels[c.criterionId]!)">{{ cellLabel(row.labels[c.criterionId]!, row.decisions[c.criterionId]) }}</span>
               </td>
               <td data-label="Spread" class="r pn-mono" :title="widest(row) ? title(widest(row)!.criterion) : undefined">{{ widest(row)?.value.toFixed(1) ?? '–' }}</td>
               <td data-label="Open cruxes" :class="['r', 'pn-mono', { signal: row.openCruxes > 0 }]">{{ row.openCruxes }}</td>

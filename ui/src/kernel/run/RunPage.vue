@@ -9,6 +9,7 @@ import PButton from '../ui/PButton.vue'
 import PPage from '../ui/PPage.vue'
 import { formatWhen } from '../ui/status'
 import type { CitationSelection } from './adapters'
+import { seatWords } from './display'
 import RunConsole from './RunConsole.vue'
 
 const props = defineProps<{ runId: string }>()
@@ -24,7 +25,8 @@ const home = computed(() => {
   const r = run.value.run
   return r ? apps.runPage({ app: r.app, id: props.runId, meta: r.meta }) : null
 })
-const seats = computed(() => run.value.participants.length)
+// Panelists as the app's own pages count them; you, as chair, are not a seat.
+const seats = computed(() => seatWords(run.value.participants))
 const criteria = computed(() => run.value.criteria.length)
 // The console owns the stream; the page only loads.
 watch(
@@ -45,11 +47,11 @@ function openCitation(selection: CitationSelection): void {
 </script>
 
 <template>
-  <PPage class="run-page" :crumbs="[{ label: 'Runs', to: '/runs' }]" :title="run.run?.title || runId" wide :hold="!run.run && run.status !== 'error'">
+  <PPage class="run-page" :crumbs="[{ label: 'Runs', to: '/runs' }]" :title="run.run?.title || (run.error?.status === 404 ? 'Run' : runId)" wide :hold="!run.run && run.status !== 'error'">
     <template #meta>
       <span v-if="appLabel" class="sign"><span class="pn-sign pn-sign--pencil" aria-hidden="true" />{{ appLabel }} run</span>
       <span v-if="run.run?.startedAt || run.run?.createdAt">Started {{ formatWhen(run.run.startedAt ?? run.run.createdAt) }}</span>
-      <span v-if="run.run" class="pn-num">{{ seats }} {{ seats === 1 ? 'seat' : 'seats' }} · {{ criteria }} {{ criteria === 1 ? 'criterion' : 'criteria' }}</span>
+      <span v-if="run.run" class="pn-num"><template v-if="seats">{{ seats }} · </template>{{ criteria }} {{ criteria === 1 ? 'criterion' : 'criteria' }}</span>
       <span v-if="run.run?.lineup">Lineup <span class="pn-mono">{{ run.run.lineup }}</span></span>
       <span v-if="run.run?.title" class="pn-mono pn-faint" title="Run id">{{ runId }}</span>
     </template>

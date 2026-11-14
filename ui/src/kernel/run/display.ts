@@ -396,3 +396,28 @@ export function eventText(event: { speaker: string; kind: string; text: string }
   }
   return event.text
 }
+
+/** A panelist reads the work and scores it; the other seats synthesize, judge or keep the record. */
+export function isPanelist(capabilities: readonly string[]): boolean {
+  return capabilities.includes('assess') || capabilities.includes('respond')
+}
+
+/** The machine seats in the words each app's own pages use: "4 panelists and a synthesizer",
+ * "3 assessors, 3 advocates and a judge". A seat that both scores and argues is a panelist. */
+export function seatWords(seats: readonly { role: string; kind?: string; capabilities: readonly string[] }[]): string {
+  const counts = new Map<string, number>()
+  const named: string[] = []
+  for (const s of seats) {
+    if (s.kind === 'human') continue
+    const assess = s.capabilities.includes('assess')
+    const respond = s.capabilities.includes('respond')
+    const kind = assess && respond ? 'panelist' : assess ? 'assessor' : respond ? 'advocate' : null
+    if (kind) counts.set(kind, (counts.get(kind) ?? 0) + 1)
+    else named.push(s.role.toLowerCase())
+  }
+  const parts = [
+    ...[...counts].map(([kind, n]) => (n === 1 ? `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}` : `${n} ${kind}s`)),
+    ...named.map((r) => `${/^[aeiou]/.test(r) ? 'an' : 'a'} ${r}`),
+  ]
+  return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+}

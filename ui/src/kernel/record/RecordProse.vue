@@ -5,11 +5,12 @@
 import { computed, h, type VNode } from 'vue'
 import { useRecord } from './context'
 import EventRef from './EventRef.vue'
-import { parseProse, type Inline } from './prose'
+import { inlineProse, parseProse, type Inline } from './prose'
 import { seatNodes } from './seats'
 
 // The speaker, when known, names its "Panelist A" mentions as the seats they were.
-const props = defineProps<{ text: string; speaker?: string | null }>()
+// Inline runs the paragraphs together in one span, for a line-clamped quote.
+const props = defineProps<{ text: string; speaker?: string | null; inline?: boolean }>()
 const blocks = computed(() => parseProse(props.text))
 const record = useRecord()
 
@@ -31,6 +32,7 @@ function spans(items: Inline[]): (VNode | string)[] {
 }
 
 function Render(): VNode[] {
+  if (props.inline) return [h('span', spans(inlineProse(props.text)))]
   return blocks.value.map((b) => {
     if (b.type === 'p') return h('p', spans(b.inline))
     if (b.type === 'h') return h(`h${Math.min(6, b.level + 2)}`, spans(b.inline))
@@ -42,7 +44,8 @@ function Render(): VNode[] {
 </script>
 
 <template>
-  <div class="prose pn-prose"><Render /></div>
+  <span v-if="inline" class="prose-inline"><Render /></span>
+  <div v-else class="prose pn-prose"><Render /></div>
 </template>
 
 <style scoped>
@@ -71,7 +74,8 @@ function Render(): VNode[] {
   margin-top: 0.4em;
 }
 
-.prose :deep(.span-ref) {
+.prose :deep(.span-ref),
+.prose-inline :deep(.span-ref) {
   display: inline-block;
   margin: 0 1px;
   padding: 0 4px;
@@ -86,11 +90,13 @@ function Render(): VNode[] {
   cursor: pointer;
 }
 
-.prose :deep(.span-ref:hover) {
+.prose :deep(.span-ref:hover),
+.prose-inline :deep(.span-ref:hover) {
   box-shadow: inset 0 0 0 1px var(--pn-accent);
 }
 
-.prose :deep(strong) {
+.prose :deep(strong),
+.prose-inline :deep(strong) {
   font-weight: 600;
 }
 </style>

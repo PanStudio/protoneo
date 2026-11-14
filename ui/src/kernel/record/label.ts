@@ -36,3 +36,9 @@ export function quietCaps(label: string): string {
   const i = lower.search(/\p{L}/u)
   return i < 0 ? lower : lower.slice(0, i) + lower.charAt(i).toUpperCase() + lower.slice(i + 1)
 }
+
+/** A decision's words beside its score cell: the head, less the number the cell
+ *  shows, in sentence case ("2. BORDERLINE: …" beside a 2 reads "Borderline"). */
+export function cellLabel(label: string, value: unknown): string {
+  return quietCaps(besideCell(shortLabel(label), value))
+}

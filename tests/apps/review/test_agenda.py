@@ -123,6 +123,21 @@ def test_an_untrusted_claim_names_what_failed_a_quote_or_a_number() -> None:
     assert "does not match the paper" in quote.detail
 
 
+def test_a_claim_with_one_failed_quote_of_two_shows_the_failed_one() -> None:
+    event = LedgerEvent(
+        run_id="r", seq=1, event_id="e1", local_id="l1", kind="claim", speaker="p1",
+        text="The evaluation is only microbenchmarks.", created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        citations=[
+            Citation(span_id="s:1", quote="we study the following questions", status="verified"),
+            Citation(span_id="s:2", quote="words the paper never wrote", status="unverified"),
+        ],
+        verification="partially_verified",
+    )  # fmt: skip
+    (item,) = build_agenda(reduce([event]), [], ["p1"])
+    assert (item.span_id, item.quote) == ("s:2", "words the paper never wrote")
+    assert item.detail.startswith("One of this claim's 2 quotes does not match the paper")
+
+
 def test_the_chairs_scope_note_counts_its_items_in_words() -> None:
     assert _scope_note(1)["text"] == "The chair set the debate agenda: 1 item."
     assert _scope_note(3)["text"] == "The chair set the debate agenda: 3 items."

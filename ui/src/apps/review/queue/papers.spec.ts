@@ -75,11 +75,15 @@ describe('Papers records', () => {
     expect(paperStatus(author)).toEqual({ status: 'completed', label: 'Report ready' })
     expect(stageSummary(author)).toBe('Stage 8 of 9 · Report ready')
     expect(author.needs_you).toBe(false)
-    const reviewer = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed' })])[0]!
+    const reviewer = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed', has_form: true })])[0]!
     expect(paperStatus(reviewer)).toEqual({ status: 'awaiting_human', label: 'Your review' })
     expect(reviewer.needs_you).toBe(true)
+    // A reviewer on a program with no review form has no form to fill or sign: the report is theirs to read.
+    const formless = mergePapers([], [toJob({ job_id: 'f', submission_id: 's3', program_id: 'p', run_id: 'run_f', role: 'reviewer', run_status: 'completed', has_form: false })])[0]!
+    expect(formless).toMatchObject({ needs_you: false, next_action: { label: 'Read the report', href: '/review/jobs/f?tab=report' } })
+    expect(paperStatus(formless)).toEqual({ status: 'completed', label: 'Report ready' })
     // A review the reviewer is through with leaves what waits on you, before any details load.
-    const through = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed', review_done: true })])[0]!
+    const through = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed', review_done: true, has_form: true })])[0]!
     expect(through).toMatchObject({ stage: 'exported', needs_you: false, next_action: { label: 'Open your review', href: '/review/jobs/r?tab=review' } })
     // A finished paper says what was done, not the step still to take.
     expect(stageSummary(through)).toBe('Stage 9 of 9 · Exported')

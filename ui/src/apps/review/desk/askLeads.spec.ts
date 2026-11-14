@@ -32,6 +32,18 @@ describe('desk ask leads', () => {
     expect(leads[0]!.about?.spanIds).toEqual(['b:0', 'b:1', 'b:2'])
   })
 
+  it('asks a split a panelist asked about first, in the question\'s words, and once', () => {
+    const asked = (id: string, spans: number, question: string): DeskCrux => ({ ...crux(id, spans, 'Verify and correct the score.'), asked: question })
+    const leads = deskLeads({
+      map: null,
+      cruxes: [crux('a', 9, 'Measure it.'), asked('b', 1, 'Which score is right?'), asked('c', 2, 'Which score is right?'), asked('d', 0, 'Unanchored?')],
+      pageOf: (id) => (id === 'c:0' ? 3 : null),
+    })
+    expect(leads.map((l) => l.title)).toEqual(['Which score is right?', 'Measure it.'])
+    expect(leads[0]!.why).toBe('A panelist’s question in a split · p. 3')
+    expect(leads[0]!.question).toContain("The panel's dispute: The panel split over c.")
+  })
+
   it('asks after unsupported claims before thin ones, and after a number nothing holds', () => {
     const leads = deskLeads({
       map: map([claim('Fast', 'held'), claim('Thin one', 'thin'), claim('Bold', 'open', ['41.8 BLEU'])]),

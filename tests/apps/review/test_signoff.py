@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from typing import Any
 
 from apps.review.programs import FormField
-from apps.review.worksheet.document import document_stem
-from apps.review.worksheet.model import CitationView, FieldState, Ruling
-from apps.review.worksheet.signoff import counts, digest, verify_items
+from apps.review.worksheet.document import document_stem, review_markdown
+from apps.review.worksheet.model import Approval, CitationView, FieldState, FieldView, Ruling
+from apps.review.worksheet.signoff import counts, digest, signed_as_it_stands, verify_items
 
 
 def _span(span_id: str, text: str, *path: str) -> Any:
@@ -102,6 +102,17 @@ def test_counts_say_how_each_answer_became_yours() -> None:
     assert digest(states, rulings) != digest(states, {})
 
 
+def test_a_tick_changed_after_signing_asks_again_but_an_older_signature_holds() -> None:
+    states = {"a": FieldState(value="mine", origin="you")}
+    signed = Approval(at="t", digest=digest(states, {}, ["proof:s1"]))
+    assert signed_as_it_stands(signed, states, {}, ["proof:s1"])
+    assert not signed_as_it_stands(signed, states, {}, [])
+    # Signed before ticks were covered: held to its answers and rulings alone.
+    older = Approval(at="t", digest=digest(states, {}))
+    assert signed_as_it_stands(older, states, {}, [])
+    assert not signed_as_it_stands(older, {"a": FieldState(value="new", origin="you")}, {}, [])
+
+
 def test_the_review_files_share_the_signed_review_name() -> None:
     # The signed review (named in the browser) and these files read as one set.
     title = "Tanager: fast and easy distributed deep learning in TensorFlow"
@@ -111,3 +122,20 @@ def test_the_review_files_share_the_signed_review_name() -> None:
     assert document_stem("A short title", "job_1") == "a-short-title-your-review"
     assert document_stem("???", "job_1") == "job_1-your-review"
 
+
+def test_a_signed_review_says_an_open_optional_question_was_left_not_pending() -> None:
+    def field(fid: str, origin: Any, confirmed: bool, value: Any = None) -> FieldView:
+        return FieldView(
+            field_id=fid, question=fid.title(), instructions="", kind="text", required=False,
+            options=[], value=value, origin=origin, confirmed=confirmed, panel_value=None,
+            panel_spread=None, panel_label=None, citations=[], suggestion=None,
+        )  # fmt: skip
+
+    fields = [field("strengths", "you", True, "Clear."), field("comments", "panel", False),
+              field("copy", None, False)]  # fmt: skip
+    signed = review_markdown("T", fields, when="2026-11-14", signed="2026-11-14 02:20",
+                             current=True)  # fmt: skip
+    assert "Clear." in signed and signed.count("_Left unanswered._") == 2
+    assert "yet" not in signed
+    draft = review_markdown("T", fields, when="2026-11-14")
+    assert "_Not yours yet:" in draft and "_Not answered yet._" in draft

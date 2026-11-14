@@ -2,7 +2,7 @@
 // Steps in protocol order, each with its turns. Finished steps collapse to a
 // summary line; the step in progress stays open.
 import { computed, reactive } from 'vue'
-import type { CitationSelection, LedgerEntry } from './adapters'
+import { OFF_ROUTE, type CitationSelection, type LedgerEntry } from './adapters'
 import { statusLabel, statusTone, type Roster } from './display'
 import type { TimelineStep } from './feed'
 import TurnCard from './TurnCard.vue'
@@ -62,7 +62,7 @@ function tally(step: TimelineStep): string {
       <li v-for="step in steps" :key="step.stepIndex" class="step">
         <button type="button" class="step-head" :aria-expanded="isOpen(step)" @click="toggle(step)">
           <span class="chevron" :class="{ open: isOpen(step) }" aria-hidden="true">›</span>
-          <span class="index pn-num">Step {{ step.stepIndex + 1 }}</span>
+          <span class="index pn-num">{{ step.stepIndex === OFF_ROUTE ? 'After the run' : `Step ${step.stepIndex + 1}` }}</span>
           <span v-if="phaseName(step)" class="phase">{{ cap(phaseName(step)) }}</span>
           <span v-if="badge(step)" class="pn-badge" :data-tone="badge(step)!.tone">{{ badge(step)!.label }}</span>
           <span class="tally">{{ tally(step) }}</span>

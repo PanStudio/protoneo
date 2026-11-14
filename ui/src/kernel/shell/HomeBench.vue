@@ -18,7 +18,13 @@ const runs = useRunsStore()
 // The runs at work are read with what waits on you; until then "idle" is a guess.
 const waiting = useWaitingStore()
 const connection = useConnectionStore()
-const active = computed(() => runs.active.slice(0, 5))
+// The runs at work, then what the apps' machines do outside a run, such as a report being written.
+const active = computed(() =>
+  [
+    ...runs.active.map((r) => ({ id: r.runId, title: r.title || r.runId, since: r.startedAt, to: { name: 'run', params: { runId: r.runId } } })),
+    ...waiting.working.map((w) => ({ id: w.id, title: w.title, since: w.since ?? null, to: w.to })),
+  ].slice(0, 5),
+)
 const stopped = computed(() => stillStopped(runs.items).slice(0, 4))
 // The footnote marks, in a compositor's order; there are never more than four.
 const marks = ['†', '‡', '§', '¶']
@@ -43,9 +49,9 @@ onMounted(() => {
 
     <PSkeleton v-if="waiting.status !== 'ready' && !active.length" :lines="3" />
     <ul v-else-if="active.length" class="working">
-      <li v-for="r in active" :key="r.runId" class="w pn-open-row">
-        <RouterLink :to="{ name: 'run', params: { runId: r.runId } }" class="pn-cover" :aria-label="`Open ${r.title || r.runId}`" />
-        <PWorking :label="r.title || r.runId" :since="r.startedAt" />
+      <li v-for="r in active" :key="r.id" class="w pn-open-row">
+        <RouterLink :to="r.to" class="pn-cover" :aria-label="`Open ${r.title}`" />
+        <PWorking :label="r.title" :since="r.since" />
       </li>
     </ul>
     <p v-else-if="connection.lost" class="idle">What the machines are doing is not known while the server does not answer.</p>

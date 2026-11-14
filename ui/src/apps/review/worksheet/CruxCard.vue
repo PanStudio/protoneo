@@ -5,6 +5,7 @@
 // and the challenges still standing against it. Under either, your ruling.
 import { computed, reactive } from 'vue'
 import { useRecord } from '../../../kernel/record/context'
+import RecordProse from '../../../kernel/record/RecordProse.vue'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
 import type { WorksheetField } from './api'
 import { claimAnchor, useReview } from './context'
@@ -87,7 +88,7 @@ const fold = (key: string) => (unfolded.has(key) ? unfolded.delete(key) : unfold
         </p>
         <template v-if="v && said">
           <p v-if="said.capped" class="capped">{{ said.capped }}</p>
-          <blockquote :class="['why', { all: unfolded.has(camp.label) }]">{{ said.reason }}</blockquote>
+          <blockquote :class="['why', { all: unfolded.has(camp.label) }]"><RecordProse inline :text="said.reason" :speaker="v.seat" /></blockquote>
           <button v-if="said.reason.length > 220" type="button" class="more" :aria-expanded="unfolded.has(camp.label)" @click="fold(camp.label)">
             {{ unfolded.has(camp.label) ? 'Fold' : `Read all of ${name(v.seat)}'s reason` }}
           </button>
@@ -101,7 +102,7 @@ const fold = (key: string) => (unfolded.has(key) ? unfolded.delete(key) : unfold
     </p>
 
     <template v-if="claim">
-      <blockquote :class="['claim', { all: unfolded.has('claim') }]">{{ claim.text }}</blockquote>
+      <blockquote :class="['claim', { all: unfolded.has('claim') }]"><RecordProse inline :text="claim.text" :speaker="claim.speaker" /></blockquote>
       <p class="by">
         <span class="seat"><i :style="{ background: color(claim.speaker) }" aria-hidden="true" />{{ name(claim.speaker) }}</span>
         <span v-if="bearsOn">, on {{ bearsOn }}</span>
@@ -110,7 +111,7 @@ const fold = (key: string) => (unfolded.has(key) ? unfolded.delete(key) : unfold
       <ul v-if="challenges.length" class="challenges" aria-label="Challenges still standing">
         <li v-for="c in challenges" :key="c.eventId">
           <span class="seat"><i :style="{ background: color(c.speaker) }" aria-hidden="true" />{{ name(c.speaker) }}</span>
-          <span :class="['text', { all: unfolded.has(c.eventId) }]">{{ c.text }}</span>
+          <span :class="['text', { all: unfolded.has(c.eventId) }]"><RecordProse inline :text="c.text" :speaker="c.speaker" /></span>
           <button v-if="c.text.length > 220" type="button" class="more" :aria-expanded="unfolded.has(c.eventId)" @click="fold(c.eventId)">{{ unfolded.has(c.eventId) ? 'Fold' : 'Read all' }}</button>
         </li>
       </ul>

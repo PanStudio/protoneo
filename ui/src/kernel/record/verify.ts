@@ -75,13 +75,14 @@ export interface CitationSummary {
   text: string
 }
 
-/** "7 of 7 quotes match the source". Uncited and unchecked entries do not count as quotes. */
+/** "7 of 7 quotes match the source", or for one "The quote matches the source". Uncited and unchecked entries do not count as quotes. */
 export function citationSummary(statuses: readonly (string | null | undefined)[], noun = 'source'): CitationSummary {
   const checked = statuses.filter((s) => s && s !== 'uncited' && s !== 'not_checked')
   const matched = checked.filter((s) => s === 'verified').length
   const total = checked.length
-  const quotes = total === 1 ? 'quote' : 'quotes'
-  const verb = matched === 1 && total === 1 ? 'matches' : 'match'
-  const text = total === 0 ? 'No quotes checked' : `${matched} of ${total} ${quotes} ${verb} the ${noun}`
+  const text =
+    total === 0 ? 'No quotes checked'
+    : total === 1 ? `The quote ${matched ? 'matches' : 'does not match'} the ${noun}`
+    : `${matched} of ${total} quotes match the ${noun}`
   return { matched, total, unmatched: total - matched, text }
 }

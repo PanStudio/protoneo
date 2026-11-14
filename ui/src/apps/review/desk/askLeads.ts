@@ -1,6 +1,7 @@
-// The review's own questions for the paper: what would settle a split in the
-// panel, and what backs the claims the claims map finds thinly supported. Each
-// hangs on the passages it is about, so the reader reads those first.
+// The review's own questions for the paper: a split in the panel, in the words
+// of a panelist's question when one was put or else as what would settle it,
+// and what backs the claims the claims map finds thinly supported. Each hangs on
+// the passages it is about, so the reader reads those first.
 import { clip, firstSentence, type AskLead } from '../../../kernel/reading/leads'
 import type { ClaimsMap } from './claimsMap'
 import type { DeskCrux } from './layers'
@@ -32,18 +33,20 @@ export function askable(settle: string): string | null {
 
 export function deskLeads({ map, cruxes, pageOf }: DeskLeadInputs): AskLead[] {
   const out: AskLead[] = []
-  // A split over the paper's own words: what would settle it, put to the paper.
+  // A split over the paper's own words, put to the paper: first the splits a
+  // panelist asked about, in the question's words, then what would settle one.
   const splits = cruxes
-    .map((c) => ({ c, ask: c.spanIds.length && c.settle ? askable(c.settle) : null }))
+    .map((c) => ({ c, ask: c.spanIds.length ? (c.asked ?? (c.settle ? askable(c.settle) : null)) : null }))
     .filter((x): x is { c: DeskCrux; ask: string } => !!x.ask)
-    .sort((a, b) => b.c.spanIds.length - a.c.spanIds.length)
+    .sort((a, b) => Number(!!b.c.asked) - Number(!!a.c.asked) || b.c.spanIds.length - a.c.spanIds.length)
+    .filter((x, i, all) => all.findIndex((y) => y.ask === x.ask) === i)
     .slice(0, 2)
   for (const { c, ask } of splits) {
     const page = pageOf(c.spanIds[0]!)
     out.push({
       title: clip(ask, 96),
       question: `${ask} Answer from the paper alone, quoting it, and say plainly what it does not settle. The panel's dispute: ${c.text}`,
-      why: `Would settle a split in the panel${at(page)}`,
+      why: `${c.asked ? 'A panelist’s question in a split' : 'Would settle a split in the panel'}${at(page)}`,
       about: { spanIds: c.spanIds.slice(0, SPANS), quote: null, page },
     })
   }
