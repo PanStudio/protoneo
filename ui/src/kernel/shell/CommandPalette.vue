@@ -2,6 +2,7 @@
 // Global Cmd+K / Ctrl+K command palette built on PDialog + PCombobox.
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { runWords } from '../run/display'
 import { useAppsStore } from '../stores/apps'
 import { useNavStore } from '../stores/nav'
 import { useRunsStore } from '../stores/runs'
@@ -9,6 +10,7 @@ import { useSourcesStore } from '../stores/sources'
 import { useThemeStore } from '../stores/theme'
 import PCombobox, { type ComboboxOption } from '../ui/PCombobox.vue'
 import PDialog from '../ui/PDialog.vue'
+import { formatWhen, statusLabel } from '../ui/status'
 import { useCommandsStore, type CommandEntry } from './commands'
 import { navChords, useShortcutsStore } from './shortcuts'
 
@@ -34,6 +36,13 @@ watch(
   },
 )
 
+// A run's start to the minute, so two runs of one paper read apart.
+function startedAt(iso: string | null): string {
+  const when = formatWhen(iso)
+  if (!iso || when.startsWith('Today')) return when
+  return new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
 const builtIns = computed<CommandEntry[]>(() => {
   const chord = new Map(navChords(apps.nav).map((c) => [c.to, c.keys]))
   const places: CommandEntry[] = [
@@ -53,20 +62,22 @@ const builtIns = computed<CommandEntry[]>(() => {
     { id: 'nav:sources', label: 'Sources', group: 'Places', icon: 'source', shortcut: chord.get('/sources'), to: '/sources' },
   ]
 
-  const settingsSections: { slug: string; title: string }[] = [
-    { slug: '', title: 'Readiness' },
-    { slug: 'models', title: 'Models and seats' },
-    { slug: 'endpoints', title: 'Endpoints' },
-    { slug: 'subscriptions', title: 'Subscriptions' },
-    { slug: 'documents', title: 'Documents' },
-    { slug: 'appearance', title: 'Appearance and density' },
-    { slug: 'storage', title: 'Storage' },
+  // Keywords are the words you would type for what a section changes.
+  const settingsSections: { slug: string; title: string; keywords: string[] }[] = [
+    { slug: '', title: 'Readiness', keywords: ['check', 'health', 'status', 'gateway', 'nodes'] },
+    { slug: 'models', title: 'Models and seats', keywords: ['lineup', 'panel', 'seat', 'senior', 'chair'] },
+    { slug: 'endpoints', title: 'Endpoints', keywords: ['server', 'url', 'test', 'local', 'lm studio', 'ollama', 'openai'] },
+    { slug: 'subscriptions', title: 'Subscriptions', keywords: ['sign in', 'sign out', 'login', 'account', 'claude', 'copilot', 'cloud'] },
+    { slug: 'documents', title: 'Documents', keywords: ['ocr', 'text recognition', 'figures', 'pdf'] },
+    { slug: 'appearance', title: 'Appearance and density', keywords: ['theme', 'dark', 'light', 'rows', 'compact', 'roomy'] },
+    { slug: 'storage', title: 'Storage', keywords: ['data folder', 'disk', 'files'] },
   ]
   const settings: CommandEntry[] = settingsSections.map((s) => ({
     id: `settings:${s.slug || 'readiness'}`,
     label: `Settings · ${s.title}`,
     group: 'Settings',
     icon: 'settings',
+    keywords: s.keywords,
     shortcut: s.slug ? undefined : chord.get('/settings'),
     to: s.slug ? `/settings/${s.slug}` : '/settings',
   }))
@@ -77,6 +88,7 @@ const builtIns = computed<CommandEntry[]>(() => {
       label: theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme',
       group: 'Actions',
       icon: theme.isDark() ? 'sun' : 'moon',
+      keywords: ['theme', 'dark', 'light', 'mode'],
       run: () => theme.toggle(),
     },
     {
@@ -84,6 +96,7 @@ const builtIns = computed<CommandEntry[]>(() => {
       label: theme.density === 'compact' ? 'Use roomy rows' : 'Use dense rows',
       group: 'Actions',
       icon: 'sliders',
+      keywords: ['density', 'compact', 'roomy'],
       run: () => {
         theme.density = theme.density === 'compact' ? 'comfortable' : 'compact'
       },
@@ -93,6 +106,7 @@ const builtIns = computed<CommandEntry[]>(() => {
       label: nav.rail ? 'Expand sidebar' : 'Collapse sidebar to rail',
       group: 'Actions',
       icon: nav.rail ? 'right' : 'left',
+      keywords: ['navigation', 'menu'],
       run: () => nav.toggle(),
     },
     {
@@ -101,16 +115,18 @@ const builtIns = computed<CommandEntry[]>(() => {
       group: 'Actions',
       icon: 'keyboard',
       shortcut: '?',
+      keywords: ['keys', 'keyboard', 'help', 'hotkeys'],
       run: () => {
         shortcuts.helpOpen = true
       },
     },
   ]
 
+  const appLabel = new Map(apps.nav.map((a) => [a.name, a.label]))
   const runEntries: CommandEntry[] = runs.items.slice(0, 20).map((r) => ({
     id: `run:${r.runId}`,
     label: r.title || r.runId,
-    detail: `${r.app} · ${r.status}`,
+    detail: [appLabel.get(r.app) ?? r.app, runWords(r.status, r.error, r.stopReason).label ?? statusLabel(r.status), startedAt(r.createdAt)].filter(Boolean).join(' · '),
     group: 'Runs',
     icon: 'run',
     keywords: [r.runId, r.app, r.status],
