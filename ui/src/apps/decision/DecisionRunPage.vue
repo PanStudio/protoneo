@@ -87,7 +87,8 @@ const move = computed<Move<'panel' | 'build' | 'choose' | 'again'>>(() => {
   }
   if (stopped.value) {
     const title = status.value === 'cancelled' ? 'The panel was cancelled before it decided' : 'The panel stopped before it decided'
-    return { state: 'blocked', title, why: `${stopped.value} Start it again with the same record and options.`, step: null, go: { id: 'again', label: 'Start it again', icon: 'play' } }
+    // Why it stopped is said once, below: the console's stop note or the record's.
+    return { state: 'blocked', title, why: 'Start it again with the same record and options.', step: null, go: { id: 'again', label: 'Start it again', icon: 'play' } }
   }
   if (!finished.value) {
     const at = panel.value.find((x) => x.state === 'running')

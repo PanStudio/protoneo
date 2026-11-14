@@ -54,6 +54,8 @@ const stoppedAt = computed(() => {
   const i = props.s.steps.findIndex((x) => x.status === 'interrupted' || x.status === 'failed')
   return i < 0 ? '' : `In step ${i + 1}, ${phaseName(props.s.steps[i]!)}`
 })
+/** The stop section below says why, so the line does not say it again. */
+const stopShown = computed(() => !!props.s.run?.error && !props.decision)
 const workLabel = computed(() => (props.phaseNow?.name ? `At work on the ${props.phaseNow.name}` : 'The panel is at work'))
 const workPhase = computed(() => (props.phaseNow ? `Step ${props.phaseNow.index} of ${props.phaseNow.total}` : null))
 
@@ -100,8 +102,8 @@ function act(to: RunMoveGo): void {
     </PDecision>
     <div :class="['line', { quiet: move }]">
       <PWorking v-if="working" :label="workLabel" :phase="workPhase" :since="s.run?.startedAt ?? null" inline />
-      <PStatus v-else-if="!move" :status="status" :label="!status && !s.run ? 'Loading run…' : words.label" />
-      <span v-if="!working && Number.isFinite(wall) && wall > 0" class="fact pn-num">{{ move ? `Ran for ${formatDuration(wall)}` : formatDuration(wall) }}</span>
+      <PStatus v-else-if="!move && !stopShown" :status="status" :label="!status && !s.run ? 'Loading run…' : words.label" />
+      <span v-if="!working && Number.isFinite(wall) && wall > 0" class="fact pn-num">{{ move || stopShown ? `Ran for ${formatDuration(wall)}` : formatDuration(wall) }}</span>
       <span v-if="Number.isFinite(tokens) && tokens > 0" class="fact pn-num">{{ formatTokens(tokens) }} tokens</span>
       <span v-if="live && !s.isTerminal" class="conn" :data-state="s.connection">{{ CONNECTION_WORDS[s.connection] ?? s.connection }}</span>
       <span v-if="completedNote && !move" class="fact">{{ completedNote }}</span>
@@ -109,13 +111,13 @@ function act(to: RunMoveGo): void {
       <RunControls v-if="controls" :status="status" :pending="s.pendingAction" @action="emit('action', $event)" />
     </div>
 
-    <section v-if="s.run?.error && !move" class="stop" role="status">
+    <section v-if="stopShown" class="stop" role="status">
       <p class="eyebrow"><span class="sign" aria-hidden="true" />Stopped<template v-if="stoppedAt"> · {{ stoppedAt }}</template></p>
       <h2 class="why">{{ words.sentence ?? 'The run stopped on an error.' }}</h2>
       <p class="kept">Everything recorded before it is kept below.</p>
       <details class="raw">
         <summary>What the system reported</summary>
-        <code class="pn-mono">{{ s.run.error }}</code>
+        <code class="pn-mono">{{ s.run?.error }}</code>
       </details>
     </section>
     <p v-if="s.actionError" class="pn-error" role="alert">That did not go through. {{ s.actionError.message }}</p>
