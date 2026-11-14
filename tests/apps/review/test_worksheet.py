@@ -306,7 +306,10 @@ async def test_queue_details_match_the_reads_they_stand_in_for(
                 sheet = (await client.get(url)).json()
                 assert sheet["rulings"], "the parity check needs a ruling to compare"
                 assert sheet["packet_key"] == "pap7"
-                run_id = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()["run_id"]
+                job = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()
+                # The job page names the program and offers its form from the job alone.
+                assert (job["program_name"], job["has_form"]) == ("Synthetic venue", True)
+                run_id = job["run_id"]
                 run = (await client.get(f"/api/v1/runs/{run_id}")).json()
                 state = (await client.get(f"/api/v1/runs/{run_id}/state")).json()
 

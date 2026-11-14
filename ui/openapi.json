@@ -4144,12 +4144,22 @@
             ],
             "title": "Ensemble Id"
           },
+          "has_form": {
+            "default": false,
+            "title": "Has Form",
+            "type": "boolean"
+          },
           "job_id": {
             "title": "Job Id",
             "type": "string"
           },
           "program_id": {
             "title": "Program Id",
+            "type": "string"
+          },
+          "program_name": {
+            "default": "",
+            "title": "Program Name",
             "type": "string"
           },
           "report": {

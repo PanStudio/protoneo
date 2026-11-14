@@ -3861,10 +3861,20 @@ export interface components {
             decisions: components["schemas"]["DecisionBrief"][];
             /** Ensemble Id */
             ensemble_id: string | null;
+            /**
+             * Has Form
+             * @default false
+             */
+            has_form: boolean;
             /** Job Id */
             job_id: string;
             /** Program Id */
             program_id: string;
+            /**
+             * Program Name
+             * @default
+             */
+            program_name: string;
             report: components["schemas"]["ReportRef"] | null;
             /** Report Error */
             report_error: string | null;

@@ -125,6 +125,9 @@ class JobView(BaseModel):
     review_done: bool = False
     """The reviewer is through: the venue's form exported or, with no form to export, the
     review signed as it stands. Lists can then leave the paper out of what waits on you."""
+    program_name: str = ""
+    has_form: bool = False
+    """The run's program has a venue review form, so the job's answers can fill it."""
 
 
 def _decisions(structured: dict[str, Any], order: list[str]) -> list[DecisionBrief]:
@@ -237,6 +240,7 @@ def _build_job_view(
         status=status, run_status=run.status, stop_reason=run.stop_reason, run_error=run.error,
         ensemble_id=run.ensemble_id, report_template=role_template, report=_ref(mine),
         report_error=error, reports=states, review_done=review_done,
+        program_name=program.name, has_form=program.review_form is not None,
         decisions=[] if shown is None else _decisions(
             shown.structured, [str(c.get("criterion_id")) for c in run.spec.get("criteria", [])]
         ),
