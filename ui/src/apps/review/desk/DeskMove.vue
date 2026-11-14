@@ -44,15 +44,21 @@ const short = computed(() => (props.move && !props.move.eyebrow && props.move.go
 <style scoped>
 .desk-move {
   position: relative;
-  display: flex;
+  /* One row hung from the top of the room held for it: the eyebrow level with
+     the paper's facts, the button centred on what it answers. */
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: auto;
+  align-content: start;
   align-items: center;
   gap: var(--pn-space-4);
   /* Sized from outside, so a long eyebrow or button never pushes the header wider;
      the page may set its own share. */
   width: var(--desk-move-w, clamp(320px, 32vw, 440px));
   container: desk-move / inline-size;
-  /* Eyebrow, title and two lines of why, whichever of them a move has. */
-  min-height: calc(var(--pn-label-size) * 1.3 + var(--pn-text-md) * 1.3 + var(--pn-text-xs) * 2.8 + 8px);
+  /* Eyebrow, title and the lines of why the page allows, whichever of them a move has. */
+  min-height: calc(var(--pn-label-size) * 1.3 + var(--pn-text-md) * 1.3 + var(--pn-text-xs) * 1.4 * var(--desk-why-lines, 2) + 8px);
   padding: 2px 0 2px var(--pn-space-4);
 }
 

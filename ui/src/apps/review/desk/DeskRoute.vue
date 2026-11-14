@@ -107,6 +107,12 @@ function step(event: KeyboardEvent): void {
   padding-left: var(--pn-space-3);
 }
 
+/* Room for its count of events, so the record does not step left once the log is read. */
+.leg.is-aside .state {
+  min-width: 9ch;
+  font-variant-numeric: tabular-nums;
+}
+
 .leg.is-aside::before {
   width: 1px;
   height: 16px;

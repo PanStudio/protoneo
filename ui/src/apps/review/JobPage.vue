@@ -237,7 +237,10 @@ onBeforeUnmount(() => run.value?.detach())
   --line-h: calc(var(--pn-text-lg) * 1.08 * 1.22);
   --title-lines: 2;
 
-  justify-content: center;
+  /* Hung from the top, the facts sit level with the move's eyebrow and the title
+     with its title; a title shorter than the lines held for it leaves room below
+     rather than dropping into the middle once it is read. */
+  justify-content: flex-start;
   gap: 3px;
   /* A paper's title is held at the lines it most often takes at this width,
      so the header keeps its height while the review and its typeface arrive. */
