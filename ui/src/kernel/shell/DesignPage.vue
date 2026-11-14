@@ -121,7 +121,7 @@ const scale = [
 
       <section class="band">
         <h2 class="pn-eyebrow">Your move</h2>
-        <PDecision title="Settle the agenda: 4 questions" step="Step 3 of 5">
+        <PDecision title="Approve the agenda: 4 questions" step="Step 3 of 5">
           The debate starts when you approve. Nothing is sent before.
           <template #secondary><PButton>Open the agenda</PButton></template>
           <template #primary><PButton variant="primary" icon="check">Approve the agenda</PButton></template>

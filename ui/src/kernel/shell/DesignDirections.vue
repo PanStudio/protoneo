@@ -84,16 +84,24 @@ const NAV = ['Home', 'Papers', 'Programs', 'Batches']
       </header>
 
       <div class="panes">
-        <div v-for="s in SCHEMES" :key="s" :class="['pane', s]">
-          <div class="chrome">
+        <!-- Each pane is a picture of the direction, so it reads as one image and its
+             mock buttons and headings stay out of the tab order and the outline. -->
+        <div
+          v-for="s in SCHEMES"
+          :key="s"
+          :class="['pane', s]"
+          role="img"
+          :aria-label="`${d.name} in the ${s} scheme: a Papers sheet with your move, a seat's pencilled note and a quoted passage`"
+        >
+          <div class="chrome" inert>
             <span class="brand"><ProtoNeoMark /><span>Proto<b>Neo</b></span></span>
             <span class="drive">
               <span class="chip waiting"><b>3</b> waiting on you</span>
               <span class="chip machines"><span class="pn-sign pn-sign--pencil" />2 at work</span>
             </span>
           </div>
-          <div class="body">
-            <nav class="nav" aria-hidden="true">
+          <div class="body" inert>
+            <nav class="nav">
               <span v-for="n in NAV" :key="n" :class="{ on: n === 'Papers' }">{{ n }}</span>
             </nav>
             <div class="sheet">
