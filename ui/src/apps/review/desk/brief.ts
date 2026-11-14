@@ -71,13 +71,15 @@ export function composeBrief(analysis: PaperAnalysis | null, order: ReadonlyMap<
   const degree = new Map<string, number>()
   for (const e of analysis.edges) for (const id of [e.source, e.target]) degree.set(id, (degree.get(id) ?? 0) + 1)
   const supports = new Set(analysis.edges.filter((e) => e.type === 'supports').map((e) => e.source))
+  const against = (id: string) => {
+    const base = analysis.edges.find((c) => c.type === 'compared_to' && c.source === id)
+    return (base && byId.get(base.target)?.label) || null
+  }
+  // What a result is measured against: its own comparison, else that of what produced it.
   const versus = (resultId: string): string | null => {
-    for (const p of analysis.edges) {
-      if (p.type !== 'produces' || p.target !== resultId) continue
-      const base = analysis.edges.find((c) => c.type === 'compared_to' && c.source === p.source)
-      const label = base ? byId.get(base.target)?.label : undefined
-      if (label) return label
-    }
+    const own = against(resultId)
+    if (own) return own
+    for (const p of analysis.edges) if (p.type === 'produces' && p.target === resultId && against(p.source)) return against(p.source)
     return null
   }
   const at = (l: BriefLine) => order.get(l.spanId) ?? Number.MAX_SAFE_INTEGER

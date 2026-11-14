@@ -185,7 +185,12 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
       }
     rows.sort((a, b) => Number(b.held) - Number(a.held) || position(a.spanId) - position(b.spanId))
 
-    const limits = into(c.node_id, 'limits').flatMap((id) => backing(id, null) ?? [])
+    // A limitation may be linked either way, and to a design's method of the same name.
+    const bounds = [c.node_id, ...twins].flatMap((id) => [...into(id, 'limits'), ...outOf(id, 'limits')])
+    const limits = [...new Set(bounds)]
+      .filter((id) => nodes.get(id)?.type === 'limitation')
+      .flatMap((id) => backing(id, null) ?? [])
+      .sort((a, b) => position(a.spanId) - position(b.spanId))
     const proof = new Set(rows.filter((r) => r.held && r.quote).flatMap((r) => [...values(r.quote!)]))
     const missing = c.unsupported_numbers.filter((n) => ![...values(n)].every((v) => proof.has(v)))
 

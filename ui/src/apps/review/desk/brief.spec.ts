@@ -56,6 +56,16 @@ describe('composeBrief', () => {
     expect(found.more).toHaveLength(2)
   })
 
+  it("names the baseline a result is compared with itself before its method's", () => {
+    const nodes = [node('m', 'method', 'Direct access', 's1'), node('b', 'baseline', 'OpenMPI', 's1'), node('b2', 'baseline', 'MPICH', 's1'), node('r', 'result', 'Fewer stalls', 's2')]
+    const edges: PaperAnalysis['edges'] = [
+      { source: 'm', target: 'r', type: 'produces' },
+      { source: 'm', target: 'b', type: 'compared_to' },
+      { source: 'r', target: 'b2', type: 'compared_to' },
+    ]
+    expect(composeBrief(analysis(nodes, edges), order)!.sections.find((s) => s.id === 'results')!.lead[0]).toMatchObject({ versus: 'MPICH' })
+  })
+
   it('says a method once when the paper also claims it as a contribution', () => {
     const b = composeBrief(
       analysis([node('c', 'contribution', 'Double-shared Aperture-backed memory', 's1'), node('m', 'method', 'Double-shared aperture-backed memory regions', 's4'), node('n', 'method', 'Persistent threads', 's5')]),

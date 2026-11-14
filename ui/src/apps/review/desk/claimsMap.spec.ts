@@ -101,6 +101,14 @@ describe('composeClaims', () => {
     expect(map.claims.find((c) => c.nodeId === 'subspaces')!.backing.map((b) => b.nodeId)).toEqual(['ablation'])
   })
 
+  it("finds a limitation linked either way, and one on a design's method of the same name", () => {
+    const nodes = [node('k', 'claim', 0), node('l1', 'limitation', 1), node('l2', 'limitation', 2), node('d', 'contribution', 3), node('m', 'method', 4), node('l3', 'limitation', 5)]
+    nodes[4]!.label = 'contribution d'
+    const map = composeClaims(inputs(nodes, [['k', 'limits', 'l1'], ['l2', 'limits', 'k'], ['l3', 'limits', 'm']]))
+    expect(map.claims[0]!.limits.map((l) => l.nodeId)).toEqual(['l1', 'l2'])
+    expect(map.contributions[0]!.limits.map((l) => l.nodeId)).toEqual(['l3'])
+  })
+
   it('counts a number as held when a quote behind the claim has it, in any spelling', () => {
     const nodes = [node('k', 'claim', 1), node('r', 'result', 2, 'reduced post time from 8 . 70 to 1,024 μ s')]
     const input = inputs(nodes, [['r', 'supports', 'k']])
