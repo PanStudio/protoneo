@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from apps.review.export.offline_forms import (
@@ -78,6 +78,11 @@ def _citations(record: RunRecord, section: Any) -> list[CitationView]:
                 for e in events[c.event_id].citations if e.span_id
             ]  # fmt: skip
     return out
+
+
+def _local_minute(at: str) -> str:
+    """A stored UTC time on the reviewer's clock, to the minute, as the page says it."""
+    return datetime.fromisoformat(at).astimezone().strftime("%Y-%m-%d %H:%M")
 
 
 def _norm(text: str | None) -> str:
@@ -284,7 +289,12 @@ class Worksheets:
         view = self._render(job, await self._panel(job), await self._sheet(job))
         title = (await self._jobs.submission(job.submission_id)).title or "Untitled paper"
         # The server runs on the reviewer's machine: its day is theirs, as the signed review's.
-        text = review_markdown(title, view.fields, when=date.today().isoformat())
+        signed = view.approval
+        text = review_markdown(
+            title, view.fields, when=date.today().isoformat(),
+            signed=_local_minute(signed.at) if signed else None,
+            current=bool(signed and signed.current),
+        )  # fmt: skip
         return document_stem(title, job_id), text
 
     async def revise(self, job_id: str, field_id: str, note: str) -> WorksheetView:

@@ -296,6 +296,9 @@ async def test_rulings_checks_and_approval(
 
                 assert signed["status"] == "exported"
                 assert (await standing())["status"] == "exported"
+                # A file of your answers passed on says it is the signed one.
+                kept = (await client.get(f"{url}/document")).text
+                assert "_Signed 2" in kept and "the answers your signature covers" in kept
 
                 # Any change after signing shows; withdrawing the ruling is one.
                 gone = (await client.put(
@@ -304,6 +307,9 @@ async def test_rulings_checks_and_approval(
                 assert gone["rulings"] == {} and gone["approval"]["current"] is False
                 assert gone["status"] == "ready"
                 assert (await standing())["status"] == "ready"
+                changed = (await client.get(f"{url}/document")).text
+                assert "then changed the review; sign again" in changed
+                assert "the answers your signature covers" not in changed
                 job = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()
                 assert job["review_done"] is False
     finally:
