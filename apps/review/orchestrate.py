@@ -26,7 +26,8 @@ from apps.review.casting import cast_from_lineup, participant_id_for
 from apps.review.chair import GateId, chair_participant, with_gates
 from apps.review.intake.submissions import compute_compliance
 from apps.review.judge import judge_enabled, judge_report
-from apps.review.programs import Program, validate_program
+from apps.review.programs import Program
+from apps.review.programs.cache import program_cache
 from apps.review.programs.store import ProgramStore
 from apps.review.reports import TEMPLATES, reports_for_role, template_for
 from apps.review.summary import ReviewSummary, summarize
@@ -157,7 +158,7 @@ async def program_for_run(ctx: KernelContext, spec: RunSpec) -> Program:
     """The program a run was launched with: its snapshot, else the stored program."""
     snapshot = spec.meta.get("program")
     if isinstance(snapshot, dict):
-        return validate_program(snapshot, origin=f"program snapshot of {spec.title!r}")
+        return program_cache(ctx).snapshot(snapshot, origin=f"program snapshot of {spec.title!r}")
     return await ProgramStore(ctx).get(str(spec.meta.get("program_id", "adaptive_venue")))
 
 

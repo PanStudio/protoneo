@@ -11,7 +11,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from apps.review.programs.loader import builtin_program_ids, load_program, validate_program
+from apps.review.programs.cache import program_cache
+from apps.review.programs.loader import builtin_program_ids, validate_program
 from apps.review.programs.models import Program
 from protoneo.sdk import Conflict, KernelContext, NotFound, ValidationFailed, now_iso
 
@@ -21,15 +22,19 @@ APP = "review"
 
 
 class ProgramStore:
-    """Programs visible to the review app. Construct per use; it holds only the context."""
+    """Programs visible to the review app. Construct per use; it holds only the context.
+
+    Reads go through the context's ``ProgramCache``.
+    """
 
     def __init__(self, ctx: KernelContext) -> None:
         self._ctx = ctx
         self._tables = ctx.store.app(APP)
+        self._cache = program_cache(ctx)
 
     async def list(self) -> list[Program]:
         """Built-in programs, then custom programs by id."""
-        builtins = [load_program(pid) for pid in builtin_program_ids()]
+        builtins = [self._cache.builtin(pid) for pid in builtin_program_ids()]
         rows = await self._tables.fetchall(
             "SELECT body FROM app_review_programs ORDER BY program_id"
         )
@@ -37,7 +42,7 @@ class ProgramStore:
 
     async def get(self, program_id: str) -> Program:
         if program_id in builtin_program_ids():
-            return load_program(program_id)
+            return self._cache.builtin(program_id)
         row = await self._tables.fetchone(
             "SELECT body FROM app_review_programs WHERE program_id = ?", (program_id,)
         )
@@ -117,7 +122,11 @@ class ProgramStore:
         return validate_program({**data, "source": "custom"}, origin="program")
 
     def _decode(self, body: str) -> Program:
-        return validate_program(json.loads(body), origin="stored program")
+        return self._cache.body(body, _decode)
+
+
+def _decode(body: str) -> Program:
+    return validate_program(json.loads(body), origin="stored program")
 
 
 def _encode(program: Program) -> str:
