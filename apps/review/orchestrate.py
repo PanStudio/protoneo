@@ -271,7 +271,7 @@ async def _judge(ctx: KernelContext, record: RunRecord, out: Path, program: Prog
     venue = program.venue.name if program.venue else program.name
     try:
         spans = [s for sid in record.spec.sources for s in await ctx.sources.spans(sid)]
-        judgment = await judge_report(ctx, record, report, spans, venue)
+        judgment = await judge_report(ctx, record, report, spans, venue, program.review_form)
     except asyncio.CancelledError:
         raise
     except Exception:

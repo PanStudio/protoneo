@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from typing import Any, cast
+
+from apps.review.judge import _prompt, review_text
 from apps.review.programs import FormField, ReviewForm, load_program
 from apps.review.reports.reviewer_report import (
     CARRIER_NOTE,
@@ -9,6 +13,9 @@ from apps.review.reports.reviewer_report import (
     STRENGTHS_ONLY_NOTE,
     _sections,
 )
+from protoneo.core.scale import Scale
+from protoneo.probes.report_types import ReportSection
+from protoneo.sdk import Criterion, Report
 
 
 def _text(field_id: str, question: str, required: bool, instructions: str = "") -> FormField:
@@ -53,3 +60,64 @@ def test_a_strengths_only_form_asks_each_strength_to_state_its_limits() -> None:
     assert sections["strengths"].instructions.endswith(STRENGTHS_ONLY_NOTE)
     both = _sections_for(_text("sw", "Strengths and weaknesses", True))
     assert STRENGTHS_ONLY_NOTE not in both["sw"].instructions
+
+
+def _report(decisions: dict[str, dict[str, object]], body: str = "") -> Report:
+    return Report(
+        report_id="rep_1", run_id="run_1", template_id="reviewer_report", revision=1,
+        status="completed", structured={"decisions": decisions},
+        sections=[ReportSection(section_id="strengths", title="Strengths", body_md=body,
+                                status="done")],
+    )  # fmt: skip
+
+
+def test_the_judge_reads_an_unlabeled_rating_on_its_scale_not_as_yes() -> None:
+    soundness = Criterion(criterion_id="soundness", title="Technical soundness",
+                          scale=Scale(kind="numeric", min=1, max=5, step=1))  # fmt: skip
+    decided = {"status": "decided", "event_id": "e1"}
+    report = _report({
+        "soundness": {**decided, "criterion_id": "soundness", "title": "Technical soundness",
+                      "value": 4, "label": None},
+        "artifact": {**decided, "criterion_id": "artifact", "title": "Artifact", "value": False},
+    })  # fmt: skip
+    text = review_text(report, [soundness])
+    assert "- Technical soundness: 4 on a scale of 1 to 5" in text
+    assert "- Artifact: no" in text and ": yes" not in text
+
+
+def test_the_judge_audits_each_answer_against_the_venue_form() -> None:
+    merit = FormField(
+        field_id="overall_merit",
+        question="Overall Merit",
+        kind="choice",
+        required=True,
+        source="criterion",
+        ref="overall_merit",
+        options=["1. REJECT", "2. BORDERLINE", "3. ACCEPT"],
+        values=[1, 2, 3],
+    )
+    expertise = FormField(
+        field_id="expertise",
+        question="Reviewer Expertise",
+        kind="choice",
+        required=True,
+        source="human",
+        options=["1. Some", "2. Expert"],
+    )
+    form = ReviewForm(format="linklings", fields=[
+        _text("strengths", "Strengths", True, "List the positive aspects of the paper."),
+        _text("committee", "Comments for the Committee", False, "Only the committee sees these."),
+        merit, expertise,
+    ])  # fmt: skip
+    record = cast(Any, SimpleNamespace(spec=SimpleNamespace(criteria=[])))
+    [_, task] = _prompt(record, _report({}, "Clear design."), [], "VenueX", form)
+    assert "- Strengths (required, a written answer): List the positive aspects" in task.content
+    assert "Comments for the Committee (optional, a written answer; for the committee only)" in (
+        task.content
+    )
+    assert "Reviewer Expertise (required, answered by the reviewer in person; not part" in (
+        task.content
+    )
+    assert "a question the form does not ask is not missing" in task.content
+    [_, plain] = _prompt(record, _report({}, "Clear design."), [], "VenueX")
+    assert "review form" not in plain.content
