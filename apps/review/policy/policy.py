@@ -399,10 +399,16 @@ def _score_basis(
     if criterion is not None and c.graded(criterion) and criterion.scale.contains(s["value"]):
         position = criterion.scale.normalize(s["value"])
         if position < 1 and s.get("decisive_weakness") in (None, ""):
+            # The contract asks for a weakness about this criterion, so a model whose
+            # weaknesses are all about other criteria needs the way to add one; the
+            # list alone left local seats repeating the same score three times.
+            title = criterion.title
             problems.append(
                 f"{where} scores {s['value']!r}, below the top of the scale, but names no "
-                f"decisive_weakness; name the weakness that keeps it from the level above "
-                f"({', '.join(weak)})"
+                f"decisive_weakness for {title!r}. Name the weakness about {title!r} that "
+                f"keeps it from the level above: one of ({', '.join(weak)}) if it is about "
+                f"{title!r}; if none is, add a weakness about {title!r} to weaknesses and "
+                f"name it (w{len(weak)})"
             )
         decisive = refs["decisive_weakness"]
         if decisive is not None:
