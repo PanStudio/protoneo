@@ -34,14 +34,15 @@ const { known: setupRead, next: setupNext, left: stepsLeft, firstRun } = useSetu
 // With something waiting the count is the headline; with nothing, setup may
 // still be waiting on you, so the desk holds until that is known too. The
 // setup strip waits for the same reads, or it would flash its steps as undone.
-// Setup open on the last visit is likely open still; then the desk waits for
-// it even with work waiting, or the strip lands above your lane once it has drawn.
+// Setup open on the last visit is likely open still, and a first visit has no
+// last visit to go by; then the desk waits for it even with work waiting, or
+// the strip lands above your lane once it has drawn.
 const SETUP_OPEN = 'protoneo.home.setupOpen'
 const setupWasOpen = (() => {
   try {
-    return localStorage.getItem(SETUP_OPEN) === '1'
+    return localStorage.getItem(SETUP_OPEN) !== '0'
   } catch {
-    return false
+    return true
   }
 })()
 watch(
@@ -81,6 +82,7 @@ onMounted(() => {
     <template #meta>{{ today }}</template>
 
     <div :class="['desk', { settled: ready }]">
+      <PSkeleton v-if="!ready" class="holding" :lines="4" />
       <div id="setup-checklist" class="setup"><SetupChecklist v-if="setupRead" /></div>
       <HomeMove class="yours" :hold="!ready" />
       <HomeBench class="theirs" />
@@ -147,16 +149,30 @@ onMounted(() => {
   grid-column: 1 / -1;
 }
 
-/* What sits under your lane shows once your lane has its height: your list
-   arriving would otherwise push it down under the reader's eye. */
+/* The lanes show once the desk has settled: the setup strip or your list
+   arriving would otherwise push them down under the reader's eye. Until then
+   one sketch floats over the desk and takes no room, so nothing moves when it
+   goes. */
+.desk {
+  position: relative;
+}
+
+.desk > .yours,
 .desk > .work,
 .desk > .theirs {
   transition: opacity var(--pn-dur-2) var(--pn-ease);
 }
 
-.desk:not(.settled) > .work {
+.desk:not(.settled) > :is(.yours, .theirs, .work) {
   visibility: hidden;
   opacity: 0;
+}
+
+.holding {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(100%, 36rem);
 }
 
 .setup:empty {
@@ -223,11 +239,6 @@ onMounted(() => {
   .theirs {
     position: relative;
     top: 0;
-  }
-
-  .desk:not(.settled) > .theirs {
-    visibility: hidden;
-    opacity: 0;
   }
 
   .apps.n2,
