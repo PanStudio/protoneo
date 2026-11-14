@@ -13,7 +13,7 @@ from typing import Any
 
 from apps.review.orchestrate import APP
 from apps.review.worksheet.model import Approval, FieldState, Ruling, StoredWorksheet
-from apps.review.worksheet.signoff import digest
+from apps.review.worksheet.signoff import signed_as_it_stands
 from protoneo.sdk import KernelContext, now_iso
 
 
@@ -81,7 +81,8 @@ class WorksheetStore:
                 continue
             states = {k: FieldState.model_validate(v) for k, v in data["states"].items()}
             rulings = {k: Ruling.model_validate(v) for k, v in data.get("rulings", {}).items()}
-            if approval.get("digest") == digest(states, rulings):
+            signed = Approval.model_validate(approval)
+            if signed_as_it_stands(signed, states, rulings, data.get("checked", {})):
                 done.add(row["job_id"])
         return done
 

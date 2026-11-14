@@ -22,7 +22,7 @@ from apps.review.worksheet.model import (
     missing_fields,
 )
 from apps.review.worksheet.model import status_of as sheet_status
-from apps.review.worksheet.signoff import digest
+from apps.review.worksheet.signoff import signed_as_it_stands
 from apps.review.worksheet.store import WorksheetStore
 from protoneo.sdk import (
     Criterion,
@@ -144,7 +144,7 @@ def _standing(
     ]  # fmt: skip
     approval = None if sheet.approval is None else ApprovalView(
         at=sheet.approval.at, counts=sheet.approval.counts,
-        current=sheet.approval.digest == digest(sheet.states, sheet.rulings),
+        current=signed_as_it_stands(sheet.approval, sheet.states, sheet.rulings, sheet.checked),
     )  # fmt: skip
     cruxes = sorted(
         f"criterion:{c.criterion_id}" if c.kind == "criterion" else f"claim:{c.event_id}"

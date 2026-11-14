@@ -7,8 +7,8 @@ from typing import Any
 
 from apps.review.programs import FormField
 from apps.review.worksheet.document import document_stem
-from apps.review.worksheet.model import CitationView, FieldState, Ruling
-from apps.review.worksheet.signoff import counts, digest, verify_items
+from apps.review.worksheet.model import Approval, CitationView, FieldState, Ruling
+from apps.review.worksheet.signoff import counts, digest, signed_as_it_stands, verify_items
 
 
 def _span(span_id: str, text: str, *path: str) -> Any:
@@ -100,6 +100,17 @@ def test_counts_say_how_each_answer_became_yours() -> None:
     assert out == {"accepted": 1, "edited": 1, "written": 1, "rated": 1, "ruled": 1,
                    "checked": 0, "unchecked": 0}  # fmt: skip
     assert digest(states, rulings) != digest(states, {})
+
+
+def test_a_tick_changed_after_signing_asks_again_but_an_older_signature_holds() -> None:
+    states = {"a": FieldState(value="mine", origin="you")}
+    signed = Approval(at="t", digest=digest(states, {}, ["proof:s1"]))
+    assert signed_as_it_stands(signed, states, {}, ["proof:s1"])
+    assert not signed_as_it_stands(signed, states, {}, [])
+    # Signed before ticks were covered: held to its answers and rulings alone.
+    older = Approval(at="t", digest=digest(states, {}))
+    assert signed_as_it_stands(older, states, {}, [])
+    assert not signed_as_it_stands(older, {"a": FieldState(value="new", origin="you")}, {}, [])
 
 
 def test_the_review_files_share_the_signed_review_name() -> None:

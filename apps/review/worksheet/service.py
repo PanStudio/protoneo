@@ -45,7 +45,13 @@ from apps.review.worksheet.model import (
     status_of,
 )
 from apps.review.worksheet.revise import SectionReviser
-from apps.review.worksheet.signoff import VerifyItem, counts, digest, verify_items
+from apps.review.worksheet.signoff import (
+    VerifyItem,
+    counts,
+    digest,
+    signed_as_it_stands,
+    verify_items,
+)
 from apps.review.worksheet.store import WorksheetStore
 from protoneo.sdk import Conflict, KernelContext, NotFound, RunRecord, ValidationFailed, now_iso
 
@@ -260,7 +266,7 @@ class Worksheets:
             # An answer cleared while the list was checked is not signed as current.
             _require_answers(panel.form.fields, current.states)
             current.approval = Approval(
-                at=now_iso(), digest=digest(current.states, current.rulings),
+                at=now_iso(), digest=digest(current.states, current.rulings, current.checked),
                 counts=counts(panel.form.fields, current.states, panel.drafts, current.rulings,
                               items, current.checked),
             )  # fmt: skip
@@ -378,7 +384,7 @@ class Worksheets:
         missing = missing_fields(panel.form.fields, sheet.states)
         approval = None if sheet.approval is None else ApprovalView(
             at=sheet.approval.at, counts=sheet.approval.counts,
-            current=sheet.approval.digest == digest(sheet.states, sheet.rulings),
+            current=signed_as_it_stands(sheet.approval, sheet.states, sheet.rulings, sheet.checked),
         )  # fmt: skip
         # ``_sheet`` filled in the submission's packet, so no key means no venue form.
         through = approval is not None and approval.current and sheet.packet_key is None

@@ -300,6 +300,20 @@ async def test_rulings_checks_and_approval(
                 kept = (await client.get(f"{url}/document")).text
                 assert "_Signed 2" in kept and "the answers your signature covers" in kept
 
+                # The signed review lists the ticks: untick one and it asks to be signed again.
+                def done() -> Any:
+                    return next(j for j in listed if j["job_id"] == job_id)["review_done"]
+
+                unticked = (await client.put(f"{url}/checks/proof:s1", json={"done": False})).json()
+                assert unticked["approval"]["current"] is False and unticked["status"] == "ready"
+                assert (await standing())["status"] == "ready"
+                listed = (await client.get(f"{PREFIX}/jobs")).json()
+                assert done() is False
+                back = (await client.put(f"{url}/checks/proof:s1", json={"done": True})).json()
+                assert back["approval"]["current"] is True and back["status"] == "exported"
+                listed = (await client.get(f"{PREFIX}/jobs")).json()
+                assert done() is True
+
                 # Any change after signing shows; withdrawing the ruling is one.
                 gone = (await client.put(
                     f"{url}/rulings/criterion:readiness", json={"side": None}
