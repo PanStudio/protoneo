@@ -196,7 +196,7 @@ def test_each_seat_is_told_its_points_come_from_its_own_remit() -> None:
     assert len({t.replace(f"panel's {r}.", "") for r, t in tasks.items()}) == 1
 
 
-def test_the_judge_never_settles_a_finding_with_a_machine_figure_description() -> None:
+def test_judge_and_seats_trust_the_text_over_a_figure_description_that_disagrees() -> None:
     spans = [
         Span(source_id="s", span_id="s:1", seq=1, kind="paragraph", text="It scales to 1.8M."),
         Span(source_id="s", span_id="s:2", seq=2, kind="figure",
@@ -207,4 +207,8 @@ def test_the_judge_never_settles_a_finding_with_a_machine_figure_description() -
     paper = task.content.split("=== PAPER ===", 1)[1]
     rules = task.content.split("=== PAPER ===", 1)[0]
     assert "[Figure description]" in paper and "a vision model's description" in paper
-    assert "never with a description alone" in rules
+    assert "Settle a finding of any type" in rules and "never with a description alone" in rules
+    assert "the description is the likelier error" in rules
+    seat = ReviewPolicy().system_rules(SPEC.participants[0], SPEC)
+    assert "the description is the likelier error" in seat
+    assert "never fault the paper for them" in seat

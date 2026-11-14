@@ -172,10 +172,12 @@ empty only for missed_issue). When the paper settles the finding, give the span 
 (such as s:12) and copy source_quote exactly from that span (at most 200 characters); \
 otherwise leave both empty.
 A span the paper's note marks as a description of a figure or a decoded equation is a \
-machine's approximate reading, not the paper. Settle a factual_error or unsupported finding \
-with the paper's text, a caption or a table, never with a description alone, and never give \
-a description as its source_quote. A review that rests a point on a description alone may \
-be an overclaim.
+machine's approximate reading, not the paper. Settle a finding of any type with the paper's \
+text, a caption or a table, never with a description alone, and never give a description \
+as its source_quote. Where a description disagrees with the text, a caption or a table, the \
+description is the likelier error: never report the disagreement, or a label or value seen \
+only in a description, as the paper's. A review that rests a point on a description alone \
+may be an overclaim.
 
 === PAPER ===
 {source}
