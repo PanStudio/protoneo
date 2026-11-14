@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
 import type { ObjectEntry, Span } from '../../../kernel/source/adapters'
-import { composeClaims, type ClaimInputs, type ClaimsAid } from './claimsMap'
+import { composeClaims, named, type ClaimInputs, type ClaimsAid } from './claimsMap'
 import type { AnalysisNode, DeskCrux, PaperAnalysis } from './layers'
 
 const SOURCE = 'src_a'
@@ -165,5 +165,15 @@ describe('composeClaims', () => {
     const [k] = composeClaims(inputs(nodes, [['r', 'supports', 'k']], { ledger, cruxes })).claims
     expect(k!.said.map((s) => [s.event.eventId, s.stance])).toEqual([['e1', 'strength'], ['e2', 'weakness']])
     expect(k!.cruxes.map((c) => c.id)).toEqual(['x'])
+  })
+})
+
+describe('named', () => {
+  it('names labels of one kind together, as a reader would', () => {
+    expect(named(['Fig. 4', 'Fig. 6'])).toBe('Figs. 4 and 6')
+    expect(named(['Table VII', 'Fig. 3'])).toBe('Table VII and Fig. 3')
+    expect(named(['Fig. 4', 'Table II', 'Fig. 6'])).toBe('Figs. 4 and 6, Table II')
+    expect(named(['Table I', 'Table II', 'Table III'])).toBe('Tables I, II and III')
+    expect(named(['Fig. 2'])).toBe('Fig. 2')
   })
 })

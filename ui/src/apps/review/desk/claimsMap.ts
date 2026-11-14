@@ -292,10 +292,28 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
 
 const same = (a: string, b: string) => a.toLowerCase().replace(/\W+/g, ' ').trim() === b.toLowerCase().replace(/\W+/g, ' ').trim()
 
+const listed = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
+
+/** Labels as a reader names them: "Fig. 4, Fig. 6, Table VII" reads "Figs. 4 and 6, Table VII". */
+export function named(labels: string[]): string {
+  const kinds = new Map<string, string[]>()
+  for (const label of labels) {
+    const m = /^(.*\S)\s+(\S+)$/.exec(label)
+    const [kind, n] = m ? [m[1]!, m[2]!] : [label, '']
+    kinds.set(kind, [...(kinds.get(kind) ?? []), n])
+  }
+  const parts = [...kinds].map(([kind, ns]) =>
+    ns.length === 1 || ns.includes('')
+      ? ns.map((n) => (n ? `${kind} ${n}` : kind)).join(', ')
+      : `${kind.endsWith('.') ? `${kind.slice(0, -1)}s.` : `${kind}s`} ${listed(ns)}`,
+  )
+  return parts.some((p) => p.includes(' and ')) ? parts.join(', ') : listed(parts)
+}
+
 function grade(held: boolean, results: number, figures: string[], claims: number, missing: string[]): [Support, string] {
-  const shown = figures.length ? `, shown in ${figures.slice(0, 3).join(', ')}` : ''
+  const shown = figures.length ? `, shown in ${named(figures.slice(0, 3))}` : ''
   if (!held) return ['open', 'The paper does not hold its own quote.']
-  if (!results && figures.length) return ['thin', `It points to ${figures.slice(0, 3).join(', ')}, but no result was linked.`]
+  if (!results && figures.length) return ['thin', `It points to ${named(figures.slice(0, 3))}, but no result was linked.`]
   if (!results && claims) return ['thin', claims === 1 ? 'Only another claim stands behind it, no result.' : `Only ${claims} other claims stand behind it, no result.`]
   if (!results) return ['open', 'No result was found behind it.']
   if (missing.length) return ['thin', `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} in no quote behind it.`]
