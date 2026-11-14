@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
 
       <p v-if="failure" class="fail" role="alert">{{ failure }}</p>
 
-      <div class="foot">
+      <div class="foot pn-no-print">
         <PSteer
           ref="steer" v-model="task" label="Instruct the writer" send-label="Send" :rows="3"
           :placeholder="`Say what to change in ${session.active_file}, for example: cut the abstract to 150 words and keep every number.`"

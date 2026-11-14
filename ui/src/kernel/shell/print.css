@@ -57,6 +57,7 @@
     .pn-toaster,
     [role='dialog'],
     .pn-btn,
+    .pn-steer,
     .pn-no-print {
       display: none !important;
     }

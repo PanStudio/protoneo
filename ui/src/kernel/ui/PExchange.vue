@@ -327,4 +327,18 @@ onBeforeUnmount(() => observer?.disconnect())
   border-top-style: solid;
   border-top-color: var(--pn-border);
 }
+
+/* Paper cannot unfold: every reply prints whole. */
+@media print {
+  .folded,
+  .is-rejected .body {
+    max-height: none;
+    overflow: visible;
+    mask-image: none;
+  }
+
+  .more {
+    display: none;
+  }
+}
 </style>

@@ -110,7 +110,7 @@ function undoAsk(): string {
       :state="state" :error="state === 'error' ? stopped : null" :lines="0"
     >
       <template #aside>
-        <button type="button" class="steps" :aria-expanded="open" @click="emit('steps')">
+        <button type="button" class="steps pn-no-print" :aria-expanded="open" @click="emit('steps')">
           {{ open ? 'Hide the steps' : 'Show the steps' }}
         </button>
       </template>
