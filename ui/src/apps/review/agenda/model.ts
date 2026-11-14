@@ -14,7 +14,7 @@ const GROUP_LABELS: Record<AgendaKind, string> = {
   contested: 'Where the panel split',
   reject_case: 'Cases for rejection',
   weakness: 'Critical weaknesses',
-  unverified: 'Quotes that failed the check',
+  unverified: 'Claims their quotes do not hold',
 }
 
 export interface AgendaGroup {
@@ -114,4 +114,37 @@ export function debateRoundsLeft(phases: readonly ProtocolPhase[], steps: readon
   const cap = bound(params, 'max_steps', DEFAULT_MAX_STEPS) + bound(params, 'max_chair_steps', DEFAULT_MAX_CHAIR_STEPS)
   const spent = steps.filter((s) => phaseIndex(s.protocolPath) === at && s.turns.some((t) => t.kind === 'respond')).length
   return Math.max(0, cap - spent)
+}
+
+const NAMED = /^(?:Case for rejection|Critical weakness|Quote failed the check|Number not in the quote): /
+// A sentence ends at . ! or ? before a capital or an opening mark, so "e.g., 31.4×" stays whole.
+const SENTENCE_END = /(?<=[.!?])\s+(?=[A-Z“"‘'([])/
+const LONG = 200
+
+/** An item's headline, the rest of its claim, and why it is on the agenda when the API says. */
+export interface AgendaHeadline {
+  title: string
+  more: string | null
+  why: string | null
+}
+
+/**
+ * An item's title in its own words: without the kind its card already names, and,
+ * where the API clipped it, the first whole sentence of the claim instead, with
+ * the rest following. `full` is the claim as the record holds it.
+ */
+export function agendaHeadline(item: AgendaItem, full?: string | null): AgendaHeadline {
+  const plain = (s: string) => s.split(/\s+/).filter(Boolean).join(' ')
+  const title = item.title.replace(NAMED, '')
+  const why = item.detail && !title.includes(item.detail) ? item.detail : null
+  if (!title.endsWith('…')) return { title, more: null, why }
+  const stem = title.slice(0, -1)
+  const fromDetail = !!item.detail && plain(item.detail).startsWith(stem)
+  const whole = fromDetail ? plain(item.detail!) : full && plain(full).startsWith(stem) ? plain(full) : null
+  if (!whole) return { title, more: null, why }
+  const [first = whole, ...rest] = whole.split(SENTENCE_END)
+  // A sentence too long to head a card breaks at its colon; the rest leads what follows.
+  const colon = first.length > LONG ? first.indexOf(': ', 60) : -1
+  if (colon > 0) rest.unshift(first.slice(colon + 2))
+  return { title: colon > 0 ? first.slice(0, colon + 1) : first, more: rest.join(' ') || null, why: fromDetail ? null : why }
 }
