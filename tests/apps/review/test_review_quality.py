@@ -1,0 +1,55 @@
+"""Review content quality: reports carry the reasons behind a rating; the judge reads them right."""
+
+from __future__ import annotations
+
+from apps.review.programs import FormField, ReviewForm, load_program
+from apps.review.reports.reviewer_report import (
+    CARRIER_NOTE,
+    MAX_WORDS,
+    STRENGTHS_ONLY_NOTE,
+    _sections,
+)
+
+
+def _text(field_id: str, question: str, required: bool, instructions: str = "") -> FormField:
+    return FormField(field_id=field_id, question=question, instructions=instructions,
+                     kind="text", required=required, source="section", ref=field_id)  # fmt: skip
+
+
+def _sections_for(*fields: FormField) -> dict[str, object]:
+    program = load_program("adaptive_venue").model_copy(
+        update={"review_form": ReviewForm(format="linklings", fields=list(fields))}
+    )
+    return {s.section_id: s for s in _sections(program)}
+
+
+def test_a_form_without_a_weaknesses_question_puts_them_in_the_next_text_question() -> None:
+    sections = _sections_for(
+        _text("strengths", "Strengths (required)", True, "List the positive aspects."),
+        _text("committee", "Comments for the Committee", False, "Only the committee sees these."),
+    )
+    committee = sections["committee"]
+    assert "claims:tag=weakness" in committee.include and committee.max_words == MAX_WORDS
+    assert committee.instructions.endswith(CARRIER_NOTE) and not committee.required
+
+
+def test_an_optional_weaknesses_question_gets_every_claim_but_a_required_one_is_kept() -> None:
+    sections = _sections_for(
+        _text("summary", "Summary", True),
+        _text("strengths", "Strengths", True),
+        _text("weak", "Weaknesses", False),
+        _text("committee", "Comments for the Committee", False),
+    )
+    assert "claims:tag=weakness" in sections["weak"].include
+    assert "claims:tag=weakness" not in sections["committee"].include
+    kept = _sections_for(_text("strengths", "Strengths", True), _text("weak", "Weaknesses", True),
+                         _text("committee", "Comments for the Committee", False))  # fmt: skip
+    assert CARRIER_NOTE not in kept["weak"].instructions
+    assert "claims:tag=weakness" not in kept["committee"].include
+
+
+def test_a_strengths_only_form_asks_each_strength_to_state_its_limits() -> None:
+    sections = _sections_for(_text("strengths", "Strengths", True, "List the positive aspects."))
+    assert sections["strengths"].instructions.endswith(STRENGTHS_ONLY_NOTE)
+    both = _sections_for(_text("sw", "Strengths and weaknesses", True))
+    assert STRENGTHS_ONLY_NOTE not in both["sw"].instructions

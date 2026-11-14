@@ -9,6 +9,9 @@ the ledger decisions, and the Decisions table comes from the bindings.
 
 from __future__ import annotations
 
+import re
+from typing import NamedTuple
+
 from apps.review.programs import Program
 from apps.review.reports.author_report import WRITER_ID, WRITER_ROLE, report_bindings
 from protoneo.sdk import Lineup, ParticipantSpec, ReportTemplate, SectionSpec
@@ -38,6 +41,25 @@ WRITER_PERSONA = (
     "tooling or how the review was prepared."
 )
 
+# A form that asks no question about weaknesses still needs the reasons behind its rating,
+# or the review is all praise under a middling score. The first other text question
+# carries them; with none, each strength states the limits the record attaches to it.
+CARRIER_NOTE = (
+    "\n\nThis is the only place the review states the weaknesses behind your rating, so "
+    "state them here, most severe first. For each, say what the paper claims, where it "
+    "falls short (section, figure, table or number) and what evidence or change would "
+    "settle it."
+)
+STRENGTHS_ONLY_NOTE = (
+    "\n\nThe form asks for no weaknesses. Keep each strength to what the paper shows, and "
+    "state in the same point any limit the record attaches to it, so the review agrees "
+    "with your rating."
+)
+_PRAISE = re.compile(r"strength|positive aspect", re.I)
+_CRITIQUE = re.compile(
+    r"weak|concern|limitation|critic|negative|shortcoming|improve|problem|flaw", re.I
+)
+
 _INCLUDE = ["decisions", "cruxes", "claims:tag=strength", "claims:tag=weakness"]
 # An optional question needs the assessment and what stayed open, not every claim again.
 _OPTIONAL_INCLUDE = ["decisions", "cruxes"]
@@ -65,29 +87,67 @@ def _venue_note(program: Program) -> str:
     return f"\n\n{venue.name} asks reviewers to assess: {aspects}."
 
 
+class _Row(NamedTuple):
+    sid: str
+    title: str
+    text: str
+    required: bool
+
+    @property
+    def praise(self) -> bool:
+        return bool(_PRAISE.search(f"{self.title} {self.text}")) and not self.critique
+
+    @property
+    def critique(self) -> bool:
+        return bool(_CRITIQUE.search(f"{self.title} {self.text}"))
+
+
+def _carrier(rows: list[_Row]) -> _Row | None:
+    """The optional question that must carry the weaknesses behind the rating: one that
+    asks for them, else the first that is not about strengths. ``None`` when a required
+    question already carries every claim, or when the form has only strengths."""
+    if any(r.required and r.critique for r in rows):
+        return None
+    if asks := [r for r in rows if r.critique]:
+        return asks[0]
+    if any(r.required and not r.praise for r in rows):
+        return None
+    return next((r for r in rows if not r.praise), None)
+
+
 def _sections(program: Program) -> list[SectionSpec]:
     note = _venue_note(program)
     form = program.review_form
     if form is None:
-        rows = [(sid, title, text, True) for sid, title, text in _DEFAULT_SECTIONS]
+        rows = [_Row(sid, title, text, True) for sid, title, text in _DEFAULT_SECTIONS]
     else:
         rows = [
-            (f.ref or f.field_id, f.question, f.instructions or f.question, f.required)
+            _Row(f.ref or f.field_id, f.question, f.instructions or f.question, f.required)
             for f in form.fields
             if f.kind == "text" and f.source == "section"
         ]
+    carrier = _carrier(rows)
+    critique = carrier is not None or any(r.required and not r.praise for r in rows)
+
     # The venue's assessment aspects shape the review itself. An optional question such
     # as remarks for the committee only takes what it asks for, or it becomes a second
-    # copy of the review.
-    return [
-        SectionSpec(
-            section_id=sid, title=title,
-            instructions=text.strip() + (note if required else OPTIONAL_NOTE),
-            required=required, max_words=MAX_WORDS if required else OPTIONAL_WORDS,
-            include=list(_INCLUDE if required else _OPTIONAL_INCLUDE),
-        )
-        for sid, title, text, required in rows
-    ]  # fmt: skip
+    # copy of the review, unless it is the only place the weaknesses can go.
+    def spec(row: _Row) -> SectionSpec:
+        full = row.required or row is carrier
+        extra = note if row.required else ""
+        if row is carrier:
+            extra += CARRIER_NOTE
+        elif not row.required:
+            extra = OPTIONAL_NOTE
+        elif row.praise and not critique:
+            extra += STRENGTHS_ONLY_NOTE
+        return SectionSpec(
+            section_id=row.sid, title=row.title, instructions=row.text.strip() + extra,
+            required=row.required, max_words=MAX_WORDS if full else OPTIONAL_WORDS,
+            include=list(_INCLUDE if full else _OPTIONAL_INCLUDE),
+        )  # fmt: skip
+
+    return [spec(r) for r in rows]
 
 
 def reviewer_report_template(program: Program, lineup: Lineup) -> ReportTemplate:
