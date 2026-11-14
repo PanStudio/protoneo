@@ -5,6 +5,7 @@
 import { computed, defineAsyncComponent, provide, ref, shallowRef, watch } from 'vue'
 import PassageAids from '../../../kernel/reading/PassageAids.vue'
 import ReadingRoom from '../../../kernel/reading/ReadingRoom.vue'
+import { ASK_LEADS } from '../../../kernel/reading/leads'
 import { RELIED_ON } from '../../../kernel/reading/relied'
 import type { RoomTab } from '../../../kernel/reading/RoomTabs.vue'
 import type { Roster } from '../../../kernel/run/display'
@@ -14,6 +15,7 @@ import type { PassageSelection, SourceLayer, SpanMark } from '../../../kernel/so
 import { useSourceStore } from '../../../kernel/stores/source'
 import PConnector from '../../../kernel/ui/PConnector.vue'
 import AnalysisNav from './AnalysisNav.vue'
+import { deskLeads } from './askLeads'
 import { useClaimsMap } from './claimsAid'
 // In hand the moment a figure is: loaded later, it would push the passage's actions down.
 import ObjectReader from './ObjectReader.vue'
@@ -117,8 +119,10 @@ const claimsMap = useClaimsMap({
   objects: () => store.value.structure.objects,
   ledger: () => props.inputs.ledger,
   cruxes: () => props.inputs.cruxes,
-  wanted: () => tab.value === 'claims' || reading.value,
+  wanted: () => tab.value === 'claims' || tab.value === 'ask' || reading.value,
 })
+const pageOf = computed(() => new Map(spans.value.map((s) => [s.spanId, s.locator.page ?? null])))
+provide(ASK_LEADS, computed(() => deskLeads({ map: claimsMap.map.value, cruxes: props.inputs.cruxes, pageOf: (id) => pageOf.value.get(id) ?? null })))
 // A claim named elsewhere opens in the map once the map is there to open it.
 const revealing = ref<string | null>(null)
 watch([claims, revealing], ([panel, nodeId]) => {

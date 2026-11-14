@@ -5,7 +5,7 @@
 // count; nothing is sent anywhere.
 import { computed, onMounted, ref } from 'vue'
 import { sectionsFor, spentOn } from './clock'
-import { spentLabel, stateOf, type ReadState } from './sections'
+import { citesBySection, spentLabel, stateOf, type ReadState } from './sections'
 
 /** The spans the review rests on, with how often it cites each. */
 const props = defineProps<{ sourceId: string; relied?: ReadonlyMap<string, number> | null }>()
@@ -15,15 +15,7 @@ const STATE: Record<ReadState, string> = { read: 'read', skimmed: 'skimmed', unr
 const spent = computed(() => spentOn(props.sourceId))
 const sections = computed(() => sectionsFor(props.sourceId))
 
-const cites = computed(() => {
-  const by = new Map<string, number>()
-  const of = sections.value?.of
-  if (of) for (const [spanId, n] of props.relied ?? []) {
-    const section = of.get(spanId)
-    if (section) by.set(section, (by.get(section) ?? 0) + n)
-  }
-  return by
-})
+const cites = computed(() => (sections.value ? citesBySection(sections.value, props.relied) : new Map<string, number>()))
 const rows = computed(() => {
   const list = sections.value?.list ?? []
   const top = Math.min(...list.map((s) => s.depth))

@@ -76,3 +76,13 @@ export function spentLabel(seconds: number): string {
   const m = Math.round(s / 60)
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`
 }
+
+/** How often the review cites each section, by its heading's span id. */
+export function citesBySection(sections: Sections, relied: ReadonlyMap<string, number> | null | undefined): Map<string, number> {
+  const by = new Map<string, number>()
+  for (const [spanId, n] of relied ?? []) {
+    const section = sections.of.get(spanId)
+    if (section) by.set(section, (by.get(section) ?? 0) + n)
+  }
+  return by
+}
