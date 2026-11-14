@@ -304,7 +304,9 @@ export function composeClaims(input: ClaimInputs): ClaimsMap {
     const found = rows.filter((r) => r.held)
     const pointed = new Map(c.citations.flatMap((x) => (x.span_id ? (objects.get(x.span_id) ?? []) : [])).map((o) => [o.label, o]))
     const figures = [...new Set([...found.flatMap((r) => r.shown.map((s) => s.label)), ...pointed.keys()])]
-    const [support, graded] = grade(held, found.length, figures, behind.length + ahead.length, missing)
+    const [grading, graded] = grade(held, found.length, figures, behind.length + ahead.length, missing, design)
+    // A claim's own quantity said again later in the paper is something behind it, if no result.
+    const support: Support = grading === 'open' && held && echo ? 'thin' : grading
     const why = echo ? `${graded} Its ${spoken(echo.quantity)} recurs${echo.page !== null ? ` on p. ${echo.page}` : ' later'}.` : graded
     return {
       nodeId: c.node_id,
@@ -377,11 +379,13 @@ function rank(n: string): number {
   return Number.isNaN(value) ? Infinity : value
 }
 
-function grade(held: boolean, results: number, figures: string[], claims: number, missing: string[]): [Support, string] {
+/** A design is held by its own words in the paper, so with no result behind it it is thin, not unsupported. */
+function grade(held: boolean, results: number, figures: string[], claims: number, missing: string[], design = false): [Support, string] {
   const shown = figures.length ? `, shown in ${named(figures.slice(0, 3))}` : ''
   if (!held) return ['open', 'The paper does not hold its own quote.']
   if (!results && figures.length) return ['thin', `It points to ${named(figures.slice(0, 3))}, but no result was linked.`]
   if (!results && claims) return ['thin', claims === 1 ? 'Only another claim stands behind it, no result.' : `Only ${claims} other claims stand behind it, no result.`]
+  if (!results && design) return ['thin', 'The paper describes it, but no result was linked to it.']
   if (!results) return ['open', 'No result was found behind it.']
   if (missing.length) return ['thin', `${listed(missing)} ${missing.length === 1 ? 'is' : 'are'} in no quote behind it.`]
   if (results >= 2 || figures.length) return ['held', `${plural(results, 'result')}${shown}.`]

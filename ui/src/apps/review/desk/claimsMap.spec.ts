@@ -81,6 +81,13 @@ describe('composeClaims', () => {
     expect(by.leaning).toMatchObject({ support: 'thin', why: 'Only another claim stands behind it, no result.' })
     expect(by.false).toMatchObject({ support: 'open', why: 'The paper does not hold its own quote.' })
 
+    // A design or an artifact the paper describes in its own words is thin with no result, not unsupported.
+    const designs = composeClaims(inputs([node('harness', 'contribution', 6), node('lost', 'contribution', 7, 'x', false)], [])).contributions
+    expect(designs.map((c) => [c.nodeId, c.support, c.why])).toEqual([
+      ['harness', 'thin', 'The paper describes it, but no result was linked to it.'],
+      ['lost', 'open', 'The paper does not hold its own quote.'],
+    ])
+
     // Results behind the claim it leans on count, and say whose they are.
     const through = composeClaims(inputs(nodes, [['base', 'supports', 'leaning'], ['r', 'supports', 'base']])).claims.find((c) => c.nodeId === 'leaning')!
     expect(through.backing).toMatchObject([{ nodeId: 'r', via: 'claim base' }])
@@ -163,10 +170,12 @@ describe('composeClaims', () => {
     ]
     const [k] = composeClaims(inputs(nodes, [], { spans })).claims
     expect(k!.echo).toMatchObject({ spanId: span(3), page: 3, quantity: '600ns', quote: 'The Memory Aperture methods achieve a latency of 600 ns for small payloads.' })
-    expect(k).toMatchObject({ support: 'open', why: 'No result was found behind it. Its 600 ns recurs on p. 3.' })
+    // Said again in the results, the number is something behind the claim: thin, not unsupported.
+    expect(k).toMatchObject({ support: 'thin', why: 'No result was found behind it. Its 600 ns recurs on p. 3.' })
 
     // A number stated again on another subject is not an echo.
-    expect(composeClaims(inputs(nodes, [], { spans: [spans[0]!, spans[3]!] })).claims[0]!.echo).toBeNull()
+    const alone = composeClaims(inputs(nodes, [], { spans: [spans[0]!, spans[3]!] })).claims[0]!
+    expect(alone).toMatchObject({ echo: null, support: 'open' })
   })
 
   it('shows a result in the figure the passage before it introduces, not one it only points to or another section has', () => {
