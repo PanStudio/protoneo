@@ -19,7 +19,13 @@ export interface SideChoice {
   value?: Answer | null
 }
 
-const props = defineProps<{ cruxId: string; title: string; sides: SideChoice[] }>()
+const props = defineProps<{
+  cruxId: string
+  title: string
+  sides: SideChoice[]
+  /** The answer this split scores, while it is still empty: ruling neither leaves it to you. */
+  unscored?: string | null
+}>()
 const review = useReview()
 const ruling = computed(() => review?.sheet.value?.rulings[props.cruxId] ?? null)
 const note = ref(ruling.value?.note ?? '')
@@ -36,8 +42,9 @@ async function send(side: Side | null, value: Answer | null, sub: string | null)
   busy.value = true
   const ok = await review.rule(props.cruxId, value !== null ? { side, note: note.value, value } : { side, note: note.value })
   busy.value = false
-  if (ok) said.value = rulingSaid(props.title, side, value !== null ? sub : null)
+  if (ok) said.value = rulingSaid(props.title, side, value !== null ? sub : null) + (yours(side) ? ' The score is yours to give.' : '')
 }
+const yours = (side: Side | null | undefined) => side === 'neither' && !!props.unscored
 
 const pick = (s: SideChoice) => (ruling.value?.side === s.side ? undefined : send(s.side, s.value ?? null, s.sub ?? null))
 const withdraw = () => send(null, null, null)
@@ -68,6 +75,10 @@ function keepNote(): void {
       <span class="pn-sr-only">Why, in a line</span>
       <input :id="noteId" v-model="note" class="pn-input" maxlength="4000" placeholder="Why, in a line. It goes on the record with your ruling." @change="keepNote" />
     </label>
+    <p v-if="yours(ruling?.side)" class="next">
+      Neither side holds, so the score is yours to give.
+      <PButton size="sm" variant="ghost" @click="review?.goToField(unscored!)">Give your score</PButton>
+    </p>
     <p v-if="ruling" class="stamp">
       <span>Ruled {{ formatWhen(ruling.at) }}</span>
       <PButton size="sm" variant="ghost" :disabled="busy" @click="withdraw">Withdraw</PButton>
@@ -140,6 +151,18 @@ function keepNote(): void {
   opacity: 0.8;
 }
 
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pn-space-2);
+  margin: 0;
+  color: var(--pn-signal);
+  font-size: var(--pn-text-sm);
+  font-weight: 600;
+}
+
 .why .pn-input {
   width: 100%;
 }
@@ -205,6 +228,7 @@ function keepNote(): void {
     color: var(--pn-text-muted);
   }
 
+  .next,
   .side:not([aria-pressed='true']),
   .sides:not(:has([aria-pressed='true'])),
   .why:has(.pn-input:placeholder-shown) {

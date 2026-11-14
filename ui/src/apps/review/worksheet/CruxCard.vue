@@ -116,7 +116,7 @@ const fold = (key: string) => (unfolded.has(key) ? unfolded.delete(key) : unfold
       </ul>
     </template>
 
-    <RulingBar :crux-id="cruxId" :title="title" :sides="sides" />
+    <RulingBar :crux-id="cruxId" :title="title" :sides="sides" :unscored="field && field.value == null ? field.fieldId : null" />
   </section>
 </template>
 
