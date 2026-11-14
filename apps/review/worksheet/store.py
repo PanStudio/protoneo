@@ -85,6 +85,19 @@ class WorksheetStore:
                 done.add(row["job_id"])
         return done
 
+    async def packet_keys(self, submission_ids: Sequence[str]) -> dict[str, str]:
+        """``submission_id -> packet_key`` for those of ``submission_ids`` with a packet."""
+        unique = list(dict.fromkeys(submission_ids))
+        if not unique:
+            return {}
+        marks = ", ".join("?" for _ in unique)
+        rows = await self._tables.fetchall(
+            "SELECT submission_id, packet_key FROM app_review_packets "
+            f"WHERE submission_id IN ({marks})",
+            unique,
+        )
+        return {str(r["submission_id"]): str(r["packet_key"]) for r in rows}
+
     async def packet(self, submission_id: str) -> tuple[str, str] | None:
         """``(packet_key, form_text)`` of the submission's packet, when it has one."""
         row = await self._tables.fetchone(

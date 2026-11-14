@@ -158,16 +158,27 @@ def _standing(
     )  # fmt: skip
 
 
-async def _forms(ctx: KernelContext, specs: dict[str, RunSpec]) -> dict[str, ReviewForm | None]:
-    """The review form per run, reading each distinct program once."""
-    by_key: dict[str, ReviewForm | None] = {}
-    out: dict[str, ReviewForm | None] = {}
+async def _forms(
+    ctx: KernelContext, specs: dict[str, RunSpec]
+) -> tuple[dict[str, ReviewForm | None], dict[str, str]]:
+    """The review form per run, reading each distinct program once, and why, per run,
+    a program could not be read: one bad program leaves the other runs their forms."""
+    by_key: dict[str, ReviewForm | None | ProtoNeoError] = {}
+    forms: dict[str, ReviewForm | None] = {}
+    failed: dict[str, str] = {}
     for run_id, spec in specs.items():
         key = json.dumps(spec.meta.get("program") or spec.meta.get("program_id"), sort_keys=True)
         if key not in by_key:
-            by_key[key] = (await program_for_run(ctx, spec)).review_form
-        out[run_id] = by_key[key]
-    return out
+            try:
+                by_key[key] = (await program_for_run(ctx, spec)).review_form
+            except ProtoNeoError as cause:
+                by_key[key] = cause
+        found = by_key[key]
+        if isinstance(found, ProtoNeoError):
+            failed[run_id] = str(found)
+        else:
+            forms[run_id] = found
+    return forms, failed
 
 
 async def paper_details(ctx: KernelContext, job_ids: list[str]) -> PaperDetails:
@@ -177,24 +188,29 @@ async def paper_details(ctx: KernelContext, job_ids: list[str]) -> PaperDetails:
     errors = {jid: f"no review job {jid!r}" for jid in wanted if jid not in jobs}
     rows = await ctx.store.runs.get_many([j.run_id for j in jobs.values()])
     ledgers = await ctx.runs.ledgers(list(rows.values()))
-    sheets = await WorksheetStore(ctx).load_many(list(jobs))
+    sheet_store = WorksheetStore(ctx)
+    sheets = await sheet_store.load_many(list(jobs))
+    # A job reviewed against a packet takes the packet's key, as the worksheet read does.
+    packets = await sheet_store.packet_keys([j.submission_id for j in jobs.values()])
     specs = {rid: ctx.runs.spec(row) for rid, row in rows.items()}
     runs = {
         rid: _run(rid, row.status, row.stop_reason, row.error, specs[rid])
         for rid, row in rows.items()
     }
-    try:
-        forms = await _forms(ctx, specs)
-    except ProtoNeoError as cause:
-        return PaperDetails(details={}, errors=errors | {jid: str(cause) for jid in jobs})
+    forms, failed = await _forms(ctx, specs)
     details: dict[str, PaperDetail] = {}
     for jid, job in jobs.items():
         if job.run_id not in runs:
             errors[jid] = f"run {job.run_id!r} of job {jid!r} not found"
             continue
+        if job.run_id in failed:
+            errors[jid] = failed[job.run_id]
+            continue
         form, spec = forms[job.run_id], specs[job.run_id]
         state = _state(spec, ledgers[job.run_id])
         sheet = sheets.get(jid, StoredWorksheet())
+        if sheet.packet_key is None:
+            sheet.packet_key = packets.get(job.submission_id)
         details[jid] = PaperDetail(
             run=runs[job.run_id], state=state,
             worksheet=None if form is None else _standing(form, sheet, state.cruxes),
