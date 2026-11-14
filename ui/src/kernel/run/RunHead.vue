@@ -26,6 +26,8 @@ const props = defineProps<{
   decision?: boolean
   /** Turns waiting on you, with what each asks. */
   waiting?: readonly { title: string; step: string | null }[]
+  /** The page already flags the stop, so this says why without a second alarm. */
+  quietStop?: boolean
 }>()
 const emit = defineEmits<{ action: [action: RunAction]; go: [to: 'answer' | 'record'] }>()
 
@@ -111,8 +113,10 @@ function act(to: RunMoveGo): void {
       <RunControls v-if="controls" :status="status" :pending="s.pendingAction" @action="emit('action', $event)" />
     </div>
 
-    <section v-if="stopShown" class="stop" role="status">
-      <p class="eyebrow"><span class="sign" aria-hidden="true" />Stopped<template v-if="stoppedAt"> · {{ stoppedAt }}</template></p>
+    <section v-if="stopShown" :class="['stop', { quiet: quietStop }]" role="status">
+      <p class="eyebrow">
+        <span v-if="!quietStop" class="sign" aria-hidden="true" />{{ quietStop ? 'Why it stopped' : 'Stopped' }}<template v-if="stoppedAt"> · {{ stoppedAt }}</template>
+      </p>
       <h2 class="why">{{ words.sentence ?? 'The run stopped on an error.' }}</h2>
       <p class="kept">Everything recorded before it is kept below.</p>
       <details class="raw">
@@ -216,6 +220,23 @@ function act(to: RunMoveGo): void {
   height: 9px;
   border-radius: 50%;
   background: var(--pn-danger);
+}
+
+/* Under a page that already shows the stop: the reason as a margin note. */
+.stop.quiet {
+  padding: 0 0 0 var(--pn-space-4);
+  border-left: 2px solid var(--pn-border-strong);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.stop.quiet::before {
+  content: none;
+}
+
+.stop.quiet .eyebrow {
+  color: var(--pn-text-faint);
 }
 
 .why {
