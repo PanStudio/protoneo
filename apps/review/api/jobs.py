@@ -37,6 +37,7 @@ from apps.review.orchestrate import program_for_run, role_reports
 from apps.review.programs import JobRole, Program, ReviewJob
 from apps.review.report_worker import ReportWorker
 from apps.review.reports import TEMPLATES, template_for
+from apps.review.worksheet.store import WorksheetStore
 from protoneo.sdk import Conflict, KernelContext, NotFound, Report, ReportSection, RunSpec
 
 __all__ = [
@@ -121,6 +122,9 @@ class JobView(BaseModel):
     report_error: str | None
     reports: list[ReportState] = []
     decisions: list[DecisionBrief] = []
+    review_done: bool = False
+    """The reviewer is through: the venue's form exported or, with no form to export, the
+    review signed as it stands. Lists can then leave the paper out of what waits on you."""
 
 
 def _decisions(structured: dict[str, Any], order: list[str]) -> list[DecisionBrief]:
@@ -196,6 +200,7 @@ def _build_job_view(
     latest: dict[str, Report | None],
     expected_reports: bool,
     judged: dict[str, Judgment] | None = None,
+    review_done: bool = False,
 ) -> JobView:
     role_template = next(iter(role_reports(program, spec)), None)
     listed = [t for t in program.reports if t in TEMPLATES]
@@ -231,7 +236,7 @@ def _build_job_view(
         **job.model_dump(), title=title, source_ids=source_ids,
         status=status, run_status=run.status, stop_reason=run.stop_reason, run_error=run.error,
         ensemble_id=run.ensemble_id, report_template=role_template, report=_ref(mine),
-        report_error=error, reports=states,
+        report_error=error, reports=states, review_done=review_done,
         decisions=[] if shown is None else _decisions(
             shown.structured, [str(c.get("criterion_id")) for c in run.spec.get("criteria", [])]
         ),
@@ -251,7 +256,8 @@ async def job_view(ctx: KernelContext, worker: ReportWorker, job: ReviewJob) -> 
     return _build_job_view(
         ctx, worker, job, submission.title, submission.source_ids, run, spec,
         program, latest, expected, await judgments(ctx, job.run_id),
-    )
+        review_done=job.job_id in await WorksheetStore(ctx).finished([job.job_id]),
+    )  # fmt: skip
 
 
 def _report_from_completed_row(row: Any, titles: list[tuple[str, str]]) -> Report:
@@ -298,7 +304,7 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
     sub_ids = list(dict.fromkeys(j.submission_id for j in jobs))
     run_ids = list(dict.fromkeys(j.run_id for j in jobs))
     marks = ", ".join("?" for _ in sub_ids)
-    sub_rows, runs_by_id, rep_rows = await asyncio.gather(
+    sub_rows, runs_by_id, rep_rows, done = await asyncio.gather(
         ctx.store.app("review").fetchall(
             f"SELECT submission_id, title, source_ids FROM app_review_submissions "
             f"WHERE submission_id IN ({marks})",
@@ -306,6 +312,7 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
         ),
         ctx.store.runs.get_many(run_ids),
         ctx.store.reports.latest_for_runs(run_ids),
+        WorksheetStore(ctx).finished([j.job_id for j in jobs]),
     )
     subs = {
         str(r["submission_id"]): (str(r["title"]), list(json.loads(r["source_ids"])))
@@ -342,6 +349,7 @@ async def list_job_views(ctx: KernelContext, worker: ReportWorker, limit: int) -
         expected = bool(role_reports(program, spec)) if run.status == "completed" else False
         out.append(_build_job_view(
             ctx, worker, job, title, source_ids, run, spec, program, latest, expected,
+            review_done=job.job_id in done,
         ))  # fmt: skip
     return out
 

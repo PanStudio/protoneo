@@ -20,9 +20,15 @@ const props = defineProps<{
 const emit = defineEmits<{ paper: []; export: []; sign: []; jump: [fieldId: string] }>()
 const shortcuts = useShortcutsStore()
 
-const STATUS: Record<string, [string, string]> = { draft: ['draft', 'Draft'], ready: ['completed', 'Ready to export'], exported: ['completed', 'Exported'] }
 const signed = computed(() => props.sheet.approval?.current === true)
-const status = computed(() => (signed.value && props.sheet.status !== 'exported' ? ['completed', 'Signed'] : (STATUS[props.sheet.status] ?? STATUS.draft!)))
+// Where the signature stands: the last step is yours (ink) until it covers the answers as they are.
+const status = computed<[string, string]>(() => {
+  const approval = props.sheet.approval
+  if (props.sheet.status === 'exported' && (!approval || approval.current)) return ['completed', 'Exported']
+  if (approval?.current) return ['completed', 'Signed']
+  if (props.sheet.missing.length) return ['draft', 'Draft']
+  return ['awaiting_human', approval ? 'Changed since you signed' : 'Ready to sign']
+})
 const name = (id: string) => (props.sheet.fields.find((f) => f.fieldId === id)?.question ?? id).replace(/\s*\(required\)\s*$/i, '')
 const missingNames = computed(() => props.sheet.missing.map((id) => ({ id, name: name(id) })))
 const required = computed(() => props.sheet.fields.filter((f) => f.required))
@@ -42,7 +48,7 @@ const marks = computed(() =>
   <header class="bar">
     <div class="tally">
       <span class="count"><b class="pn-num">{{ mine }}</b> of {{ required.length }} answers are yours</span>
-      <PStatus :status="status[0]!" :label="status[1]" />
+      <PStatus :status="status[0]" :label="status[1]" />
       <span class="own-bar" aria-hidden="true"><i v-for="m in marks" :key="m.id" :class="m.by" :title="m.title" @click="emit('jump', m.id)" /></span>
     </div>
     <button type="button" class="keys" title="The judging keys" @click="shortcuts.helpOpen = true">
@@ -54,7 +60,7 @@ const marks = computed(() =>
       <a :href="documents.pdf" download>Your answers as PDF<span class="hint">.pdf</span></a>
     </PMenu>
     <PButton v-if="signed && sheet.packetKey" variant="primary" icon="export" :loading="saving" @click="emit('export')">Export the form</PButton>
-    <PButton v-else :variant="signed ? 'secondary' : 'primary'" icon="check" :disabled="sheet.missing.length > 0" @click="emit('sign')">{{ signed ? 'Your signature' : 'Sign the review' }}</PButton>
+    <PButton v-else :variant="signed ? 'secondary' : 'primary'" icon="check" :disabled="sheet.missing.length > 0" @click="emit('sign')">{{ signed ? 'Your signature' : sheet.approval ? 'Sign again' : 'Sign the review' }}</PButton>
     <p v-if="missingNames[0]" class="missing" role="status">
       <span class="pn-label">Not yet yours</span>
       <a :href="`#ws-${missingNames[0].id}-q`" class="jump" :title="missingNames[0].name" @click.prevent="emit('jump', missingNames[0].id)"><span class="nm">{{ missingNames[0].name }}</span></a>
@@ -79,13 +85,18 @@ const marks = computed(() =>
   font-size: var(--pn-text-sm);
 }
 
+/* The status goes under the count when the pane is narrow; it is never cut short. */
 .tally {
   flex: 1;
   min-width: 220px;
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8px var(--pn-space-3);
+}
+
+.tally .pn-status {
+  flex: none;
 }
 
 .count {
@@ -103,7 +114,7 @@ const marks = computed(() =>
 }
 
 .own-bar {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   display: flex;
   gap: 3px;
   max-width: 420px;

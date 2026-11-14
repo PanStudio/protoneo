@@ -3731,6 +3731,11 @@ export interface components {
              */
             reports: components["schemas"]["ReportState"][];
             /**
+             * Review Done
+             * @default false
+             */
+            review_done: boolean;
+            /**
              * Role
              * @enum {string}
              */

@@ -189,6 +189,8 @@ async def test_form_is_the_reviewers_until_export(
                 # No provenance, and the unconfirmed optional draft stays out of the file.
                 assert "ProtoNeo" not in done.text and "The panel was split" not in done.text
                 assert (await client.get(url)).json()["status"] == "exported"
+                job = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()
+                assert job["review_done"] is True
     finally:
         await ctx.close()
 
@@ -244,17 +246,24 @@ async def test_rulings_checks_and_approval(
 
                 early = await client.post(f"{url}/approve")
                 assert early.status_code == 422
+                listed = (await client.get(f"{PREFIX}/jobs")).json()
+                assert next(j for j in listed if j["job_id"] == job_id)["review_done"] is False
                 await client.put(f"{url}/fields/strengths", json={"confirmed": True})
                 await client.put(f"{url}/fields/expertise", json={"value": "2. Expert"})
                 signed = (await client.post(f"{url}/approve")).json()
                 assert signed["approval"]["current"] is True
                 counts = signed["approval"]["counts"]
                 assert counts["accepted"] == 1 and counts["rated"] == 2 and counts["ruled"] == 1
+                # With no venue form to export, the signature is the last step: lists say done.
+                listed = (await client.get(f"{PREFIX}/jobs")).json()
+                assert next(j for j in listed if j["job_id"] == job_id)["review_done"] is True
 
                 # Any change after signing shows; withdrawing the ruling is one.
                 gone = (await client.put(
                     f"{url}/rulings/criterion:readiness", json={"side": None}
                 )).json()  # fmt: skip
                 assert gone["rulings"] == {} and gone["approval"]["current"] is False
+                job = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()
+                assert job["review_done"] is False
     finally:
         await ctx.close()

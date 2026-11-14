@@ -69,6 +69,9 @@ describe('Papers records', () => {
     const reviewer = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed' })])[0]!
     expect(paperStatus(reviewer)).toEqual({ status: 'awaiting_human', label: 'Your review' })
     expect(reviewer.needs_you).toBe(true)
+    // A review the reviewer is through with leaves what waits on you, before any details load.
+    const through = mergePapers([], [toJob({ job_id: 'r', submission_id: 's2', program_id: 'p', run_id: 'run_r', role: 'reviewer', run_status: 'completed', review_done: true })])[0]!
+    expect(through).toMatchObject({ stage: 'exported', needs_you: false, next_action: { label: 'Open your review', href: '/review/jobs/r?tab=review' } })
   })
 
   it('says why a stopped paper stopped: the run, a cancel, or the report', () => {
