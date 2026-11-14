@@ -21,6 +21,7 @@ describe('quote check words', () => {
   it('summarizes checked quotes and counts the unmatched', () => {
     expect(citationSummary(['verified', 'verified', 'uncited']).text).toBe('2 of 2 quotes match the source')
     expect(citationSummary(['verified', 'unverified', 'not_checked'])).toMatchObject({ matched: 1, total: 2, unmatched: 1 })
-    expect(citationSummary(['verified']).text).toBe('1 of 1 quote matches the source')
+    expect(citationSummary(['verified']).text).toBe('The quote matches the source')
+    expect(citationSummary(['unverified', 'uncited'], 'paper').text).toBe('The quote does not match the paper')
   })
 })
