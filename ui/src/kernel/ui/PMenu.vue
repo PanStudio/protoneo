@@ -37,6 +37,7 @@ const open = ref(false)
         class="pn-menu-list"
         :align="align === 'left' ? 'start' : 'end'"
         :side-offset="6"
+        :collision-padding="12"
         @click="open = false"
       >
         <slot />

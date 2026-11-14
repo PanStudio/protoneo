@@ -23,6 +23,7 @@ const open = defineModel<boolean>('open', { default: false })
         :style="{ '--pn-popover-width': width }"
         :align="align"
         :side-offset="6"
+        :collision-padding="12"
       >
         <slot />
       </PopoverContent>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AppRegistry } from '../shell/registry'
-import { deriveSetupSteps, discoverAppRoutes, isNothingConfigured, setupNeedsChecklist } from './setup'
+import { deriveSetupSteps, discoverAppRoutes, isNothingConfigured, setupNeedsChecklist, sourceTally } from './setup'
 import { fixedOutside, guideFor } from './guide'
 
 const fakeApps: AppRegistry = [
@@ -94,6 +94,15 @@ describe('first-run setup state', () => {
       ['documents', 'done'],
     ])
     expect(setupNeedsChecklist(steps)).toBe(false)
+  })
+
+  it('counts only parsed documents, and says how many could not be read', () => {
+    const base = { health: null, lineup: null, subscriptions: [], catalogCount: 0, runCount: 0, completedSteps: new Set<never>(), apps: fakeApps }
+    const some = deriveSetupSteps({ ...base, ...sourceTally([{ status: 'ready' }, { status: 'failed' }, { status: 'parsing' }]) })[3]!
+    expect([some.state, some.summary]).toEqual(['done', '1 document parsed into citable spans; 1 could not be read'])
+    const none = deriveSetupSteps({ ...base, ...sourceTally([{ status: 'failed' }, { status: 'failed' }]) })[3]!
+    expect(none.state).toBe('pending')
+    expect(none.summary).toMatch(/^2 documents could not be read\. Upload/)
   })
 
   it('says which models are cloud, and keeps cloud seats going when the gateway fails', () => {

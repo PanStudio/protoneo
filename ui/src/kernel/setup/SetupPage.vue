@@ -23,7 +23,7 @@ import { GATEWAY_LABEL } from '../settings/gateway'
 import LineupHowTo from '../settings/LineupHowTo.vue'
 import { fixedOutside, guideFor, STEP_GUIDE } from './guide'
 import HowItWorks from './HowItWorks.vue'
-import { deriveSetupSteps, markSetupVisited, readCompletedSteps, writeCompletedSteps, type SetupStep, type SetupStepId } from './setup'
+import { deriveSetupSteps, markSetupVisited, readCompletedSteps, sourceTally, writeCompletedSteps, type SetupStep, type SetupStepId } from './setup'
 
 const { apps } = useKernelServices()
 const system = useSystemStore()
@@ -34,13 +34,14 @@ const settings = useSettingsStore()
 const completed = ref<Set<SetupStepId>>(readCompletedSteps())
 const opened = ref<Set<SetupStepId>>(new Set())
 
+const tally = computed(() => sourceTally(sources.items))
 const steps = computed(() =>
   deriveSetupSteps({
     health: system.health,
     lineup: system.lineup,
     subscriptions: system.subscriptions,
     catalogCount: system.catalog.length,
-    sourceCount: sources.items.length,
+    ...tally.value,
     runCount: runs.items.length,
     completedSteps: completed.value,
     apps,
@@ -116,7 +117,7 @@ const stand = computed(() => {
     { k: 'Lineup', v: system.lineup ? `${system.lineup.name}, ${system.lineup.roles.length} seats` : 'None in use' },
     { k: 'Cloud sign-ins', v: `${live.filter((s) => s.loggedIn).length} of ${live.length}` },
     { k: 'Models', v: models.value },
-    { k: 'Sources', v: `${sources.items.length}` },
+    { k: 'Sources', v: `${sources.items.length}${tally.value.sourceFailed ? `, ${tally.value.sourceFailed} could not be read` : ''}` },
     { k: 'Runs', v: `${runs.items.length}` },
   ]
 })
