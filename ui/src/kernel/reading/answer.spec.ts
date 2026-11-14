@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { answerFailure, localityOf } from './answer'
+import { answerFailure } from './answer'
+import { localityOf } from './locality'
 
 const role = (route: string, locality: string, node = route.split('/')[0] ?? '') => ({ role: 'reader', modelKey: route.split('/')[1] ?? '', route, locality, node })
 

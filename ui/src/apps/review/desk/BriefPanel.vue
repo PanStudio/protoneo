@@ -5,7 +5,7 @@
 // a quote the paper was checked to hold and opens it on the page. A line whose
 // quote failed is not shown, only counted. j and k walk the lines.
 import { computed, nextTick, reactive, ref } from 'vue'
-import { localityOf } from '../../../kernel/reading/answer'
+import { localityOf } from '../../../kernel/reading/locality'
 import type { Span } from '../../../kernel/source/adapters'
 import { readable } from '../../../kernel/source/printed'
 import { useSourceStore } from '../../../kernel/stores/source'
