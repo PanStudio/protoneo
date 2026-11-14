@@ -21,6 +21,7 @@ import { useToastsStore } from '../../../kernel/stores/toasts'
 import type { Job } from '../api'
 import type { Answer, Worksheet } from './api'
 import { provideReview } from './context'
+import { reviewChecks, type Hint } from './checks'
 import DisputedPoints from './DisputedPoints.vue'
 import FormFilePrompt from './FormFilePrompt.vue'
 import { judgeBody, judgeSaid, type JudgeAct } from './judging'
@@ -86,10 +87,15 @@ function goTo(el: Element | null | undefined): void {
 }
 const fieldEl = (fieldId: string) => container.value?.querySelector(`[data-field="${fieldId}"]`)
 const jump = (fieldId: string) => goTo(fieldEl(fieldId))
+// The review of the review: recomputed as you write, with the judge's grounded findings.
+const judged = computed(() => props.job.reports.find((r) => r.roleReport)?.judged ?? [])
+const checks = computed(() => (sheet.value ? reviewChecks(sheet.value, judged.value) : new Map<string, Hint[]>()))
 provideReview({
   sheet,
   rule: ws.rule,
   goTo: (id) => goTo(document.getElementById(id)),
+  goToField: jump,
+  hints: (fieldId) => checks.value.get(fieldId) ?? [],
   stance: (seat, criterionId) => byId.value.get(props.run.snapshot?.stances[seat]?.[criterionId]?.eventId ?? '') ?? null,
   criterion: (id) => props.run.criteria.find((c) => c.criterionId === id) ?? null,
   get snapshot() {

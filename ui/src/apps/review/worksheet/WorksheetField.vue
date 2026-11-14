@@ -9,6 +9,7 @@ import PButton from '../../../kernel/ui/PButton.vue'
 import PVerdict, { type VerdictValue } from '../../../kernel/ui/PVerdict.vue'
 import type { Answer, WorksheetField } from './api'
 import CruxCard from './CruxCard.vue'
+import FieldHints from './FieldHints.vue'
 import TextAnswer from './TextAnswer.vue'
 import { questionHint, questionTitle, scaleOptions } from './words'
 
@@ -106,6 +107,7 @@ const stand = computed(() => {
     </label>
 
     <TextAnswer v-else ref="text" :field="field" :active-span="activeSpan" :input-id="inputId" :open="open" @set="(id, body) => emit('set', id, body)" @revise="(id, note) => emit('revise', id, note)" />
+    <FieldHints :field-id="field.fieldId" />
   </li>
 </template>
 
