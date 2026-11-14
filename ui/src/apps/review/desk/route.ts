@@ -13,6 +13,8 @@ export interface DeskLeg {
   /** A leg with no stops is a place beside the path, the record. */
   state: StageState | 'aside'
   detail: string
+  /** The detail cut to its count, for a route short of room; null when there is no shorter form. */
+  brief: string | null
   /** Each stop and its state, for a screen reader. */
   spoken: string
 }
@@ -53,11 +55,12 @@ export function routeLegs(stages: readonly Stage[], docTab: string, events: numb
     const ready = state === 'queued' && walked > 0 && own.every((s) => s.state === 'done' || s.state === 'skipped' || s.id === 'export')
     const word = ready ? 'Ready' : state === 'queued' && walked ? `${walked} of ${own.length} done` : STAGE_WORDS[state]
     const detail = state === 'done' || state === 'queued' || state === 'skipped' ? word : (lead?.detail ?? word)
+    const count = /^\d+ of \d+/.exec(detail)?.[0] ?? null
     const spoken = own.map((s) => `${s.label}, ${STAGE_WORDS[s.state].toLowerCase()}`).join('; ')
-    return { id, label: LABEL[id]!, stages: own, state, detail, spoken }
+    return { id, label: LABEL[id]!, stages: own, state, detail, brief: count !== detail ? count : null, spoken }
   })
   const record = events ? `${events} ${events === 1 ? 'event' : 'events'}` : 'The log'
-  return [...legs, { id: 'record', label: 'Record', stages: [], state: 'aside', detail: record, spoken: '' }]
+  return [...legs, { id: 'record', label: 'Record', stages: [], state: 'aside', detail: record, brief: null, spoken: '' }]
 }
 
 const STEP_TAB: Record<string, string> = { agenda: 'agenda', review: 'review', export: 'review' }

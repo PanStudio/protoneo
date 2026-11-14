@@ -26,6 +26,12 @@ describe('routeLegs', () => {
     const legs = routeLegs(stages({ export: ['queued', 'When you want it'] }), 'report', 0)
     expect(legs[3]).toMatchObject({ id: 'report', state: 'queued', detail: 'Ready' })
   })
+
+  it('cuts a counted detail to its count for a narrow route, and only that', () => {
+    const legs = routeLegs(stages({ review: ['waiting', '0 of 10 answers are yours'], export: ['queued'] }), 'review', 3)
+    expect(legs[3]).toMatchObject({ detail: '0 of 10 answers are yours', brief: '0 of 10' })
+    expect(legs.filter((l) => l.brief).map((l) => l.id)).toEqual(['review'])
+  })
 })
 
 describe('deskMove', () => {

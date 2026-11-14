@@ -3,22 +3,37 @@
 // of this paper, with its stops as pips. Machine stops are circles in pencil, your
 // checkpoints diamonds in ink. The leg you look at is underlined in ink; the one
 // that waits on you says so in ink. Actions about the whole review ride at its end.
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { STAGE_WORDS, type DeskLeg } from './route'
 
-defineProps<{ legs: readonly DeskLeg[] }>()
+const props = defineProps<{ legs: readonly DeskLeg[] }>()
 const model = defineModel<string>({ required: true })
 const list = ref<HTMLOListElement | null>(null)
 
-// On a narrow screen the legs scroll sideways; the one you are on stays in sight.
+// On a narrow screen the legs scroll sideways; the one you are on stays in sight,
+// and an edge with more beyond it fades, so the route does not seem to end there.
+const more = reactive({ start: false, end: false })
+function edges(): void {
+  const el = list.value
+  if (!el) return
+  more.start = el.scrollLeft > 2
+  more.end = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+}
 function reveal(): void {
   const el = list.value
   const on = el?.querySelector<HTMLElement>('.leg.on')
-  if (!el || !on || el.scrollWidth <= el.clientWidth) return
+  if (!el || !on || el.scrollWidth <= el.clientWidth) return edges()
   if (on.offsetLeft < el.scrollLeft || on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollTo({ left: Math.max(on.offsetLeft - 12, 0) })
+  edges()
 }
-onMounted(reveal)
+const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(edges)
+onMounted(() => {
+  reveal()
+  if (list.value) sized?.observe(list.value)
+})
+onBeforeUnmount(() => sized?.disconnect())
 watch(model, () => void nextTick(reveal))
+watch(() => props.legs, () => void nextTick(edges))
 
 function step(event: KeyboardEvent): void {
   const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
@@ -33,7 +48,7 @@ function step(event: KeyboardEvent): void {
 <template>
   <div class="desk-route">
     <nav class="way" aria-label="Views of this paper, along its route">
-      <ol ref="list" class="legs">
+      <ol ref="list" :class="['legs', { 'more-start': more.start, 'more-end': more.end }]" @scroll.passive="edges">
         <li v-for="leg in legs" :key="leg.id" :class="['leg', `is-${leg.state}`, { on: leg.id === model }]">
           <button type="button" class="hit" :aria-current="leg.id === model ? 'page' : undefined" :title="leg.detail" @click="model = leg.id" @keydown="step">
             <span class="pips" aria-hidden="true">
@@ -47,7 +62,7 @@ function step(event: KeyboardEvent): void {
               />
             </span>
             <span class="name">{{ leg.label }}</span>
-            <span class="state">{{ leg.detail }}</span>
+            <span class="state"><template v-if="leg.brief"><span class="long">{{ leg.detail }}</span><span class="brief">{{ leg.brief }}</span></template><template v-else>{{ leg.detail }}</template></span>
             <span v-if="leg.spoken" class="pn-sr-only">{{ leg.spoken }}</span>
           </button>
         </li>
@@ -69,6 +84,7 @@ function step(event: KeyboardEvent): void {
 .way {
   flex: 1 1 auto;
   min-width: 0;
+  container: desk-way / inline-size;
 }
 
 .legs {
@@ -79,6 +95,18 @@ function step(event: KeyboardEvent): void {
   overflow-x: auto;
   list-style: none;
   scrollbar-width: none;
+}
+
+.legs.more-end {
+  mask-image: linear-gradient(to right, var(--pn-text) calc(100% - 40px), transparent);
+}
+
+.legs.more-start {
+  mask-image: linear-gradient(to left, var(--pn-text) calc(100% - 40px), transparent);
+}
+
+.legs.more-start.more-end {
+  mask-image: linear-gradient(to right, transparent, var(--pn-text) 40px, var(--pn-text) calc(100% - 40px), transparent);
 }
 
 .leg {
@@ -250,10 +278,26 @@ function step(event: KeyboardEvent): void {
   gap: var(--pn-space-2);
 }
 
-/* Short of room, a leg that is simply done or not yet keeps its name and pips. */
+/* Short of room, a leg that is simply done or not yet keeps its name and pips,
+   and the record its name. */
 @container desk-route (max-width: 1080px) {
-  .leg:is(.is-done, .is-queued, .is-skipped):not(.on) .state {
+  .leg:is(.is-done, .is-queued, .is-skipped, .is-aside):not(.on) .state {
     display: none;
+  }
+}
+
+/* Shorter still, a leg at work or waiting on you gives its count; the move above says the rest. */
+.brief {
+  display: none;
+}
+
+@container desk-way (max-width: 800px) {
+  .state .long {
+    display: none;
+  }
+
+  .state .brief {
+    display: inline;
   }
 }
 
