@@ -32,7 +32,7 @@ export const apps: AppRegistry = [
     home: () => import('./review/ReviewHomePanel.vue'),
     runPage: reviewRunPage,
     waiting: async () => {
-      const [{ useQueueStore }, { paperAction }, { useReviewStore }] = await Promise.all([
+      const [{ useQueueStore }, { paperAction, paperWhy }, { useReviewStore }] = await Promise.all([
         import('./review/queue/store'), import('./review/queue/papers'), import('./review/store'),
       ])
       const queue = useQueueStore()
@@ -51,6 +51,7 @@ export const apps: AppRegistry = [
           id: item.submission_id,
           title: item.title,
           action: next.label,
+          say: paperWhy(item),
           to: next.href ?? `/review/submissions/${item.submission_id}`,
           sourceTitle: true,
           where: [names.get(item.program_id) ?? item.program_id, item.track].filter(Boolean).join(' · '),

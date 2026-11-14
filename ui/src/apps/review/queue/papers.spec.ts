@@ -4,7 +4,7 @@ import { toJob } from '../api'
 import { jobWords } from '../format'
 import { toWorksheet } from '../worksheet/api'
 import { spreadText, type QueueItem } from './format'
-import { cruxTally, mergePapers, ownership, paperAction, paperGlance, paperStatus, scoreSummary, signatureWords, stageSummary, stoppedWords, withPaperDetails, type PaperDetails } from './papers'
+import { cruxTally, mergePapers, ownership, paperAction, paperGlance, paperWhy, paperStatus, scoreSummary, signatureWords, stageSummary, stoppedWords, withPaperDetails, type PaperDetails } from './papers'
 
 const job = (id: string, submission: string, created: string, status = 'completed') => toJob({
   job_id: id, submission_id: submission, program_id: 'p', run_id: `run_${id}`,
@@ -49,6 +49,14 @@ describe('Papers records', () => {
   it('surfaces a paused run as needing the human, without pretending it is actively progressing', () => {
     const item = mergePapers([], [job('j', 's', '', 'paused')])[0]!
     expect(item).toMatchObject({ runStatus: 'paused', needs_you: true })
+    expect(paperWhy(item)).toBe('You paused the panel')
+  })
+
+  it('says why a paper waits on you, under the action Home asks for', () => {
+    const [agenda, review, running] = ['awaiting_human', 'completed', 'running'].map((s) => mergePapers([], [job('j', 's', '', s)])[0]!)
+    expect(paperWhy(agenda!)).toBe('The panel has read it and waits for your agenda')
+    expect(paperWhy(review!)).toBe('The panel has written its report')
+    expect(paperWhy(running!)).toBeNull()
   })
 
   it('counts required, confirmed answers, as the workspace does', () => {

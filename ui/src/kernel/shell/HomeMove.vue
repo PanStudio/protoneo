@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Home's first lane (spec 09, Home): what waits on you, in ink. The first item
-// is the decision to take now, with the one primary action on the page; the
-// rest queue under it in order. The list is the waiting store's, so it agrees
-// with the drive bar.
+// is the decision to take now, with its why and the one primary action on the
+// page; the rest queue under it in order. The list is the waiting store's, so
+// it agrees with the drive bar.
 import { computed } from 'vue'
 import { useConnectionStore } from '../stores/connection'
 import { placeOf, useWaitingStore } from '../stores/waiting'
@@ -39,6 +39,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
     <div v-if="pending" class="now-wait"><PSkeleton :lines="4" /></div>
     <PDecision v-else-if="first" class="now pn-rise" eyebrow="Start here" :step="waiting.count > 1 ? `1 of ${waiting.count}` : null" :title="first.action">
       <span :class="['what', { 'pn-source-title': first.sourceTitle }]">{{ first.title }}</span>
+      <span v-if="first.say" class="say">{{ first.say }}</span>
       <span class="where">{{ placeOf(first) }}<template v-if="first.since"> · waiting since {{ formatWhen(first.since).toLowerCase() }}</template></span>
       <template #primary>
         <PButton variant="primary" icon-right="right" :to="first.to">Open</PButton>
@@ -84,7 +85,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
         <span class="n" aria-hidden="true">{{ pad(n + 2) }}</span>
         <span class="body">
           <RouterLink :to="i.to" :class="['t', 'pn-cover', { 'pn-source-title': i.sourceTitle }]">{{ i.title }}</RouterLink>
-          <span class="w">{{ placeOf(i) }}</span>
+          <span class="w">{{ [i.say, placeOf(i)].filter(Boolean).join(' · ') }}</span>
         </span>
         <span class="a">{{ i.action }}<PIcon name="right" :size="14" /></span>
       </li>
@@ -145,6 +146,11 @@ const pad = (n: number) => String(n).padStart(2, '0')
   font-size: var(--pn-text-md);
   line-height: 1.35;
   text-wrap: pretty;
+}
+
+.say {
+  font-size: var(--pn-text-sm);
+  color: var(--pn-text-muted);
 }
 
 .where {

@@ -120,6 +120,14 @@ export function paperAction(item: QueueItem, details?: PaperDetails): QueueItem[
   return item.next_action
 }
 
+/** Why a paper waits on you, in a few words: Home sets it under the action. */
+export function paperWhy(item: PaperRow): string | null {
+  if (item.runStatus === 'paused') return 'You paused the panel'
+  if (item.stage === 'agenda') return 'The panel has read it and waits for your agenda'
+  if (item.stage === 'your_review') return 'The panel has written its report'
+  return null
+}
+
 export function scoreSummary(item: QueueItem, details?: PaperDetails) {
   const decision = item.decisions[0]
   const criterion = details?.run.criteria.find((c) => c.criterionId === decision?.criterion_id)

@@ -43,6 +43,7 @@ export function decisionsWaiting(runs: readonly RunInfo[], choiceOf: (runId: str
       id: r.runId,
       title: r.title || r.runId,
       action: decisionAsk(r).verb,
+      say: decisionAsk(r).say,
       to: `/decision/runs/${encodeURIComponent(r.runId)}`,
       sourceTitle: true,
       since: r.status === 'completed' ? (r.finishedAt ?? r.createdAt) : r.createdAt,

@@ -125,6 +125,7 @@ export function sessionsWaiting(sessions: readonly WriteSessionSummary[]): AppWa
       id: s.session_id,
       title: s.active_file,
       action: sessionAsk(p).verb,
+      say: sessionAsk(p).say,
       to: `/write/sessions/${encodeURIComponent(s.session_id)}`,
       sourceTitle: true,
       where: s.workspace_path.split('/').filter(Boolean).at(-1) ?? null,
