@@ -115,3 +115,31 @@ def test_numbered_headings_take_their_depth_from_the_number() -> None:
     spans = _spans(*((("heading", t, 1, ["x"] * d)) for t, d in titles))
     depths = [h.depth for h in build_structure("src", spans).outline]
     assert depths == [1, 1, 1, 2, 2, 3, 2, 1, 2, 1, 1, 2, 1]
+
+
+def test_a_reference_split_across_columns_keeps_its_number_and_the_stray_its_row() -> None:
+    """IEEE page: [2] ends a column and goes on at the next one's top; [4] was read between."""
+    rows = [
+        ("A. One, 'First,' 2020.", (49, 330, 301, 360)),
+        ("D. Quinn and M. Alian, 'Accelerating retrieval,'", (49, 368, 301, 383)),
+        ("'BFQ (Budget Fair Queueing),' https://kernel.org/bfq. html, 2025.", (49, 385, 301, 401)),
+        ("in Proceedings of ASPLOS '25. ACM, 2025, p. 15-32.", (330, 54, 564, 96)),
+        ("H. Zhang and B. Cui, 'Experimental Analysis,' 2023.", (312, 101, 564, 134)),
+        ("J. Corbet, 'Two new schedulers,' https://lwn.net/A/1, 2017.", (312, 384, 563, 400)),
+    ]  # fmt: skip
+    spans = [
+        Span(source_id="src", span_id="src:00000", seq=0, kind="heading", text="# References",
+             locator=Locator(page=2, section_path=_REFS)),
+        *(
+            Span(source_id="src", span_id=f"src:{i + 1:05d}", seq=i + 1, kind="list", text=text,
+                 locator=Locator(page=2, bbox=box, section_path=_REFS))
+            for i, (text, box) in enumerate(rows)
+        ),
+    ]  # fmt: skip
+    refs = {r.number: r for r in build_structure("src", spans).references}
+    assert {n: r.text.split(",")[0] for n, r in refs.items()} == {
+        1: "A. One", 2: "D. Quinn and M. Alian", 3: "H. Zhang and B. Cui",
+        4: "'BFQ (Budget Fair Queueing)", 5: "J. Corbet",
+    }  # fmt: skip
+    assert refs[2].span_ids == ["src:00002", "src:00004"] and "ASPLOS" in refs[2].text
+    assert refs[2].year == 2025
