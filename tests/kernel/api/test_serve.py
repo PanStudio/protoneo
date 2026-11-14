@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import gc
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -57,7 +59,7 @@ async def test_the_server_freezes_what_is_alive_once_it_has_started(tmp_path: Pa
     assert frozen > before
 
 
-async def test_the_server_asks_the_cli_logins_before_any_page_does(
+async def test_the_server_asks_the_cli_logins_and_models_before_any_page_does(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     asked: list[str] = []
@@ -66,8 +68,13 @@ async def test_the_server_asks_the_cli_logins_before_any_page_does(
         def __init__(self, name: str) -> None:
             self.name = name
 
-        async def status(self, *, fresh: bool = False) -> None:
+        async def status(self, *, fresh: bool = False) -> SimpleNamespace:
             asked.append(self.name)
+            return SimpleNamespace(logged_in=self.name == "claude")
+
+        async def models(self) -> list[dict[str, Any]]:
+            asked.append(f"{self.name} models")
+            return []
 
     class Ctx:
         claude_sdk, copilot_sdk = Sdk("claude"), Sdk("copilot")
@@ -77,9 +84,10 @@ async def test_the_server_asks_the_cli_logins_before_any_page_does(
 
     class Server:
         async def serve(self) -> None:
-            async with asyncio.timeout(5):
-                while len(asked) < 2:
-                    await asyncio.sleep(0)
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(1):
+                    while len(asked) < 3:
+                        await asyncio.sleep(0)
 
     async def build_context(*_: Any, **__: Any) -> Ctx:
         return Ctx()
@@ -90,4 +98,4 @@ async def test_the_server_asks_the_cli_logins_before_any_page_does(
     monkeypatch.setattr("protoneo.api.factory.create_app", lambda *_, **__: object())
     monkeypatch.setattr("protoneo.api.serve._server", lambda _: Server())
     await _serve(argparse.Namespace(app=[], lineup=None, host="127.0.0.1", port=1))
-    assert sorted(asked) == ["claude", "copilot"]
+    assert sorted(asked) == ["claude", "claude models", "copilot"]
