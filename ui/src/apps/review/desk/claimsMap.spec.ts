@@ -176,4 +176,10 @@ describe('named', () => {
     expect(named(['Table I', 'Table II', 'Table III'])).toBe('Tables I, II and III')
     expect(named(['Fig. 2'])).toBe('Fig. 2')
   })
+
+  it('says an object the paper did not number as a reader would, by its page', () => {
+    expect(named(['Table on page 6'])).toBe('a table on p. 6')
+    expect(named(['Fig. 2', 'Table on page 6'])).toBe('Fig. 2 and a table on p. 6')
+    expect(named(['Table on page 6', 'Table on page 9'])).toBe('a table on p. 6 and a table on p. 9')
+  })
 })

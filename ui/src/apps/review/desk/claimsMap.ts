@@ -297,7 +297,14 @@ const listed = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -
 /** Labels as a reader names them: "Fig. 4, Fig. 6, Table VII" reads "Figs. 4 and 6, Table VII". */
 export function named(labels: string[]): string {
   const kinds = new Map<string, string[]>()
+  const unnumbered: string[] = []
   for (const label of labels) {
+    // An object the paper leaves unnumbered is labelled by its page, which a sentence says as "a table on p. 6".
+    const loose = /^(\w+) on page (\d+)$/.exec(label)
+    if (loose) {
+      unnumbered.push(`a ${loose[1]!.toLowerCase()} on p. ${loose[2]}`)
+      continue
+    }
     const m = /^(.*\S)\s+(\S+)$/.exec(label)
     const [kind, n] = m ? [m[1]!, m[2]!] : [label, '']
     kinds.set(kind, [...(kinds.get(kind) ?? []), n])
@@ -306,7 +313,7 @@ export function named(labels: string[]): string {
     ns.length === 1 || ns.includes('')
       ? ns.map((n) => (n ? `${kind} ${n}` : kind)).join(', ')
       : `${kind.endsWith('.') ? `${kind.slice(0, -1)}s.` : `${kind}s`} ${listed(ns)}`,
-  )
+  ).concat(unnumbered)
   return parts.some((p) => p.includes(' and ')) ? parts.join(', ') : listed(parts)
 }
 
