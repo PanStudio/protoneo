@@ -2,7 +2,7 @@
 // The paper as a desk: the reading room with the analysis in its navigator and
 // the passage panel in its Passage tab. It owns the facts on what the reader has
 // in hand; the review and the pre-launch page differ only in marks and extra tabs.
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
 import ReadingRoom from '../../../kernel/reading/ReadingRoom.vue'
 import type { RoomTab } from '../../../kernel/reading/RoomTabs.vue'
 import type { Roster } from '../../../kernel/run/display'
@@ -48,6 +48,9 @@ const emit = defineEmits<{
 }>()
 
 const STORAGE = 'protoneo.review.desk'
+// The paper's own views that the app reads for you, ahead of the passage: what to know before the pages.
+const LEAD: readonly RoomTab[] = [{ id: 'brief', label: 'Paper brief', short: 'Brief' }]
+const BriefPanel = defineAsyncComponent(() => import('./BriefPanel.vue'))
 
 const store = computed(() => useSourceStore(props.sourceId))
 const room = ref<InstanceType<typeof ReadingRoom> | null>(null)
@@ -55,7 +58,10 @@ const passage = shallowRef<PassageSelection | null>(null)
 const object = shallowRef<ObjectEntry | null>(null)
 const reference = shallowRef<ReferenceEntry | null>(null)
 const node = shallowRef<AnalysisNode | null>(null)
-const tab = ref('passage')
+// A link to a passage opens on it; otherwise the paper opens on its brief.
+const tab = ref(props.focusSpanId ? 'passage' : 'brief')
+const brief = ref<{ step: (direction: 1 | -1) => boolean } | null>(null)
+const steps = { brief: (direction: 1 | -1) => brief.value?.step(direction) ?? false }
 const frame = ref<HTMLElement | null>(null)
 // The span of the mark the reader clicked: the connector runs from it to the passage it opened.
 const origin = shallowRef<HTMLElement | null>(null)
@@ -143,6 +149,8 @@ defineExpose({ showSpan, showTab })
       :sendable="!closed"
       :tabs="tabs ?? []"
       tabs-label="Panel"
+      :lead-tabs="LEAD"
+      :steps="steps"
       @mark-click="onMark"
       @object="onObject"
       @reference="onReference"
@@ -176,6 +184,19 @@ defineExpose({ showSpan, showTab })
         >
           <template #composer><slot name="composer" /></template>
         </PassagePanel>
+      </template>
+      <template #brief>
+        <BriefPanel
+          ref="brief"
+          :source-id="sourceId"
+          :analysis="analysis"
+          :analysis-error="analysisError"
+          :spans="spans"
+          :held="passage?.spanIds[0] ?? null"
+          :shown="tab === 'brief'"
+          @span="(id: string, quote: string) => room?.showSpan(id, quote)"
+          @ask="showTab('ask')"
+        />
       </template>
       <template v-for="t in tabs ?? []" :key="t.id" #[t.id]><slot :name="t.id" :passage="passage" /></template>
     </ReadingRoom>

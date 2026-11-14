@@ -1,6 +1,8 @@
 // Asking one source questions. A conversation belongs to the source and, when
 // opened from a run, to that run's record, which the reader may then cite. The
 // answer streams as an unverified draft; only the final exchange counts.
+// An app may keep a standing question on a topic of its own: that conversation
+// is titled with the topic, so it is found again and never listed with yours.
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
@@ -9,7 +11,12 @@ import { applyEvent, parseEvent, startLive, type LiveExchange } from './exchange
 import { ANCHOR_LIMITS, anchorProblem, problemText } from './notes'
 import type { Conversation, ConversationDetail, LoadStatus, Passage, ReaderExchange, ReaderInfo } from './types'
 
-export function readerStoreSetup(sourceId: string, runId: string | null) {
+/** Titles of an app's standing conversations begin with this; they are not the reader's own. */
+export const TOPIC_MARK = '§ '
+
+export function readerStoreSetup(sourceId: string, runId: string | null, topic: string | null = null) {
+  const title = topic === null ? null : `${TOPIC_MARK}${topic}`
+  const mine = (c: Conversation) => (title === null ? !c.title.startsWith(TOPIC_MARK) : c.title === title)
   const { api } = useKernelServices()
   const info = shallowRef<ReaderInfo | null>(null)
   const conversations = shallowRef<Conversation[]>([])
@@ -27,7 +34,7 @@ export function readerStoreSetup(sourceId: string, runId: string | null) {
     try {
       info.value = await api.get('/api/v1/reader')
       const page = await api.get('/api/v1/sources/{id}/conversations', { path: { id: sourceId }, query: { limit: 100 } })
-      conversations.value = [...page.items].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+      conversations.value = page.items.filter(mine).sort((a, b) => b.updated_at.localeCompare(a.updated_at))
       const latest = conversations.value.find((c) => (c.run_id ?? null) === runId)
       if (latest) await open(latest.conversation_id)
       status.value = 'ready'
@@ -54,7 +61,7 @@ export function readerStoreSetup(sourceId: string, runId: string | null) {
     if (current.value) return current.value
     const made = await api.post('/api/v1/sources/{id}/conversations', {
       path: { id: sourceId },
-      body: { run_id: runId, title: question.length > 80 ? `${question.slice(0, 79)}…` : question },
+      body: { run_id: runId, title: title ?? (question.length > 80 ? `${question.slice(0, 79)}…` : question) },
     })
     conversations.value = [made, ...conversations.value]
     current.value = { ...made, exchanges: [] }
@@ -121,8 +128,8 @@ export function readerStoreSetup(sourceId: string, runId: string | null) {
   return { sourceId, runId, info, conversations, current, status, error, live, askError, load, open, startOver, ask, stop }
 }
 
-export function useReaderStore(sourceId: string, runId: string | null = null) {
-  return defineStore(`reader:${sourceId}:${runId ?? ''}`, () => readerStoreSetup(sourceId, runId))()
+export function useReaderStore(sourceId: string, runId: string | null = null, topic: string | null = null) {
+  return defineStore(`reader:${sourceId}:${runId ?? ''}${topic === null ? '' : `:${topic}`}`, () => readerStoreSetup(sourceId, runId, topic))()
 }
 
 export type ReaderStore = ReturnType<typeof useReaderStore>
