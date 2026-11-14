@@ -93,9 +93,10 @@ def _question(item: AgendaItem, note: str | None) -> _ChairItem:
 
 
 def _scope_note(count: int) -> dict[str, Any]:
+    items = "1 item" if count == 1 else f"{count} items"
     return {
         "local_id": "agenda", "kind": "note", "targets": [], "addressed_to": [],
-        "criterion_id": None, "text": f"The chair set the debate agenda: {count} item(s).",
+        "criterion_id": None, "text": f"The chair set the debate agenda: {items}.",
         "value": None, "confidence": None, "citations": [], "tags": [CHAIR_SCOPE],
         "ext": {"outcome": None, "agenda": None},
     }  # fmt: skip
