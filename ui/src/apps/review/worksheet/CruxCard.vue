@@ -8,7 +8,7 @@ import { useRecord } from '../../../kernel/record/context'
 import type { LedgerEntry } from '../../../kernel/run/adapters'
 import type { WorksheetField } from './api'
 import { claimAnchor, useReview } from './context'
-import { criterionSplit, fieldSplit, sideValue, type Camp } from './cruxes'
+import { cappedReason, criterionSplit, fieldSplit, sideValue, type Camp } from './cruxes'
 import RulingBar, { type SideChoice } from './RulingBar.vue'
 import { questionTitle } from './words'
 
@@ -37,7 +37,10 @@ function voice(camp: Camp): { seat: string; entry: LedgerEntry } | null {
     .filter((x): x is { seat: string; entry: LedgerEntry } => !!x.entry?.text)
   return said.sort((a, b) => (b.entry.confidence ?? 0) - (a.entry.confidence ?? 0))[0] ?? null
 }
-const camps = computed(() => (split.value ? [split.value.low, split.value.high].map((camp) => ({ camp, voice: voice(camp) })) : []))
+// A capped score leads with why the rubric lowered it: the reason may argue the higher one.
+const camps = computed(() =>
+  split.value ? [split.value.low, split.value.high].map((camp) => { const v = voice(camp); return { camp, voice: v, said: v ? cappedReason(v.entry.text) : null } }) : [],
+)
 
 const claim = computed(() => (kind === 'claim' ? (record?.event(target) ?? null) : null))
 const challenges = computed(() => {
@@ -77,14 +80,15 @@ const fold = (key: string) => (unfolded.has(key) ? unfolded.delete(key) : unfold
     </header>
 
     <div v-if="split" class="camps">
-      <div v-for="({ camp, voice: v }, i) in camps" :key="camp.rank" :class="['camp', i ? 'high' : 'low']">
+      <div v-for="({ camp, voice: v, said }, i) in camps" :key="camp.rank" :class="['camp', i ? 'high' : 'low']">
         <p class="score"><span class="pn-sr-only">{{ i ? 'Highest' : 'Lowest' }}: </span>{{ camp.label }}</p>
         <p class="seats">
           <span v-for="seat in camp.seats" :key="seat" class="seat"><i :style="{ background: color(seat) }" aria-hidden="true" />{{ name(seat) }}</span>
         </p>
-        <template v-if="v">
-          <blockquote :class="['why', { all: unfolded.has(camp.label) }]">{{ v.entry.text }}</blockquote>
-          <button v-if="v.entry.text.length > 220" type="button" class="more" :aria-expanded="unfolded.has(camp.label)" @click="fold(camp.label)">
+        <template v-if="v && said">
+          <p v-if="said.capped" class="capped">{{ said.capped }}</p>
+          <blockquote :class="['why', { all: unfolded.has(camp.label) }]">{{ said.reason }}</blockquote>
+          <button v-if="said.reason.length > 220" type="button" class="more" :aria-expanded="unfolded.has(camp.label)" @click="fold(camp.label)">
             {{ unfolded.has(camp.label) ? 'Fold' : `Read all of ${name(v.seat)}'s reason` }}
           </button>
         </template>
@@ -221,6 +225,13 @@ const fold = (key: string) => (unfolded.has(key) ? unfolded.delete(key) : unfold
 
 .camp.high .seats {
   justify-content: flex-end;
+}
+
+.capped {
+  margin: 0;
+  font-size: var(--pn-text-xs);
+  font-weight: 600;
+  color: var(--pn-signal);
 }
 
 .seat {

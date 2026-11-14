@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Criterion, LedgerSnapshot } from '../../../kernel/run/adapters'
 import type { Worksheet, WorksheetField } from './api'
-import { criterionSplit, fieldSplit, looseCruxes, rulingSaid, sideValue } from './cruxes'
+import { cappedReason, criterionSplit, fieldSplit, looseCruxes, rulingSaid, sideValue } from './cruxes'
 
 const OPTIONS = ['1. Strong reject: a fatal flaw.', '2. Weak reject', '3. Borderline', '4. Weak accept']
 const rating = (seats: Record<string, string>) => ({ fieldId: 'merit', question: 'Overall merit (required)', kind: 'choice', options: OPTIONS, criterionId: 'merit', seats }) as unknown as WorksheetField
@@ -46,5 +46,23 @@ describe('crux rulings', () => {
     expect(rulingSaid('Overall merit (required)', 'higher', '3 · Borderline')).toBe('Overall merit: you ruled with the higher score. Your score is 3 · Borderline.')
     expect(rulingSaid('Clarity', 'neither', null)).toBe('Clarity: you ruled for neither side.')
     expect(rulingSaid('Clarity', null, null)).toBe('Clarity: your ruling is withdrawn.')
+  })
+})
+
+describe('cappedReason', () => {
+  it('takes the cap note off a reason and says it first', () => {
+    // Clarity argued for accept, and the rubric's cap made it a weak reject.
+    const text = 'The theory is robust and the impact warrants an accept despite the baseline (w1). Lowered from 4 to 2: w1 is major and hard to fix.'
+    expect(cappedReason(text)).toEqual({
+      reason: 'The theory is robust and the impact warrants an accept despite the baseline (w1).',
+      capped: 'Scored 4, lowered to 2: the weakness it rests on is major and hard to fix.',
+    })
+    expect(cappedReason("Weak baseline. Lowered from '4. Weak accept' to '2. Weak reject': w3 is major and moderate to fix.").capped).toBe(
+      'Scored 4. Weak accept, lowered to 2. Weak reject: the weakness it rests on is major and moderate to fix.',
+    )
+  })
+
+  it('leaves an uncapped reason whole', () => {
+    expect(cappedReason('Lowered expectations aside, the method is sound.')).toEqual({ reason: 'Lowered expectations aside, the method is sound.', capped: null })
   })
 })

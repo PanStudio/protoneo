@@ -94,3 +94,14 @@ export function rulingSaid(title: string, side: Side | null, score: string | nul
   if (side === null) return `${name}: your ruling is withdrawn.`
   return `${name}: you ruled ${SIDE_WORDS[side]}.${score ? ` Your score is ${score}.` : ''}`
 }
+
+// The note the review policy appends when the rubric caps a score (policy._score_basis):
+// "Lowered from 4 to 2: w1 is major and hard to fix."
+const CAP = /\s*Lowered from '?([^':]+?)'? to '?([^':]+?)'?: \S+ is ([^.]+)\.?\s*$/
+
+/** A seat's reason with the cap note taken off its end, said in people words up front. */
+export function cappedReason(text: string): { reason: string; capped: string | null } {
+  const m = CAP.exec(text)
+  if (!m) return { reason: text, capped: null }
+  return { reason: text.slice(0, m.index).trim(), capped: `Scored ${m[1]}, lowered to ${m[2]}: the weakness it rests on is ${m[3]}.` }
+}
