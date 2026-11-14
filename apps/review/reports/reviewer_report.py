@@ -13,7 +13,12 @@ import re
 from typing import NamedTuple
 
 from apps.review.programs import Program
-from apps.review.reports.author_report import WRITER_ID, WRITER_ROLE, report_bindings
+from apps.review.reports.author_report import (
+    EVIDENCE_RULES,
+    WRITER_ID,
+    WRITER_ROLE,
+    report_bindings,
+)
 from protoneo.sdk import Lineup, ParticipantSpec, ReportTemplate, SectionSpec
 
 __all__ = ["REVIEWER_REPORT", "reviewer_report_template"]
@@ -34,12 +39,13 @@ WRITER_PERSONA = (
     "the text; attach the evidence as citations instead. The reviewer holds one view and "
     "signs every word as their own. Where the record shows disagreement, write it as your "
     'own uncertainty ("I am not certain whether...") and say what evidence would settle '
-    'it. The source describes some figures in words; refer to the figure itself ("Fig. 3 '
+    "it; never settle an open dispute in the record in either direction. The source "
+    'describes some figures in words; refer to the figure itself ("Fig. 3 '
     'appears to show..."), never to a description of it. No section, including remarks for '
     "the committee only, may mention other reviewers, a panel, a deliberation or "
     "discussion, a vote, a split, a range of scores, a correction to the review, models, "
     "tooling or how the review was prepared."
-)
+) + EVIDENCE_RULES
 
 # A form that asks no question about weaknesses still needs the reasons behind its rating,
 # or the review is all praise under a middling score. The first other text question

@@ -19,6 +19,7 @@ from protoneo.ledger.types import LedgerEvent
 from protoneo.ledger.views import SYSTEM_SPEAKER
 from protoneo.probes.metrics import RunMetrics
 from protoneo.probes.report_types import FieldBinding, Selector, parse_selector
+from protoneo.sources.verify import UNSUPPORTED_NUMBERS_KEY
 
 __all__ = [
     "get_path",
@@ -98,13 +99,16 @@ def latest_decision(state: LedgerState, criterion_id: str) -> LedgerEvent | None
 
 
 def _event_item(ev: LedgerEvent, labels: Mapping[str, str]) -> dict[str, Any]:
-    return {
+    item: dict[str, Any] = {
         "event_id": ev.event_id, "kind": ev.kind,
         "speaker": labels.get(ev.speaker, ev.speaker), "text": ev.text,
         "criterion_id": ev.criterion_id, "value": ev.value, "tags": list(ev.tags),
         "verification": ev.verification,
         "citations": [c.model_dump(mode="json") for c in ev.citations],
     }  # fmt: skip
+    if missing := ev.ext.get(UNSUPPORTED_NUMBERS_KEY):
+        item[UNSUPPORTED_NUMBERS_KEY] = list(missing)
+    return item
 
 
 def _decision_item(criterion: Criterion, ev: LedgerEvent | None) -> dict[str, Any]:
@@ -199,7 +203,11 @@ def _value_text(value: Any, label: Any) -> str:
 
 
 def _event_line(item: Mapping[str, Any]) -> str:
-    head = f"- {item['event_id']} [{item['speaker']}] ({item['verification']})"
+    missing = item.get(UNSUPPORTED_NUMBERS_KEY)
+    status = item["verification"] + (
+        f"; numbers not found in its quotes: {', '.join(missing)}" if missing else ""
+    )
+    head = f"- {item['event_id']} [{item['speaker']}] ({status})"
     if item.get("criterion_id") is not None and item.get("value") is not None:
         head += f" {item['criterion_id']}={item['value']}"
     cites = "; ".join(

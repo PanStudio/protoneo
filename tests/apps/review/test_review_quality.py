@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -14,8 +15,13 @@ from apps.review.reports.reviewer_report import (
     _sections,
 )
 from protoneo.core.scale import Scale
+from protoneo.core.spec import Citation
+from protoneo.ledger.reducer import reduce
+from protoneo.ledger.types import LedgerEvent
+from protoneo.probes.report_bindings import render_selectors
 from protoneo.probes.report_types import ReportSection
 from protoneo.sdk import Criterion, Report
+from tests.apps.review.conftest import SPEC
 
 
 def _text(field_id: str, question: str, required: bool, instructions: str = "") -> FormField:
@@ -121,3 +127,26 @@ def test_the_judge_audits_each_answer_against_the_venue_form() -> None:
     assert "a question the form does not ask is not missing" in task.content
     [_, plain] = _prompt(record, _report({}, "Clear design."), [], "VenueX")
     assert "review form" not in plain.content
+
+
+def test_the_writer_sees_which_numbers_a_claim_could_not_back() -> None:
+    claim = LedgerEvent(
+        run_id="r", seq=1, event_id="e1", local_id="l1", kind="claim", speaker="p_technical",
+        text="PPO reaches only a 2.3x speedup at scale.", tags=["weakness"],
+        created_at=datetime(2026, 1, 1, tzinfo=UTC), verification="partially_verified",
+        citations=[Citation(span_id="s:1", quote="PPO scales out", status="verified")],
+        ext={"unsupported_numbers": ["2.3x"]},
+    )  # fmt: skip
+    text = render_selectors(["claims:tag=weakness"], reduce([claim]), SPEC)
+    assert "(partially_verified; numbers not found in its quotes: 2.3x)" in text
+
+
+def test_both_writers_keep_number_scope_and_never_settle_a_dispute() -> None:
+    from apps.review.reports import author_report as author
+    from apps.review.reports import reviewer_report as reviewer
+
+    for persona in (author.WRITER_PERSONA, reviewer.WRITER_PERSONA):
+        assert persona.endswith(author.EVIDENCE_RULES)
+        assert "not found in its quotes" in persona
+    assert "never settle an open dispute" in reviewer.WRITER_PERSONA
+    assert "Panelist B" in author.WRITER_PERSONA

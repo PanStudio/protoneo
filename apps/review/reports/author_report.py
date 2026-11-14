@@ -11,18 +11,37 @@ from __future__ import annotations
 from apps.review.programs import Program
 from protoneo.sdk import FieldBinding, Lineup, ParticipantSpec, ReportTemplate, SectionSpec
 
-__all__ = ["AUTHOR_REPORT", "WRITER_ID", "WRITER_ROLE", "author_report_template", "report_bindings"]
+__all__ = [
+    "AUTHOR_REPORT",
+    "EVIDENCE_RULES",
+    "WRITER_ID",
+    "WRITER_ROLE",
+    "author_report_template",
+    "report_bindings",
+]
 
 AUTHOR_REPORT = "author_report"
 WRITER_ROLE = "report_writer"
 WRITER_ID = "p_report_writer"
 
+# Both writers: what the record supports and how far each number reaches.
+EVIDENCE_RULES = (
+    " Keep each number's scope: the workload, setting and baseline it holds for, never "
+    "stated as if it held for all. Leave out any number the record marks as not found in "
+    "its quotes. When a weakness in the record qualifies a strength, such as an older or "
+    "handicapped baseline, a result that holds for one workload, or a cost that rests on "
+    "an assumed price, state the limit with the strength or leave the strength out. Drop "
+    "praise that would fit any paper."
+)
+
 WRITER_PERSONA = (
     "You write the report an author reads after a panel reviewed their work. Be direct, "
     "specific and constructive. Ground every statement in the panel record or the source: "
     "cite the ledger event IDs you rely on, and quote the source word for word when you "
-    "point at a passage. Report disagreement as disagreement; never average it away."
-)
+    "point at a passage. Report disagreement as disagreement; never average it away. Name "
+    'panelists by the role the record shows, never by a label such as "Panelist B" '
+    "found inside their text, which differs from one panelist's view to the next."
+) + EVIDENCE_RULES
 
 _METRICS = (
     "herding_index",
