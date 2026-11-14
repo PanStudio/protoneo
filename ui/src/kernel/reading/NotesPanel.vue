@@ -160,7 +160,7 @@ function excerpt(quote: string): string {
       <template #actions><PButton @click="store.load()">Try again</PButton></template>
     </PEmpty>
     <PEmpty v-else-if="!notes.length && !composing" class="state" title="No notes yet" icon="note">
-      Select a passage and press <kbd>N</kbd>, or note on the whole {{ noun() }}. Each note stays in the margin of the page it was written on.
+      Select a passage and choose Note<span class="keyed"> or press <kbd>N</kbd></span>, or note on the whole {{ noun() }}. Each note stays in the margin of the page it was written on.
       <template #actions><PButton size="sm" icon="plus" @click="composing = true">Write a note</PButton></template>
     </PEmpty>
     <!-- A long list moves to a virtualized list once the kernel has one. -->
@@ -342,6 +342,13 @@ function excerpt(quote: string): string {
 
 .state {
   margin: var(--pn-space-3) var(--pn-space-4);
+}
+
+/* A touch screen has no keys to name. */
+@media (pointer: coarse) {
+  .keyed {
+    display: none;
+  }
 }
 
 .err {
