@@ -134,7 +134,7 @@ def _state(spec: RunSpec, ledger: LedgerState) -> PaperState:
 
 
 def _standing(
-    form: ReviewForm, sheet: StoredWorksheet, panel_cruxes: list[Crux]
+    form: ReviewForm, sheet: StoredWorksheet, panel_cruxes: list[Crux], *, through: bool
 ) -> SheetStanding:
     missing = missing_fields(form.fields, sheet.states)
     fields = [
@@ -153,7 +153,8 @@ def _standing(
         for c in panel_cruxes
     )
     return SheetStanding(
-        status=sheet_status(missing, sheet.exported_at), missing=missing, fields=fields,
+        status=sheet_status(missing, sheet.exported_at, signed_through=through),
+        missing=missing, fields=fields,
         packet_key=sheet.packet_key, rulings=sheet.rulings, approval=approval, cruxes=cruxes,
     )  # fmt: skip
 
@@ -177,7 +178,9 @@ async def paper_details(ctx: KernelContext, job_ids: list[str]) -> PaperDetails:
     errors = {jid: f"no review job {jid!r}" for jid in wanted if jid not in jobs}
     rows = await ctx.store.runs.get_many([j.run_id for j in jobs.values()])
     ledgers = await ctx.runs.ledgers(list(rows.values()))
-    sheets = await WorksheetStore(ctx).load_many(list(jobs))
+    store = WorksheetStore(ctx)
+    sheets = await store.load_many(list(jobs))
+    through = await store.finished(list(jobs))
     specs = {rid: ctx.runs.spec(row) for rid, row in rows.items()}
     runs = {
         rid: _run(rid, row.status, row.stop_reason, row.error, specs[rid])
@@ -197,6 +200,7 @@ async def paper_details(ctx: KernelContext, job_ids: list[str]) -> PaperDetails:
         sheet = sheets.get(jid, StoredWorksheet())
         details[jid] = PaperDetail(
             run=runs[job.run_id], state=state,
-            worksheet=None if form is None else _standing(form, sheet, state.cruxes),
+            worksheet=None if form is None
+            else _standing(form, sheet, state.cruxes, through=jid in through),
         )  # fmt: skip
     return PaperDetails(details=details, errors=errors)

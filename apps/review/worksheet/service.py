@@ -367,8 +367,11 @@ class Worksheets:
             at=sheet.approval.at, counts=sheet.approval.counts,
             current=sheet.approval.digest == digest(sheet.states, sheet.rulings),
         )  # fmt: skip
+        # ``_sheet`` filled in the submission's packet, so no key means no venue form.
+        through = approval is not None and approval.current and sheet.packet_key is None
         return WorksheetView(
-            status=status_of(missing, sheet.exported_at), packet_key=sheet.packet_key,
+            status=status_of(missing, sheet.exported_at, signed_through=through),
+            packet_key=sheet.packet_key,
             fields=fields, missing=missing, rulings=sheet.rulings, checked=sorted(sheet.checked),
             approval=approval, cruxes=sorted(panel.cruxes),
         )  # fmt: skip

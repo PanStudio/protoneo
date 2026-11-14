@@ -273,12 +273,21 @@ async def test_rulings_checks_and_approval(
                 # With no venue form to export, the signature is the last step: lists say done.
                 listed = (await client.get(f"{PREFIX}/jobs")).json()
                 assert next(j for j in listed if j["job_id"] == job_id)["review_done"] is True
+                # The worksheet and the Papers row say so too, so the job asks nothing more.
+                async def standing() -> Any:
+                    got = await client.get(f"{PREFIX}/queue/details", params={"job_id": job_id})
+                    return got.json()["details"][job_id]["worksheet"]
+
+                assert signed["status"] == "exported"
+                assert (await standing())["status"] == "exported"
 
                 # Any change after signing shows; withdrawing the ruling is one.
                 gone = (await client.put(
                     f"{url}/rulings/criterion:readiness", json={"side": None}
                 )).json()  # fmt: skip
                 assert gone["rulings"] == {} and gone["approval"]["current"] is False
+                assert gone["status"] == "ready"
+                assert (await standing())["status"] == "ready"
                 job = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()
                 assert job["review_done"] is False
     finally:
