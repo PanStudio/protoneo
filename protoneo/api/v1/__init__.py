@@ -2,7 +2,8 @@
 
 ``v1_router`` is the one mounting point for kernel routes: system, sources,
 runs, ledger, reports and export, notes and reader conversations, the run event
-WebSocket, settings, models, providers with subscription login, lineups, then
+WebSocket, settings, models, providers with subscription login, lineups, the
+shell's readiness read (health, lineups and sign-ins at once), then
 every registered v2 app's router under
 ``/api/v1/apps/{name}``. Every route below it carries ``require_token``.
 """
@@ -21,6 +22,7 @@ from protoneo.api.v1.lineups import lineups_router
 from protoneo.api.v1.models import models_router
 from protoneo.api.v1.probes import probes_router
 from protoneo.api.v1.providers import providers_router
+from protoneo.api.v1.readiness import readiness_router
 from protoneo.api.v1.reading import reading_router
 from protoneo.api.v1.reports import reports_router
 from protoneo.api.v1.runs import runs_router
@@ -54,6 +56,7 @@ def v1_router(ctx: KernelContext, jobs: Jobs | None = None) -> APIRouter:
     router.include_router(models_router(ctx))
     router.include_router(providers_router(ctx))
     router.include_router(lineups_router(ctx))
+    router.include_router(readiness_router(ctx))
     for name, manifest in sorted(ctx.apps.items()):
         if manifest.router is not None:
             router.include_router(

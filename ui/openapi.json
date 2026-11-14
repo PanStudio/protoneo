@@ -7519,6 +7519,28 @@
         "title": "ReaderUnstated",
         "type": "object"
       },
+      "Readiness": {
+        "properties": {
+          "health": {
+            "$ref": "#/components/schemas/Health"
+          },
+          "lineups": {
+            "$ref": "#/components/schemas/Page_LineupSummary_"
+          },
+          "providers": {
+            "additionalProperties": true,
+            "title": "Providers",
+            "type": "object"
+          }
+        },
+        "required": [
+          "health",
+          "lineups",
+          "providers"
+        ],
+        "title": "Readiness",
+        "type": "object"
+      },
       "ReferenceAid": {
         "additionalProperties": false,
         "properties": {
@@ -15395,6 +15417,28 @@
         "summary": "Reader Info",
         "tags": [
           "reading"
+        ]
+      }
+    },
+    "/api/v1/readiness": {
+      "get": {
+        "description": "``/health``, ``/lineups`` and ``/providers`` in one response.",
+        "operationId": "readiness_api_v1_readiness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness",
+        "tags": [
+          "system"
         ]
       }
     },

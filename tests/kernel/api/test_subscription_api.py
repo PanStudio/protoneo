@@ -131,6 +131,17 @@ async def test_lineups_lists_files_with_roles_and_errors(
     }
 
 
+async def test_readiness_is_health_lineups_and_sign_ins_in_one_read(
+    api: httpx.AsyncClient, isolated_env: Path
+) -> None:
+    _write_lineup(isolated_env, "lab")
+    shell = (await api.get("/api/v1/readiness")).json()
+    assert shell["health"] == (await api.get("/api/v1/health")).json()
+    assert shell["lineups"] == (await api.get("/api/v1/lineups")).json()
+    assert shell["providers"] == (await api.get("/api/v1/providers")).json()
+    assert [lineup["name"] for lineup in shell["lineups"]["items"]] == ["lab"]
+
+
 async def test_vlm_test_describes_the_chart(api: httpx.AsyncClient) -> None:
     missing = await api.post("/api/v1/settings/vlm/test", json={})
     assert missing.status_code == 422

@@ -49,7 +49,11 @@ export const useSystemStore = defineStore('system', () => {
     return [out, Math.max(1, Math.round(performance.now() - start))]
   }
 
-  /** Fast shell readiness read (/health + /lineups) without spawning external CLI probes. */
+  /**
+   * The shell's readiness in one read (/readiness: health, lineups and sign-ins)
+   * without spawning external CLI probes. Sign-ins too: a seat on one nobody
+   * holds is setup still waiting on you.
+   */
   function loadSummary(): Promise<void> {
     if (status.value === 'ready' || summaryStatus.value === 'ready') return Promise.resolve()
     if (loadPromise) return loadPromise
@@ -57,16 +61,11 @@ export const useSystemStore = defineStore('system', () => {
     summaryStatus.value = 'loading'
     summaryPromise = (async () => {
       try {
-        // Sign-ins too: a seat on one nobody holds is setup still waiting on you.
-        const [[h, hMs], ls, p] = await Promise.all([
-          timed(() => api.get('/api/v1/health')),
-          api.get('/api/v1/lineups').catch(() => ({ items: [] })),
-          api.get('/api/v1/providers').catch(() => null),
-        ])
-        health.value = toHealth(h)
-        if (p && !subscriptions.value.length) subscriptions.value = toProviders(p).subscriptions
-        latencies.value = { ...latencies.value, health: hMs }
-        const items = Array.isArray((ls as { items?: unknown }).items) ? ls.items : []
+        const [shell, ms] = await timed(() => api.get('/api/v1/readiness'))
+        health.value = toHealth(shell.health)
+        if (!subscriptions.value.length) subscriptions.value = toProviders(shell.providers).subscriptions
+        latencies.value = { ...latencies.value, health: ms }
+        const items = Array.isArray(shell.lineups?.items) ? shell.lineups.items : []
         const active = items.find((item) => item.active && item.valid)
         if (active && !lineup.value) {
           lineup.value = {

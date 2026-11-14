@@ -15,7 +15,7 @@ from protoneo.core.errors import ProtoNeoError
 from protoneo.llm.lineup import Lineup
 from protoneo.runtime.context import KernelContext
 
-__all__ = ["LineupRole", "LineupSummary", "lineups_router"]
+__all__ = ["LineupRole", "LineupSummary", "lineups_of", "lineups_router"]
 
 
 class LineupRole(BaseModel):
@@ -51,13 +51,17 @@ def _summary(ctx: KernelContext, name: str) -> LineupSummary:
     return LineupSummary(name=name, active=active, valid=True, roles=roles)
 
 
+def lineups_of(ctx: KernelContext) -> Page[LineupSummary]:
+    folder = ctx.home / "lineups"
+    names = sorted(p.stem for p in folder.glob("*.yaml")) if folder.is_dir() else []
+    return Page(items=[_summary(ctx, name) for name in names])
+
+
 def lineups_router(ctx: KernelContext) -> APIRouter:
     router = APIRouter(tags=["models"])
 
     @router.get("/lineups")
     async def list_lineups() -> Page[LineupSummary]:
-        folder = ctx.home / "lineups"
-        names = sorted(p.stem for p in folder.glob("*.yaml")) if folder.is_dir() else []
-        return Page(items=[_summary(ctx, name) for name in names])
+        return lineups_of(ctx)
 
     return router

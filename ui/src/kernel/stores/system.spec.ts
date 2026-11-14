@@ -12,12 +12,16 @@ describe('useSystemStore summary', () => {
   it('counts nodes as the server does, every cloud subscription on one node', async () => {
     const role = (role: string, route: string) => ({ role, route, model_key: route.split('/')[1], thinking: false })
     const get = vi.fn(async (path: string) => {
-      if (path === '/api/v1/health') return { status: 'ok', gateway: { state: 'ok' } }
+      if (path !== '/api/v1/readiness') throw new Error(`unexpected read ${path}`)
       return {
-        items: [{
-          name: 'mixed', active: true, valid: true, error: null,
-          roles: [role('a', 'edge/q'), role('b', 'gpu/q'), role('c', 'codex/g'), role('d', 'claude/s')],
-        }],
+        health: { status: 'ok', version: '0.3.0', gateway: { state: 'ok' } },
+        lineups: {
+          items: [{
+            name: 'mixed', active: true, valid: true, error: null,
+            roles: [role('a', 'edge/q'), role('b', 'gpu/q'), role('c', 'codex/g'), role('d', 'claude/s')],
+          }],
+        },
+        providers: { endpoints: [], subscriptions: [{ provider: 'claude_code', logged_in: true }] },
       }
     })
     const app = createApp(Empty)
@@ -27,7 +31,10 @@ describe('useSystemStore summary', () => {
 
     await system.loadSummary()
 
+    expect(get).toHaveBeenCalledTimes(1)
     expect(nodesOf(system.lineup).map((n) => n.node).sort()).toEqual(['cloud', 'gpu', 'edge'])
+    expect(system.health?.gateway.state).toBe('ok')
+    expect(system.subscriptions.map((s) => s.loggedIn)).toEqual([true])
   })
 })
 

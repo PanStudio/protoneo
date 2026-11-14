@@ -1402,6 +1402,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness
+         * @description ``/health``, ``/lineups`` and ``/providers`` in one response.
+         */
+        get: operations["readiness_api_v1_readiness_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -5093,6 +5113,15 @@ export interface components {
             exchange_id: string;
             /** Text */
             text: string;
+        };
+        /** Readiness */
+        Readiness: {
+            health: components["schemas"]["Health"];
+            lineups: components["schemas"]["Page_LineupSummary_"];
+            /** Providers */
+            providers: {
+                [key: string]: unknown;
+            };
         };
         /** ReferenceAid */
         ReferenceAid: {
@@ -9316,6 +9345,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReaderInfo"];
+                };
+            };
+        };
+    };
+    readiness_api_v1_readiness_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
                 };
             };
         };
