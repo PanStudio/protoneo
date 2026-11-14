@@ -1,8 +1,10 @@
 """§17 bind rule: a non-loopback address without --allow-remote exits non-zero.
-And the server freezes its startup heap, so full collections stay short."""
+And the server freezes its startup heap, so full collections stay short, and
+asks the CLI logins as it starts, so the first page does not wait on them."""
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import gc
 import subprocess
@@ -13,7 +15,7 @@ from typing import Any
 import pytest
 import uvicorn
 
-from protoneo.api.serve import _server, is_loopback
+from protoneo.api.serve import _serve, _server, is_loopback
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "192.0.2.10", "::"])
@@ -53,3 +55,39 @@ async def test_the_server_freezes_what_is_alive_once_it_has_started(tmp_path: Pa
         server.should_exit = True
         await serving
     assert frozen > before
+
+
+async def test_the_server_asks_the_cli_logins_before_any_page_does(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    asked: list[str] = []
+
+    class Sdk:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        async def status(self, *, fresh: bool = False) -> None:
+            asked.append(self.name)
+
+    class Ctx:
+        claude_sdk, copilot_sdk = Sdk("claude"), Sdk("copilot")
+
+        async def close(self) -> None:
+            pass
+
+    class Server:
+        async def serve(self) -> None:
+            async with asyncio.timeout(5):
+                while len(asked) < 2:
+                    await asyncio.sleep(0)
+
+    async def build_context(*_: Any, **__: Any) -> Ctx:
+        return Ctx()
+
+    monkeypatch.setenv("PROTONEO_HOME", str(tmp_path))
+    monkeypatch.setattr("protoneo.api.serve.discover_manifests", lambda _: [])
+    monkeypatch.setattr("protoneo.runtime.context.build_context", build_context)
+    monkeypatch.setattr("protoneo.api.factory.create_app", lambda *_, **__: object())
+    monkeypatch.setattr("protoneo.api.serve._server", lambda _: Server())
+    await _serve(argparse.Namespace(app=[], lineup=None, host="127.0.0.1", port=1))
+    assert sorted(asked) == ["claude", "copilot"]
