@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The line over the paper's title: the review's state, your role, the program,
-// then the panel's size, how long it took and when. Short of room the extra
-// facts go first, then the program's name gives way; the state and your role
-// are never cut.
+// The line over the paper's title: the review's state, your role, the program
+// and when, then the panel's size and how long it took, which come with the run
+// and so join at the end, moving nothing. Short of room the extra facts go
+// first, then the program's name gives way; the state and your role are never cut.
 import { computed } from 'vue'
 import { stopReasonText } from '../../../kernel/run/display'
 import type { RunStore } from '../../../kernel/stores/run'
@@ -30,12 +30,12 @@ const seats = computed(() => (props.run ? scoringSeats(props.run.participants).l
     <span v-if="!job || !state" class="pn-faint">Opening the review</span>
     <template v-else>
       <PStatus :status="state.status" :label="state.label" />
+      <span v-if="job.stopReason && job.runStatus !== 'completed'" class="pn-faint">{{ stopReasonText(job.stopReason) }}</span>
       <span>{{ roleLabel(job.role) }}</span>
       <span v-if="program" class="program" :title="program">{{ program }}</span>
+      <span class="more">{{ formatWhen(job.createdAt) }}</span>
       <span v-if="seats" class="more">{{ seats }} {{ seats === 1 ? 'panelist' : 'panelists' }}</span>
       <span v-if="took" class="more" :title="tookTitle">Took {{ formatDuration(took) }}</span>
-      <span class="more">{{ formatWhen(job.createdAt) }}</span>
-      <span v-if="job.stopReason && job.runStatus !== 'completed'" class="pn-faint">{{ stopReasonText(job.stopReason) }}</span>
     </template>
   </p>
 </template>
