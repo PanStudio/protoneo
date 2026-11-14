@@ -53,6 +53,16 @@ const setupLine = computed(() => {
   const n = signIn.value?.seats ?? 0
   return `${n} ${n === 1 ? 'seat waits' : 'seats wait'} on your ${signIn.value?.name} sign-in, and a panel short of seats stops.`
 })
+const youState = computed(() =>
+  !known.value && !count.value ? 'pending' : unread.value && !count.value ? 'unread' : setupWaits.value ? 'setup' : count.value ? 'has' : 'empty',
+)
+const youLabel = computed(() => ({
+  pending: 'Checking what waits on you',
+  unread: 'What waits on you could not be read. Show more',
+  setup: 'Setup waits on you. Show what is left',
+  has: `${count.value} waiting on you. Show them`,
+  empty: 'Nothing waits on you',
+})[youState.value])
 const atWork = computed(() => [
   ...runs.active.map((r) => ({ id: r.runId, title: r.title, since: r.startedAt, to: { name: 'run', params: { runId: r.runId } } })),
   ...runs.held.map((h) => ({ id: h.id, title: h.title, since: h.since, to: h.to })),
@@ -118,20 +128,19 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
 
       <PPopover v-model:open="youOpen" width="400px">
         <template #trigger>
-          <button v-if="!known && !count" type="button" class="you pending" aria-label="Checking what waits on you">
-            <span class="n" aria-hidden="true">·</span>{{ ' ' }}<span class="word">Checking</span>
-          </button>
-          <button v-else-if="unread && !count" type="button" class="you unread" aria-label="What waits on you could not be read. Show more">
-            <span class="n" aria-hidden="true">–</span>{{ ' ' }}<span class="word">Unread</span>
-          </button>
-          <button v-else-if="setupWaits" type="button" class="you setup" aria-label="Setup waits on you. Show what is left">
-            <span class="ring pn-waiting-ring" aria-hidden="true" />
-            <span class="n">Setup</span>{{ ' ' }}<span class="word">waits on you</span>
-          </button>
-          <button v-else type="button" :class="['you', { has: count }]" :aria-label="count ? `${count} waiting on you. Show them` : 'Nothing waits on you'">
-            <span v-if="count" class="ring pn-waiting-ring" aria-hidden="true" />
-            <PIcon v-else class="clear" name="check" :size="14" />
-            <span class="n"><span :key="count" :class="['tick', tick]">{{ count || 'Nothing' }}</span></span>{{ ' ' }}<span class="word">{{ count ? 'waiting on you' : 'waits on you' }}</span>
+          <!-- One button for every state: the popover anchors to the element it first saw. -->
+          <button type="button" :class="['you', youState]" :aria-label="youLabel">
+            <template v-if="youState === 'pending'"><span class="n" aria-hidden="true">·</span>{{ ' ' }}<span class="word">Checking</span></template>
+            <template v-else-if="youState === 'unread'"><span class="n" aria-hidden="true">–</span>{{ ' ' }}<span class="word">Unread</span></template>
+            <template v-else-if="youState === 'setup'">
+              <span class="ring pn-waiting-ring" aria-hidden="true" />
+              <span class="n">Setup</span>{{ ' ' }}<span class="word">waits on you</span>
+            </template>
+            <template v-else>
+              <span v-if="count" class="ring pn-waiting-ring" aria-hidden="true" />
+              <PIcon v-else class="clear" name="check" :size="14" />
+              <span class="n"><span :key="count" :class="['tick', tick]">{{ count || 'Nothing' }}</span></span>{{ ' ' }}<span class="word">{{ count ? 'waiting on you' : 'waits on you' }}</span>
+            </template>
           </button>
         </template>
         <div class="pop">
