@@ -30,8 +30,8 @@
   --pn-ink-ground: light-dark(oklch(0.966 0.02 300), oklch(0.24 0.045 300));
   --pn-ink-line: light-dark(oklch(0.8 0.07 300), oklch(0.45 0.09 300));
   --pn-graphite: light-dark(oklch(0.53 0.012 255), oklch(0.65 0.012 255));
-  --pn-pencil-ground: light-dark(oklch(0.958 0.005 250), oklch(0.232 0.008 255));
-  --pn-pencil-line: light-dark(oklch(0.78 0.01 250), oklch(0.42 0.012 255));
+  --pn-pencil-ground: light-dark(oklch(0.958 0.005 250), oklch(0.236 0.003 250));
+  --pn-pencil-line: light-dark(oklch(0.78 0.01 250), oklch(0.43 0.006 250));
   --pn-signal: light-dark(oklch(0.5 0.17 32), oklch(0.76 0.14 32));
   --dir-chrome: var(--pn-desk);
   --dir-chrome-text: var(--pn-text-muted);

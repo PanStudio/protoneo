@@ -6,9 +6,11 @@
 @layer tokens {
   :root {
     /* Tracing paper: the ground machine work lies on, a cool shade off the
-       warm sheet, the same lead tint as the pencil that writes on it. */
-    --pn-pencil-ground: light-dark(oklch(0.958 0.005 250), oklch(0.232 0.008 255));
-    --pn-pencil-line: light-dark(oklch(0.78 0.01 250), oklch(0.42 0.012 255));
+       warm sheet, the same lead tint as the pencil that writes on it. In the
+       dark it is near-neutral graphite: beside the umber it reads cool, where
+       any real blue would read as slate. */
+    --pn-pencil-ground: light-dark(oklch(0.958 0.005 250), oklch(0.236 0.003 250));
+    --pn-pencil-line: light-dark(oklch(0.78 0.01 250), oklch(0.43 0.006 250));
     --pn-pencil-text: var(--pn-text-muted);
     /* Your ground: where your controls and your words sit, washed in ink. */
     --pn-ink-ground: light-dark(oklch(0.966 0.02 300), oklch(0.24 0.045 300));
