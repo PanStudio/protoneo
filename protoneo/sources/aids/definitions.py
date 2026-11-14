@@ -73,6 +73,11 @@ def _abbreviations(span: Span) -> list[DefinitionAid]:
         if offset is None:
             continue
         start = low + offset
+        # "last-level caches (LLC)": a hyphenated word is one word, so take all of it.
+        while start > 1 and before[start - 1] in "-\u2010" and before[start - 2].isalnum():
+            start -= 1
+            while start > 0 and before[start - 1].isalnum():
+                start -= 1
         meaning = before[start:]
         if len(meaning.split()) < 2 or any(c in meaning for c in ".!?;:()"):
             continue
