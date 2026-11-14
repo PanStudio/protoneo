@@ -10,12 +10,14 @@ defineProps<{
   compact?: boolean
   /** Laid inside a pane that already keeps the scrollbar's room. */
   inPane?: boolean
+  /** Laid in the column where the pages will go, rather than over the desk. */
+  flow?: boolean
 }>()
 const noun = useSourceNoun()
 </script>
 
 <template>
-  <div class="waiting" :class="{ compact, 'in-pane': inPane }">
+  <div class="waiting" :class="{ compact, flow, 'in-pane': inPane }">
     <div class="sheet" aria-hidden="true" />
     <p class="label" role="status">{{ label ?? `Opening the ${noun()}` }}</p>
   </div>
@@ -52,6 +54,25 @@ const noun = useSourceNoun()
 
 .waiting.compact > .sheet {
   width: 100%;
+}
+
+/* In the column, the sheet is page one at the width the viewer fits it to. */
+.waiting.flow {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  padding-top: 0;
+  scrollbar-gutter: auto;
+  background: none;
+}
+
+.waiting.flow > .sheet {
+  width: calc(100% - 8px);
+  margin-inline: 0;
+}
+
+.waiting.flow > .label {
+  top: var(--pn-space-7);
 }
 
 .label {
