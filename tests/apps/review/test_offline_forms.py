@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -80,3 +81,31 @@ def test_a_guidance_line_under_a_text_question_introduces_the_next_question() ->
     assert kinds["Comments for the Committee"] == ("text", [])
     assert template.guidance == ["Overall Merit. Keep the rating consistent with the review."]
     assert kinds["Send me a copy by email?"] == ("confirm", ["yes"])
+
+
+@pytest.mark.parametrize("eol", ["\r\n", "\n", "mixed"])
+def test_fill_touches_one_block_and_keeps_each_line_ending(eol: str) -> None:
+    text = _read()
+    if eol == "\n":
+        text = text.replace("\r\n", "\n")
+    elif eol == "mixed":  # the second block's lines end in LF, the first's stay CRLF
+        cut = text.index("(syn002)")
+        text = text[:cut] + text[cut:].replace("\r\n", "\n")
+    fills = [Fill("Strengths", "text", "Clear.\nSound."), Fill("Overall Merit", "choice", "2"),
+             Fill("Reviewer Expertise", "choice", "Expert"),
+             Fill("Send me a copy by email?", "confirm", True)]  # fmt: skip
+    out = fill(text, "syn001", fills)
+    first, second = (b.start for b in parse(text))
+    head = "".join(text.splitlines(keepends=True)[: first + 1])
+    tail = "".join(text.splitlines(keepends=True)[second:])
+    assert out.startswith(head) and out.endswith(tail)  # headers and the other block as given
+    ours = out[len(head) : len(out) - len(tail)]
+    assert "\r\nyes\r\n" in ours or "\nyes\n" in ours
+    # The rule closing the block is not an option: ticking the last question leaves it.
+    assert ours.rstrip().endswith("//" + "-" * 78)
+    assert "\n2. BORDERLINE" in ours and "\n//1. REJECT" in ours
+    lone_lf = len(re.findall(r"(?<!\r)\n", ours))
+    assert lone_lf == (0 if eol != "\n" else ours.count("\n"))
+    assert fill(out, "syn001", fills) == out
+    unticked = fill(out, "syn001", [Fill("Send me a copy by email?", "confirm", False)])
+    assert unticked.count("//yes") == 2
