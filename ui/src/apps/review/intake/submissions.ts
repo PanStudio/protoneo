@@ -42,10 +42,11 @@ export function failedChecks(result: ComplianceResult | null): CheckResult[] {
   return result?.checks.filter((c) => c.status === 'fail') ?? []
 }
 
-// What the papers' AI-text estimates mean for the models on the panel. Local
+// What the papers' AI-text hints mean for the models on the panel. Local
 // models are ProtoNeo's default; any model is the reviewer's call. When the
 // authors disclose using an AI vendor, a cloud seat sends the paper where they
-// already sent it. The estimate itself never reaches the panel.
+// already sent it. The style-pattern signal is not an authorship probability,
+// and the hint itself never reaches the panel.
 export function aiSeatNote(reports: readonly AiTextReport[], cloudSeats: number): string | null {
   if (!reports.length || cloudSeats === 0) return null
   const seats = cloudSeats === 1 ? 'The cloud seat sends' : `The ${cloudSeats} cloud seats send`
@@ -53,9 +54,9 @@ export function aiSeatNote(reports: readonly AiTextReport[], cloudSeats: number)
   const disclosed = reports.some((r) => r.disclosure.disclosed && !r.disclosure.denied)
   if (disclosed && vendors.length) return `The authors disclose using ${vendors.join(', ')}. ${seats} the paper to a vendor, consistent with what they already shared.`
   if (disclosed) return `The authors disclose using AI. ${seats} the paper to a vendor; local models stay the default, the choice is yours.`
-  const top = Math.max(...reports.map((r) => r.likelihood))
-  const style = top >= 40 ? ` Its prose estimates ${top}/100 on AI-writing patterns, without a disclosure.` : ''
-  return `No AI-use statement in the paper. ${seats} it to a vendor; local models are the default, the choice is yours.${style}`
+  const top = Math.max(...reports.map((r) => r.style_likelihood))
+  const style = top >= 40 ? ` Style-pattern signal ${top}/100 (not an authorship probability).` : ''
+  return `No AI-use statement found. ${seats} the paper to a vendor; local models are the default, the choice is yours.${style}`
 }
 
 export type StageStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped'

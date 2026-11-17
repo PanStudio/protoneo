@@ -1,8 +1,10 @@
-"""The AI-text estimate of a source: a hint for the human reader, never an assessment input.
+"""The AI-text hint of a source: a note for the human reader, never an assessment input.
 
-It says how likely it is that a model generated or substantially edited the prose, what
-the writers state about AI use, and which sections and passages carry the patterns. No
-score, ledger event or panel prompt reads it.
+It reports two things apart. The style-pattern signal says how strongly the prose carries
+patterns common in model output; it is not a calibrated probability of AI authorship and
+not a share of AI-written words. The declared assistance is what the writers state about
+AI use; a declared editing aid is not evidence about the research. It also lists which
+sections and passages carry the patterns. No score, ledger event or panel prompt reads it.
 """
 
 from __future__ import annotations
@@ -12,6 +14,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 AiTextBand = Literal["ai_stated", "ai_typical", "mixed", "human_typical"]
+"""The style-pattern band. ``ai_stated`` is kept so earlier stored reports still load; a
+current report sets the band from style alone and reports declarations in ``disclosure``."""
 AiTextConfidence = Literal["low", "medium", "high"]
 AiUseScope = Literal["text", "code", "method"]
 
@@ -61,7 +65,8 @@ class AiTextSection(_Model):
     page: int | None = None
     words: int
     likelihood: int | None = None
-    """The style likelihood of this section alone; ``None`` when it is too short to say."""
+    """The style-pattern signal of this section alone (0 to 100, not an authorship
+    probability); ``None`` when it is too short to say."""
 
 
 class AiTextPassage(_Model):
@@ -79,16 +84,22 @@ class AiTextReport(_Model):
     source_id: str | None = None
     """``None`` for text analyzed without a stored source."""
     likelihood: int = Field(ge=0, le=100)
+    """The style-pattern signal, 0 to 100. Not a calibrated probability of AI authorship
+    and not a share of AI-written words. A declaration never raises it."""
     confidence: AiTextConfidence
+    """How far the style-pattern signal can be trusted: prose length and agreement across
+    pattern families and sections. It says nothing about declarations."""
     band: AiTextBand
     basis: Literal["statement", "style"]
-    """A statement that AI assisted the text decides the estimate; otherwise style does."""
+    """``style`` in a current report. ``statement`` appears only in earlier stored reports,
+    where a declaration of AI help with the text replaced the style signal."""
     summary: str
     words: int
     """Words of prose measured: front matter, references and AI-use statements excluded."""
     style_likelihood: int = Field(ge=0, le=100)
+    """The style-pattern signal; equal to ``likelihood`` in a current report."""
     style_ceiling: int
-    """The highest likelihood style evidence alone can give."""
+    """The highest value the style-pattern signal can reach."""
     disclosure: AiUseDisclosure
     signals: list[AiTextSignal] = []
     sections_measured: int = 0

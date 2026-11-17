@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Ai Text Of
-         * @description The same estimate for pasted text, which is not stored.
+         * @description The same hint for pasted text, which is not stored.
          */
         post: operations["ai_text_of_api_v1_ai_text_post"];
         delete?: never;
@@ -2051,9 +2051,9 @@ export interface paths {
         };
         /**
          * Ai Text
-         * @description How likely it is that a model wrote or edited the prose, with what the writers
-         *     state about AI use. Computed when the source is parsed; a hint for the reader that
-         *     no assessment reads.
+         * @description The style-pattern signal of the prose and, apart from it, what the writers
+         *     declare about AI use. The signal is not a calibrated probability of AI authorship.
+         *     Computed when the source is parsed; a hint for the reader that no assessment reads.
          */
         get: operations["ai_text_api_v1_sources__id__ai_text_get"];
         put?: never;

@@ -1,5 +1,6 @@
-"""Persistent AI-text estimates. Ready source text is immutable and the estimate is
-deterministic, so it is computed once per parse and detector version."""
+"""Persistent AI-text hints. Ready source text is immutable and the hint is deterministic,
+so it is computed once per parse and detector version. A version bump recomputes the hint
+on the next read; an earlier stored report is never reinterpreted."""
 
 from __future__ import annotations
 
@@ -41,7 +42,7 @@ class AiTextService:
             if row is None:
                 raise NotFound(f"source {source_id} not found")
             if row.status != "ready":
-                raise Conflict(f"source {source_id} is {row.status}; the estimate needs its text")
+                raise Conflict(f"source {source_id} is {row.status}; the hint needs its text")
             key = cache_key(row)
             saved = row.meta.get(_FIELD, {})
             if saved.get("key") == key:

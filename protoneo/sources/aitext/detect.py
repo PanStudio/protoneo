@@ -1,18 +1,21 @@
-"""Estimate whether a model wrote or substantially edited a text, as a hint for the reader.
+"""Measure style patterns common in model output, and find AI-use statements, as a hint
+for the reader.
 
-Runs on any source when it is parsed, or on pasted text, before and apart from any run.
-An AI-use statement that covers the text decides the estimate, with the vendors the writers
-name. Otherwise it rests on recurrence: a person reaches for a semicolon, a "rather than"
-or an active sentence some of the time; a model does it in every section. Each pattern
-family (stock vocabulary and phrases, signposts, semicolon and colon elaboration, "not X
-but Y" contrast, participial tails, a low passive-voice share, uniform sentence length) is
-measured as a rate over the whole text and placed between a human and a model reference
-level; the weighted result is discounted when the patterns sit in a few sections only.
+Runs on any source when it is parsed, or on pasted text, before and apart from any run. The
+two findings stay apart. An AI-use statement is reported as declared assistance, with the
+vendors the writers name; it never moves the style-pattern signal, because a declared
+editing aid says nothing about the research. The signal rests on recurrence: a person
+reaches for a semicolon, a "rather than" or an active sentence some of the time; a model
+does it in every section. Each pattern family (stock vocabulary and phrases, signposts,
+semicolon and colon elaboration, "not X but Y" contrast, participial tails, a low
+passive-voice share, uniform sentence length) is measured as a rate over the whole text and placed
+between a human and a model reference level; the weighted result is discounted when the
+patterns sit in a few sections only.
 
 Style is circumstantial: careful writers edit model output, and plain or non-native prose
-can look formulaic. So a style-only likelihood stays at or below ``STYLE_CEILING`` and is
-high-confidence only when most families agree across most sections of a long text. The
-reference levels come from computer-systems research articles.
+can look formulaic. So the signal is not a calibrated probability of authorship, stays at or
+below ``STYLE_CEILING``, and is high-confidence only when most families agree across most
+sections of a long text. The reference levels come from computer-systems research articles.
 """
 
 from __future__ import annotations
@@ -38,9 +41,9 @@ from protoneo.sources.anatomy import extract_metadata, unspace_numbers
 
 __all__ = ["STYLE_CEILING", "VERSION", "analyze", "analyze_text"]
 
-VERSION = "patterns-3"
+VERSION = "patterns-4"
 STYLE_CEILING = 85
-"""The highest likelihood style evidence alone can give."""
+"""The highest value the style-pattern signal can reach."""
 
 _MIN_WORDS = 1500
 """Below this much prose the style features are noise."""
@@ -301,6 +304,9 @@ _LIMITS = [
     "non-native prose can read as formulaic.",
     "The reference levels come from computer-systems research articles; other fields "
     "write differently.",
+    "The number is a style-pattern signal. It is not a calibrated probability that AI "
+    "wrote the text and not a share of AI-written words.",
+    "Declared editing or language assistance is not evidence about the research.",
     "A hint for the reader. No score, panel prompt or record reads it.",
 ]
 
@@ -359,9 +365,10 @@ def _style_confidence(style: StyleEvidence) -> AiTextConfidence:
     return "low"
 
 
-def _band(likelihood: int, stated: bool) -> AiTextBand:
-    if stated:
-        return "ai_stated"
+_SCOPE_WORDS = {"text": "the text", "code": "code", "method": "the method"}
+
+
+def _band(likelihood: int) -> AiTextBand:
     return "ai_typical" if likelihood >= 55 else "mixed" if likelihood >= 35 else "human_typical"
 
 
@@ -375,7 +382,7 @@ def _quote(d: Disclosure) -> str:
 def analyze(
     spans: Sequence[Span], source_id: str | None = None, *, front_matter: bool = True
 ) -> AiTextReport:
-    """The estimate for a parsed source. ``front_matter`` skips the title and byline,
+    """The hint for a parsed source. ``front_matter`` skips the title and byline,
     which a document has and pasted text does not."""
     meta = extract_metadata(list(spans))
     skip = {s.span_id for s in meta.front_matter} if front_matter else set()
@@ -385,25 +392,21 @@ def analyze(
     used = [d for d in disclosures if not d.denies]
     scopes = sorted({s for d in used for s in d.scopes})
     vendors = list(dict.fromkeys(v for d in used for v in d.vendors))
-    style_score = _likelihood(style.score)
-    stated = "text" in scopes
-    confidence: AiTextConfidence
-    if stated:
-        likelihood, confidence = max(90, style_score), "high"
-        lead = f"The writers state AI assisted the text ({', '.join(vendors) or 'tool unnamed'})."
+    likelihood = _likelihood(style.score)
+    if used:
+        what = ", ".join(_SCOPE_WORDS[x] for x in scopes) or "an unspecified purpose"
+        named = ", ".join(vendors) or "tool unnamed"
+        lead = (
+            f"The writers declare AI assistance with {what} ({named}). The style-pattern "
+            "signal is measured apart from that statement."
+        )
+    elif any(d.denies for d in disclosures):
+        lead = "The writers state they did not use AI."
     else:
-        likelihood, confidence = style_score, _style_confidence(style)
-        if used:
-            lead = (
-                f"The writers state AI use for {', '.join(scopes) or 'an unspecified purpose'}, "
-                "not for the text; the estimate rests on recurring style patterns."
-            )
-        elif any(d.denies for d in disclosures):
-            lead = "The writers state they did not use AI; the estimate rests on style patterns."
-        else:
-            lead = "No AI-use statement found; the estimate rests on recurring style patterns."
+        lead = "No AI-use statement found."
     summary = (
-        f"{lead} {style.agreeing} of {len(style.signals)} pattern families sit at "
+        f"{lead} Style-pattern signal: {style.agreeing} of {len(style.signals)} pattern "
+        "families sit at "
         f"model-typical levels over {style.words:,} words of prose, and the patterns are "
         f"model-typical in {style.recurring_in} of {style.sections} sections."
     )
@@ -411,9 +414,9 @@ def analyze(
     if style.words < _MIN_WORDS:
         limits.insert(0, f"Under {_MIN_WORDS:,} words of prose: the style rates are noise.")
     return AiTextReport(
-        version=VERSION, source_id=source_id, likelihood=likelihood, confidence=confidence,
-        band=_band(likelihood, stated), basis="statement" if stated else "style",
-        summary=summary, words=style.words, style_likelihood=style_score,
+        version=VERSION, source_id=source_id, likelihood=likelihood,
+        confidence=_style_confidence(style), band=_band(likelihood), basis="style",
+        summary=summary, words=style.words, style_likelihood=likelihood,
         style_ceiling=STYLE_CEILING,
         disclosure=AiUseDisclosure(
             disclosed=bool(used), denied=any(d.denies for d in disclosures) and not used,
