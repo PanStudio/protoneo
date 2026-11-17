@@ -32,23 +32,17 @@ def panel_rules(participants: Sequence[ParticipantSpec]) -> str:
 def venue_rules(venue: dict[str, Any]) -> str:
     """The venue section of the panel rules: what the call for papers asks the PC to assess."""
     parts = [f"\n\n# Venue: {venue.get('name', 'the target venue')}"]
-    rate = venue.get("accept_rate")
-    if isinstance(rate, int | float):
-        parts.append(
-            f"{venue.get('name', 'This venue')} accepts about {round(rate * 100)}% of its "
-            "submissions, so most of the work it receives falls below its bar. Neither an "
-            "accept score nor the borderline middle is a default: score each paper from its own "
-            "decisive weakness and strongest strength, so that papers that differ get different "
-            "scores. Give an accept score only to work whose strongest strength survives the "
-            "strongest reason to reject it, and the top score only to work you would champion. "
-            "Give a reject score when the decisive weakness cannot be fixed in a revision, "
-            "however sound the rest of the work is."
-        )
+    parts.append(
+        "Judge each submission on its own against the criteria and the labels of their "
+        "levels. Do not aim at an acceptance rate or a spread across submissions, and do not "
+        "settle on the middle of a scale because both strengths and concerns exist: papers "
+        "that meet the same label get the same level."
+    )
     sections = (
         ("The program committee assesses every submission on these aspects. Assess each "
          "of them, and say where the source leaves one unaddressed:", "assessment_aspects"),
-        ("The call for papers lists these topics. Judge relevance and venue fit against them:",
-         "topics"),
+        ("The call for papers lists these topics. Judge relevance and venue fit against them; "
+         "a submission need not address every topic:", "topics"),
         ("The call for papers sets these submission rules. Flag a violation you can see in "
          "the source as a weakness:", "submission_rules"),
     )  # fmt: skip
@@ -100,9 +94,9 @@ def compliance_rules(compliance: dict[str, Any]) -> str:
         lines.append(
             "The consistency check lists numbers the paper states differently in different "
             "places. Each is a lead: read both spans. When they report the same quantity with "
-            "different values, raise a weakness that cites both; when they are different "
+            "different values, raise a concern that cites both; when they are different "
             "quantities, ignore the lead. A tool named at two versions is a lead too: when "
-            "a baseline ran an older release than the paper uses elsewhere, raise a weakness "
-            "that cites both and asks for the comparison at one release."
+            "a baseline ran an older release than the paper uses elsewhere, raise a concern "
+            "that cites both and says how far the comparison's conclusion depends on it."
         )
     return "\n".join(lines)

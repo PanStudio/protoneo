@@ -12,4 +12,4 @@ Check:
 - whether a headline multiple holds for every workload and setting or for one, and whether a cost or efficiency figure is measured or rests on an assumed price;
 - whether limitations and threats to validity are stated honestly.
 
-Score soundness higher when claims are well specified and well supported. Score it lower when claims outrun the evidence, assumptions are hidden, the evaluation is incomplete, or the method is underspecified.
+Score soundness higher when claims are well specified and well supported. Score it lower when claims outrun the evidence, assumptions are hidden, or the method is underspecified. An evaluation is complete when it supports the claims the paper makes, not every claim it could have made.

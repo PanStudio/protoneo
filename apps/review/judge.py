@@ -15,15 +15,24 @@ import asyncio
 import hashlib
 import json
 import logging
-import re
 import time
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ValidationError
 
+from apps.review.judge_prompt import (
+    COMMITTEE,
+    FORM,
+    SCORES,
+    STRENGTHS_ONLY,
+    SYSTEM,
+    TASK,
+    TYPES,
+    VERDICT,
+)
 from apps.review.pinned import run_lineup
-from apps.review.policy.contracts import capped
+from apps.review.policy.contracts import merit_criterion
 from apps.review.reports.author_report import WRITER_ROLE
 from apps.review.reports.reviewer_report import strengths_only
 from protoneo.sdk import (
@@ -49,6 +58,7 @@ from protoneo.sdk import (
 )
 
 __all__ = [
+    "Disposition",
     "JUDGED",
     "JUDGE_PHASE",
     "JUDGE_ROLE",
@@ -73,11 +83,6 @@ JUDGE_ID = "p_judge"
 JUDGED = "report_judged"
 MAX_FINDINGS = 12
 MAX_ATTEMPTS = 2
-SCORES = ("grounded", "specific", "actionable", "calibrated", "one_voice", "non_redundant")
-TYPES = (
-    "factual_error", "unsupported", "overclaim", "boilerplate", "panel_leak",
-    "score_mismatch", "missed_issue", "redundant", "other",
-)  # fmt: skip
 _TEXT_FIELDS = ("section", "review_excerpt", "type", "span", "source_quote", "explanation")
 QuoteCheck = Literal["verified", "unverified", "missing_span", "none"]
 
@@ -95,6 +100,19 @@ class JudgeFinding(BaseModel):
     quote_status: QuoteCheck
     grounded: bool
     """The excerpt is in the review and any source quote is in its span."""
+
+
+class Disposition(BaseModel):
+    """What became of one finding. ``corrected``: a targeted repair removed it and the
+    recheck did not raise it again. ``accepted``: it stands with the residual ``note``
+    states. ``rejected``: its own evidence failed the check. ``unresolved``: it stands and
+    the reviewer decides."""
+
+    finding: int
+    """Index into the audit's findings."""
+    status: Literal["corrected", "accepted", "rejected", "unresolved"]
+    note: str
+    section_id: str | None = None
 
 
 class JudgeVerdict(BaseModel):
@@ -122,6 +140,12 @@ class Judgment(BaseModel):
     findings: list[JudgeFinding] = []
     error: str | None = None
     created_at: str
+    text_sha: str | None = None
+    """sha256 of the review text this audit read, so an audit of older text shows as stale."""
+    dispositions: list[Disposition] = []
+    """What became of each finding: corrected, accepted, rejected or unresolved."""
+    repaired_to: int | None = None
+    """The report revision a targeted repair of this audit's findings produced."""
 
 
 def judge_enabled(lineup: Lineup | None) -> bool:
@@ -131,81 +155,6 @@ def judge_enabled(lineup: Lineup | None) -> bool:
 
 
 # Prompt
-
-_SYSTEM = (
-    "You are the program chair of {venue}. You audit one program committee member's review "
-    "before it is released. You are strict and fair, and you check every factual statement "
-    "in the review against the paper. Answer with JSON only."
-)
-_TASK = """Audit the review below against the paper.
-
-Scores (1 worst, 5 best):
-- grounded: every factual statement about the paper is true of the paper.
-- specific: points name sections, figures, tables, numbers or quoted phrases, not generic advice.
-- actionable: each weakness says what would fix it. When the form asks no question about \
-weaknesses, judge this on the questions it does ask.
-- calibrated: the prose agrees with the ratings. Read each rating by its label; a higher \
-value is not always worse or better, the label says. A rating below the top of its scale \
-that no part of the review explains is a score_mismatch.
-- one_voice: it reads as one reviewer's own review, with no mention of other reviewers, a \
-panel, a deliberation, a vote, a split, models or tooling. A section for the committee only \
-may say how firm the assessment is and what stayed open; that is not a leak.
-- non_redundant: each section answers its own question instead of repeating another.
-{form}{verdict}
-findings: every problem you find, most severe first, at most {max_findings}. Types:
-- factual_error: the review states something the paper contradicts.
-- unsupported: the review states something about the paper that the paper does not say.
-- overclaim: a criticism or praise stronger than the evidence. Hedged wording such as "I am \
-not certain whether" is how the reviewer states doubt and is not a problem by itself.
-- boilerplate: generic text that would fit any paper, such as praise for clear writing or \
-a request for more experiments that names no experiment.
-- panel_leak: mentions other reviewers, a panel, a deliberation, a vote, a split, models or \
-tooling.
-- score_mismatch: prose that contradicts a rating.
-- missed_issue: a major problem in the paper the review does not raise. Check the \
-baselines (their versions, settings and handicaps the paper admits in footnotes), whether \
-headline numbers hold for every workload or only one, and costs that are assumed rather \
-than measured.
-- redundant: a section that repeats another section instead of answering its own question.
-- other.
-For each finding copy review_excerpt exactly from the review (at most 200 characters; \
-empty only for missed_issue). When the paper settles the finding, give the span marker \
-(such as s:12) and copy source_quote exactly from that span (at most 200 characters); \
-otherwise leave both empty.
-Each figure appears as its caption and a marker: the machine description of the picture \
-is withheld, because such descriptions misread bars, values and labels. You cannot see the \
-figures, so never state what one shows beyond its caption and the text, and never raise a \
-finding from a figure. A span the paper's note marks as a decoded equation is a machine's \
-reading too. Settle a finding of any type with the paper's text, a caption or a table. A \
-review that states a figure value neither the text nor the caption gives may be an \
-overclaim: unsupported and minor, never a factual_error.
-
-=== PAPER ===
-{source}
-
-=== REVIEW ===
-{review}
-"""
-_VERDICT = """verdict: the {title} you would give from the paper alone, one of {levels}, \
-whether you agree with the review's rating, and one sentence why.
-"""
-
-
-_FORM = """The venue's review form. Audit each answer against its own question; the \
-review answers only the questions below, so a question the form does not ask is not missing.
-{questions}
-
-"""
-_COMMITTEE = re.compile(r"committee only|only the committee|for the committee", re.I)
-_STRENGTHS_ONLY = (
-    "The form asks for no weaknesses, so the review can state the limits behind its rating "
-    "only inside its strengths. A limit stated with a strength is right there, not a mixed "
-    "section; judge whether the limits it states explain the rating. A missed_issue here is "
-    "a limit of a strength the review states, or one its rating needs: copy that strength's "
-    "sentence, or the rating, as review_excerpt. A problem with a result the review never "
-    "praises is not missing from this form.\n"
-)
-
 
 def _shown(value: Any, label: Any, criterion: Criterion | None) -> str:
     """A rating as the venue reads it: its label, else its value on its scale."""
@@ -232,11 +181,11 @@ def form_text(form: ReviewForm) -> str:
         who = "a rating" if f.kind == "choice" else "a written answer"
         if f.source == "human":
             who = "answered by the reviewer in person; not part of this audit"
-        committee = "; for the committee only" if _COMMITTEE.search(f"{f.question} {ask}") else ""
+        committee = "; for the committee only" if COMMITTEE.search(f"{f.question} {ask}") else ""
         need = "required" if f.required else "optional"
         lines.append(f"- {f.question} ({need}, {who}{committee}): {ask}")
-    note = _STRENGTHS_ONLY if strengths_only(form) else ""
-    return _FORM.format(questions="\n".join(lines)) + note
+    note = STRENGTHS_ONLY if strengths_only(form) else ""
+    return FORM.format(questions="\n".join(lines)) + note
 
 
 def review_text(report: Report, criteria: Iterable[Criterion] = ()) -> str:
@@ -257,7 +206,7 @@ def review_text(report: Report, criteria: Iterable[Criterion] = ()) -> str:
 
 def _merit(record: RunRecord) -> Criterion | None:
     """The criterion named for overall merit, when its scale has levels to choose from."""
-    return next((c for c in record.spec.criteria if capped(c) and c.scale.levels()), None)
+    return merit_criterion(record.spec.criteria)
 
 
 def _schema(merit: Criterion | None) -> dict[str, Any]:
@@ -313,14 +262,14 @@ def _prompt(
             f"{v} ({label})" if (label := merit.scale.label_for(v)) else str(v)
             for v in merit.scale.levels() or []
         )
-        verdict = _VERDICT.format(title=merit.title, levels=levels)
-    task = _TASK.format(
+        verdict = VERDICT.format(title=merit.title, levels=levels)
+    task = TASK.format(
         form=form_text(form) if form is not None else "", verdict=verdict,
         max_findings=MAX_FINDINGS, source=render_source(_paper(spans)),
         review=review_text(report, record.spec.criteria),
     )  # fmt: skip
     return [
-        ChatMessage(role="system", content=_SYSTEM.format(venue=venue)),
+        ChatMessage(role="system", content=SYSTEM.format(venue=venue)),
         ChatMessage(role="user", content=task),
     ]
 
@@ -367,7 +316,10 @@ def _findings(raw: list[Any], review: str, spans: list[Span]) -> list[JudgeFindi
         out.append(JudgeFinding(
             **item, severity="major" if f.get("severity") == "major" else "minor",
             excerpt_found=found, quote_status=status,
-            grounded=found is not False and status in ("verified", "none"),
+            grounded=found is not False and (
+                status == "verified" if item["type"] == "missed_issue"
+                else status in ("verified", "none")
+            ),
         ))  # fmt: skip
     return out
 
@@ -408,10 +360,11 @@ async def judge_report(
         tags={"run_id": run_id, "turn_id": turn_id, "participant_id": JUDGE_ID,
               "kind": TurnKind.ADJUDICATE.value, "phase": JUDGE_PHASE},
     )  # fmt: skip
+    text = review_text(report, record.spec.criteria)
     base: dict[str, Any] = {
         "report_id": report.report_id, "template_id": report.template_id,
         "revision": report.revision, "model": binding.route, "self_judged": self_judged,
-        "same_family": same_family,
+        "same_family": same_family, "text_sha": hashlib.sha256(text.encode()).hexdigest(),
     }  # fmt: skip
     attempts: list[dict[str, Any]] = []
     result: LLMResult | None = None
@@ -425,9 +378,7 @@ async def judge_report(
                 **base, status="completed", created_at=now_iso(),
                 scores={k: int(out.get("scores", {}).get(k, 0)) for k in SCORES},
                 verdict=_verdict(out.get("verdict")) if merit is not None else None,
-                findings=_findings(
-                    out["findings"], review_text(report, record.spec.criteria), spans
-                ),
+                findings=_findings(out["findings"], text, spans),
             )  # fmt: skip
             attempts.append({"attempt": attempt, "content": result.content})
             break

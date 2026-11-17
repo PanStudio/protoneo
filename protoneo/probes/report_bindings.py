@@ -9,6 +9,7 @@ fields read the same ledger state.
 from __future__ import annotations
 
 import copy
+import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -111,6 +112,11 @@ def _event_item(ev: LedgerEvent, labels: Mapping[str, str]) -> dict[str, Any]:
     return item
 
 
+def _note_item(ev: LedgerEvent, labels: Mapping[str, str]) -> dict[str, Any]:
+    """A note with its app detail passed through unread, for a writer to follow."""
+    return _event_item(ev, labels) | {"detail": copy.deepcopy(dict(ev.ext))}
+
+
 def _decision_item(criterion: Criterion, ev: LedgerEvent | None) -> dict[str, Any]:
     item: dict[str, Any] = {"criterion_id": criterion.criterion_id, "title": criterion.title}
     if ev is None:
@@ -146,6 +152,11 @@ def select(selector: Selector, state: LedgerState, spec: RunSpec) -> list[dict[s
         return [_crux_item(c, state, labels) for c in cruxes]
     if selector.name == "stance_history":
         return [_event_item(e, labels) for e in state.events if e.kind == "stance"]
+    if selector.name == "notes":
+        # The newest note with the tag stands for the others: a reopened debate writes a
+        # new one, and the earlier ones describe a record that has moved on.
+        notes = [e for e in state.events if e.kind == "note" and selector.tag in e.tags]
+        return [_note_item(notes[-1], labels)] if notes else []
     tags = {selector.tag} if selector.tag is not None else None
     # Rule 6: a claim whose quote failed the check reaches a report only when another
     # participant backs it with a verified citation.
@@ -211,6 +222,8 @@ def _event_line(item: Mapping[str, Any]) -> str:
         f"; numbers not found in its quotes: {', '.join(missing)}" if missing else ""
     )
     head = f"- {item['event_id']} [{item['speaker']}] ({status})"
+    if item.get("tags"):
+        head += " " + " ".join(f"#{t}" for t in item["tags"])
     if item.get("criterion_id") is not None and item.get("value") is not None:
         head += f" {item['criterion_id']}={item['value']}"
     cites = "; ".join(
@@ -244,6 +257,12 @@ def _lines(selector: Selector, items: list[dict[str, Any]], spec: RunSpec,
                 out.append(_event_line(c) + " | disputed by:")
                 out += ["  " + _event_line(o) for o in c["open_items"]]
         return out
+    if selector.name == "notes":
+        return [
+            _event_line(i) + (f"\n  detail: {json.dumps(i['detail'], sort_keys=True)}"
+                              if i.get("detail") else "")
+            for i in items
+        ]  # fmt: skip
     return [_event_line(i) for i in items]
 
 

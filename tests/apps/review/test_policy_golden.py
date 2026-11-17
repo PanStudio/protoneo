@@ -119,7 +119,7 @@ def test_every_scale_level_is_expressible(
     for value in _samples(criterion):
         item = {"criterion_id": criterion.criterion_id, "value": value}
         item |= {"confidence": 0.5, "reason": "r"}
-        basis = {"decisive_weakness": "w1", "strongest_strength": None}
+        basis = {"decisive_concern": "c1", "strongest_strength": None}
         assert list(score.iter_errors(item | basis)) == [], value
         assert list(update.iter_errors({**item, "basis": []})) == [], value
         assert criterion.scale.contains(value)
@@ -170,60 +170,52 @@ def test_a_scoped_seat_scores_only_its_criteria(
     assert [d.criterion_id for d in drafts if d.kind == "stance"] == [first]
 
 
-def test_the_case_for_rejection_needs_a_quote(
+def test_a_score_below_the_top_needs_no_flaw_and_is_never_changed(
     spec: RunSpec, make_view: Callable[..., LedgerView], make_req: Callable[..., TurnRequest]
 ) -> None:
+    """A sound contribution of modest significance meets a lower label honestly, so no
+    concern is required below the top, and the seat's value is the stance's value: no
+    severity or fixability label moves a score."""
     output, speaker = _assess(spec)
-    bare = {"text": "It might not generalize.", "evidence": []}
-    with pytest.raises(ContractViolation, match="strongest_reason_to_reject"):
-        ReviewPolicy().interpret(
-            make_req(TurnKind.ASSESS, speaker, "open"),
-            {**output, "strongest_reason_to_reject": bare}, make_view(speaker, "open"), spec,
-        )  # fmt: skip
+    concerns = [x | {"severity": "critical", "fixability": "hard"} for x in output["concerns"]]
+    scores = [s | {"decisive_concern": None} for s in output["scores"]]
+    scores[0] |= {"decisive_concern": "c2", "value": 4}
+    drafts = ReviewPolicy().interpret(
+        make_req(TurnKind.ASSESS, speaker, "open"),
+        {**output, "concerns": concerns, "scores": scores}, make_view(speaker, "open"), spec,
+    )  # fmt: skip
+    stances = {d.criterion_id: d for d in drafts if d.kind == "stance"}
+    assert {cid: d.value for cid, d in stances.items()} == {
+        s["criterion_id"]: s["value"] for s in scores
+    }
+    assert stances["overall_merit"].targets == ["c2", "s1"]
+    assert all(not d.ext for d in stances.values())
 
 
-def test_only_the_merit_criterion_lists_caps(spec: RunSpec) -> None:
-    merit = [cr for cr in spec.criteria if c.capped(cr)]
-    others = [cr for cr in spec.criteria if c.graded(cr) and not c.capped(cr)]
-    assert [cr.criterion_id for cr in merit] == ["overall_merit"] and others
-    assert "Caps:" not in c.assess_instructions(others)
-    assert "under Caps" not in c.assess_instructions(others)
-    text = c.assess_instructions(merit)
-    assert '"overall_merit": a critical decisive weakness (w1, w2, ...) that is hard' in text
-    assert "A higher value is lowered to the cap" in text
-    assert "Your reject case argues one side, so it sets no cap" in text
+def test_the_instructions_set_no_target_rate_and_no_reject_case(spec: RunSpec) -> None:
+    from apps.review.policy.rules import venue_rules
+
+    text = c.assess_instructions(spec.criteria, "skeptic").split("Criteria:")[0]
+    assert "reject" not in text.lower()
+    assert "Caps" not in text
+    rules = venue_rules({"name": "V", "accept_rate": 0.2, "topics": ["storage"]})
+    assert "20%" not in rules and "Do not aim at an acceptance rate" in rules
 
 
-def test_only_a_listed_weakness_caps_merit_not_the_reject_case(
+def test_synthesis_disposes_every_major_concern(
     spec: RunSpec, make_view: Callable[..., LedgerView], make_req: Callable[..., TurnRequest]
 ) -> None:
-    """The reject case is an advocate's case and always reads major, so capping from it set
-    every merit score from its fixability label; a listed weakness with the same labels caps."""
-    case = json.loads((Path(__file__).parent / "golden" / "assess_score_over_cap.json").read_text())
-    output, speaker = dict(case["output"]), case["speaker"]
-    hard = {"severity": "major", "fixability": "hard"}
-    output["strongest_reason_to_reject"] = output["strongest_reason_to_reject"] | hard
-    output["weaknesses"] = [output["weaknesses"][0] | hard, *output["weaknesses"][1:]]
-
-    def merit(decisive: str) -> tuple[Any, Any]:
-        scores = [s | {"decisive_weakness": decisive} if s["criterion_id"] == "overall_merit"
-                  else s for s in output["scores"]]  # fmt: skip
-        drafts = ReviewPolicy().interpret(
-            make_req(TurnKind.ASSESS, speaker, "open"), {**output, "scores": scores},
-            make_view(speaker, "open"), spec,
-        )  # fmt: skip
-        [stance] = [d for d in drafts if d.kind == "stance" and d.criterion_id == "overall_merit"]
-        return stance.value, stance.ext.get("review", {}).get("capped_from")
-
-    cap = c.ceiling(next(cr for cr in spec.criteria if c.capped(cr)), "major", "hard")
-    assert merit("r1") == (4, None)
-    assert merit("w1") == (cap, 4)
-
-
-def test_a_critical_weakness_that_is_hard_to_fix_caps_merit_at_the_bottom(spec: RunSpec) -> None:
-    merit = next(cr for cr in spec.criteria if c.capped(cr))
-    low = merit.scale.denormalize(0.0)
-    assert c.ceiling(merit, "critical", "hard") == low
-    assert c.ceiling(merit, "major", "hard") > low
-    assert c.ceiling(merit, "critical", "moderate") == c.ceiling(merit, "major", "moderate")
-    assert c.ceiling(merit, "minor", "hard") is None
+    view = make_view("p_synthesizer", "open")
+    major = [
+        e.event_id for e in view.events
+        if e.kind == "claim" and "weakness" in e.tags
+        and e.ext.get("review", {}).get("severity") in ("major", "critical")
+    ]  # fmt: skip
+    assert major, "the fixture ledger needs a major concern"
+    base = json.loads((Path(__file__).parent / "golden/synthesize_valid.json").read_text())
+    req = make_req(TurnKind.SYNTHESIZE, "p_synthesizer", "open")
+    with pytest.raises(ContractViolation, match="leaves out the major or critical concerns"):
+        ReviewPolicy().interpret(req, base["output"] | {"dispositions": []}, view, spec)
+    kept = [{"events": major, "disposition": "uncertain", "note": "Open."}]
+    drafts = ReviewPolicy().interpret(req, base["output"] | {"dispositions": kept}, view, spec)
+    assert drafts[0].ext["synthesis"]["dispositions"] == kept

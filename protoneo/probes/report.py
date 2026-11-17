@@ -25,7 +25,7 @@ import asyncio
 import copy
 import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -153,8 +153,11 @@ class ReportBuilder:
         spans: list[Span],
         on_event: EventCallback | None = None,
         on_token: TokenCallback | None = None,
+        keep: Collection[str] = (),
     ) -> Report:
-        """Resolve bindings, write the sections, and return the final revision."""
+        """Resolve bindings, write the sections, and return the final revision. Sections in
+        ``keep`` are carried from the previous revision unchanged, so a targeted repair
+        rewrites only the sections it names."""
         record = await self._record(run_id)
         prev = await self._load(run_id, template.template_id)
         previous = prev[0] if prev is not None else None
@@ -168,8 +171,9 @@ class ReportBuilder:
         sections: list[ReportSection] = []
         try:
             await self._write_sections(
-                record, template, (previous, protected, structured), build_no, spans,
-                sections, (on_event, on_token),
+                record, template, (previous, [*protected, *(SECTION_PREFIX + k for k in keep)],
+                                   structured),
+                build_no, spans, sections, (on_event, on_token),
             )  # fmt: skip
         except asyncio.CancelledError:
             # Cancellation is a persisted terminal result, including graceful

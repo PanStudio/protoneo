@@ -79,9 +79,14 @@ async def _agenda(ctx: KernelContext, job_id: str) -> tuple[Any, AgendaView]:
 
 def _question(item: AgendaItem, note: str | None) -> _ChairItem:
     base = {
-        "contested": "The panel split on this. State what evidence would change your score.",
+        "contested": "The panel split on this. Cite the evidence your score rests on, and say "
+        "whether the strongest point on the other side holds against the source.",
+        "weakness": "Does the source support this concern as stated, including its qualifiers, "
+        "the setup, captions and footnotes? Cite the passage that settles it, and say what it "
+        "means for the claim if it holds.",
+        "strength": "Does the source support this strength as stated? Cite the passage that "
+        "settles it, and say what limits it if any.",
         "reject_case": "Does this case for rejection hold? Cite the passage that settles it.",
-        "weakness": "How severe is this, and can the authors fix it in revision?",
         "unverified": "This quote does not match the paper. Correct it or retract the claim.",
     }[item.kind]
     text = f"{item.title}\n\n{note}" if note else f"{item.title}\n\n{base}"

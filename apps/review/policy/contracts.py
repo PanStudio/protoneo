@@ -16,18 +16,19 @@ from protoneo.sdk import AgendaItem, Criterion, RunSpec, ScaleValue
 
 __all__ = [
     "ACTION_TYPES",
-    "CEILING",
-    "MERIT_WORDS",
+    "CONCERN_KINDS",
+    "DISPOSITIONS",
     "FIXABILITY",
+    "LIMITING_KINDS",
+    "MERIT_WORDS",
     "SEVERITY",
     "assess_instructions",
     "assess_schema",
     "chair_criteria",
-    "capped",
-    "ceiling",
     "concedable",
     "criteria_block",
     "graded",
+    "merit_criterion",
     "respond_instructions",
     "respond_schema",
     "scored_criteria",
@@ -38,6 +39,19 @@ __all__ = [
 
 SEVERITY = ("minor", "major", "critical")
 FIXABILITY = ("easy", "moderate", "hard")
+CONCERN_KINDS = ("error", "unsupported", "clarity", "scope", "extension", "access")
+"""What a concern is, so each case keeps its own consequence:
+
+- ``error``: the source states something its own evidence shows is wrong.
+- ``unsupported``: an important claim the reported evidence does not establish.
+- ``clarity``: a reporting gap the authors can answer from the work they already did.
+- ``scope``: a real limit that should narrow how a conclusion is worded.
+- ``extension``: an optional further study, design or feature. Never a weakness.
+- ``access``: something the reviewer cannot determine from what it received.
+"""
+LIMITING_KINDS = ("error", "unsupported", "clarity", "scope")
+"""Concern kinds that can limit a score and that the ledger records as weaknesses."""
+DISPOSITIONS = ("resolved", "withdrawn", "merged", "uncertain", "optional")
 ACTION_TYPES = (
     "challenge", "answer", "concession", "support", "correction", "evidence", "question",
     "claim", "retract",
@@ -117,43 +131,25 @@ def chair_criteria(spec: RunSpec) -> list[Criterion]:
 
 
 def graded(criterion: Criterion) -> bool:
-    """True when a score on ``criterion`` sits between a level above and a level below.
-
-    Such a score must name the weakness that keeps it from the level above; a yes/no or
-    unordered criterion need not.
-    """
+    """True when a score on ``criterion`` sits between a level above and a level below."""
     return criterion.scale.kind in ("ordinal", "numeric")
 
 
-MERIT_WORDS = ("merit", "overall")
+MERIT_WORDS = ("merit", "overall", "recommendation")
 
 
-def capped(criterion: Criterion) -> bool:
-    """True for a graded criterion named for overall merit, which its decisive weakness caps.
+def merit_criterion(criteria: Sequence[Criterion]) -> Criterion | None:
+    """The graded criterion that states the overall recommendation, when one is named so.
 
-    Fixability says what a revision would take, so it bounds a judgment of the work as a
-    whole; a flaw in how claims are tested says nothing about topic fit or writing. A score
-    on it above the bottom must also name the strength that keeps it from the level below.
-    """
-    return graded(criterion) and any(w in criterion.criterion_id for w in MERIT_WORDS)
-
-
-CEILING = {
-    ("critical", "hard"): 0.0,
-    ("major", "hard"): 0.25,
-    ("critical", "moderate"): 0.5,
-    ("major", "moderate"): 0.5,
-}
-"""The highest position on a capped scale that a decisive weakness of each severity and
-fixability allows. One that sinks a central claim and needs work that could change the
-conclusions keeps a score at the bottom; a major one needing such work keeps it in the
-lowest quarter; one needing work that would not change them keeps it at most middling."""
-
-
-def ceiling(criterion: Criterion, severity: str | None, fixability: str | None) -> Any:
-    """The highest score a decisive weakness of this severity and fixability allows, if any."""
-    position = CEILING.get((str(severity), str(fixability))) if capped(criterion) else None
-    return None if position is None else criterion.scale.denormalize(position)
+    Only the judge's advisory verdict reads this; no score is set from it."""
+    return next(
+        (
+            c for c in criteria
+            if graded(c) and c.scale.levels()
+            and any(w in f"{c.criterion_id} {c.title}".lower() for w in MERIT_WORDS)
+        ),
+        None,
+    )  # fmt: skip
 
 
 def assess_schema(criteria: Sequence[Criterion]) -> dict[str, Any]:
@@ -161,35 +157,30 @@ def assess_schema(criteria: Sequence[Criterion]) -> dict[str, Any]:
         {
             "criterion_id": _criterion_id(criteria),
             # Before the value, so a constrained decoder commits to the evidence first.
-            "decisive_weakness": {"type": ["string", "null"]},
+            "decisive_concern": {"type": ["string", "null"]},
             "strongest_strength": {"type": ["string", "null"]},
             "value": value_schema(criteria),
             "confidence": {"type": "number"},
             "reason": _STR,
         }
     )
-    weakness = _object(
+    concern = _object(
         {
             "text": _STR,
+            "kind": {"type": "string", "enum": list(CONCERN_KINDS)},
+            "claim": _STR,
             "severity": {"type": "string", "enum": list(SEVERITY)},
             "fixability": {"type": "string", "enum": list(FIXABILITY)},
+            "remedy": _STR,
             "section": _STR,
             "evidence": _EVIDENCE,
         }
     )
     return _object(
         {
-            "strongest_reason_to_reject": _object(
-                {
-                    "text": _STR,
-                    "severity": weakness["properties"]["severity"],
-                    "fixability": weakness["properties"]["fixability"],
-                    "evidence": _EVIDENCE,
-                }
-            ),
             "summary": _STR,
             "strengths": _array(_object({"text": _STR, "evidence": _EVIDENCE})),
-            "weaknesses": _array(weakness),
+            "concerns": _array(concern),
             "questions": _array(_object({"text": _STR})),
             "scores": _array(score),
         }
@@ -270,6 +261,15 @@ def synthesize_schema(spec: RunSpec) -> dict[str, Any]:
                 }
             )
         ),
+        "dispositions": _array(
+            _object(
+                {
+                    "events": _IDS,
+                    "disposition": {"type": "string", "enum": list(DISPOSITIONS)},
+                    "note": _STR,
+                }
+            )
+        ),
         "revision_plan": _array(
             _object({"priority": {"type": "integer"}, "action": _STR, "events": _IDS})
         ),
@@ -311,51 +311,61 @@ def criteria_block(criteria: Sequence[Criterion]) -> str:
 
 
 _ASSESS = """\
-Task: assess the source independently. You cannot see the other panelists yet.
+Task: assess the source independently. You cannot see the other panelists yet. Judge the \
+work that was submitted: its stated claims and the criteria below, not a different paper \
+you would have written.
 Answer with one JSON object with these fields, in this order:
-- strongest_reason_to_reject: {{"text", "severity", "fixability", "evidence"}}. Before \
-anything else, make the strongest case for rejecting this work, with at least one exact \
-quote. A reason that fits any paper does not count. The case must be true of the paper: \
-where the paper reports results for a claim, say why they fall short rather than that \
-there are none. severity and fixability are as for weaknesses below; if the case fails \
-to hold, call it minor. It is recorded as your first weakness, "r1".
-- summary: two to four sentences on what the work claims and contributes.
-- strengths: [{{"text", "evidence"}}]. Real strengths only; do not fill a quota. Each \
-names where the paper shows it (a section, figure, table or number) and what it shows \
-there. Praise that would fit any paper, such as clear writing or thorough related work, \
-does not count. A criticism is never a strength, even of a result you also praise: put it \
-under weaknesses.
-- weaknesses: your other weaknesses, each once, as [{{"text", "severity", "fixability", \
-"section", "evidence"}}]. Do not restate r1 here in other words: a weakness about the \
-same claim and the same evidence as r1 is r1. An empty list is right when r1 is your only \
-weakness. Each names where the paper falls short (a section, figure, \
-table or number) and what would settle it; a request that names no experiment, baseline \
-or analysis does not count. Keep each number's scope: the workload, setting and baseline \
-it holds for. \
-severity is "minor", "major" or "critical". critical means the source's own evidence \
-contradicts a central claim or cannot support it at all, so the claim does not stand as \
-submitted; a weakness that may undermine a claim, or leaves it untested in some setting, is \
-major. fixability says what a fix takes: "easy" is text edits, "moderate" is new \
-analysis or experiments that would not change the conclusions, "hard" is new experiments, \
-baselines or a redesign that could change them. section names the part of the source to \
-revise, such as "Evaluation".
-- questions: [{{"text"}}], questions the authors should answer.
+- summary: two to four sentences on what the work claims and contributes, and what kind of \
+contribution it is in its own positioning: a method, a system, an empirical or measurement \
+study, operational experience, an integration, a dataset, or a mix.
+- strengths: [{{"text", "evidence"}}]. Real strengths only; do not fill a quota. Each names \
+where the paper shows it (a section, figure, table or number) and why it is useful: a \
+difficult measurement, a careful negative result, a working integration and a released \
+dataset are contributions too. Praise that would fit any paper does not count. A \
+criticism is never a strength: put it under concerns.
+- concerns: [{{"text", "kind", "claim", "severity", "fixability", "remedy", "section", \
+"evidence"}}], each once, most consequential first. An empty list is right when nothing \
+material is wrong.
+  - kind says what the concern is. "error": the source states something its own evidence \
+shows is wrong. "unsupported": an important claim the reported evidence does not \
+establish. "clarity": a reporting gap the authors can answer from work they already did. \
+"scope": a real limit that should narrow how a conclusion is worded. "extension": an \
+optional further study, design, feature or baseline; it is never a weakness and never a \
+condition for acceptance. "access": something you cannot determine from what you \
+received, such as a value shown only in a figure.
+  - claim: the submitted claim or criterion the concern affects, in a few words.
+  - text: what the source says, why it does not hold or what it leaves open, and the \
+consequence for that claim. Before calling a control, baseline, repetition, limitation or \
+comparison missing, check the setup, captions, footnotes and stated scope. Say exactly \
+which case holds: not reported, reported but insufficient for the stated conclusion, or \
+not checkable with what you received.
+  - severity: "critical" when the source's own evidence contradicts a central claim or \
+cannot support it at all; "major" when a claim that matters for the contribution is not \
+established as stated; otherwise "minor". An extension or access concern is "minor".
+  - fixability: what a fix takes. "easy" is rewording or reporting what was already done; \
+"moderate" is new analysis of existing data or results; "hard" is new experiments or a \
+redesign. It describes revision effort, not merit.
+  - remedy: the smallest change that would settle the concern: narrowing the claim, \
+reporting an existing detail, an analysis, or an experiment only when the central claim \
+needs it. Do not design the authors' next paper.
+  - section names the part of the source to revise, such as "Evaluation".
+- questions: [{{"text"}}], questions only the authors can answer. A question the source \
+already answers is not a question.
 - scores: exactly one entry per criterion listed below, and no others, as \
-{{"criterion_id", "decisive_weakness", "strongest_strength", "value", "confidence", \
-"reason"}}. Your reject case is "r1", your weaknesses are "w1", "w2", ... and your strengths \
-"s1", "s2", ... in the order you listed them. The other criteria belong to other panelists.
-  - decisive_weakness: the reject case or weakness that most limits the work on this \
-criterion. strongest_strength: the strength that most supports it. Each must be about what \
-the criterion judges: a flaw in how claims are tested does not limit how well the work fits \
-a topic list or how clearly it is written. If none of your weaknesses is about this \
-criterion and its score is below the top, list one that is. Leave one null only for a score \
-at the top or the bottom of the scale, or on a yes/no criterion.
-  - value: read the level labels as conditions and take the level that these two events \
-meet. Where a label asks for new insights or contributions, the strongest strength must show \
-one; careful execution alone is not an insight. A middle level is a finding, not a default.
-{cap_rule}  - confidence: a number from 0 to 1.
-  - reason: why the decisive weakness keeps the score below the next level up, and why the \
-strongest strength keeps it above the next level down.
+{{"criterion_id", "decisive_concern", "strongest_strength", "value", "confidence", \
+"reason"}}. Your concerns are "c1", "c2", ... and your strengths "s1", "s2", ... in the \
+order you listed them. The other criteria belong to other panelists.
+  - decisive_concern: the concern that most limits the work on this criterion, or null \
+when none does. It must be about what the criterion judges and of kind error, \
+unsupported, clarity or scope. strongest_strength: the strength that most supports the \
+score, or null.
+  - value: read the level labels as conditions and take the level the work meets. A level \
+below the top needs no flaw: a sound contribution of modest significance or narrow scope \
+meets a lower label honestly. Judge this work alone; a middle level is a finding, not a \
+default or a compromise.
+  - confidence: a number from 0 to 1, how sure you are of the value.
+  - reason: why the level fits better than the one above and the one below, in terms of \
+the label, the decisive concern and the strongest strength.
 Every evidence list holds {{"span": "s:<n>", "quote": "<exact words copied from the source>"}}.
 
 Criteria:
@@ -369,7 +379,10 @@ Answer with one JSON object {{"actions": [...], "score_updates": [...]}}.
 - actions: each is {{"type", "targets", "addressed_to", "text", "evidence", "polarity"}}.
   - type: "answer" a question or challenge addressed to you; "challenge" or "correction" a \
 claim you dispute, with evidence; "support" or "evidence" for another panelist's claim; \
-"question"; "claim" for a new point; "retract" to withdraw one of your own events.
+"question"; "claim" for a new point; "retract" to withdraw one of your own events. \
+Retract or concede a concern of yours as soon as the source answers it, and say so when \
+another panelist's strength holds. Support adds weight only with new evidence: the same \
+point repeated is not a second finding.
 {concession}
   - targets: the event IDs the action responds to.
   - addressed_to: labels of the panelists who must reply, or [].
@@ -388,15 +401,24 @@ Criteria:
 _SYNTHESIZE = """\
 Task: synthesize the panel's deliberation from the ledger. Do not review the source again.
 Answer with one JSON object with these fields:
-- summary: the central contribution and the concerns that matter for the decision.
+- summary: the central contribution, the evidence that decides the assessment in either \
+direction, and the limitations that matter.
 - agreements: [{{"text", "events"}}], points the panel agrees on, each with the event IDs \
-that support it.
+that support it. Several seats raising the same point is one point, not more evidence.
 - cruxes: [{{"text", "events", "status", "resolution"}}], every disagreement in the \
 ledger. status is "unresolved" while the ledger leaves it open, including every criterion \
 where current scores still differ widely and every claim with an open challenge or \
 correction. events names the claims and challenges behind the disagreement, not only the \
 scores. resolution explains how it was settled, or what would settle it.
-- revision_plan: [{{"priority", "action", "events"}}], concrete actions, priority 1 first.
+- dispositions: [{{"events", "disposition", "note"}}], one per concern or question, \
+grouping duplicates. Every major or critical concern must appear. disposition is \
+"resolved" when the source or the debate answers it (say how), "withdrawn" when its \
+author retracted it or the source refutes it, "merged" when another entry covers it (name \
+which), "uncertain" when it stays open and could change the assessment, and "optional" for \
+an extension or future study the work does not need. An answered or refuted concern does \
+not survive because it was raised early.
+- revision_plan: [{{"priority", "action", "events"}}], the revisions the assessment \
+actually depends on, priority 1 first. Leave optional extensions out.
 {decisions}
 The kernel computes {computed} from the panel's stances; do not score the source yourself.
 
@@ -410,30 +432,10 @@ _DECISIONS = """\
 """
 
 
-_CAP_RULE = """\
-  - On a criterion listed under Caps, a decisive weakness from your weaknesses (w1, w2, \
-...) caps the value by its severity and fixability, as listed there. A higher value is \
-lowered to the cap, so rate severity and fixability for what the weakness is, not for the \
-score you want. Your reject case argues one side, so it sets no cap: when it is decisive, \
-weigh it against your strongest strength and give the level both of them meet.
-"""
-
-
 def assess_instructions(criteria: Sequence[Criterion], role: str = "") -> str:
     """The assess turn's task. ``role`` names the seat, so its points come from its remit:
     seats on one model with one source otherwise converge on the same list."""
-    caps = [
-        f'- "{c.criterion_id}": a critical decisive weakness (w1, w2, ...) that is hard to fix '
-        f"allows at most {ceiling(c, 'critical', 'hard')!r}; a major one that is hard to fix, "
-        f"at most {ceiling(c, 'major', 'hard')!r}; a major or critical one that is moderate "
-        f"to fix, at most {ceiling(c, 'major', 'moderate')!r}."
-        for c in criteria
-        if capped(c)
-    ]
-    block = criteria_block(criteria)
-    if caps:
-        block += "\n\nCaps:\n" + "\n".join(caps)
-    text = _ASSESS.format(criteria=block, cap_rule=_CAP_RULE if caps else "")
+    text = _ASSESS.format(criteria=criteria_block(criteria))
     if not role:
         return text
     lead, rest = text.split("\n", 1)
@@ -441,8 +443,8 @@ def assess_instructions(criteria: Sequence[Criterion], role: str = "") -> str:
 
 
 _REMIT = (
-    "You are the panel's {role}. Your reject case, strengths and weaknesses come from the "
-    "remit under YOUR ROLE; the other seats cover theirs. A point another remit owns is "
+    "You are the panel's {role}. Your strengths and concerns come from the remit under "
+    "YOUR ROLE; the other seats cover theirs. A point another remit owns is "
     "yours only when your remit gives evidence that seat would not see."
 )
 

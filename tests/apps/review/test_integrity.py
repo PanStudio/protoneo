@@ -86,7 +86,7 @@ def test_a_tool_named_at_two_versions_is_a_lead_and_sizes_units_and_series_are_n
     assert "OpenMPI (v1.10)" in (check.findings[0].quote or "")
     rules = compliance_rules(check_compliance("p", None, [("src_x", spans)]).model_dump())
     assert "'OpenMPI' named at version 1.10 and 3.0 (span src_x:00030)" in rules
-    assert "asks for the comparison at one release" in rules
+    assert "says how far the comparison's conclusion depends on it" in rules
 
 
 def test_the_panel_sees_consistency_leads_and_never_an_ai_writing_estimate() -> None:
@@ -100,7 +100,7 @@ def test_the_panel_sees_consistency_leads_and_never_an_ai_writing_estimate() -> 
     assert "ai_writing" not in {c.check for c in result.checks}
     rules = compliance_rules(result.model_dump())
     assert "'production job' stated as 375k and 395k (span src_x:00020)" in rules
-    assert "raise a weakness that cites both" in rules
+    assert "raise a concern that cites both" in rules
     # A result stored when compliance still estimated AI writing reads, and stays hidden.
     stored = result.model_dump()
     legacy_ai = {"check": "ai_writing", "status": "warn", "detail": "AI 90/100", "score": 90}

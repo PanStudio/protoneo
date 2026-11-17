@@ -1,11 +1,12 @@
 """ReviewPolicy: the review contracts from v0.2, rebuilt on the ledger (architecture §23.1).
 
-``assess`` turns become a summary note, claims tagged ``strength`` or
-``weakness`` (weaknesses carry ``ext.review``), questions and one stance per
-criterion. ``respond`` turns become ledger actions plus basis-backed stance
-updates, replacing the v0.2 "six delta" objects. ``synthesize`` turns become
-one synthesis note citing ledger events, plus chair decisions when a criterion
-uses ``decision_rule: chair``. Other turn kinds fall back to GenericPolicy.
+``assess`` turns become a summary note, claims tagged ``strength``, concerns
+(``weakness``, ``suggestion`` or ``access_limit`` by kind, each carrying
+``ext.review``), questions and one stance per criterion. ``respond`` turns become
+ledger actions plus basis-backed stance updates, replacing the v0.2 "six delta"
+objects. ``synthesize`` turns become one synthesis note citing ledger events, with a
+disposition for every concern, plus chair decisions when a criterion uses
+``decision_rule: chair``. Other turn kinds fall back to GenericPolicy.
 
 ``interpret`` raises ``ContractViolation`` only for contract problems. The
 kernel's ``validate_drafts`` runs afterwards and owns references, scales and
@@ -62,6 +63,11 @@ LEGACY_DELTA_KEYS = frozenset(
 )  # fmt: skip
 _ADDRESSED_KINDS = frozenset({"challenge", "correction"})
 REJECT_CASE = "reject_case"
+"""Tag of the mandatory case for rejection that policy version 1 recorded first. New turns
+no longer produce it; stored runs keep it and readers still recognize it."""
+SUGGESTION = "suggestion"
+ACCESS_LIMIT = "access_limit"
+_CONCERN_TAG = {"extension": SUGGESTION, "access": ACCESS_LIMIT}
 
 
 def load_prompt(name: str) -> str:
@@ -76,7 +82,7 @@ def prompt_exists(name: str) -> bool:
 
 class ReviewPolicy(Policy):
     name = "review"
-    version = "1"
+    version = "2"
     strictness = "flag"
 
     def __init__(self) -> None:
@@ -226,7 +232,6 @@ def _interpret_assess(
     if not summary:
         problems.append("output.summary is empty; summarize what the work claims")
     drafts = [LedgerEventDraft(local_id="n1", kind="note", text=summary, tags=["summary"])]
-    drafts.append(_reject_case(output["strongest_reason_to_reject"], problems))
     for i, item in enumerate(output["strengths"], start=1):
         where = f"strengths[{i - 1}]"
         drafts.append(
@@ -236,20 +241,9 @@ def _interpret_assess(
                 citations=_citations(item["evidence"], where, problems),
             )
         )  # fmt: skip
-    for i, item in enumerate(output["weaknesses"], start=1):
-        where = f"weaknesses[{i - 1}]"
-        review = {
-            "severity": item["severity"],
-            "fixability": item["fixability"],
-            "target_section": item["section"].strip(),
-        }
-        drafts.append(
-            LedgerEventDraft(
-                local_id=f"w{i}", kind="claim", tags=["weakness"], ext={"review": review},
-                text=_nonempty(item["text"], where, problems),
-                citations=_citations(item["evidence"], where, problems),
-            )
-        )  # fmt: skip
+    drafts += [
+        _concern(i, item, problems) for i, item in enumerate(output["concerns"], start=1)
+    ]
     for i, item in enumerate(output["questions"], start=1):
         text = _nonempty(item["text"], f"questions[{i - 1}]", problems)
         drafts.append(LedgerEventDraft(local_id=f"q{i}", kind="question", text=text))
@@ -258,15 +252,23 @@ def _interpret_assess(
     return drafts
 
 
-def _reject_case(item: dict[str, Any], problems: list[str]) -> LedgerEventDraft:
-    where = "strongest_reason_to_reject"
-    citations = _citations(item["evidence"], where, problems)
-    if not citations:
-        problems.append(f"{where}.evidence is empty; quote the text the case rests on")
-    review = {"severity": item["severity"], "fixability": item["fixability"]}
+def _concern(i: int, item: dict[str, Any], problems: list[str]) -> LedgerEventDraft:
+    """One concern as a claim. Only the limiting kinds are weaknesses; an extension is a
+    suggestion and an access limit says what the seat could not check, so neither reaches
+    a weakness list. Their severity is recorded as minor whatever the seat wrote."""
+    where = f"concerns[{i - 1}]"
+    kind = item["kind"]
+    severity = item["severity"] if kind in c.LIMITING_KINDS else "minor"
+    review = {
+        "kind": kind, "claim": item["claim"].strip(), "severity": severity,
+        "fixability": item["fixability"], "remedy": item["remedy"].strip(),
+        "target_section": item["section"].strip(),
+    }  # fmt: skip
+    tags = [_CONCERN_TAG.get(kind, "weakness"), f"kind:{kind}", f"severity:{severity}"]
     return LedgerEventDraft(
-        local_id="r1", kind="claim", tags=["weakness", REJECT_CASE], ext={"review": review},
-        text=_nonempty(item["text"], where, problems), citations=citations,
+        local_id=f"c{i}", kind="claim", tags=tags, ext={"review": review},
+        text=_nonempty(item["text"], where, problems),
+        citations=_citations(item["evidence"], where, problems),
     )  # fmt: skip
 
 
@@ -282,78 +284,46 @@ def _assess_stances(
         problems.append(f"output.scores is missing criteria {missing}; score each exactly once")
     if repeated:
         problems.append(f"output.scores repeats criteria {repeated}; score each exactly once")
-    rated = [output["strongest_reason_to_reject"], *output["weaknesses"]]
-    ids = ["r1", *(f"w{i}" for i in range(1, len(output["weaknesses"]) + 1))]
-    weak = {i: (w["severity"], w["fixability"]) for i, w in zip(ids, rated, strict=True)}
+    concerns = output["concerns"]
+    limiting = [f"c{i}" for i, x in enumerate(concerns, start=1) if x["kind"] in c.LIMITING_KINDS]
+    other = [f"c{i}" for i, x in enumerate(concerns, start=1) if x["kind"] not in c.LIMITING_KINDS]
     strong = [f"s{i}" for i in range(1, len(output["strengths"]) + 1)]
-    by_id = {cr.criterion_id: cr for cr in scored}
     stances = []
     for i, given in enumerate(scores, start=1):
-        where, s = f"scores[{i - 1}]", dict(given)
-        basis = _score_basis(s, by_id.get(s["criterion_id"]), weak, strong, where, problems)
-        stances.append(_stance(f"v{i}", s, where, problems, targets=basis))
+        where = f"scores[{i - 1}]"
+        basis = _score_basis(given, limiting, other, strong, where, problems)
+        stances.append(_stance(f"v{i}", given, where, problems, targets=basis))
     return stances
 
 
 def _score_basis(
-    s: dict[str, Any],
-    criterion: Criterion | None,
-    weak: dict[str, tuple[str, str]],
-    strong: list[str],
-    where: str,
+    s: dict[str, Any], limiting: list[str], other: list[str], strong: list[str], where: str,
     problems: list[str],
-) -> list[str]:
-    """The decisive weakness and strongest strength an assess score rests on, as targets.
+) -> list[str]:  # fmt: skip
+    """The decisive concern and strongest strength an assess score rests on, as targets.
 
-    A graded score below the top of its scale must name the weakness that keeps it from
-    the level above, so every score points at the evidence that sets it. On a capped
-    criterion a score above the bottom must also name the strength that keeps it from the
-    level below, and a score over the cap its decisive weakness sets (``contracts.ceiling``)
-    is lowered to the cap in ``s``, which keeps the score it gave under ``capped_from``. Only
-    a listed weakness caps; the reject case ``r1`` does not."""
-    refs: dict[str, str | None] = {}
-    for field, allowed in (("decisive_weakness", list(weak)), ("strongest_strength", strong)):
+    Either may be null: a score below the top needs no invented flaw, and its reason says
+    which level label the work meets. A decisive concern must be one that can limit a
+    score, so an optional extension or an access limit never sets one. No score is
+    changed here; the value is the seat's own."""
+    refs: list[str] = []
+    for field, allowed in (("decisive_concern", limiting), ("strongest_strength", strong)):
         ref = (s.get(field) or "").strip().lower() or None
-        if ref is not None and ref not in allowed:
+        if ref is None:
+            continue
+        if field == "decisive_concern" and ref in other:
             problems.append(
-                f"{where}.{field} {ref!r} is not one of your events; use one of {allowed}"
+                f"{where}.decisive_concern {ref!r} is an extension or access concern, which "
+                f"cannot limit a score; name one of {limiting or '(none)'} or null"
             )
-            ref = None
-        refs[field] = ref
-    if criterion is not None and c.graded(criterion) and criterion.scale.contains(s["value"]):
-        position = criterion.scale.normalize(s["value"])
-        if position < 1 and s.get("decisive_weakness") in (None, ""):
-            # The contract asks for a weakness about this criterion, so a model whose
-            # weaknesses are all about other criteria needs the way to add one; the
-            # list alone left local seats repeating the same score three times.
-            title = criterion.title
+        elif ref not in allowed:
             problems.append(
-                f"{where} scores {s['value']!r}, below the top of the scale, but names no "
-                f"decisive_weakness for {title!r}. Name the weakness about {title!r} that "
-                f"keeps it from the level above: one of ({', '.join(weak)}) if it is about "
-                f"{title!r}; if none is, add a weakness about {title!r} to weaknesses and "
-                f"name it (w{len(weak)})"
+                f"{where}.{field} {ref!r} is not one of your events; use one of "
+                f"{allowed or '(none)'} or null"
             )
-        decisive = refs["decisive_weakness"]
-        # The reject case is argued as an advocate's case, so its severity and fixability
-        # are one side's labels; a cap from it set every merit score from one label.
-        if decisive is not None and decisive != "r1":
-            severity, fixability = weak[decisive]
-            cap = c.ceiling(criterion, severity, fixability)
-            if cap is not None and position > criterion.scale.normalize(cap) + 1e-9:
-                s["capped_from"], s["value"] = s["value"], cap
-                s["cap_note"] = (
-                    f"Lowered from {s['capped_from']!r} to {cap!r}: {decisive} is {severity} "
-                    f"and {fixability} to fix."
-                )
-        if c.capped(criterion) and position > 0 and s.get("strongest_strength") in (None, ""):
-            fix = f"({', '.join(strong)})" if strong else "(you listed no strengths)"
-            problems.append(
-                f"{where} scores {s['value']!r}, above the bottom of the scale, but names no "
-                f"strongest_strength; name the strength that keeps it from the level below "
-                f"{fix}"
-            )
-    return [r for r in refs.values() if r is not None]
+        else:
+            refs.append(ref)
+    return refs
 
 
 def _stance(
@@ -362,12 +332,9 @@ def _stance(
     reason = s["reason"].strip()
     if not reason:
         problems.append(f"{where}.reason is empty; explain the score")
-    ext = {"review": {"capped_from": s["capped_from"]}} if "capped_from" in s else {}
-    text = f"{reason} {s['cap_note']}" if "cap_note" in s else reason
     return LedgerEventDraft(
         local_id=local_id, kind="stance", criterion_id=s["criterion_id"], value=s["value"],
-        confidence=_confidence(s["confidence"], where, problems), text=text, targets=targets,
-        ext=ext,
+        confidence=_confidence(s["confidence"], where, problems), text=reason, targets=targets,
     )  # fmt: skip
 
 
@@ -434,7 +401,7 @@ def _interpret_synthesize(
     summary = output["summary"].strip()
     if not summary:
         problems.append("output.summary is empty; state the contribution and main concerns")
-    for field in ("agreements", "cruxes", "revision_plan"):
+    for field in ("agreements", "cruxes", "dispositions", "revision_plan"):
         for i, item in enumerate(output[field]):
             if not item["events"]:
                 problems.append(f"output.{field}[{i}].events is empty; cite ledger event IDs")
@@ -442,8 +409,9 @@ def _interpret_synthesize(
         if crux["status"] == "resolved" and not crux["resolution"].strip():
             problems.append(f"output.cruxes[{i}] is resolved but has no resolution text")
     problems += _uncovered_cruxes(output["cruxes"], view, spec)
+    problems += _undisposed(output["dispositions"], view)
     referenced = _referenced_events(output)
-    synthesis = {k: output[k] for k in ("agreements", "cruxes", "revision_plan")}
+    synthesis = {k: output[k] for k in ("agreements", "cruxes", "dispositions", "revision_plan")}
     drafts = [
         LedgerEventDraft(
             local_id="syn1", kind="note", text=summary, tags=["synthesis"],
@@ -457,7 +425,7 @@ def _interpret_synthesize(
 
 def _referenced_events(output: dict[str, Any]) -> list[str]:
     seen: list[str] = []
-    for field in ("agreements", "cruxes", "revision_plan", "decisions"):
+    for field in ("agreements", "cruxes", "dispositions", "revision_plan", "decisions"):
         for item in output.get(field, []):
             seen += [e for e in item["events"] if e not in seen]
     return seen
@@ -485,6 +453,25 @@ def _uncovered_cruxes(cruxes: list[dict[str, Any]], view: LedgerView, spec: RunS
                 f"'unresolved' and cite at least one of {sorted(anchors, key=_seq)}"
             )
     return problems
+
+
+def _undisposed(dispositions: list[dict[str, Any]], view: LedgerView) -> list[str]:
+    """Every valid major or critical concern needs a disposition, so an answered concern
+    is marked answered and an open one stays visibly open."""
+    named = {e for d in dispositions for e in d["events"]}
+    missing = [
+        ev.event_id for ev in view.events
+        if ev.kind == "claim" and "weakness" in ev.tags and view.state.is_valid(ev.event_id)
+        and ev.ext.get("review", {}).get("severity") in ("major", "critical")
+        and ev.event_id not in named
+    ]  # fmt: skip
+    if not missing:
+        return []
+    return [
+        f"output.dispositions leaves out the major or critical concerns {missing}; give each "
+        "a disposition (resolved, withdrawn, merged, uncertain or optional), grouping "
+        "duplicates in one entry"
+    ]
 
 
 def _seq(event_id: str) -> int:

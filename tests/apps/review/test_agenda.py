@@ -55,8 +55,10 @@ async def test_agenda_comes_from_the_ledger_and_picks_scope_the_debate(
             built = build_agenda(state.ledger, state.spec.criteria, panel)
             assert built and built == build_agenda(state.ledger, state.spec.criteria, panel)
             assert len(llm.calls) == before_calls
-            reject = next(i for i in built if i.kind == "reject_case")
-            assert reject.quote and reject.span_id and reject.ask
+            picks = [i for i in built if i.selected and i.kind in ("weakness", "strength")]
+            assert {i.kind for i in picks} == {"weakness", "strength"}
+            assert all(i.quote and i.span_id and i.ask for i in picks)
+            assert not any(i.kind == "reject_case" for i in built)
 
             transport = httpx.ASGITransport(app=app)
             async with httpx.AsyncClient(
@@ -67,7 +69,7 @@ async def test_agenda_comes_from_the_ledger_and_picks_scope_the_debate(
                 assert view["gate_open"] and view["items"]
                 sent = await client.post(
                     f"{PREFIX}/jobs/{job.job_id}/agenda/continue",
-                    json={"selected": [reject.item_id]},
+                    json={"selected": [i.item_id for i in picks]},
                 )
                 assert sent.status_code == 202, sent.text
             await ctx.runs.executor.wait(job.run_id)
@@ -75,7 +77,7 @@ async def test_agenda_comes_from_the_ledger_and_picks_scope_the_debate(
     finally:
         await ctx.close()
     debated = {t.participant_id for t in turns if t.phase == "debate"}
-    assert debated == set(reject.ask)
+    assert debated == {p for i in picks for p in i.ask}
 
 
 def test_default_pick_is_the_seat_lowest_across_its_own_criteria() -> None:
@@ -238,3 +240,43 @@ def test_a_claim_with_one_failed_quote_of_two_shows_the_failed_one() -> None:
 def test_the_chairs_scope_note_counts_its_items_in_words() -> None:
     assert _scope_note(1)["text"] == "The chair set the debate agenda: 1 item."
     assert _scope_note(3)["text"] == "The chair set the debate agenda: 3 items."
+
+
+def test_one_point_from_several_seats_is_one_item_and_both_sides_are_tested() -> None:
+    """Repetition is not independent evidence: the same concern from two seats is one item
+    that keeps both seats, and the default picks test the decisive concern and the
+    decisive strength alike."""
+    scale = Scale(kind="numeric", min=1, max=5, step=1)
+    criteria = [Criterion(criterion_id="c", title="Merit", description="", scale=scale)]
+    at = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def claim(n: int, seat: str, text: str, tag: str, quote: str) -> LedgerEvent:
+        ext = {"review": {"severity": "major"}} if tag == "weakness" else {}
+        return LedgerEvent(
+            run_id="r", seq=n, event_id=f"e{n}", local_id=f"l{n}", kind="claim", speaker=seat,
+            text=text, tags=[tag], ext=ext, created_at=at, verification="verified",
+            citations=[Citation(span_id="s:4", quote=quote, status="verified")],
+        )  # fmt: skip
+
+    def stance(n: int, seat: str, value: int, targets: list[str]) -> LedgerEvent:
+        return LedgerEvent(
+            run_id="r", seq=n, event_id=f"e{n}", local_id=f"l{n}", kind="stance", speaker=seat,
+            text="", criterion_id="c", value=value, targets=targets, created_at=at,
+            verification="not_applicable",
+        )  # fmt: skip
+
+    events = [
+        claim(1, "p1", "The stripe count changes with the placement policy.", "weakness", "16"),
+        claim(2, "p2", "Placement and stripe count change together, a confound.", "weakness",
+              "16"),
+        claim(3, "p3", "Throughput rises at every scale in Table 3.", "strength", "169"),
+        stance(4, "p1", 2, ["e1"]), stance(5, "p2", 2, ["e2"]), stance(6, "p3", 4, ["e3"]),
+    ]  # fmt: skip
+    built = build_agenda(reduce(events), criteria, ["p1", "p2", "p3"])
+    concerns = [i for i in built if i.kind == "weakness"]
+    assert len(concerns) == 1
+    assert concerns[0].event_ids == ["e1", "e2"] and concerns[0].speakers == ["p1", "p2"]
+    assert concerns[0].ask == ["p3"] and "counts once" in concerns[0].detail
+    [strength] = [i for i in built if i.kind == "strength"]
+    assert strength.ask == ["p1", "p2"]
+    assert {"weakness", "strength"} <= {i.kind for i in built if i.selected}

@@ -12,8 +12,9 @@ export type AgendaKind = AgendaItem['kind']
 
 const GROUP_LABELS: Record<AgendaKind, string> = {
   contested: 'Where the panel split',
+  weakness: 'Concerns a score rests on',
+  strength: 'Strengths a score rests on',
   reject_case: 'Cases for rejection',
-  weakness: 'Critical weaknesses',
   unverified: 'Claims their quotes do not hold',
 }
 
@@ -116,7 +117,7 @@ export function debateRoundsLeft(phases: readonly ProtocolPhase[], steps: readon
   return Math.max(0, cap - spent)
 }
 
-const NAMED = /^(?:Case for rejection|Critical weakness|Quote failed the check|Number not in the quote): /
+const NAMED = /^(?:Case for rejection|Critical weakness|Decisive concern|Decisive strength|Quote failed the check|Number not in the quote): /
 // A sentence ends at . ! or ? before a capital or an opening mark, so "e.g., 31.4×" stays whole.
 const SENTENCE_END = /(?<=[.!?])\s+(?=[A-Z“"‘'([])/
 const LONG = 200

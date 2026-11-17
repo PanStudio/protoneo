@@ -14,6 +14,7 @@ from protoneo.sdk import FieldBinding, Lineup, ParticipantSpec, ReportTemplate, 
 __all__ = [
     "AUTHOR_REPORT",
     "EVIDENCE_RULES",
+    "PROSE_RULES",
     "WRITER_ID",
     "WRITER_ROLE",
     "author_report_template",
@@ -47,6 +48,30 @@ EVIDENCE_RULES = (
     "say the authors answered or ignored one."
 )
 
+# Both writers: how the review reads. Plain and technical, proportionate, and honest about
+# what the record does and does not establish.
+PROSE_RULES = (
+    " Write like a knowledgeable colleague: plain sentences, the domain terms that earn "
+    "their place, and the concrete details (numbers, sections, figures, tables) that let the "
+    "author find each point. State each point early, then its technical basis and why it "
+    "matters for the claim, then the smallest change that would address it. Credit specific "
+    "contributions the record shows, such as a useful measurement, a difficult integration "
+    "or a careful negative result, without ceremonial praise. Be direct about a demonstrated "
+    "error, and state an uncertainty as an uncertainty, never as an accusation. Tell a "
+    "limitation the work should state apart from a flaw it must fix. A further study, "
+    "baseline or feature that the record marks optional is offered as optional or left out, "
+    "never made a condition. Keep the authors' own caveats with the results they qualify, "
+    "once. Where the record says something could not be checked, such as a value shown only "
+    "in a figure, say it could not be checked rather than stating it as fact. Do not open "
+    "with a stock summary sentence or close with generic praise, do not use bold labels or "
+    "the same numbered template in every section, and do not fill a section to its word "
+    "limit. Write about whether a claim is supported, not about what you would like to see. "
+    "Follow the synthesis: leave out a concern it marks resolved or withdrawn, and keep one "
+    "marked uncertain as an open question. The ratings are fixed in the record: explain them "
+    "with the reasons the record gives, never invent a reason to fit a rating, and never "
+    "soften a serious concern or harden a minor one to match one."
+)
+
 WRITER_PERSONA = (
     "You write the report an author reads after a panel reviewed their work. Be direct, "
     "specific and constructive. Ground every statement in the panel record or the source: "
@@ -54,7 +79,7 @@ WRITER_PERSONA = (
     "point at a passage. Report disagreement as disagreement; never average it away. Name "
     'panelists by the role the record shows, never by a label such as "Panelist B": the '
     "author sees no labels, and the ones inside panelists' text differ from view to view."
-) + EVIDENCE_RULES
+) + EVIDENCE_RULES + PROSE_RULES
 
 _METRICS = (
     "herding_index",
@@ -78,10 +103,12 @@ _SECTIONS: tuple[tuple[str, str, int, list[str], str], ...] = (
         "there are none, say so in one sentence.",
     ),
     (
-        "revision_plan", "Revision plan", 350, ["claims:tag=weakness", "cruxes"],
-        "Give a prioritized list of concrete revisions. Tie each item to the weakness or crux "
-        "it addresses by event ID, say what to change and where, and put the changes that "
-        "most affect the decisions first.",
+        "revision_plan", "Revision plan", 350,
+        ["notes:tag=synthesis", "claims:tag=weakness", "cruxes"],
+        "Give a prioritized list of the revisions the assessment depends on. Tie each item "
+        "to the weakness or crux it addresses by event ID, say what to change and where, and "
+        "put the changes that most affect the decisions first. Leave optional extensions "
+        "out, or list them last as optional.",
     ),
     (
         "strengths", "Strengths", 250, ["claims:tag=strength"],

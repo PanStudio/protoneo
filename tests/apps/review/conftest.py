@@ -63,7 +63,8 @@ def _cite(quote: str) -> list[Citation]:
 
 LEDGER = [
     _ev(1, "claim", "p_technical", text="The headline gain has no variance reported.",
-        tags=["weakness"], citations=_cite("a 2.1x gain"), verification="verified"),
+        tags=["weakness"], citations=_cite("a 2.1x gain"), verification="verified",
+        ext={"review": {"kind": "clarity", "severity": "major"}}),
     _ev(2, "stance", "p_technical", criterion_id="overall_merit", value=2, confidence=0.7,
         text="Evaluation gaps."),
     _ev(3, "claim", "p_skeptic", text="Scale claims are not measured.", tags=["weakness"],
@@ -183,6 +184,7 @@ def lineup_home(tmp_path: Path) -> Path:
 _SPAN = re.compile(r"^⟦(s\d*:\d+)⟧ (.+)$", re.M)
 _STANCE = re.compile(r"^(e\d+) \|[^|]*\| stance (\w+)=(-?\d+|True|False)\b", re.M)
 _CLAIM = re.compile(r"^(e\d+) \|[^|]*\| claim\b", re.M)
+_WEAK = re.compile(r"^(e\d+) \|[^\n]*#weakness[^\n]*#severity:(?:major|critical)", re.M)
 _CRITERION = re.compile(r'^- "(\w+)" \(.*\) Values: (.+)\.$', re.M)
 _CHAIR = re.compile(r"exactly one per chair criterion \(([^)]*)\)")
 _CHAIR_ITEM = re.compile(r"^(e\d+) \| Chair\b", re.M)
@@ -220,20 +222,18 @@ def _evidence(req: LLMRequest, pick: int) -> list[dict[str, str]]:
 
 def _assess(req: LLMRequest, pid: str) -> dict[str, Any]:
     scores = [
-        {"criterion_id": c, "decisive_weakness": "w1", "strongest_strength": "s1",
+        {"criterion_id": c, "decisive_concern": "c1", "strongest_strength": "s1",
          "value": _score(levels, pid, i == 0), "confidence": 0.7, "reason": f"{c} as read"}
         for i, (c, levels) in enumerate(_levels(req).items())
     ]  # fmt: skip
-    weakness = {"text": f"{pid} finds the evaluation thin.", "severity": "major",
-                "fixability": "easy", "section": "Evaluation",
-                "evidence": _evidence(req, 3)}  # fmt: skip
+    concern = {"text": f"{pid} finds the evaluation thin.", "kind": "unsupported",
+               "claim": "the headline result", "severity": "major", "fixability": "easy",
+               "remedy": "Report the variance.", "section": "Evaluation",
+               "evidence": _evidence(req, 3)}  # fmt: skip
     return {
         "summary": "A client-side checkpoint aggregation layer.",
-        "strongest_reason_to_reject": {"text": "The evaluation may not generalize.",
-                                       "severity": "minor", "fixability": "easy",
-                                       "evidence": _evidence(req, 1)},
         "strengths": [{"text": "The design is clear.", "evidence": _evidence(req, 1)}],
-        "weaknesses": [weakness], "questions": [], "scores": scores,
+        "concerns": [concern], "questions": [], "scores": scores,
     }  # fmt: skip
 
 
@@ -254,6 +254,9 @@ def _synthesize(req: LLMRequest) -> dict[str, Any]:
         "summary": "Useful design, thin evaluation.",
         "agreements": [{"text": "The design is clear.", "events": [first]}],
         "cruxes": cruxes,
+        "dispositions": [
+            {"events": weak, "disposition": "uncertain", "note": "Still open."}
+        ] if (weak := _WEAK.findall(_prompt(req))) else [],
         "revision_plan": [{"priority": 1, "action": "Report variance.", "events": [first]}],
     }
     chair = _CHAIR.search(_prompt(req))

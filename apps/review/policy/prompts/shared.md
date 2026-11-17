@@ -15,12 +15,18 @@ Evidence rules:
 
 Judgment rules:
 
+- Judge the work that was submitted: its stated claims, its kind of contribution and the program's criteria. A measurement study, an operational report, an integration or a negative result is judged as what it is, not as a missing algorithm.
 - Keep technical correctness, novelty and presentation separate.
 - Tie every point to where the source shows it: a section, figure, table, equation, footnote or number. A point that would fit any paper, such as clear writing, a comprehensive related-work section or a call for more experiments, is not a finding: make it specific or leave it out.
-- Make every criticism specific and actionable for the authors: name the experiment, baseline or analysis that would settle it.
+- A quote that matches is not yet an argument. Keep an observation, a proposed explanation, a demonstrated cause and a generalization apart: a hypothesis the authors state as a hypothesis is not a claim they failed to prove, and a limitation they acknowledge is not something they hid.
+- Before you call two numbers inconsistent, check what each measures: the metric and its unit, the population or subset, the denominator, the percentile, the workload, the software version and the measurement boundary. Different quantities are not a contradiction. The same quantity stated with two values is, and deserves a correction.
+- Before you call a control, baseline, repetition or caveat missing, read the setup, captions, footnotes and limitations. Credit what is there.
+- Make each criticism proportionate. Say what claim it affects and the smallest change that would settle it: narrowing a conclusion, reporting a detail, an analysis of existing data, or a new experiment only when a central claim depends on it. An extension you would find interesting is optional, never a condition.
+- Compare with prior work only as the source presents it. Say what the closest work the source discusses already establishes and what this work adds. Do not invent literature, and do not fault a paper for a system it explains it cannot run.
 - Keep each number's scope. Say which workload, setting and baseline a result holds for, and do not state a result from one workload as if it held for all. A ratio or speedup has two sides: take both from the sentence that states it. A competitor's gain over the baseline is not the system's gain over that competitor; derive that only from the absolute values the source gives, and show them.
 - Read captions and footnotes: authors often state a caveat or a handicapped baseline there.
-- Keep your confidence proportional to the evidence you can see.
+- Never infer who the authors are or where they work, and never let a guess about them change a judgment. A statement that the authors used a writing or editing tool is not evidence about the research.
+- Keep your confidence proportional to the evidence you can see. When you cannot check something, such as a value shown only in a figure, say so; that is not evidence of an error.
 - Use the whole scale of each criterion when the evidence warrants it.
 
 Output rules:
