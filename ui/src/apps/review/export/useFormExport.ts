@@ -1,5 +1,6 @@
-// State of one venue form export: the offline file, the chosen block, the
-// person's answers, and the server's preview, refreshed as answers change.
+// State of one venue form export: the offline file, the chosen block, and the
+// server's preview. Answers are the job's worksheet (D-37): each one you give is
+// written there, and the file carries only those; the panel's drafts are shown to read.
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '../../../kernel/api/problem'
 import { useKernelServices } from '../../../kernel/services'
@@ -10,12 +11,13 @@ export function useFormExport(jobId: string, programId: string) {
   const formText = ref('')
   const fileName = ref('')
   const chosen = ref<string | null>(null)
-  const answers = reactive<Record<string, Answer>>({})
-  /** Machine answers seen before the person overrode them, to offer them back. */
+  /** The panel's drafts seen before the person answered, to offer them back. */
   const machine = reactive<Record<string, { value: Answer; origin: string }>>({})
   const preview = shallowRef<FormPreview | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
+  // Answers typed but not yet written to the worksheet, by field id.
+  const pending = new Map<string, Answer | null>()
   let seq = 0
   let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -23,14 +25,14 @@ export function useFormExport(jobId: string, programId: string) {
   const blocked = computed(() => blockers(preview.value, submission.value))
 
   function body() {
-    return { form_text: formText.value, answers: { ...answers }, ...(chosen.value ? { submission: chosen.value } : {}) }
+    return { form_text: formText.value, ...(chosen.value ? { submission: chosen.value } : {}) }
   }
 
   function fail(cause: unknown): void {
     if (!(cause instanceof ApiError)) throw cause
     const errors = Array.isArray(cause.problem.errors) ? cause.problem.errors.map(String) : []
     const named = missingFromErrors(errors)
-    error.value = named.length ? `Missing answers: ${named.join(', ')}` : (cause.detail ?? cause.message)
+    error.value = named.length ? `Not yours yet: ${named.join(', ')}` : (cause.detail ?? cause.message)
   }
 
   async function refresh(): Promise<void> {
@@ -40,7 +42,7 @@ export function useFormExport(jobId: string, programId: string) {
     try {
       const next = toPreview(await api.post('/api/v1/apps/review/jobs/{job_id}/form/preview', { path: { job_id: jobId }, body: body() }))
       if (mine !== seq) return
-      for (const f of next.fields) if (f.value !== null && f.origin && f.origin !== 'human') machine[f.fieldId] = { value: f.value, origin: f.origin }
+      for (const f of next.fields) if (f.draft && f.value !== null && f.origin) machine[f.fieldId] = { value: f.value, origin: f.origin }
       preview.value = next
       error.value = null
     } catch (cause) {
@@ -50,9 +52,24 @@ export function useFormExport(jobId: string, programId: string) {
     }
   }
 
+  /** Writes the answers given so far to the worksheet; false when one was refused. */
+  async function flush(): Promise<boolean> {
+    const writes = [...pending.entries()]
+    pending.clear()
+    try {
+      for (const [fieldId, value] of writes) {
+        await api.put('/api/v1/apps/review/jobs/{job_id}/worksheet/fields/{field_id}', { path: { job_id: jobId, field_id: fieldId }, body: { value, discard_suggestion: false } })
+      }
+      return true
+    } catch (cause) {
+      fail(cause)
+      return false
+    }
+  }
+
   function later(): void {
     if (timer) clearTimeout(timer)
-    timer = setTimeout(() => void refresh(), 350)
+    timer = setTimeout(() => void flush().then((ok) => (ok ? refresh() : undefined)), 350)
   }
 
   async function useFile(name: string, text: string): Promise<void> {
@@ -65,23 +82,26 @@ export function useFormExport(jobId: string, programId: string) {
   }
 
   function answer(fieldId: string, value: Answer | null): void {
-    if (value === null) delete answers[fieldId]
-    else answers[fieldId] = value
+    pending.set(fieldId, value)
     later()
   }
 
   async function fill(): Promise<FilledForm | null> {
+    if (timer) clearTimeout(timer)
+    if (!(await flush())) return null
     try {
       return toFilled(await api.post('/api/v1/apps/review/jobs/{job_id}/form', { path: { job_id: jobId }, body: body() }))
     } catch (cause) {
       fail(cause)
       return null
+    } finally {
+      void refresh()
     }
   }
 
   watch(chosen, () => void refresh())
 
-  return { formText, fileName, chosen, answers, machine, preview, loading, error, submission, blocked, useFile, answer, fill }
+  return { formText, fileName, chosen, machine, preview, loading, error, submission, blocked, useFile, answer, fill }
 }
 
 /** Saves `text` as a file through the browser's download. */

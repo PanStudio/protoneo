@@ -20,15 +20,17 @@ from apps.review.export.offline_forms import (
     submission_key,
 )
 from apps.review.jobs import JobStore
-from apps.review.linklings import parse
+from apps.review.linklings import annotate, parse
 from apps.review.orchestrate import program_for_run
 from apps.review.programs import FormField, ReviewForm, ReviewJob
 from apps.review.reports.reviewer_report import REVIEWER_REPORT
 from apps.review.worksheet.document import document_stem, review_markdown
 from apps.review.worksheet.model import (
+    Answer,
     Approval,
     ApprovalView,
     CitationView,
+    ExportView,
     FieldState,
     FieldUpdate,
     FieldView,
@@ -43,13 +45,18 @@ from apps.review.worksheet.model import (
     missing_fields,
     panel_position,
     status_of,
+    suggestion_stale,
+    text_sha,
 )
 from apps.review.worksheet.revise import SectionReviser
 from apps.review.worksheet.signoff import (
     VerifyItem,
     counts,
     digest,
+    export_current,
+    export_digest,
     signed_as_it_stands,
+    snapshot_id,
     verify_items,
 )
 from apps.review.worksheet.store import WorksheetStore
@@ -66,6 +73,9 @@ class _PanelWork:
     cruxes: set[str]
     """Open crux ids: ``criterion:<criterion_id>`` or ``claim:<event_id>``."""
 
+
+SNAPSHOT = "Review snapshot"
+"""The one comment line an exported venue file carries: the snapshot its answers are."""
 
 _SIDES = {"criterion": {"higher", "lower", "neither"}, "claim": {"holds", "falls", "neither"}}
 
@@ -144,7 +154,7 @@ class Worksheets:
                 body, sent=body.model_fields_set,
             )  # fmt: skip
             sheet.status = status_of(missing_fields(panel.form.fields, sheet.states),
-                                     sheet.exported_at)  # fmt: skip
+                                     export_current(sheet))  # fmt: skip
             await self._store.save(tx, job_id, sheet)
         return self._render(job, panel, await self._sheet(job))
 
@@ -173,9 +183,17 @@ class Worksheets:
             await self._store.save(tx, job_id, sheet)
         return self._render(job, panel, await self._sheet(job))
 
-    async def export(self, job_id: str) -> tuple[str, str]:
-        """``(filename, text)`` of the filled form. Refuses until every required field is
-        the human's; only values the human owns are written."""
+    async def answers(self, job_id: str) -> dict[str, Answer]:
+        """The answers the reviewer owns, by field id: the only ones a venue file carries."""
+        return _owned((await self._store.load(job_id)).states)
+
+    async def export(
+        self, job_id: str, form_text: str | None = None, submission: str | None = None
+    ) -> tuple[str, str]:
+        """``(filename, text)`` of the filled form: the stored offline file, or ``form_text``
+        with its block ``submission``. Refuses until every required field is the human's;
+        only values the human owns are written (D-37). The export keeps the digest of
+        what it wrote, so a later change shows the file as stale."""
         job = await self._jobs.get(job_id)
         panel = await self._panel(job)
         sheet = await self._sheet(job)
@@ -187,23 +205,43 @@ class Worksheets:
                 + ", ".join(f"{names[m]} ({m})" for m in missing),
                 errors=[f"fields.{m}: not confirmed by the reviewer" for m in missing],
             )
-        if sheet.form_text is None or sheet.packet_key is None:
-            raise Conflict("give the venue's offline review file first")
-        answers = {
-            k: s.value for k, s in sheet.states.items()
-            if s.value is not None and (isinstance(s.value, bool) or s.value.strip())
-        }  # fmt: skip
+        text, key = await self._venue_file(job, sheet, form_text, submission)
+        snapshot = export_digest(sheet.states, sheet.rulings)
         filled = await fill_offline_form(
-            self._ctx, job.run_id, sheet.form_text, human={"all": answers},
-            submission=sheet.packet_key, human_only=True,
+            self._ctx, job.run_id, text, human={"all": _owned(sheet.states)},
+            submission=key, human_only=True,
         )  # fmt: skip
+        stamped = annotate(filled.text, filled.submission,
+                           [f"// {SNAPSHOT} {snapshot_id(snapshot)}"], tag=SNAPSHOT)  # fmt: skip
         async with self._ctx.store.tx() as tx:
             current = await self._store.load(job_id, tx)
-            current.exported_at = current.exported_at or now_iso()
-            current.status = "exported"
+            current.exported_at, current.exported_digest = now_iso(), snapshot
+            current.status = status_of(missing_fields(panel.form.fields, current.states),
+                                       export_current(current))  # fmt: skip
             await self._store.save(tx, job_id, current)
         safe = re.sub(r"[^A-Za-z0-9._-]", "_", filled.submission)[:80]
-        return f"{safe}_offline_review.txt", filled.text
+        return f"{safe}_offline_review.txt", stamped
+
+    async def _venue_file(
+        self, job: ReviewJob, sheet: StoredWorksheet, form_text: str | None, submission: str | None
+    ) -> tuple[str, str]:
+        """The offline file and block an export fills: the one given, else the stored one."""
+        if form_text is None:
+            if sheet.form_text is None or sheet.packet_key is None:
+                raise Conflict("give the venue's offline review file first")
+            return sheet.form_text, sheet.packet_key
+        if submission is None:
+            blocks = [FormBlockView(submission=b.submission, title=b.title)
+                      for b in parse(form_text) if b.submission]  # fmt: skip
+            inputs = await form_inputs(self._ctx, job.run_id)
+            title = (await self._jobs.submission(job.submission_id)).title
+            submission = _match_block(blocks, inputs.meta, title)
+        if submission is None:
+            raise ValidationFailed(
+                "pick the block of the offline file this review fills",
+                errors=["submission: required when the file has several blocks"],
+            )
+        return form_text, submission
 
     async def rule(self, job_id: str, crux_id: str, body: RulingUpdate) -> WorksheetView:
         """Record the reviewer's call on an open crux. A ruling on a split score may carry
@@ -232,7 +270,7 @@ class Worksheets:
                     FieldUpdate(value=body.value), sent={"value"},
                 )  # fmt: skip
                 sheet.status = status_of(missing_fields(panel.form.fields, sheet.states),
-                                         sheet.exported_at)  # fmt: skip
+                                         export_current(sheet))  # fmt: skip
             await self._store.save(tx, job_id, sheet)
         return self._render(job, panel, await self._sheet(job))
 
@@ -296,10 +334,12 @@ class Worksheets:
         title = (await self._jobs.submission(job.submission_id)).title or "Untitled paper"
         # The server runs on the reviewer's machine: its day is theirs, as the signed review's.
         signed = view.approval
+        sheet = await self._store.load(job_id)
         text = review_markdown(
             title, view.fields, when=date.today().isoformat(),
             signed=_local_minute(signed.at) if signed else None,
             current=bool(signed and signed.current),
+            snapshot=snapshot_id(export_digest(sheet.states, sheet.rulings)),
         )  # fmt: skip
         return document_stem(title, job_id), text
 
@@ -314,12 +354,17 @@ class Worksheets:
         sheet = await self._sheet(job)
         state = sheet.states.get(field_id, FieldState())
         current = str(state.value) if state.value is not None else panel.drafts[field_id]
-        self._reviser.schedule(
-            job.job_id, job.run_id, field_id, target.ref, note, current, self._save_suggestion
-        )
+        base = text_sha(current)
+
+        async def save(job_id: str, field_id: str, found: Suggestion) -> None:
+            based = found.model_copy(update={"base_sha": base})
+            await self._save_suggestion(job_id, field_id, based)
+
+        self._reviser.schedule(job.job_id, job.run_id, field_id, target.ref, note, current, save)
         return self._render(job, panel, sheet)
 
     async def _save_suggestion(self, job_id: str, field_id: str, found: Suggestion) -> None:
+        """Lands beside the field's text, never in it; a stale one is shown as stale."""
         async with self._ctx.store.tx() as tx:
             sheet = await self._store.load(job_id, tx)
             state = sheet.states.get(field_id, FieldState())
@@ -386,13 +431,17 @@ class Worksheets:
             at=sheet.approval.at, counts=sheet.approval.counts,
             current=signed_as_it_stands(sheet.approval, sheet.states, sheet.rulings, sheet.checked),
         )  # fmt: skip
+        exported = export_current(sheet)
+        export = None if sheet.exported_at is None or sheet.exported_digest is None else ExportView(
+            at=sheet.exported_at, snapshot=snapshot_id(sheet.exported_digest), current=exported
+        )  # fmt: skip
         # ``_sheet`` filled in the submission's packet, so no key means no venue form.
         through = approval is not None and approval.current and sheet.packet_key is None
         return WorksheetView(
-            status=status_of(missing, sheet.exported_at, signed_through=through),
+            status=status_of(missing, exported, signed_through=through),
             packet_key=sheet.packet_key,
             fields=fields, missing=missing, rulings=sheet.rulings, checked=sorted(sheet.checked),
-            approval=approval, cruxes=sorted(panel.cruxes),
+            approval=approval, export=export, cruxes=sorted(panel.cruxes),
         )  # fmt: skip
 
     def _field_view(
@@ -406,12 +455,23 @@ class Worksheets:
             value, origin = draft, "panel"
         position = panel.positions.get(f.field_id, Panel())
         panel_value = position.value if draft is None else draft
+        found = state.suggestion
+        if found is not None:
+            found = found.model_copy(update={"stale": suggestion_stale(state, draft)})
         return FieldView(
             field_id=f.field_id, question=f.question, instructions=f.instructions, kind=f.kind,
             required=f.required, options=list(f.options), value=value, origin=origin,
             confirmed=confirmed, panel_value=panel_value, panel_spread=position.spread,
             panel_label=position.label, citations=panel.citations.get(f.field_id, []),
-            suggestion=state.suggestion, revising=self._reviser.revising(job.job_id, f.field_id),
+            suggestion=found, revising=self._reviser.revising(job.job_id, f.field_id),
             revise_error=self._reviser.error(job.job_id, f.field_id),
+            draft_sha=text_sha(draft) if draft is not None else None,
             criterion_id=f.ref if f.source == "criterion" else None, seats=position.seats,
         )  # fmt: skip
+
+
+def _owned(states: dict[str, FieldState]) -> dict[str, Answer]:
+    return {
+        k: s.value for k, s in states.items()
+        if s.value is not None and (isinstance(s.value, bool) or s.value.strip())
+    }  # fmt: skip

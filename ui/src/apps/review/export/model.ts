@@ -1,5 +1,6 @@
 // The venue form export: shapes of the preview and fill bodies, where each
-// answer comes from, and what still blocks the download.
+// answer comes from, and what still blocks the download. Only your answers go
+// into the file; a panel answer is a draft until you take it (D-37).
 type Json = Record<string, unknown>
 const obj = (v: unknown): Json => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Json) : {})
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
@@ -19,6 +20,8 @@ export interface FormField {
   source: 'criterion' | 'section' | 'human'
   value: Answer | null
   origin: Origin | null
+  /** The value is the panel's draft: shown to read, never written into the file. */
+  draft: boolean
 }
 
 export interface FormPreview {
@@ -47,6 +50,7 @@ function toField(raw: unknown): FormField {
     source: (['criterion', 'section', 'human'].includes(str(o.source)) ? o.source : 'human') as FormField['source'],
     value: typeof value === 'string' || typeof value === 'boolean' ? value : null,
     origin: (['ledger', 'report', 'human'].includes(str(o.origin)) ? o.origin : null) as Origin | null,
+    draft: o.draft === true,
   }
 }
 
@@ -66,8 +70,8 @@ export function toFilled(body: unknown): FilledForm {
 }
 
 export const ORIGIN_LABEL: Record<Origin, string> = {
-  ledger: "From the panel's decision",
-  report: 'From the reviewer report',
+  ledger: "The panel's draft, from its decision",
+  report: "The panel's draft, from the reviewer report",
   human: 'From you',
 }
 
@@ -82,13 +86,13 @@ export function blockers(preview: FormPreview | null, submission: string | null)
   const out: string[] = []
   if (!submission) out.push('Pick the submission this review fills.')
   const names = preview.fields.filter((f) => preview.missing.includes(f.fieldId)).map((f) => f.question)
-  if (names.length) out.push(`Answer the required ${names.length === 1 ? 'question' : 'questions'}: ${names.join(', ')}.`)
+  if (names.length) out.push(`Answer the required ${names.length === 1 ? 'question' : 'questions'} yourself: ${names.join(', ')}.`)
   return out
 }
 
-/** Field ids a 422 names as `answers.<field_id>: required answer missing`. */
+/** Field ids a 422 names as `fields.<field_id>: not confirmed by the reviewer`. */
 export function missingFromErrors(errors: readonly string[]): string[] {
-  return errors.map((e) => /^answers\.([^:]+):/.exec(e)?.[1]).filter((x): x is string => !!x)
+  return errors.map((e) => /^(?:answers|fields)\.([^:]+):/.exec(e)?.[1]).filter((x): x is string => !!x)
 }
 
 const KEY = (programId: string) => `protoneo.review.form.${programId}`

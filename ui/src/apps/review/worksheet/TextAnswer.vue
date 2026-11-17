@@ -185,9 +185,11 @@ const cite = (c: FieldCitation) => ({ spanId: c.spanId, eventId: null, quote: c.
     </PExchange>
 
     <PExchange v-if="field.suggestion" kind="Revision" :who="WRITER" title="Suggested revision" :lines="6" class="draft">
+      <p v-if="field.suggestion.stale" class="stale" role="note">The answer changed after you sent it back, so this revision would undo that change. Send it back again to revise the answer as it is now.</p>
       <p class="words">{{ field.suggestion.text }}</p>
       <template #actions>
-        <PButton size="sm" icon="check" @click="set({ value: field.suggestion!.text })">Use this revision</PButton>
+        <PButton v-if="!field.suggestion.stale" size="sm" icon="check" @click="set({ value: field.suggestion!.text })">Use this revision</PButton>
+        <PButton v-else-if="canSendBack" size="sm" icon="send" :disabled="field.revising || sending" @click="sending = true">Send back again</PButton>
         <PButton size="sm" variant="ghost" @click="set({ discard_suggestion: true })">Discard</PButton>
       </template>
     </PExchange>
@@ -204,6 +206,12 @@ const cite = (c: FieldCitation) => ({ spanId: c.spanId, eventId: null, quote: c.
 
 .draft {
   max-width: var(--pn-reading-measure);
+}
+
+.stale {
+  margin: 0 0 var(--pn-space-2);
+  font-size: var(--pn-text-sm);
+  color: var(--pn-text-muted);
 }
 
 .words {

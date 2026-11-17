@@ -4,9 +4,11 @@ The CFP gives the ``VenueProfile`` by rule (``cfp.py``). The form's structure
 (titles, options, instructions, required flags) is parsed by rule as well
 (``linklings.py``), so criterion labels and field options are the form's own
 text. One LLM call on the lineup's ``fast_structured`` role decides what rule
-cannot: whether each choice question judges the paper (a criterion the panel
-decides) or describes the reviewer (a human field), the scale value of each
-option, and a description of each criterion with quotes from the form. The
+cannot: whether each question judges the paper (a criterion the panel decides,
+or a section the panel drafts) or describes the reviewer (a human field), the
+scale value of each option, and a description of each criterion with quotes
+from the form. Numbered options keep their numbers, but which end is better
+comes from the mapping: a form may list its best option first. The
 form's question template is ingested as a source, and every quote is checked
 against its span; a criterion without a verified quote fails the import.
 
@@ -56,6 +58,7 @@ __all__ = ["IMPORT_ROLE", "ImportResult", "import_program"]
 IMPORT_ROLE = "fast_structured"
 MAX_ATTEMPTS = 3
 _LEADING_INT = re.compile(r"^\s*(\d+)\s*[.):]")
+_BETTER = ("higher_numbers", "lower_numbers")
 
 _SYSTEM_PROMPT = "form_mapping.md"
 
@@ -144,8 +147,8 @@ async def _classify(
     if ctx.lineup is None:
         raise ValidationFailed("program import needs a lineup: set PROTONEO_LINEUP or --lineup")
     binding = ctx.lineup.resolve(IMPORT_ROLE)
-    choices = [q for q in template.questions if q.kind == "choice"]
-    if not choices:
+    choices = [q for q in template.questions if q.kind in ("choice", "text")]
+    if not any(q.kind == "choice" for q in choices):
         return {}, binding.route, 0
     schema = _schema(choices)
     fmt = None
@@ -188,13 +191,22 @@ def _prompt(choices: list[FormQuestion], spans: list[Span]) -> str:
     form = "\n\n".join(f"⟦s:{s.seq}⟧ {s.text}" for s in spans)
     listed = []
     for q in choices:
+        if q.kind == "text":
+            listed.append(f"{slug(q.title)}: {q.title}\n(a text question: give answered_by only)")
+            continue
         options = "\n".join(f"  - {o}" for o in q.options)
-        ranks = "" if rule_scale(q) else "\n(give scale and ranks for this question)"
-        listed.append(f"{slug(q.title)}: {q.title}\noptions:\n{options}{ranks}")
+        listed.append(f"{slug(q.title)}: {q.title}\noptions:\n{options}{_asks(q)}")
     return (
-        "Form text:\n\n" + form + "\n\nChoice questions to map, one entry per key:\n\n"
+        "Form text:\n\n" + form + "\n\nQuestions to map, one entry per key:\n\n"
         + "\n\n".join(listed)
     )  # fmt: skip
+
+
+def _asks(q: FormQuestion) -> str:
+    fixed = rule_scale(q)
+    if fixed is None:
+        return "\n(give scale and ranks for this question)"
+    return "\n(give better for this question)" if fixed[0] == "ordinal" else ""
 
 
 def _retry(problems: list[str]) -> str:
@@ -210,14 +222,16 @@ def _schema(choices: list[FormQuestion]) -> dict[str, Any]:
     }  # fmt: skip
     entries: dict[str, Any] = {}
     for q in choices:
-        props: dict[str, Any] = {
-            "answered_by": {"type": "string", "enum": ["panel", "human"]},
-            "description": {"type": "string"},
-            "citations": {"type": "array", "items": citation},
-        }
-        if rule_scale(q) is None:
+        props: dict[str, Any] = {"answered_by": {"type": "string", "enum": ["panel", "human"]}}
+        if q.kind == "choice":
+            props["description"] = {"type": "string"}
+            props["citations"] = {"type": "array", "items": citation}
+        fixed = rule_scale(q) if q.kind == "choice" else ("text", [])
+        if fixed is None:
             props["scale"] = {"type": "string", "enum": ["ordinal", "categorical"]}
             props["ranks"] = {"type": "array", "items": {"type": "integer"}}
+        elif fixed[0] == "ordinal":
+            props["better"] = {"type": "string", "enum": list(_BETTER)}
         entries[slug(q.title)] = {
             "type": "object", "additionalProperties": False,
             "required": list(props), "properties": props,
@@ -229,7 +243,8 @@ def _schema(choices: list[FormQuestion]) -> dict[str, Any]:
 
 
 def rule_scale(q: FormQuestion) -> tuple[str, list[ScaleValue]] | None:
-    """The scale and option values the option texts state: leading integers, or no/yes."""
+    """The scale and option values the option texts state: leading integers, or no/yes.
+    Leading integers are the numbers as written; ``_numbered`` orients them."""
     numbers = [_LEADING_INT.match(o) for o in q.options]
     if all(numbers):
         ints = [int(m.group(1)) for m in numbers if m]
@@ -280,9 +295,14 @@ def _mapping(
         return _Mapping("human", "", [], "", citations), []
     if item.get("answered_by") != "panel":
         return None, ["answered_by must be panel or human"]
+    if q.kind == "text":
+        return _Mapping("panel", "", [], "", citations), []
     issues: list[str] = []
     fixed = rule_scale(q)
-    scale, values = fixed if fixed else _ranked(q, item, issues)
+    if fixed is not None and fixed[0] == "ordinal":
+        scale, values = "ordinal", _numbered(fixed[1], item, issues)
+    else:
+        scale, values = fixed if fixed else _ranked(q, item, issues)
     description = str(item.get("description", "")).strip()
     if not description:
         issues.append("the description is empty")
@@ -291,6 +311,22 @@ def _mapping(
     if issues:
         return None, issues
     return _Mapping("panel", scale, values, description, citations), []
+
+
+def _numbered(
+    numbers: list[ScaleValue], item: dict[str, Any], issues: list[str]
+) -> list[ScaleValue]:
+    """Scale values for numbered options, oriented so a higher value is better. A form
+    numbering its best option 1 gets its numbers mirrored: ``1. Strong accept`` of 1..5
+    takes the value 5, and the exported option is still the form's own text."""
+    better = item.get("better")
+    if better not in _BETTER:
+        issues.append(f"better must be one of {list(_BETTER)}")
+        return numbers
+    if better == "higher_numbers":
+        return numbers
+    ints = [int(n) for n in numbers]
+    return [min(ints) + max(ints) - n for n in ints]
 
 
 def _ranked(
@@ -339,7 +375,9 @@ def _assemble(
     for q in template.questions:
         fid = slug(q.title)
         m = mappings.get(fid)
-        if q.kind == "text":
+        if q.kind == "text" and m is not None and m.answered_by == "human":
+            fields.append(_field(q, source="human"))
+        elif q.kind == "text":
             fields.append(_field(q, source="section", ref=fid))
         elif q.kind == "choice" and m is not None and m.answered_by == "panel":
             criteria.append(_criterion(q, m))

@@ -111,16 +111,15 @@ def block_for(blocks: list[Block], submission: str) -> Block:
 
 def fill(text: str, submission: str, fills: list[Fill]) -> str:
     """``text`` with the answers in ``fills`` written into ``submission``'s block."""
-    newline = "\r\n" if "\r\n" in text else "\n"
-    lines = text.splitlines()
+    lines, ends = _split(text)
     block = block_for(parse(text), submission)
     # Edit from the bottom up so earlier question indexes stay valid.
     targets = sorted(((block.question(f.question), f) for f in fills), key=lambda t: -t[0].start)
     for question, f in targets:
-        region = lines[question.end + 1 : question.stop]
-        lines[question.end + 1 : question.stop] = _answer(question, f, region)
-    trailing = newline if text.endswith(("\n", "\r\n")) else ""
-    return newline.join(lines) + trailing
+        at = slice(question.end + 1, question.stop)
+        region = _answer(question, f, lines[at])
+        lines[at], ends[at] = region, _ends(ends, at, len(region), ends[question.end])
+    return _join(lines, ends)
 
 
 def annotate(text: str, submission: str, comments: list[str], *, tag: str) -> str:
@@ -131,14 +130,38 @@ def annotate(text: str, submission: str, comments: list[str], *, tag: str) -> st
     """
     if any(not c.startswith("//") for c in comments):
         raise LinklingsError("annotations must be // comment lines")
-    newline = "\r\n" if "\r\n" in text else "\n"
-    lines = text.splitlines()
+    lines, ends = _split(text)
     block = block_for(parse(text), submission)
     mark = f"// {tag}"
-    head = [ln for ln in lines[block.start + 1 : block.stop] if not ln.startswith(mark)]
-    lines[block.start + 1 : block.stop] = [*comments, *head]
-    trailing = newline if text.endswith(("\n", "\r\n")) else ""
-    return newline.join(lines) + trailing
+    at = slice(block.start + 1, block.stop)
+    kept = [i for i in range(block.start + 1, block.stop) if not lines[i].startswith(mark)]
+    eol = ends[block.start] or "\n"
+    lines[at] = [*comments, *(lines[i] for i in kept)]
+    ends[at] = [eol] * len(comments) + [ends[i] for i in kept]
+    return _join(lines, ends)
+
+
+def _split(text: str) -> tuple[list[str], list[str]]:
+    """Each line of ``text`` and its own ending, so a fill keeps CRLF, LF or a mix as found."""
+    raw = text.splitlines(keepends=True)
+    lines = [ln.splitlines()[0] if ln.splitlines() else "" for ln in raw]
+    return lines, [r[len(b) :] for r, b in zip(raw, lines, strict=True)]
+
+
+def _ends(ends: list[str], at: slice, n: int, eol: str) -> list[str]:
+    """Endings for a region rewritten to ``n`` lines: each kept line keeps its own; added
+    lines take ``eol``, and a region that ran to an unterminated last line still ends bare."""
+    old = ends[at]
+    if n == len(old):
+        return old
+    out = [*old[:n], *[eol or "\n"] * max(0, n - len(old))]
+    if old and not old[-1] and at.stop >= len(ends) and out:
+        out[-1] = ""
+    return out
+
+
+def _join(lines: list[str], ends: list[str]) -> str:
+    return "".join(f"{line}{end}" for line, end in zip(lines, ends, strict=True))
 
 
 def resolve_option(options: tuple[str, ...] | list[str], wanted: str) -> str:
@@ -209,15 +232,24 @@ def _question(lines: list[str], start: int, end: int, stop: int) -> Question:
 
 
 def _answer(question: Question, f: Fill, region: list[str]) -> list[str]:
+    """The answer region with ``f`` written in. A choice or confirmation toggles only option
+    lines: the chosen one is uncommented, any other answered one is commented out, and
+    every other line, such as the ``//-----`` rule closing a block, stays as it was."""
     if f.kind == "text":
         return _text_region(region, str(f.value))
+    options = {_norm(o) for o in question.options if not _RULE.match(o)}
     if f.kind == "confirm":
-        return [_toggle(line, bool(f.value)) if line.strip() else line for line in region]
-    chosen = resolve_option(question.options, str(f.value))
+        chosen = options if f.value is True else set()
+    else:
+        chosen = {_norm(resolve_option(question.options, str(f.value)))}
     out = []
     for line in region:
-        body = line.strip().removeprefix("//").strip()
-        out.append(_toggle(line, _norm(body) == _norm(chosen)) if line.strip() else line)
+        body = _norm(line.strip().removeprefix("//"))
+        commented = line.strip().startswith("//")
+        if body not in options or commented == (body not in chosen):
+            out.append(line)
+        else:
+            out.append(_toggle(line, body in chosen))
     return out
 
 

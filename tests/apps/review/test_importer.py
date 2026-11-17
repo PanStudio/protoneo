@@ -55,6 +55,14 @@ Strengths  List what the paper does well. >>
 
 
 
+<< AI Use
+AI Use  Say whether you used AI tools to write this review. >>
+
+
+
+
+
+
 //GUIDANCE
 
 
@@ -62,11 +70,11 @@ Strengths  List what the paper does well. >>
 << Merit (required) >>
 
 
-//1. REJECT: flawed
+//1. ACCEPT: sound
 
 //2. MAYBE: fixable
 
-//3. ACCEPT: sound
+//3. REJECT: flawed
 
 
 
@@ -101,7 +109,7 @@ Strengths  List what the paper does well. >>
 """
 # Linklings prints the scale guidance of every choice question as one comment line.
 GUIDANCE = (
-    "Merit. Rate the paper. 1. REJECT: flawed. 2. MAYBE: fixable. 3. ACCEPT: sound. "
+    "Merit. Rate the paper. 1. ACCEPT: sound. 2. MAYBE: fixable. 3. REJECT: flawed. "
     "Expertise. Your familiarity. Artifact. Whether the paper reports measurements."
 )
 FORM_BLOCK = FORM_BLOCK.replace("GUIDANCE", GUIDANCE)
@@ -119,9 +127,13 @@ def _seq_of(req: LLMRequest, phrase: str) -> str:
 def _mapping(req: LLMRequest, merit_quote: str) -> dict[str, Any]:
     span = _seq_of(req, "Rate the paper")
     return {
+        "strengths": {"answered_by": "panel"},
+        "ai_use": {"answered_by": "human"},
         "merit": {"answered_by": "panel", "description": "Overall merit.",
+                  "better": "lower_numbers",
                   "citations": [{"span": span, "quote": merit_quote}]},
-        "expertise": {"answered_by": "human", "description": "", "citations": []},
+        "expertise": {"answered_by": "human", "description": "", "citations": [],
+                      "better": "higher_numbers"},
         "artifact": {"answered_by": "panel", "description": "Whether it reports measurements.",
                      "citations": [{"span": span, "quote": "Whether the paper reports"}]},
     }  # fmt: skip
@@ -181,7 +193,8 @@ async def test_form_import_is_a_cited_draft_that_launch_refuses(
     assert program.status == "draft"
 
     merit, artifact = program.criteria
-    assert merit.scale.labels == ["1. REJECT: flawed", "2. MAYBE: fixable", "3. ACCEPT: sound"]
+    # The form lists its best option first; the scale runs worst to best all the same.
+    assert merit.scale.labels == ["3. REJECT: flawed", "2. MAYBE: fixable", "1. ACCEPT: sound"]
     assert (merit.scale.min, merit.scale.max, merit.decision_rule) == (1, 3, "median")
     assert (artifact.scale.kind, artifact.decision_rule) == ("boolean", "majority")
     assert artifact.scale.labels == ["No (no measurements)", "Yes (reports measurements)"]
@@ -190,8 +203,13 @@ async def test_form_import_is_a_cited_draft_that_launch_refuses(
     assert Program.model_validate(legacy).criteria[1].scale.labels == artifact.scale.labels
     assert program.review_form is not None
     fields = {f.field_id: f for f in program.review_form.fields}
-    assert list(fields) == ["strengths", "merit", "expertise", "artifact", "email_me_a_copy"]
+    assert list(fields) == [
+        "strengths", "ai_use", "merit", "expertise", "artifact", "email_me_a_copy"
+    ]  # fmt: skip
     assert (fields["strengths"].source, fields["strengths"].ref) == ("section", "strengths")
+    assert (fields["ai_use"].source, fields["ai_use"].ref) == ("human", None)
+    assert fields["merit"].values == [3, 2, 1]
+    assert fields["merit"].options[fields["merit"].values.index(3)] == "1. ACCEPT: sound"
     assert fields["strengths"].instructions == "Strengths  List what the paper does well."
     assert (fields["expertise"].source, fields["email_me_a_copy"].kind) == ("human", "confirm")
     assert fields["artifact"].values == [False, True]

@@ -7,13 +7,14 @@ const preview = toPreview({
   fields: [
     { field_id: 'merit', question: 'Overall Merit', kind: 'choice', required: true, options: ['1', '2'], source: 'criterion', value: '2', origin: 'human' },
     { field_id: 'expertise', question: 'Reviewer Expertise', kind: 'choice', required: true, options: ['1', '2'], source: 'human', value: null, origin: null },
+    { field_id: 'strengths', question: 'Strengths', kind: 'text', required: true, options: [], source: 'section', value: 'Clear.', origin: 'report', draft: true },
   ],
   missing: ['expertise'],
 })
 
 describe('venue form export', () => {
-  it('blocks the download until a block is picked and every required answer exists', () => {
-    expect(blockers(preview, null)).toEqual(['Pick the submission this review fills.', 'Answer the required question: Reviewer Expertise.'])
+  it('blocks the download until a block is picked and every required answer is yours', () => {
+    expect(blockers(preview, null)).toEqual(['Pick the submission this review fills.', 'Answer the required question yourself: Reviewer Expertise.'])
     expect(blockers({ ...preview, missing: [] }, 'syn001')).toEqual([])
     expect(blockers(null, null)).toHaveLength(1)
   })
@@ -23,7 +24,12 @@ describe('venue form export', () => {
     expect(isOverride(preview.fields[1]!)).toBe(false)
   })
 
+  it('reads a panel draft as a draft, never as an answer', () => {
+    expect(preview.fields[2]!.draft).toBe(true)
+    expect(preview.fields[0]!.draft).toBe(false)
+  })
+
   it('reads the missing field ids from a 422', () => {
-    expect(missingFromErrors(['answers.expertise: required answer missing', 'submission: x'])).toEqual(['expertise'])
+    expect(missingFromErrors(['fields.expertise: not confirmed by the reviewer', 'submission: x'])).toEqual(['expertise'])
   })
 })

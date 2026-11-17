@@ -8,7 +8,7 @@ import { useJob, type JobReads } from './useJob'
 const job = (jobId: string, over: Partial<Job> = {}): Job =>
   ({ jobId, role: 'chair', runId: `run_${jobId}`, title: jobId, status: 'completed', runStatus: 'completed', reports: [], ...over }) as Job
 const gone = () => new ApiError({ type: 'about:blank', title: 'Not found', status: 404 })
-const sheet: Worksheet = { status: 'draft', packetKey: null, fields: [{ fieldId: 'f', required: true }] as Worksheet['fields'], missing: [], blocks: [], rulings: {}, checked: [], approval: null, cruxes: [] }
+const sheet: Worksheet = { status: 'draft', packetKey: null, fields: [{ fieldId: 'f', required: true }] as Worksheet['fields'], missing: [], blocks: [], rulings: {}, checked: [], approval: null, export: null, cruxes: [] }
 
 function open(jobs: Record<string, () => Promise<Job>>, worksheet: JobReads['worksheet'] = async () => sheet) {
   const id = ref(Object.keys(jobs)[0]!)

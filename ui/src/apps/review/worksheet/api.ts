@@ -15,6 +15,8 @@ export interface Suggestion {
   text: string
   requestedAt: string
   citations: FieldCitation[]
+  /** The field's text changed after it was sent back: adopting it would drop that change. */
+  stale: boolean
 }
 
 export interface WorksheetField {
@@ -34,6 +36,8 @@ export interface WorksheetField {
   suggestion: Suggestion | null
   revising: boolean
   reviseError: string | null
+  /** Hash of the panel draft shown, sent back when you accept it. */
+  draftSha: string | null
   /** The rubric criterion a rating asks for. */
   criterionId: string | null
   /** On a rating, each seat's stance as one of the form's options. */
@@ -69,6 +73,13 @@ export interface VerifyItem {
   fieldIds: string[]
 }
 
+/** The last venue file written, and whether the answers still read as it says. */
+export interface ExportState {
+  at: string
+  snapshot: string
+  current: boolean
+}
+
 export interface FormBlock {
   submission: string
   title: string | null
@@ -83,6 +94,7 @@ export interface Worksheet {
   rulings: Record<string, Ruling>
   checked: string[]
   approval: Approval | null
+  export: ExportState | null
   /** The cruxes the panel left open: `criterion:<id>` or `claim:<event id>`. */
   cruxes: string[]
 }
@@ -132,7 +144,13 @@ function toCitation(raw: unknown): FieldCitation {
 function toSuggestion(raw: unknown): Suggestion | null {
   if (!raw) return null
   const s = obj(raw)
-  return { text: String(s.text ?? ''), requestedAt: String(s.requested_at ?? ''), citations: list(s.citations).map(toCitation) }
+  return { text: String(s.text ?? ''), requestedAt: String(s.requested_at ?? ''), citations: list(s.citations).map(toCitation), stale: s.stale === true }
+}
+
+function toExport(raw: unknown): ExportState | null {
+  if (!raw) return null
+  const o = obj(raw)
+  return { at: String(o.at ?? ''), snapshot: String(o.snapshot ?? ''), current: o.current === true }
 }
 
 export function toWorksheet(body: unknown): Worksheet {
@@ -145,6 +163,7 @@ export function toWorksheet(body: unknown): Worksheet {
     rulings: toRulings(o.rulings),
     checked: list(o.checked).map(String),
     approval: toApproval(o.approval),
+    export: toExport(o.export),
     cruxes: list(o.cruxes).map(String),
     fields: list(o.fields).map((raw) => {
       const f = obj(raw)
@@ -165,6 +184,7 @@ export function toWorksheet(body: unknown): Worksheet {
         suggestion: toSuggestion(f.suggestion),
         revising: f.revising === true,
         reviseError: typeof f.revise_error === 'string' ? f.revise_error : null,
+        draftSha: strOrNull(f.draft_sha),
         criterionId: strOrNull(f.criterion_id),
         seats: Object.fromEntries(Object.entries(obj(f.seats)).flatMap(([k, v]) => (answer(v) === null ? [] : [[k, answer(v)!]]))),
       }

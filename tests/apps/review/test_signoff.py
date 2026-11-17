@@ -2,13 +2,29 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from typing import Any
 
 from apps.review.programs import FormField
 from apps.review.worksheet.document import document_stem, review_markdown
-from apps.review.worksheet.model import Approval, CitationView, FieldState, FieldView, Ruling
-from apps.review.worksheet.signoff import counts, digest, signed_as_it_stands, verify_items
+from apps.review.worksheet.model import (
+    Approval,
+    CitationView,
+    FieldState,
+    FieldView,
+    Ruling,
+    StoredWorksheet,
+)
+from apps.review.worksheet.signoff import (
+    counts,
+    digest,
+    export_current,
+    export_digest,
+    signed_as_it_stands,
+    verify_items,
+)
+from apps.review.worksheet.store import _sheet
 
 
 def _span(span_id: str, text: str, *path: str) -> Any:
@@ -139,3 +155,19 @@ def test_a_signed_review_says_an_open_optional_question_was_left_not_pending() -
     assert "yet" not in signed
     draft = review_markdown("T", fields, when="2026-11-14")
     assert "_Not yours yet:" in draft and "_Not answered yet._" in draft
+
+
+def test_an_export_holds_while_answers_and_ruling_notes_stand() -> None:
+    states = {"merit": FieldState(value="3", origin="you")}
+    rulings = {"criterion:merit": Ruling(side="higher", note="The workload holds.", at="t")}
+    sheet = StoredWorksheet(states=states, rulings=rulings, exported_at="t",
+                            exported_digest=export_digest(states, rulings))  # fmt: skip
+    assert export_current(sheet)
+    renoted = {"criterion:merit": rulings["criterion:merit"].model_copy(update={"note": "No."})}
+    assert not export_current(sheet.model_copy(update={"rulings": renoted}))
+    # A worksheet exported before exports kept a digest loads as exported as it stands.
+    stored = {"states": {k: v.model_dump() for k, v in states.items()}, "packet_key": "syn001"}
+    row = {"status": "exported", "exported_at": "t", "fields": json.dumps(stored)}
+    legacy = _sheet(row)
+    assert export_current(legacy) and legacy.rulings == {} and legacy.approval is None
+    assert not export_current(_sheet({**row, "status": "ready"}))

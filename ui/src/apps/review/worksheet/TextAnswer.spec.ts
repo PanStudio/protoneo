@@ -25,7 +25,7 @@ function mount(over: Partial<WorksheetField> = {}, api?: ApiClient) {
   const field = reactive({
     fieldId: 'weaknesses', question: 'Weaknesses', instructions: '', kind: 'text', required: true, options: [],
     value: DRAFT, origin: 'panel', confirmed: false, panelValue: DRAFT, panelSpread: null, panelLabel: null,
-    citations: [], suggestion: null, revising: false, reviseError: null, criterionId: null, seats: {}, ...over,
+    citations: [], suggestion: null, revising: false, reviseError: null, draftSha: null, criterionId: null, seats: {}, ...over,
   } as WorksheetField)
   const sets: unknown[] = []
   host = document.createElement('div')

@@ -19,6 +19,7 @@ const field = (over: Partial<WorksheetField>): WorksheetField => ({
   suggestion: null,
   revising: false,
   reviseError: null,
+  draftSha: null,
   criterionId: null,
   seats: {},
   ...over,
