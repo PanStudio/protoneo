@@ -267,7 +267,8 @@ def _synthesize(req: LLMRequest) -> dict[str, Any]:
     return out
 
 
-_QUESTION = re.compile(r"^(\w+): (.+)\noptions:\n((?:  - .*\n?)+)(\(give scale)?", re.M)
+_QUESTION = re.compile(r"^(\w+): (.+)\noptions:\n((?:  - .*\n?)+)(\(give \w+)?", re.M)
+_TEXT = re.compile(r"^(\w+): (.+)\n\(a text question", re.M)
 _HUMAN_WORDS = ("expertise", "confidence", "email", "copy")
 
 
@@ -286,10 +287,15 @@ def import_mapping(req: LLMRequest) -> dict[str, Any]:
             "answered_by": "human" if human else "panel", "description": title,
             "citations": cites,
         }  # fmt: skip
-        if unranked:
+        if unranked == "(give scale":
             count = len([o for o in options.splitlines() if o.strip()])
             item |= {"scale": "ordinal", "ranks": list(range(1, count + 1))}
+        elif unranked == "(give better":
+            item["better"] = "higher_numbers"
         out[key] = item
+    for key, title in _TEXT.findall(text):
+        human = any(w in title.lower() for w in _HUMAN_WORDS)
+        out[key] = {"answered_by": "human" if human else "panel"}
     return out
 
 
