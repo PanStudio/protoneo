@@ -22,10 +22,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from apps.review.audit import audit_report
 from apps.review.casting import cast_from_lineup, participant_id_for
 from apps.review.chair import GateId, chair_participant, with_gates
 from apps.review.intake.submissions import compute_compliance
-from apps.review.judge import judge_enabled, judge_report
+from apps.review.judge import judge_enabled
 from apps.review.pinned import SNAPSHOT_KEY, run_lineup, snapshot
 from apps.review.programs import Program
 from apps.review.programs.cache import program_cache
@@ -266,21 +267,36 @@ async def write_report(
 
 
 async def _judge(ctx: KernelContext, record: RunRecord, out: Path, program: Program) -> None:
-    """Audit the completed reviewer report with the lineup's judge and write ``judge.json``.
-    The judgment is recorded on the run; a judge that fails never fails the run."""
+    """Audit the completed reviewer report with the lineup's judge, repair the sections a
+    grounded major finding names once and recheck once (``apps.review.audit``), then write
+    ``judge.json`` and, after a repair, the new ``reviewer_report.md``. The audits are
+    recorded on the run; a judge that fails never fails the run."""
     report = await ctx.reports.latest(record.run.run_id, JUDGED)
-    if report is None or report.status != "completed":
+    lineup = run_lineup(ctx, record.spec)
+    if report is None or report.status != "completed" or lineup is None:
         return
     venue = program.venue.name if program.venue else program.name
+
+    def publish(row: EventRow) -> None:
+        ctx.events.publish([row])
+
     try:
         spans = [s for sid in record.spec.sources for s in await ctx.sources.spans(sid)]
-        judgment = await judge_report(ctx, record, report, spans, venue, program.review_form)
+        first, recheck = await audit_report(
+            ctx, record, report, spans, venue, program, lineup, publish
+        )
     except asyncio.CancelledError:
         raise
     except Exception:
         log.exception("judging the reviewer report of %s failed", record.run.run_id)
         return
-    (out / "judge.json").write_text(_dump(judgment.model_dump(mode="json")), encoding="utf-8")
+    audits = {"audit": first.model_dump(mode="json")}
+    if recheck is not None:
+        audits["recheck"] = recheck.model_dump(mode="json")
+        latest = await ctx.reports.latest(record.run.run_id, JUDGED)
+        if latest is not None:
+            (out / f"{JUDGED}.md").write_text(latest.body, encoding="utf-8")
+    (out / "judge.json").write_text(_dump(audits), encoding="utf-8")
 
 
 def _dump(data: Any) -> str:
