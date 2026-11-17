@@ -192,11 +192,12 @@ async def _cassette(args: argparse.Namespace) -> str:
 
 
 def ai_text_main(argv: Sequence[str]) -> int:
-    """``protoneo ai-text TARGET [--json]``: how likely it is that a model wrote a text.
+    """``protoneo ai-text TARGET [--json]``: model-typical style patterns and AI-use statements.
 
     TARGET is a file (PDF or any format ProtoNeo parses; ``.txt`` and ``.md`` are read as
     text), a stored source id (``src_...``), or ``-`` for stdin. Nothing is stored. The
-    estimate is a hint for a human reader, not evidence about the work.
+    signal is not a probability of AI authorship; it is a hint for a human reader, not
+    evidence about the work.
     """
     parser = argparse.ArgumentParser(prog="protoneo ai-text", description=ai_text_main.__doc__)
     parser.add_argument("target", help="A file, a source id, or - for stdin")
@@ -252,15 +253,21 @@ async def _ai_text(target: str) -> Any:
 
 def _ai_text_lines(report: Any) -> str:
     band = {
-        "ai_stated": "AI-assisted, as the writers state", "ai_typical": "AI-typical",
-        "mixed": "mixed signals", "human_typical": "human-typical",
+        "ai_stated": "AI assistance declared", "ai_typical": "strong style-pattern signal",
+        "mixed": "mixed style patterns", "human_typical": "few style patterns",
     }[report.band]  # fmt: skip
+    declared = report.disclosure
     lines = [
-        f"AI-text likelihood {report.likelihood}/100 ({band}, {report.confidence} confidence)",
+        f"Style-pattern signal {report.style_likelihood}/100 ({band}, "
+        f"{report.confidence} signal confidence; not an authorship probability)",
+        "Declared AI assistance: "
+        + ((", ".join(declared.scopes) or "unspecified purpose") if declared.disclosed
+           else "the writers state they did not use AI" if declared.denied
+           else "no AI-use statement found"),
         report.summary,
-    ]
-    if report.disclosure.vendors:
-        lines.append(f"Vendors the writers name: {', '.join(report.disclosure.vendors)}")
+    ]  # fmt: skip
+    if declared.vendors:
+        lines.append(f"Vendors the writers name: {', '.join(declared.vendors)}")
     lines.append("")
     for s in report.signals:
         bar = "#" * round(10 * s.strength)
@@ -269,7 +276,7 @@ def _ai_text_lines(report: Any) -> str:
     measured = [s for s in report.sections if s.likelihood is not None]
     if measured:
         lines.append("")
-        lines.append("Sections, most AI-typical first:")
+        lines.append("Sections, strongest style-pattern signal first:")
         for s in sorted(measured, key=lambda s: -(s.likelihood or 0))[:6]:
             lines.append(f"  {s.likelihood:>3}  {s.title}")
     lines += ["", *(f"Note: {x}" for x in report.limits)]

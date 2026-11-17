@@ -244,14 +244,14 @@ def sources_router(ctx: KernelContext) -> APIRouter:
 
     @router.get("/sources/{id}/ai-text")
     async def ai_text(source_id: SourceId) -> AiTextReport:
-        """How likely it is that a model wrote or edited the prose, with what the writers
-        state about AI use. Computed when the source is parsed; a hint for the reader that
-        no assessment reads."""
+        """The style-pattern signal of the prose and, apart from it, what the writers
+        declare about AI use. The signal is not a calibrated probability of AI authorship.
+        Computed when the source is parsed; a hint for the reader that no assessment reads."""
         return await ctx.sources.ai_text(source_id)
 
     @router.post("/ai-text")
     async def ai_text_of(body: AiTextRequest) -> AiTextReport:
-        """The same estimate for pasted text, which is not stored."""
+        """The same hint for pasted text, which is not stored."""
         return await asyncio.to_thread(analyze_text, body.text)
 
     @router.get(

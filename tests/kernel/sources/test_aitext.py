@@ -1,5 +1,5 @@
-"""The AI-text estimate: a statement decides it, otherwise recurring style patterns, and
-it is computed once, when the source is parsed."""
+"""The AI-text hint: a style-pattern signal from recurring patterns, AI-use statements
+reported apart from it, computed once when the source is parsed."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from protoneo.core.aitext import AiTextReport
 from protoneo.core.spec import Locator, Span
 from protoneo.sources.aitext import STYLE_CEILING, analyze, analyze_text
 from protoneo.sources.aitext.service import AiTextService
@@ -44,12 +45,15 @@ def _paper(*extra: tuple[str, list[str]]) -> list[Span]:
     return spans
 
 
-def test_a_statement_that_ai_assisted_the_text_decides_it_and_names_the_vendor() -> None:
+def test_a_copyediting_statement_is_declared_apart_and_leaves_the_signal_to_style() -> None:
     ack = "Claude assisted with drafting and editing; the authors reviewed all text."
     spans = _paper((ack, ["Acknowledgments"]))
     report = analyze(spans, "src_x")
-    assert (report.band, report.basis, report.confidence) == ("ai_stated", "statement", "high")
-    assert report.likelihood >= 90 and report.disclosure.vendors == ["Anthropic"]
+    plain = analyze(_paper(), "src_x")
+    assert report.basis == "style" and report.band == plain.band != "ai_stated"
+    assert report.likelihood == report.style_likelihood == plain.likelihood
+    assert report.confidence == plain.confidence
+    assert report.disclosure.disclosed and report.disclosure.vendors == ["Anthropic"]
     [statement] = report.disclosure.statements
     assert statement.span_id == spans[-1].span_id and statement.quote in spans[-1].text
     assert statement.scopes == ["text"]
@@ -110,6 +114,32 @@ async def test_the_estimate_is_computed_at_parse_and_read_from_its_cache(
         monkeypatch.setattr(store.spans, "list", no_spans)
         report = await AiTextService(store).get(row.source_id)
         assert report.source_id == row.source_id and report.band == "human_typical"
+    finally:
+        await sources.close()
+        await store.close()
+
+
+async def test_a_report_from_an_earlier_version_still_loads_but_is_recomputed(
+    tmp_path: Path,
+) -> None:
+    store = await Store.open(tmp_path / "source.db")
+    sources = SourceService(store, parse_fn=parse)
+    try:
+        row = await sources.ingest_text("# Method\n\n" + FILLER * 4, title="Synthetic")
+        current = await AiTextService(store).get(row.source_id)
+        old = current.model_copy(
+            update={"version": "patterns-3", "likelihood": 90, "confidence": "high",
+                    "band": "ai_stated", "basis": "statement"}
+        )  # fmt: skip
+        data = old.model_dump_json().encode()
+        assert AiTextReport.model_validate_json(data).band == "ai_stated"
+        async with store.tx() as tx:
+            artifact = await store.artifacts.put(tx, data, "application/json")
+            await store.sources.set_derived_cache(
+                tx, row.source_id, "ai_text_cache", "0" * 64, artifact
+            )
+        again = await AiTextService(store).get(row.source_id)
+        assert again == current and again.basis == "style"
     finally:
         await sources.close()
         await store.close()
