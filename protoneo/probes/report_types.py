@@ -39,7 +39,7 @@ BindingSource = Literal["decision", "distribution", "metric", "event_list"]
 SectionStatus = Literal["done", "failed", "edited"]
 ReportStatus = Literal["building", "completed", "partial", "edited", "failed"]
 
-_SELECTOR_NAMES = frozenset({"decisions", "cruxes", "stance_history", "claims"})
+_SELECTOR_NAMES = frozenset({"decisions", "cruxes", "stance_history", "claims", "notes"})
 _PATH = r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$"
 
 
@@ -49,15 +49,20 @@ class Selector(NamedTuple):
 
 
 def parse_selector(text: str) -> Selector:
-    """Parse ``decisions``, ``cruxes``, ``stance_history``, ``claims`` or ``claims:tag=x``."""
+    """Parse ``decisions``, ``cruxes``, ``stance_history``, ``claims``, ``claims:tag=x`` or
+    ``notes:tag=x``."""
     name, _, arg = text.strip().partition(":")
     if name not in _SELECTOR_NAMES:
         raise ValueError(f"unknown selector {text!r}; use one of {sorted(_SELECTOR_NAMES)}")
     if not arg:
+        if name == "notes":
+            raise ValueError("selector 'notes' needs a tag, as notes:tag=<tag>")
         return Selector(name)
     key, _, tag = arg.partition("=")
-    if name != "claims" or key != "tag" or not tag:
-        raise ValueError(f"selector {text!r} takes no argument except claims:tag=<tag>")
+    if name not in ("claims", "notes") or key != "tag" or not tag:
+        raise ValueError(
+            f"selector {text!r} takes no argument except claims:tag=<tag> or notes:tag=<tag>"
+        )
     return Selector(name, tag)
 
 

@@ -1,0 +1,94 @@
+{
+  "turn": "assess",
+  "speaker": "p_skeptic",
+  "visibility": "blind",
+  "output": {
+    "summary": "The work proposes a batching layer for a storage service and reports a speedup.",
+    "strengths": [
+      {
+        "text": "The design is explained step by step.",
+        "evidence": [
+          {
+            "span": "s:4",
+            "quote": "we describe the design in three steps"
+          }
+        ]
+      }
+    ],
+    "concerns": [
+      {
+        "text": "The headline speedup is reported without variance.",
+        "kind": "unsupported",
+        "claim": "the headline result",
+        "severity": "major",
+        "fixability": "easy",
+        "remedy": "State the run count and spread.",
+        "section": "Evaluation",
+        "evidence": [
+          {
+            "span": "s:9",
+            "quote": "a 2.1x gain"
+          }
+        ]
+      },
+      {
+        "text": "The scale claim is not measured.",
+        "kind": "unsupported",
+        "claim": "the headline result",
+        "severity": "critical",
+        "fixability": "hard",
+        "remedy": "State the run count and spread.",
+        "section": "Introduction",
+        "evidence": [
+          {
+            "span": "⟦s:2⟧",
+            "quote": "scales to any size"
+          }
+        ]
+      }
+    ],
+    "questions": [
+      {
+        "text": "How many runs does Table 2 average?"
+      }
+    ],
+    "scores": [
+      {
+        "criterion_id": "overall_merit",
+        "decisive_concern": null,
+        "strongest_strength": "s1",
+        "value": 2,
+        "confidence": 0.7,
+        "reason": "Evaluation gaps undermine the headline claim."
+      },
+      {
+        "criterion_id": "soundness",
+        "decisive_concern": "c1",
+        "strongest_strength": "s1",
+        "value": 2,
+        "confidence": 0.8,
+        "reason": "No variance."
+      },
+      {
+        "criterion_id": "novelty",
+        "decisive_concern": "c9",
+        "strongest_strength": "s1",
+        "value": 3,
+        "confidence": 0.5,
+        "reason": "Incremental."
+      },
+      {
+        "criterion_id": "presentation",
+        "decisive_concern": "c1",
+        "strongest_strength": "s7",
+        "value": 4,
+        "confidence": 0.6,
+        "reason": "Clear."
+      }
+    ]
+  },
+  "violations": [
+    "scores[2].decisive_concern 'c9' is not one of your events",
+    "scores[3].strongest_strength 's7' is not one of your events"
+  ]
+}
