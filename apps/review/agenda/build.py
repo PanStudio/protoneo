@@ -1,9 +1,12 @@
 """What the panel prepares for the chair at the gate: a pure function of the record.
 
 An agenda item is something the chair may want argued: a criterion the panel split on, a
-seat's case for rejection, a critical weakness, or a claim its quotes do not hold.
-Items carry the events behind them and the seats they would go to. Nothing here calls a
-model, so the agenda is instant and identical on every read.
+concern a score rests on, a strength a score rests on, or a claim its quotes do not hold.
+The decisive objection and the strongest favorable claim are tested alike, so the debate
+does not argue only one side. The same concern from several seats is one item that keeps
+every seat and event behind it: repetition is not independent evidence. Runs recorded
+before policy version 2 also carry each seat's case for rejection, which still shows.
+Nothing here calls a model, so the agenda is instant and identical on every read.
 """
 
 from __future__ import annotations
@@ -19,8 +22,10 @@ from protoneo.sdk import Criterion, LedgerEvent, LedgerState
 
 __all__ = ["AgendaItem", "AgendaKind", "build_agenda"]
 
-AgendaKind = Literal["contested", "reject_case", "weakness", "unverified"]
-_ORDER: dict[str, int] = {"contested": 0, "reject_case": 1, "weakness": 2, "unverified": 3}
+AgendaKind = Literal["contested", "weakness", "strength", "reject_case", "unverified"]
+_ORDER: dict[str, int] = {
+    "contested": 0, "weakness": 1, "strength": 2, "reject_case": 3, "unverified": 4,
+}  # fmt: skip
 MAX_ITEMS = 14
 
 
@@ -59,39 +64,45 @@ def _contested(
         items.append(AgendaItem(
             item_id=f"contested:{crux.criterion_id}", kind="contested",
             title=f"{criterion.title}: the panel gave {spread}",
-            detail="The seats disagree. Ask the ones furthest apart what would change their score.",
+            detail="The seats disagree. Ask the ones furthest apart which evidence their score "
+            "rests on and whether the other side's strongest point holds.",
             criterion_id=crux.criterion_id, speakers=sorted(crux.values),
             ask=sorted(crux.extremes), selected=crux.spread >= threshold,
         ))  # fmt: skip
     return items
 
 
-def _claims(
-    ledger: LedgerState, panel: Sequence[str], tag: str, kind: AgendaKind,
-    spans: Mapping[str, str],
-) -> list[AgendaItem]:  # fmt: skip
-    out = []
-    for ev in ledger.events:
-        if ev.kind != "claim" or tag not in ev.tags or not ledger.is_valid(ev.event_id):
-            continue
-        if tag == REJECT_CASE:
-            title = f"Case for rejection: {_clip(ev.text, 90)}"
-            ask = [p for p in panel if p != ev.speaker]
-        else:
-            title = f"Critical weakness: {_clip(ev.text, 90)}"
-            ask = [ev.speaker]
-        cite = ev.citations[0] if ev.citations else None
-        qualifier = _qualifier(ev, spans)
-        detail = ev.text
-        if qualifier:
-            detail += f'\n\nIts quote stops before the authors\' qualifier: "{qualifier}"'
-        out.append(AgendaItem(
-            item_id=f"{kind}:{ev.event_id}", kind=kind, title=title, detail=detail,
-            event_ids=[ev.event_id], speakers=[ev.speaker], ask=ask,
-            span_id=cite.span_id if cite else None, quote=cite.quote if cite else "",
-            qualifier=qualifier,
-        ))  # fmt: skip
-    return out
+def _item(
+    kind: AgendaKind, title: str, events: Sequence[LedgerEvent], ask: list[str],
+    spans: Mapping[str, str], detail: str = "",
+) -> AgendaItem:  # fmt: skip
+    """One item for ``events``: the first is the one shown, the rest are the same point
+    from other seats, kept for provenance."""
+    lead = events[0]
+    cite = lead.citations[0] if lead.citations else None
+    qualifier = next((q for ev in events if (q := _qualifier(ev, spans))), "")
+    text = lead.text + (f"\n\n{detail}" if detail else "")
+    if qualifier:
+        text += f'\n\nIts quote stops before the authors\' qualifier: "{qualifier}"'
+    speakers = list(dict.fromkeys(ev.speaker for ev in events))
+    return AgendaItem(
+        item_id=f"{kind}:{lead.event_id}", kind=kind, title=f"{title}: {_clip(lead.text, 90)}",
+        detail=text, event_ids=[ev.event_id for ev in events], speakers=speakers,
+        ask=ask or speakers, span_id=cite.span_id if cite else None,
+        quote=cite.quote if cite else "", qualifier=qualifier,
+    )  # fmt: skip
+
+
+def _reject_cases(
+    ledger: LedgerState, panel: Sequence[str], spans: Mapping[str, str]
+) -> list[AgendaItem]:
+    """Cases for rejection that policy version 1 recorded; new runs carry none."""
+    return [
+        _item("reject_case", "Case for rejection", [ev], [p for p in panel if p != ev.speaker],
+              spans)
+        for ev in ledger.events
+        if ev.kind == "claim" and REJECT_CASE in ev.tags and ledger.is_valid(ev.event_id)
+    ]  # fmt: skip
 
 
 _QUALIFIERS = frozenset({
@@ -184,17 +195,112 @@ def _failed_quotes(ev: LedgerEvent) -> str:
     return f"{failed} of this claim's {total} quotes do not match the paper"
 
 
-def _critical(
-    ledger: LedgerState, panel: Sequence[str], spans: Mapping[str, str]
-) -> list[AgendaItem]:
-    found = _claims(ledger, panel, "weakness", "weakness", spans)
-    by_event = {i.event_ids[0]: i for i in found}
-    keep = []
-    for event_id, item in by_event.items():
-        ev = ledger.event(event_id)
-        if REJECT_CASE not in ev.tags and ev.ext.get("review", {}).get("severity") == "critical":
-            keep.append(item)
-    return keep
+_WORDS = re.compile(r"[a-z0-9]+(?:[.x%][0-9]+)?")
+_STOP = frozenset(
+    "the a an of to in and or for on with is are be by as that this it its at from not "
+    "than which their paper authors work section table figure".split()
+)
+_SAME = 0.25
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in _WORDS.findall(text.lower()) if w not in _STOP and len(w) > 2}
+
+
+def _same_point(a: LedgerEvent, b: LedgerEvent) -> bool:
+    """Two claims make the same point when they cite a shared span and share enough of
+    their words. Seats on one model phrase one finding in different words."""
+    spans_a = {c.span_id for c in a.citations if c.span_id}
+    if not spans_a & {c.span_id for c in b.citations if c.span_id}:
+        return False
+    wa, wb = _words(a.text), _words(b.text)
+    return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= _SAME
+
+
+def _groups(events: Sequence[LedgerEvent]) -> list[list[LedgerEvent]]:
+    """``events`` grouped by point, each group in ``events`` order."""
+    groups: list[list[LedgerEvent]] = []
+    for ev in events:
+        home = next((g for g in groups if any(_same_point(ev, x) for x in g)), None)
+        if home is None:
+            groups.append([ev])
+        else:
+            home.append(ev)
+    return groups
+
+
+def _named(ledger: LedgerState, criteria: Sequence[Criterion]) -> dict[str, int]:
+    """How many current stances rest on each event: the concerns and strengths that set
+    a score now, not the ones a seat moved away from."""
+    counts: dict[str, int] = {}
+    seats = {ev.speaker for ev in ledger.events if ev.kind == "stance"}
+    for seat in seats:
+        for criterion in criteria:
+            stance = ledger.current_stance(seat, criterion.criterion_id)
+            for target in stance.targets if stance is not None else []:
+                counts[target] = counts.get(target, 0) + 1
+    return counts
+
+
+_RANK = {"critical": 0, "major": 1, "minor": 2}
+
+
+def _severity(ev: LedgerEvent) -> str:
+    return str(ev.ext.get("review", {}).get("severity") or "minor")
+
+
+def _decisive(
+    ledger: LedgerState, criteria: Sequence[Criterion], panel: Sequence[str],
+    spans: Mapping[str, str],
+) -> tuple[list[AgendaItem], list[AgendaItem]]:  # fmt: skip
+    """The concerns and strengths the scores rest on, most decisive first, one item per
+    point. A concern qualifies when it is critical or a current score rests on it; a
+    strength when a current score rests on it. Each goes to the seats that did not raise
+    it, so the other remits check it against the source."""
+    named = _named(ledger, criteria)
+
+    def valid(tag: str) -> list[LedgerEvent]:
+        return [
+            ev for ev in ledger.events
+            if ev.kind == "claim" and tag in ev.tags and REJECT_CASE not in ev.tags
+            and ledger.is_valid(ev.event_id)
+        ]  # fmt: skip
+
+    def rank(group: list[LedgerEvent]) -> tuple[int, int, int]:
+        worst = min(_RANK.get(_severity(ev), 2) for ev in group)
+        refs = sum(named.get(ev.event_id, 0) for ev in group)
+        return (worst, -refs, ledger.event(group[0].event_id).seq)
+
+    concerns = [ev for ev in valid("weakness")
+                if _severity(ev) == "critical" or ev.event_id in named]  # fmt: skip
+    strengths = [ev for ev in valid("strength") if ev.event_id in named]
+    out: list[list[AgendaItem]] = []
+    for kind, title, events in (("weakness", "Decisive concern", concerns),
+                                ("strength", "Decisive strength", strengths)):  # fmt: skip
+        groups = sorted(_groups(events), key=rank)
+        out.append([
+            _item(kind, title, g, [p for p in panel if p not in {ev.speaker for ev in g}],
+                  spans, _raised_by(g))
+            for g in groups
+        ])  # fmt: skip
+    return out[0], out[1]
+
+
+def _raised_by(group: list[LedgerEvent]) -> str:
+    seats = len({ev.speaker for ev in group})
+    if seats < 2:
+        return ""
+    return f"{seats} seats raised this point. It counts once; each phrasing is kept."
+
+
+def _checked(items: Sequence[AgendaItem], ledger: LedgerState) -> AgendaItem | None:
+    """The first item whose quotes hold and do not stop before a qualifier, else the first."""
+    good = [
+        i for i in items
+        if all(ledger.event(e).verification == "verified" for e in i.event_ids[:1])
+        and not i.qualifier
+    ]  # fmt: skip
+    return (good or list(items) or [None])[0]
 
 
 def _clip(text: str, n: int) -> str:
@@ -206,21 +312,26 @@ def build_agenda(
     ledger: LedgerState, criteria: Sequence[Criterion], panel: Sequence[str],
     *, crux_threshold: float = 0.25, spans: Mapping[str, str] | None = None,
 ) -> list[AgendaItem]:  # fmt: skip
-    """The chair's agenda, most decision-relevant first. The case for rejection from the
-    seat that scored lowest is picked by default, since the panel most needs to answer it.
-    ``spans`` maps span IDs to their text, so a quote cut before its qualifier shows."""
+    """The chair's agenda, most decision-relevant first. The most decisive concern and the
+    most decisive strength are picked by default, so the debate tests the case on both
+    sides. ``spans`` maps span IDs to their text, so a quote cut before its qualifier shows.
+    A run recorded before policy version 2 picks its lowest seat's case for rejection."""
     spans = spans or {}
-    rejections = _claims(ledger, panel, REJECT_CASE, "reject_case", spans)
+    concerns, strengths = _decisive(ledger, criteria, panel, spans)
+    rejections = _reject_cases(ledger, panel, spans)
     items = [
-        *_contested(ledger, criteria, crux_threshold), *rejections,
-        *_critical(ledger, panel, spans), *_unverified(ledger),
+        *_contested(ledger, criteria, crux_threshold), *concerns, *strengths, *rejections,
+        *_unverified(ledger),
     ]  # fmt: skip
     items.sort(key=lambda i: _ORDER[i.kind])
     kept = items[:MAX_ITEMS]
-    lowest = _lowest_case(ledger, criteria, rejections)
-    if lowest is not None and not any(i.item_id == lowest for i in kept):
-        return kept
-    return [i.model_copy(update={"selected": i.selected or i.item_id == lowest}) for i in kept]
+    picks = {
+        i.item_id for i in (_checked(concerns, ledger), _checked(strengths, ledger)) if i
+    }
+    if rejections and not concerns:
+        lowest = _lowest_case(ledger, criteria, rejections)
+        picks |= {lowest} if lowest else set()
+    return [i.model_copy(update={"selected": i.selected or i.item_id in picks}) for i in kept]
 
 
 def _lowest_case(
