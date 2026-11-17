@@ -216,7 +216,7 @@ def test_each_seat_is_told_its_points_come_from_its_own_remit() -> None:
     }
     assert len(seats) > 1 and len(set(tasks.values())) == len(seats)
     for role, task in tasks.items():
-        head = task.split("\n- strongest_reason_to_reject", 1)[0]
+        head = task.split("\n- summary:", 1)[0]
         assert f"You are the panel's {role}." in head and "remit under YOUR ROLE" in head
     assert len({t.replace(f"panel's {r}.", "") for r, t in tasks.items()}) == 1
 

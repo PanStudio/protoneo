@@ -32,6 +32,15 @@
         "resolution": ""
       }
     ],
+    "dispositions": [
+      {
+        "events": [
+          "e1"
+        ],
+        "disposition": "resolved",
+        "note": "The challenge e5 shows Table 2 reports three runs."
+      }
+    ],
     "revision_plan": [
       {
         "priority": 1,
@@ -106,6 +115,15 @@
               ],
               "status": "unresolved",
               "resolution": ""
+            }
+          ],
+          "dispositions": [
+            {
+              "events": [
+                "e1"
+              ],
+              "disposition": "resolved",
+              "note": "The challenge e5 shows Table 2 reports three runs."
             }
           ],
           "revision_plan": [

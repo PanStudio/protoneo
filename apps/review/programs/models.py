@@ -132,8 +132,15 @@ class VenueProfile(_Model):
     topics: list[str] = []
     assessment_aspects: list[str] = []
     submission_rules: list[str] = []
-    accept_rate: float | None = Field(default=None, gt=0, lt=1)
-    """The share of submissions the venue accepts, stated to every seat for calibration."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_retired_keys(cls, data: Any) -> Any:
+        """Profiles stored before D-44 carry an ``accept_rate`` that seats were told as a
+        target. A base rate is not evidence about one submission, so nothing reads it."""
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if k != "accept_rate"}
+        return data
 
 
 class ImportOrigin(_Model):

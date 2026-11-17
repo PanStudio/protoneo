@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from pydantic import BaseModel, ValidationError
 
 from apps.review.pinned import run_lineup
-from apps.review.policy.contracts import capped
+from apps.review.policy.contracts import merit_criterion
 from apps.review.reports.author_report import WRITER_ROLE
 from apps.review.reports.reviewer_report import strengths_only
 from protoneo.sdk import (
@@ -257,7 +257,7 @@ def review_text(report: Report, criteria: Iterable[Criterion] = ()) -> str:
 
 def _merit(record: RunRecord) -> Criterion | None:
     """The criterion named for overall merit, when its scale has levels to choose from."""
-    return next((c for c in record.spec.criteria if capped(c) and c.scale.levels()), None)
+    return merit_criterion(record.spec.criteria)
 
 
 def _schema(merit: Criterion | None) -> dict[str, Any]:

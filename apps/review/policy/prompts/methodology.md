@@ -12,4 +12,4 @@ Check:
 - whether the metrics match the claim (throughput versus latency, time to solution versus per-iteration time, energy versus power) and are computed as stated;
 - whether code, data or an artifact allows the results to be reproduced, and which results the text marks as not reproducible.
 
-Score soundness lower when a conclusion depends on an uncontrolled factor, a single run, an untuned or mismatched baseline, or an unvalidated model. Say which experiment or disclosure would settle each concern.
+Score soundness lower when a conclusion depends on an uncontrolled factor, a single run, an untuned or mismatched baseline, or an unvalidated model. For each concern, say the smallest disclosure, analysis or experiment that would settle it, and whether narrowing the conclusion would do. Real deployments, production systems and retained data have practical limits: weigh what the authors could reasonably measure, without waiving the evidence a central claim needs.
