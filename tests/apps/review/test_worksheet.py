@@ -167,6 +167,7 @@ async def test_form_is_the_reviewers_until_export(
                 after = {f["field_id"]: f for f in (await client.get(url)).json()["fields"]}
                 revised = after["strengths"]
                 assert revised["suggestion"]["text"] == "Revised strengths, as asked."
+                assert revised["suggestion"]["stale"] is False
                 assert revised["value"] == strengths["value"] and not revised["confirmed"]
                 # The send-back built its own template; the reviewer report did not change.
                 job = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()
@@ -174,11 +175,23 @@ async def test_form_is_the_reviewers_until_export(
                     job["run_id"], "reviewer_report"
                 )).revision  # type: ignore[union-attr]  # fmt: skip
 
-                # Taking the suggestion is an edit: the human owns it from there.
-                taken = (await client.put(
-                    f"{url}/fields/strengths", json={"value": revised["suggestion"]["text"]}
-                )).json()  # fmt: skip
-                strengths = next(f for f in taken["fields"] if f["field_id"] == "strengths")
+                # Confirming a draft other than the one shown is refused.
+                field = f"{url}/fields/strengths"
+                other = await client.put(field, json={"confirmed": True, "draft_sha": "0" * 64})
+                assert other.status_code == 409
+
+                # An edit made while the writer worked makes its suggestion stale.
+                mine = (await client.put(field, json={"value": "My own strengths."})).json()
+                stale = next(f for f in mine["fields"] if f["field_id"] == "strengths")
+                assert stale["suggestion"]["stale"] is True
+                taken = await client.put(field, json={"value": stale["suggestion"]["text"]})
+                assert taken.status_code == 409
+                await client.post(f"{field}/revise", json={"note": "Name the design."})
+                await section_reviser(ctx).idle()
+
+                # Taking a fresh suggestion is an edit: the human owns it from there.
+                taken = (await client.put(field, json={"value": "Revised strengths, as asked."}))
+                strengths = next(f for f in taken.json()["fields"] if f["field_id"] == "strengths")
                 assert strengths["origin"] == "you" and strengths["confirmed"]
                 assert strengths["suggestion"] is None
 
@@ -206,9 +219,34 @@ async def test_form_is_the_reviewers_until_export(
                 assert MERIT[2] in ours and "Revised strengths, as asked." in ours
                 # No provenance, and the unconfirmed optional draft stays out of the file.
                 assert "ProtoNeo" not in done.text and "The panel was split" not in done.text
-                assert (await client.get(url)).json()["status"] == "exported"
+                exported = (await client.get(url)).json()
+                assert exported["status"] == "exported" and exported["export"]["current"]
+                # The file and the document of the same answers carry the same snapshot id.
+                snapshot = exported["export"]["snapshot"]
+                assert ours.count("// Review snapshot") == 1 and snapshot in ours
+                assert f"Review snapshot {snapshot}" in (await client.get(f"{url}/document")).text
                 job = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()
                 assert job["review_done"] is True
+
+                # A change after the export shows the file as stale until it is exported again.
+                await client.put(f"{url}/fields/expertise", json={"value": "1. Some familiarity"})
+                changed = (await client.get(url)).json()
+                assert changed["status"] == "ready" and changed["export"]["current"] is False
+                job = (await client.get(f"{PREFIX}/jobs/{job_id}")).json()
+                assert job["review_done"] is False
+
+                # The one-off fill takes the worksheet's answers, never the panel's drafts.
+                forms = f"{PREFIX}/jobs/{job_id}/form"
+                body = {"form_text": form_text, "submission": "syn002"}
+                preview = (await client.post(f"{forms}/preview", json=body)).json()
+                shown = {f["field_id"]: f for f in preview["fields"]}
+                assert shown["strengths"]["origin"] == "human" and not shown["strengths"]["draft"]
+                assert shown["committee"]["draft"] and preview["missing"] == []
+                filled = (await client.post(forms, json=body)).json()
+                theirs = next(b for b in filled["text"].split("<<NEW REVIEW>>") if "(syn002)" in b)
+                assert "1. Some familiarity" in theirs and "Revised strengths" in theirs
+                assert shown["committee"]["value"] not in filled["text"]
+                assert (await client.get(url)).json()["export"]["current"] is True
     finally:
         await ctx.close()
 

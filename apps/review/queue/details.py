@@ -22,7 +22,7 @@ from apps.review.worksheet.model import (
     missing_fields,
 )
 from apps.review.worksheet.model import status_of as sheet_status
-from apps.review.worksheet.signoff import signed_as_it_stands
+from apps.review.worksheet.signoff import export_current, signed_as_it_stands
 from apps.review.worksheet.store import WorksheetStore
 from protoneo.sdk import (
     Criterion,
@@ -153,7 +153,7 @@ def _standing(
     # The packet's key is filled in, so no key means no venue form: the signature is the export.
     through = approval is not None and approval.current and sheet.packet_key is None
     return SheetStanding(
-        status=sheet_status(missing, sheet.exported_at, signed_through=through),
+        status=sheet_status(missing, export_current(sheet), signed_through=through),
         missing=missing, fields=fields,
         packet_key=sheet.packet_key, rulings=sheet.rulings, approval=approval, cruxes=cruxes,
     )  # fmt: skip

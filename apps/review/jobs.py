@@ -183,6 +183,14 @@ class JobStore:
             raise NotFound(f"no review job {job_id!r}")
         return _job(row)
 
+    async def for_run(self, run_id: str) -> ReviewJob:
+        row = await self._tables.fetchone(
+            "SELECT * FROM app_review_jobs WHERE run_id = ?", (run_id,)
+        )
+        if row is None:
+            raise NotFound(f"no review job for run {run_id!r}")
+        return _job(row)
+
     async def get_many(self, job_ids: Sequence[str]) -> dict[str, ReviewJob]:
         """The jobs found among ``job_ids``, keyed by ID."""
         unique = list(dict.fromkeys(job_ids))

@@ -34,12 +34,14 @@ def _answer(f: FieldView, signed: bool) -> str:
 
 def review_markdown(
     title: str, fields: Sequence[FieldView], *, when: str,
-    signed: str | None = None, current: bool = False,
+    signed: str | None = None, current: bool = False, snapshot: str | None = None,
 ) -> str:  # fmt: skip
     """Markdown of the reviewer's answers to ``fields``, in form order.
 
     ``signed`` is when the reviewer signed, if they have; ``current`` says the answers
-    are still the ones the signature covers. A file passed on says which it is."""
+    are still the ones the signature covers. A file passed on says which it is.
+    ``snapshot`` is the short id of these answers, which the venue file exported from
+    the same answers prints too."""
     open_ = [_question(f.question) for f in fields if f.required and not f.confirmed]
     if signed and current:
         said = f"_Signed {signed}: the answers your signature covers._"
@@ -49,6 +51,8 @@ def review_markdown(
     else:
         said = f"_Your answers as of {when}._"
     out = [f"# Your review: {title}", "", said, ""]
+    if snapshot:
+        out += [f"_Review snapshot {snapshot}._", ""]
     if open_:
         n = len(open_)
         out += [f"> {n} required {'answer needs' if n == 1 else 'answers need'} you: "

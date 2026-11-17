@@ -7,6 +7,7 @@ the text they saw (rule 9).
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
@@ -14,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from apps.review.linklings import resolve_option
 from apps.review.programs import FormField
-from protoneo.sdk import ValidationFailed
+from protoneo.sdk import Conflict, ValidationFailed
 
 Answer = str | bool
 Origin = Literal["panel", "you"]
@@ -38,6 +39,10 @@ class Suggestion(BaseModel):
     text: str
     requested_at: str
     citations: list[CitationView] = []
+    base_sha: str | None = None
+    """``text_sha`` of the text the writer was sent; None on suggestions stored before it."""
+    stale: bool = False
+    """Set on read: the field's text is no longer the one the writer rewrote."""
 
 
 class FieldState(BaseModel):
@@ -51,6 +56,9 @@ class FieldState(BaseModel):
 class FieldUpdate(BaseModel):
     value: Answer | None = None
     confirmed: bool | None = None
+    draft_sha: str | None = None
+    """``text_sha`` of the panel draft the client showed. Confirming refuses a draft that
+    changed since, so a confirmation never freezes text the reviewer did not read."""
     discard_suggestion: bool = False
     """Drop a suggestion the reviewer does not want. Not part of any answer."""
 
@@ -72,6 +80,8 @@ class FieldView(BaseModel):
     suggestion: Suggestion | None
     revising: bool = False
     revise_error: str | None = None
+    draft_sha: str | None = None
+    """``text_sha`` of the panel draft shown, for the client to send back on confirming."""
     criterion_id: str | None = None
     """The rubric criterion a rating field asks for."""
     seats: dict[str, Answer] = {}
@@ -113,6 +123,14 @@ class ApprovalView(BaseModel):
     counts: dict[str, int] = {}
 
 
+class ExportView(BaseModel):
+    at: str
+    snapshot: str
+    """Short id of the exported answers and rulings, printed in the file and the document."""
+    current: bool
+    """False once an answer or ruling changed after the export: the file is stale."""
+
+
 class FormBlockView(BaseModel):
     submission: str
     title: str | None
@@ -131,6 +149,7 @@ class WorksheetView(BaseModel):
     checked: list[str] = []
     """The verify-yourself items the reviewer marked as checked."""
     approval: ApprovalView | None = None
+    export: ExportView | None = None
     cruxes: list[str] = []
     """What the panel left open, by crux id; a ruling settles one."""
 
@@ -162,14 +181,27 @@ def missing_fields(fields: Sequence[FormField], states: Mapping[str, FieldState]
     ]
 
 
-def status_of(
-    missing: Sequence[str], exported_at: str | None, *, signed_through: bool = False
-) -> Status:
-    """``signed_through``: no venue form to fill and the review signed as it stands, which
+def status_of(missing: Sequence[str], exported: bool, *, signed_through: bool = False) -> Status:
+    """``exported``: the venue file was written from the answers as they stand now.
+    ``signed_through``: no venue form to fill and the review signed as it stands, which
     ``WorksheetStore.finished`` counts as through. The signed review is then the export."""
     if missing:
         return "draft"
-    return "exported" if exported_at or signed_through else "ready"
+    return "exported" if exported or signed_through else "ready"
+
+
+def text_sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def suggestion_stale(state: FieldState, draft: str | None) -> bool:
+    """A suggestion is stale once the field's text is not the one the writer rewrote:
+    adopting it would drop the edit made in between."""
+    found = state.suggestion
+    if found is None or found.base_sha is None:
+        return False
+    current = str(state.value) if state.value is not None else draft
+    return current is None or text_sha(current) != found.base_sha
 
 
 def apply_update(
@@ -180,11 +212,16 @@ def apply_update(
     if update.discard_suggestion:
         next_state.suggestion = None
     if "value" in sent:
+        found = next_state.suggestion
+        if found is not None and update.value == found.text and suggestion_stale(state, draft):
+            raise Conflict(f"{field.question!r} changed after you sent it back; send it again")
         return _set_value(field, next_state, update.value)
     if update.confirmed is True:
         if next_state.value is None:
             if not draft:
                 raise ValidationFailed(f"{field.question!r} has no panel draft to confirm")
+            if update.draft_sha is not None and update.draft_sha != text_sha(draft):
+                raise Conflict(f"the panel's draft of {field.question!r} changed; read it again")
             next_state.value, next_state.origin = draft, "panel"
         return next_state
     if update.confirmed is False:
@@ -280,6 +317,8 @@ class StoredWorksheet(BaseModel):
     form_text: str | None = None
     packet_key: str | None = None
     exported_at: str | None = None
+    exported_digest: str | None = None
+    """``export_digest`` of what the last export wrote; the export is current while it matches."""
     rulings: dict[str, Ruling] = Field(default_factory=dict)
     checked: dict[str, str] = Field(default_factory=dict)
     """Verify-yourself item ids the reviewer checked, with when."""

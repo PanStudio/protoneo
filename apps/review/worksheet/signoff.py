@@ -18,9 +18,16 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from apps.review.programs import FormField
-from apps.review.worksheet.model import Answer, Approval, CitationView, FieldState, Ruling
+from apps.review.worksheet.model import (
+    Answer,
+    Approval,
+    CitationView,
+    FieldState,
+    Ruling,
+    StoredWorksheet,
+)
 
-__all__ = ["VerifyItem", "counts", "digest", "verify_items"]
+__all__ = ["VerifyItem", "counts", "digest", "export_current", "export_digest", "verify_items"]
 
 Kind = Literal["quote", "numbers", "external", "artifact", "proof"]
 
@@ -230,6 +237,27 @@ def digest(
     if checked is not None:
         body["checked"] = sorted(checked)
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def export_digest(states: Mapping[str, FieldState], rulings: Mapping[str, Ruling]) -> str:
+    """A hash of what an export carries: the answers, and each ruling with its note."""
+    body = {
+        "answers": {k: s.value for k, s in sorted(states.items()) if s.value is not None},
+        "rulings": {k: [r.side, r.note] for k, r in sorted(rulings.items())},
+    }
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def snapshot_id(full: str) -> str:
+    """The short form of an export digest that the file and the document print."""
+    return full[:12]
+
+
+def export_current(sheet: StoredWorksheet) -> bool:
+    """Whether the last export still holds the answers and rulings as they stand."""
+    if sheet.exported_digest is None:
+        return False
+    return sheet.exported_digest == export_digest(sheet.states, sheet.rulings)
 
 
 def signed_as_it_stands(
