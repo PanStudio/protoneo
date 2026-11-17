@@ -57,14 +57,16 @@ describe('intakeState', () => {
 
   it('frames cloud seats by what the authors disclosed, never blocking', () => {
     const result = (disclosed: boolean, vendors: string[], likelihood: number): AiTextReport[] => [{
-      version: 'patterns-3', source_id: 'src0', likelihood, confidence: 'medium', band: 'mixed', basis: 'style', summary: '', words: 5000,
+      version: 'patterns-4', source_id: 'src0', likelihood, confidence: 'medium', band: 'mixed', basis: 'style', summary: '', words: 5000,
       style_likelihood: likelihood, style_ceiling: 85, disclosure: { disclosed, denied: false, scopes: [], vendors, statements: [] },
       signals: [], sections_measured: 0, sections_recurring: 0, sections: [], passages: [], limits: [],
     }]
     expect(aiSeatNote([], 2)).toBeNull()
     expect(aiSeatNote(result(true, ['OpenAI'], 90), 0)).toBeNull()
     expect(aiSeatNote(result(true, ['OpenAI', 'Anthropic'], 90), 2)).toContain('disclose using OpenAI, Anthropic. The 2 cloud seats send')
-    expect(aiSeatNote(result(false, [], 47), 1)).toMatch(/^No AI-use statement.*The cloud seat sends.*47\/100/)
+    const undisclosed = aiSeatNote(result(false, [], 47), 1)
+    expect(undisclosed).toMatch(/^No AI-use statement found\..*The cloud seat sends.*Style-pattern signal 47\/100 \(not an authorship probability\)/)
+    expect(undisclosed).not.toMatch(/without a disclosure|estimates/)
     expect(aiSeatNote(result(false, [], 20), 1)).not.toContain('/100')
   })
 })

@@ -119,7 +119,7 @@ const summaryLine = computed(() => {
   return chosen.value.length === 0 ? 'None chosen' : chosen.value.length === 1 ? chosen.value[0]!.title : `${chosen.value.length} files, one review each`
 })
 const defaultTitle = computed(() => (mode.value === 'upload' ? (submission.value?.submission.title ?? null) : chosen.value.length === 1 ? chosen.value[0]!.title : null))
-// The papers' AI-text estimates, read for the note beside the cloud seats; computed at parse, so a read is cheap.
+// The papers' AI-text hints, read for the note beside the cloud seats; computed at parse, so a read is cheap.
 const aiReports = shallowRef<AiTextReport[]>([])
 const launchSources = computed(() => (mode.value === 'upload' ? (ready.value ? submission.value!.submission.source_ids : []) : sourceIds.value))
 watch(launchSources, async (ids) => {

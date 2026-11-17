@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// What the estimate rests on, folded under it: the patterns over the whole text,
-// each section's reading, the densest passages and the tool's own limits. Each
-// opens on demand, so the estimate itself stays one card.
+// What the style-pattern signal rests on, folded under it: the patterns over the
+// whole text, each section's signal, the densest passages and the tool's own
+// limits. Each opens on demand, so the hint itself stays one card.
 import { computed } from 'vue'
 import type { AiTextReport } from './types'
 
@@ -30,7 +30,7 @@ const where = (page: number | null | undefined) => (page == null ? '' : `p. ${pa
     </details>
 
     <details v-if="sections.length" class="fold">
-      <summary>By section <span class="n">{{ sections.length }}</span></summary>
+      <summary>Section style-pattern signal <span class="n">{{ sections.length }}</span></summary>
       <ul class="sections">
         <li v-for="s in sections" :key="s.span_id">
           <button type="button" class="sec" @click="emit('span', s.span_id)">

@@ -1,7 +1,8 @@
-// The machine-written text estimate for one parsed source: how likely its prose
-// came from a language model, from what the text itself states and from
-// patterns that recur across the whole text. Computed at parse, read once here.
-// A hint for the human reader; nothing the panel writes reads it.
+// The AI-text hint for one parsed source, read once here. It carries two things
+// apart: the style-pattern signal (how strongly style patterns common in model
+// output recur across the text, not a probability that a model wrote it) and the
+// assistance the text itself declares. Computed at parse. A hint for the human
+// reader; nothing the panel writes reads it.
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { ApiError } from '../api/problem'
@@ -13,11 +14,24 @@ import type { AiTextPassage, AiTextReport, LoadStatus } from './types'
 
 export const AI_TEXT_LAYER = 'ai-text'
 
+// `ai_stated` only comes from a report stored before declarations were split
+// from the style signal; the server recomputes those on read.
 export const BAND_LABEL: Record<AiTextReport['band'], string> = {
-  ai_stated: 'The text states machine help',
-  ai_typical: 'Reads like machine-written text',
-  mixed: 'Mixed signals',
-  human_typical: 'Reads like human-written text',
+  ai_stated: 'Declared AI assistance',
+  ai_typical: 'Strong style-pattern signal',
+  mixed: 'Mixed style patterns',
+  human_typical: 'Few style patterns',
+}
+
+const SCOPE_WORDS: Record<string, string> = { text: 'the text', code: 'code', method: 'the method' }
+
+/** The assistance the text declares, as one line; never part of the style signal. */
+export function declaredLine(d: AiTextReport['disclosure'], noun = 'text'): string {
+  if (d.disclosed) {
+    const what = d.scopes.map((s) => SCOPE_WORDS[s] ?? s).join(', ') || 'an unspecified purpose'
+    return `Declared AI assistance with ${what}${d.vendors.length ? ` (${d.vendors.join(', ')})` : ''}`
+  }
+  return d.denied ? `The ${noun} states no AI use` : 'No AI-use statement found'
 }
 
 /** Passages dense in model-typical patterns, as tinted spans for the page. */
@@ -29,7 +43,7 @@ export function aiTextMarks(passages: readonly AiTextPassage[]): SpanMark[] {
     shape: 'square' as const,
     color: 'var(--pn-warn)',
     tint: 'warn' as const,
-    label: `Machine-typical patterns: ${p.markers.slice(0, 4).join(', ')}`,
+    label: `Style patterns: ${p.markers.slice(0, 4).join(', ')}`,
   }))
 }
 
@@ -56,7 +70,7 @@ export function aiTextStoreSetup(sourceId: string) {
     return report.value
   }
 
-  /** Reads the estimate once; callers during the read share it. */
+  /** Reads the hint once; callers during the read share it. */
   function load(): Promise<AiTextReport | null> {
     if (status.value === 'ready') return Promise.resolve(report.value)
     return (pending ??= fetch())
