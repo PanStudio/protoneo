@@ -48,7 +48,7 @@ log = logging.getLogger(__name__)
 ExportFn = Callable[..., Awaitable[tuple[str, str, bytes]]]
 
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 
 class _AuthorReportExport:

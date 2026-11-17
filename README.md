@@ -107,16 +107,16 @@ uv run --locked scripts/check_install.py --temp-dir /path/with/enough/space
 After building or obtaining a release wheel:
 
 ```bash
-uv tool install --python 3.12 ./dist/protoneo-0.3.0-py3-none-any.whl
-uv tool run --python 3.12 --from ./dist/protoneo-0.3.0-py3-none-any.whl protoneo serve
-uv tool run --python 3.12 --from ./dist/protoneo-0.3.0-py3-none-any.whl protoneo data
+uv tool install --python 3.12 ./dist/protoneo-0.3.1-py3-none-any.whl
+uv tool run --python 3.12 --from ./dist/protoneo-0.3.1-py3-none-any.whl protoneo serve
+uv tool run --python 3.12 --from ./dist/protoneo-0.3.1-py3-none-any.whl protoneo data
 uv tool list
 ```
 
 Replace the filename with the release you obtained. The explicit `--from` keeps execution tied to your local wheel rather than resolving a package of the same name from a registry. To install a newly built replacement wheel, use `uv tool install --force --python 3.12 /path/to/new.whl`. For temporary execution without a persistent tool installation:
 
 ```bash
-uv tool run --python 3.12 --from ./dist/protoneo-0.3.0-py3-none-any.whl protoneo serve
+uv tool run --python 3.12 --from ./dist/protoneo-0.3.1-py3-none-any.whl protoneo serve
 ```
 
 Remove the installed code with:
