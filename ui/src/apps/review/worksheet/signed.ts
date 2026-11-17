@@ -140,9 +140,11 @@ export function whenSaid(iso: string, now: Date = new Date()): string {
  * until it covers the answers as they are. With no venue form the signature is
  * the export, so it reads "Signed" rather than "Exported".
  */
-export function signatureStatus(sheet: Pick<Worksheet, 'status' | 'packetKey' | 'missing' | 'approval'>): [string, string] {
+export function signatureStatus(sheet: Pick<Worksheet, 'status' | 'packetKey' | 'missing' | 'approval'> & Partial<Pick<Worksheet, 'export'>>): [string, string] {
   const approval = sheet.approval
   if (sheet.status === 'exported' && sheet.packetKey && (!approval || approval.current)) return ['completed', 'Exported']
+  // The file you exported no longer holds your answers: export it again before you upload it.
+  if (sheet.export && !sheet.export.current && sheet.packetKey && !sheet.missing.length) return ['awaiting_human', 'Changed since export']
   if (approval?.current) return ['completed', 'Signed']
   if (sheet.missing.length) return ['draft', 'Draft']
   return ['awaiting_human', approval ? 'Changed since you signed' : 'Ready to sign']

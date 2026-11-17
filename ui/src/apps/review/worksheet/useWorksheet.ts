@@ -49,12 +49,25 @@ export function useWorksheet(jobId: string) {
     }
   }
 
-  async function setField(fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }): Promise<boolean> {
+  // Rereads the sheet after a refusal and keeps the refusal on screen.
+  async function reread(): Promise<void> {
     try {
-      show(await api.put(`${base}/fields/{field_id}`, { path: { ...path, field_id: fieldId }, body: { ...body, discard_suggestion: body.discard_suggestion ?? false } }))
+      sheet.value = toWorksheet(await api.get(base, { path }))
+      arm()
+    } catch {
+      // The refusal already shown says enough.
+    }
+  }
+
+  async function setField(fieldId: string, body: { value?: Answer | null; confirmed?: boolean; discard_suggestion?: boolean }): Promise<boolean> {
+    // Accepting names the draft on screen, so a draft rewritten since is refused, not frozen.
+    const shown = body.confirmed === true ? sheet.value?.fields.find((f) => f.fieldId === fieldId)?.draftSha : null
+    try {
+      show(await api.put(`${base}/fields/{field_id}`, { path: { ...path, field_id: fieldId }, body: { ...body, discard_suggestion: body.discard_suggestion ?? false, ...(shown ? { draft_sha: shown } : {}) } }))
       return true
     } catch (cause) {
       fail(cause)
+      if (cause instanceof ApiError && cause.status === 409) await reread()
       return false
     }
   }

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // One question of the venue form: its answer, where the answer comes from,
-// and the person's input. The panel's answer is an exchange in pencil with one
-// action, Override; once you answer, the answer is yours, in ink, and the
-// panel's answer it replaced stays in reach as a pencil slip you can restore.
+// and the person's input. The panel's draft is an exchange in pencil that stays
+// out of the file, with one action, Take it; once you answer, the answer is
+// yours, in ink, and the draft it replaced stays in reach as a pencil slip.
 import { computed, ref } from 'vue'
 import PBadge from '../../../kernel/ui/PBadge.vue'
 import PButton from '../../../kernel/ui/PButton.vue'
@@ -14,7 +14,7 @@ const emit = defineEmits<{ answer: [value: Answer | null] }>()
 
 const overriding = ref(false)
 const overridden = computed(() => isOverride(props.field))
-const editable = computed(() => props.field.source === 'human' || overriding.value || overridden.value)
+const editable = computed(() => props.field.source === 'human' || overriding.value || props.field.origin === 'human' || props.field.value === null)
 const name = computed(() => `f-${props.field.fieldId}`)
 
 function start(): void {
@@ -36,11 +36,10 @@ function undo(): void {
     </div>
     <p v-if="field.instructions && field.instructions !== field.question" class="ins">{{ field.instructions }}</p>
 
-    <PExchange v-if="!editable" kind="Answer" :who="field.origin ? ORIGIN_LABEL[field.origin] : 'The panel'" :lines="field.kind === 'text' ? 6 : 0" dense>
-      <p v-if="field.value === null" class="none">No answer yet</p>
-      <p v-else-if="field.kind === 'text'" class="text">{{ field.value }}</p>
+    <PExchange v-if="!editable" kind="Draft" :who="field.origin ? ORIGIN_LABEL[field.origin] : 'The panel'" when="not in the file" :lines="field.kind === 'text' ? 6 : 0" dense>
+      <p v-if="field.kind === 'text'" class="text">{{ field.value }}</p>
       <p v-else class="pick">{{ field.value === true ? 'Yes' : field.value === false ? 'No' : field.value }}</p>
-      <template v-if="field.value !== null" #actions><PButton size="sm" variant="ghost" icon="edit" @click="start">Override</PButton></template>
+      <template #actions><PButton size="sm" variant="ghost" icon="edit" @click="start">Take it</PButton></template>
     </PExchange>
     <div v-else class="yours pn-yours">
       <span class="own"><span class="pn-sign pn-sign--ink" aria-hidden="true" />{{ overridden ? 'Yours · overrides the panel' : 'Yours' }}</span>
@@ -64,7 +63,7 @@ function undo(): void {
     <p v-if="editable && field.source !== 'human' && machine" class="was pn-pencil">
       <span class="pn-label">{{ ORIGIN_LABEL[machine.origin as 'ledger' | 'report'] }}</span>
       <span class="old">{{ machine.value }}</span>
-      <PButton size="sm" variant="ghost" icon="refresh" @click="undo">Use this answer</PButton>
+      <PButton size="sm" variant="ghost" icon="refresh" @click="undo">Back to the draft</PButton>
     </p>
   </li>
 </template>

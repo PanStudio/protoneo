@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Fills the venue's offline review file from this review: ratings from the
-// panel's ledger decisions, text from the reviewer report, and the questions
-// only the reviewer can answer. The result is an advisory draft.
+// Fills the venue's offline review file from this review's worksheet: only the
+// answers that are yours go into the file (D-37). The panel's decisions and
+// report show beside each question as drafts you can take.
 import { computed, ref } from 'vue'
 import { useToastsStore } from '../../../kernel/stores/toasts'
 import PButton from '../../../kernel/ui/PButton.vue'
@@ -51,7 +51,7 @@ function close(): void {
     <div class="body">
       <p class="advisory" role="note">
         <PIcon name="alert" :size="16" />
-        <span>The filled file is an advisory draft. You are the reviewer of record: read every answer and change what you disagree with before you upload it to the venue.</span>
+        <span>The file carries only your answers. The panel's drafts are here to read; take one to make it yours. You are the reviewer of record.</span>
       </p>
 
       <section class="step">
@@ -91,8 +91,8 @@ function close(): void {
           <div class="answers-head">
             <h3>Answers</h3>
             <ul class="legend" aria-label="Whose answer it is">
-              <li><span class="rule panel" aria-hidden="true" />The panel's, from its decisions and the report</li>
-              <li><span class="rule you" aria-hidden="true" />Yours</li>
+              <li><span class="rule panel" aria-hidden="true" />The panel's draft, not in the file</li>
+              <li><span class="rule you" aria-hidden="true" />Yours, in the file</li>
             </ul>
           </div>
           <ol class="fields">

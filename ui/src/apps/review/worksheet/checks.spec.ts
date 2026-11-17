@@ -6,10 +6,10 @@ import { reviewChecks, vagueSentences } from './checks'
 const field = (over: Partial<WorksheetField>): WorksheetField => ({
   fieldId: 'f', question: 'Q', instructions: '', kind: 'text', required: true, options: [], value: null,
   origin: null, confirmed: false, panelValue: null, panelSpread: null, panelLabel: null, citations: [],
-  suggestion: null, revising: false, reviseError: null, criterionId: null, seats: {}, ...over,
+  suggestion: null, revising: false, reviseError: null, draftSha: null, criterionId: null, seats: {}, ...over,
 })
 const sheet = (fields: WorksheetField[], over: Partial<Worksheet> = {}): Worksheet => ({
-  status: 'draft', packetKey: null, fields, missing: [], blocks: [], rulings: {}, checked: [], approval: null, cruxes: [], ...over,
+  status: 'draft', packetKey: null, fields, missing: [], blocks: [], rulings: {}, checked: [], approval: null, export: null, cruxes: [], ...over,
 })
 const MERIT = ['1. Strong reject', '2. Weak reject', '3. Borderline', '4. Weak accept', '5. Strong accept']
 const SOUND = ['1. Unsound', '2. Major problems', '3. Minor problems', '4. Mostly sound', '5. Sound']

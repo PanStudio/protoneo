@@ -306,7 +306,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Fill */
+        /**
+         * Fill
+         * @description The file the reviewer uploads: the worksheet's own answers only, as its export.
+         */
         post: operations["fill_api_v1_apps_review_jobs__job_id__form_post"];
         delete?: never;
         options?: never;
@@ -3531,6 +3534,15 @@ export interface components {
              */
             verification: "verified" | "partially_verified" | "unverified" | "uncited" | "not_applicable";
         };
+        /** ExportView */
+        ExportView: {
+            /** At */
+            at: string;
+            /** Current */
+            current: boolean;
+            /** Snapshot */
+            snapshot: string;
+        };
         /** FieldUpdate */
         FieldUpdate: {
             /** Confirmed */
@@ -3540,6 +3552,8 @@ export interface components {
              * @default false
              */
             discard_suggestion: boolean;
+            /** Draft Sha */
+            draft_sha?: string | null;
             /** Value */
             value?: string | boolean | null;
         };
@@ -3652,13 +3666,6 @@ export interface components {
         };
         /** FormRequest */
         FormRequest: {
-            /**
-             * Answers
-             * @default {}
-             */
-            answers: {
-                [key: string]: string | boolean;
-            };
             /** Form Text */
             form_text: string;
             /** Submission */
@@ -6401,6 +6408,8 @@ export interface components {
          * @description A revised section the report writer returned. It never enters ``value`` by itself.
          */
         Suggestion: {
+            /** Base Sha */
+            base_sha?: string | null;
             /**
              * Citations
              * @default []
@@ -6408,6 +6417,11 @@ export interface components {
             citations: components["schemas"]["CitationView"][];
             /** Requested At */
             requested_at: string;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
             /** Text */
             text: string;
         };
@@ -6875,6 +6889,7 @@ export interface components {
              * @default []
              */
             cruxes: string[];
+            export?: components["schemas"]["ExportView"] | null;
             /** Fields */
             fields: components["schemas"]["apps__review__worksheet__model__FieldView"][];
             /** Missing */
@@ -6916,6 +6931,11 @@ export interface components {
         };
         /** FieldView */
         apps__review__api__forms__FieldView: {
+            /**
+             * Draft
+             * @default false
+             */
+            draft: boolean;
             /** Field Id */
             field_id: string;
             /** Instructions */
@@ -6951,6 +6971,8 @@ export interface components {
             confirmed: boolean;
             /** Criterion Id */
             criterion_id?: string | null;
+            /** Draft Sha */
+            draft_sha?: string | null;
             /** Field Id */
             field_id: string;
             /** Instructions */

@@ -5,11 +5,11 @@ import { coverage, fileStem, finalScores, orderedRulings, signatureStatus, signe
 const field = (over: Partial<WorksheetField>): WorksheetField => ({
   fieldId: 'f', question: 'Q', instructions: '', kind: 'text', required: true, options: [], value: null,
   origin: null, confirmed: false, panelValue: null, panelSpread: null, panelLabel: null, citations: [],
-  suggestion: null, revising: false, reviseError: null, criterionId: null, seats: {}, ...over,
+  suggestion: null, revising: false, reviseError: null, draftSha: null, criterionId: null, seats: {}, ...over,
 })
 const MERIT = ['1. Reject', '2. Weak reject', '3. Borderline', '4. Accept']
 const sheet: Worksheet = {
-  status: 'ready', packetKey: null, missing: [], blocks: [], rulings: {}, checked: ['v1'], approval: null, cruxes: [],
+  status: 'ready', packetKey: null, missing: [], blocks: [], rulings: {}, checked: ['v1'], approval: null, export: null, cruxes: [],
   fields: [
     field({ fieldId: 'summary', question: 'Summary (required)', value: 'Draft.', origin: 'panel', confirmed: true, panelValue: 'Draft.' }),
     field({ fieldId: 'weak', question: 'Weaknesses', value: 'Mine.', origin: 'you', confirmed: true, panelValue: 'Draft.' }),
@@ -77,5 +77,7 @@ describe('sign-off', () => {
     expect(signatureStatus({ ...sheet, status: 'exported', packetKey: 'p7', approval: signedAt })).toEqual(['completed', 'Exported'])
     expect(signatureStatus({ ...sheet, status: 'ready', approval: { ...signedAt, current: false } })).toEqual(['awaiting_human', 'Changed since you signed'])
     expect(signatureStatus({ ...sheet, missing: ['summary'] })).toEqual(['draft', 'Draft'])
+    const stale = { at: '2026-11-12T10:00:00Z', snapshot: 'a1b2c3d4e5f6', current: false }
+    expect(signatureStatus({ ...sheet, status: 'ready', packetKey: 'p7', approval: signedAt, export: stale })).toEqual(['awaiting_human', 'Changed since export'])
   })
 })

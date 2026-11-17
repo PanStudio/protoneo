@@ -3096,6 +3096,29 @@
         "title": "EvidenceNode",
         "type": "object"
       },
+      "ExportView": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "snapshot": {
+            "title": "Snapshot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "snapshot",
+          "current"
+        ],
+        "title": "ExportView",
+        "type": "object"
+      },
       "FieldUpdate": {
         "properties": {
           "confirmed": {
@@ -3113,6 +3136,17 @@
             "default": false,
             "title": "Discard Suggestion",
             "type": "boolean"
+          },
+          "draft_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Sha"
           },
           "value": {
             "anyOf": [
@@ -3430,21 +3464,6 @@
       },
       "FormRequest": {
         "properties": {
-          "answers": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "boolean"
-                }
-              ]
-            },
-            "default": {},
-            "title": "Answers",
-            "type": "object"
-          },
           "form_text": {
             "maxLength": 2000000,
             "minLength": 1,
@@ -10408,6 +10427,17 @@
       "Suggestion": {
         "description": "A revised section the report writer returned. It never enters ``value`` by itself.",
         "properties": {
+          "base_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Sha"
+          },
           "citations": {
             "default": [],
             "items": {
@@ -10419,6 +10449,11 @@
           "requested_at": {
             "title": "Requested At",
             "type": "string"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
           },
           "text": {
             "title": "Text",
@@ -11574,6 +11609,16 @@
             "title": "Cruxes",
             "type": "array"
           },
+          "export": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/apps__review__worksheet__model__FieldView"
@@ -11691,6 +11736,11 @@
       },
       "apps__review__api__forms__FieldView": {
         "properties": {
+          "draft": {
+            "default": false,
+            "title": "Draft",
+            "type": "boolean"
+          },
           "field_id": {
             "title": "Field Id",
             "type": "string"
@@ -11812,6 +11862,17 @@
               }
             ],
             "title": "Criterion Id"
+          },
+          "draft_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Sha"
           },
           "field_id": {
             "title": "Field Id",
@@ -12759,6 +12820,7 @@
     },
     "/api/v1/apps/review/jobs/{job_id}/form": {
       "post": {
+        "description": "The file the reviewer uploads: the worksheet's own answers only, as its export.",
         "operationId": "fill_api_v1_apps_review_jobs__job_id__form_post",
         "parameters": [
           {
