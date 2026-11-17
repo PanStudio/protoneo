@@ -119,8 +119,9 @@
           "kind": {
             "enum": [
               "contested",
-              "reject_case",
               "weakness",
+              "strength",
+              "reject_case",
               "unverified"
             ],
             "title": "Kind",
@@ -2904,6 +2905,47 @@
         "title": "Dispersion",
         "type": "object"
       },
+      "Disposition": {
+        "description": "What became of one finding. ``corrected``: a targeted repair removed it and the\nrecheck did not raise it again. ``accepted``: it stands with the residual ``note``\nstates. ``rejected``: its own evidence failed the check. ``unresolved``: it stands and\nthe reviewer decides.",
+        "properties": {
+          "finding": {
+            "title": "Finding",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "section_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Id"
+          },
+          "status": {
+            "enum": [
+              "corrected",
+              "accepted",
+              "rejected",
+              "unresolved"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding",
+          "status",
+          "note"
+        ],
+        "title": "Disposition",
+        "type": "object"
+      },
       "EnsembleCreate": {
         "properties": {
           "app": {
@@ -4471,6 +4513,14 @@
             "title": "Created At",
             "type": "string"
           },
+          "dispositions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Disposition"
+            },
+            "title": "Dispositions",
+            "type": "array"
+          },
           "error": {
             "anyOf": [
               {
@@ -4493,6 +4543,17 @@
           "model": {
             "title": "Model",
             "type": "string"
+          },
+          "repaired_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repaired To"
           },
           "report_id": {
             "title": "Report Id",
@@ -4529,6 +4590,17 @@
           "template_id": {
             "title": "Template Id",
             "type": "string"
+          },
+          "text_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Sha"
           },
           "verdict": {
             "anyOf": [
@@ -11189,19 +11261,6 @@
         "additionalProperties": false,
         "description": "What a call for papers states about submissions and what the PC assesses.\n\nIntake compliance reads the page limit, ``references_count_toward_limit``,\n``double_blind`` and the two reference requirements: ``references_need_link``\nflags a reference with no DOI or link, ``references_need_all_authors`` flags one\nthat abbreviates its author list with \"et al.\".",
         "properties": {
-          "accept_rate": {
-            "anyOf": [
-              {
-                "exclusiveMaximum": 1.0,
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Accept Rate"
-          },
           "assessment_aspects": {
             "default": [],
             "items": {

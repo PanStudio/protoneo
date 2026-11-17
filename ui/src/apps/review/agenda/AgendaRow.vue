@@ -18,7 +18,7 @@ const emit = defineEmits<{ toggle: [on: boolean] }>()
 const record = useRecord()
 const noun = useSourceNoun()
 
-const KINDS: Record<string, string> = { contested: 'Split score', reject_case: 'Case for rejection', weakness: 'Weakness', unverified: `Quote not in the ${noun()}` }
+const KINDS: Record<string, string> = { contested: 'Split score', weakness: 'Concern', strength: 'Strength', reject_case: 'Case for rejection', unverified: `Quote not in the ${noun()}` }
 
 const ask = computed(() => props.people.ids.filter((id) => props.item.ask?.includes(id)))
 const raisedBy = computed(() => props.people.ids.filter((id) => props.item.speakers?.includes(id)))

@@ -2383,7 +2383,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "contested" | "reject_case" | "weakness" | "unverified";
+            kind: "contested" | "weakness" | "strength" | "reject_case" | "unverified";
             /**
              * Qualifier
              * @default
@@ -3456,6 +3456,26 @@ export interface components {
             /** Initial */
             initial?: number | null;
         };
+        /**
+         * Disposition
+         * @description What became of one finding. ``corrected``: a targeted repair removed it and the
+         *     recheck did not raise it again. ``accepted``: it stands with the residual ``note``
+         *     states. ``rejected``: its own evidence failed the check. ``unresolved``: it stands and
+         *     the reviewer decides.
+         */
+        Disposition: {
+            /** Finding */
+            finding: number;
+            /** Note */
+            note: string;
+            /** Section Id */
+            section_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "corrected" | "accepted" | "rejected" | "unresolved";
+        };
         /** EnsembleCreate */
         EnsembleCreate: {
             /**
@@ -4086,6 +4106,11 @@ export interface components {
         Judgment: {
             /** Created At */
             created_at: string;
+            /**
+             * Dispositions
+             * @default []
+             */
+            dispositions: components["schemas"]["Disposition"][];
             /** Error */
             error?: string | null;
             /**
@@ -4095,6 +4120,8 @@ export interface components {
             findings: components["schemas"]["JudgeFinding"][];
             /** Model */
             model: string;
+            /** Repaired To */
+            repaired_to?: number | null;
             /** Report Id */
             report_id: string;
             /** Revision */
@@ -4117,6 +4144,8 @@ export interface components {
             status: "completed" | "failed";
             /** Template Id */
             template_id: string;
+            /** Text Sha */
+            text_sha?: string | null;
             verdict?: components["schemas"]["JudgeVerdict"] | null;
         };
         /**
@@ -6716,8 +6745,6 @@ export interface components {
          *     that abbreviates its author list with "et al.".
          */
         VenueProfile: {
-            /** Accept Rate */
-            accept_rate?: number | null;
             /**
              * Assessment Aspects
              * @default []
