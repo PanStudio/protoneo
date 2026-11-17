@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
+from apps.review.audit import unresolved
 from apps.review.export.offline_forms import (
     fill_offline_form,
     form_inputs,
@@ -20,6 +21,7 @@ from apps.review.export.offline_forms import (
     submission_key,
 )
 from apps.review.jobs import JobStore
+from apps.review.judge import judgments
 from apps.review.linklings import annotate, parse
 from apps.review.orchestrate import program_for_run
 from apps.review.programs import FormField, ReviewForm, ReviewJob
@@ -48,7 +50,7 @@ from apps.review.worksheet.model import (
     suggestion_stale,
     text_sha,
 )
-from apps.review.worksheet.revise import SectionReviser
+from apps.review.worksheet.revise import SectionReviser, reviewer_context
 from apps.review.worksheet.signoff import (
     VerifyItem,
     counts,
@@ -325,7 +327,15 @@ class Worksheets:
             if text and text.strip():
                 answers[f.field_id] = text
         return verify_items(citations=panel.citations, answers=answers, events=panel.events,
-                            spans=spans)  # fmt: skip
+                            spans=spans, audit=await self._open_audit(job))  # fmt: skip
+
+    async def _open_audit(self, job: ReviewJob) -> list[Any]:
+        """The audit's unresolved major findings, when it read the draft the worksheet shows."""
+        audit = (await judgments(self._ctx, job.run_id)).get(REVIEWER_REPORT)
+        latest = await self._ctx.reports.latest(job.run_id, REVIEWER_REPORT)
+        if audit is None or latest is None or audit.report_id != latest.report_id:
+            return []
+        return list(unresolved(audit))
 
     async def document(self, job_id: str) -> tuple[str, str]:
         """``(file stem, Markdown)`` of the reviewer's own answers, at any stage."""
@@ -360,7 +370,10 @@ class Worksheets:
             based = found.model_copy(update={"base_sha": base})
             await self._save_suggestion(job_id, field_id, based)
 
-        self._reviser.schedule(job.job_id, job.run_id, field_id, target.ref, note, current, save)
+        self._reviser.schedule(
+            job.job_id, job.run_id, field_id, target.ref, note, current, save,
+            reviewer_context(panel.form, sheet, panel.events),
+        )
         return self._render(job, panel, sheet)
 
     async def _save_suggestion(self, job_id: str, field_id: str, found: Suggestion) -> None:

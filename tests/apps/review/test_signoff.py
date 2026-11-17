@@ -171,3 +171,21 @@ def test_an_export_holds_while_answers_and_ruling_notes_stand() -> None:
     legacy = _sheet(row)
     assert export_current(legacy) and legacy.rulings == {} and legacy.approval is None
     assert not export_current(_sheet({**row, "status": "ready"}))
+
+
+def test_an_unresolved_audit_finding_shows_only_while_its_text_stands() -> None:
+    from types import SimpleNamespace
+
+    from apps.review.worksheet.signoff import verify_items
+
+    finding = SimpleNamespace(
+        review_excerpt="The baseline must add RDMA.", type="disproportionate", span="",
+        source_quote="", explanation="An optional extension made a condition.",
+    )  # fmt: skip
+    draft = {"weak": "The design is sound. The baseline must add RDMA."}
+    [item] = [i for i in verify_items(citations={}, answers=draft, events={}, spans=[],
+                                      audit=[finding]) if i.kind == "audit"]  # fmt: skip
+    assert item.field_ids == ["weak"] and "disproportionate" in item.detail
+    edited = {"weak": "The design is sound. An RDMA baseline would be optional."}
+    items = verify_items(citations={}, answers=edited, events={}, spans=[], audit=[finding])
+    assert not [i for i in items if i.kind == "audit"]

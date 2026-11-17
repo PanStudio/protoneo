@@ -11438,6 +11438,7 @@
           },
           "kind": {
             "enum": [
+              "audit",
               "quote",
               "numbers",
               "external",

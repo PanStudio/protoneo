@@ -21,6 +21,7 @@ const review = useReview()
 const record = useRecord()
 
 const KIND: Record<VerifyKind, { tag: string; how: string }> = {
+  audit: { tag: 'Audit', how: 'An audit of the draft found this and its one repair did not settle it. Check it against the paper, then keep or change your text.' },
   external: { tag: 'Beyond the paper', how: 'The paper cannot settle this. Check it against the work it names.' },
   artifact: { tag: 'Artifact', how: 'Open it and see that it is there and runs, or say in your review that you did not.' },
   proof: { tag: 'Proof', how: 'Nobody followed this proof to its end. Read it through.' },

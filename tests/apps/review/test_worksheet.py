@@ -488,3 +488,32 @@ def test_panel_median_and_spread_follow_the_scale_not_the_listing() -> None:
     listed = field.model_copy(update={"options": best_first[::-1], "values": [1, 2, 3, 4]})
     same = panel_position(listed, decided=None, stances=stances, ordered=True)
     assert (same.value, same.spread) == (panel.value, panel.spread)
+
+
+def test_a_send_back_carries_the_reviewers_ratings_and_rulings() -> None:
+    """A rewrite request keeps the reviewer's judgment: their ratings and their rulings go
+    to the writer with the request, and the instructions forbid inventing reasons."""
+    from types import SimpleNamespace
+
+    from apps.review.programs import FormField, ReviewForm
+    from apps.review.worksheet.model import FieldState, Ruling, StoredWorksheet
+    from apps.review.worksheet.revise import _REWRITE, reviewer_context
+
+    form = ReviewForm(format="linklings", fields=[
+        FormField(field_id="merit", question="Overall Merit", kind="choice", required=True,
+                  options=["1. ACCEPT", "2. REJECT"], source="criterion", ref="m",
+                  values=[2, 1]),
+        FormField(field_id="weak", question="Weaknesses", kind="text", required=True,
+                  source="section", ref="weak"),
+    ])  # fmt: skip
+    sheet = StoredWorksheet(
+        states={"merit": FieldState(value="2. REJECT"), "weak": FieldState(value="text")},
+        rulings={"claim:e7": Ruling(side="falls", note="Table 2 has five runs", at="t")},
+    )
+    events = {"e7": SimpleNamespace(text="The runs are not repeated.")}
+    context = reviewer_context(form, sheet, events)
+    assert "Rating, Overall Merit: 2. REJECT" in context
+    assert 'the claim "The runs are not repeated."' in context
+    assert "ruled that it does not hold (Table 2 has five runs)" in context
+    assert reviewer_context(form, StoredWorksheet(), events) == ""
+    assert "do not invent them" in _REWRITE and "stay as they are" in _REWRITE
