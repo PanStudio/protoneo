@@ -6833,7 +6833,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "quote" | "numbers" | "external" | "artifact" | "proof";
+            kind: "audit" | "quote" | "numbers" | "external" | "artifact" | "proof";
             /** Span Id */
             span_id?: string | null;
             /** Title */

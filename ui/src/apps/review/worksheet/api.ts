@@ -60,7 +60,7 @@ export interface Approval {
   counts: Record<string, number>
 }
 
-export type VerifyKind = 'quote' | 'numbers' | 'external' | 'artifact' | 'proof'
+export type VerifyKind = 'audit' | 'quote' | 'numbers' | 'external' | 'artifact' | 'proof'
 
 /** One thing the panel could not check, for you to check in the paper. */
 export interface VerifyItem {

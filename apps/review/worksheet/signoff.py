@@ -29,9 +29,9 @@ from apps.review.worksheet.model import (
 
 __all__ = ["VerifyItem", "counts", "digest", "export_current", "export_digest", "verify_items"]
 
-Kind = Literal["quote", "numbers", "external", "artifact", "proof"]
+Kind = Literal["audit", "quote", "numbers", "external", "artifact", "proof"]
 
-_PER_KIND = {"quote": 6, "numbers": 3, "external": 4, "artifact": 3, "proof": 3}
+_PER_KIND = {"audit": 6, "quote": 6, "numbers": 3, "external": 4, "artifact": 3, "proof": 3}
 _HOSTS = (
     r"github\.com|gitlab\.com|bitbucket\.org|zenodo\.org|figshare\.com|huggingface\.co"
     r"|osf\.io|codeocean\.com|doi\.org/10\.5281|software\.heritage|kaggle\.com"
@@ -205,18 +205,41 @@ def _proofs(spans: Iterable[Any]) -> list[VerifyItem]:
     return out
 
 
+def _audit(findings: Sequence[Any], answers: Mapping[str, str]) -> list[VerifyItem]:
+    """Major audit findings no repair settled, while the text they name still stands: a
+    finding about words the reviewer has since changed no longer applies."""
+    out = []
+    for i, f in enumerate(findings):
+        excerpt = " ".join(str(f.review_excerpt).split()).strip(" .…\"'")
+        fields = [k for k, text in answers.items() if excerpt and excerpt in " ".join(text.split())]
+        if excerpt and not fields:
+            continue
+        where = f' The paper: "{_clip(f.source_quote, 160)}"' if f.source_quote else ""
+        out.append(VerifyItem(
+            item_id=f"audit:{i}", kind="audit", title=_clip(f.explanation or f.type, 120),
+            detail=(f'"{_clip(excerpt, 160)}" ({f.type.replace("_", " ")}).' if excerpt
+                    else f"Not raised in the review ({f.type.replace('_', ' ')}).") + where,
+            span_id=f.span or None, field_ids=fields,
+        ))  # fmt: skip
+    return out
+
+
 def verify_items(
     *,
     citations: Mapping[str, Sequence[CitationView]],
     answers: Mapping[str, str],
     events: Mapping[str, Any],
     spans: Sequence[Any],
+    audit: Sequence[Any] = (),
 ) -> list[VerifyItem]:
-    """What the reviewer should check themselves, most binding first: quotes and numbers
-    their answers rest on, then their claims about other work, then the paper's artifacts
-    and proofs. ``answers`` holds each text answer as it stands, the reviewer's or the draft."""
+    """What the reviewer should check themselves, most binding first: what the audit of the
+    draft left unresolved, quotes and numbers their answers rest on, then their claims
+    about other work, then the paper's artifacts and proofs. ``answers`` holds each text
+    answer as it stands, the reviewer's or the draft; ``audit`` the unresolved major
+    findings of the audit of the current draft."""
     groups: list[tuple[Kind, list[VerifyItem]]] = [
-        ("quote", _quotes(citations)), ("numbers", _numbers(citations, events)),
+        ("audit", _audit(audit, answers)), ("quote", _quotes(citations)),
+        ("numbers", _numbers(citations, events)),
         ("external", _external(answers)), ("artifact", _artifacts(spans)),
         ("proof", _proofs(spans)),
     ]  # fmt: skip
