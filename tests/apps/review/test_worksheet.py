@@ -11,10 +11,11 @@ import pytest
 
 from apps.review.jobs import JobStore
 from apps.review.manifest import ReviewApp
-from apps.review.programs import builtin_program_ids, load_program
+from apps.review.programs import FormField, builtin_program_ids, load_program
 from apps.review.queue import details as queue_details
 from apps.review.queue.packets import Packet, PacketStore
 from apps.review.worksheet import section_reviser
+from apps.review.worksheet.model import panel_position
 from apps.review.worksheet.service import Worksheets
 from protoneo.api.factory import create_app
 from protoneo.llm.testing import ScriptedLLM
@@ -435,3 +436,17 @@ async def test_queue_details_keep_the_jobs_whose_program_reads(
                 assert body["details"][good]["worksheet"]["fields"]
     finally:
         await ctx.close()
+
+
+def test_panel_median_and_spread_follow_the_scale_not_the_listing() -> None:
+    best_first = ["1. Strong accept", "2. Accept", "3. Weak reject", "4. Reject"]
+    field = FormField(field_id="merit", question="Merit", kind="choice", required=True,
+                      source="criterion", ref="merit", options=best_first,
+                      values=[4, 3, 2, 1])  # fmt: skip
+    stances = {"a": 4, "b": 3, "c": 2, "d": 1}
+    panel = panel_position(field, decided=None, stances=stances, ordered=True)
+    # The lower median on the scale is 2, "Weak reject"; the spread is 3 scale units.
+    assert panel.value == "3. Weak reject" and panel.spread == 3.0
+    listed = field.model_copy(update={"options": best_first[::-1], "values": [1, 2, 3, 4]})
+    same = panel_position(listed, decided=None, stances=stances, ordered=True)
+    assert (same.value, same.spread) == (panel.value, panel.spread)

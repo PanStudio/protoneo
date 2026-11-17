@@ -228,7 +228,7 @@ def panel_position(
         return Panel()
     at = {pid: i for pid, v in stances.items() if (i := _option_index(field, v)) is not None}
     seats: dict[str, Answer] = {pid: field.options[i] for pid, i in sorted(at.items())}
-    picks = sorted(at.values())
+    picks = sorted(at.values(), key=lambda i: _rank(field, i))
     if ordered and picks:
         median = picks[(len(picks) - 1) // 2]
         option = field.options[median]
@@ -251,12 +251,22 @@ def _option_index(field: FormField, value: Any) -> int | None:
     return None
 
 
+def _numeric(field: FormField) -> bool:
+    return bool(field.values) and all(
+        isinstance(v, int | float) and not isinstance(v, bool) for v in field.values
+    )
+
+
+def _rank(field: FormField, i: int) -> float:
+    """Where option ``i`` sits on the scale: its value, which a form listing its best
+    option first gives in descending order. Without numeric values, its place in the list."""
+    value = field.values[i]
+    return float(value) if _numeric(field) and isinstance(value, int | float) else float(i)
+
+
 def _spread(field: FormField, picks: Sequence[int]) -> float:
-    low, high = field.values[picks[0]], field.values[picks[-1]]
-    if isinstance(low, int | float) and isinstance(high, int | float):
-        if not isinstance(low, bool) and not isinstance(high, bool):
-            return float(high) - float(low)
-    return float(picks[-1] - picks[0])
+    """``picks`` in scale order; the spread is in scale units."""
+    return _rank(field, picks[-1]) - _rank(field, picks[0])
 
 
 def _short(option: str) -> str:
