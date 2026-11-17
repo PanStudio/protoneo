@@ -152,8 +152,11 @@ def _decisions(structured: dict[str, Any], order: list[str]) -> list[DecisionBri
         if not isinstance(d, dict) or d.get("status") != "decided":
             continue
         value = d.get("value")
-        seats = shares.get(cid) if isinstance(shares.get(cid), dict) else {}
-        seats = {str(k): v for k, v in seats.items() if isinstance(v, bool | int | float | str)}
+        found = shares.get(cid)
+        seats = {
+            str(k): v for k, v in (found if isinstance(found, dict) else {}).items()
+            if isinstance(v, bool | int | float | str)
+        }  # fmt: skip
         out.append(DecisionBrief(
             criterion_id=str(cid), title=str(d.get("title") or cid),
             value=value if isinstance(value, int | float | str) else None,

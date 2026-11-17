@@ -131,8 +131,8 @@ def render_program(p: Program) -> str:
         lines += ["", f"form fields ({p.review_form.format}):"]
         for f in p.review_form.fields:
             ref = f" -> {f.ref}" if f.ref else ""
-            need = "required" if f.required else "optional"
-            lines.append(f"  {f.field_id:30} {f.kind:7} {need:8} {f.source}{ref}")
+            needed = "required" if f.required else "optional"
+            lines.append(f"  {f.field_id:30} {f.kind:7} {needed:8} {f.source}{ref}")
             if f.values:
                 lines.append(f"    values: {f.values}")
     if p.origin:

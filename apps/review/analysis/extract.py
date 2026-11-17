@@ -121,7 +121,7 @@ def _key(node_type: str, label: str) -> tuple[str, str]:
 
 
 def _valid(schema: dict[str, Any], item: Any) -> bool:
-    return Draft202012Validator(schema).is_valid(item)
+    return bool(Draft202012Validator(schema).is_valid(item))
 
 
 class _Builder:
