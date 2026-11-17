@@ -275,8 +275,10 @@ def _decisive(
                 if _severity(ev) == "critical" or ev.event_id in named]  # fmt: skip
     strengths = [ev for ev in valid("strength") if ev.event_id in named]
     out: list[list[AgendaItem]] = []
-    for kind, title, events in (("weakness", "Decisive concern", concerns),
-                                ("strength", "Decisive strength", strengths)):  # fmt: skip
+    sides: tuple[tuple[AgendaKind, str, list[LedgerEvent]], ...] = (
+        ("weakness", "Decisive concern", concerns), ("strength", "Decisive strength", strengths),
+    )
+    for kind, title, events in sides:
         groups = sorted(_groups(events), key=rank)
         out.append([
             _item(kind, title, g, [p for p in panel if p not in {ev.speaker for ev in g}],
@@ -300,7 +302,8 @@ def _checked(items: Sequence[AgendaItem], ledger: LedgerState) -> AgendaItem | N
         if all(ledger.event(e).verification == "verified" for e in i.event_ids[:1])
         and not i.qualifier
     ]  # fmt: skip
-    return (good or list(items) or [None])[0]
+    found = good or list(items)
+    return found[0] if found else None
 
 
 def _clip(text: str, n: int) -> str:

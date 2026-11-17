@@ -16,6 +16,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 from collections.abc import Callable, Sequence
+from typing import Literal
 
 from apps.review.judge import (
     JUDGE_PHASE,
@@ -99,7 +100,7 @@ def dispose(
     out = []
     for i, f in enumerate(judgment.findings):
         home = repaired.get(i) or _home(f, report)
-        status, note = _status(f, i in repaired, home, report)
+        status, note = _status(f, home, report)
         if i in repaired:
             ok = _settled(f, after, home, recheck)
             status = "corrected" if ok else "unresolved"
@@ -109,7 +110,10 @@ def dispose(
     return out
 
 
-def _status(f: JudgeFinding, planned: bool, home: str | None, report: Report) -> tuple[str, str]:
+Status = Literal["corrected", "accepted", "rejected", "unresolved"]
+
+
+def _status(f: JudgeFinding, home: str | None, report: Report) -> tuple[Status, str]:
     if f.excerpt_found is False:
         return "rejected", "its excerpt is not in the review"
     if f.quote_status in ("unverified", "missing_span"):

@@ -15,6 +15,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _declares_script(path: Path) -> bool:
+    """Whether ``path`` carries inline script metadata, and so a script lock to check. A
+    script without it runs in the project environment, which ``uv lock --check`` covers."""
+    return "# /// script" in path.read_text(encoding="utf-8").splitlines()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-ui", action="store_true", help="Run Python checks only")
@@ -24,6 +30,7 @@ def main() -> None:
         *[
             ["uv", "lock", "--check", "--script", str(path)]
             for path in sorted((ROOT / "scripts").glob("*.py"))
+            if _declares_script(path)
         ],
         [
             "uv",

@@ -102,7 +102,9 @@ def queue_router(
     @router.post("/programs/{program_id}/queue/start")
     async def start(program_id: str, body: StartBody) -> StartView:
         result = await scheduler.enqueue(program_id, body.submission_ids)
-        return StartView(queued=result.queued, skipped=[asdict(s) for s in result.skipped])
+        return StartView(
+            queued=result.queued, skipped=[SkippedStart(**asdict(s)) for s in result.skipped]
+        )
 
     @router.post("/programs/{program_id}/queue/retry")
     async def retry(program_id: str, body: RetryBody) -> QueueView:

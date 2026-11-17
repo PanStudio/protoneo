@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import Counter
-from typing import Any
+from typing import Any, TypeGuard
 
 from pydantic import BaseModel
 
@@ -221,7 +221,7 @@ def _lower_median(values: list[float]) -> float:
     return sorted(values)[(len(values) - 1) // 2]
 
 
-def _is_number(value: Any) -> bool:
+def _is_number(value: Any) -> TypeGuard[int | float]:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
@@ -281,7 +281,7 @@ async def _ref(ctx: KernelContext, program_id: str) -> ProgramRef:
 
 
 def _counts(items: list[QueueItem]) -> dict[str, int]:
-    counts = Counter(i.stage for i in items)
+    counts: dict[str, int] = {str(k): v for k, v in Counter(i.stage for i in items).items()}
     return {**counts, "total": len(items), "needs_you": sum(i.needs_you for i in items)}
 
 

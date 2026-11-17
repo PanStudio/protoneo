@@ -289,7 +289,7 @@ def _matches(quote: str, candidates: list[str]) -> bool:
         text_tokens = _alignment_tokens(text)
         at: int | None = 0
         for fragment in fragments:
-            if (at := _fragment_end(fragment, text, text_tokens, at)) is None:
+            if at is None or (at := _fragment_end(fragment, text, text_tokens, at)) is None:
                 break
         if at is not None:
             return True

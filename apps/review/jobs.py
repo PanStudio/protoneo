@@ -55,7 +55,7 @@ class LaunchRequest(BaseModel):
     role: JobRole = "author"
     seed: int = 0
     title: str | None = None
-    panels: int = Field(1, ge=1, le=MAX_PANELS)
+    panels: int = Field(default=1, ge=1, le=MAX_PANELS)
     """1 for one panel; k > 1 runs an ensemble of k varied panels (seeds and models) one
     after another, so it takes about k times as long. The job follows the first panel,
     which alone gets the report; the others feed the agreement statistics."""

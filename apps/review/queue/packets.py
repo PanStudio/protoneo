@@ -20,7 +20,7 @@ from apps.review.intake.submissions import SubmissionStore, new_submission_id
 from apps.review.linklings import Block, LinklingsError, parse
 from apps.review.programs import Submission
 from apps.review.programs.store import ProgramStore
-from protoneo.sdk import IngestOptions, KernelContext, now_iso, vision_options
+from protoneo.sdk import IngestOptions, KernelContext, Tx, now_iso, vision_options
 
 __all__ = [
     "Packet",
@@ -110,7 +110,7 @@ class PacketStore:
                 (json.dumps([source_id]), submission_id),
             )
 
-    async def insert(self, tx: object, packet: Packet) -> None:
+    async def insert(self, tx: Tx, packet: Packet) -> None:
         await self._tables.execute(
             tx,
             "INSERT INTO app_review_packets (submission_id, program_id, packet_key, track, "
