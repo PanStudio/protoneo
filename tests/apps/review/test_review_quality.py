@@ -168,7 +168,7 @@ def test_both_writers_keep_number_scope_and_never_settle_a_dispute() -> None:
     from apps.review.reports import reviewer_report as reviewer
 
     for persona in (author.WRITER_PERSONA, reviewer.WRITER_PERSONA):
-        assert persona.endswith(author.EVIDENCE_RULES)
+        assert persona.endswith(author.EVIDENCE_RULES + author.PROSE_RULES)
         assert "not found in its quotes" in persona
         assert '"but", "however" or "except"' in persona
         assert "Never name the record, the ledger or its checks" in persona
@@ -239,7 +239,7 @@ def test_the_judge_never_sees_a_figure_description_and_seats_trust_the_text_over
     rules, paper = task.content.split("=== PAPER ===", 1)
     assert "TCMalloc above Kestrel" not in paper and "description is withheld" in paper
     assert "Figure 4: RAM operations throughput." in paper
-    assert "never raise a finding from a figure" in rules
+    assert "is cannot_verify and minor, never factual_error or" in rules
     [finding] = _findings(
         [{"type": "missed_issue", "severity": "major", "explanation": "TCMalloc leads.",
           "span": "s:2", "source_quote": "The bars show TCMalloc above Kestrel"}],

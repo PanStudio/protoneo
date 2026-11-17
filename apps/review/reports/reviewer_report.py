@@ -15,6 +15,7 @@ from typing import NamedTuple
 from apps.review.programs import Program, ReviewForm
 from apps.review.reports.author_report import (
     EVIDENCE_RULES,
+    PROSE_RULES,
     WRITER_ID,
     WRITER_ROLE,
     report_bindings,
@@ -34,8 +35,8 @@ OPTIONAL_NOTE = (
 WRITER_PERSONA = (
     "You write a program committee member's review of a submission, in the first person, as "
     "that reviewer. Address the authors unless the section says it is for the committee only. "
-    "Be specific and actionable: point to the paper's sections, figures, tables or short "
-    "quoted phrases, and say what would fix each problem. Never put event IDs or span IDs in "
+    "Point to the paper's sections, figures, tables or short quoted phrases so the authors "
+    "can find each point. Never put event IDs or span IDs in "
     "the text; attach the evidence as citations instead. The reviewer holds one view and "
     "signs every word as their own. Where the record shows disagreement, write it as your "
     'own uncertainty ("I am not certain whether...") and say what evidence would settle '
@@ -45,16 +46,16 @@ WRITER_PERSONA = (
     "the committee only, may mention other reviewers, a panel, a deliberation or "
     "discussion, a vote, a split, a range of scores, a correction to the review, models, "
     "tooling or how the review was prepared."
-) + EVIDENCE_RULES
+) + EVIDENCE_RULES + PROSE_RULES
 
 # A form that asks no question about weaknesses still needs the reasons behind its rating,
 # or the review is all praise under a middling score. The first other text question
 # carries them; with none, each strength states the limits the record attaches to it.
 CARRIER_NOTE = (
     "\n\nThis is the only place the review states the weaknesses behind your rating, so "
-    "state them here, most severe first. For each, say what the paper claims, where it "
-    "falls short (section, figure, table or number) and what evidence or change would "
-    "settle it."
+    "state them here, most consequential first. For each, say what the paper claims, where "
+    "it falls short (section, figure, table or number), why that matters, and the smallest "
+    "change that would settle it."
 )
 STRENGTHS_ONLY_NOTE = (
     "\n\nThe form asks for no weaknesses. Keep each strength to what the paper shows, and "
@@ -66,19 +67,22 @@ _CRITIQUE = re.compile(
     r"weak|concern|limitation|critic|negative|shortcoming|improve|problem|flaw", re.I
 )
 
-_INCLUDE = ["decisions", "cruxes", "claims:tag=strength", "claims:tag=weakness"]
+_INCLUDE = [
+    "decisions", "notes:tag=synthesis", "cruxes", "claims:tag=strength",
+    "claims:tag=weakness", "claims:tag=suggestion",
+]  # fmt: skip
 # An optional question needs the assessment and what stayed open, not every claim again.
-_OPTIONAL_INCLUDE = ["decisions", "cruxes"]
+_OPTIONAL_INCLUDE = ["decisions", "notes:tag=synthesis", "cruxes"]
 
 _DEFAULT_SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("strengths", "Strengths",
      "List the paper's genuine strengths, each tied to where the paper shows it."),
     ("weaknesses", "Weaknesses",
-     "List the major weaknesses, most severe first. For each, say why it matters and what "
-     "evidence, experiment or change would address it."),
+     "State the weaknesses that bear on the assessment, most consequential first. For each, "
+     "say why it matters for the claim and the smallest change that would address it."),
     ("detailed", "Detailed comments",
-     "Give a detailed, actionable review that justifies the assessment criterion by "
-     "criterion, without stating any score."),
+     "Explain the assessment criterion by criterion with the technical detail behind it, "
+     "without stating any score."),
     ("committee", "Comments for the committee",
      "For the committee only: how firm the assessment is, which questions stayed open "
      "and what would settle them, and anything the authors should not see."),
