@@ -42,7 +42,8 @@ class BlockingRunner:
     def __init__(self) -> None:
         self.started = asyncio.Event()
 
-    async def run_turn(self, cwd: Path, task: str, **_: Any) -> AgentRunResult:
+    async def run_turn(self, cwd: Path, task: str, *, on_event: Any, **_: Any) -> AgentRunResult:
+        await on_event({"type": "session", "id": "agent-slow"})
         self.started.set()
         await asyncio.Event().wait()
         raise AssertionError("unreachable")
@@ -256,6 +257,8 @@ async def test_session_turn_stream_diff_and_resume(
                 )
                 assert cancelled.status_code == 200
                 assert cancelled.json()["status"] == "cancelled"
+                resumable = await client.get(f"{PREFIX}/sessions/{session_id}")
+                assert resumable.json()["agent_session_id"] == "agent-slow"
     finally:
         await ctx.close()
     assert runner.calls[1][2] == "agent-test"
