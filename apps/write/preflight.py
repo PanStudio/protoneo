@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import ipaddress
 import json
 from dataclasses import dataclass
@@ -78,9 +79,12 @@ class AgentPreflight:
             raise AgentUnavailable("pancode is not installed or is missing from PATH") from exc
         try:
             stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=20)
-        except TimeoutError as exc:
-            process.kill()
+        except (TimeoutError, asyncio.CancelledError) as exc:
+            with contextlib.suppress(ProcessLookupError):
+                process.kill()
             await process.wait()
+            if isinstance(exc, asyncio.CancelledError):
+                raise
             raise AgentUnavailable("pancode configuration inspection timed out") from exc
         if process.returncode != 0:
             tail = stderr.decode(errors="replace").strip()[-_STDERR_TAIL:]
@@ -122,17 +126,24 @@ class AgentPreflight:
     async def resolve(
         self, ctx: KernelContext, cwd: Path, writer: str | None = None
     ) -> AgentSelection:
-        plan = await self._json(
-            cwd, "run", "--dry-run", "--output-format", "json", "--cwd", str(cwd),
-            "--", "preflight",
-        )
+        # The first failure cancels the other calls, and each cancelled call kills its pancode.
+        try:
+            async with asyncio.TaskGroup() as group:
+                planned = group.create_task(self._json(
+                    cwd, "run", "--dry-run", "--output-format", "json", "--cwd", str(cwd),
+                    "--", "preflight",
+                ))
+                listed = group.create_task(self._json(cwd, "connections", "--json"))
+                picked = group.create_task(self._writer(cwd, writer))
+        except ExceptionGroup as failed:
+            raise failed.exceptions[0] from None
+        plan, data, chosen = planned.result(), listed.result(), picked.result()
         route = plan.get("plan", {}).get("route") if isinstance(plan, dict) else None
         if not isinstance(route, dict) or not isinstance(route.get("connection"), str):
             raise AgentUnavailable("pancode has no effective chat route")
         connection, model = route["connection"], route.get("model")
         if not isinstance(model, str) or not model:
             raise AgentUnavailable("pancode has no effective model")
-        data = await self._json(cwd, "connections", "--json")
         row = next(
             (row for row in data.get("connections", []) if isinstance(row, dict)
              and isinstance(row.get("connection"), dict)
@@ -154,6 +165,5 @@ class AgentPreflight:
             if model not in lineup or ctx.llm.capabilities(model).locality == "cloud":
                 locality = "cloud"
         return AgentSelection(
-            target_id=connection, model_id=model, locality=locality,
-            writer=await self._writer(cwd, writer),
+            target_id=connection, model_id=model, locality=locality, writer=chosen
         )
