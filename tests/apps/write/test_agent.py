@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from apps.write.agent import AgentRunner
+from apps.write.errors import AgentUnavailable
 from apps.write.preflight import AgentPreflight, AgentSelection
 from protoneo.sdk import ValidationFailed
 
@@ -140,3 +141,10 @@ async def test_preflight_pins_route_locality_and_local_writers(tmp_path: Path) -
     for refused in ("reviewer", "coder", "fetcher"):
         with pytest.raises(ValidationFailed):
             await preflight.resolve(ctx, tmp_path, refused)  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_preflight_reports_the_tail_of_pancode_stderr(tmp_path: Path) -> None:
+    executable = fake_pancode(tmp_path, "sys.stderr.write('x' * 900 + 'no route')\nsys.exit(2)\n")
+    with pytest.raises(AgentUnavailable, match=r"^pancode agents failed: x{392}no route$"):
+        await AgentPreflight(str(executable)).writers(tmp_path)
