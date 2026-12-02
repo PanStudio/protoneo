@@ -1,4 +1,4 @@
-"""Live (D-43): two seats on two models of one single-resident node, over kestrel.pdf.
+"""Live (D-43): two seats on two models of one single-resident node, over one paper.
 
 The lineup is $PROTONEO_LINEUP plus a gemma model on the node that serves its
 panel.technical (and vision) model, written to a temporary home with its own database. Seat one
@@ -6,8 +6,8 @@ runs gemma, seat two and the synthesizer run the technical model, so the node en
 the test on the model it had. The node gate must load each model once (one swap in
 the step), never overlap them, and record its waits as turn_waiting events. Needs
 PROTONEO_LINEUP naming a lineup under $PROTONEO_HOME/lineups whose technical model
-sits on a single-resident node that also serves gemma-4-26b-a4b-it, and kestrel.pdf
-under $PROTONEO_HOME/inputs.
+sits on a single-resident node that also serves gemma-4-26b-a4b-it. The paper is
+PROTONEO_LIVE_INPUT or the first PDF under $PROTONEO_HOME/inputs.
 """
 
 from __future__ import annotations
@@ -76,12 +76,14 @@ async def test_two_models_on_one_node_load_once_each(
     source = live_inputs.parent / "lineups" / f"{os.environ.get('PROTONEO_LINEUP', '')}.yaml"
     if not source.is_file():
         pytest.skip(f"needs PROTONEO_LINEUP naming a lineup at {source}")
-    paper = live_inputs / "kestrel.pdf"
-    if not paper.is_file():
-        pytest.skip(f"no {paper}")
+    chosen = os.environ.get("PROTONEO_LIVE_INPUT")
+    pdfs = [Path(chosen).expanduser()] if chosen else sorted(live_inputs.glob("*.pdf"))
+    if not pdfs or not pdfs[0].is_file():
+        pytest.skip(f"set PROTONEO_LIVE_INPUT or put a PDF in {live_inputs}")
+    paper = pdfs[0]
     home = tmp_path / "home"
     node, technical, gemma = _lineup(home, source)
-    shutil.copy(paper, tmp_path / "kestrel.pdf")
+    shutil.copy(paper, tmp_path / "paper.pdf")
     spec = tmp_path / "gate.yaml"
     _spec(spec)
     monkeypatch.setenv("PROTONEO_HOME", str(home))
@@ -94,7 +96,7 @@ async def test_two_models_on_one_node_load_once_each(
             gates.append(self)
 
     monkeypatch.setattr("protoneo.runtime.context.NodeGate", Recorded)
-    argv = [str(spec), "--lineup", "gate-live", "--source", str(tmp_path / "kestrel.pdf")]
+    argv = [str(spec), "--lineup", "gate-live", "--source", str(tmp_path / "paper.pdf")]
     out = io.StringIO()
     started = time.monotonic()
     code = await run_spec(run_parser().parse_args(argv), out=out)
