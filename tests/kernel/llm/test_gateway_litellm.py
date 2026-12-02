@@ -184,7 +184,7 @@ async def test_thinking_on_and_transient_retry(calls: _Fake) -> None:
     [
         ("http://127.0.0.1:1234/v1", "local"),
         ("http://localhost:8080", "local"),
-        ("http://192.0.2.140:4000/v1", "lan"),
+        ("http://192.168.1.140:4000/v1", "lan"),
         ("http://10.2.3.4/v1", "lan"),
         ("https://api.openai.com/v1", "cloud"),
         (None, "cloud"),
@@ -208,7 +208,7 @@ def test_family_table_and_served_names() -> None:
 def test_discovery_entry_and_explicit_overlay() -> None:
     entry = {
         "model_name": "edge/ornith1.5-35b-moe",
-        "litellm_params": {"api_base": "http://192.0.2.141:8080/v1"},
+        "litellm_params": {"api_base": "http://192.168.1.141:8080/v1"},
         "model_info": {"max_input_tokens": 1000, "supports_function_calling": True},
     }
     info = info_from_model_info(entry)

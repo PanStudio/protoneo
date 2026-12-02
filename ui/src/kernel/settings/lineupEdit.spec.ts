@@ -12,7 +12,7 @@ const choice = (route: string, kind: 'gateway' | 'subscription', node: string, c
 describe('lineup seat editor', () => {
   it('lists gateway models by node, then subscriptions, and keeps a held route nobody serves', () => {
     const opts = choiceOptions([choice('claude/sonnet', 'subscription', 'cloud'), choice('edge/q', 'gateway', 'edge'), choice('gpu/g', 'gateway', 'gpu', 131072)], ['laptop/old'])
-    expect(opts.map((o) => o.label)).toEqual(['gpu · g · 128K', 'mini · q', 'cloud · sonnet', 'laptop/old (not served now)'])
+    expect(opts.map((o) => o.label)).toEqual(['edge · q', 'gpu · g · 128K', 'cloud · sonnet', 'laptop/old (not served now)'])
   })
 
   it('sends only the roles whose model or thinking changed', () => {

@@ -3,7 +3,7 @@ import { toHealth } from './adapters'
 import { gatewayFix, gatewaySays, gatewayWhere } from './gateway'
 
 const REFUSED =
-  "the gateway at http://192.0.2.140:4000/v1 is unreachable: Client error '401 Unauthorized' for url 'http://192.0.2.140:4000/v1/models'"
+  "the gateway at http://192.168.1.140:4000/v1 is unreachable: Client error '401 Unauthorized' for url 'http://192.168.1.140:4000/v1/models'"
 
 describe('the model gateway in plain words', () => {
   it('tells a gateway never set up from one that fails, though the server calls both unavailable', () => {
@@ -19,7 +19,7 @@ describe('the model gateway in plain words', () => {
   it('names where a failing gateway is and what to do about a refused key', () => {
     const g = toHealth({ gateway: { state: 'unavailable', detail: REFUSED } }).gateway
     expect(gatewayWhere(g)).toBe('network')
-    expect(gatewaySays(g, null)).toBe("The gateway at 192.0.2.140:4000 refused the server's key, so no seat can reach its model.")
+    expect(gatewaySays(g, null)).toBe("The gateway at 192.168.1.140:4000 refused the server's key, so no seat can reach its model.")
     expect(gatewayFix(g)?.title).toBe('Give the server the gateway key')
     const down = { state: 'unreachable' as const, detail: 'the gateway at http://127.0.0.1:4000/v1 is unreachable: All connection attempts failed' }
     expect(gatewayWhere(down)).toBe('machine')

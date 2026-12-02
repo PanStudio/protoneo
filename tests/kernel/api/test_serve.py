@@ -20,7 +20,7 @@ import uvicorn
 from protoneo.api.serve import _serve, _server, is_loopback
 
 
-@pytest.mark.parametrize("host", ["0.0.0.0", "192.0.2.10", "::"])
+@pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.10", "::"])
 def test_serve_refuses_remote_bind_without_flag(host: str, tmp_path: Path) -> None:
     result = subprocess.run(
         [sys.executable, "-m", "protoneo.cli", "serve", "--host", host],

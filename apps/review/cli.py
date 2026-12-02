@@ -1,6 +1,6 @@
 """``protoneo review``: review one document on the kernel, resume a run, or rebuild outputs.
 
-    protoneo review <file> --program adaptive_venue --lineup lab-dev [--seed N]
+    protoneo review <file> --program adaptive_venue --lineup <name> [--seed N]
     protoneo review --resume <run_id>
     protoneo review --report <run_id>
     protoneo review program import --cfp <url-or-file> --form <file> [--id ID] [--base ID]

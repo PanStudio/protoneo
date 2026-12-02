@@ -33,7 +33,7 @@ describe('useSystemStore summary', () => {
     await system.loadSummary()
 
     expect(get).toHaveBeenCalledTimes(1)
-    expect(nodesOf(system.lineup).map((n) => n.node).sort()).toEqual(['cloud', 'gpu', 'edge'])
+    expect(nodesOf(system.lineup).map((n) => n.node).sort()).toEqual(['cloud', 'edge', 'gpu'])
     expect(system.health?.gateway.state).toBe('ok')
     expect(system.subscriptions.map((s) => s.loggedIn)).toEqual([true])
   })
