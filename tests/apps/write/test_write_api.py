@@ -49,8 +49,8 @@ class BlockingRunner:
 
 
 class FakePreflight:
-    async def resolve(self, ctx: Any, cwd: Path) -> AgentSelection:
-        return AgentSelection("local", "local/model", "local")
+    async def resolve(self, ctx: Any, cwd: Path, writer: str | None = None) -> AgentSelection:
+        return AgentSelection("local", "local/model", "local", writer)
 
 
 class ReadOnlyRunner:

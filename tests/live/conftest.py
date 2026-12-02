@@ -1,8 +1,8 @@
 """Live tests run real pipelines against the LLM gateway (rule 19).
 
 Every test under tests/live/ is marked `live` and may open sockets. Gateway
-tests need PROTONEO_LIVE=1 and LLM_BASE_URL. Write uses the agent's own target, so
-its module supplies its separate PROTONEO_LIVE and executable skip gate.
+tests need PROTONEO_LIVE=1 and LLM_BASE_URL. Write runs PanCode on its own route,
+so its module supplies its separate PROTONEO_LIVE and executable skip gate.
 """
 
 from __future__ import annotations

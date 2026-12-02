@@ -28,6 +28,7 @@ class Turn(BaseModel):
     agent_target_id: str = ""
     agent_model_id: str = ""
     model_locality: str = ""
+    writer: str | None = None
     expected_file_sha256: str | None = None
     status: WriteStatus
     agent_session_id: str | None = None
@@ -96,6 +97,9 @@ class CreateSession(BaseModel):
 class CreateTurn(BaseModel):
     session_id: str
     task: str = Field(min_length=1, max_length=16000)
+    # A workspace-editing PanCode agent, or "main" for PanCode's main agent;
+    # omitted uses PanWrite's writer when installed, else the main agent.
+    writer: str | None = Field(default=None, max_length=128)
 
 
 class FromReview(BaseModel):
@@ -103,6 +107,9 @@ class FromReview(BaseModel):
     run_id: str
     weakness_ids: list[str] = Field(min_length=1, max_length=20)
     expected_file_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    # A workspace-editing PanCode agent, or "main" for PanCode's main agent;
+    # omitted uses PanWrite's writer when installed, else the main agent.
+    writer: str | None = Field(default=None, max_length=128)
 
 
 class DiffView(BaseModel):
@@ -130,3 +137,14 @@ class BrowseResult(BaseModel):
 
 class VerifyRequest(BaseModel):
     program_id: Literal["self_check", "advisor_feedback"] = "self_check"
+
+
+class WriterView(BaseModel):
+    id: str
+    name: str
+    description: str
+
+
+class Writers(BaseModel):
+    writers: list[WriterView]
+    default: str

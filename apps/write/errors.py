@@ -7,7 +7,7 @@ from protoneo.sdk import Conflict, ValidationFailed
 
 class AgentUnavailable(ValidationFailed):
     type_uri = "urn:protoneo:error:write-agent-unavailable"
-    title = "Coding agent unavailable"
+    title = "PanCode unavailable"
     status = 503
 
 

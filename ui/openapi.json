@@ -2381,6 +2381,18 @@
             "minLength": 1,
             "title": "Task",
             "type": "string"
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writer"
           }
         },
         "required": [
@@ -3553,6 +3565,18 @@
             "minItems": 1,
             "title": "Weakness Ids",
             "type": "array"
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writer"
           }
         },
         "required": [
@@ -10695,6 +10719,17 @@
             },
             "title": "Weakness Ids",
             "type": "array"
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writer"
           }
         },
         "required": [
@@ -11758,6 +11793,50 @@
           "created_at"
         ],
         "title": "WriteEvent",
+        "type": "object"
+      },
+      "WriterView": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description"
+        ],
+        "title": "WriterView",
+        "type": "object"
+      },
+      "Writers": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "string"
+          },
+          "writers": {
+            "items": {
+              "$ref": "#/components/schemas/WriterView"
+            },
+            "title": "Writers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "writers",
+          "default"
+        ],
+        "title": "Writers",
         "type": "object"
       },
       "YourScore": {
@@ -15362,6 +15441,28 @@
           }
         },
         "summary": "Verify Turn",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
+    "/api/v1/apps/write/writers": {
+      "get": {
+        "description": "PanCode agents that may edit a manuscript, and the one a turn uses by default.",
+        "operationId": "list_writers_api_v1_apps_write_writers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Writers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Writers",
         "tags": [
           "ProtoNeo Write"
         ]
