@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 import pytest
 
-from apps.write.agent import AgentRunResult
+from apps.write.agent import AgentRunResult, turn_env
 from apps.write.manifest import WriteApp
 from apps.write.preflight import AgentPreflight, AgentSelection
 from apps.write.service import WriteService
@@ -162,10 +162,8 @@ async def test_restart_marks_orphaned_turn_failed_and_replays_terminal_event(
     ctx, service = await context(tmp_path)
     script = tmp_path / "fake-pancode"
     script.write_text("import time\ntime.sleep(60)\n")
-    # One exec: through a shebang, env's second exec briefly empties /proc/<pid>/cmdline,
-    # and the orphan check that startup() runs at once would not recognise the process.
     process = await asyncio.create_subprocess_exec(
-        sys.executable, str(script), "run", "--cwd", str(folder), start_new_session=True
+        sys.executable, str(script), start_new_session=True, env=turn_env(folder)
     )
     try:
         session = await service.create_session(str(folder), "paper.md", None)
