@@ -32,9 +32,8 @@ class WriteService:
         self.tasks: dict[str, asyncio.Task[None]] = {}
 
     async def startup(self) -> None:
-        for turn_id, pid, workspace in await self.store.recover():
-            if pid is not None:
-                await terminate_orphan(pid, Path(workspace))
+        for turn_id, _, workspace in await self.store.recover():
+            await terminate_orphan(Path(workspace))
             await self.store.fail_interrupted(turn_id)
 
     async def close(self) -> None:
