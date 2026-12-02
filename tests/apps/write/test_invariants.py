@@ -174,27 +174,34 @@ async def test_restart_marks_orphaned_turn_failed_and_replays_terminal_event(
     script.write_text(
         "import subprocess, sys, time\n"
         "worker = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'],"
-        " start_new_session=True)\n"
+        " start_new_session=True, stdout=subprocess.DEVNULL)\n"
         "print(worker.pid, flush=True)\n"
         "time.sleep(60)\n"
     )
-    process = await asyncio.create_subprocess_exec(
-        sys.executable, str(script), start_new_session=True, env=turn_env(folder),
-        stdout=asyncio.subprocess.PIPE,
+    session = await service.create_session(str(folder), "paper.md", None)
+    turn = await service.store.create_turn(
+        session.session_id, "Revise", [], AgentSelection("local", "model", "local"), None
     )
-    assert process.stdout is not None
-    worker = int(await asyncio.wait_for(process.stdout.readline(), 5))
-    try:
-        session = await service.create_session(str(folder), "paper.md", None)
-        turn = await service.store.create_turn(
-            session.session_id, "Revise", [], AgentSelection("local", "model", "local"), None
+
+    async def spawn(turn_id: str) -> tuple[asyncio.subprocess.Process, int]:
+        process = await asyncio.create_subprocess_exec(
+            sys.executable, str(script), start_new_session=True, env=turn_env(turn_id, folder),
+            stdout=asyncio.subprocess.PIPE,
         )
+        assert process.stdout is not None
+        return process, int(await asyncio.wait_for(process.stdout.readline(), 5))
+
+    process, worker = await spawn(turn.turn_id)
+    # Another server's live turn in the same workspace carries its own turn id and must survive.
+    other, other_worker = await spawn("wt_other")
+    try:
         assert await service.store.update_turn(turn.turn_id, "running")
         assert await service.store.set_process_pid(turn.turn_id, process.pid)
         restarted = WriteService(ctx)
         await restarted.startup()
         assert await asyncio.wait_for(process.wait(), 3) != 0
         assert not running(worker)
+        assert other.returncode is None and running(other_worker)
         recovered = await restarted.store.turn(turn.turn_id)
         assert recovered.status == "failed" and recovered.outcome == "interrupted"
         events = await restarted.store.events(turn.turn_id)
@@ -203,11 +210,12 @@ async def test_restart_marks_orphaned_turn_failed_and_replays_terminal_event(
         await restarted.startup()
         assert len(await restarted.store.events(turn.turn_id)) == len(events)
     finally:
-        if process.returncode is None:
-            process.kill()
-            await process.wait()
-        if running(worker):
-            os.kill(worker, signal.SIGKILL)
+        for proc, pid in ((process, worker), (other, other_worker)):
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+            if running(pid):
+                os.kill(pid, signal.SIGKILL)
         await ctx.close()
 
 

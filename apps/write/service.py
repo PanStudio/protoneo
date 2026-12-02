@@ -32,8 +32,8 @@ class WriteService:
         self.tasks: dict[str, asyncio.Task[None]] = {}
 
     async def startup(self) -> None:
-        for turn_id, _, workspace in await self.store.recover():
-            await terminate_orphan(Path(workspace))
+        for turn_id, workspace in await self.store.recover():
+            await terminate_orphan(turn_id, Path(workspace))
             await self.store.fail_interrupted(turn_id)
 
     async def close(self) -> None:
@@ -129,7 +129,7 @@ class WriteService:
                     raise asyncio.CancelledError()
 
             result = await self.runner.run_turn(
-                cwd, turn.task_prompt, session_id=session.agent_session_id,
+                cwd, turn.task_prompt, turn_id=turn.turn_id, session_id=session.agent_session_id,
                 target_id=turn.agent_target_id, model_id=turn.agent_model_id,
                 writer=turn.writer, on_event=on_event, on_start=on_start,
             )

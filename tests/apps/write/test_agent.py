@@ -40,7 +40,7 @@ async def test_streams_frames_and_reads_run_end(tmp_path: Path) -> None:
         started.append(pid)
 
     result = await AgentRunner(str(executable)).run_turn(
-        tmp_path, "fix the paper", session_id="previous", target_id="lab",
+        tmp_path, "fix the paper", turn_id="wt_1", session_id="previous", target_id="lab",
         model_id="lab/m", on_event=on_event, on_start=on_start,
     )
     assert len(started) == 1 and started[0] > 0
@@ -75,7 +75,7 @@ async def test_a_succeeded_run_completes_with_its_run_id(tmp_path: Path) -> None
         "print(json.dumps({'type': 'run_end', 'mode': 'agent', 'runId': 'r-7',"
         " 'outcome': 'succeeded', 'causes': []}))\n"
     ))
-    result = await AgentRunner(str(executable)).run_turn(tmp_path, "fix")
+    result = await AgentRunner(str(executable)).run_turn(tmp_path, "fix", turn_id="wt_1")
     assert (result.exit_code, result.session_id, result.outcome, result.error) == (
         0, "r-7", "completed", None,
     )
@@ -95,7 +95,7 @@ async def test_cancel_terminates_child(tmp_path: Path) -> None:
             started.set()
 
     task = asyncio.create_task(
-        AgentRunner(str(executable)).run_turn(tmp_path, "fix", on_event=on_event)
+        AgentRunner(str(executable)).run_turn(tmp_path, "fix", turn_id="wt_1", on_event=on_event)
     )
     await asyncio.wait_for(started.wait(), 2)
     task.cancel()
@@ -108,7 +108,7 @@ async def test_watchdog_terminates_stalled_child(tmp_path: Path) -> None:
     executable = fake_pancode(tmp_path, "import time\ntime.sleep(60)\n")
     with pytest.raises(TimeoutError):
         await asyncio.wait_for(
-            AgentRunner(str(executable)).run_turn(tmp_path, "fix", timeout=1), 7
+            AgentRunner(str(executable)).run_turn(tmp_path, "fix", turn_id="wt_1", timeout=1), 7
         )
 
 

@@ -210,16 +210,14 @@ class WriteStore:
             body=json.loads(row["body"]), created_at=row["created_at"],
         ) for row in rows]
 
-    async def recover(self) -> list[tuple[str, int | None, str]]:
+    async def recover(self) -> list[tuple[str, str]]:
+        """Each unfinished turn and its workspace, which together name its processes' marker."""
         rows = await self.tables.fetchall(
-            "SELECT t.turn_id,t.process_pid,s.workspace_path FROM app_write_turns t "
+            "SELECT t.turn_id,s.workspace_path FROM app_write_turns t "
             "JOIN app_write_sessions s ON s.session_id=t.session_id "
             "WHERE t.status IN ('pending','running')"
         )
-        return [
-            (str(row["turn_id"]), row["process_pid"], str(row["workspace_path"]))
-            for row in rows
-        ]
+        return [(str(row["turn_id"]), str(row["workspace_path"])) for row in rows]
 
     async def fail_interrupted(self, turn_id: str) -> bool:
         async with self.ctx.store.tx() as tx:
