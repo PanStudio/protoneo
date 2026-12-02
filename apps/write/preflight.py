@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from apps.write.agent import _LOCAL_TOOLS
 from apps.write.errors import AgentUnavailable
 from apps.write.models import WriterView
 from protoneo.sdk import KernelContext, ValidationFailed
@@ -20,11 +21,10 @@ DEFAULT_WRITER = "panwrite-section-writer"
 MAIN_AGENT = "main"
 # How much of a failed call's stderr an error carries.
 _STDERR_TAIL = 400
-# The tools a dispatched writer may need: no more than a main-agent turn's local read and edit,
-# so neither a shell nor the web can carry a manuscript off the machine.
-_WRITER_TOOLS = frozenset({
-    "read", "write", "edit", "grep", "find", "ls", "code_nav", "context", "ledger", "limitation",
-})
+# The tools a dispatched writer may need: a main-agent turn's local read and edit, plus PanCode's
+# in-process tools that navigate the workspace or record notes. Neither a shell nor the web is
+# among them, so no writer can carry a manuscript off the machine.
+_WRITER_TOOLS = frozenset(_LOCAL_TOOLS.split(",")) | {"code_nav", "context", "ledger", "limitation"}
 
 
 @dataclass(frozen=True)
