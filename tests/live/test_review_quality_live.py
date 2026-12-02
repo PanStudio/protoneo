@@ -35,7 +35,7 @@ FIXTURE = Path(__file__).parents[1] / "fixtures" / "sources" / "synthetic_system
 async def test_reviewer_review_records_kinds_dispositions_and_an_acting_audit(
     tmp_path: Path,
 ) -> None:
-    name = os.environ.get("PROTONEO_LINEUP", "lab-dev")
+    name = os.environ["PROTONEO_LINEUP"]
     real = Path(os.environ.get("PROTONEO_HOME", "~/.protoneo")).expanduser()
     (tmp_path / "lineups").mkdir()
     shutil.copy(real / "lineups" / f"{name}.yaml", tmp_path / "lineups" / f"{name}.yaml")

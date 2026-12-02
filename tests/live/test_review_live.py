@@ -54,7 +54,7 @@ def _table(markdown: str) -> dict[str, str]:
 
 
 def test_review_cli_live(live_inputs: Path) -> None:
-    lineup_name = os.environ.get("PROTONEO_LINEUP", "lab-dev")
+    lineup_name = os.environ["PROTONEO_LINEUP"]
     cmd = [sys.executable, "-m", "protoneo.cli", "review", str(_input(live_inputs)),
            "--program", "adaptive_venue", "--lineup", lineup_name]  # fmt: skip
     done = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S, check=False)

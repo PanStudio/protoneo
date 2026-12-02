@@ -96,7 +96,7 @@ def _report(label: str, exchange: ReaderExchange, first: float | None, total: fl
 async def test_reader_chat_live(tmp_path: Path) -> None:
     db = _copy_store(tmp_path / "data")
     store = await Store.open(db, artifact_root=tmp_path / "data" / "artifacts")
-    lineup = Lineup.load(os.environ.get("PROTONEO_LINEUP", "lab-dev"))
+    lineup = Lineup.load()
     base, key = lineup.endpoint()
     gateway = LiteLLMGateway.for_openai_compatible(base, key, model_info=lineup.model_infos())
     await gateway.discover()

@@ -85,7 +85,7 @@ async def _interview(tmp: Path) -> None:
         cid, pid, value, stance_id = _pick(before)
         crit = before.spec.criterion(cid)
         decided = before.decisions[cid].value
-        lineup = Lineup.load(os.environ.get("PROTONEO_LINEUP", "lab-dev"))
+        lineup = Lineup.load()
         base, key = lineup.endpoint()
         gateway = LiteLLMGateway.for_openai_compatible(base, key, model_info=lineup.model_infos())
         await gateway.discover()

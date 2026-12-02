@@ -34,7 +34,7 @@ async def _record(run_id: str) -> RunRecord:
 
 
 def test_decide_cli_live() -> None:
-    lineup = os.environ.get("PROTONEO_LINEUP", "lab-dev")
+    lineup = os.environ["PROTONEO_LINEUP"]
     cmd = [sys.executable, "-m", "protoneo.cli", "decide", str(ADR), "--lineup", lineup,
            *(arg for o in OPTIONS for arg in ("--option", o))]  # fmt: skip
     done = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S, check=False)

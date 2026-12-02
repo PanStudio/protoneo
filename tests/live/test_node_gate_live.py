@@ -1,10 +1,13 @@
 """Live (D-43): two seats on two models of one single-resident node, over kestrel.pdf.
 
-The lineup is lab-mix plus a gemma model on gpu, written to a temporary home
-with its own database. Seat one runs gemma, seat two and the synthesizer run
-qwopus, so gpu ends the test on the model it had. The node gate must load each
-model once (one swap in the step), never overlap them, and record its waits as turn_waiting
-events. Needs PROTONEO_LINEUP=lab-mix and kestrel.pdf under $PROTONEO_HOME/inputs.
+The lineup is $PROTONEO_LINEUP plus a gemma model on the node that serves its
+panel.technical (and vision) model, written to a temporary home with its own database. Seat one
+runs gemma, seat two and the synthesizer run the technical model, so the node ends
+the test on the model it had. The node gate must load each model once (one swap in
+the step), never overlap them, and record its waits as turn_waiting events. Needs
+PROTONEO_LINEUP naming a lineup under $PROTONEO_HOME/lineups whose technical model
+sits on a single-resident node that also serves gemma-4-26b-a4b-it, and kestrel.pdf
+under $PROTONEO_HOME/inputs.
 """
 
 from __future__ import annotations
@@ -25,20 +28,21 @@ from protoneo.cli import run_parser
 from protoneo.llm import node_gate
 from protoneo.store import Store
 
-QWOPUS = "gpu/qwopus3.8-27b-flash-v2"
-GEMMA = "gpu/gemma-4-26b-a4b-it"
-
-
-def _lineup(home: Path, source: Path) -> None:
+def _lineup(home: Path, source: Path) -> tuple[str, str, str]:
+    """Write the gate lineup; return the node, its technical model route and the gemma route."""
     data = yaml.safe_load(source.read_text())
+    technical = data["models"][data["roles"]["panel"]["technical"]]
+    node, route = technical["node"], technical["route"]
+    gemma = f"{route.split('/', 1)[0]}/gemma-4-26b-a4b-it"
     data["name"] = "gate-live"
     data["models"]["gemma"] = {
-        "route": GEMMA, "node": "gpu", "family": "gemma", "context_window": 131072,
+        "route": gemma, "node": node, "family": "gemma", "context_window": 131072,
         "capabilities": {"tools": True, "json_schema": True}, "max_tokens": 8192,
     }  # fmt: skip
     data["roles"]["panel"]["gemma"] = "gemma"
     (home / "lineups").mkdir(parents=True)
     (home / "lineups" / "gate-live.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
+    return node, route, gemma
 
 
 def _spec(path: Path) -> None:
@@ -55,7 +59,7 @@ def _spec(path: Path) -> None:
                       "decision_rule": "median"}],
         "participants": [
             seat("p_gemma", "panel.gemma", ["assess"]),
-            seat("p_qwopus", "panel.technical", ["assess"]),
+            seat("p_technical", "panel.technical", ["assess"]),
             seat("p_synth", "panel.technical", ["synthesize"]),
         ],
         "protocol": {"name": "sequence", "params": {"phases": [
@@ -65,17 +69,17 @@ def _spec(path: Path) -> None:
     }))  # fmt: skip
 
 
-async def test_two_models_on_gpu_load_once_each(
+async def test_two_models_on_one_node_load_once_each(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live_inputs: Path
 ) -> None:
-    if os.environ.get("PROTONEO_LINEUP") != "lab-mix":
-        pytest.skip("needs PROTONEO_LINEUP=lab-mix")
+    source = live_inputs.parent / "lineups" / f"{os.environ.get('PROTONEO_LINEUP', '')}.yaml"
+    if not source.is_file():
+        pytest.skip(f"needs PROTONEO_LINEUP naming a lineup at {source}")
     paper = live_inputs / "kestrel.pdf"
     if not paper.is_file():
         pytest.skip(f"no {paper}")
-    real_home = live_inputs.parent
     home = tmp_path / "home"
-    _lineup(home, real_home / "lineups" / "lab-mix.yaml")
+    node, technical, gemma = _lineup(home, source)
     shutil.copy(paper, tmp_path / "kestrel.pdf")
     spec = tmp_path / "gate.yaml"
     _spec(spec)
@@ -106,15 +110,15 @@ async def test_two_models_on_gpu_load_once_each(
     waits = [e.data for e in events if e.type == "turn_waiting"]
     [gate] = gates
     summary = {
-        "run": run.status, "seconds": round(took, 1), "loads": gate.loads("gpu"),
-        "swaps": gate.swaps("gpu"), "waits": waits,
+        "run": run.status, "seconds": round(took, 1), "loads": gate.loads(node),
+        "swaps": gate.swaps(node), "waits": waits,
         "turns": [(t.participant_id, t.status, t.model_served, t.latency_ms) for t in turns],
     }  # fmt: skip
     print(json.dumps(summary, indent=1))
     assert run.status == "completed"
-    # Ingest describes figures on qwopus first; the panel step then loads each model once.
-    loads = gate.loads("gpu")
-    assert loads[-2:] == [GEMMA, QWOPUS] and set(loads[:-2]) <= {QWOPUS}
-    assert gate.swaps("gpu") == len(loads) - 1
-    assert {t.model_served for t in turns} == {GEMMA, QWOPUS}
+    # Ingest describes figures on the technical model first; the panel step then loads each model once.
+    loads = gate.loads(node)
+    assert loads[-2:] == [gemma, technical] and set(loads[:-2]) <= {technical}
+    assert gate.swaps(node) == len(loads) - 1
+    assert {t.model_served for t in turns} == {gemma, technical}
     assert any(w["waiting"] for w in waits) and any(not w["waiting"] for w in waits)
