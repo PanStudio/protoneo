@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from apps.write.errors import AgentUnavailable
+from apps.write.models import WriterView
 from protoneo.sdk import KernelContext, ValidationFailed
 
 # PanWrite's revision writer, used when it is installed and the turn names none.
@@ -32,13 +33,6 @@ class AgentSelection:
     model_id: str
     locality: str
     writer: str | None = None
-
-
-@dataclass(frozen=True)
-class Writer:
-    id: str
-    name: str
-    description: str
 
 
 def _local_writer(row: dict[str, Any]) -> bool:
@@ -96,14 +90,17 @@ class AgentPreflight:
         except ValueError as exc:
             raise AgentUnavailable("pancode returned invalid JSON") from exc
 
-    async def writers(self, cwd: Path) -> tuple[list[Writer], str]:
+    async def writers(self, cwd: Path) -> tuple[list[WriterView], str]:
         """Recipes that edit a workspace with local tools only, and the writer a turn defaults to.
 
         The default is PanWrite's section writer when it is among them, else the main agent.
         """
         rows = await self._json(cwd, "agents", "list", "--json")
         found = [
-            Writer(row["id"], str(row.get("name") or row["id"]), str(row.get("description", "")))
+            WriterView(
+                id=row["id"], name=str(row.get("name") or row["id"]),
+                description=str(row.get("description", "")),
+            )
             for row in (rows if isinstance(rows, list) else [])
             if isinstance(row, dict) and isinstance(row.get("id"), str)
             and row.get("capabilityClass") == "workspace-edit" and _local_writer(row)

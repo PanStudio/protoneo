@@ -27,7 +27,6 @@ from apps.write.models import (
     VerifyRequest,
     WriteEvent,
     Writers,
-    WriterView,
 )
 from apps.write.service import WriteService
 from apps.write.verify import verify
@@ -144,7 +143,7 @@ def write_router(ctx: KernelContext, service: WriteService) -> APIRouter:
     async def list_writers() -> Writers:
         """PanCode agents that may edit a manuscript, and the one a turn uses by default."""
         found, default = await service.preflight.writers(Path.home())
-        return Writers(writers=[WriterView(**vars(writer)) for writer in found], default=default)
+        return Writers(writers=found, default=default)
 
     @router.get("/turns/{turn_id}")
     async def get_turn(turn_id: str) -> Turn:
