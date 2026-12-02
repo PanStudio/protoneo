@@ -17,6 +17,8 @@ from protoneo.sdk import KernelContext, ValidationFailed
 DEFAULT_WRITER = "panwrite-section-writer"
 # The writer name that asks for PanCode's main agent in change mode.
 MAIN_AGENT = "main"
+# How much of a failed call's stderr an error carries.
+_STDERR_TAIL = 400
 # The tools a dispatched writer may need: no more than a main-agent turn's local read and edit,
 # so neither a shell nor the web can carry a manuscript off the machine.
 _WRITER_TOOLS = frozenset({
@@ -81,13 +83,14 @@ class AgentPreflight:
         except FileNotFoundError as exc:
             raise AgentUnavailable("pancode is not installed or is missing from PATH") from exc
         try:
-            stdout, _ = await asyncio.wait_for(process.communicate(), timeout=20)
+            stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=20)
         except TimeoutError as exc:
             process.kill()
             await process.wait()
             raise AgentUnavailable("pancode configuration inspection timed out") from exc
         if process.returncode != 0:
-            raise AgentUnavailable(f"pancode {args[0]} failed")
+            tail = stderr.decode(errors="replace").strip()[-_STDERR_TAIL:]
+            raise AgentUnavailable(f"pancode {args[0]} failed" + (f": {tail}" if tail else ""))
         try:
             return json.loads(stdout)
         except ValueError as exc:
