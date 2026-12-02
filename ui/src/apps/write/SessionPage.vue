@@ -17,6 +17,7 @@ import PSteer from '../../kernel/ui/PSteer.vue'
 import PWorking from '../../kernel/ui/PWorking.vue'
 import EditTurn from './EditTurn.vue'
 import HandoffPanel from './HandoffPanel.vue'
+import WriterPicker from './WriterPicker.vue'
 import { chronological, isLive, plural, sessionProgress, stoppedSay, writerPhase } from './progress'
 import { useWriteStore, type WriteEvent, type WriteTurn } from './store'
 
@@ -214,6 +215,7 @@ watch(
     logs.value = {}
     checking.value = []
     await write.loadSession(id)
+    if (!write.writers.length) void write.loadWriters()
     if (write.verifications.length) void refreshJobs()
     const asked = typeof route.query.turn === 'string' ? turns.value.find((t) => t.turn_id === route.query.turn) : null
     if (asked) {
@@ -305,6 +307,7 @@ onBeforeUnmount(() => {
           :busy="!!drafting" :disabled="write.busy && !drafting" :quiet="!!move.go"
           @send="send" @stop="stop"
         />
+        <WriterPicker :disabled="!!drafting" />
         <p class="foot-note">The writer edits the file in this workspace. Each edit waits here for you to keep or set aside.</p>
       </div>
     </div>

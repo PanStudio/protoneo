@@ -59,7 +59,7 @@ class WriteService:
 
     async def submit(
         self, session_id: str, prompt: str, weakness_ids: list[str] | None = None,
-        expected_file_sha256: str | None = None,
+        expected_file_sha256: str | None = None, writer: str | None = None,
     ) -> Turn:
         session = await self.store.session(session_id)
         cwd, target = validate_workspace(session.workspace_path, session.active_file)
@@ -74,7 +74,7 @@ class WriteService:
             and await asyncio.to_thread(file_sha256, target) != expected_file_sha256
         ):
             raise StaleManuscript("the selected file changed after handoff preview")
-        selection = await self.preflight.resolve(self.ctx, cwd)
+        selection = await self.preflight.resolve(self.ctx, cwd, writer)
         if (
             expected_file_sha256
             and await asyncio.to_thread(file_sha256, target) != expected_file_sha256
@@ -111,16 +111,11 @@ class WriteService:
             if turn.expected_file_sha256 is not None:
                 active = cwd / session.active_file
                 if await asyncio.to_thread(file_sha256, active) != turn.expected_file_sha256:
-                    raise StaleManuscript("the selected file changed before Agent started")
+                    raise StaleManuscript("the selected file changed before the agent started")
             await self.store.update_turn(turn.turn_id, "running")
             await self.store.event(turn.turn_id, {"type": "write_status", "status": "running"})
 
             async def on_event(body: dict[str, object]) -> None:
-                nonlocal agent_id
-                event_session = body.get("id")
-                if body.get("type") == "session" and isinstance(event_session, str):
-                    agent_id = event_session
-                    await self.store.set_agent_session(session.session_id, event_session)
                 await self.store.event(turn.turn_id, body)
 
             async def on_start(pid: int) -> None:
@@ -130,7 +125,7 @@ class WriteService:
             result = await self.runner.run_turn(
                 cwd, turn.task_prompt, session_id=session.agent_session_id,
                 target_id=turn.agent_target_id, model_id=turn.agent_model_id,
-                on_event=on_event, on_start=on_start,
+                writer=turn.writer, on_event=on_event, on_start=on_start,
             )
             after = await asyncio.to_thread(snapshot, cwd)
             changes = diff(before, after)
@@ -139,7 +134,10 @@ class WriteService:
                 and result.outcome not in ("failed", "timed_out", "cancelled") else "failed"
             )
             outcome = result.outcome or ("completed" if status == "completed" else "failed")
-            agent_id = result.session_id or agent_id
+            agent_id = result.session_id
+            if agent_id is not None and turn.writer is None:
+                # Only a main-agent session can be resumed by the next turn.
+                await self.store.set_agent_session(session.session_id, agent_id)
             changed = await self.store.update_turn(
                 turn.turn_id, status, exit_code=result.exit_code, outcome=outcome,
                 agent_session_id=agent_id, diff_text=changes,

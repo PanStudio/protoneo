@@ -1135,6 +1135,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/write/writers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Writers
+         * @description PanCode agents that may edit a manuscript, and the one a turn uses by default.
+         */
+        get: operations["list_writers_api_v1_apps_write_writers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/batch": {
         parameters: {
             query?: never;
@@ -3268,6 +3288,8 @@ export interface components {
             session_id: string;
             /** Task */
             task: string;
+            /** Writer */
+            writer?: string | null;
         };
         /**
          * Criterion
@@ -3701,6 +3723,8 @@ export interface components {
             session_id: string;
             /** Weakness Ids */
             weakness_ids: string[];
+            /** Writer */
+            writer?: string | null;
         };
         /**
          * GatewayHealth
@@ -6515,6 +6539,8 @@ export interface components {
              * @default []
              */
             weakness_ids: string[];
+            /** Writer */
+            writer?: string | null;
         };
         /**
          * TurnBrief
@@ -6948,6 +6974,22 @@ export interface components {
             event_id: number;
             /** Turn Id */
             turn_id: string;
+        };
+        /** WriterView */
+        WriterView: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** Writers */
+        Writers: {
+            /** Default */
+            default: string;
+            /** Writers */
+            writers: components["schemas"]["WriterView"][];
         };
         /** YourScore */
         YourScore: {
@@ -9269,6 +9311,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_writers_api_v1_apps_write_writers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Writers"];
                 };
             };
         };

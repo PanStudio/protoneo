@@ -1,4 +1,8 @@
-"""Opt-in the coding agent smoke test on a disposable text manuscript."""
+"""Opt-in PanCode smoke test on a disposable text manuscript.
+
+PROTONEO_LIVE_CONNECTION picks the PanCode connection and PROTONEO_LIVE_WRITER a
+workspace-editing agent (such as panwrite-section-writer); both are optional.
+"""
 
 from __future__ import annotations
 
@@ -15,8 +19,8 @@ pytestmark = [
     pytest.mark.live,
     pytest.mark.enable_socket,
     pytest.mark.skipif(
-        os.environ.get("PROTONEO_LIVE") != "1" or shutil.which("coding-agent") is None,
-        reason="requires PROTONEO_LIVE=1 and coding-agent on PATH",
+        os.environ.get("PROTONEO_LIVE") != "1" or shutil.which("pancode") is None,
+        reason="requires PROTONEO_LIVE=1 and pancode on PATH",
     ),
 ]
 
@@ -30,9 +34,10 @@ async def test_agent_edits_disposable_manuscript(tmp_path: Path) -> None:
             tmp_path,
             "Add the exact sentence 'The sample size is ten.' after the existing "
             "methods sentence in paper.md. Change nothing else.",
-            timeout=120,
+            target_id=os.environ.get("PROTONEO_LIVE_CONNECTION"),
+            writer=os.environ.get("PROTONEO_LIVE_WRITER"), timeout=240,
         ),
-        timeout=130,
+        timeout=260,
     )
     assert result.exit_code == 0, result.error
     assert "The sample size is ten." in paper.read_text()

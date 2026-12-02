@@ -17,6 +17,7 @@ export type BrowseResult = components['schemas']['BrowseResult']
 export type Verification = components['schemas']['Verification']
 export type DiffView = components['schemas']['DiffView']
 export type ReviewJob = components['schemas']['JobView']
+export type WriterView = components['schemas']['WriterView']
 
 const TERMINAL = new Set(['completed', 'failed', 'cancelled'])
 /** How long one summaries read answers every asker; the drive bar's nudge waits past it. */
@@ -43,6 +44,10 @@ export const useWriteStore = defineStore('app-write', () => {
   const browseResult = shallowRef<BrowseResult | null>(null)
   const verifications = shallowRef<Verification[]>([])
   const reviewJobs = shallowRef<ReviewJob[]>([])
+  /** PanCode agents that may edit the manuscript, PanWrite's writers among them. */
+  const writers = shallowRef<WriterView[]>([])
+  /** The agent the next turn runs: a writer's id, or 'main' for PanCode's main agent. */
+  const writer = ref('main')
   /** The turn whose verdict is being saved. */
   const deciding = ref<string | null>(null)
   /** Why a turn's verdict did not save, by turn; cleared when it is tried again. */
@@ -178,6 +183,7 @@ export const useWriteStore = defineStore('app-write', () => {
           run_id: selected.run_id,
           weakness_ids: selected.selected_weakness_ids,
           expected_file_sha256: selected.active_file_sha256,
+          writer: writer.value,
         },
       })
       turns.value = [made, ...turns.value]
@@ -189,7 +195,7 @@ export const useWriteStore = defineStore('app-write', () => {
 
   async function launchTask(sessionId: string, task: string): Promise<WriteTurn> {
     return run(async () => {
-      const made = await api.post('/api/v1/apps/write/turns', { body: { session_id: sessionId, task } })
+      const made = await api.post('/api/v1/apps/write/turns', { body: { session_id: sessionId, task, writer: writer.value } })
       turns.value = [made, ...turns.value]
       turn.value = made
       return made
@@ -311,15 +317,26 @@ export const useWriteStore = defineStore('app-write', () => {
     })
   }
 
+  /** Without PanCode the list stays empty and the server reports it at launch. */
+  async function loadWriters(): Promise<void> {
+    try {
+      const found = await api.get('/api/v1/apps/write/writers')
+      writers.value = found.writers
+      writer.value = found.default
+    } catch {
+      writers.value = []
+    }
+  }
+
   async function loadReviewJobs(): Promise<void> {
     reviewJobs.value = await api.get('/api/v1/apps/review/jobs', { query: { limit: 1000 } })
   }
 
   return {
     sessions, session, turns, turn, events, diff, weaknesses, preview, browseResult,
-    verifications, reviewJobs, deciding, verdictError, loading, busy, following, error, missing,
+    verifications, reviewJobs, writers, writer, deciding, verdictError, loading, busy, following, error, missing,
     summaries, loadSessions, browse, createSession, loadSession, loadWeaknesses, previewHandoff,
     clearPreview, launchHandoff, launchTask, loadTurn, loadDiff, turnEvents, loadEvents, follow,
-    stopFollowing, setVerdict, cancel, verify, loadReviewJobs,
+    stopFollowing, setVerdict, cancel, verify, loadReviewJobs, loadWriters,
   }
 })

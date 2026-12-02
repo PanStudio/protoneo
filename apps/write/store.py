@@ -116,7 +116,7 @@ class WriteStore:
             turn_id=new_id("wt"), session_id=session_id, task_prompt=task_prompt,
             weakness_ids=weakness_ids, status="pending", created_at=now_iso(),
             agent_target_id=selection.target_id, agent_model_id=selection.model_id,
-            model_locality=selection.locality,
+            model_locality=selection.locality, writer=selection.writer,
             expected_file_sha256=expected_file_sha256,
         )
         try:
@@ -124,11 +124,12 @@ class WriteStore:
                 await self.tables.execute(
                     tx, "INSERT INTO app_write_turns "
                     "(turn_id,session_id,task_prompt,weakness_ids,status,created_at,"
-                    "agent_target_id,agent_model_id,model_locality,expected_file_sha256) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    "agent_target_id,agent_model_id,model_locality,writer,expected_file_sha256) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     (turn.turn_id, session_id, task_prompt, json.dumps(weakness_ids),
                      "pending", turn.created_at, selection.target_id,
-                     selection.model_id, selection.locality, expected_file_sha256),
+                     selection.model_id, selection.locality, selection.writer,
+                     expected_file_sha256),
                 )
         except sqlite3.IntegrityError as exc:
             raise Conflict("a Write turn is already active in this session") from exc

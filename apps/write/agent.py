@@ -1,4 +1,10 @@
-"""Supervise one the coding agent headless turn without a shell."""
+"""Run one PanCode turn on a manuscript workspace and stream its events.
+
+A turn is ``pancode run --output-format stream-json`` in the workspace: either the
+main agent in change mode, or one writing agent (a PanWrite recipe such as
+``panwrite-section-writer``) dispatched with ``--agent``. Every stdout line is a
+schema v3 frame: ``session``, the engine's event frames, then ``run_end``.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +19,9 @@ from typing import Any
 
 EventCallback = Callable[[dict[str, Any]], Awaitable[None]]
 StartCallback = Callable[[int], Awaitable[None]]
-_LOCAL_TOOLS = "read,grep,find,ls,code_nav,write,edit"
+_LOCAL_TOOLS = "read,grep,find,ls,write,edit"
+# run_end outcomes in Write's vocabulary; failed and timed_out keep their names.
+_OUTCOMES = {"succeeded": "completed", "canceled": "cancelled"}
 
 
 @dataclass(frozen=True)
@@ -48,7 +56,7 @@ def _is_our_orphan(pid: int, cwd: Path) -> bool:
         return (
             marker > 0 and marker + 1 < len(decoded)
             and Path(decoded[marker + 1]).resolve() == cwd.resolve()
-            and any("coding-agent" in arg for arg in decoded[:marker])
+            and any("pancode" in arg for arg in decoded[:marker])
             and os.getpgid(pid) == pid
         )
     except (OSError, ValueError):
@@ -56,7 +64,7 @@ def _is_our_orphan(pid: int, cwd: Path) -> bool:
 
 
 async def terminate_orphan(pid: int, cwd: Path) -> bool:
-    """Stop a still-running Agent process from a server that exited mid-turn."""
+    """Stop a PanCode turn still running from a server that exited mid-turn."""
     if not _is_our_orphan(pid, cwd):
         return False
     try:
@@ -75,30 +83,60 @@ async def terminate_orphan(pid: int, cwd: Path) -> bool:
     return True
 
 
+def _run_end(frame: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
+    """The session or run id, Write outcome and error text a run_end frame reports."""
+    run_id = frame.get("sessionId") or frame.get("runId")
+    outcome = frame.get("outcome")
+    causes = [
+        cause.get("message") or cause.get("code")
+        for cause in frame.get("causes") or [] if isinstance(cause, dict)
+    ]
+    return (
+        run_id if isinstance(run_id, str) else None,
+        _OUTCOMES.get(outcome, outcome) if isinstance(outcome, str) else None,
+        "; ".join(str(c) for c in causes if c) or None,
+    )
+
+
 class AgentRunner:
-    def __init__(self, executable: str = "coding-agent") -> None:
+    def __init__(self, executable: str = "pancode") -> None:
         self.executable = executable
+
+    def command(
+        self, cwd: Path, task: str, *, session_id: str | None, connection: str | None,
+        model: str | None, writer: str | None, autonomy: str, timeout: int,
+    ) -> list[str]:
+        args = [
+            self.executable, "run", "--cwd", str(cwd), "--output-format", "stream-json",
+            "--timeout", f"{timeout}s",
+        ]
+        if writer is not None:
+            # A dispatched recipe brings its own tools and turn contract.
+            args += ["--agent", writer]
+        else:
+            args += [
+                "--autonomy", autonomy, "--turn-mode", "change", "--no-delegate",
+                "--no-skills", "--allow-tools", _LOCAL_TOOLS, "--on-permission", "deny",
+            ]
+            if model is not None:
+                args += ["--model", model]
+            if session_id is not None:
+                args += ["--resume", session_id]
+        if connection is not None:
+            args += ["--connection", connection]
+        return [*args, "--", task]
 
     async def run_turn(
         self, cwd: Path, task: str, *, session_id: str | None = None,
         target_id: str | None = None, model_id: str | None = None,
-        autonomy: str = "yolo", timeout: int = 300,
+        writer: str | None = None, autonomy: str = "yolo", timeout: int = 300,
         on_event: EventCallback | None = None,
         on_start: StartCallback | None = None,
     ) -> AgentRunResult:
-        args = [
-            self.executable, "run", "--cwd", str(cwd), "--autonomy", autonomy,
-            "--turn-mode", "change", "--json", "--json-events", "full",
-            "--timeout", str(timeout), "--no-delegate", "--no-skills",
-            "--allow-tools", _LOCAL_TOOLS,
-        ]
-        if target_id is not None:
-            args += ["--target", target_id]
-        if model_id is not None:
-            args += ["--model", model_id]
-        if session_id is not None:
-            args += ["--session", session_id]
-        args.append(task)
+        args = self.command(
+            cwd, task, session_id=session_id, connection=target_id, model=model_id,
+            writer=writer, autonomy=autonomy, timeout=timeout,
+        )
         try:
             process = await asyncio.create_subprocess_exec(
                 *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
@@ -114,12 +152,10 @@ class AgentRunner:
                 raise
         assert process.stdout is not None and process.stderr is not None
         stdout, stderr = process.stdout, process.stderr
-        agent_session: str | None = None
-        outcome: str | None = None
-        error: str | None = None
+        ended: tuple[str | None, str | None, str | None] = (None, None, None)
 
         async def read_stdout() -> None:
-            nonlocal agent_session, outcome
+            nonlocal ended
             while line := await stdout.readline():
                 try:
                     event = json.loads(line)
@@ -127,12 +163,8 @@ class AgentRunner:
                     event = {"type": "output", "text": line.decode("utf-8", "replace").strip()}
                 if not isinstance(event, dict):
                     event = {"type": "output", "value": event}
-                if event.get("type") == "session" and isinstance(event.get("id"), str):
-                    agent_session = event["id"]
-                if event.get("type") == "receipt":
-                    receipt = event.get("receipt", event)
-                    if isinstance(receipt, dict):
-                        outcome = receipt.get("outcome") or receipt.get("status")
+                if event.get("type") == "run_end":
+                    ended = _run_end(event)
                 if on_event is not None:
                     await on_event(event)
 
@@ -146,17 +178,15 @@ class AgentRunner:
 
         stderr_task = asyncio.create_task(read_stderr())
         try:
-            await asyncio.wait_for(read_stdout(), timeout=timeout + 2)
+            await asyncio.wait_for(read_stdout(), timeout=timeout + 5)
             code = await asyncio.wait_for(process.wait(), timeout=5)
-            error = await stderr_task or None
-        except (TimeoutError, asyncio.CancelledError):
-            await _stop(process)
-            await stderr_task
-            raise
+            stderr_text = await stderr_task
         except BaseException:
             await _stop(process)
             await stderr_task
             raise
+        run_id, outcome, causes = ended
         if code == 124:
             outcome = "timed_out"
-        return AgentRunResult(code, agent_session, outcome, error if code else None)
+        error = (causes or stderr_text or None) if code else None
+        return AgentRunResult(code, run_id, outcome, error)
