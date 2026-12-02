@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -159,11 +160,12 @@ async def test_restart_marks_orphaned_turn_failed_and_replays_terminal_event(
 ) -> None:
     folder = manuscript(tmp_path, monkeypatch)
     ctx, service = await context(tmp_path)
-    executable = tmp_path / "fake-coding-agent"
-    executable.write_text("#!/usr/bin/env python3\nimport time\ntime.sleep(60)\n")
-    executable.chmod(0o755)
+    script = tmp_path / "fake-coding-agent"
+    script.write_text("import time\ntime.sleep(60)\n")
+    # One exec: through a shebang, env's second exec briefly empties /proc/<pid>/cmdline,
+    # and the orphan check that startup() runs at once would not recognise the process.
     process = await asyncio.create_subprocess_exec(
-        str(executable), "run", "--cwd", str(folder), start_new_session=True
+        sys.executable, str(script), "run", "--cwd", str(folder), start_new_session=True
     )
     try:
         session = await service.create_session(str(folder), "paper.md", None)
