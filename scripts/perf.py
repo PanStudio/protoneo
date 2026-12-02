@@ -438,7 +438,7 @@ def _run_with_server(args: argparse.Namespace, bundles: dict[str, Any]) -> dict[
     with tempfile.TemporaryDirectory(prefix="protoneo-perf-") as tmp:
         snap = Path(tmp)
         token = _snapshot_home(source_home, snap)
-        env_file = Path(".env")
+        env_file = args.env_file.resolve()
         env_args = ["--env-file", str(env_file)] if env_file.is_file() else []
         cmd = [
             "uv",
@@ -477,6 +477,9 @@ def main() -> int:
     default_home = str(Path.home() / ".protoneo")
     parser.add_argument("--home", default=default_home, help="Data directory to snapshot")
     parser.add_argument("--port", type=int, default=5024, help="Local port for spawned server")
+    parser.add_argument(
+        "--env-file", type=Path, default=Path(".env"), help="Env file for the spawned server, if it exists"
+    )
     parser.add_argument("--build", action="store_true", help="Run UI build before measuring")
     parser.add_argument("--json", type=Path, help="Write JSON report to path")
     parser.add_argument("--no-fail", action="store_true", help="Exit 0 even on budget failures")
