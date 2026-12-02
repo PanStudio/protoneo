@@ -67,4 +67,16 @@ describe('writerSteps', () => {
       ['The writer finished', '2 tool calls · 25,853 tokens · 7 s', false],
     ])
   })
+
+  it('streams the deltas the main agent sends at the top level', () => {
+    const steps = writerSteps([
+      ev(1, { type: 'turn_start' }),
+      ev(2, { type: 'thinking_delta', delta: 'Check ' }),
+      ev(3, { type: 'thinking_delta', delta: 'the abstract.' }),
+      ev(4, { type: 'text_delta', delta: 'Do' }),
+      ev(5, { type: 'text_delta', delta: 'ne.' }),
+      ev(6, { type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } }),
+    ])
+    expect(steps.map((s) => [s.act, s.detail])).toEqual([['Thought', 'Check the abstract.'], ['Said', 'Done.']])
+  })
 })

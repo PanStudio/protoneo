@@ -81,8 +81,8 @@ export function writerSteps(events: readonly WriteEvent[]): WriterStep[] {
     const body = event.body
     const type = str(body.type) || 'event'
 
-    // PanCode streams thinking and text as deltas inside message_update frames.
-    const update = type === 'message_update' ? obj(body.assistantMessageEvent) : {}
+    // The main agent streams deltas at the top level; a dispatched writer nests them in message_update.
+    const update = type === 'message_update' ? obj(body.assistantMessageEvent) : body
     if (update.type === 'thinking_delta' || update.type === 'text_delta') {
       const kind = update.type === 'thinking_delta' ? 'thought' : 'said'
       if (stream?.kind !== kind) stream = add(event, { kind, act: kind === 'thought' ? 'Thought' : 'Said', detail: '' })
