@@ -46,8 +46,8 @@ export const useWriteStore = defineStore('app-write', () => {
   const reviewJobs = shallowRef<ReviewJob[]>([])
   /** PanCode agents that may edit the manuscript, PanWrite's writers among them. */
   const writers = shallowRef<WriterView[]>([])
-  /** The agent the next turn runs: a writer's id, or 'main' for PanCode's main agent. */
-  const writer = ref('main')
+  /** The agent the next turn runs: a writer's id, 'main' for PanCode's main agent, or '' for the server's default. */
+  const writer = ref('')
   /** The turn whose verdict is being saved. */
   const deciding = ref<string | null>(null)
   /** Why a turn's verdict did not save, by turn; cleared when it is tried again. */
@@ -183,7 +183,7 @@ export const useWriteStore = defineStore('app-write', () => {
           run_id: selected.run_id,
           weakness_ids: selected.selected_weakness_ids,
           expected_file_sha256: selected.active_file_sha256,
-          writer: writer.value,
+          writer: writer.value || null,
         },
       })
       turns.value = [made, ...turns.value]
@@ -195,7 +195,7 @@ export const useWriteStore = defineStore('app-write', () => {
 
   async function launchTask(sessionId: string, task: string): Promise<WriteTurn> {
     return run(async () => {
-      const made = await api.post('/api/v1/apps/write/turns', { body: { session_id: sessionId, task, writer: writer.value } })
+      const made = await api.post('/api/v1/apps/write/turns', { body: { session_id: sessionId, task, writer: writer.value || null } })
       turns.value = [made, ...turns.value]
       turn.value = made
       return made
