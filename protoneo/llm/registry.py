@@ -83,7 +83,7 @@ class CapabilityRegistry:
     Maps model identifiers to routing/capability metadata.
 
     Registered models are keyed by a provider-prefixed ProtoNeo id
-    (e.g. ``lan-edge/Qwen35-Distilled-i1-Q4_K_M``). ``get()`` also supports
+    (e.g. ``lan-gpu/Qwen35-Distilled-i1-Q4_K_M``). ``get()`` also supports
     best-effort compatibility aliases such as older hand-written names.
     """
 

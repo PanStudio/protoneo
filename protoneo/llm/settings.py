@@ -27,12 +27,12 @@ _LOCALHOST = "localhost"
 _LAN = "lan"
 
 # Backward-compatibility aliases for settings migration.
-# Old settings.json files may reference these short names.
+# Old settings.json files may reference these short names. Other short ids
+# in the pre-0.1 local_endpoints and homelab_endpoints buckets get a
+# location prefix from _canonical_endpoint_id.
+_LEGACY_BUCKETS = {"local_endpoints", "homelab_endpoints"}
 _LEGACY_PROVIDER_IDS = {
-    "laptop": "localhost-lmstudio",
     "ollama": "localhost-ollama",
-    "edge": "lan-edge",
-    "gpu": "lan-gpu",
 }
 
 _KNOWN_ENDPOINTS = {
@@ -46,23 +46,12 @@ _KNOWN_ENDPOINTS = {
         "location": _LOCALHOST,
         "type": "ollama",
     },
-    "lan-edge": {
-        "display_name": "Edge",
-        "location": _LAN,
-        "type": "openai",
-    },
-    "lan-gpu": {
-        "display_name": "GPU",
-        "location": _LAN,
-        "type": "openai",
-    },
 }
 
 _KNOWN_HOSTS = {
     "localhost": "localhost-lmstudio",
     "127.0.0.1": "localhost-lmstudio",
     "::1": "localhost-lmstudio",
-    "192.0.2.143": "lan-gpu",
 }
 
 class LocalEndpoint(BaseModel):
@@ -244,6 +233,7 @@ def _default_display_name(endpoint_id: str, name_hint: str, endpoint_type: str) 
 def _normalize_endpoint_payload(
     payload: Any,
     default_location: str,
+    legacy: bool = False,
 ) -> dict[str, Any] | None:
     if isinstance(payload, LocalEndpoint):
         return payload.model_dump()
@@ -262,7 +252,11 @@ def _normalize_endpoint_payload(
     location = _LOCALHOST if location == _LOCALHOST else _LAN
 
     endpoint_id = raw_id
-    if not endpoint_id or endpoint_id in _LEGACY_PROVIDER_IDS:
+    if (
+        not endpoint_id
+        or endpoint_id in _LEGACY_PROVIDER_IDS
+        or (legacy and not endpoint_id.startswith(("lan-", "localhost-")))
+    ):
         endpoint_id = _canonical_endpoint_id(raw_name or raw_display_name or raw_id or endpoint_type, url, endpoint_type, location)
     defaults = _KNOWN_ENDPOINTS.get(endpoint_id, {})
     raw_label = raw_display_name or raw_name
@@ -294,9 +288,10 @@ def _collect_endpoints(
     default_location: str,
     target: dict[str, dict[str, Any]],
     aliases: dict[str, str],
+    legacy: bool = False,
 ) -> None:
     for raw_endpoint in raw_endpoints:
-        normalized = _normalize_endpoint_payload(raw_endpoint, default_location)
+        normalized = _normalize_endpoint_payload(raw_endpoint, default_location, legacy)
         if normalized is None:
             continue
 
@@ -363,7 +358,7 @@ def _migrate_settings_data(data: dict[str, Any]) -> dict[str, Any]:
             continue
 
         target = localhost_by_id if default_location == _LOCALHOST else lan_by_id
-        _collect_endpoints(bucket, default_location, target, aliases)
+        _collect_endpoints(bucket, default_location, target, aliases, bucket_key in _LEGACY_BUCKETS)
 
     # Honor URL-derived location when old local_endpoints mix localhost and LAN.
     misplaced: list[tuple[str, dict[str, Any]]] = []
@@ -591,7 +586,7 @@ def vlm_status(settings: ProtoNeoSettings | None = None) -> dict[str, Any]:
 #
 # These ship with ProtoNeo and are always available. Users can
 # override them or add custom presets via settings.json.
-# Model IDs use the provider-prefixed format (e.g. "lan-edge/model-name").
+# Model IDs use the provider-prefixed format (e.g. "lan-gpu/model-name").
 
 _BUILTIN_PRESETS: list[ModelPreset] = [
     ModelPreset(

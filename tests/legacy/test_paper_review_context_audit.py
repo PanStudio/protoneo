@@ -61,7 +61,7 @@ def test_context_audit_artifact_tracks_all_modes_and_agent_prompts():
     agents = {
         "technical": AgentConfig(
             role="Technical Reviewer",
-            model="lan-edge/gemma",
+            model="lan-gpu/gemma",
             system_prompt="Review technically.",
             phase_policy="deep_review",
         )
