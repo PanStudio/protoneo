@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.3.1 — 2026-12-02
+
+Review quality, an acting audit and reliable finalization. The repository moved to [PanStudio/protoneo](https://github.com/PanStudio/protoneo).
+
+- Review panels assess the submitted work on its merits. The weakness quota, the default rejection case and target acceptance rates are gone, and only a listed weakness can cap merit. The gate tests the decisive concern and the decisive strength alike.
+- Every audit finding gets a disposition, and grounded findings are repaired once. Send-backs keep the reviewer's judgment, and sign-off shows open audit findings. A tick changed after signing asks for a new signature.
+- Writers produce plain technical prose that follows the synthesis, keep number scope, leave disputes open and keep unverified claims out of the record.
+- Quote verification is stricter. A quote that reverses a claim, drops or adds a minus sign, or changes a decimal range no longer verifies, and a quote cited at the wrong span verifies where the document holds it. The number check reads superscripts, thin-space thousands and merged ranges.
+- The judge reads unlabeled ratings on the form's scale, reads figures by caption and text, and never lets a figure description settle a finding. The panel's median and spread sit on the field's scale values.
+- The AI-text estimate is worded as a style-pattern signal, not a verdict, and declared AI assistance is reported apart from it.
+- Lineups can be edited, saved and switched in Settings and through the API. Each review job is pinned to the lineup it launched with. Local nodes are gated to their resident models, and a step's turns are grouped by model so each model loads once.
+- A failed model seat is retried once before the independent quorum is judged, and a cut-off reply is named instead of being mined for a nested object.
+- The `copilot/` subscription route is removed.
+- Venue forms are taken from the worksheet only. Numbered options are oriented and text questions classified on import, and stale exports are marked.
+- Startup and reads are faster: cold `/models` 1.35 s to 10 ms, cold `/readiness` 1.2 s to 13 ms, and `GET /api/v1/batch` carries reads made in the same moment as one request.
+- Review, Write and Decide pages say why a run stopped, can start a stopped run again, and keep verdicts and choices on the server.
+- The full-project mypy gate is green, and CI runs SHA-pinned actions.
+
 ## v0.3.0 — 2026-09-26
 
 - Review and Write share the redesigned local-first UI, with subscription login and improved LaTeX project preservation.

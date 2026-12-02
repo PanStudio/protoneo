@@ -1,12 +1,30 @@
 [project]
 name = "protoneo"
 version = "0.3.1"
-description = "Composable LLM deliberation runtime"
+description = "Local-first multi-agent deliberation: panels of language models review documents, weigh decisions and revise manuscripts with auditable evidence."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = { file = "LICENSE" }
-authors = [
-    { name = "ProtoNeo Team" }
+authors = [{ name = "Anthony Kougkas" }]
+keywords = [
+    "academic-review",
+    "deliberation",
+    "llm",
+    "local-first",
+    "multi-agent",
+    "peer-review",
+    "provenance",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: GNU Affero General Public License v3",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
 dependencies = [
@@ -30,6 +48,12 @@ dependencies = [
     "pylatexenc>=2.10",
     "claude-agent-sdk>=0.2.179",
 ]
+
+[project.urls]
+Homepage = "https://github.com/PanStudio/protoneo"
+Repository = "https://github.com/PanStudio/protoneo"
+Issues = "https://github.com/PanStudio/protoneo/issues"
+Changelog = "https://github.com/PanStudio/protoneo/blob/main/CHANGELOG.md"
 
 [project.scripts]
 protoneo = "protoneo.cli:main"
