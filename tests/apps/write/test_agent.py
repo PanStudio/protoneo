@@ -112,7 +112,7 @@ async def test_watchdog_terminates_stalled_child(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_preflight_pins_route_locality_and_default_writer(tmp_path: Path) -> None:
+async def test_preflight_pins_route_locality_and_local_writers(tmp_path: Path) -> None:
     executable = fake_pancode(tmp_path, (
         "args = sys.argv[1:]\n"
         "if args[0] == 'run':\n"
@@ -123,7 +123,12 @@ async def test_preflight_pins_route_locality_and_default_writer(tmp_path: Path) 
         "else:\n"
         "    print(json.dumps([\n"
         "        {'id': 'panwrite-section-writer', 'name': 'Section Writer',"
-        " 'capabilityClass': 'workspace-edit'},\n"
+        " 'capabilityClass': 'workspace-edit', 'toolRequirements': {'required': ['read',"
+        " {'anyOf': ['write', 'edit']}], 'optional': ['grep', 'limitation']}},\n"
+        "        {'id': 'coder', 'capabilityClass': 'workspace-edit', 'toolRequirements':"
+        " {'required': ['read', {'anyOf': ['write', 'edit']}], 'optional': ['bash']}},\n"
+        "        {'id': 'fetcher', 'capabilityClass': 'workspace-edit', 'toolRequirements':"
+        " {'required': ['read', {'anyOf': ['edit', 'web_fetch']}]}},\n"
         "        {'id': 'reviewer', 'capabilityClass': 'read-only'}]))\n"
     ))
     preflight = AgentPreflight(str(executable))
@@ -131,5 +136,6 @@ async def test_preflight_pins_route_locality_and_default_writer(tmp_path: Path) 
     selection = await preflight.resolve(ctx, tmp_path)  # type: ignore[arg-type]
     assert selection == AgentSelection("lab", "lab/m", "local", "panwrite-section-writer")
     assert [w.id for w in await preflight.writers(tmp_path)] == ["panwrite-section-writer"]
-    with pytest.raises(ValidationFailed):
-        await preflight.resolve(ctx, tmp_path, "reviewer")  # type: ignore[arg-type]
+    for refused in ("reviewer", "coder", "fetcher"):
+        with pytest.raises(ValidationFailed):
+            await preflight.resolve(ctx, tmp_path, refused)  # type: ignore[arg-type]
