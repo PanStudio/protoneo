@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from apps.write.agent import _LOCAL_TOOLS
+from apps.write.agent import LOCAL_TOOLS
 from apps.write.errors import AgentUnavailable
 from apps.write.models import WriterView
 from protoneo.sdk import KernelContext, ValidationFailed
@@ -25,7 +25,7 @@ _STDERR_TAIL = 400
 # The tools a dispatched writer may need: a main-agent turn's local read and edit, plus PanCode's
 # in-process tools that navigate the workspace or record notes. Neither a shell nor the web is
 # among them, so no writer can carry a manuscript off the machine.
-_WRITER_TOOLS = frozenset(_LOCAL_TOOLS.split(",")) | {"code_nav", "context", "ledger", "limitation"}
+_WRITER_TOOLS = frozenset(LOCAL_TOOLS.split(",")) | {"code_nav", "context", "ledger", "limitation"}
 
 
 @dataclass(frozen=True)
