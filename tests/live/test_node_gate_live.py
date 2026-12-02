@@ -28,6 +28,7 @@ from protoneo.cli import run_parser
 from protoneo.llm import node_gate
 from protoneo.store import Store
 
+
 def _lineup(home: Path, source: Path) -> tuple[str, str, str]:
     """Write the gate lineup; return the node, its technical model route and the gemma route."""
     data = yaml.safe_load(source.read_text())
@@ -116,7 +117,7 @@ async def test_two_models_on_one_node_load_once_each(
     }  # fmt: skip
     print(json.dumps(summary, indent=1))
     assert run.status == "completed"
-    # Ingest describes figures on the technical model first; the panel step then loads each model once.
+    # Ingest describes figures on the technical model; the panel step then loads each model once.
     loads = gate.loads(node)
     assert loads[-2:] == [gemma, technical] and set(loads[:-2]) <= {technical}
     assert gate.swaps(node) == len(loads) - 1

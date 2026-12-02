@@ -478,7 +478,7 @@ def main() -> int:
     parser.add_argument("--home", default=default_home, help="Data directory to snapshot")
     parser.add_argument("--port", type=int, default=5024, help="Local port for spawned server")
     parser.add_argument(
-        "--env-file", type=Path, default=Path(".env"), help="Env file for the spawned server, if it exists"
+        "--env-file", type=Path, default=Path(".env"), help="Env file for the spawned server"
     )
     parser.add_argument("--build", action="store_true", help="Run UI build before measuring")
     parser.add_argument("--json", type=Path, help="Write JSON report to path")
