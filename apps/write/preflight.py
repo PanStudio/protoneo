@@ -17,6 +17,11 @@ from protoneo.sdk import KernelContext, ValidationFailed
 DEFAULT_WRITER = "panwrite-section-writer"
 # The writer name that asks for PanCode's main agent in change mode.
 MAIN_AGENT = "main"
+# The tools a dispatched writer may need: no more than a main-agent turn's local read and edit,
+# so neither a shell nor the web can carry a manuscript off the machine.
+_WRITER_TOOLS = frozenset({
+    "read", "write", "edit", "grep", "find", "ls", "code_nav", "context", "ledger", "limitation",
+})
 
 
 @dataclass(frozen=True)
@@ -32,6 +37,17 @@ class Writer:
     id: str
     name: str
     description: str
+
+
+def _local_writer(row: dict[str, Any]) -> bool:
+    """Whether every tool the recipe requires or may use, each anyOf choice included, is local."""
+    needs = row.get("toolRequirements")
+    if not isinstance(needs, dict):
+        return False
+    names: list[object] = []
+    for entry in [*(needs.get("required") or []), *(needs.get("optional") or [])]:
+        names += (entry.get("anyOf") or [None]) if isinstance(entry, dict) else [entry]
+    return all(name in _WRITER_TOOLS for name in names)
 
 
 def _endpoint_locality(url: object) -> str:
@@ -78,7 +94,7 @@ class AgentPreflight:
             raise AgentUnavailable("pancode returned invalid JSON") from exc
 
     async def writers(self, cwd: Path) -> list[Writer]:
-        """Installed recipes that may edit a workspace: PanWrite's writers among them."""
+        """Installed recipes that edit a workspace with local tools only, PanWrite's among them."""
         rows = await self._json(cwd, "agents", "list", "--json")
         if not isinstance(rows, list):
             return []
@@ -86,7 +102,7 @@ class AgentPreflight:
             Writer(row["id"], str(row.get("name") or row["id"]), str(row.get("description", "")))
             for row in rows
             if isinstance(row, dict) and isinstance(row.get("id"), str)
-            and row.get("capabilityClass") == "workspace-edit"
+            and row.get("capabilityClass") == "workspace-edit" and _local_writer(row)
         ]
 
     async def _writer(self, cwd: Path, requested: str | None) -> str | None:
