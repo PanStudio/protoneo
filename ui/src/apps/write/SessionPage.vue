@@ -215,7 +215,7 @@ watch(
     logs.value = {}
     checking.value = []
     await write.loadSession(id)
-    if (!write.writers.length) void write.loadWriters()
+    void write.loadWriters(id)
     if (write.verifications.length) void refreshJobs()
     const asked = typeof route.query.turn === 'string' ? turns.value.find((t) => t.turn_id === route.query.turn) : null
     if (asked) {

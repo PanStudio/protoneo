@@ -14,6 +14,7 @@ import pytest
 from apps.write.agent import AgentRunResult
 from apps.write.bridge import Weakness, build_task
 from apps.write.manifest import WriteApp
+from apps.write.models import WriterView
 from apps.write.preflight import AgentSelection
 from protoneo.api.factory import create_app
 from protoneo.llm.testing import ScriptedLLM
@@ -52,6 +53,9 @@ class BlockingRunner:
 class FakePreflight:
     async def resolve(self, ctx: Any, cwd: Path, writer: str | None = None) -> AgentSelection:
         return AgentSelection("local", "local/model", "local", writer)
+
+    async def writers(self, cwd: Path) -> tuple[list[WriterView], str]:
+        return [WriterView(id="w", name=cwd.name, description="")], "w"
 
 
 class ReadOnlyRunner:
@@ -105,6 +109,18 @@ async def new_session(client: httpx.AsyncClient, manuscript: Path) -> str:
     })
     assert made.status_code == 201, made.text
     return str(made.json()["session_id"])
+
+
+@pytest.mark.asyncio
+async def test_writers_are_listed_in_the_session_workspace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with write_client(tmp_path, monkeypatch) as (client, _, _, manuscript):
+        session_id = await new_session(client, manuscript)
+        listed = await client.get(f"{PREFIX}/sessions/{session_id}/writers")
+        assert listed.json() == {
+            "writers": [{"id": "w", "name": "manuscript", "description": ""}], "default": "w",
+        }
 
 
 @pytest.mark.asyncio
