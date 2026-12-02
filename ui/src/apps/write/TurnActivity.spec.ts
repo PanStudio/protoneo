@@ -42,9 +42,9 @@ describe('writerSteps', () => {
   it('folds the stream into what the writer did and drops the framing', () => {
     const steps = writerSteps([
       ev(1, { type: 'turn_start' }),
-      ev(2, { type: 'thinking_delta', delta: 'The abstract is ' }),
-      ev(3, { type: 'thinking_delta', delta: 'short.' }),
-      ev(4, { type: 'text_delta', delta: 'Done' }),
+      ev(2, { type: 'message_update', assistantMessageEvent: { type: 'thinking_delta', delta: 'The abstract is ' } }),
+      ev(3, { type: 'message_update', assistantMessageEvent: { type: 'thinking_delta', delta: 'short.' } }),
+      ev(4, { type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: 'Done' } }),
       ev(5, { type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', streamed: true }] } }),
       ev(6, { type: 'tool_execution_start', toolCallId: 'a', toolName: 'grep', args: { pattern: 'Method', path: '.' } }),
       ev(7, { type: 'tool_execution_start', toolCallId: 'b', toolName: 'edit', args: { path: 'paper.md' } }),
@@ -52,8 +52,11 @@ describe('writerSteps', () => {
       ev(9, { type: 'tool_execution_end', toolCallId: 'b', isError: true, result: { content: [{ type: 'text', text: 'oldText not found\nmore' }] } }),
       ev(10, { type: 'turn_start' }),
       ev(11, { type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'Said at once.' }] } }),
-      ev(12, { type: 'autonomy', usage: { toolCalls: 2, tokens: 25853 } }),
-      ev(13, { type: 'run_end', outcome: 'succeeded', startedAt: '2026-01-01T00:00:00Z', endedAt: '2026-01-01T00:00:07Z' }),
+      ev(12, { type: 'pancode_telemetry', record: {} }),
+      ev(13, {
+        type: 'run_end', outcome: 'succeeded', startedAt: '2026-01-01T00:00:00Z', endedAt: '2026-01-01T00:00:07Z',
+        usage: { main: { facts: { totalTokens: { kind: 'measured', value: 25853 } } } },
+      }),
     ])
     expect(steps.map((s) => [s.act, s.detail, s.failed ?? false])).toEqual([
       ['Thought', 'The abstract is short.', false],
