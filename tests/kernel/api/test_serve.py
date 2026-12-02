@@ -38,12 +38,15 @@ def test_loopback_detection() -> None:
     assert not is_loopback("0.0.0.0") and not is_loopback("example.org")
 
 
-async def test_the_server_freezes_what_is_alive_once_it_has_started(tmp_path: Path) -> None:
+async def test_the_server_freezes_what_is_alive_once_it_has_started(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     async def app(scope: Any, receive: Any, send: Any) -> None:
         raise AssertionError("no request is made")
 
-    sock = str(tmp_path / "s")
-    config = uvicorn.Config(app, uds=sock, lifespan="off", log_level="warning")
+    # A relative socket path stays inside AF_UNIX's 108-byte limit however deep tmp_path is.
+    monkeypatch.chdir(tmp_path)
+    config = uvicorn.Config(app, uds="s", lifespan="off", log_level="warning")
     server = _server(config)
     before = gc.get_freeze_count()
     serving = asyncio.create_task(server.serve())
