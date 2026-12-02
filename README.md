@@ -7,7 +7,7 @@ One local process serves a web UI, an HTTP API and a CLI for these apps:
 | App | What it does | CLI |
 | --- | --- | --- |
 | Review | Panel review of papers, theses, proposals, reports and assignments under reusable review programs, with verified citations, a reading room with Ask, and an author report exported as Markdown or PDF. | `protoneo review` |
-| Write | Local manuscript revision driven by Review findings and author tasks. A coding agent edits a manuscript workspace you allow, one turn at a time, and each turn shows its diff and can be verified. | |
+| Write | Local manuscript revision driven by Review findings and author tasks. [PanCode](https://pancode.dev) edits a manuscript workspace you allow, one turn at a time, with PanWrite's section writer when that plugin is installed or PanCode's main agent otherwise. Each turn shows its diff and can be verified. Requires `pancode` on `PATH`. | |
 | Decide | Weighs a decision record: assessors, one advocate per option and a judge decide which option the evidence favors. | `protoneo decide` |
 
 The kernel also offers `protoneo run` for a run spec, `protoneo ai-text` for a style-pattern estimate of AI-written prose, and `protoneo cassette` to record and replay model responses offline. Models come from any OpenAI-compatible endpoint, such as a LiteLLM proxy, LM Studio or Ollama, configured through `LLM_BASE_URL` or `--provider-url`.

@@ -15,6 +15,7 @@ Review quality, an acting audit and reliable finalization. The repository moved 
 - The `copilot/` subscription route is removed.
 - Venue forms are taken from the worksheet only. Numbered options are oriented and text questions classified on import, and stale exports are marked.
 - Startup and reads are faster: cold `/models` 1.35 s to 10 ms, cold `/readiness` 1.2 s to 13 ms, and `GET /api/v1/batch` carries reads made in the same moment as one request.
+- Write runs each turn through PanCode (`pancode run --output-format stream-json`). PanWrite's section writer is the default writer when installed; any workspace-editing PanCode agent, or PanCode's main agent, can be chosen per turn from the session page or `GET /api/v1/apps/write/writers`. Turns record their writer.
 - Review, Write and Decide pages say why a run stopped, can start a stopped run again, and keep verdicts and choices on the server.
 - The full-project mypy gate is green, and CI runs SHA-pinned actions.
 
