@@ -22,6 +22,7 @@ StartCallback = Callable[[int], Awaitable[None]]
 _LOCAL_TOOLS = "read,grep,find,ls,write,edit"
 # run_end outcomes in Write's vocabulary; failed and timed_out keep their names.
 _OUTCOMES = {"succeeded": "completed", "canceled": "cancelled"}
+_WORKSPACE_MARKER = "PROTONEO_WRITE_WORKSPACE"
 
 
 @dataclass(frozen=True)
@@ -46,20 +47,18 @@ async def _stop(process: asyncio.subprocess.Process) -> None:
         await process.wait()
 
 
+def turn_env(cwd: Path) -> dict[str, str]:
+    """The server's environment plus the marker that names the turn's workspace."""
+    return {**os.environ, _WORKSPACE_MARKER: str(cwd.resolve())}
+
+
 def _is_our_orphan(pid: int, cwd: Path) -> bool:
-    if pid <= 0:
-        return False
+    # PanCode retitles its process, so its argv cannot identify it; its environment can.
+    marker = f"{_WORKSPACE_MARKER}={cwd.resolve()}".encode()
     try:
-        args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
-        decoded = [arg.decode("utf-8", "replace") for arg in args if arg]
-        marker = decoded.index("--cwd")
-        return (
-            marker > 0 and marker + 1 < len(decoded)
-            and Path(decoded[marker + 1]).resolve() == cwd.resolve()
-            and any("pancode" in arg for arg in decoded[:marker])
-            and os.getpgid(pid) == pid
-        )
-    except (OSError, ValueError):
+        environ = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
+        return marker in environ and os.getpgid(pid) == pid
+    except OSError:
         return False
 
 
@@ -142,7 +141,7 @@ class AgentRunner:
         try:
             process = await asyncio.create_subprocess_exec(
                 *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-                start_new_session=True, limit=4 * 1024 * 1024,
+                start_new_session=True, limit=4 * 1024 * 1024, env=turn_env(cwd),
             )
         except FileNotFoundError as exc:
             return AgentRunResult(127, None, "failed", str(exc))
