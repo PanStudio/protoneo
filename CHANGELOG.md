@@ -13,9 +13,10 @@ Review quality, an acting audit and reliable finalization. The repository moved 
 - Lineups can be edited, saved and switched in Settings and through the API. Each review job is pinned to the lineup it launched with. Local nodes are gated to their resident models, and a step's turns are grouped by model so each model loads once.
 - A failed model seat is retried once before the independent quorum is judged, and a cut-off reply is named instead of being mined for a nested object.
 - The `copilot/` subscription route is removed.
+- The legacy Paper Review app no longer ships its offline packet review.
 - Venue forms are taken from the worksheet only. Numbered options are oriented and text questions classified on import, and stale exports are marked.
 - Startup and reads are faster: cold `/models` 1.35 s to 10 ms, cold `/readiness` 1.2 s to 13 ms, and `GET /api/v1/batch` carries reads made in the same moment as one request.
-- Write runs each turn through PanCode (`pancode run --output-format stream-json`). PanWrite's section writer is the default writer when installed; any workspace-editing PanCode agent, or PanCode's main agent, can be chosen per turn from the session page or `GET /api/v1/apps/write/writers`. Turns record their writer.
+- Write runs each turn through PanCode (`pancode run --output-format stream-json`). PanWrite's section writer is the default writer when installed. A turn can instead use PanCode's main agent, confined to local read and edit tools, or another PanCode agent whose tools stay on the machine (no shell, no web); the session page and `GET /api/v1/apps/write/writers` list them. Every turn pins the route preflight judged, records its writer, and keeps a cancelled main-agent session resumable. A server restart stops a PanCode turn it left running.
 - Review, Write and Decide pages say why a run stopped, can start a stopped run again, and keep verdicts and choices on the server.
 - The full-project mypy gate is green, and CI runs SHA-pinned actions.
 
