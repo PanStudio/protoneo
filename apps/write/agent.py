@@ -33,18 +33,8 @@ class AgentRunResult:
     error: str | None
 
 
-async def _stop(process: asyncio.subprocess.Process) -> None:
-    if process.returncode is not None:
-        return
-    try:
-        os.killpg(process.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        return
-    try:
-        await asyncio.wait_for(process.wait(), timeout=5)
-    except TimeoutError:
-        os.killpg(process.pid, signal.SIGKILL)
-        await process.wait()
+def _marker(cwd: Path) -> bytes:
+    return f"{_WORKSPACE_MARKER}={cwd.resolve()}".encode()
 
 
 def turn_env(cwd: Path) -> dict[str, str]:
@@ -52,34 +42,55 @@ def turn_env(cwd: Path) -> dict[str, str]:
     return {**os.environ, _WORKSPACE_MARKER: str(cwd.resolve())}
 
 
-def _is_our_orphan(pid: int, cwd: Path) -> bool:
-    # PanCode retitles its process, so its argv cannot identify it; its environment can.
-    marker = f"{_WORKSPACE_MARKER}={cwd.resolve()}".encode()
-    try:
-        environ = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
-        return marker in environ and os.getpgid(pid) == pid
-    except OSError:
-        return False
+def _marked_groups(marker: bytes) -> set[int]:
+    """Process groups led by a process carrying the marker: PanCode's and each detached worker's.
 
-
-async def terminate_orphan(pid: int, cwd: Path) -> bool:
-    """Stop a PanCode turn still running from a server that exited mid-turn."""
-    if not _is_our_orphan(pid, cwd):
-        return False
-    try:
-        os.killpg(pid, signal.SIGTERM)
-    except ProcessLookupError:
-        return False
-    for _ in range(10):
-        await asyncio.sleep(0.1)
-        if not _is_our_orphan(pid, cwd):
-            return True
-    if _is_our_orphan(pid, cwd):
+    PanCode retitles its process, so argv cannot identify it; the environment every descendant
+    inherits can. A zombie has no environment left, so an exited process never matches.
+    """
+    groups = set()
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
         try:
-            os.killpg(pid, signal.SIGKILL)
+            pid = int(entry.name)
+            if marker in (entry / "environ").read_bytes().split(b"\0") and os.getpgid(pid) == pid:
+                groups.add(pid)
+        except OSError:
+            continue
+    return groups
+
+
+def _signal(groups: set[int], sig: signal.Signals) -> None:
+    for group in groups:
+        try:
+            os.killpg(group, sig)
         except ProcessLookupError:
             pass
-    return True
+
+
+async def _stop_marked(marker: bytes) -> bool:
+    """SIGTERM every group the marker leads, SIGKILL any left after 5 s; whether any was running."""
+    groups = _marked_groups(marker)
+    _signal(groups, signal.SIGTERM)
+    for _ in range(50):
+        if not _marked_groups(marker):
+            return bool(groups)
+        await asyncio.sleep(0.1)
+    _signal(_marked_groups(marker), signal.SIGKILL)
+    return bool(groups)
+
+
+async def _stop(process: asyncio.subprocess.Process, cwd: Path) -> None:
+    await _stop_marked(_marker(cwd))
+    if process.returncode is None:
+        process.kill()
+    await process.wait()
+
+
+async def terminate_orphan(cwd: Path) -> bool:
+    """Stop a PanCode turn, and its workers, still running from a server that exited mid-turn."""
+    return await _stop_marked(_marker(cwd))
 
 
 def _run_end(frame: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
@@ -149,7 +160,7 @@ class AgentRunner:
             try:
                 await on_start(process.pid)
             except BaseException:
-                await _stop(process)
+                await _stop(process, cwd)
                 raise
         assert process.stdout is not None and process.stderr is not None
         stdout, stderr = process.stdout, process.stderr
@@ -183,7 +194,7 @@ class AgentRunner:
             code = await asyncio.wait_for(process.wait(), timeout=5)
             stderr_text = await stderr_task
         except BaseException:
-            await _stop(process)
+            await _stop(process, cwd)
             await stderr_task
             raise
         run_id, outcome, causes = ended

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import signal
 import sys
 from pathlib import Path
 from typing import Any
@@ -154,6 +156,13 @@ async def test_one_active_turn_per_session(
         await ctx.close()
 
 
+def running(pid: int) -> bool:
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().split(") ")[1][0] != "Z"
+    except OSError:
+        return False
+
+
 @pytest.mark.asyncio
 async def test_restart_marks_orphaned_turn_failed_and_replays_terminal_event(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -161,10 +170,20 @@ async def test_restart_marks_orphaned_turn_failed_and_replays_terminal_event(
     folder = manuscript(tmp_path, monkeypatch)
     ctx, service = await context(tmp_path)
     script = tmp_path / "fake-pancode"
-    script.write_text("import time\ntime.sleep(60)\n")
-    process = await asyncio.create_subprocess_exec(
-        sys.executable, str(script), start_new_session=True, env=turn_env(folder)
+    # Like PanCode, the fake starts a worker in its own process group; the restart must stop both.
+    script.write_text(
+        "import subprocess, sys, time\n"
+        "worker = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'],"
+        " start_new_session=True)\n"
+        "print(worker.pid, flush=True)\n"
+        "time.sleep(60)\n"
     )
+    process = await asyncio.create_subprocess_exec(
+        sys.executable, str(script), start_new_session=True, env=turn_env(folder),
+        stdout=asyncio.subprocess.PIPE,
+    )
+    assert process.stdout is not None
+    worker = int(await asyncio.wait_for(process.stdout.readline(), 5))
     try:
         session = await service.create_session(str(folder), "paper.md", None)
         turn = await service.store.create_turn(
@@ -175,6 +194,7 @@ async def test_restart_marks_orphaned_turn_failed_and_replays_terminal_event(
         restarted = WriteService(ctx)
         await restarted.startup()
         assert await asyncio.wait_for(process.wait(), 3) != 0
+        assert not running(worker)
         recovered = await restarted.store.turn(turn.turn_id)
         assert recovered.status == "failed" and recovered.outcome == "interrupted"
         events = await restarted.store.events(turn.turn_id)
@@ -186,6 +206,8 @@ async def test_restart_marks_orphaned_turn_failed_and_replays_terminal_event(
         if process.returncode is None:
             process.kill()
             await process.wait()
+        if running(worker):
+            os.kill(worker, signal.SIGKILL)
         await ctx.close()
 
 
