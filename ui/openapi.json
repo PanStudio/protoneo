@@ -10541,14 +10541,6 @@
       },
       "Turn": {
         "properties": {
-          "changed_files": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Changed Files",
-            "type": "array"
-          },
           "agent_model_id": {
             "default": "",
             "title": "Agent Model Id",
@@ -10569,6 +10561,14 @@
             "default": "",
             "title": "Agent Target Id",
             "type": "string"
+          },
+          "changed_files": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Files",
+            "type": "array"
           },
           "completed_at": {
             "anyOf": [

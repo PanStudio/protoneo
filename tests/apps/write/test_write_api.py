@@ -11,8 +11,8 @@ from typing import Any
 import httpx
 import pytest
 
-from apps.write.bridge import Weakness, build_task
 from apps.write.agent import AgentRunResult
+from apps.write.bridge import Weakness, build_task
 from apps.write.manifest import WriteApp
 from apps.write.preflight import AgentSelection
 from protoneo.api.factory import create_app

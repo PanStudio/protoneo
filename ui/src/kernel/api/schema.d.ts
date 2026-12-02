@@ -6457,11 +6457,6 @@ export interface components {
         /** Turn */
         Turn: {
             /**
-             * Changed Files
-             * @default []
-             */
-            changed_files: string[];
-            /**
              * Agent Model Id
              * @default
              */
@@ -6473,6 +6468,11 @@ export interface components {
              * @default
              */
             agent_target_id: string;
+            /**
+             * Changed Files
+             * @default []
+             */
+            changed_files: string[];
             /** Completed At */
             completed_at?: string | null;
             /** Created At */
