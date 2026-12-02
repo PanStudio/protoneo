@@ -29,7 +29,6 @@ from apps.write.models import (
     Writers,
     WriterView,
 )
-from apps.write.preflight import DEFAULT_WRITER, MAIN_AGENT
 from apps.write.service import WriteService
 from apps.write.verify import verify
 from apps.write.workspace import browse, file_sha256, validate_workspace
@@ -144,12 +143,8 @@ def write_router(ctx: KernelContext, service: WriteService) -> APIRouter:
     @router.get("/writers")
     async def list_writers() -> Writers:
         """PanCode agents that may edit a manuscript, and the one a turn uses by default."""
-        found = await service.preflight.writers(Path.home())
-        ids = {writer.id for writer in found}
-        return Writers(
-            writers=[WriterView(**vars(writer)) for writer in found],
-            default=DEFAULT_WRITER if DEFAULT_WRITER in ids else MAIN_AGENT,
-        )
+        found, default = await service.preflight.writers(Path.home())
+        return Writers(writers=[WriterView(**vars(writer)) for writer in found], default=default)
 
     @router.get("/turns/{turn_id}")
     async def get_turn(turn_id: str) -> Turn:

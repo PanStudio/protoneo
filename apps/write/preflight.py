@@ -93,27 +93,31 @@ class AgentPreflight:
         except ValueError as exc:
             raise AgentUnavailable("pancode returned invalid JSON") from exc
 
-    async def writers(self, cwd: Path) -> list[Writer]:
-        """Installed recipes that edit a workspace with local tools only, PanWrite's among them."""
+    async def writers(self, cwd: Path) -> tuple[list[Writer], str]:
+        """Recipes that edit a workspace with local tools only, and the writer a turn defaults to.
+
+        The default is PanWrite's section writer when it is among them, else the main agent.
+        """
         rows = await self._json(cwd, "agents", "list", "--json")
-        if not isinstance(rows, list):
-            return []
-        return [
+        found = [
             Writer(row["id"], str(row.get("name") or row["id"]), str(row.get("description", "")))
-            for row in rows
+            for row in (rows if isinstance(rows, list) else [])
             if isinstance(row, dict) and isinstance(row.get("id"), str)
             and row.get("capabilityClass") == "workspace-edit" and _local_writer(row)
         ]
+        default = DEFAULT_WRITER if any(w.id == DEFAULT_WRITER for w in found) else MAIN_AGENT
+        return found, default
 
     async def _writer(self, cwd: Path, requested: str | None) -> str | None:
         if requested == MAIN_AGENT:
             return None
-        ids = {writer.id for writer in await self.writers(cwd)}
-        if requested is None:
-            return DEFAULT_WRITER if DEFAULT_WRITER in ids else None
-        if requested not in ids:
-            raise ValidationFailed(f"pancode has no workspace-editing agent {requested!r}")
-        return requested
+        found, default = await self.writers(cwd)
+        chosen = default if requested is None else requested
+        if chosen == MAIN_AGENT:
+            return None
+        if chosen not in {writer.id for writer in found}:
+            raise ValidationFailed(f"pancode has no workspace-editing agent {chosen!r}")
+        return chosen
 
     async def resolve(
         self, ctx: KernelContext, cwd: Path, writer: str | None = None

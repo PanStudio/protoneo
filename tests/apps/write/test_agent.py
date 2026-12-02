@@ -135,7 +135,8 @@ async def test_preflight_pins_route_locality_and_local_writers(tmp_path: Path) -
     ctx = SimpleNamespace(lineup=None)
     selection = await preflight.resolve(ctx, tmp_path)  # type: ignore[arg-type]
     assert selection == AgentSelection("lab", "lab/m", "local", "panwrite-section-writer")
-    assert [w.id for w in await preflight.writers(tmp_path)] == ["panwrite-section-writer"]
+    found, default = await preflight.writers(tmp_path)
+    assert [w.id for w in found] == [default] == ["panwrite-section-writer"]
     for refused in ("reviewer", "coder", "fetcher"):
         with pytest.raises(ValidationFailed):
             await preflight.resolve(ctx, tmp_path, refused)  # type: ignore[arg-type]
