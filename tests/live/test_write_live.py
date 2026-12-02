@@ -34,8 +34,8 @@ async def test_agent_edits_disposable_manuscript(tmp_path: Path) -> None:
             tmp_path,
             "Add the exact sentence 'The sample size is ten.' after the existing "
             "methods sentence in paper.md. Change nothing else.",
-            target_id=os.environ.get("PROTONEO_LIVE_CONNECTION"),
-            writer=os.environ.get("PROTONEO_LIVE_WRITER"), timeout=240,
+            target_id=os.environ.get("PROTONEO_LIVE_CONNECTION") or None,
+            writer=os.environ.get("PROTONEO_LIVE_WRITER") or None, timeout=240,
         ),
         timeout=260,
     )
