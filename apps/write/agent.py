@@ -22,7 +22,8 @@ StartCallback = Callable[[int], Awaitable[None]]
 _LOCAL_TOOLS = "read,grep,find,ls,write,edit"
 # run_end outcomes in Write's vocabulary; failed and timed_out keep their names.
 _OUTCOMES = {"succeeded": "completed", "canceled": "cancelled"}
-_WORKSPACE_MARKER = "PROTONEO_WRITE_WORKSPACE"
+# Names the turn and its workspace in the environment of PanCode and every worker it starts.
+_TURN_MARKER = "PROTONEO_WRITE_TURN"
 
 
 @dataclass(frozen=True)
@@ -33,28 +34,29 @@ class AgentRunResult:
     error: str | None
 
 
-def _marker(cwd: Path) -> bytes:
-    return f"{_WORKSPACE_MARKER}={cwd.resolve()}".encode()
+def _marker(turn_id: str, cwd: Path) -> str:
+    return f"{turn_id} {cwd.resolve()}"
 
 
-def turn_env(cwd: Path) -> dict[str, str]:
-    """The server's environment plus the marker that names the turn's workspace."""
-    return {**os.environ, _WORKSPACE_MARKER: str(cwd.resolve())}
+def turn_env(turn_id: str, cwd: Path) -> dict[str, str]:
+    """The server's environment plus the marker that names the turn and its workspace."""
+    return {**os.environ, _TURN_MARKER: _marker(turn_id, cwd)}
 
 
-def _marked_groups(marker: bytes) -> set[int]:
+def _marked_groups(marker: str) -> set[int]:
     """Process groups led by a process carrying the marker: PanCode's and each detached worker's.
 
     PanCode retitles its process, so argv cannot identify it; the environment every descendant
     inherits can. A zombie has no environment left, so an exited process never matches.
     """
+    wanted = f"{_TURN_MARKER}={marker}".encode()
     groups = set()
     for entry in Path("/proc").iterdir():
         if not entry.name.isdigit():
             continue
         try:
             pid = int(entry.name)
-            if marker in (entry / "environ").read_bytes().split(b"\0") and os.getpgid(pid) == pid:
+            if wanted in (entry / "environ").read_bytes().split(b"\0") and os.getpgid(pid) == pid:
                 groups.add(pid)
         except OSError:
             continue
@@ -69,7 +71,7 @@ def _signal(groups: set[int], sig: signal.Signals) -> None:
             pass
 
 
-async def _stop_marked(marker: bytes) -> bool:
+async def _stop_marked(marker: str) -> bool:
     """SIGTERM every group the marker leads, SIGKILL any left after 5 s; whether any was running."""
     groups = _marked_groups(marker)
     _signal(groups, signal.SIGTERM)
@@ -81,16 +83,16 @@ async def _stop_marked(marker: bytes) -> bool:
     return bool(groups)
 
 
-async def _stop(process: asyncio.subprocess.Process, cwd: Path) -> None:
-    await _stop_marked(_marker(cwd))
+async def _stop(process: asyncio.subprocess.Process, marker: str) -> None:
+    await _stop_marked(marker)
     if process.returncode is None:
         process.kill()
     await process.wait()
 
 
-async def terminate_orphan(cwd: Path) -> bool:
+async def terminate_orphan(turn_id: str, cwd: Path) -> bool:
     """Stop a PanCode turn, and its workers, still running from a server that exited mid-turn."""
-    return await _stop_marked(_marker(cwd))
+    return await _stop_marked(_marker(turn_id, cwd))
 
 
 def _run_end(frame: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
@@ -139,7 +141,7 @@ class AgentRunner:
         return [*args, "--", task]
 
     async def run_turn(
-        self, cwd: Path, task: str, *, session_id: str | None = None,
+        self, cwd: Path, task: str, *, turn_id: str, session_id: str | None = None,
         target_id: str | None = None, model_id: str | None = None,
         writer: str | None = None, autonomy: str = "yolo", timeout: int = 300,
         on_event: EventCallback | None = None,
@@ -152,7 +154,7 @@ class AgentRunner:
         try:
             process = await asyncio.create_subprocess_exec(
                 *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-                start_new_session=True, limit=4 * 1024 * 1024, env=turn_env(cwd),
+                start_new_session=True, limit=4 * 1024 * 1024, env=turn_env(turn_id, cwd),
             )
         except FileNotFoundError as exc:
             return AgentRunResult(127, None, "failed", str(exc))
@@ -160,7 +162,7 @@ class AgentRunner:
             try:
                 await on_start(process.pid)
             except BaseException:
-                await _stop(process, cwd)
+                await _stop(process, _marker(turn_id, cwd))
                 raise
         assert process.stdout is not None and process.stderr is not None
         stdout, stderr = process.stdout, process.stderr
@@ -194,7 +196,7 @@ class AgentRunner:
             code = await asyncio.wait_for(process.wait(), timeout=5)
             stderr_text = await stderr_task
         except BaseException:
-            await _stop(process, cwd)
+            await _stop(process, _marker(turn_id, cwd))
             await stderr_task
             raise
         run_id, outcome, causes = ended
