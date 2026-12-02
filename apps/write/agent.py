@@ -118,12 +118,14 @@ class AgentRunner:
                 "--autonomy", autonomy, "--turn-mode", "change", "--no-delegate",
                 "--no-skills", "--allow-tools", _LOCAL_TOOLS, "--on-permission", "deny",
             ]
-            if model is not None:
-                args += ["--model", model]
             if session_id is not None:
                 args += ["--resume", session_id]
+        # Both modes pin the route preflight judged, so a writer cannot fall back
+        # to the fleet default model on another locality.
         if connection is not None:
             args += ["--connection", connection]
+        if model is not None:
+            args += ["--model", model]
         return [*args, "--", task]
 
     async def run_turn(

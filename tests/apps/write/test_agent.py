@@ -62,8 +62,9 @@ def test_a_writer_is_dispatched_with_its_own_contract(tmp_path: Path) -> None:
         writer="panwrite-section-writer", autonomy="yolo", timeout=60,
     )
     assert argv[argv.index("--agent") + 1] == "panwrite-section-writer"
-    assert "--turn-mode" not in argv and "--resume" not in argv and "--model" not in argv
+    assert "--turn-mode" not in argv and "--resume" not in argv
     assert argv[argv.index("--connection") + 1] == "lab"
+    assert argv[argv.index("--model") + 1] == "lab/m"
     assert argv[-2:] == ["--", "-revise"]
 
 
