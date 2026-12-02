@@ -109,6 +109,15 @@ export const useWriteStore = defineStore('app-write', () => {
     })
   }
 
+  /** Writers belong to one session's workspace, so another session starts with none. */
+  function showSession(next: WriteSession): void {
+    if (session.value?.session_id !== next.session_id) {
+      writers.value = []
+      writer.value = ''
+    }
+    session.value = next
+  }
+
   async function createSession(workspacePath: string, activeFile: string, runId?: string): Promise<WriteSession> {
     return run(async () => {
       const made = await api.post('/api/v1/apps/write/sessions', {
@@ -119,7 +128,7 @@ export const useWriteStore = defineStore('app-write', () => {
         },
       })
       sessions.value = [{ ...made, turns: 0, edits: 0, waiting: 0, latest: null, active: null }, ...sessions.value]
-      session.value = made
+      showSession(made)
       return made
     })
   }
@@ -134,7 +143,7 @@ export const useWriteStore = defineStore('app-write', () => {
         api.get('/api/v1/apps/write/sessions/{session_id}/turns', { path: { session_id: sessionId } }),
         api.get('/api/v1/apps/write/sessions/{session_id}/verifications', { path: { session_id: sessionId } }),
       ])
-      session.value = loaded
+      showSession(loaded)
       turns.value = history
       verifications.value = checks
     } catch (cause) {
@@ -320,14 +329,16 @@ export const useWriteStore = defineStore('app-write', () => {
   /** The writers PanCode offers in this session's workspace. Without PanCode the list is empty
    * and the server reports it at launch. */
   async function loadWriters(sessionId: string): Promise<void> {
+    let found: { writers: typeof writers.value; default: string } = { writers: [], default: '' }
     try {
-      const found = await api.get('/api/v1/apps/write/sessions/{session_id}/writers', { path: { session_id: sessionId } })
-      writers.value = found.writers
-      writer.value = found.default
+      found = await api.get('/api/v1/apps/write/sessions/{session_id}/writers', { path: { session_id: sessionId } })
     } catch {
-      writers.value = []
-      writer.value = ''
+      // No writers offered: the picker stays empty and the server chooses.
     }
+    // A reply for a session the user already left must not replace the current session's writers.
+    if (session.value?.session_id !== sessionId) return
+    writers.value = found.writers
+    writer.value = found.default
   }
 
   async function loadReviewJobs(): Promise<void> {

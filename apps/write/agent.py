@@ -19,7 +19,7 @@ from typing import Any
 
 EventCallback = Callable[[dict[str, Any]], Awaitable[None]]
 StartCallback = Callable[[int], Awaitable[None]]
-_LOCAL_TOOLS = "read,grep,find,ls,write,edit"
+LOCAL_TOOLS = "read,grep,find,ls,write,edit"
 # run_end outcomes in Write's vocabulary; failed and timed_out keep their names.
 _OUTCOMES = {"succeeded": "completed", "canceled": "cancelled"}
 # Names the turn and its workspace in the environment of PanCode and every worker it starts.
@@ -44,22 +44,29 @@ def turn_env(turn_id: str, cwd: Path) -> dict[str, str]:
 
 
 def _marked_groups(marker: str) -> set[int]:
-    """Process groups led by a process carrying the marker: PanCode's and each detached worker's.
+    """Process groups holding a process with the marker: PanCode's and each detached worker's.
 
     PanCode retitles its process, so argv cannot identify it; the environment every descendant
-    inherits can. A zombie has no environment left, so an exited process never matches.
+    inherits can. A zombie has no environment left, so an exited process never matches. Without
+    /proc (macOS) no environment is readable and the set is empty: the caller still signals the
+    group of the process it started.
     """
     wanted = f"{_TURN_MARKER}={marker}".encode()
-    groups = set()
-    for entry in Path("/proc").iterdir():
+    groups: set[int] = set()
+    try:
+        entries = list(Path("/proc").iterdir())
+    except OSError:
+        return groups
+    for entry in entries:
         if not entry.name.isdigit():
             continue
         try:
             pid = int(entry.name)
-            if wanted in (entry / "environ").read_bytes().split(b"\0") and os.getpgid(pid) == pid:
-                groups.add(pid)
+            if wanted in (entry / "environ").read_bytes().split(b"\0"):
+                groups.add(os.getpgid(pid))
         except OSError:
             continue
+    groups.discard(os.getpgrp())  # never the server's own group
     return groups
 
 
@@ -67,14 +74,17 @@ def _signal(groups: set[int], sig: signal.Signals) -> None:
     for group in groups:
         try:
             os.killpg(group, sig)
-        except ProcessLookupError:
-            pass
+        except (ProcessLookupError, PermissionError):
+            pass  # gone; macOS answers EPERM for a group whose processes are all zombies
 
 
-async def _stop_marked(marker: str) -> bool:
-    """SIGTERM every group the marker leads, SIGKILL any left after 5 s; whether any was running."""
+async def _stop_marked(marker: str, extra: frozenset[int] = frozenset()) -> bool:
+    """SIGTERM the marked groups and `extra`, SIGKILL marked groups left after 5 s.
+
+    Returns whether any marked group was running.
+    """
     groups = _marked_groups(marker)
-    _signal(groups, signal.SIGTERM)
+    _signal(groups | extra, signal.SIGTERM)
     for _ in range(50):
         if not _marked_groups(marker):
             return bool(groups)
@@ -84,10 +94,18 @@ async def _stop_marked(marker: str) -> bool:
 
 
 async def _stop(process: asyncio.subprocess.Process, marker: str) -> None:
-    await _stop_marked(marker)
-    if process.returncode is None:
-        process.kill()
-    await process.wait()
+    # PanCode runs as its own group leader (start_new_session), so its pid is its group even where
+    # /proc cannot name the marked groups.
+    group = frozenset({process.pid}) if process.returncode is None else frozenset()
+    await _stop_marked(marker, group)
+    for _ in range(50):
+        if process.returncode is not None:
+            break
+        await asyncio.sleep(0.1)
+    _signal(set(group), signal.SIGKILL)  # a child that outlived its leader included
+    # process.wait() also waits for the pipes, which an unread flood or a detached worker can hold.
+    while process.returncode is None:
+        await asyncio.sleep(0.1)
 
 
 async def terminate_orphan(turn_id: str, cwd: Path) -> bool:
@@ -128,7 +146,7 @@ class AgentRunner:
         else:
             args += [
                 "--autonomy", autonomy, "--turn-mode", "change", "--no-delegate",
-                "--no-skills", "--allow-tools", _LOCAL_TOOLS, "--on-permission", "deny",
+                "--no-skills", "--allow-tools", LOCAL_TOOLS, "--on-permission", "deny",
             ]
             if session_id is not None:
                 args += ["--resume", session_id]
@@ -197,7 +215,7 @@ class AgentRunner:
             stderr_text = await stderr_task
         except BaseException:
             await _stop(process, _marker(turn_id, cwd))
-            await stderr_task
+            stderr_task.cancel()
             raise
         run_id, outcome, causes = ended
         if code == 124:
