@@ -15036,6 +15036,49 @@
         ]
       }
     },
+    "/api/v1/apps/write/sessions/{session_id}/writers": {
+      "get": {
+        "description": "PanCode agents that may edit this session's manuscript, and the default for its turns.",
+        "operationId": "list_writers_api_v1_apps_write_sessions__session_id__writers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Writers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Writers",
+        "tags": [
+          "ProtoNeo Write"
+        ]
+      }
+    },
     "/api/v1/apps/write/turns": {
       "post": {
         "operationId": "create_turn_api_v1_apps_write_turns_post",
@@ -15441,28 +15484,6 @@
           }
         },
         "summary": "Verify Turn",
-        "tags": [
-          "ProtoNeo Write"
-        ]
-      }
-    },
-    "/api/v1/apps/write/writers": {
-      "get": {
-        "description": "PanCode agents that may edit a manuscript, and the one a turn uses by default.",
-        "operationId": "list_writers_api_v1_apps_write_writers_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Writers"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "List Writers",
         "tags": [
           "ProtoNeo Write"
         ]

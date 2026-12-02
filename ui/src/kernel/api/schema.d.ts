@@ -999,6 +999,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/apps/write/sessions/{session_id}/writers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Writers
+         * @description PanCode agents that may edit this session's manuscript, and the default for its turns.
+         */
+        get: operations["list_writers_api_v1_apps_write_sessions__session_id__writers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apps/write/turns": {
         parameters: {
             query?: never;
@@ -1129,26 +1149,6 @@ export interface paths {
         put?: never;
         /** Verify Turn */
         post: operations["verify_turn_api_v1_apps_write_turns__turn_id__verify_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/apps/write/writers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Writers
-         * @description PanCode agents that may edit a manuscript, and the one a turn uses by default.
-         */
-        get: operations["list_writers_api_v1_apps_write_writers_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9041,6 +9041,37 @@ export interface operations {
             };
         };
     };
+    list_writers_api_v1_apps_write_sessions__session_id__writers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Writers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_turn_api_v1_apps_write_turns_post: {
         parameters: {
             query?: never;
@@ -9311,26 +9342,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_writers_api_v1_apps_write_writers_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Writers"];
                 };
             };
         };

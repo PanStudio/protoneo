@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from pathlib import Path
 
 from fastapi import APIRouter, Query
 from fastapi.responses import StreamingResponse
@@ -112,6 +111,14 @@ def write_router(ctx: KernelContext, service: WriteService) -> APIRouter:
     async def list_turns(session_id: str) -> list[Turn]:
         return await service.store.turns(session_id)
 
+    @router.get("/sessions/{session_id}/writers")
+    async def list_writers(session_id: str) -> Writers:
+        """PanCode agents that may edit this session's manuscript, and the default for its turns."""
+        session = await service.store.session(session_id)
+        cwd, _ = validate_workspace(session.workspace_path, session.active_file)
+        found, default = await service.preflight.writers(cwd)
+        return Writers(writers=found, default=default)
+
     @router.get("/sessions/{session_id}/verifications")
     async def list_verifications(session_id: str) -> list[Verification]:
         return await service.store.verifications(session_id)
@@ -138,12 +145,6 @@ def write_router(ctx: KernelContext, service: WriteService) -> APIRouter:
     @router.post("/turns", status_code=202)
     async def create_turn(body: CreateTurn) -> Turn:
         return await service.submit(body.session_id, body.task, writer=body.writer)
-
-    @router.get("/writers")
-    async def list_writers() -> Writers:
-        """PanCode agents that may edit a manuscript, and the one a turn uses by default."""
-        found, default = await service.preflight.writers(Path.home())
-        return Writers(writers=found, default=default)
 
     @router.get("/turns/{turn_id}")
     async def get_turn(turn_id: str) -> Turn:

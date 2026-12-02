@@ -317,14 +317,16 @@ export const useWriteStore = defineStore('app-write', () => {
     })
   }
 
-  /** Without PanCode the list stays empty and the server reports it at launch. */
-  async function loadWriters(): Promise<void> {
+  /** The writers PanCode offers in this session's workspace. Without PanCode the list is empty
+   * and the server reports it at launch. */
+  async function loadWriters(sessionId: string): Promise<void> {
     try {
-      const found = await api.get('/api/v1/apps/write/writers')
+      const found = await api.get('/api/v1/apps/write/sessions/{session_id}/writers', { path: { session_id: sessionId } })
       writers.value = found.writers
       writer.value = found.default
     } catch {
       writers.value = []
+      writer.value = ''
     }
   }
 
