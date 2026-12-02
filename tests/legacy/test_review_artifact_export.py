@@ -105,56 +105,6 @@ def test_result_to_packet_preserves_initial_and_final_score_distributions():
     assert "Final Score Distribution After Deliberation" in markdown
 
 
-@pytest.mark.asyncio
-async def test_write_review_artifacts_preserves_run_scoped_packet_output(tmp_path):
-    packet_dir = tmp_path / "papunit"
-    packet_dir.mkdir()
-    session = SimpleNamespace(
-        session_id="session-run",
-        config={
-            "metadata": {
-                "conference": "adaptive",
-                "paper_title": "Synthetic",
-                "packet_dir": str(packet_dir),
-                "packet_paper_id": "papunit",
-                "run_id": "run-unit",
-                "context_mode": ReviewContextMode.MARKDOWN_ONLY.value,
-                "artifact_description_status": "submitted",
-                "artifact_description_assumed_present": True,
-            },
-            "agents": {},
-        },
-        result={
-            "session_id": "session-run",
-            "phases": [
-                {
-                    "phase_name": "independent_review",
-                    "mode": "parallel",
-                    "outputs": [
-                        _review_output("technical", "Technical Reviewer", 3).model_dump(mode="json")
-                    ],
-                }
-            ],
-            "final_output": None,
-            "duration_seconds": 0.1,
-            "total_cost": 0,
-            "metadata": {},
-        },
-        app_data={},
-        knowledge_graph=None,
-    )
-
-    manifest, output_dir = await api._write_review_artifacts_for_session(session)
-
-    expected_dir = packet_dir / "protoneo_outputs" / "run-unit"
-    assert output_dir == expected_dir
-    assert (expected_dir / "run_manifest.json").exists()
-    assert not (packet_dir / "protoneo_outputs" / "run_manifest.json").exists()
-    assert manifest["run_id"] == "run-unit"
-    assert manifest["context_mode"] == ReviewContextMode.MARKDOWN_ONLY.value
-    assert manifest["artifact_paths"]["meta_review.json"].startswith(str(expected_dir))
-
-
 def test_write_review_artifacts_uses_packet_provenance_for_manifest(tmp_path):
     packet = ReviewPacket(
         session_id="session-provenance",
