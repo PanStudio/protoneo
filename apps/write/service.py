@@ -116,6 +116,13 @@ class WriteService:
             await self.store.event(turn.turn_id, {"type": "write_status", "status": "running"})
 
             async def on_event(body: dict[str, object]) -> None:
+                nonlocal agent_id
+                frame_id = body.get("id")
+                main = turn.writer is None
+                if body.get("type") == "session" and main and isinstance(frame_id, str):
+                    # Record it now so a cancelled main-agent turn still leaves a resumable session.
+                    agent_id = frame_id
+                    await self.store.set_agent_session(session.session_id, frame_id)
                 await self.store.event(turn.turn_id, body)
 
             async def on_start(pid: int) -> None:
@@ -134,10 +141,7 @@ class WriteService:
                 and result.outcome not in ("failed", "timed_out", "cancelled") else "failed"
             )
             outcome = result.outcome or ("completed" if status == "completed" else "failed")
-            agent_id = result.session_id
-            if agent_id is not None and turn.writer is None:
-                # Only a main-agent session can be resumed by the next turn.
-                await self.store.set_agent_session(session.session_id, agent_id)
+            agent_id = result.session_id or agent_id
             changed = await self.store.update_turn(
                 turn.turn_id, status, exit_code=result.exit_code, outcome=outcome,
                 agent_session_id=agent_id, diff_text=changes,
