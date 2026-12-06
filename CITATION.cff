@@ -1,20 +1,28 @@
 cff-version: 1.2.0
-message: If you use ProtoNeo in your research, please cite it as below.
+message: "If you use ProtoNeo in your work, please cite it using the metadata below."
 type: software
-title: ProtoNeo
+title: "ProtoNeo"
 abstract: >-
-  Local-first multi-agent deliberation runtime. Panels of language models
-  review documents, weigh decision records and revise manuscripts, and tie
-  their findings to quotes verified against the source.
+  ProtoNeo is a local-first multi-agent deliberation runtime. Panels of language models review documents, weigh decision records and revise manuscripts, and tie their findings to quotes verified against the source.
 authors:
   - family-names: Kougkas
     given-names: Anthony
-repository-code: https://github.com/PanStudio/protoneo
+    orcid: "https://orcid.org/0000-0003-3943-663X"
+    affiliation: PanStudio
+  - name: PanStudio
+    website: "https://github.com/PanStudio"
+contact:
+  - family-names: Kougkas
+    given-names: Anthony
+    orcid: "https://orcid.org/0000-0003-3943-663X"
+    affiliation: PanStudio
+repository-code: "https://github.com/PanStudio/protoneo"
 license: AGPL-3.0
-version: 0.3.1
+version: "0.3.1"
+date-released: "2026-12-02"
 keywords:
-  - deliberation
-  - multi-agent
-  - llm
-  - peer review
-  - provenance
+  - "deliberation"
+  - "multi-agent"
+  - "llm"
+  - "peer review"
+  - "provenance"
