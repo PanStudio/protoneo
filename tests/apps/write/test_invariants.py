@@ -112,6 +112,19 @@ def test_snapshot_rejects_binary_and_huge_text(
         snapshot(folder)
 
 
+def test_snapshot_includes_panwrite_and_legacy_project_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = manuscript(tmp_path, monkeypatch)
+    for marker in (".planning", ".wtfp", ".cache"):
+        (folder / marker).mkdir()
+        (folder / marker / "state.json").write_text("{}\n")
+    files = snapshot(folder)
+    assert ".planning/state.json" in files
+    assert ".wtfp/state.json" in files
+    assert ".cache/state.json" not in files
+
+
 def test_diff_has_bounded_output() -> None:
     with pytest.raises(ValidationFailed, match="diff exceeds"):
         diff({"paper.md": ("x" * 100 + "\n") * 70_000},

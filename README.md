@@ -100,6 +100,8 @@ uv run --locked scripts/build_package.py
 uv run --locked scripts/check_install.py
 ```
 
+A release first sets `version` and `date-released` in `CITATION.cff`; the build refuses a version that differs from `pyproject.toml`.
+
 The canonical build removes `ui/dist`, installs locked frontend dependencies, builds the UI, invokes `uv build`, and validates the wheel and sdist in `dist/`. Both artifacts contain static assets, built-in programs, prompts, app manifests and database migrations. Hatchling supplies the required frontend build hook; uv owns the build environment and packaging commands.
 
 Release wheels and sdists carry the compiled frontend. Installed users do not download Node. A direct `uv build` from an uncompiled source checkout provisions the frontend through the same locked uv script.
@@ -157,4 +159,12 @@ API keys belong in environment variables such as `LLM_API_KEY`, not the config f
 
 Database migrations run transactionally. Unsupported schema versions are rejected; downgrades are unsupported. The tagged v0.2.0 release stored sessions as JSON, so its persistence compatibility also requires preserving those files.
 
-License: [AGPL-3.0](LICENSE).
+## Citing
+
+To cite ProtoNeo in your work, use GitHub's **Cite this repository** button on [the repository page](https://github.com/PanStudio/protoneo). It gives APA and BibTeX entries from the repository's `CITATION.cff`.
+
+## License
+
+[AGPL-3.0](LICENSE). Copyright 2026 Anthony Kougkas; see [NOTICE](NOTICE).
+
+Part of PanStudio. Questions: contact@pancode.dev

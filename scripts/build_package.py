@@ -92,6 +92,9 @@ def main() -> int:
     out_dir = args.out_dir.resolve()
 
     python_version = version()
+    citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    if f'\nversion: "{python_version}"\n' not in citation:
+        parser.error(f"set version and date-released in CITATION.cff for {python_version}")
 
     shutil.rmtree(UI / "dist", ignore_errors=True)
     if out_dir == ROOT or out_dir == UI or ROOT.is_relative_to(out_dir):
