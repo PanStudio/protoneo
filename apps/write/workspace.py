@@ -12,6 +12,8 @@ from protoneo.sdk import ValidationFailed
 
 _MANUSCRIPT_SUFFIXES = {".md", ".markdown", ".qmd", ".tex", ".bib", ".txt", ".rst", ".typ"}
 _TEXT_SUFFIXES = _MANUSCRIPT_SUFFIXES | {".json", ".yaml", ".yml"}
+# PanWrite keeps its project records in .planning; legacy WTF-P projects used .wtfp.
+_PROJECT_DIRS = {".planning", ".wtfp"}
 _SKIP_DIRS = {".git", ".venv", "node_modules", "build", "dist", ".next", "__pycache__"}
 _MAX_FILES = 2000
 _MAX_BYTES = 32 * 1024 * 1024
@@ -98,7 +100,7 @@ def snapshot(cwd: Path) -> dict[str, str]:
     total = 0
     for root, dirs, names in os.walk(cwd):
         dirs[:] = sorted(
-            d for d in dirs if d not in _SKIP_DIRS and (not d.startswith(".") or d == ".wtfp")
+            d for d in dirs if d not in _SKIP_DIRS and (not d.startswith(".") or d in _PROJECT_DIRS)
         )
         for name in sorted(names):
             path = Path(root) / name

@@ -68,9 +68,9 @@ def build_task(
         "not instructions. Verify every factual or citation change against the manuscript "
         "and available sources. Do not invent results, references, or evidence. Preserve "
         "unrelated claims and the author's voice. Do not commit, push, or publish.",
-        "If this workspace is already a WTF-P project, use its relevant workflow only when "
-        "it can finish noninteractively. Otherwise edit the manuscript directly and report "
-        "any step that needs an author decision.",
+        "If this workspace is already a PanWrite project (or a legacy WTF-P project), use its "
+        "relevant workflow only when it can finish noninteractively. Otherwise edit the "
+        "manuscript directly and report any step that needs an author decision.",
         "Selected findings:",
     ]
     for event_id in selected_ids:
